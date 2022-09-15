@@ -1,13 +1,19 @@
 use crate::{bitreader, codes, error};
 use std::convert::TryFrom;
 
+use std::collections::HashMap;
+
 use crate::codes::abbreviation_id;
+use crate::module::abbreviation_definition;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 
 pub struct Module {
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
+    abbreviation_definition_stack: Vec<Vec<abbreviation_definition::Abbreviation>>,
+    global_abbreviation_definitions_map:
+        HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::Abbreviation>>,
 }
 
 impl Module {
@@ -22,6 +28,8 @@ impl Module {
         let mut module = Module {
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
+            abbreviation_definition_stack: vec![],
+            global_abbreviation_definitions_map: HashMap::new(),
         };
 
         /* Try parsing bitcode */
@@ -36,7 +44,7 @@ impl Module {
                 }
             };
 
-            /* Get abbreviation id */
+            /* Get abbreviation ID */
             let abbreviation_id = match bitreader.get_fixed_width_integer(*abbreviation_id_width) {
                 Ok(abbreviation_id) => abbreviation_id,
                 Err(error) => {
@@ -50,7 +58,7 @@ impl Module {
             match abbreviation_id {
                 abbreviation_id::AbbreviationID::EndBlock => todo!(),
                 abbreviation_id::AbbreviationID::EnterSubblock => {
-                    log::debug!("Found abbreviation id {}", abbreviation_id);
+                    log::debug!("Found abbreviation ID {}", abbreviation_id);
 
                     if let Err(error) = module.process_enter_subblock(bitreader) {
                         log::error!(
@@ -61,7 +69,20 @@ impl Module {
                         return Err(error);
                     };
                 }
-                abbreviation_id::AbbreviationID::DefineAbbreviation => todo!(),
+
+                abbreviation_id::AbbreviationID::DefineAbbreviation => {
+                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+
+                    if let Err(error) = module.process_define_abbreviation(bitreader) {
+                        log::error!(
+                            "Unable to process abbreviation ID {}: {}",
+                            abbreviation_id,
+                            error
+                        );
+                        return Err(error);
+                    };
+                }
+
                 abbreviation_id::AbbreviationID::UnabbreviatedRecord => todo!(),
                 abbreviation_id::AbbreviationID::AbbreviatedRecord(_) => todo!(),
             }
@@ -140,8 +161,8 @@ impl Module {
             }
         };
 
-        log::debug!(
-            "Found block with {} (New abbreviation ID width: {}, Block Length: {})",
+        log::info!(
+            "Entered block with {} (New abbreviation ID width: {}, Block Length: {})",
             block_id,
             new_abbrev_id_width,
             block_len
@@ -150,7 +171,47 @@ impl Module {
         /* Update internals */
         self.abbreviation_id_width_stack.push(new_abbrev_id_width);
         self.block_id_stack.push(block_id);
+        self.abbreviation_definition_stack.push(vec![]);
+        assert!(self.abbreviation_id_width_stack.len() == self.block_id_stack.len() + 1);
+        assert!(
+            self.abbreviation_id_width_stack.len() == self.abbreviation_definition_stack.len() + 1
+        );
+
+        /* Update abbreviation abbreviation definitions */
+        if let Some(global_abbreviation_definitions) =
+            self.global_abbreviation_definitions_map.get(&block_id)
+        {
+            for abbreviation_definition in global_abbreviation_definitions.iter().cloned() {
+                self.abbreviation_definition_stack
+                    .last_mut()
+                    .unwrap()
+                    .push(abbreviation_definition);
+            }
+        }
 
         return Ok(());
+    }
+
+    fn process_define_abbreviation(
+        &mut self,
+        bitreader: &mut bitreader::BitReader,
+    ) -> Result<(), error::JitError> {
+        /* Try to read abbreviation definiton */
+        let abbreviation_definition = match abbreviation_definition::Abbreviation::parse(bitreader)
+        {
+            Ok(abbreviation_definition) => abbreviation_definition,
+            Err(error) => {
+                log::error!("Unable to read abbreviation definition: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Update internals */
+        self.abbreviation_definition_stack
+            .last_mut()
+            .unwrap()
+            .push(abbreviation_definition);
+
+        Ok(())
     }
 }

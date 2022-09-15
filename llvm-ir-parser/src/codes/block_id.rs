@@ -2,7 +2,7 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub enum BlockID {
     Module = 8,
     ParamAttr = 9,

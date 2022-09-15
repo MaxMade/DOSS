@@ -1,4 +1,5 @@
 pub mod abbreviation_id;
+pub mod abbreviation_operand_code;
 pub mod attribute_kind_code;
 pub mod block_id;
 pub mod comdat_selection_kind_code;
