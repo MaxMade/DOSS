@@ -1,13 +1,76 @@
-use crate::{bitreader, error};
+use crate::{bitreader, codes, error};
+use std::convert::TryFrom;
 
 use crate::module::abbreviation_id;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 
-pub struct Module {}
+pub struct Module {
+    abbreviation_id_width_stack: Vec<usize>,
+    block_id_stack: Vec<codes::block_id::BlockID>,
+}
 
 impl Module {
     pub fn new(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
+        /* Verify magic string */
+        if let Err(error) = Self::verify_magic_string(bitreader) {
+            log::error!("Unable to verify magic string: {}", error);
+            return Err(error);
+        }
+
+        /* Prepare module */
+        let mut module = Module {
+            abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
+            block_id_stack: vec![],
+        };
+
+        /* Try parsing bitcode */
+        while !bitreader.reached_eof() {
+            /* Get (current) abbreviation ID width */
+            let abbreviation_id_width = match module.abbreviation_id_width_stack.last() {
+                Some(abbreviation_id_width) => abbreviation_id_width,
+                None => {
+                    let error = error::JitError::UnexpectedAbbreviationDefinition;
+                    log::error!("Unable to define abbreviation: {}", error);
+                    return Err(error);
+                }
+            };
+
+            /* Get abbreviation id */
+            let abbreviation_id = match bitreader.get_fixed_width_integer(*abbreviation_id_width) {
+                Ok(abbreviation_id) => abbreviation_id,
+                Err(error) => {
+                    log::error!("Unable to read abbreviation ID: {}", error);
+                    return Err(error);
+                }
+            };
+            let abbreviation_id = abbreviation_id::AbbreviationID::from(abbreviation_id);
+
+            /* Process entry */
+            match abbreviation_id {
+                abbreviation_id::AbbreviationID::EndBlock => todo!(),
+                abbreviation_id::AbbreviationID::EnterSubblock => {
+                    log::debug!("Found abbreviation id {}", abbreviation_id);
+
+                    if let Err(error) = module.process_enter_subblock(bitreader) {
+                        log::error!(
+                            "Unable to process abbreviation ID {}: {}",
+                            abbreviation_id,
+                            error
+                        );
+                        return Err(error);
+                    };
+                }
+                abbreviation_id::AbbreviationID::DefineAbbreviation => todo!(),
+                abbreviation_id::AbbreviationID::UnabbreviatedRecord => todo!(),
+                abbreviation_id::AbbreviationID::AbbreviatedRecord(_) => todo!(),
+            }
+        }
+
+        Ok(module)
+    }
+
+    fn verify_magic_string(bitreader: &mut bitreader::BitReader) -> Result<(), error::JitError> {
         /* Check magic string */
         let mut magic_string: [usize; 4] = [0usize; 4];
         for i in 0..magic_string.len() {
@@ -30,42 +93,64 @@ impl Module {
             return Err(error);
         }
 
-        /* Stack containing block-specific abbreviation ID width */
-        let mut abbreviation_id_width_stack = vec![INITIAL_ABBREVIATION_ID_WIDTH];
+        Ok(())
+    }
 
-        /* Try parsing bitcode */
-        while !bitreader.reached_eof() {
-            /* Get (current) abbreviation ID width */
-            let abbreviation_id_width = match abbreviation_id_width_stack.last() {
-                Some(abbreviation_id_width) => abbreviation_id_width,
-                None => {
-                    let error = error::JitError::UnexpectedAbbreviationDefinition;
-                    log::error!("Unable to define abbreviation: {}", error);
-                    return Err(error);
-                }
-            };
-
-            /* Get abbreviation id */
-            let abbreviation_id = match bitreader.get_fixed_width_integer(*abbreviation_id_width) {
-                Ok(abbreviation_id) => abbreviation_id,
-                Err(error) => {
-                    log::error!("Unable to read abbreviation ID: {}", error);
-                    return Err(error);
-                }
-            };
-            let abbreviation_id = abbreviation_id::AbbreviationID::from(abbreviation_id);
-
-            /* Process entry */
-            match abbreviation_id {
-                abbreviation_id::AbbreviationID::EndBlock => todo!(),
-                abbreviation_id::AbbreviationID::EnterSubblock => todo!(),
-                abbreviation_id::AbbreviationID::DefineAbbreviation => todo!(),
-                abbreviation_id::AbbreviationID::UnabbreviatedRecord => todo!(),
-                abbreviation_id::AbbreviationID::AbbreviatedRecord(_) => todo!(),
+    fn process_enter_subblock(
+        &mut self,
+        bitreader: &mut bitreader::BitReader,
+    ) -> Result<(), error::JitError> {
+        /* Try to read block ID */
+        let block_id = match bitreader.get_variable_width_integer(8) {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!("Unable to read block ID: {}", error);
+                return Err(error);
             }
-        }
+        };
+        let block_id = match codes::block_id::BlockID::try_from(block_id) {
+            Ok(block_id) => block_id,
+            Err(error) => {
+                log::error!("Unable to parse block ID: {}", error);
+                return Err(error);
+            }
+        };
 
-        let ret = Self {};
-        Ok(ret)
+        /* Try to read new abbreviation ID width */
+        let new_abbrev_id_width = match bitreader.get_variable_width_integer(4) {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!("Unable to read new abbreviation ID width: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Align to 32bits */
+        if let Err(error) = bitreader.align(32) {
+            log::error!("Unable to align to multiple of 32bits: {}", error);
+            return Err(error);
+        };
+
+        /* Try to read block length */
+        let block_len = match bitreader.get_fixed_width_integer(32) {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!("Unable to read block length: {}", error);
+                return Err(error);
+            }
+        };
+
+        log::debug!(
+            "Found block with {} (New abbreviation ID width: {}, Block Length: {})",
+            block_id,
+            new_abbrev_id_width,
+            block_len
+        );
+
+        /* Update internals */
+        self.abbreviation_id_width_stack.push(new_abbrev_id_width);
+        self.block_id_stack.push(block_id);
+
+        return Ok(());
     }
 }
