@@ -1,5 +1,4 @@
-use std::error::Error;
-use std::fmt::Display;
+use std::{error::Error, fmt::Display};
 
 #[derive(Debug)]
 pub enum JitError {
@@ -13,6 +12,10 @@ pub enum JitError {
     InvalidIdentificationCode { code: usize },
     InvalidMetadataCode { code: usize },
     InvalidComdatSelectionKindCode { code: usize },
+
+    UnexpectedEOF,
+    IntegerOverflow,
+    IntegerUnderflow,
 }
 
 impl Display for JitError {
@@ -34,6 +37,10 @@ impl Display for JitError {
             JitError::InvalidComdatSelectionKindCode { code } => {
                 write!(f, "Invalid compat selection kind code: {}", code)
             }
+
+            JitError::UnexpectedEOF => write!(f, "Unexpected EOF"),
+            JitError::IntegerOverflow => write!(f, "Detected integer overflow"),
+            JitError::IntegerUnderflow => write!(f, "Detected integer underflow"),
         }
     }
 }
