@@ -1,7 +1,7 @@
 use crate::{bitreader, codes, error};
 use std::convert::TryFrom;
 
-use crate::module::abbreviation_id;
+use crate::codes::abbreviation_id;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 
