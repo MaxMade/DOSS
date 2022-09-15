@@ -1,0 +1,46 @@
+use crate::error;
+use std::convert::TryFrom;
+use std::fmt::Display;
+
+#[derive(Debug, PartialEq)]
+pub enum ComdatSelectionKindCode {
+    Any = 1,
+    ExactMatch = 2,
+    Largest = 3,
+    NoDuplicates = 4,
+    SameSize = 5,
+}
+
+impl Display for ComdatSelectionKindCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Any => write!(f, "Any"),
+            Self::ExactMatch => write!(f, "ExactMatch"),
+            Self::Largest => write!(f, "Largest"),
+            Self::NoDuplicates => write!(f, "NoDuplicates"),
+            Self::SameSize => write!(f, "SameSize"),
+        }
+    }
+}
+
+impl TryFrom<usize> for ComdatSelectionKindCode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Any as usize {
+            Ok(Self::Any)
+        } else if value == Self::ExactMatch as usize {
+            Ok(Self::ExactMatch)
+        } else if value == Self::Largest as usize {
+            Ok(Self::Largest)
+        } else if value == Self::NoDuplicates as usize {
+            Ok(Self::NoDuplicates)
+        } else if value == Self::SameSize as usize {
+            Ok(Self::SameSize)
+        } else {
+            let error = error::JitError::InvalidComdatSelectionKindCode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
