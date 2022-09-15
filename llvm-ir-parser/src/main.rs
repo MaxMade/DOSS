@@ -1,12 +1,13 @@
 mod bitreader;
 mod codes;
 mod error;
+mod module;
 
 use env_logger;
 use std::env;
 use std::process;
 
-fn main() {
+fn main() -> Result<process::ExitCode, error::JitError> {
     let args: Vec<String> = env::args().collect();
     if args.len() != 2 {
         eprintln!("Usage: {} BITCODE-FILE", args[0]);
@@ -20,11 +21,23 @@ fn main() {
     let bitcode = match std::fs::read(&args[1]) {
         Ok(bitcode) => bitcode,
         Err(error) => {
-            eprintln!("{}", error);
-            process::exit(1);
+            eprintln!("Unable to read bitcode file: {}", error);
+            return Ok(process::ExitCode::from(1));
         }
     };
 
-    /* Create bitstream reader */
+    /* Create bitcode reader */
     let mut bitreader = bitreader::BitReader::new(bitcode);
+
+    /* Create module */
+    let module = match module::module::Module::new(&mut bitreader) {
+        Ok(module) => module,
+        Err(error) => {
+            eprintln!("Unable to create module from bitcode reader: {}", error);
+            return Err(error);
+        }
+    };
+
+    let exit_status = 0;
+    Ok(process::ExitCode::from(exit_status))
 }
