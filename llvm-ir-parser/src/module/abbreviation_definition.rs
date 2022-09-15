@@ -6,18 +6,18 @@ use crate::codes;
 use crate::error;
 
 #[derive(Debug, Clone)]
-pub struct Abbreviation {
-    pub operands: Vec<AbbreviationOperand>,
+pub struct AbbreviationDefinition {
+    pub operands: Vec<AbbreviationDefinitionOperand>,
 }
 
-impl Display for Abbreviation {
+impl Display for AbbreviationDefinition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let operand_list: Vec<String> = self.operands.iter().map(|e| e.to_string()).collect();
-        write!(f, "Abbreviation([{}])", operand_list.join(", "))
+        write!(f, "AbbreviationDefinition([{}])", operand_list.join(", "))
     }
 }
 
-impl Abbreviation {
+impl AbbreviationDefinition {
     pub fn parse(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read number of operands */
         let num_operands = match bitreader.get_variable_width_integer(5) {
@@ -34,7 +34,7 @@ impl Abbreviation {
         /* Try to parse operands */
         let mut operands = Vec::new();
         for _i in 0..num_operands {
-            let operand = match AbbreviationOperand::parse(bitreader) {
+            let operand = match AbbreviationDefinitionOperand::parse(bitreader) {
                 Ok(operand) => operand,
                 Err(error) => {
                     log::error!(
@@ -54,7 +54,7 @@ impl Abbreviation {
 }
 
 #[derive(Debug, Clone)]
-pub enum AbbreviationOperand {
+pub enum AbbreviationDefinitionOperand {
     LiteralOperand(usize),
     FixedEncodedOperand(usize),
     VariableEncodedOperand(usize),
@@ -63,39 +63,39 @@ pub enum AbbreviationOperand {
     BlobEncodedOperand,
 }
 
-impl Display for AbbreviationOperand {
+impl Display for AbbreviationDefinitionOperand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            AbbreviationOperand::LiteralOperand(value) => {
+            AbbreviationDefinitionOperand::LiteralOperand(value) => {
                 write!(f, "LiteralOperand({})", value)
             }
-            AbbreviationOperand::FixedEncodedOperand(width) => {
+            AbbreviationDefinitionOperand::FixedEncodedOperand(width) => {
                 write!(f, "FixedEncodedOperand({})", width)
             }
-            AbbreviationOperand::VariableEncodedOperand(width) => {
+            AbbreviationDefinitionOperand::VariableEncodedOperand(width) => {
                 write!(f, "VariableEncodedOperand({})", width)
             }
-            AbbreviationOperand::ArrayEncodedOperand => {
+            AbbreviationDefinitionOperand::ArrayEncodedOperand => {
                 write!(f, "ArrayEncodedOperand")
             }
-            AbbreviationOperand::Char6EncodedOperand => {
+            AbbreviationDefinitionOperand::Char6EncodedOperand => {
                 write!(f, "Char6EncodedOperand")
             }
-            AbbreviationOperand::BlobEncodedOperand => {
-                write!(f, "BlobEcodedOperand")
+            AbbreviationDefinitionOperand::BlobEncodedOperand => {
+                write!(f, "BlobEncodedOperand")
             }
         }
     }
 }
 
-impl AbbreviationOperand {
+impl AbbreviationDefinitionOperand {
     pub fn parse(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read operand type (Part 1) */
         let is_literal_operand = match bitreader.get_fixed_width_integer(1) {
             Ok(is_literal_operand) => is_literal_operand,
             Err(error) => {
                 log::error!(
-                    "Unable to read abbreviation operand type (literal/encoded operand): {}",
+                    "Unable to read abbreviation definition operand type (literal/encoded operand): {}",
                     error
                 );
                 return Err(error);
@@ -108,7 +108,7 @@ impl AbbreviationOperand {
             let literal_operand = match bitreader.get_variable_width_integer(8) {
                 Ok(literal_operand) => literal_operand,
                 Err(error) => {
-                    log::error!("Unable to read abbreviation literal operand");
+                    log::error!("Unable to read abbreviation definition literal operand");
                     return Err(error);
                 }
             };
@@ -121,7 +121,7 @@ impl AbbreviationOperand {
             let encoding_id = match bitreader.get_fixed_width_integer(3) {
                 Ok(encoding_id) => encoding_id,
                 Err(error) => {
-                    log::error!("Unable to read abbreviation operand type (fixed-width/varible-width/array/char6/blob operand)");
+                    log::error!("Unable to read abbreviation definition operand type (fixed-width/varible-width/array/char6/blob operand)");
                     return Err(error);
                 }
             };
@@ -131,7 +131,10 @@ impl AbbreviationOperand {
                 ) {
                     Ok(operand_encoding) => operand_encoding,
                     Err(error) => {
-                        log::error!("Unable to read abbreviation operand encoding: {}", error);
+                        log::error!(
+                            "Unable to read abbreviation definition operand encoding: {}",
+                            error
+                        );
                         return Err(error);
                     }
                 };
@@ -143,7 +146,7 @@ impl AbbreviationOperand {
                         Ok(width) => width,
                         Err(error) => {
                             log::error!(
-                                "Unable to read width of the fixed width abbreviation operand: {}", error
+                                "Unable to read width of the fixed width abbreviation definition operand: {}", error
                                 );
                             return Err(error);
                         }
@@ -157,12 +160,12 @@ impl AbbreviationOperand {
                     let width = match bitreader.get_variable_width_integer(5) {
                         Ok(bit) => bit,
                         Err(error) => {
-                            log::error!("Unable to read width of the variable width abbreviation operand: {}", error);
+                            log::error!("Unable to read width of the variable width abbreviation definition operand: {}", error);
                             return Err(error);
                         }
                     };
 
-                    return Ok(AbbreviationOperand::VariableEncodedOperand(width));
+                    return Ok(AbbreviationDefinitionOperand::VariableEncodedOperand(width));
                 }
 
                 codes::abbreviation_operand_code::AbbreviationOperandCode::ArrayEncodedOperand => {
