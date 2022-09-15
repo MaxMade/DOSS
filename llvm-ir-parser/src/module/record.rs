@@ -1,0 +1,287 @@
+use std::fmt::Display;
+
+use crate::bitreader;
+use crate::error;
+use crate::module;
+
+#[derive(Debug, Clone)]
+pub struct AbbreviatedRecord {
+    pub values: Vec<AbbreviatedRecordOperand>,
+}
+
+impl Display for AbbreviatedRecord {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let elements: Vec<String> = self.values.iter().map(|e| e.to_string()).collect();
+        write!(f, "AbbreviatedRecord([{}])", elements.join(", "))
+    }
+}
+
+impl AbbreviatedRecord {
+    pub fn parse(
+        defintion: &module::abbreviation_definition::AbbreviationDefinition,
+        bitreader: &mut bitreader::BitReader,
+    ) -> Result<Self, error::JitError> {
+        let mut values = Vec::new();
+
+        let mut i = 0;
+        while i < defintion.operands.len() {
+            let operand = &defintion.operands[i];
+            match operand {
+                module::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(_) => {
+                    let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            log::error!("Unable to parse literal operand within abbreviated record: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(value);
+                }
+                module::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(_) => {
+                    let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            log::error!("Unable to parse fixed-width operand within abbreviated record: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(value);
+                }
+                module::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_) => {
+                    let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            log::error!("Unable to parse variable-width operand within abbreviated record: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(value);
+                }
+                module::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
+                    /* Try to read length (as the first array entry) */
+                    let length = match bitreader.get_variable_width_integer(6) {
+                        Ok(length) => length,
+                        Err(error) => {
+                            log::error!("Unable to read length of array abbreviated record operand: {}", error);
+                            return Err(error)
+                        }
+                    };
+
+                    /* Try to get array type */
+                    i += 1;
+                    let next_operand = match defintion.operands.get(i) {
+                        Some(next_operand) => next_operand,
+                        None => {
+                            let error = error::JitError::InvalidAbbrevationDefinitionOperand;
+                            log::error!("Missing array abbreviated record operand type: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    /* Sanity check of next_operand */
+                    match next_operand {
+                        module::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(_) | module::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_) | module::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => { /* Nothing to do here */ }
+                        _ => {
+                            let error = error::JitError::InvalidAbbrevationDefinitionOperand;
+                            log::error!("Invalid array abbreviated record operand type: {}", error);
+                            return Err(error);
+                        }
+                    }
+
+
+                    let mut elements = Vec::with_capacity(length);
+                    for _i in 0..length {
+                        let element = match AbbreviatedRecordOperand::parse(next_operand, bitreader) {
+                            Ok(element) => element,
+                            Err(error) => {
+                                log::error!("Unable to parse array element within abbreviated record: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                        elements.push(element);
+                    }
+
+                    values.push(AbbreviatedRecordOperand::ArrayOperand { values: elements });
+                }
+
+                module::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => {
+                    let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            log::error!("Unable to parse char6 operand within abbreviated record: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(value);
+                }
+                module::abbreviation_definition::AbbreviationDefinitionOperand::BlobEncodedOperand => {
+                    let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            log::error!("Unable to parse blob operand within abbreviated record: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(value);
+                }
+            }
+
+            i += 1;
+        }
+
+        return Ok(Self { values });
+    }
+}
+
+#[derive(Debug, Clone)]
+pub enum AbbreviatedRecordOperand {
+    LiteralOperand {
+        value: usize,
+    },
+    FixedWidthOperand {
+        value: usize,
+    },
+    VariableWidthOperand {
+        value: usize,
+    },
+    ArrayOperand {
+        values: Vec<AbbreviatedRecordOperand>,
+    },
+    Char6Operand {
+        value: char,
+    },
+    BlobOperand {
+        values: Vec<usize>,
+    },
+}
+
+impl Display for AbbreviatedRecordOperand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::LiteralOperand { value } => {
+                write!(f, "LiteralOperand({})", value)
+            }
+            Self::FixedWidthOperand { value } => {
+                write!(f, "FixedWidthOperand({})", value)
+            }
+            Self::VariableWidthOperand { value } => {
+                write!(f, "VariableWidthOperand({})", value)
+            }
+            Self::ArrayOperand { values } => {
+                let elements: Vec<String> = values.iter().map(|e| e.to_string()).collect();
+                write!(f, "ArrayOperand([{}])", elements.join(", "))
+            }
+            Self::Char6Operand { value } => {
+                write!(f, "Char6Operand({})", value)
+            }
+            Self::BlobOperand { values } => {
+                let elements: Vec<String> = values.iter().map(|e| format!("{:02x}", e)).collect();
+                write!(f, "BlobOperand([{}])", elements.join(", "))
+            }
+        }
+    }
+}
+
+impl AbbreviatedRecordOperand {
+    pub fn parse(
+        operand: &module::abbreviation_definition::AbbreviationDefinitionOperand,
+        bitreader: &mut bitreader::BitReader,
+    ) -> Result<Self, error::JitError> {
+        match operand {
+            module::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(value) => {
+                return Ok(Self::LiteralOperand { value: *value });
+            }
+
+            module::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(width) => {
+                /* Try to read fixed-width abbreviated record operand */
+                let value = match bitreader.get_fixed_width_integer(*width) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        log::error!("Unable to read fixed-width abbreviated record operand: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(Self::FixedWidthOperand { value });
+            }
+
+            module::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(width) => {
+                /* Try to read variable-width abbreviated record operand */
+                let value = match bitreader.get_variable_width_integer(*width) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        log::error!("Unable to read variable-width abbreviated record operand: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(Self::FixedWidthOperand { value });
+            }
+
+            module::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
+                panic!("AbbreviatedRecordOperand::parse(...) must *not* be invoked with ArrayEncodedOperand");
+            }
+
+            module::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => {
+                /* Try to read char6 abbreviated record operand */
+                let value = match bitreader.get_fixed_width_integer(6) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        log::error!("Unable to read char6 abbreviated record operand: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Sanity check of value */
+                const COMMON_CHARACTERS: [char; 64] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '_'];
+                if value >= COMMON_CHARACTERS.len() {
+                    let error = error::JitError::IntegerOverflow;
+                    log::error!("Unable to convert value to char6 abbreviated record operand: {}", error);
+                    return Err(error);
+                }
+
+                return Ok(Self::Char6Operand { value: COMMON_CHARACTERS[value] });
+            }
+
+            module::abbreviation_definition::AbbreviationDefinitionOperand::BlobEncodedOperand => {
+                    /* Try to read length (as the first blob entry) */
+                    let length = match bitreader.get_variable_width_integer(6) {
+                        Ok(length) => length,
+                        Err(error) => {
+                            log::error!("Unable to read length of blob abbreviated record operand: {}", error);
+                            return Err(error)
+                        }
+                    };
+
+                    /* Try to align to multiple of 32bits */
+                    if let Err(error) = bitreader.align(32) {
+                        log::error!("Unable to align to multiple of 32bits within blob abbreviated record operand: {}", error);
+                        return Err(error);
+                    }
+
+                    /* Try to read blob data */
+                    let mut values = Vec::with_capacity(length);
+                    for _i in 0..length {
+                        /* Try to read next byte */
+                        let byte = match bitreader.get_fixed_width_integer(8) {
+                            Ok(byte) => byte,
+                            Err(error) => {
+                                log::error!("Unable to next byte of blob abbreviated record operand: {}", error);
+                                return Err(error)
+                            }
+                        };
+
+                        values.push(byte);
+                    }
+
+                    return Ok(Self::BlobOperand { values });
+            }
+        }
+    }
+}

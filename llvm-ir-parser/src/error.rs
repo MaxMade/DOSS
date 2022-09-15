@@ -18,8 +18,10 @@ pub enum JitError {
     IntegerOverflow,
     IntegerUnderflow,
 
-    InvalidBitcodeFile,
+    InvalidBitcodeFileSignature,
     UnexpectedAbbreviationDefinition,
+    UnkownAbbrevationDefinitionID,
+    InvalidAbbrevationDefinitionOperand,
 }
 
 impl Display for JitError {
@@ -69,11 +71,17 @@ impl Display for JitError {
                 write!(f, "Detected integer underflow")
             }
 
-            JitError::InvalidBitcodeFile => {
-                write!(f, "Invalid bitcode file")
+            JitError::InvalidBitcodeFileSignature => {
+                write!(f, "Invalid bitcode file signature")
             }
             JitError::UnexpectedAbbreviationDefinition => {
                 write!(f, "Unexpected abbreviation definition")
+            }
+            JitError::UnkownAbbrevationDefinitionID => {
+                write!(f, "Unknown abbreviation definition ID")
+            }
+            JitError::InvalidAbbrevationDefinitionOperand => {
+                write!(f, "Invalid abbreviation definition operand")
             }
         }
     }

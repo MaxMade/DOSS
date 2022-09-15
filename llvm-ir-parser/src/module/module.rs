@@ -5,15 +5,17 @@ use std::collections::HashMap;
 
 use crate::codes::abbreviation_id;
 use crate::module::abbreviation_definition;
+use crate::module::record;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
+const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 
 pub struct Module {
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
-    abbreviation_definition_stack: Vec<Vec<abbreviation_definition::Abbreviation>>,
+    abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
     global_abbreviation_definitions_map:
-        HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::Abbreviation>>,
+        HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
 }
 
 impl Module {
@@ -73,6 +75,7 @@ impl Module {
                 abbreviation_id::AbbreviationID::DefineAbbreviation => {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
 
+                    /* Try to read abbreviation definition */
                     if let Err(error) = module.process_define_abbreviation(bitreader) {
                         log::error!(
                             "Unable to process abbreviation ID {}: {}",
@@ -84,7 +87,37 @@ impl Module {
                 }
 
                 abbreviation_id::AbbreviationID::UnabbreviatedRecord => todo!(),
-                abbreviation_id::AbbreviationID::AbbreviatedRecord(_) => todo!(),
+                abbreviation_id::AbbreviationID::AbbreviatedRecord(id) => {
+                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+
+                    /* Search associated abbreviation definition */
+                    let abbreviation_definition = match module
+                        .abbreviation_definition_stack
+                        .last()
+                        .unwrap()
+                        .get(id - APPLICATION_ABBREVIATION_ID_OFFSET)
+                    {
+                        Some(abbreviation_definition) => abbreviation_definition,
+                        None => {
+                            let error = error::JitError::UnkownAbbrevationDefinitionID;
+                            log::error!("Unable to find abbreviation definition: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    /* Parse abbreviated record */
+                    let record =
+                        match record::AbbreviatedRecord::parse(&abbreviation_definition, bitreader)
+                        {
+                            Ok(record) => record,
+                            Err(error) => {
+                                log::error!("Unable to read abbreviated record: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                    todo!("{}", record);
+                }
             }
         }
 
@@ -109,7 +142,7 @@ impl Module {
             || magic_string[2] != 0xC0
             || magic_string[3] != 0xDE
         {
-            let error = error::JitError::InvalidBitcodeFile;
+            let error = error::JitError::InvalidBitcodeFileSignature;
             log::error!("{}", error);
             return Err(error);
         }
@@ -197,14 +230,15 @@ impl Module {
         bitreader: &mut bitreader::BitReader,
     ) -> Result<(), error::JitError> {
         /* Try to read abbreviation definiton */
-        let abbreviation_definition = match abbreviation_definition::Abbreviation::parse(bitreader)
-        {
-            Ok(abbreviation_definition) => abbreviation_definition,
-            Err(error) => {
-                log::error!("Unable to read abbreviation definition: {}", error);
-                return Err(error);
-            }
-        };
+        let abbreviation_definition =
+            match abbreviation_definition::AbbreviationDefinition::parse(bitreader) {
+                Ok(abbreviation_definition) => abbreviation_definition,
+                Err(error) => {
+                    log::error!("Unable to read abbreviation definition: {}", error);
+                    return Err(error);
+                }
+            };
+        log::info!("{}", abbreviation_definition);
 
         /* Update internals */
         self.abbreviation_definition_stack
