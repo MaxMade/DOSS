@@ -1,0 +1,668 @@
+use std::convert::TryFrom;
+use std::fmt::Display;
+
+use crate::error;
+
+#[derive(Debug, PartialEq)]
+pub enum FunctionCode {
+    DeclareBlocks = 1,
+    InstBinop = 2,
+    InstCast = 3,
+    InstSelect = 5,
+    InstExtractElt = 6,
+    InstInsertElt = 7,
+    InstShuffleVec = 8,
+    InstCmp = 9,
+    InstRet = 10,
+    InstBr = 11,
+    InstSwitch = 12,
+    InstInvoke = 13,
+    InstUnreachable = 15,
+    InstPhi = 16,
+    InstAlloca = 19,
+    InstLoad = 20,
+    InstVaarg = 23,
+    InstExtractVal = 26,
+    InstInsertVal = 27,
+    InstCmp2 = 28,
+    InstVselect = 29,
+    InstIndirectBr = 31,
+    InstVall = 34,
+    DebugLoc = 35,
+    InstFence = 36,
+    InstResume = 39,
+    InstLoadAtomic = 41,
+    InstGep = 43,
+    InstStore = 44,
+    InstStoreAtomic = 45,
+    InstCmpxchg = 46,
+    InstLandingPad = 47,
+    InstCleanupRet = 48,
+    InstCatchRet = 49,
+    InstCatchPad = 50,
+    InstCleanupPad = 51,
+    InstCatchSwitch = 52,
+    OperandBundle = 55,
+    InstUnop = 56,
+    InstCallbr = 57,
+    InstFreeze = 58,
+    InstAtomicRMW = 59,
+    BlockaddrUsers = 60,
+}
+
+impl Display for FunctionCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DeclareBlocks => write!(f, "DeclareBlocks"),
+            Self::InstBinop => write!(f, "InstBinop"),
+            Self::InstCast => write!(f, "InstCast"),
+            Self::InstSelect => write!(f, "InstSelect"),
+            Self::InstExtractElt => write!(f, "InstExtractElt"),
+            Self::InstInsertElt => write!(f, "InstInsertElt"),
+            Self::InstShuffleVec => write!(f, "InstShuffleVec"),
+            Self::InstCmp => write!(f, "InstCmp"),
+            Self::InstRet => write!(f, "InstRet"),
+            Self::InstBr => write!(f, "InstBr"),
+            Self::InstSwitch => write!(f, "InstSwitch"),
+            Self::InstInvoke => write!(f, "InstInvoke"),
+            Self::InstUnreachable => write!(f, "InstUnreachable"),
+            Self::InstPhi => write!(f, "InstPhi"),
+            Self::InstAlloca => write!(f, "InstAlloca"),
+            Self::InstLoad => write!(f, "InstLoad"),
+            Self::InstVaarg => write!(f, "InstVaarg"),
+            Self::InstExtractVal => write!(f, "InstExtractVal"),
+            Self::InstInsertVal => write!(f, "InstInsertVal"),
+            Self::InstCmp2 => write!(f, "InstCmp2"),
+            Self::InstVselect => write!(f, "InstVselect"),
+            Self::InstIndirectBr => write!(f, "InstIndirectBr"),
+            Self::InstVall => write!(f, "InstVall"),
+            Self::DebugLoc => write!(f, "DebugLoc"),
+            Self::InstFence => write!(f, "InstFence"),
+            Self::InstResume => write!(f, "InstResume"),
+            Self::InstLoadAtomic => write!(f, "InstLoadAtomic"),
+            Self::InstGep => write!(f, "InstGep"),
+            Self::InstStore => write!(f, "InstStore"),
+            Self::InstStoreAtomic => write!(f, "InstStoreAtomic"),
+            Self::InstCmpxchg => write!(f, "InstCmpxchg"),
+            Self::InstLandingPad => write!(f, "InstLandingPad"),
+            Self::InstCleanupRet => write!(f, "InstCleanupRet"),
+            Self::InstCatchRet => write!(f, "InstCatchRet"),
+            Self::InstCatchPad => write!(f, "InstCatchPad"),
+            Self::InstCleanupPad => write!(f, "InstCleanupPad"),
+            Self::InstCatchSwitch => write!(f, "InstCatchSwitch"),
+            Self::OperandBundle => write!(f, "OperandBundle"),
+            Self::InstUnop => write!(f, "InstUnop"),
+            Self::InstCallbr => write!(f, "InstCallbr"),
+            Self::InstFreeze => write!(f, "InstFreeze"),
+            Self::InstAtomicRMW => write!(f, "InstAtomicRMW"),
+            Self::BlockaddrUsers => write!(f, "BlockaddrUsers"),
+        }
+    }
+}
+
+impl TryFrom<usize> for FunctionCode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::DeclareBlocks as usize {
+            Ok(Self::DeclareBlocks)
+        } else if value == Self::InstBinop as usize {
+            Ok(Self::InstBinop)
+        } else if value == Self::InstCast as usize {
+            Ok(Self::InstCast)
+        } else if value == Self::InstSelect as usize {
+            Ok(Self::InstSelect)
+        } else if value == Self::InstExtractElt as usize {
+            Ok(Self::InstExtractElt)
+        } else if value == Self::InstInsertElt as usize {
+            Ok(Self::InstInsertElt)
+        } else if value == Self::InstShuffleVec as usize {
+            Ok(Self::InstShuffleVec)
+        } else if value == Self::InstCmp as usize {
+            Ok(Self::InstCmp)
+        } else if value == Self::InstRet as usize {
+            Ok(Self::InstRet)
+        } else if value == Self::InstBr as usize {
+            Ok(Self::InstBr)
+        } else if value == Self::InstSwitch as usize {
+            Ok(Self::InstSwitch)
+        } else if value == Self::InstInvoke as usize {
+            Ok(Self::InstInvoke)
+        } else if value == Self::InstUnreachable as usize {
+            Ok(Self::InstUnreachable)
+        } else if value == Self::InstPhi as usize {
+            Ok(Self::InstPhi)
+        } else if value == Self::InstAlloca as usize {
+            Ok(Self::InstAlloca)
+        } else if value == Self::InstLoad as usize {
+            Ok(Self::InstLoad)
+        } else if value == Self::InstVaarg as usize {
+            Ok(Self::InstVaarg)
+        } else if value == Self::InstExtractVal as usize {
+            Ok(Self::InstExtractVal)
+        } else if value == Self::InstInsertVal as usize {
+            Ok(Self::InstInsertVal)
+        } else if value == Self::InstCmp2 as usize {
+            Ok(Self::InstCmp2)
+        } else if value == Self::InstVselect as usize {
+            Ok(Self::InstVselect)
+        } else if value == Self::InstIndirectBr as usize {
+            Ok(Self::InstIndirectBr)
+        } else if value == Self::InstVall as usize {
+            Ok(Self::InstVall)
+        } else if value == Self::DebugLoc as usize {
+            Ok(Self::DebugLoc)
+        } else if value == Self::InstFence as usize {
+            Ok(Self::InstFence)
+        } else if value == Self::InstResume as usize {
+            Ok(Self::InstResume)
+        } else if value == Self::InstLoadAtomic as usize {
+            Ok(Self::InstLoadAtomic)
+        } else if value == Self::InstGep as usize {
+            Ok(Self::InstGep)
+        } else if value == Self::InstStore as usize {
+            Ok(Self::InstStore)
+        } else if value == Self::InstStoreAtomic as usize {
+            Ok(Self::InstStoreAtomic)
+        } else if value == Self::InstCmpxchg as usize {
+            Ok(Self::InstCmpxchg)
+        } else if value == Self::InstLandingPad as usize {
+            Ok(Self::InstLandingPad)
+        } else if value == Self::InstCleanupRet as usize {
+            Ok(Self::InstCleanupRet)
+        } else if value == Self::InstCatchRet as usize {
+            Ok(Self::InstCatchRet)
+        } else if value == Self::InstCatchPad as usize {
+            Ok(Self::InstCatchPad)
+        } else if value == Self::InstCleanupPad as usize {
+            Ok(Self::InstCleanupPad)
+        } else if value == Self::InstCatchSwitch as usize {
+            Ok(Self::InstCatchSwitch)
+        } else if value == Self::OperandBundle as usize {
+            Ok(Self::OperandBundle)
+        } else if value == Self::InstUnop as usize {
+            Ok(Self::InstUnop)
+        } else if value == Self::InstCallbr as usize {
+            Ok(Self::InstCallbr)
+        } else if value == Self::InstFreeze as usize {
+            Ok(Self::InstFreeze)
+        } else if value == Self::InstAtomicRMW as usize {
+            Ok(Self::InstAtomicRMW)
+        } else if value == Self::BlockaddrUsers as usize {
+            Ok(Self::BlockaddrUsers)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum CastOpcode {
+    Trunc = 0,
+    ZExt = 1,
+    SExt = 2,
+    FpToUi = 3,
+    FpToSi = 4,
+    UiToFp = 5,
+    SiToFp = 6,
+    FpTrunc = 7,
+    FpExt = 8,
+    PtrToInt = 9,
+    IntToPtr = 10,
+    BitCast = 11,
+    AddrspaceCast = 12,
+}
+
+impl Display for CastOpcode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Trunc => write!(f, "Trunc"),
+            Self::ZExt => write!(f, "ZExt"),
+            Self::SExt => write!(f, "SExt"),
+            Self::FpToUi => write!(f, "FpToUi"),
+            Self::FpToSi => write!(f, "FpToSi"),
+            Self::UiToFp => write!(f, "UiToFp"),
+            Self::SiToFp => write!(f, "SiToFp"),
+            Self::FpTrunc => write!(f, "FpTrunc"),
+            Self::FpExt => write!(f, "FpExt"),
+            Self::PtrToInt => write!(f, "PtrToInt"),
+            Self::IntToPtr => write!(f, "IntToPtr"),
+            Self::BitCast => write!(f, "BitCast"),
+            Self::AddrspaceCast => write!(f, "AddrspaceCast"),
+        }
+    }
+}
+
+impl TryFrom<usize> for CastOpcode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Trunc as usize {
+            Ok(Self::Trunc)
+        } else if value == Self::ZExt as usize {
+            Ok(Self::ZExt)
+        } else if value == Self::SExt as usize {
+            Ok(Self::SExt)
+        } else if value == Self::FpToUi as usize {
+            Ok(Self::FpToUi)
+        } else if value == Self::FpToSi as usize {
+            Ok(Self::FpToSi)
+        } else if value == Self::UiToFp as usize {
+            Ok(Self::UiToFp)
+        } else if value == Self::SiToFp as usize {
+            Ok(Self::SiToFp)
+        } else if value == Self::FpTrunc as usize {
+            Ok(Self::FpTrunc)
+        } else if value == Self::FpExt as usize {
+            Ok(Self::FpExt)
+        } else if value == Self::PtrToInt as usize {
+            Ok(Self::PtrToInt)
+        } else if value == Self::IntToPtr as usize {
+            Ok(Self::IntToPtr)
+        } else if value == Self::BitCast as usize {
+            Ok(Self::BitCast)
+        } else if value == Self::AddrspaceCast as usize {
+            Ok(Self::AddrspaceCast)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum UnaryOpcode {
+    FNeg = 0,
+}
+
+impl Display for UnaryOpcode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::FNeg => write!(f, "FNeg"),
+        }
+    }
+}
+
+impl TryFrom<usize> for UnaryOpcode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::FNeg as usize {
+            Ok(Self::FNeg)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum BinaryOpcode {
+    Add = 0,
+    Sub = 1,
+    Mul = 2,
+    Udiv = 3,
+    Sdiv = 4,
+    Urem = 5,
+    Srem = 6,
+    Shl = 7,
+    Lshr = 8,
+    Ashr = 9,
+    And = 10,
+    Or = 11,
+    Xor = 12,
+}
+
+impl Display for BinaryOpcode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Add => write!(f, "Add"),
+            Self::Sub => write!(f, "Sub"),
+            Self::Mul => write!(f, "Mul"),
+            Self::Udiv => write!(f, "Udiv"),
+            Self::Sdiv => write!(f, "Sdiv"),
+            Self::Urem => write!(f, "Urem"),
+            Self::Srem => write!(f, "Srem"),
+            Self::Shl => write!(f, "Shl"),
+            Self::Lshr => write!(f, "Lshr"),
+            Self::Ashr => write!(f, "Ashr"),
+            Self::And => write!(f, "And"),
+            Self::Or => write!(f, "Or"),
+            Self::Xor => write!(f, "Xor"),
+        }
+    }
+}
+
+impl TryFrom<usize> for BinaryOpcode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Add as usize {
+            Ok(Self::Add)
+        } else if value == Self::Sub as usize {
+            Ok(Self::Sub)
+        } else if value == Self::Mul as usize {
+            Ok(Self::Mul)
+        } else if value == Self::Udiv as usize {
+            Ok(Self::Udiv)
+        } else if value == Self::Sdiv as usize {
+            Ok(Self::Sdiv)
+        } else if value == Self::Urem as usize {
+            Ok(Self::Urem)
+        } else if value == Self::Srem as usize {
+            Ok(Self::Srem)
+        } else if value == Self::Shl as usize {
+            Ok(Self::Shl)
+        } else if value == Self::Lshr as usize {
+            Ok(Self::Lshr)
+        } else if value == Self::Ashr as usize {
+            Ok(Self::Ashr)
+        } else if value == Self::And as usize {
+            Ok(Self::And)
+        } else if value == Self::Or as usize {
+            Ok(Self::Or)
+        } else if value == Self::Xor as usize {
+            Ok(Self::Xor)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum RMWOperation {
+    Xchg = 0,
+    Add = 1,
+    Sub = 2,
+    And = 3,
+    Nand = 4,
+    Or = 5,
+    Xor = 6,
+    Max = 7,
+    Min = 8,
+    Umax = 9,
+    Umin = 10,
+    Fadd = 11,
+    Fsub = 12,
+    Fmax = 13,
+    Fmin = 14,
+}
+
+impl Display for RMWOperation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Xchg => write!(f, "Xchg"),
+            Self::Add => write!(f, "Add"),
+            Self::Sub => write!(f, "Sub"),
+            Self::And => write!(f, "And"),
+            Self::Nand => write!(f, "Nand"),
+            Self::Or => write!(f, "Or"),
+            Self::Xor => write!(f, "Xor"),
+            Self::Max => write!(f, "Max"),
+            Self::Min => write!(f, "Min"),
+            Self::Umax => write!(f, "Umax"),
+            Self::Umin => write!(f, "Umin"),
+            Self::Fadd => write!(f, "Fadd"),
+            Self::Fsub => write!(f, "Fsub"),
+            Self::Fmax => write!(f, "Fmax"),
+            Self::Fmin => write!(f, "Fmin"),
+        }
+    }
+}
+
+impl TryFrom<usize> for RMWOperation {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Xchg as usize {
+            Ok(Self::Xchg)
+        } else if value == Self::Add as usize {
+            Ok(Self::Add)
+        } else if value == Self::Sub as usize {
+            Ok(Self::Sub)
+        } else if value == Self::And as usize {
+            Ok(Self::And)
+        } else if value == Self::Nand as usize {
+            Ok(Self::Nand)
+        } else if value == Self::Or as usize {
+            Ok(Self::Or)
+        } else if value == Self::Xor as usize {
+            Ok(Self::Xor)
+        } else if value == Self::Max as usize {
+            Ok(Self::Max)
+        } else if value == Self::Min as usize {
+            Ok(Self::Min)
+        } else if value == Self::Umax as usize {
+            Ok(Self::Umax)
+        } else if value == Self::Umin as usize {
+            Ok(Self::Umin)
+        } else if value == Self::Fadd as usize {
+            Ok(Self::Fadd)
+        } else if value == Self::Fsub as usize {
+            Ok(Self::Fsub)
+        } else if value == Self::Fmax as usize {
+            Ok(Self::Fmax)
+        } else if value == Self::Fmin as usize {
+            Ok(Self::Fmin)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum OverflowingBinaryOperatorOptionalFlag {
+    NoUnsignedWrap = 0,
+    NoSignedWrap = 1,
+}
+
+impl Display for OverflowingBinaryOperatorOptionalFlag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoUnsignedWrap => write!(f, "NoUnsignedWrap"),
+            Self::NoSignedWrap => write!(f, "NoSignedWrap"),
+        }
+    }
+}
+
+impl TryFrom<usize> for OverflowingBinaryOperatorOptionalFlag {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::NoUnsignedWrap as usize {
+            Ok(Self::NoUnsignedWrap)
+        } else if value == Self::NoSignedWrap as usize {
+            Ok(Self::NoSignedWrap)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum FastMathMap {
+    UnsafeAlgebra = (1 << 0),
+    NoNans = (1 << 1),
+    NoInfs = (1 << 2),
+    NoSignedZeros = (1 << 3),
+    AllowReciprocal = (1 << 4),
+    AllowContract = (1 << 5),
+    ApproxFunc = (1 << 6),
+    AllowReassoc = (1 << 7),
+}
+
+impl Display for FastMathMap {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnsafeAlgebra => write!(f, "UnsafeAlgebra"),
+            Self::NoNans => write!(f, "NoNans"),
+            Self::NoInfs => write!(f, "NoInfs"),
+            Self::NoSignedZeros => write!(f, "NoSignedZeros"),
+            Self::AllowReciprocal => write!(f, "AllowReciprocal"),
+            Self::AllowContract => write!(f, "AllowContract"),
+            Self::ApproxFunc => write!(f, "ApproxFunc"),
+            Self::AllowReassoc => write!(f, "AllowReassoc"),
+        }
+    }
+}
+
+impl TryFrom<usize> for FastMathMap {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::UnsafeAlgebra as usize {
+            Ok(Self::UnsafeAlgebra)
+        } else if value == Self::NoNans as usize {
+            Ok(Self::NoNans)
+        } else if value == Self::NoInfs as usize {
+            Ok(Self::NoInfs)
+        } else if value == Self::NoSignedZeros as usize {
+            Ok(Self::NoSignedZeros)
+        } else if value == Self::AllowReciprocal as usize {
+            Ok(Self::AllowReciprocal)
+        } else if value == Self::AllowContract as usize {
+            Ok(Self::AllowContract)
+        } else if value == Self::ApproxFunc as usize {
+            Ok(Self::ApproxFunc)
+        } else if value == Self::AllowReassoc as usize {
+            Ok(Self::AllowReassoc)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum PossiblyExactOperatorOptionalFlag {
+    Exact = 0,
+}
+
+impl Display for PossiblyExactOperatorOptionalFlag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Exact")
+    }
+}
+
+impl TryFrom<usize> for PossiblyExactOperatorOptionalFlag {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Exact as usize {
+            Ok(Self::Exact)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum AtomicOrderingCode {
+    NotAtomic = 0,
+    Unordered = 1,
+    Monotonic = 2,
+    Acquire = 3,
+    Release = 4,
+    AcqRel = 5,
+    SeqCst = 6,
+}
+
+impl Display for AtomicOrderingCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotAtomic => write!(f, "NotAtomic"),
+            Self::Unordered => write!(f, "Unordered"),
+            Self::Monotonic => write!(f, "Monotonic"),
+            Self::Acquire => write!(f, "Acquire"),
+            Self::Release => write!(f, "Release"),
+            Self::AcqRel => write!(f, "AcqRel"),
+            Self::SeqCst => write!(f, "SeqCst"),
+        }
+    }
+}
+
+impl TryFrom<usize> for AtomicOrderingCode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::NotAtomic as usize {
+            Ok(Self::NotAtomic)
+        } else if value == Self::Unordered as usize {
+            Ok(Self::Unordered)
+        } else if value == Self::Monotonic as usize {
+            Ok(Self::Monotonic)
+        } else if value == Self::Acquire as usize {
+            Ok(Self::Acquire)
+        } else if value == Self::Release as usize {
+            Ok(Self::Release)
+        } else if value == Self::AcqRel as usize {
+            Ok(Self::AcqRel)
+        } else if value == Self::SeqCst as usize {
+            Ok(Self::SeqCst)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
+#[derive(Debug, PartialEq)]
+pub enum CallMarkersFlag {
+    Tail = 0,
+    CConv = 1,
+    MustTail = 14,
+    ExplicitType = 15,
+    Notail = 16,
+    Fmf = 17,
+}
+
+impl Display for CallMarkersFlag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Tail => write!(f, "Tail"),
+            Self::CConv => write!(f, "CConv"),
+            Self::MustTail => write!(f, "MustTail"),
+            Self::ExplicitType => write!(f, "ExplicitType"),
+            Self::Notail => write!(f, "Notail"),
+            Self::Fmf => write!(f, "Fmf"),
+        }
+    }
+}
+
+impl TryFrom<usize> for CallMarkersFlag {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Tail as usize {
+            Ok(Self::Tail)
+        } else if value == Self::CConv as usize {
+            Ok(Self::CConv)
+        } else if value == Self::MustTail as usize {
+            Ok(Self::MustTail)
+        } else if value == Self::ExplicitType as usize {
+            Ok(Self::ExplicitType)
+        } else if value == Self::Notail as usize {
+            Ok(Self::Notail)
+        } else if value == Self::Fmf as usize {
+            Ok(Self::Fmf)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
