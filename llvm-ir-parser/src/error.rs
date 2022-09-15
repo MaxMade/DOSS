@@ -12,6 +12,7 @@ pub enum JitError {
     InvalidIdentificationCode { code: usize },
     InvalidMetadataCode { code: usize },
     InvalidComdatSelectionKindCode { code: usize },
+    InvalidAbbreviationOperandCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -53,6 +54,9 @@ impl Display for JitError {
             }
             JitError::InvalidComdatSelectionKindCode { code } => {
                 write!(f, "Invalid compat selection kind code: {}", code)
+            }
+            JitError::InvalidAbbreviationOperandCode { code } => {
+                write!(f, "Invalid abbreviation operand code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
