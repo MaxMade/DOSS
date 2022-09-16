@@ -28,9 +28,9 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     /* Create bitcode reader */
     let mut bitreader = bitcode::bitreader::BitReader::new(bitcode);
 
-    /* Create module */
-    let module = match bitcode::module::Module::new(&mut bitreader) {
-        Ok(module) => module,
+    /* Create bitcode abstraction */
+    let bitcode = match bitcode::bitcode::Bitcode::new(&mut bitreader) {
+        Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to create module from bitcode reader: {}", error);
             return Err(error);

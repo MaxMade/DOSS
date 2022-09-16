@@ -12,7 +12,7 @@ use crate::codes::abbreviation_id;
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 
-pub struct Module {
+pub struct Bitcode {
     pub producer: String,
     pub epoch: Option<usize>,
 
@@ -23,7 +23,7 @@ pub struct Module {
         HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
 }
 
-impl Module {
+impl Bitcode {
     pub fn new(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(bitreader) {
@@ -32,7 +32,7 @@ impl Module {
         }
 
         /* Prepare module */
-        let mut module = Module {
+        let mut module = Bitcode {
             producer: String::new(),
             epoch: None,
 
