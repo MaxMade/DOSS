@@ -306,7 +306,7 @@ impl Module {
 
         /* Align to 32 bits */
         match bitreader.align(32) {
-            Ok(_) => { /* Nothing to do here */ },
+            Ok(_) => { /* Nothing to do here */ }
             Err(error) => {
                 log::error!("Unable to align block end to multiple of 32bits: {}", error);
                 return Err(error);
