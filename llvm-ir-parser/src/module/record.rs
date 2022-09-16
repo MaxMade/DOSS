@@ -285,3 +285,72 @@ impl AbbreviatedRecordOperand {
         }
     }
 }
+
+#[derive(Debug, Clone)]
+pub struct UnabbreviatedRecord {
+    pub code: usize,
+    pub operands: Vec<usize>,
+}
+
+impl Display for UnabbreviatedRecord {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let str_operands: Vec<String> = self
+            .operands
+            .iter()
+            .clone()
+            .map(|e| e.to_string())
+            .collect();
+        let str_operands = str_operands.join(", ");
+
+        write!(
+            f,
+            "UnabbreviatedRecord(Code: {}, Operands: [{}])",
+            self.code, str_operands
+        )
+    }
+}
+
+impl UnabbreviatedRecord {
+    pub fn parse(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
+        /* Try to read code */
+        let code = match bitreader.get_variable_width_integer(6) {
+            Ok(code) => code,
+            Err(error) => {
+                log::error!("Unable to read code of unabbreviated record: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to read number of operands */
+        let num_operands = match bitreader.get_variable_width_integer(6) {
+            Ok(num_operands) => num_operands,
+            Err(error) => {
+                log::error!(
+                    "Unable to read number of operands for unabbreviated record: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let mut operands = Vec::new();
+        for i in 0..num_operands {
+            /* Try to read next operand */
+            let operand = match bitreader.get_variable_width_integer(6) {
+                Ok(operand) => operand,
+                Err(error) => {
+                    log::error!(
+                        "Unable to read operand within unabbreviated record: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            operands.push(operand);
+        }
+
+        let ret = Self { code, operands };
+        return Ok(ret);
+    }
+}
