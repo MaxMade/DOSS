@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::bitreader;
+use crate::bitcode::module;
 use crate::bitcode::identification;
 use crate::bitcode::record;
 use crate::codes::abbreviation_id;
@@ -15,6 +16,7 @@ const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 pub struct Bitcode {
     pub producer: String,
     pub epoch: Option<usize>,
+    pub version: Option<usize>,
 
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
@@ -35,6 +37,7 @@ impl Bitcode {
         let mut module = Bitcode {
             producer: String::new(),
             epoch: None,
+            version: None,
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -351,7 +354,24 @@ impl Bitcode {
         /* Process block-specific unabbreviated record */
         match block_id {
             codes::block_id::BlockID::BlockInfo => todo!("TODO: process {} for BlockInfo", record),
-            codes::block_id::BlockID::Module => todo!("TODO: process {} for Module", record),
+
+            codes::block_id::BlockID::Module => {
+                let module = match module::Module::try_from(record) {
+                    Ok(module) => module,
+                    Err(error) => {
+                        log::error!("Unable to process module entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", module);
+
+                match module {
+                    module::Module::Version { value } => {
+                        self.version = Some(value);
+                    }
+                }
+            }
+
             codes::block_id::BlockID::ParamAttr => todo!("TODO: process {} for ParamAttr", record),
             codes::block_id::BlockID::ParamAttrGroup => {
                 todo!("TODO: process {} for ParamAttrGroup", record)
