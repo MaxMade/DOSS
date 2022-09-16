@@ -58,7 +58,19 @@ impl Module {
 
             /* Process entry */
             match abbreviation_id {
-                abbreviation_id::AbbreviationID::EndBlock => todo!(),
+                abbreviation_id::AbbreviationID::EndBlock => {
+                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+
+                    if let Err(error) = module.process_end_block(bitreader) {
+                        log::error!(
+                            "Unable to process abbreviation ID {}: {}",
+                            abbreviation_id,
+                            error
+                        );
+                        return Err(error);
+                    };
+                }
+
                 abbreviation_id::AbbreviationID::EnterSubblock => {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
 
@@ -255,6 +267,51 @@ impl Module {
             .last_mut()
             .unwrap()
             .push(abbreviation_definition);
+
+        Ok(())
+    }
+
+    fn process_end_block(
+        &mut self,
+        bitreader: &mut bitreader::BitReader,
+    ) -> Result<(), error::JitError> {
+        /* Update internals */
+        if self.abbreviation_id_width_stack.pop().is_none() {
+            let error = error::JitError::UnexpectedEndBlock;
+            log::error!("{}", error);
+            return Err(error);
+        };
+
+        let block_id = match self.block_id_stack.pop() {
+            Some(id) => id,
+            None => {
+                let error = error::JitError::UnexpectedEndBlock;
+                log::error!("{}", error);
+                return Err(error);
+            }
+        };
+
+        if self.abbreviation_definition_stack.pop().is_none() {
+            let error = error::JitError::UnexpectedEndBlock;
+            log::error!("{}", error);
+            return Err(error);
+        };
+
+        assert!(self.abbreviation_id_width_stack.len() == self.block_id_stack.len() + 1);
+        assert!(
+            self.abbreviation_id_width_stack.len() == self.abbreviation_definition_stack.len() + 1
+        );
+
+        log::info!("Leave block with {}", block_id,);
+
+        /* Align to 32 bits */
+        match bitreader.align(32) {
+            Ok(_) => { /* Nothing to do here */ },
+            Err(error) => {
+                log::error!("Unable to align block end to multiple of 32bits: {}", error);
+                return Err(error);
+            }
+        }
 
         Ok(())
     }

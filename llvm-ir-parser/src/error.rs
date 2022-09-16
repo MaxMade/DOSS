@@ -22,6 +22,7 @@ pub enum JitError {
     UnexpectedAbbreviationDefinition,
     UnkownAbbrevationDefinitionID,
     InvalidAbbrevationDefinitionOperand,
+    UnexpectedEndBlock,
 }
 
 impl Display for JitError {
@@ -82,6 +83,9 @@ impl Display for JitError {
             }
             JitError::InvalidAbbrevationDefinitionOperand => {
                 write!(f, "Invalid abbreviation definition operand")
+            }
+            JitError::UnexpectedEndBlock => {
+                write!(f, "Unexpected end block abbreviation ID")
             }
         }
     }
