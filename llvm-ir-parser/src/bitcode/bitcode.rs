@@ -5,8 +5,8 @@ use std::collections::HashMap;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::bitreader;
-use crate::bitcode::module;
 use crate::bitcode::identification;
+use crate::bitcode::module;
 use crate::bitcode::record;
 use crate::codes::abbreviation_id;
 
