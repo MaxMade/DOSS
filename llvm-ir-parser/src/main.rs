@@ -1,4 +1,3 @@
-mod bitreader;
 mod codes;
 mod error;
 mod module;
@@ -27,7 +26,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     };
 
     /* Create bitcode reader */
-    let mut bitreader = bitreader::BitReader::new(bitcode);
+    let mut bitreader = module::bitreader::BitReader::new(bitcode);
 
     /* Create module */
     let module = match module::module::Module::new(&mut bitreader) {

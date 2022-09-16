@@ -1,10 +1,11 @@
-use crate::{bitreader, codes, error};
+use crate::{codes, error};
 use std::convert::TryFrom;
 
 use std::collections::HashMap;
 
 use crate::codes::abbreviation_id;
 use crate::module::abbreviation_definition;
+use crate::module::bitreader;
 use crate::module::record;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
