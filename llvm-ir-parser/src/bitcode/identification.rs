@@ -1,9 +1,9 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+use crate::bitcode::record;
 use crate::codes;
 use crate::error;
-use crate::module::record;
 
 #[derive(Debug)]
 pub enum Identification {

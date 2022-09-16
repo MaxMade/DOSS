@@ -1,7 +1,7 @@
 use std::fmt::Display;
 
+use crate::bitcode;
 use crate::error;
-use crate::module;
 
 #[derive(Debug, Clone)]
 pub struct AbbreviatedRecord {
@@ -17,8 +17,8 @@ impl Display for AbbreviatedRecord {
 
 impl AbbreviatedRecord {
     pub fn parse(
-        defintion: &module::abbreviation_definition::AbbreviationDefinition,
-        bitreader: &mut module::bitreader::BitReader,
+        defintion: &bitcode::abbreviation_definition::AbbreviationDefinition,
+        bitreader: &mut bitcode::bitreader::BitReader,
     ) -> Result<Self, error::JitError> {
         let mut values = Vec::new();
 
@@ -26,7 +26,7 @@ impl AbbreviatedRecord {
         while i < defintion.operands.len() {
             let operand = &defintion.operands[i];
             match operand {
-                module::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(_) => {
+                bitcode::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(_) => {
                     let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
                         Ok(value) => value,
                         Err(error) => {
@@ -37,7 +37,7 @@ impl AbbreviatedRecord {
 
                     values.push(value);
                 }
-                module::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(_) => {
+                bitcode::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(_) => {
                     let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
                         Ok(value) => value,
                         Err(error) => {
@@ -48,7 +48,7 @@ impl AbbreviatedRecord {
 
                     values.push(value);
                 }
-                module::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_) => {
+                bitcode::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_) => {
                     let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
                         Ok(value) => value,
                         Err(error) => {
@@ -59,7 +59,7 @@ impl AbbreviatedRecord {
 
                     values.push(value);
                 }
-                module::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
+                bitcode::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
                     /* Try to read length (as the first array entry) */
                     let length = match bitreader.get_variable_width_integer(6) {
                         Ok(length) => length,
@@ -82,7 +82,9 @@ impl AbbreviatedRecord {
 
                     /* Sanity check of next_operand */
                     match next_operand {
-                        module::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(_) | module::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_) | module::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => { /* Nothing to do here */ }
+                        bitcode::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(_)
+                            | bitcode::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_)
+                            | bitcode::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => { /* Nothing to do here */ }
                         _ => {
                             let error = error::JitError::InvalidAbbrevationDefinitionOperand;
                             log::error!("Invalid array abbreviated record operand type: {}", error);
@@ -107,7 +109,7 @@ impl AbbreviatedRecord {
                     values.push(AbbreviatedRecordOperand::ArrayOperand { values: elements });
                 }
 
-                module::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => {
+                bitcode::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => {
                     let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
                         Ok(value) => value,
                         Err(error) => {
@@ -118,7 +120,7 @@ impl AbbreviatedRecord {
 
                     values.push(value);
                 }
-                module::abbreviation_definition::AbbreviationDefinitionOperand::BlobEncodedOperand => {
+                bitcode::abbreviation_definition::AbbreviationDefinitionOperand::BlobEncodedOperand => {
                     let value = match AbbreviatedRecordOperand::parse(operand, bitreader) {
                         Ok(value) => value,
                         Err(error) => {
@@ -189,15 +191,15 @@ impl Display for AbbreviatedRecordOperand {
 
 impl AbbreviatedRecordOperand {
     pub fn parse(
-        operand: &module::abbreviation_definition::AbbreviationDefinitionOperand,
-        bitreader: &mut module::bitreader::BitReader,
+        operand: &bitcode::abbreviation_definition::AbbreviationDefinitionOperand,
+        bitreader: &mut bitcode::bitreader::BitReader,
     ) -> Result<Self, error::JitError> {
         match operand {
-            module::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(value) => {
+            bitcode::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(value) => {
                 return Ok(Self::LiteralOperand { value: *value });
             }
 
-            module::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(width) => {
+            bitcode::abbreviation_definition::AbbreviationDefinitionOperand::FixedEncodedOperand(width) => {
                 /* Try to read fixed-width abbreviated record operand */
                 let value = match bitreader.get_fixed_width_integer(*width) {
                     Ok(value) => value,
@@ -210,7 +212,7 @@ impl AbbreviatedRecordOperand {
                 return Ok(Self::FixedWidthOperand { value });
             }
 
-            module::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(width) => {
+            bitcode::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(width) => {
                 /* Try to read variable-width abbreviated record operand */
                 let value = match bitreader.get_variable_width_integer(*width) {
                     Ok(value) => value,
@@ -223,11 +225,11 @@ impl AbbreviatedRecordOperand {
                 return Ok(Self::VariableWidthOperand { value });
             }
 
-            module::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
+            bitcode::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
                 panic!("AbbreviatedRecordOperand::parse(...) must *not* be invoked with ArrayEncodedOperand");
             }
 
-            module::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => {
+            bitcode::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => {
                 /* Try to read char6 abbreviated record operand */
                 let value = match bitreader.get_fixed_width_integer(6) {
                     Ok(value) => value,
@@ -248,7 +250,7 @@ impl AbbreviatedRecordOperand {
                 return Ok(Self::Char6Operand { value: COMMON_CHARACTERS[value] });
             }
 
-            module::abbreviation_definition::AbbreviationDefinitionOperand::BlobEncodedOperand => {
+            bitcode::abbreviation_definition::AbbreviationDefinitionOperand::BlobEncodedOperand => {
                     /* Try to read length (as the first blob entry) */
                     let length = match bitreader.get_variable_width_integer(6) {
                         Ok(length) => length,
@@ -310,7 +312,7 @@ impl Display for UnabbreviatedRecord {
 }
 
 impl UnabbreviatedRecord {
-    pub fn parse(bitreader: &mut module::bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read code */
         let code = match bitreader.get_variable_width_integer(6) {
             Ok(code) => code,
@@ -357,7 +359,7 @@ impl UnabbreviatedRecord {
 #[derive(Debug, Clone)]
 pub enum Record {
     AbbreviatedRecord(AbbreviatedRecord),
-    UnabbreviatedRecord(UnabbreviatedRecord)
+    UnabbreviatedRecord(UnabbreviatedRecord),
 }
 
 impl Display for Record {
