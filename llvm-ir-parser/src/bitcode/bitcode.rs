@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::bitreader;
+use crate::bitcode::block_info;
 use crate::bitcode::identification;
 use crate::bitcode::module;
 use crate::bitcode::record;
@@ -23,6 +24,7 @@ pub struct Bitcode {
     abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
     global_abbreviation_definitions_map:
         HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
+    block_info_target: Option<codes::block_id::BlockID>,
 }
 
 impl Bitcode {
@@ -43,6 +45,7 @@ impl Bitcode {
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
+            block_info_target: None,
         };
 
         /* Try parsing bitcode */
@@ -353,7 +356,39 @@ impl Bitcode {
 
         /* Process block-specific unabbreviated record */
         match block_id {
-            codes::block_id::BlockID::BlockInfo => todo!("TODO: process {} for BlockInfo", record),
+            codes::block_id::BlockID::BlockInfo => {
+                let blockinfo = match block_info::BlockInfo::try_from(record) {
+                    Ok(blockinfo) => blockinfo,
+                    Err(error) => {
+                        log::error!("Unable to process blockinfo entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", blockinfo);
+
+                match blockinfo {
+                    block_info::BlockInfo::SetBID { id } => {
+                        let target_block_id = match codes::block_id::BlockID::try_from(id) {
+                            Ok(target_block_id) => target_block_id,
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to interpret SetBID target within blockinfo entry: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        };
+
+                        self.block_info_target = Some(target_block_id);
+                    }
+                    block_info::BlockInfo::BlockName { .. } => {
+                        todo!("TODO: Process {} as BlockName", blockinfo)
+                    }
+                    block_info::BlockInfo::SetRecordName { .. } => {
+                        todo!("TODO: Process {} as SetRecordName", blockinfo)
+                    }
+                }
+            }
 
             codes::block_id::BlockID::Module => {
                 let module = match module::Module::try_from(record) {

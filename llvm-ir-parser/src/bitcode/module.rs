@@ -41,7 +41,7 @@ impl TryFrom<record::UnabbreviatedRecord> for Module {
     type Error = error::JitError;
 
     fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
-        /* Sanity check: Abbreviated record must have single operand */
+        /* Sanity check: unabbreviated record must have single operand */
         if value.operands.len() != 1 {
             let error = error::JitError::InvalidRecordOperandNumber;
             log::error!("Unable to parse {} as module entry: {}", value, error);
