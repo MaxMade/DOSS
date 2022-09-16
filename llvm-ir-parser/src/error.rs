@@ -23,6 +23,11 @@ pub enum JitError {
     UnkownAbbrevationDefinitionID,
     InvalidAbbrevationDefinitionOperand,
     UnexpectedEndBlock,
+    UnexpectedAbbreviatedRecord,
+    UnexpectedUnabbreviatedRecord,
+
+    InvalidRecordOperandNumber,
+    InvalidRecordOperandType,
 }
 
 impl Display for JitError {
@@ -86,6 +91,19 @@ impl Display for JitError {
             }
             JitError::UnexpectedEndBlock => {
                 write!(f, "Unexpected end block abbreviation ID")
+            }
+            JitError::UnexpectedAbbreviatedRecord => {
+                write!(f, "Unexpected abbreviated record")
+            }
+            JitError::UnexpectedUnabbreviatedRecord => {
+                write!(f, "Unexpected unabbreviated record")
+            }
+
+            JitError::InvalidRecordOperandNumber => {
+                write!(f, "Invalid number of record operands")
+            }
+            JitError::InvalidRecordOperandType => {
+                write!(f, "Invalid record operand type")
             }
         }
     }

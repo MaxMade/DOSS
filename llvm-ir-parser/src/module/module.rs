@@ -6,12 +6,16 @@ use std::collections::HashMap;
 use crate::codes::abbreviation_id;
 use crate::module::abbreviation_definition;
 use crate::module::bitreader;
+use crate::module::identification;
 use crate::module::record;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 
 pub struct Module {
+    pub producer: String,
+    pub epoch: Option<usize>,
+
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
     abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
@@ -29,6 +33,9 @@ impl Module {
 
         /* Prepare module */
         let mut module = Module {
+            producer: String::new(),
+            epoch: None,
+
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
@@ -108,8 +115,16 @@ impl Module {
                             return Err(error);
                         }
                     };
-                    log::warn!("TODO: Process {}", record);
+                    log::debug!("Found {}", record);
+
+
+                    /* Further process unabbreviated record */
+                    if let Err(error) = module.process_record(record::Record::UnabbreviatedRecord(record)) {
+                        log::error!("Unable to parse abbreviated record: {}", error);
+                        return Err(error);
+                    }
                 }
+
 
                 abbreviation_id::AbbreviationID::AbbreviatedRecord(id) => {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
@@ -139,7 +154,13 @@ impl Module {
                                 return Err(error);
                             }
                         };
-                    log::warn!("TODO: Process {}", record);
+                    log::debug!("Found {}", record);
+
+                    /* Further process abbreviated record */
+                    if let Err(error) = module.process_record(record::Record::AbbreviatedRecord(record)) {
+                        log::error!("Unable to parse abbreviated record: {}", error);
+                        return Err(error);
+                    }
                 }
             }
         }
@@ -306,12 +327,69 @@ impl Module {
         log::info!("Leave block with {}", block_id,);
 
         /* Align to 32 bits */
-        match bitreader.align(32) {
-            Ok(_) => { /* Nothing to do here */ }
-            Err(error) => {
-                log::error!("Unable to align block end to multiple of 32bits: {}", error);
+        if let Err(error) = bitreader.align(32) {
+            log::error!("Unable to align block end to multiple of 32bits: {}", error);
+            return Err(error);
+        }
+
+        Ok(())
+    }
+
+    fn process_record(
+        &mut self,
+        record: record::Record
+    ) -> Result<(), error::JitError> {
+        /* Get current block id */
+        let block_id = match self.block_id_stack.last() {
+            Some(id) => id,
+            None => {
+                let error = error::JitError::UnexpectedUnabbreviatedRecord;
+                log::error!("{}", error);
                 return Err(error);
             }
+        };
+
+        /* Process block-specific unabbreviated record */
+        match block_id {
+            codes::block_id::BlockID::BlockInfo => todo!("TODO: process {} for BlockInfo", record),
+            codes::block_id::BlockID::Module => todo!("TODO: process {} for Module", record),
+            codes::block_id::BlockID::ParamAttr => todo!("TODO: process {} for ParamAttr", record),
+            codes::block_id::BlockID::ParamAttrGroup => todo!("TODO: process {} for ParamAttrGroup", record),
+            codes::block_id::BlockID::Constants => todo!("TODO: process {} for Constants", record),
+            codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
+
+            codes::block_id::BlockID::Identification => {
+                let identification = match identification::Identification::try_from(record) {
+                    Ok(identification) => identification,
+                    Err(error) => {
+                        log::error!("Unable to process identification entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", identification);
+
+                match identification {
+                    identification::Identification::Producer { value } => {
+                        self.producer = value;
+                    },
+                    identification::Identification::Epoch { value } => {
+                        self.epoch = Some(value);
+                    }
+                }
+            }
+
+            codes::block_id::BlockID::ValueSymtab => todo!("TODO: process {} for ValueSymtab", record),
+            codes::block_id::BlockID::Metadata => todo!("TODO: process {} for Metadata", record),
+            codes::block_id::BlockID::MetadataAttachmentID => todo!("TODO: process {} for MetadataAttachmentID", record),
+            codes::block_id::BlockID::Type => todo!("TODO: process {} for Type", record),
+            codes::block_id::BlockID::Uselist => todo!("TODO: process {} for Uselist", record),
+            codes::block_id::BlockID::ModuleStrtab => todo!("TODO: process {} for ModuleStrtab", record),
+            codes::block_id::BlockID::OperandBundleTags => todo!("TODO: process {} for OperandBundleTags", record),
+            codes::block_id::BlockID::MetadataKind => todo!("TODO: process {} for MetadataKind", record),
+            codes::block_id::BlockID::Strtab => todo!("TODO: process {} for Strtab", record),
+            codes::block_id::BlockID::FullLTOGlobalValSummary => todo!("TODO: process {} for FullLTOGlobalValSummary", record),
+            codes::block_id::BlockID::Symtab => todo!("TODO: process {} for Symtab", record),
+            codes::block_id::BlockID::SyncScopeNames => todo!("TODO: process {} for SyncScopeNames", record),
         }
 
         Ok(())
