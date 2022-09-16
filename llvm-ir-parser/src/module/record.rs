@@ -1,6 +1,5 @@
 use std::fmt::Display;
 
-use crate::bitreader;
 use crate::error;
 use crate::module;
 
@@ -19,7 +18,7 @@ impl Display for AbbreviatedRecord {
 impl AbbreviatedRecord {
     pub fn parse(
         defintion: &module::abbreviation_definition::AbbreviationDefinition,
-        bitreader: &mut bitreader::BitReader,
+        bitreader: &mut module::bitreader::BitReader,
     ) -> Result<Self, error::JitError> {
         let mut values = Vec::new();
 
@@ -191,7 +190,7 @@ impl Display for AbbreviatedRecordOperand {
 impl AbbreviatedRecordOperand {
     pub fn parse(
         operand: &module::abbreviation_definition::AbbreviationDefinitionOperand,
-        bitreader: &mut bitreader::BitReader,
+        bitreader: &mut module::bitreader::BitReader,
     ) -> Result<Self, error::JitError> {
         match operand {
             module::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(value) => {
@@ -221,7 +220,7 @@ impl AbbreviatedRecordOperand {
                     }
                 };
 
-                return Ok(Self::FixedWidthOperand { value });
+                return Ok(Self::VariableWidthOperand { value });
             }
 
             module::abbreviation_definition::AbbreviationDefinitionOperand::ArrayEncodedOperand => {
@@ -311,7 +310,7 @@ impl Display for UnabbreviatedRecord {
 }
 
 impl UnabbreviatedRecord {
-    pub fn parse(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut module::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read code */
         let code = match bitreader.get_variable_width_integer(6) {
             Ok(code) => code,
@@ -334,7 +333,7 @@ impl UnabbreviatedRecord {
         };
 
         let mut operands = Vec::new();
-        for i in 0..num_operands {
+        for _i in 0..num_operands {
             /* Try to read next operand */
             let operand = match bitreader.get_variable_width_integer(6) {
                 Ok(operand) => operand,

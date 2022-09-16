@@ -1,9 +1,9 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
 
-use crate::bitreader;
 use crate::codes;
 use crate::error;
+use crate::module;
 
 #[derive(Debug, Clone)]
 pub struct AbbreviationDefinition {
@@ -18,7 +18,7 @@ impl Display for AbbreviationDefinition {
 }
 
 impl AbbreviationDefinition {
-    pub fn parse(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut module::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read number of operands */
         let num_operands = match bitreader.get_variable_width_integer(5) {
             Ok(value) => value,
@@ -89,7 +89,7 @@ impl Display for AbbreviationDefinitionOperand {
 }
 
 impl AbbreviationDefinitionOperand {
-    pub fn parse(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut module::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read operand type (Part 1) */
         let is_literal_operand = match bitreader.get_fixed_width_integer(1) {
             Ok(is_literal_operand) => is_literal_operand,
