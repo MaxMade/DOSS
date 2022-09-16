@@ -4,6 +4,7 @@ use std::fmt::Display;
 
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub enum BlockID {
+    BlockInfo = 0,
     Module = 8,
     ParamAttr = 9,
     ParamAttrGroup = 10,
@@ -27,6 +28,7 @@ pub enum BlockID {
 impl Display for BlockID {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::BlockInfo => write!(f, "Block Info ID"),
             Self::Module => write!(f, "Module Block ID"),
             Self::ParamAttr => write!(f, "ParamAttr Block ID"),
             Self::ParamAttrGroup => write!(f, "ParamAttrGroup Block ID"),
@@ -53,7 +55,9 @@ impl TryFrom<usize> for BlockID {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
-        if value == Self::Module as usize {
+        if value == Self::BlockInfo as usize {
+            Ok(Self::BlockInfo)
+        } else if value == Self::Module as usize {
             Ok(Self::Module)
         } else if value == Self::ParamAttr as usize {
             Ok(Self::ParamAttr)
