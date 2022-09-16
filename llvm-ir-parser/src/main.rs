@@ -1,6 +1,6 @@
+mod bitcode;
 mod codes;
 mod error;
-mod module;
 
 use env_logger;
 use std::env;
@@ -26,10 +26,10 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     };
 
     /* Create bitcode reader */
-    let mut bitreader = module::bitreader::BitReader::new(bitcode);
+    let mut bitreader = bitcode::bitreader::BitReader::new(bitcode);
 
     /* Create module */
-    let module = match module::module::Module::new(&mut bitreader) {
+    let module = match bitcode::module::Module::new(&mut bitreader) {
         Ok(module) => module,
         Err(error) => {
             eprintln!("Unable to create module from bitcode reader: {}", error);

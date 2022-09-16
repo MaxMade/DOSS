@@ -3,11 +3,11 @@ use std::convert::TryFrom;
 
 use std::collections::HashMap;
 
+use crate::bitcode::abbreviation_definition;
+use crate::bitcode::bitreader;
+use crate::bitcode::identification;
+use crate::bitcode::record;
 use crate::codes::abbreviation_id;
-use crate::module::abbreviation_definition;
-use crate::module::bitreader;
-use crate::module::identification;
-use crate::module::record;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
@@ -117,14 +117,14 @@ impl Module {
                     };
                     log::debug!("Found {}", record);
 
-
                     /* Further process unabbreviated record */
-                    if let Err(error) = module.process_record(record::Record::UnabbreviatedRecord(record)) {
+                    if let Err(error) =
+                        module.process_record(record::Record::UnabbreviatedRecord(record))
+                    {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
                     }
                 }
-
 
                 abbreviation_id::AbbreviationID::AbbreviatedRecord(id) => {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
@@ -157,7 +157,9 @@ impl Module {
                     log::debug!("Found {}", record);
 
                     /* Further process abbreviated record */
-                    if let Err(error) = module.process_record(record::Record::AbbreviatedRecord(record)) {
+                    if let Err(error) =
+                        module.process_record(record::Record::AbbreviatedRecord(record))
+                    {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
                     }
@@ -335,10 +337,7 @@ impl Module {
         Ok(())
     }
 
-    fn process_record(
-        &mut self,
-        record: record::Record
-    ) -> Result<(), error::JitError> {
+    fn process_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
         /* Get current block id */
         let block_id = match self.block_id_stack.last() {
             Some(id) => id,
@@ -354,7 +353,9 @@ impl Module {
             codes::block_id::BlockID::BlockInfo => todo!("TODO: process {} for BlockInfo", record),
             codes::block_id::BlockID::Module => todo!("TODO: process {} for Module", record),
             codes::block_id::BlockID::ParamAttr => todo!("TODO: process {} for ParamAttr", record),
-            codes::block_id::BlockID::ParamAttrGroup => todo!("TODO: process {} for ParamAttrGroup", record),
+            codes::block_id::BlockID::ParamAttrGroup => {
+                todo!("TODO: process {} for ParamAttrGroup", record)
+            }
             codes::block_id::BlockID::Constants => todo!("TODO: process {} for Constants", record),
             codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
 
@@ -371,25 +372,39 @@ impl Module {
                 match identification {
                     identification::Identification::Producer { value } => {
                         self.producer = value;
-                    },
+                    }
                     identification::Identification::Epoch { value } => {
                         self.epoch = Some(value);
                     }
                 }
             }
 
-            codes::block_id::BlockID::ValueSymtab => todo!("TODO: process {} for ValueSymtab", record),
+            codes::block_id::BlockID::ValueSymtab => {
+                todo!("TODO: process {} for ValueSymtab", record)
+            }
             codes::block_id::BlockID::Metadata => todo!("TODO: process {} for Metadata", record),
-            codes::block_id::BlockID::MetadataAttachmentID => todo!("TODO: process {} for MetadataAttachmentID", record),
+            codes::block_id::BlockID::MetadataAttachmentID => {
+                todo!("TODO: process {} for MetadataAttachmentID", record)
+            }
             codes::block_id::BlockID::Type => todo!("TODO: process {} for Type", record),
             codes::block_id::BlockID::Uselist => todo!("TODO: process {} for Uselist", record),
-            codes::block_id::BlockID::ModuleStrtab => todo!("TODO: process {} for ModuleStrtab", record),
-            codes::block_id::BlockID::OperandBundleTags => todo!("TODO: process {} for OperandBundleTags", record),
-            codes::block_id::BlockID::MetadataKind => todo!("TODO: process {} for MetadataKind", record),
+            codes::block_id::BlockID::ModuleStrtab => {
+                todo!("TODO: process {} for ModuleStrtab", record)
+            }
+            codes::block_id::BlockID::OperandBundleTags => {
+                todo!("TODO: process {} for OperandBundleTags", record)
+            }
+            codes::block_id::BlockID::MetadataKind => {
+                todo!("TODO: process {} for MetadataKind", record)
+            }
             codes::block_id::BlockID::Strtab => todo!("TODO: process {} for Strtab", record),
-            codes::block_id::BlockID::FullLTOGlobalValSummary => todo!("TODO: process {} for FullLTOGlobalValSummary", record),
+            codes::block_id::BlockID::FullLTOGlobalValSummary => {
+                todo!("TODO: process {} for FullLTOGlobalValSummary", record)
+            }
             codes::block_id::BlockID::Symtab => todo!("TODO: process {} for Symtab", record),
-            codes::block_id::BlockID::SyncScopeNames => todo!("TODO: process {} for SyncScopeNames", record),
+            codes::block_id::BlockID::SyncScopeNames => {
+                todo!("TODO: process {} for SyncScopeNames", record)
+            }
         }
 
         Ok(())
