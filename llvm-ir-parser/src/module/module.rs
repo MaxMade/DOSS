@@ -86,7 +86,18 @@ impl Module {
                     };
                 }
 
-                abbreviation_id::AbbreviationID::UnabbreviatedRecord => todo!(),
+                abbreviation_id::AbbreviationID::UnabbreviatedRecord => {
+                    /* Parse unabbreviated record */
+                    let record = match record::UnabbreviatedRecord::parse(bitreader) {
+                        Ok(record) => record,
+                        Err(error) => {
+                            log::error!("Unable to read unabbreviated record: {}", error);
+                            return Err(error);
+                        }
+                    };
+                    log::warn!("TODO: Process {}", record);
+                }
+
                 abbreviation_id::AbbreviationID::AbbreviatedRecord(id) => {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
 
@@ -115,8 +126,7 @@ impl Module {
                                 return Err(error);
                             }
                         };
-
-                    todo!("{}", record);
+                    log::warn!("TODO: Process {}", record);
                 }
             }
         }
