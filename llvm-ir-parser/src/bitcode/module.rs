@@ -1,9 +1,9 @@
-use std::fmt::Display;
 use std::convert::TryFrom;
+use std::fmt::Display;
 
+use crate::bitcode::record;
 use crate::codes;
 use crate::error;
-use crate::bitcode::record;
 
 #[derive(Debug)]
 pub enum Module {
@@ -44,11 +44,7 @@ impl TryFrom<record::UnabbreviatedRecord> for Module {
         /* Sanity check: Abbreviated record must have single operand */
         if value.operands.len() != 1 {
             let error = error::JitError::InvalidRecordOperandNumber;
-            log::error!(
-                "Unable to parse {} as module entry: {}",
-                value,
-                error
-            );
+            log::error!("Unable to parse {} as module entry: {}", value, error);
             return Err(error);
         }
 
@@ -64,7 +60,9 @@ impl TryFrom<record::UnabbreviatedRecord> for Module {
         /* Further process record based on provided code */
         match code {
             codes::module_code::ModuleCode::Version => {
-                return Ok(Self::Version { value: value.operands[0] });
+                return Ok(Self::Version {
+                    value: value.operands[0],
+                });
             }
             codes::module_code::ModuleCode::Triple => todo!("TODO: Implement Triple"),
             codes::module_code::ModuleCode::DataLayout => todo!("TODO: Implement DataLayout"),
@@ -77,7 +75,9 @@ impl TryFrom<record::UnabbreviatedRecord> for Module {
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
             codes::module_code::ModuleCode::VSTOffset => todo!("TODO: Implement VSTOffset"),
             codes::module_code::ModuleCode::Alias => todo!("TODO: Implement Alias"),
-            codes::module_code::ModuleCode::SourceFilename => todo!("TODO: Implement SourceFilename"),
+            codes::module_code::ModuleCode::SourceFilename => {
+                todo!("TODO: Implement SourceFilename")
+            }
             codes::module_code::ModuleCode::Hash => todo!("TODO: Implement Hash"),
             codes::module_code::ModuleCode::IFunc => todo!("TODO: Implement IFunc"),
         }

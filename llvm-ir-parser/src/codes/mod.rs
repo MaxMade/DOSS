@@ -2,6 +2,7 @@ pub mod abbreviation_id;
 pub mod abbreviation_operand_code;
 pub mod attribute_kind_code;
 pub mod block_id;
+pub mod block_info_codes;
 pub mod comdat_selection_kind_code;
 pub mod constant_code;
 pub mod identification_code;

@@ -13,6 +13,7 @@ pub enum JitError {
     InvalidMetadataCode { code: usize },
     InvalidComdatSelectionKindCode { code: usize },
     InvalidAbbreviationOperandCode { code: usize },
+    InvalidBlockInfoCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -65,6 +66,9 @@ impl Display for JitError {
             }
             JitError::InvalidAbbreviationOperandCode { code } => {
                 write!(f, "Invalid abbreviation operand code: {}", code)
+            }
+            JitError::InvalidBlockInfoCode { code } => {
+                write!(f, "Invalid blockinfo code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
