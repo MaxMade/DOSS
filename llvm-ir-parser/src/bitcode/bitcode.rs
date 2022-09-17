@@ -135,11 +135,18 @@ impl Bitcode {
                 abbreviation_id::AbbreviationID::AbbreviatedRecord(id) => {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
 
+                    /* Get abbreviation definitions */
+                    let abbreviation_definitions = match module.abbreviation_definition_stack.last() {
+                        Some(abbreviation_definitions) => abbreviation_definitions,
+                        None => {
+                            let error = error::JitError::UnkownAbbrevationDefinitionID;
+                            log::error!("Unable to find abbreviation definition: {}", error);
+                            return Err(error);
+                        }
+                    };
+
                     /* Search associated abbreviation definition */
-                    let abbreviation_definition = match module
-                        .abbreviation_definition_stack
-                        .last()
-                        .unwrap()
+                    let abbreviation_definition = match abbreviation_definitions
                         .get(id - APPLICATION_ABBREVIATION_ID_OFFSET)
                     {
                         Some(abbreviation_definition) => abbreviation_definition,
@@ -292,11 +299,53 @@ impl Bitcode {
             };
         log::info!("{}", abbreviation_definition);
 
+        /* Check for local or global definiton */
+        let block_id = match self.block_id_stack.last() {
+            Some(block_id) => block_id,
+            None => {
+                let error = error::JitError::UnexpectedAbbreviationDefinition;
+                log::error!("Unable to get current block context: {}", error);
+                return Err(error);
+            }
+        };
+
         /* Update internals */
-        self.abbreviation_definition_stack
-            .last_mut()
-            .unwrap()
-            .push(abbreviation_definition);
+        match block_id {
+            /* Global definiton */
+            codes::block_id::BlockID::BlockInfo => {
+                let target_block_id = match self.block_info_target {
+                    Some(target_block_id) => target_block_id,
+                    None => {
+                        let error = error::JitError::UnexpectedAbbreviationDefinition;
+                        log::error!("Unable to get target block context: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                match self
+                    .global_abbreviation_definitions_map
+                    .get_mut(&target_block_id)
+                {
+                    Some(abbreviation_definition_stack) => {
+                        abbreviation_definition_stack.push(abbreviation_definition);
+                    }
+                    None => {
+                        self.global_abbreviation_definitions_map
+                            .insert(target_block_id, vec![abbreviation_definition]);
+                    }
+                }
+            }
+
+            /* Local defintion */
+            _ => {
+                /* XXX: Calling unwrap() here is okay as an abbreviation_definition without
+                 * surrounding block will already trigger an error situation in advance. */
+                self.abbreviation_definition_stack
+                    .last_mut()
+                    .unwrap()
+                    .push(abbreviation_definition);
+            }
+        }
 
         Ok(())
     }
