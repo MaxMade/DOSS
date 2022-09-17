@@ -5,3 +5,4 @@ pub mod block_info;
 pub mod identification;
 pub mod module;
 pub mod record;
+pub mod r#type;

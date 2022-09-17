@@ -1,0 +1,182 @@
+use std::convert::TryFrom;
+use std::fmt::Display;
+use std::ops::Deref;
+use std::rc::Rc;
+
+use crate::bitcode::record;
+use crate::codes;
+use crate::error;
+
+#[derive(Debug,PartialEq,Eq)]
+pub enum Type {
+    Numentry { len: usize },
+    Void,
+    Float,
+    Double,
+    Label,
+    Opaque { name: String },
+    Integer { width: usize },
+    Pointer { ty: TypeRef },
+    Half,
+    Array { len: usize, ty: TypeRef },
+    Vector { len: usize, ty: TypeRef },
+    X86FP80,
+    FP128,
+    PPCFP128,
+    Metadata,
+    X86MMX,
+    Struct { name: Option<String>, packed: bool, tys: Vec<TypeRef> },
+    Function { variadic: bool, ret_ty: TypeRef, param_tys: Vec<TypeRef> },
+    Token,
+    Bfloat,
+    X86AMX,
+    OpaquePointer { name: String, addr_space: usize },
+}
+
+impl Display for Type {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Numentry { len } => write!(f, "Numentry({})", len),
+            Self::Void => write!(f, "void"),
+            Self::Float => write!(f, "float"),
+            Self::Double => write!(f, "double"),
+            Self::Label => write!(f, "label"),
+            Self::Opaque { name } => write!(f, "{}", name),
+            Self::Integer { width } => write!(f, "i{}", width),
+            Self::Pointer { ty } => write!(f, "{}*", ty),
+            Self::Half => write!(f, "half"),
+            Self::Array { len, ty } => write!(f, "{}[{}]", ty, len),
+            Self::Vector { len, ty } => write!(f, "{}[{}]", ty, len),
+            Self::X86FP80 => write!(f, "x86_fp80"),
+            Self::FP128 => write!(f, "fp128"),
+            Self::PPCFP128 => write!(f, "ppc_fp128"),
+            Self::Metadata => write!(f, "metadata"),
+            Self::X86MMX => write!(f, "x86_mmx"),
+            Self::Struct { name, packed, tys } => {
+                let tys: Vec<String> = tys.iter().map(|e| e.to_string()).collect();
+                if *packed {
+                    write!(f, "struct {}{{{}}}", name.as_ref().unwrap_or(&String::new()), tys.join("; "))
+                } else {
+                    write!(f, "struct {}{{{}}} __attribute__((__packed__))", name.as_ref().unwrap_or(&String::new()), tys.join("; "))
+                }
+            }
+            Self::Function { variadic, ret_ty, param_tys } => {
+                let param_tys: Vec<String> = param_tys.iter().map(|e| e.to_string()).collect();
+                if *variadic {
+                    write!(f, "{} (*)({}, ...)", ret_ty, param_tys.join(", "))
+                } else {
+                    write!(f, "{} (*)({})", ret_ty, param_tys.join(", "))
+
+                }
+            }
+            Self::Token => write!(f, "token"),
+            Self::Bfloat => write!(f, "bfloat"),
+            Self::X86AMX => write!(f, "x86_amx"),
+            Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
+        }
+    }
+}
+
+impl TryFrom<record::Record> for Type {
+    type Error = error::JitError;
+
+    fn try_from(value: record::Record) -> Result<Self, Self::Error> {
+        match value {
+            record::Record::AbbreviatedRecord(record) => Self::try_from(record),
+            record::Record::UnabbreviatedRecord(record) => Self::try_from(record),
+        }
+    }
+}
+
+impl TryFrom<record::AbbreviatedRecord> for Type {
+    type Error = error::JitError;
+
+    fn try_from(value: record::AbbreviatedRecord) -> Result<Self, Self::Error> {
+        todo!("TODO: Implement Identification::try_from({})", value)
+    }
+}
+
+impl TryFrom<record::UnabbreviatedRecord> for Type {
+    type Error = error::JitError;
+
+    fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
+        /* Parse record code */
+        let code = match codes::type_code::TypeCode::try_from(value.code) {
+            Ok(code) => code,
+            Err(error) => {
+                log::error!("Unable to parse code of module entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Further process record based on provided code */
+        match code {
+            codes::type_code::TypeCode::Numentry => {
+                let len = match value.operands.get(0) {
+                    Some(len) => *len,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse len of type number of entries: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                return Ok(Self::Numentry { len });
+            }
+            codes::type_code::TypeCode::Void => todo!("TODO: Implement Void"),
+            codes::type_code::TypeCode::Float => todo!("TODO: Implement Float"),
+            codes::type_code::TypeCode::Double => todo!("TODO: Implement Double"),
+            codes::type_code::TypeCode::Label => todo!("TODO: Implement Label"),
+            codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
+            codes::type_code::TypeCode::Integer => todo!("TODO: Implement Integer"),
+            codes::type_code::TypeCode::Pointer => todo!("TODO: Implement Pointer"),
+            codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
+            codes::type_code::TypeCode::Array => todo!("TODO: Implement Array"),
+            codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
+            codes::type_code::TypeCode::X86FP80 => todo!("TODO: Implement X86FP80"),
+            codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),
+            codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
+            codes::type_code::TypeCode::Metadata => todo!("TODO: Implement Metadata"),
+            codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
+            codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
+            codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),
+            codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),
+            codes::type_code::TypeCode::Function => todo!("TODO: Implement Function"),
+            codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
+            codes::type_code::TypeCode::Bfloat => todo!("TODO: Implement Bfloat"),
+            codes::type_code::TypeCode::X86AMX => todo!("TODO: Implement X86AMX"),
+            codes::type_code::TypeCode::OpaquePointer => todo!("TODO: Implement OpaquePointer"),
+        }
+    }
+}
+
+impl AsRef<Type> for TypeRef {
+    fn as_ref(&self) -> &Type {
+        self.0.as_ref()
+    }
+}
+
+#[derive(Debug,Clone,PartialEq,Eq)]
+pub struct TypeRef(Rc<Type>);
+
+impl Deref for TypeRef {
+    type Target = Type;
+
+    fn deref(&self) -> &Type {
+        self.0.deref()
+    }
+}
+
+impl Display for TypeRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+impl TypeRef {
+    pub fn new(ty: Type) -> Self {
+        Self(Rc::new(ty))
+    }
+}

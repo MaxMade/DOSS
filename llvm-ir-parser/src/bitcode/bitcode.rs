@@ -9,6 +9,7 @@ use crate::bitcode::block_info;
 use crate::bitcode::identification;
 use crate::bitcode::module;
 use crate::bitcode::record;
+use crate::bitcode::r#type;
 use crate::codes::abbreviation_id;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
@@ -417,18 +418,7 @@ impl Bitcode {
 
                 match blockinfo {
                     block_info::BlockInfo::SetBID { id } => {
-                        let target_block_id = match codes::block_id::BlockID::try_from(id) {
-                            Ok(target_block_id) => target_block_id,
-                            Err(error) => {
-                                log::error!(
-                                    "Unable to interpret SetBID target within blockinfo entry: {}",
-                                    error
-                                );
-                                return Err(error);
-                            }
-                        };
-
-                        self.block_info_target = Some(target_block_id);
+                        self.block_info_target = Some(id);
                     }
                     block_info::BlockInfo::BlockName { .. } => {
                         todo!("TODO: Process {} as BlockName", blockinfo)
@@ -490,7 +480,43 @@ impl Bitcode {
             codes::block_id::BlockID::MetadataAttachmentID => {
                 todo!("TODO: process {} for MetadataAttachmentID", record)
             }
-            codes::block_id::BlockID::Type => todo!("TODO: process {} for Type", record),
+
+            codes::block_id::BlockID::Type => {
+                let ty = match r#type::Type::try_from(record) {
+                    Ok(ty) => ty,
+                    Err(error) => {
+                        log::error!("Unable to process type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", ty);
+
+                match ty {
+                    r#type::Type::Numentry { .. } => { /* Nothing to do here */ },
+                    r#type::Type::Void => todo!("TODO: Implement Type::Void"),
+                    r#type::Type::Float => todo!("TODO: Implement Type::Float"),
+                    r#type::Type::Double => todo!("TODO: Implement Type::Double"),
+                    r#type::Type::Label => todo!("TODO: Implement Type::Label"),
+                    r#type::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
+                    r#type::Type::Integer { .. } => todo!("TODO: Implement Type::Integer"),
+                    r#type::Type::Pointer { .. } => todo!("TODO: Implement Type::Pointer"),
+                    r#type::Type::Half => todo!("TODO: Implement Type::Half"),
+                    r#type::Type::Array { .. } => todo!("TODO: Implement Type::Array"),
+                    r#type::Type::Vector { .. } => todo!("TODO: Implement Type::Vector"),
+                    r#type::Type::X86FP80 => todo!("TODO: Implement Type::X86FP80"),
+                    r#type::Type::FP128 => todo!("TODO: Implement Type::FP128"),
+                    r#type::Type::PPCFP128 => todo!("TODO: Implement Type::PPCFP128"),
+                    r#type::Type::Metadata => todo!("TODO: Implement Type::Metadata"),
+                    r#type::Type::X86MMX => todo!("TODO: Implement Type::X86MMX"),
+                    r#type::Type::Struct { .. } => todo!("TODO: Implement Type::Struct"),
+                    r#type::Type::Function { .. } => todo!("TODO: Implement Type::Function"),
+                    r#type::Type::Token => todo!("TODO: Implement Type::Token"),
+                    r#type::Type::Bfloat => todo!("TODO: Implement Type::Bfloat"),
+                    r#type::Type::X86AMX => todo!("TODO: Implement Type::X86AMX"),
+                    r#type::Type::OpaquePointer { .. } => todo!("TODO: Implement Type::OpaquePointer"),
+                }
+            }
+
             codes::block_id::BlockID::Uselist => todo!("TODO: process {} for Uselist", record),
             codes::block_id::BlockID::ModuleStrtab => {
                 todo!("TODO: process {} for ModuleStrtab", record)
