@@ -176,10 +176,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     Some(ty) => ty,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
-                        log::error!(
-                            "Unable to read code of pointer type of type entry: {}",
-                            error
-                        );
+                        log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -188,10 +185,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     _ => {
                         let error = error::JitError::InvalidRecordOperandType;
-                        log::error!(
-                            "Unable to read code of pointer type of type entry: {}",
-                            error
-                        );
+                        log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -200,10 +194,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
-                        log::error!(
-                            "Unable to read code of pointer type of type entry: {}",
-                            error
-                        );
+                        log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -213,10 +204,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     Some(addr_space) => addr_space,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
-                        log::error!(
-                            "Unable to read code of address space of type entry: {}",
-                            error
-                        );
+                        log::error!("Unable to read address space of type entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -225,10 +213,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
                     _ => {
                         let error = error::JitError::UnknownType;
-                        log::error!(
-                            "Unable to read code of pointer type of type entry: {}",
-                            error
-                        );
+                        log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -246,7 +231,99 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
             codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),
             codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),
-            codes::type_code::TypeCode::Function => todo!("TODO: Implement Function: {}", record),
+            codes::type_code::TypeCode::Function => {
+                /* Parse variadic flag */
+                let variadic = match record.values.get(1) {
+                    Some(variadic) => variadic,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read variadic flag of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let variadic = match variadic {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value == 1,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read variadic flag of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Prase return/parameter types */
+                let tys = match record.values.get(2) {
+                    Some(tys) => tys,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read function return/parameter types of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let tys = match tys {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read function return/parameter types of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Ensure existance of return type (at least) */
+                if tys.len() == 0 {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!(
+                        "Unable to read function return type of type entry: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+
+                let mut ret_param_types = Vec::new();
+                for ty in tys.iter() {
+                    match ty {
+                        record::AbbreviatedRecordOperand::LiteralOperand { value }
+                        | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                        | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
+                            let ty = match types.get(*value) {
+                                Some(ty) => ty.clone(),
+                                None => {
+                                    let error = error::JitError::UnknownType;
+                                    log::error!(
+                                        "Unable to read pointer type of type entry: {}",
+                                        error
+                                    );
+                                    return Err(error);
+                                }
+                            };
+
+                            ret_param_types.push(ty);
+                        }
+
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!(
+                                "Unable to read function return/parameter type of type entry: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    }
+                }
+
+                return Ok(Self::Function {
+                    variadic,
+                    ret_ty: ret_param_types[0].clone(),
+                    param_tys: ret_param_types[1..].iter().cloned().collect(),
+                });
+            }
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
             codes::type_code::TypeCode::Bfloat => todo!("TODO: Implement Bfloat"),
             codes::type_code::TypeCode::X86AMX => todo!("TODO: Implement X86AMX"),

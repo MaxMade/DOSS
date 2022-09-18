@@ -509,7 +509,6 @@ impl Bitcode {
                     ty::Type::Metadata => todo!("TODO: Implement Type::Metadata"),
                     ty::Type::X86MMX => todo!("TODO: Implement Type::X86MMX"),
                     ty::Type::Struct { .. } => todo!("TODO: Implement Type::Struct"),
-                    ty::Type::Function { .. } => todo!("TODO: Implement Type::Function"),
                     ty::Type::Token => todo!("TODO: Implement Type::Token"),
                     ty::Type::Bfloat => todo!("TODO: Implement Type::Bfloat"),
                     ty::Type::X86AMX => todo!("TODO: Implement Type::X86AMX"),
