@@ -29,6 +29,8 @@ pub enum JitError {
 
     InvalidRecordOperandNumber,
     InvalidRecordOperandType,
+
+    UnknownType,
 }
 
 impl Display for JitError {
@@ -108,6 +110,10 @@ impl Display for JitError {
             }
             JitError::InvalidRecordOperandType => {
                 write!(f, "Invalid record operand type")
+            }
+
+            JitError::UnknownType => {
+                write!(f, "Unknown Type")
             }
         }
     }
