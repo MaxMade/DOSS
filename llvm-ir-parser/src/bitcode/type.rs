@@ -57,6 +57,10 @@ pub enum Type {
         name: String,
         addr_space: usize,
     },
+
+    StructName {
+        name: String,
+    },
 }
 
 impl Display for Type {
@@ -112,6 +116,7 @@ impl Display for Type {
             Self::Bfloat => write!(f, "bfloat"),
             Self::X86AMX => write!(f, "x86_amx"),
             Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
+            Self::StructName { name } => write!(f, "{}", name),
         }
     }
 }
@@ -231,7 +236,47 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
-            codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),
+            codes::type_code::TypeCode::StructName => {
+                /* Prase name */
+                let tys = match record.values.get(1) {
+                    Some(tys) => tys,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read name of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let tys = match tys {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read name of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let mut name = String::new();
+                for ty in tys.iter() {
+                    match ty {
+                        record::AbbreviatedRecordOperand::Char6Operand { value } => {
+                            if *value != '.' {
+                                name.push(*value);
+                            } else {
+                                name.push(' ');
+                            }
+                        }
+
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to read name of type entry: {}", error);
+                            return Err(error);
+                        }
+                    }
+                }
+
+                return Ok(Self::StructName { name });
+            }
             codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),
             codes::type_code::TypeCode::Function => {
                 /* Parse variadic flag */
