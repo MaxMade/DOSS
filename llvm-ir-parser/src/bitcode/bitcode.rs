@@ -8,8 +8,8 @@ use crate::bitcode::bitreader;
 use crate::bitcode::block_info;
 use crate::bitcode::identification;
 use crate::bitcode::module;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
-use crate::bitcode::r#type;
 use crate::codes::abbreviation_id;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
@@ -19,6 +19,7 @@ pub struct Bitcode {
     pub producer: String,
     pub epoch: Option<usize>,
     pub version: Option<usize>,
+    pub types: Vec<ty::TypeRef>,
 
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
@@ -41,6 +42,7 @@ impl Bitcode {
             producer: String::new(),
             epoch: None,
             version: None,
+            types: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -137,7 +139,8 @@ impl Bitcode {
                     log::debug!("Found abbreviation ID {}", abbreviation_id);
 
                     /* Get abbreviation definitions */
-                    let abbreviation_definitions = match module.abbreviation_definition_stack.last() {
+                    let abbreviation_definitions = match module.abbreviation_definition_stack.last()
+                    {
                         Some(abbreviation_definitions) => abbreviation_definitions,
                         None => {
                             let error = error::JitError::UnkownAbbrevationDefinitionID;
@@ -482,7 +485,7 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Type => {
-                let ty = match r#type::Type::try_from(record) {
+                let ty = match ty::Type::try_from((record, &self.types)) {
                     Ok(ty) => ty,
                     Err(error) => {
                         log::error!("Unable to process type entry: {}", error);
@@ -492,28 +495,32 @@ impl Bitcode {
                 log::info!("{}", ty);
 
                 match ty {
-                    r#type::Type::Numentry { .. } => { /* Nothing to do here */ },
-                    r#type::Type::Void => todo!("TODO: Implement Type::Void"),
-                    r#type::Type::Float => todo!("TODO: Implement Type::Float"),
-                    r#type::Type::Double => todo!("TODO: Implement Type::Double"),
-                    r#type::Type::Label => todo!("TODO: Implement Type::Label"),
-                    r#type::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
-                    r#type::Type::Integer { .. } => todo!("TODO: Implement Type::Integer"),
-                    r#type::Type::Pointer { .. } => todo!("TODO: Implement Type::Pointer"),
-                    r#type::Type::Half => todo!("TODO: Implement Type::Half"),
-                    r#type::Type::Array { .. } => todo!("TODO: Implement Type::Array"),
-                    r#type::Type::Vector { .. } => todo!("TODO: Implement Type::Vector"),
-                    r#type::Type::X86FP80 => todo!("TODO: Implement Type::X86FP80"),
-                    r#type::Type::FP128 => todo!("TODO: Implement Type::FP128"),
-                    r#type::Type::PPCFP128 => todo!("TODO: Implement Type::PPCFP128"),
-                    r#type::Type::Metadata => todo!("TODO: Implement Type::Metadata"),
-                    r#type::Type::X86MMX => todo!("TODO: Implement Type::X86MMX"),
-                    r#type::Type::Struct { .. } => todo!("TODO: Implement Type::Struct"),
-                    r#type::Type::Function { .. } => todo!("TODO: Implement Type::Function"),
-                    r#type::Type::Token => todo!("TODO: Implement Type::Token"),
-                    r#type::Type::Bfloat => todo!("TODO: Implement Type::Bfloat"),
-                    r#type::Type::X86AMX => todo!("TODO: Implement Type::X86AMX"),
-                    r#type::Type::OpaquePointer { .. } => todo!("TODO: Implement Type::OpaquePointer"),
+                    ty::Type::Numentry { .. } => { /* Nothing to do here */ }
+                    ty::Type::Void => todo!("TODO: Implement Type::Void"),
+                    ty::Type::Float => todo!("TODO: Implement Type::Float"),
+                    ty::Type::Double => todo!("TODO: Implement Type::Double"),
+                    ty::Type::Label => todo!("TODO: Implement Type::Label"),
+                    ty::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
+                    ty::Type::Half => todo!("TODO: Implement Type::Half"),
+                    ty::Type::Array { .. } => todo!("TODO: Implement Type::Array"),
+                    ty::Type::Vector { .. } => todo!("TODO: Implement Type::Vector"),
+                    ty::Type::X86FP80 => todo!("TODO: Implement Type::X86FP80"),
+                    ty::Type::FP128 => todo!("TODO: Implement Type::FP128"),
+                    ty::Type::PPCFP128 => todo!("TODO: Implement Type::PPCFP128"),
+                    ty::Type::Metadata => todo!("TODO: Implement Type::Metadata"),
+                    ty::Type::X86MMX => todo!("TODO: Implement Type::X86MMX"),
+                    ty::Type::Struct { .. } => todo!("TODO: Implement Type::Struct"),
+                    ty::Type::Function { .. } => todo!("TODO: Implement Type::Function"),
+                    ty::Type::Token => todo!("TODO: Implement Type::Token"),
+                    ty::Type::Bfloat => todo!("TODO: Implement Type::Bfloat"),
+                    ty::Type::X86AMX => todo!("TODO: Implement Type::X86AMX"),
+                    ty::Type::OpaquePointer { .. } => {
+                        todo!("TODO: Implement Type::OpaquePointer")
+                    }
+
+                    _ => {
+                        self.types.push(ty::TypeRef::new(ty));
+                    }
                 }
             }
 

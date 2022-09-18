@@ -7,30 +7,56 @@ use crate::bitcode::record;
 use crate::codes;
 use crate::error;
 
-#[derive(Debug,PartialEq,Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Type {
-    Numentry { len: usize },
+    Numentry {
+        len: usize,
+    },
     Void,
     Float,
     Double,
     Label,
-    Opaque { name: String },
-    Integer { width: usize },
-    Pointer { ty: TypeRef },
+    Opaque {
+        name: String,
+    },
+    Integer {
+        width: usize,
+    },
+    Pointer {
+        ty: TypeRef,
+        addr_space: usize,
+    },
     Half,
-    Array { len: usize, ty: TypeRef },
-    Vector { len: usize, ty: TypeRef },
+    Array {
+        len: usize,
+        ty: TypeRef,
+    },
+    Vector {
+        len: usize,
+        ty: TypeRef,
+    },
     X86FP80,
     FP128,
     PPCFP128,
     Metadata,
     X86MMX,
-    Struct { name: Option<String>, packed: bool, tys: Vec<TypeRef> },
-    Function { variadic: bool, ret_ty: TypeRef, param_tys: Vec<TypeRef> },
+    Struct {
+        name: Option<String>,
+        packed: bool,
+        tys: Vec<TypeRef>,
+    },
+    Function {
+        variadic: bool,
+        ret_ty: TypeRef,
+        param_tys: Vec<TypeRef>,
+    },
     Token,
     Bfloat,
     X86AMX,
-    OpaquePointer { name: String, addr_space: usize },
+    OpaquePointer {
+        name: String,
+        addr_space: usize,
+    },
 }
 
 impl Display for Type {
@@ -43,7 +69,7 @@ impl Display for Type {
             Self::Label => write!(f, "label"),
             Self::Opaque { name } => write!(f, "{}", name),
             Self::Integer { width } => write!(f, "i{}", width),
-            Self::Pointer { ty } => write!(f, "{}*", ty),
+            Self::Pointer { ty, .. } => write!(f, "{}*", ty),
             Self::Half => write!(f, "half"),
             Self::Array { len, ty } => write!(f, "{}[{}]", ty, len),
             Self::Vector { len, ty } => write!(f, "{}[{}]", ty, len),
@@ -55,18 +81,31 @@ impl Display for Type {
             Self::Struct { name, packed, tys } => {
                 let tys: Vec<String> = tys.iter().map(|e| e.to_string()).collect();
                 if *packed {
-                    write!(f, "struct {}{{{}}}", name.as_ref().unwrap_or(&String::new()), tys.join("; "))
+                    write!(
+                        f,
+                        "struct {}{{{}}}",
+                        name.as_ref().unwrap_or(&String::new()),
+                        tys.join("; ")
+                    )
                 } else {
-                    write!(f, "struct {}{{{}}} __attribute__((__packed__))", name.as_ref().unwrap_or(&String::new()), tys.join("; "))
+                    write!(
+                        f,
+                        "struct {}{{{}}} __attribute__((__packed__))",
+                        name.as_ref().unwrap_or(&String::new()),
+                        tys.join("; ")
+                    )
                 }
             }
-            Self::Function { variadic, ret_ty, param_tys } => {
+            Self::Function {
+                variadic,
+                ret_ty,
+                param_tys,
+            } => {
                 let param_tys: Vec<String> = param_tys.iter().map(|e| e.to_string()).collect();
                 if *variadic {
                     write!(f, "{} (*)({}, ...)", ret_ty, param_tys.join(", "))
                 } else {
                     write!(f, "{} (*)({})", ret_ty, param_tys.join(", "))
-
                 }
             }
             Self::Token => write!(f, "token"),
@@ -77,31 +116,154 @@ impl Display for Type {
     }
 }
 
-impl TryFrom<record::Record> for Type {
+impl TryFrom<(record::Record, &Vec<TypeRef>)> for Type {
     type Error = error::JitError;
 
-    fn try_from(value: record::Record) -> Result<Self, Self::Error> {
-        match value {
-            record::Record::AbbreviatedRecord(record) => Self::try_from(record),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from(record),
+    fn try_from(value: (record::Record, &Vec<TypeRef>)) -> Result<Self, Self::Error> {
+        let record = value.0;
+        let types = value.1;
+        match record {
+            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types)),
+            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types)),
         }
     }
 }
 
-impl TryFrom<record::AbbreviatedRecord> for Type {
+impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
     type Error = error::JitError;
 
-    fn try_from(value: record::AbbreviatedRecord) -> Result<Self, Self::Error> {
-        todo!("TODO: Implement Identification::try_from({})", value)
+    fn try_from(value: (record::AbbreviatedRecord, &Vec<TypeRef>)) -> Result<Self, Self::Error> {
+        let record = value.0;
+        let types = value.1;
+
+        /* Parse record code */
+        let code = match record.values.get(0) {
+            Some(code) => code,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to parse code of module entry: {}", error);
+                return Err(error);
+            }
+        };
+        let code = match code {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to parse code of module entry: {}", error);
+                return Err(error);
+            }
+        };
+        let code = match codes::type_code::TypeCode::try_from(code) {
+            Ok(code) => code,
+            Err(error) => {
+                log::error!("Unable to parse code of module entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Further process record based on provided code */
+        match code {
+            codes::type_code::TypeCode::Numentry => todo!("TODO: Impelement Numentry"),
+            codes::type_code::TypeCode::Void => todo!("TODO: Implement Void"),
+            codes::type_code::TypeCode::Float => todo!("TODO: Implement Float"),
+            codes::type_code::TypeCode::Double => todo!("TODO: Implement Double"),
+            codes::type_code::TypeCode::Label => todo!("TODO: Implement Label"),
+            codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
+            codes::type_code::TypeCode::Integer => todo!("TODO: Implement Integer"),
+            codes::type_code::TypeCode::Pointer => {
+                /* Parse pointee type */
+                let ty = match record.values.get(1) {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read code of pointer type of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let ty = match ty {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read code of pointer type of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let ty = match types.get(ty) {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to read code of pointer type of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Parse address space */
+                let addr_space = match record.values.get(2) {
+                    Some(addr_space) => addr_space,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read code of address space of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let addr_space = match addr_space {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to read code of pointer type of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                return Ok(Self::Pointer { ty, addr_space });
+            }
+            codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
+            codes::type_code::TypeCode::Array => todo!("TODO: Implement Array"),
+            codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
+            codes::type_code::TypeCode::X86FP80 => todo!("TODO: Implement X86FP80"),
+            codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),
+            codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
+            codes::type_code::TypeCode::Metadata => todo!("TODO: Implement Metadata"),
+            codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
+            codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
+            codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),
+            codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),
+            codes::type_code::TypeCode::Function => todo!("TODO: Implement Function: {}", record),
+            codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
+            codes::type_code::TypeCode::Bfloat => todo!("TODO: Implement Bfloat"),
+            codes::type_code::TypeCode::X86AMX => todo!("TODO: Implement X86AMX"),
+            codes::type_code::TypeCode::OpaquePointer => todo!("TODO: Implement OpaquePointer"),
+        }
     }
 }
 
-impl TryFrom<record::UnabbreviatedRecord> for Type {
+impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
     type Error = error::JitError;
 
-    fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
+    fn try_from(value: (record::UnabbreviatedRecord, &Vec<TypeRef>)) -> Result<Self, Self::Error> {
+        let record = value.0;
+        let types = value.1;
+
         /* Parse record code */
-        let code = match codes::type_code::TypeCode::try_from(value.code) {
+        let code = match codes::type_code::TypeCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of module entry: {}", error);
@@ -112,14 +274,11 @@ impl TryFrom<record::UnabbreviatedRecord> for Type {
         /* Further process record based on provided code */
         match code {
             codes::type_code::TypeCode::Numentry => {
-                let len = match value.operands.get(0) {
+                let len = match record.operands.get(0) {
                     Some(len) => *len,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
-                        log::error!(
-                            "Unable to parse len of type number of entries: {}",
-                            error
-                        );
+                        log::error!("Unable to parse len of type number of entries: {}", error);
                         return Err(error);
                     }
                 };
@@ -131,7 +290,18 @@ impl TryFrom<record::UnabbreviatedRecord> for Type {
             codes::type_code::TypeCode::Double => todo!("TODO: Implement Double"),
             codes::type_code::TypeCode::Label => todo!("TODO: Implement Label"),
             codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
-            codes::type_code::TypeCode::Integer => todo!("TODO: Implement Integer"),
+            codes::type_code::TypeCode::Integer => {
+                let width = match record.operands.get(0) {
+                    Some(width) => *width,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse integer type: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(Self::Integer { width });
+            }
             codes::type_code::TypeCode::Pointer => todo!("TODO: Implement Pointer"),
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
             codes::type_code::TypeCode::Array => todo!("TODO: Implement Array"),
@@ -159,7 +329,7 @@ impl AsRef<Type> for TypeRef {
     }
 }
 
-#[derive(Debug,Clone,PartialEq,Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TypeRef(Rc<Type>);
 
 impl Deref for TypeRef {
