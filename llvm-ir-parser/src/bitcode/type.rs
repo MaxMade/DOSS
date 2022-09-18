@@ -370,8 +370,12 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
             codes::type_code::TypeCode::Float => {
                 return Ok(Self::Float);
             }
-            codes::type_code::TypeCode::Double => todo!("TODO: Implement Double"),
-            codes::type_code::TypeCode::Label => todo!("TODO: Implement Label"),
+            codes::type_code::TypeCode::Double => {
+                return Ok(Self::Double);
+            }
+            codes::type_code::TypeCode::Label => {
+                return Ok(Self::Label);
+            }
             codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
             codes::type_code::TypeCode::Integer => {
                 let width = match record.operands.get(0) {
