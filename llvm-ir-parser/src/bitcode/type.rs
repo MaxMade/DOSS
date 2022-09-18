@@ -285,7 +285,9 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
 
                 return Ok(Self::Numentry { len });
             }
-            codes::type_code::TypeCode::Void => todo!("TODO: Implement Void"),
+            codes::type_code::TypeCode::Void => {
+                return Ok(Self::Void);
+            }
             codes::type_code::TypeCode::Float => todo!("TODO: Implement Float"),
             codes::type_code::TypeCode::Double => todo!("TODO: Implement Double"),
             codes::type_code::TypeCode::Label => todo!("TODO: Implement Label"),
