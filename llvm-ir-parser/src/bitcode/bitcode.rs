@@ -496,7 +496,6 @@ impl Bitcode {
 
                 match ty {
                     ty::Type::Numentry { .. } => { /* Nothing to do here */ }
-                    ty::Type::Float => todo!("TODO: Implement Type::Float"),
                     ty::Type::Double => todo!("TODO: Implement Type::Double"),
                     ty::Type::Label => todo!("TODO: Implement Type::Label"),
                     ty::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
