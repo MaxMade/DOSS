@@ -87,14 +87,14 @@ impl Display for Type {
                 if *packed {
                     write!(
                         f,
-                        "struct {}{{{}}}",
+                        "struct {}{{{}}} __attribute__((__packed__))",
                         name.as_ref().unwrap_or(&String::new()),
                         tys.join("; ")
                     )
                 } else {
                     write!(
                         f,
-                        "struct {}{{{}}} __attribute__((__packed__))",
+                        "struct {}{{{}}}",
                         name.as_ref().unwrap_or(&String::new()),
                         tys.join("; ")
                     )
@@ -277,7 +277,92 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
 
                 return Ok(Self::StructName { name });
             }
-            codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),
+            codes::type_code::TypeCode::StructNamed => {
+                /* Parse packed flag */
+                let packed = match record.values.get(1) {
+                    Some(packed) => packed,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read packed flag of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let packed = match packed {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value == 1,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read packed flag of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Prase member types */
+                let tys = match record.values.get(2) {
+                    Some(tys) => tys,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read struct member types of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let tys = match tys {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read struct member types of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let mut member_types = Vec::new();
+                for ty in tys.iter() {
+                    match ty {
+                        record::AbbreviatedRecordOperand::LiteralOperand { value }
+                        | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                        | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
+                            let ty = match types.get(*value) {
+                                Some(ty) => ty.clone(),
+                                None => {
+                                    let error = error::JitError::UnknownType;
+                                    log::error!(
+                                        "Unable to read member type of type entry: {}",
+                                        error
+                                    );
+                                    return Err(error);
+                                }
+                            };
+
+                            member_types.push(ty);
+                        }
+
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to read member type of type entry: {}", error);
+                            return Err(error);
+                        }
+                    }
+                }
+
+                /* Try to get struct name */
+                let name = types.last().map_or(None, |ty| match ty.deref() {
+                    Type::StructName { name } => Some(name.clone()),
+                    _ => None,
+                });
+
+                return Ok(Self::Struct {
+                    name,
+                    packed,
+                    tys: member_types,
+                });
+            }
             codes::type_code::TypeCode::Function => {
                 /* Parse variadic flag */
                 let variadic = match record.values.get(1) {
