@@ -226,7 +226,9 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
             codes::type_code::TypeCode::X86FP80 => todo!("TODO: Implement X86FP80"),
             codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),
             codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
-            codes::type_code::TypeCode::Metadata => todo!("TODO: Implement Metadata"),
+            codes::type_code::TypeCode::Metadata => {
+                return Ok(Self::Metadata);
+            }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
             codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),
@@ -388,7 +390,9 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
             codes::type_code::TypeCode::X86FP80 => todo!("TODO: Implement X86FP80"),
             codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),
             codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
-            codes::type_code::TypeCode::Metadata => todo!("TODO: Implement Metadata"),
+            codes::type_code::TypeCode::Metadata => {
+                return Ok(Self::Metadata);
+            }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
             codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),

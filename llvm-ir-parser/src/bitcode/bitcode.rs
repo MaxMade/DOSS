@@ -506,7 +506,6 @@ impl Bitcode {
                     ty::Type::X86FP80 => todo!("TODO: Implement Type::X86FP80"),
                     ty::Type::FP128 => todo!("TODO: Implement Type::FP128"),
                     ty::Type::PPCFP128 => todo!("TODO: Implement Type::PPCFP128"),
-                    ty::Type::Metadata => todo!("TODO: Implement Type::Metadata"),
                     ty::Type::X86MMX => todo!("TODO: Implement Type::X86MMX"),
                     ty::Type::Struct { .. } => todo!("TODO: Implement Type::Struct"),
                     ty::Type::Token => todo!("TODO: Implement Type::Token"),
