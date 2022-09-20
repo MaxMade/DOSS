@@ -21,6 +21,8 @@ pub struct Bitcode {
     pub epoch: Option<usize>,
     pub version: Option<usize>,
     pub triple: Option<String>,
+    pub data_layout: Option<String>,
+    pub source_filename: Option<String>,
     pub types: Vec<ty::TypeRef>,
 
     abbreviation_id_width_stack: Vec<usize>,
@@ -47,6 +49,8 @@ impl Bitcode {
             epoch: None,
             version: None,
             triple: None,
+            data_layout: None,
+            source_filename: None,
             types: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
@@ -455,6 +459,12 @@ impl Bitcode {
                     }
                     module::Module::Triple { value } => {
                         self.triple = Some(value);
+                    }
+                    module::Module::DataLayout { value } => {
+                        self.data_layout = Some(value);
+                    }
+                    module::Module::SourceFilename { value } => {
+                        self.data_layout = Some(value);
                     }
                 }
             }
