@@ -1,4 +1,5 @@
 pub mod abbreviation_definition;
+pub mod attribute;
 pub mod bitcode;
 pub mod bitreader;
 pub mod block_info;

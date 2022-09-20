@@ -4,6 +4,7 @@ use std::convert::TryFrom;
 use std::collections::HashMap;
 
 use crate::bitcode::abbreviation_definition;
+use crate::bitcode::attribute;
 use crate::bitcode::bitreader;
 use crate::bitcode::block_info;
 use crate::bitcode::identification;
@@ -27,6 +28,7 @@ pub struct Bitcode {
     global_abbreviation_definitions_map:
         HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
     block_info_target: Option<codes::block_id::BlockID>,
+    attribute_group_table: HashMap<usize, attribute::AttributeGroup>,
 }
 
 impl Bitcode {
@@ -49,6 +51,7 @@ impl Bitcode {
             abbreviation_definition_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
             block_info_target: None,
+            attribute_group_table: HashMap::new(),
         };
 
         /* Try parsing bitcode */
@@ -451,7 +454,17 @@ impl Bitcode {
 
             codes::block_id::BlockID::ParamAttr => todo!("TODO: process {} for ParamAttr", record),
             codes::block_id::BlockID::ParamAttrGroup => {
-                todo!("TODO: process {} for ParamAttrGroup", record)
+                let attribute_group = match attribute::AttributeGroup::try_from(record) {
+                    Ok(attribute_group) => attribute_group,
+                    Err(error) => {
+                        log::error!("Unable to attribute group entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", attribute_group);
+
+                self.attribute_group_table
+                    .insert(attribute_group.group_id, attribute_group);
             }
             codes::block_id::BlockID::Constants => todo!("TODO: process {} for Constants", record),
             codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
