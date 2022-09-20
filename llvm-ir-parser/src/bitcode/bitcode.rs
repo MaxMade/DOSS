@@ -20,6 +20,7 @@ pub struct Bitcode {
     pub producer: String,
     pub epoch: Option<usize>,
     pub version: Option<usize>,
+    pub triple: Option<String>,
     pub types: Vec<ty::TypeRef>,
 
     abbreviation_id_width_stack: Vec<usize>,
@@ -45,6 +46,7 @@ impl Bitcode {
             producer: String::new(),
             epoch: None,
             version: None,
+            triple: None,
             types: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
@@ -450,6 +452,9 @@ impl Bitcode {
                 match module {
                     module::Module::Version { value } => {
                         self.version = Some(value);
+                    }
+                    module::Module::Triple { value } => {
+                        self.triple = Some(value);
                     }
                 }
             }
