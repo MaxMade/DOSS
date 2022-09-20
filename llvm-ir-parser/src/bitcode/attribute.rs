@@ -665,7 +665,7 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct AttributeGroup {
     pub group_id: usize,
     pub target: AttributeGroupTarget,
@@ -782,6 +782,35 @@ impl Display for AttributeRef {
 
 impl AttributeRef {
     pub fn new(ty: Attribute) -> Self {
+        Self(Rc::new(ty))
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AttributeGroupRef(Rc<AttributeGroup>);
+
+impl AsRef<AttributeGroup> for AttributeGroupRef {
+    fn as_ref(&self) -> &AttributeGroup {
+        self.0.as_ref()
+    }
+}
+
+impl Deref for AttributeGroupRef {
+    type Target = AttributeGroup;
+
+    fn deref(&self) -> &AttributeGroup {
+        self.0.deref()
+    }
+}
+
+impl Display for AttributeGroupRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl AttributeGroupRef {
+    pub fn new(ty: AttributeGroup) -> Self {
         Self(Rc::new(ty))
     }
 }

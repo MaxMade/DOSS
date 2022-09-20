@@ -32,6 +32,7 @@ pub enum JitError {
     InvalidRecordOperandType,
 
     UnknownType,
+    InvalidAttributeGroupIndex,
 }
 
 impl Display for JitError {
@@ -118,6 +119,9 @@ impl Display for JitError {
 
             JitError::UnknownType => {
                 write!(f, "Unknown Type")
+            }
+            JitError::InvalidAttributeGroupIndex => {
+                write!(f, "Invalid attribute group index")
             }
         }
     }

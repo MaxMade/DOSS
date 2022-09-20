@@ -28,7 +28,8 @@ pub struct Bitcode {
     global_abbreviation_definitions_map:
         HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
     block_info_target: Option<codes::block_id::BlockID>,
-    attribute_group_table: HashMap<usize, attribute::AttributeGroup>,
+    attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
+    attributes: Vec<Vec<attribute::AttributeGroupRef>>,
 }
 
 impl Bitcode {
@@ -52,6 +53,7 @@ impl Bitcode {
             global_abbreviation_definitions_map: HashMap::new(),
             block_info_target: None,
             attribute_group_table: HashMap::new(),
+            attributes: vec![],
         };
 
         /* Try parsing bitcode */
@@ -452,7 +454,43 @@ impl Bitcode {
                 }
             }
 
-            codes::block_id::BlockID::ParamAttr => todo!("TODO: process {} for ParamAttr", record),
+            codes::block_id::BlockID::ParamAttr => {
+                let record = match record {
+                    record::Record::AbbreviatedRecord(record) => {
+                        todo!(
+                            "TODO: Implement ParamAttr for AbbreviatedRecord: {}",
+                            record
+                        );
+                    }
+                    record::Record::UnabbreviatedRecord(record) => record,
+                };
+
+                self.attributes.push(Vec::new());
+                for attribute_group_idx in record.operands.iter() {
+                    let attribute_group = match self.attribute_group_table.get(attribute_group_idx)
+                    {
+                        Some(attribute_group) => attribute_group.clone(),
+                        None => {
+                            let error = error::JitError::InvalidAttributeGroupIndex;
+                            log::error!("{}", error);
+                            return Err(error);
+                        }
+                    };
+                    let attributes = self.attributes.last_mut().unwrap();
+                    attributes.push(attribute_group);
+                }
+
+                if log::log_enabled!(log::Level::Info) {
+                    let list: Vec<String> = self
+                        .attributes
+                        .last()
+                        .unwrap()
+                        .iter()
+                        .map(|e| e.to_string())
+                        .collect();
+                    log::info!("{}", list.join(", "));
+                }
+            }
             codes::block_id::BlockID::ParamAttrGroup => {
                 let attribute_group = match attribute::AttributeGroup::try_from(record) {
                     Ok(attribute_group) => attribute_group,
@@ -463,8 +501,10 @@ impl Bitcode {
                 };
                 log::info!("{}", attribute_group);
 
-                self.attribute_group_table
-                    .insert(attribute_group.group_id, attribute_group);
+                self.attribute_group_table.insert(
+                    attribute_group.group_id,
+                    attribute::AttributeGroupRef::new(attribute_group),
+                );
             }
             codes::block_id::BlockID::Constants => todo!("TODO: process {} for Constants", record),
             codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
