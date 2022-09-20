@@ -8,12 +8,14 @@ use crate::error;
 #[derive(Debug)]
 pub enum Module {
     Version { value: usize },
+    Triple { value: String },
 }
 
 impl Display for Module {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Module::Version { value } => write!(f, "Version: {}", value),
+            Module::Triple { value } => write!(f, "Triple: {}", value),
         }
     }
 }
@@ -41,13 +43,6 @@ impl TryFrom<record::UnabbreviatedRecord> for Module {
     type Error = error::JitError;
 
     fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
-        /* Sanity check: unabbreviated record must have single operand */
-        if value.operands.len() != 1 {
-            let error = error::JitError::InvalidRecordOperandNumber;
-            log::error!("Unable to parse {} as module entry: {}", value, error);
-            return Err(error);
-        }
-
         /* Parse record code */
         let code = match codes::module_code::ModuleCode::try_from(value.code) {
             Ok(code) => code,
@@ -60,11 +55,31 @@ impl TryFrom<record::UnabbreviatedRecord> for Module {
         /* Further process record based on provided code */
         match code {
             codes::module_code::ModuleCode::Version => {
-                return Ok(Self::Version {
-                    value: value.operands[0],
-                });
+                let version = match value.operands.get(0) {
+                    Some(version) => *version,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read version in module entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(Self::Version { value: version });
             }
-            codes::module_code::ModuleCode::Triple => todo!("TODO: Implement Triple"),
+
+            codes::module_code::ModuleCode::Triple => {
+                let mut triple = String::new();
+                for character in value.operands.iter() {
+                    if *character == 0 {
+                        continue;
+                    }
+
+                    let character = char::from_u32(*character as u32).unwrap_or('�');
+                    triple.push(character);
+                }
+
+                Ok(Self::Triple { value: triple })
+            }
             codes::module_code::ModuleCode::DataLayout => todo!("TODO: Implement DataLayout"),
             codes::module_code::ModuleCode::Asm => todo!("TODO: Implement Asm"),
             codes::module_code::ModuleCode::SectionName => todo!("TODO: Implement SectionName"),
