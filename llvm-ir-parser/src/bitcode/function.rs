@@ -31,6 +31,7 @@ pub struct Function {
     pub externally_initialized: bool,
     pub dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
     pub compat: usize,
+    pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
 
     pub attributes: Vec<attribute::AttributeRef>,
     pub ret_attributes: Vec<attribute::AttributeRef>,
@@ -48,39 +49,40 @@ impl Display for Function {
     }
 }
 
-impl TryFrom<(record::Record, &Vec<ty::TypeRef>)> for Function {
+impl TryFrom<(record::Record, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Function {
     type Error = error::JitError;
 
-    fn try_from(value: (record::Record, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
+    fn try_from(value: (record::Record, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;
+        let attributes = value.2;
         match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types)),
+            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types, attributes)),
+            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types, attributes)),
         }
     }
 }
 
-impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
+impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Function {
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::AbbreviatedRecord, &Vec<ty::TypeRef>),
+        value: (record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
-        let _types = value.1;
         todo!("TODO: Implement Function::try_from({})", record)
     }
 }
 
-impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
+impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Function {
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::UnabbreviatedRecord, &Vec<ty::TypeRef>),
+        value: (record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;
+        let attrs = value.2;
 
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
@@ -314,23 +316,81 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             }
         };
 
-        /* TODO: Try to preemption specifier */
+        /* Try to preemption specifier */
+        let preemption_specifier = match record.operands.get(12) {
+            Some(preemption_specifier) => *preemption_specifier,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read DLL storage class type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let preemption_specifier = match codes::preemption_specifier_code::PreemptionSpecifierCode::try_from(
+            preemption_specifier,
+        ) {
+            Ok(preemption_specifier) => preemption_specifier,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse preemption specifier of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
 
         /* Create parameter list */
-        let mut parameters = Vec::new();
+        let mut params = Vec::new();
         match ty.deref() {
             ty::Type::Function { param_tys, .. } => {
                 for param_ty in param_tys.iter() {
                     let parameter =
-                        local_variable::LocalVariable::new(parameters.len(), param_ty.clone());
-                    parameters.push(local_variable::LocalVariableRef::new(parameter));
+                        local_variable::LocalVariable::new(params.len(), param_ty.clone());
+                    params.push(parameter);
                 }
             }
 
             _ => {
-                todo!();
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to parse type of function parameter: {}", error);
+                return Err(error);
             }
         }
+
+        /* Add attributes */
+        let mut attributes = Vec::new();
+        let mut ret_attributes = Vec::new();
+        if let Some(attrs) = attrs.get(attr_idx) {
+            for attr in attrs.iter() {
+                match attr.target {
+                    attribute::AttributeGroupTarget::ReturnValue => {
+                        ret_attributes.extend(attr.attributes.iter().cloned());
+                    }
+                    attribute::AttributeGroupTarget::Function => {
+                        attributes.extend(attr.attributes.iter().cloned());
+                    }
+                    attribute::AttributeGroupTarget::Parameter(idx) => {
+                        let parameter = match params.get_mut(idx) {
+                            Some(parameter) => parameter,
+                            None => {
+                                let error = error::JitError::UnknownParameter;
+                                log::error!("Unable to assign attribute to function parameter: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                        parameter.attributes.extend(attr.attributes.iter().cloned());
+                    }
+                }
+            }
+        }
+        let mut parameters = Vec::new();
+        for param in params {
+            parameters.push(local_variable::LocalVariableRef::new(param));
+        }
+
 
         Ok(Self {
             strtab_offset,
@@ -350,8 +410,9 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             externally_initialized,
             dll_storage_class,
             compat,
-            attributes: vec![],
-            ret_attributes: vec![],
+            preemption_specifier,
+            attributes,
+            ret_attributes,
         })
     }
 }

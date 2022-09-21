@@ -11,6 +11,7 @@ pub mod linkage_code;
 pub mod metadata_code;
 pub mod module_code;
 pub mod opcode;
+pub mod preemption_specifier_code;
 pub mod symtab_code;
 pub mod threadlocal_code;
 pub mod type_code;
