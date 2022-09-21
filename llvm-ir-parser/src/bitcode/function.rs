@@ -23,10 +23,11 @@ pub struct Function {
     pub parameters: Vec<local_variable::LocalVariableRef>,
     pub ty: ty::TypeRef,
     pub alignment: usize,
-    pub linkage: codes::linkage::Linkage,
+    pub linkage: codes::linkage_code::LinkageCode,
     pub constant: bool,
-    pub visibility: codes::visibility::Visibility,
-    pub threadlocal: codes::threadlocal::Threadlocal,
+    pub visibility: codes::visibility_code::VisibilityCode,
+    pub threadlocal: codes::threadlocal_code::ThreadlocalCode,
+    pub unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
 
     pub attributes: Vec<attribute::AttributeRef>,
     pub ret_attributes: Vec<attribute::AttributeRef>,
@@ -155,7 +156,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
                 return Err(error);
             }
         };
-        let linkage = match codes::linkage::Linkage::try_from(linkage) {
+        let linkage = match codes::linkage_code::LinkageCode::try_from(linkage) {
             Ok(linkage) => linkage,
             Err(error) => {
                 log::error!("Unable to parse linkage type of function entry: {}", error);
@@ -195,7 +196,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
                 return Err(error);
             }
         };
-        let visibility = match codes::visibility::Visibility::try_from(visibility) {
+        let visibility = match codes::visibility_code::VisibilityCode::try_from(visibility) {
             Ok(visibility) => visibility,
             Err(error) => {
                 log::error!(
@@ -207,7 +208,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
         };
 
         /* Try to parse threadlocal */
-        let threadlocal = match record.operands.get(8) {
+        let threadlocal = match record.operands.get(9) {
             Some(threadlocal) => *threadlocal,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -218,7 +219,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
                 return Err(error);
             }
         };
-        let threadlocal = match codes::threadlocal::Threadlocal::try_from(threadlocal) {
+        let threadlocal = match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
             Ok(threadlocal) => threadlocal,
             Err(error) => {
                 log::error!(
@@ -228,6 +229,37 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
                 return Err(error);
             }
         };
+
+        /* Try to parse unnamed address */
+        let unnamed_addr = match record.operands.get(10) {
+            Some(unnamed_addr) => *unnamed_addr,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read unnamed_addr type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let unnamed_addr = match codes::unnamed_addr_code::UnnamedAddrCode::try_from(unnamed_addr) {
+            Ok(unnamed_addr) => unnamed_addr,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse unnamed address of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* TODO: Try to parse exernally initialized flag */
+        /* TODO: Try to parse exernally initialized flag */
+        /* TODO: Try to parse dll storage class */
+        /* TODO: Try to parse dll storage class */
+        /* TODO: Try to parse compat */
+        /* TODO: Try to attribute index */
+        /* TODO: Try to preemption specifier */
 
         /* Create parameter list */
         let mut parameters = Vec::new();
@@ -253,11 +285,12 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             identifier: "?".to_string(),
             parameters,
             ty,
-            alignment: 2 << (alignment - 1),
+            alignment: 1 << (alignment - 1),
             linkage,
             constant,
             visibility,
             threadlocal,
+            unnamed_addr,
 
             attributes: vec![],
             ret_attributes: vec![],

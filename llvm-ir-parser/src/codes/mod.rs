@@ -13,4 +13,5 @@ pub mod opcode;
 pub mod symtab_code;
 pub mod threadlocal_code;
 pub mod type_code;
+pub mod unnamed_addr_code;
 pub mod visibility_code;

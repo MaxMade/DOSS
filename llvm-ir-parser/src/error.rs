@@ -18,6 +18,7 @@ pub enum JitError {
     InvalidVisibilityCode { code: usize },
     InvalidLinkageCode { code: usize },
     InvalidThreadlocalCode { code: usize },
+    InvalidUnnamedAddrCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -88,6 +89,9 @@ impl Display for JitError {
             }
             JitError::InvalidThreadlocalCode { code } => {
                 write!(f, "Invalid threadlocal code: {}", code)
+            }
+            JitError::InvalidUnnamedAddrCode { code } => {
+                write!(f, "Invalid unnamed address code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
