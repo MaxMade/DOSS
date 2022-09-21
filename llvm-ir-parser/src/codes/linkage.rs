@@ -2,7 +2,7 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum Linkage {
     External = 0,
     Weak = 1,
