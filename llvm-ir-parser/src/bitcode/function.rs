@@ -299,15 +299,21 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             Some(compat) => *compat,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!(
-                    "Unable to read compat of function entry: {}",
-                    error
-                );
+                log::error!("Unable to read compat of function entry: {}", error);
                 return Err(error);
             }
         };
 
-        /* TODO: Try to attribute index */
+        /* Try to attribute index */
+        let attr_idx = match record.operands.get(14) {
+            Some(attr_idx) => *attr_idx,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to read attribute index of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
         /* TODO: Try to preemption specifier */
 
         /* Create parameter list */
