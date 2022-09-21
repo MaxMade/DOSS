@@ -3,6 +3,7 @@ pub mod attribute;
 pub mod bitcode;
 pub mod bitreader;
 pub mod block_info;
+pub mod function;
 pub mod global_variable;
 pub mod identification;
 pub mod local_variable;

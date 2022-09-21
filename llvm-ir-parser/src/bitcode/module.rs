@@ -1,6 +1,7 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
@@ -24,6 +25,10 @@ pub enum Module {
     GlobalVariable {
         value: global_variable::GlobalVariableRef,
     },
+
+    Function {
+        value: function::FunctionRef,
+    },
 }
 
 impl Display for Module {
@@ -34,6 +39,7 @@ impl Display for Module {
             Module::DataLayout { value } => write!(f, "Datalayout: {}", value),
             Module::SourceFilename { value } => write!(f, "Source Filename: {}", value),
             Module::GlobalVariable { value } => write!(f, "Global Variable: {}", value),
+            Module::Function { value } => write!(f, "Function: {}", value),
         }
     }
 }
@@ -95,7 +101,19 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>)> for Module {
             codes::module_code::ModuleCode::SectionName => todo!("TODO: Implement SectionName"),
             codes::module_code::ModuleCode::Deplib => todo!("TODO: Implement Deplib"),
             codes::module_code::ModuleCode::GlobalVar => todo!("TODO: Implement GlobalVar"),
-            codes::module_code::ModuleCode::Function => todo!("TODO: Implement Function"),
+            codes::module_code::ModuleCode::Function => {
+                let function = match function::Function::try_from((record, types)) {
+                    Ok(function) => function,
+                    Err(error) => {
+                        log::error!("Unable to read function: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Function {
+                    value: function::FunctionRef::new(function),
+                })
+            }
             codes::module_code::ModuleCode::Gcname => todo!("TODO: Implement Gcname"),
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
             codes::module_code::ModuleCode::VSTOffset => todo!("TODO: Implement VSTOffset"),
@@ -228,7 +246,19 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Module {
                     value: global_variable::GlobalVariableRef::new(global_variable),
                 })
             }
-            codes::module_code::ModuleCode::Function => todo!("TODO: Implement Function"),
+            codes::module_code::ModuleCode::Function => {
+                let function = match function::Function::try_from((record, types)) {
+                    Ok(function) => function,
+                    Err(error) => {
+                        log::error!("Unable to read function: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Function {
+                    value: function::FunctionRef::new(function),
+                })
+            }
             codes::module_code::ModuleCode::Gcname => todo!("TODO: Implement Gcname"),
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
             codes::module_code::ModuleCode::VSTOffset => todo!("TODO: Implement VSTOffset"),
