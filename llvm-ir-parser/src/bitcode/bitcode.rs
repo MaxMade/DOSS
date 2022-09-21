@@ -7,6 +7,7 @@ use crate::bitcode::abbreviation_definition;
 use crate::bitcode::attribute;
 use crate::bitcode::bitreader;
 use crate::bitcode::block_info;
+use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::identification;
@@ -546,7 +547,16 @@ impl Bitcode {
                     attribute::AttributeGroupRef::new(attribute_group),
                 );
             }
-            codes::block_id::BlockID::Constants => todo!("TODO: process {} for Constants", record),
+            codes::block_id::BlockID::Constants => {
+                let constant = match constant::Constant::try_from((record, None, &self.types)) {
+                    Ok(constant) => constant,
+                    Err(error) => {
+                        log::error!("Unable to constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", constant);
+            }
             codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
 
             codes::block_id::BlockID::Identification => {
