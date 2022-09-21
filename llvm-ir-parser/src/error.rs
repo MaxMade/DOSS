@@ -15,6 +15,8 @@ pub enum JitError {
     InvalidAbbreviationOperandCode { code: usize },
     InvalidBlockInfoCode { code: usize },
     InvalidAttributeCode { code: usize },
+    InvalidVisibilityCode { code: usize },
+    InvalidLinkageCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -76,6 +78,12 @@ impl Display for JitError {
             }
             JitError::InvalidAttributeCode { code } => {
                 write!(f, "Invalid attribute code: {}", code)
+            }
+            JitError::InvalidVisibilityCode { code } => {
+                write!(f, "Invalid visibility code: {}", code)
+            }
+            JitError::InvalidLinkageCode { code } => {
+                write!(f, "Invalid linkage code: {}", code)
             }
 
             JitError::UnexpectedEOF => {

@@ -6,6 +6,7 @@ pub mod block_info_code;
 pub mod comdat_selection_kind_code;
 pub mod constant_code;
 pub mod identification_code;
+pub mod linkage;
 pub mod metadata_code;
 pub mod module_code;
 pub mod opcode;
