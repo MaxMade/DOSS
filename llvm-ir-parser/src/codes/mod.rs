@@ -11,6 +11,6 @@ pub mod metadata_code;
 pub mod module_code;
 pub mod opcode;
 pub mod symtab_code;
-pub mod threadlocal;
+pub mod threadlocal_code;
 pub mod type_code;
 pub mod visibility;
