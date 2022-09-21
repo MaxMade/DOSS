@@ -26,9 +26,11 @@ pub enum Module {
     GlobalVariable {
         value: global_variable::GlobalVariableRef,
     },
-
     Function {
         value: function::FunctionRef,
+    },
+    VSTOffset {
+        value: usize,
     },
 }
 
@@ -76,6 +78,9 @@ impl Display for Module {
                 }
 
                 Ok(())
+            }
+            Module::VSTOffset { value } => {
+                write!(f, "VSTOffset: {}", value)
             }
         }
     }
@@ -155,7 +160,30 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::
             }
             codes::module_code::ModuleCode::Gcname => todo!("TODO: Implement Gcname"),
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
-            codes::module_code::ModuleCode::VSTOffset => todo!("TODO: Implement VSTOffset"),
+            codes::module_code::ModuleCode::VSTOffset => {
+                let vstoffset = match record.values.get(1) {
+                    Some(vstoffset ) => vstoffset ,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read VSTOffset within module entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let vstoffset = match vstoffset {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse VSTOffset within module entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::VSTOffset { value: vstoffset })
+            }
             codes::module_code::ModuleCode::Alias => todo!("TODO: Implement Alias"),
             codes::module_code::ModuleCode::SourceFilename => {
                 let array = match record.values.get(1) {
