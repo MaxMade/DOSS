@@ -68,7 +68,14 @@ impl Display for Module {
                         write!(f, ", ")?;
                     }
                 }
-                write!(f, ")")
+                write!(f, ")")?;
+
+                for attr in value.attributes.iter() {
+                    write!(f, " ")?;
+                    write!(f, "{}", attr)?;
+                }
+
+                Ok(())
             }
         }
     }
