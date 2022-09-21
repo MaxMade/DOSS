@@ -450,7 +450,7 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Module => {
-                let module = match module::Module::try_from((record, &self.types)) {
+                let module = match module::Module::try_from((record, &self.types, &self.attributes)) {
                     Ok(module) => module,
                     Err(error) => {
                         log::error!("Unable to process module entry: {}", error);

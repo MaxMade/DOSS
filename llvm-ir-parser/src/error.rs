@@ -20,6 +20,7 @@ pub enum JitError {
     InvalidThreadlocalCode { code: usize },
     InvalidUnnamedAddrCode { code: usize },
     InvalidDLLStorageClassCode { code: usize },
+    InvalidPreemptionSpecifierCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -37,6 +38,7 @@ pub enum JitError {
     InvalidRecordOperandType,
 
     UnknownType,
+    UnknownParameter,
     InvalidAttributeGroupIndex,
 }
 
@@ -97,6 +99,9 @@ impl Display for JitError {
             JitError::InvalidDLLStorageClassCode { code } => {
                 write!(f, "Invalid DLL storage class code: {}", code)
             }
+            JitError::InvalidPreemptionSpecifierCode { code } => {
+                write!(f, "Invalid preemption specifier code: {}", code)
+            }
 
             JitError::UnexpectedEOF => {
                 write!(f, "Unexpected EOF")
@@ -138,7 +143,10 @@ impl Display for JitError {
             }
 
             JitError::UnknownType => {
-                write!(f, "Unknown Type")
+                write!(f, "Unknown type")
+            }
+            JitError::UnknownParameter => {
+                write!(f, "Unknown parameter")
             }
             JitError::InvalidAttributeGroupIndex => {
                 write!(f, "Invalid attribute group index")
