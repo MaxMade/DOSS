@@ -17,6 +17,7 @@ pub enum JitError {
     InvalidAttributeCode { code: usize },
     InvalidVisibilityCode { code: usize },
     InvalidLinkageCode { code: usize },
+    InvalidThreadlocalCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -84,6 +85,9 @@ impl Display for JitError {
             }
             JitError::InvalidLinkageCode { code } => {
                 write!(f, "Invalid linkage code: {}", code)
+            }
+            JitError::InvalidThreadlocalCode { code } => {
+                write!(f, "Invalid threadlocal code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
