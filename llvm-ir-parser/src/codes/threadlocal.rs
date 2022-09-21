@@ -38,7 +38,7 @@ impl TryFrom<usize> for Threadlocal {
         } else if value == Self::LocalExec as usize {
             Ok(Self::LocalExec)
         } else {
-            let error = error::JitError::InvalidVisibilityCode { code: value };
+            let error = error::JitError::InvalidThreadlocalCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

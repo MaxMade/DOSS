@@ -70,7 +70,7 @@ impl TryFrom<usize> for Linkage {
         } else if value == Self::AvailableExternally as usize {
             Ok(Self::AvailableExternally)
         } else {
-            let error = error::JitError::InvalidVisibilityCode { code: value };
+            let error = error::JitError::InvalidLinkageCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
