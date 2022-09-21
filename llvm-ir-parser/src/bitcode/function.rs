@@ -30,6 +30,7 @@ pub struct Function {
     pub unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
     pub externally_initialized: bool,
     pub dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
+    pub compat: usize,
 
     pub attributes: Vec<attribute::AttributeRef>,
     pub ret_attributes: Vec<attribute::AttributeRef>,
@@ -293,7 +294,19 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             }
         };
 
-        /* TODO: Try to parse compat */
+        /* Try to parse compat */
+        let compat = match record.operands.get(13) {
+            Some(compat) => *compat,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read compat of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
         /* TODO: Try to attribute index */
         /* TODO: Try to preemption specifier */
 
@@ -330,6 +343,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             unnamed_addr,
             externally_initialized,
             dll_storage_class,
+            compat,
             attributes: vec![],
             ret_attributes: vec![],
         })
