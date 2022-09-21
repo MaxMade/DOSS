@@ -19,10 +19,10 @@ pub struct GlobalVariable {
     pub identifier: String,
     pub ty: ty::TypeRef,
     pub alignment: usize,
-    pub linkage: codes::linkage::Linkage,
+    pub linkage: codes::linkage_code::LinkageCode,
     pub constant: bool,
-    pub visibility: codes::visibility::Visibility,
-    pub threadlocal: codes::threadlocal::Threadlocal,
+    pub visibility: codes::visibility_code::VisibilityCode,
+    pub threadlocal: codes::threadlocal_code::ThreadlocalCode,
 }
 
 impl GlobalVariable {
@@ -157,7 +157,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
                 return Err(error);
             }
         };
-        let linkage = match codes::linkage::Linkage::try_from(linkage) {
+        let linkage = match codes::linkage_code::LinkageCode::try_from(linkage) {
             Ok(linkage) => linkage,
             Err(error) => {
                 log::error!(
@@ -203,7 +203,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
                 return Err(error);
             }
         };
-        let visibility = match codes::visibility::Visibility::try_from(visibility) {
+        let visibility = match codes::visibility_code::VisibilityCode::try_from(visibility) {
             Ok(visibility) => visibility,
             Err(error) => {
                 log::error!(
@@ -226,7 +226,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
                 return Err(error);
             }
         };
-        let threadlocal = match codes::threadlocal::Threadlocal::try_from(threadlocal) {
+        let threadlocal = match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
             Ok(threadlocal) => threadlocal,
             Err(error) => {
                 log::error!(
@@ -244,7 +244,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
             section,
             identifier: "?".to_string(),
             ty,
-            alignment: 2 << (alignment - 1),
+            alignment: 1 << (alignment - 1),
             linkage,
             constant,
             visibility,
