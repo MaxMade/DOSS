@@ -3,23 +3,23 @@ use std::convert::TryFrom;
 use std::fmt::Display;
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Visibility {
+pub enum VisibilityCode {
     Default = 0,
     Hidden = 1,
     Protected = 2,
 }
 
-impl Display for Visibility {
+impl Display for VisibilityCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Visibility::Default => write!(f, "Default"),
-            Visibility::Hidden => write!(f, "Hidden"),
-            Visibility::Protected => write!(f, "Protected"),
+            VisibilityCode::Default => write!(f, "Default"),
+            VisibilityCode::Hidden => write!(f, "Hidden"),
+            VisibilityCode::Protected => write!(f, "Protected"),
         }
     }
 }
 
-impl TryFrom<usize> for Visibility {
+impl TryFrom<usize> for VisibilityCode {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
