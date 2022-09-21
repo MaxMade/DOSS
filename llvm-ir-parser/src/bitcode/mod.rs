@@ -5,6 +5,7 @@ pub mod bitreader;
 pub mod block_info;
 pub mod global_variable;
 pub mod identification;
+pub mod local_variable;
 pub mod module;
 pub mod record;
 pub mod r#type;
