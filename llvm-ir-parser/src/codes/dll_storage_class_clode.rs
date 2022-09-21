@@ -1,0 +1,38 @@
+use crate::error;
+use std::convert::TryFrom;
+use std::fmt::Display;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum DLLStorageClassCode {
+    Default = 0,
+    DLLImport = 1,
+    DLLExport = 2,
+}
+
+impl Display for DLLStorageClassCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DLLStorageClassCode::Default => write!(f, "Default"),
+            DLLStorageClassCode::DLLImport => write!(f, "DLLImport"),
+            DLLStorageClassCode::DLLExport => write!(f, "DLLExport"),
+        }
+    }
+}
+
+impl TryFrom<usize> for DLLStorageClassCode {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Default as usize {
+            Ok(Self::Default)
+        } else if value == Self::DLLImport as usize {
+            Ok(Self::DLLImport)
+        } else if value == Self::DLLExport as usize {
+            Ok(Self::DLLExport)
+        } else {
+            let error = error::JitError::InvalidDLLStorageClassCode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}

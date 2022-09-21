@@ -28,6 +28,8 @@ pub struct Function {
     pub visibility: codes::visibility_code::VisibilityCode,
     pub threadlocal: codes::threadlocal_code::ThreadlocalCode,
     pub unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
+    pub externally_initialized: bool,
+    pub dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
 
     pub attributes: Vec<attribute::AttributeRef>,
     pub ret_attributes: Vec<attribute::AttributeRef>,
@@ -253,10 +255,44 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             }
         };
 
-        /* TODO: Try to parse exernally initialized flag */
-        /* TODO: Try to parse exernally initialized flag */
-        /* TODO: Try to parse dll storage class */
-        /* TODO: Try to parse dll storage class */
+        /* Try to parse exernally initialized flag */
+        let externally_initialized = match record.operands.get(11) {
+            Some(externally_initialized) => *externally_initialized != 0,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read externally initialized flag of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse dll storage class */
+        let dll_storage_class = match record.operands.get(12) {
+            Some(dll_storage_class) => *dll_storage_class,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read DLL storage class type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dll_storage_class = match codes::dll_storage_class_clode::DLLStorageClassCode::try_from(
+            dll_storage_class,
+        ) {
+            Ok(dll_storage_class) => dll_storage_class,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse DLL storage class of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
         /* TODO: Try to parse compat */
         /* TODO: Try to attribute index */
         /* TODO: Try to preemption specifier */
@@ -282,6 +318,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             strtab_size,
             init_val_idx,
             section,
+
             identifier: "?".to_string(),
             parameters,
             ty,
@@ -291,7 +328,8 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
             visibility,
             threadlocal,
             unnamed_addr,
-
+            externally_initialized,
+            dll_storage_class,
             attributes: vec![],
             ret_attributes: vec![],
         })

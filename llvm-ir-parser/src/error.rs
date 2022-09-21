@@ -19,6 +19,7 @@ pub enum JitError {
     InvalidLinkageCode { code: usize },
     InvalidThreadlocalCode { code: usize },
     InvalidUnnamedAddrCode { code: usize },
+    InvalidDLLStorageClassCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -92,6 +93,9 @@ impl Display for JitError {
             }
             JitError::InvalidUnnamedAddrCode { code } => {
                 write!(f, "Invalid unnamed address code: {}", code)
+            }
+            JitError::InvalidDLLStorageClassCode { code } => {
+                write!(f, "Invalid DLL storage class code: {}", code)
             }
 
             JitError::UnexpectedEOF => {

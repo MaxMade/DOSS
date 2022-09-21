@@ -5,6 +5,7 @@ pub mod block_id;
 pub mod block_info_code;
 pub mod comdat_selection_kind_code;
 pub mod constant_code;
+pub mod dll_storage_class_clode;
 pub mod identification_code;
 pub mod linkage_code;
 pub mod metadata_code;
