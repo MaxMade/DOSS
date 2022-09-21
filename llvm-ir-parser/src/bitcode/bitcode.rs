@@ -7,6 +7,7 @@ use crate::bitcode::abbreviation_definition;
 use crate::bitcode::attribute;
 use crate::bitcode::bitreader;
 use crate::bitcode::block_info;
+use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::identification;
 use crate::bitcode::module;
@@ -26,6 +27,7 @@ pub struct Bitcode {
     pub source_filename: Option<String>,
     pub types: Vec<ty::TypeRef>,
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
+    pub functions: Vec<function::FunctionRef>,
 
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
@@ -55,6 +57,7 @@ impl Bitcode {
             source_filename: None,
             types: vec![],
             global_variables: vec![],
+            functions: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -454,17 +457,6 @@ impl Bitcode {
                         return Err(error);
                     }
                 };
-                if let module::Module::GlobalVariable { value } = &module {
-                    /* XXX: Typically, the string table will be placed at the end of the
-                     * bitcode module. As a result, the final identifier will not be known
-                     * until the end. Therefore, a temporary identifier will be chosen.
-                     */
-                    value
-                        .as_ref()
-                        .borrow_mut()
-                        .set_identifier(format!("?{}", self.global_variables.len()));
-                }
-
                 log::info!("{}", module);
 
                 match module {
@@ -481,7 +473,18 @@ impl Bitcode {
                         self.data_layout = Some(value);
                     }
                     module::Module::GlobalVariable { value } => {
+                        value
+                            .as_ref()
+                            .borrow_mut()
+                            .set_identifier(format!("?{}", self.global_variables.len()));
                         self.global_variables.push(value);
+                    }
+                    module::Module::Function { value } => {
+                        value
+                            .as_ref()
+                            .borrow_mut()
+                            .set_identifier(format!("?{}", self.global_variables.len()));
+                        self.functions.push(value);
                     }
                 }
             }

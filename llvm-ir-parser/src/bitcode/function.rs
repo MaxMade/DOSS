@@ -1,0 +1,287 @@
+use std::cell::RefCell;
+use std::convert::TryFrom;
+use std::fmt::Display;
+use std::ops::Deref;
+use std::rc::Rc;
+
+use crate::bitcode::attribute;
+use crate::bitcode::local_variable;
+use crate::bitcode::r#type as ty;
+use crate::bitcode::record;
+use crate::codes;
+use crate::error;
+
+/// (Global) Variable Information
+#[derive(Debug, PartialEq, Eq)]
+pub struct Function {
+    strtab_offset: usize,
+    strtab_size: usize,
+    init_val_idx: usize,
+    section: usize,
+
+    pub identifier: String,
+    pub parameters: Vec<local_variable::LocalVariableRef>,
+    pub ty: ty::TypeRef,
+    pub alignment: usize,
+    pub linkage: codes::linkage::Linkage,
+    pub constant: bool,
+    pub visibility: codes::visibility::Visibility,
+    pub threadlocal: codes::threadlocal::Threadlocal,
+
+    pub attributes: Vec<attribute::AttributeRef>,
+    pub ret_attributes: Vec<attribute::AttributeRef>,
+}
+
+impl Function {
+    pub fn set_identifier(&mut self, identifier: String) {
+        self.identifier = identifier;
+    }
+}
+
+impl Display for Function {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "@{}", self.identifier)
+    }
+}
+
+impl TryFrom<(record::Record, &Vec<ty::TypeRef>)> for Function {
+    type Error = error::JitError;
+
+    fn try_from(value: (record::Record, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
+        let record = value.0;
+        let types = value.1;
+        match record {
+            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types)),
+            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types)),
+        }
+    }
+}
+
+impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
+    type Error = error::JitError;
+
+    fn try_from(
+        value: (record::AbbreviatedRecord, &Vec<ty::TypeRef>),
+    ) -> Result<Self, Self::Error> {
+        let record = value.0;
+        let _types = value.1;
+        todo!("TODO: Implement Function::try_from({})", record)
+    }
+}
+
+impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for Function {
+    type Error = error::JitError;
+
+    fn try_from(
+        value: (record::UnabbreviatedRecord, &Vec<ty::TypeRef>),
+    ) -> Result<Self, Self::Error> {
+        let record = value.0;
+        let types = value.1;
+
+        /* Try to parse strtab_offset */
+        let strtab_offset = match record.operands.get(0) {
+            Some(strtab_offset) => *strtab_offset,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read string table offset of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse strtab_size */
+        let strtab_size = match record.operands.get(1) {
+            Some(strtab_size) => *strtab_size,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read string table size of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse type */
+        let type_idx = match record.operands.get(2) {
+            Some(type_idx) => *type_idx,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to read type index of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        let ty = match types.get(type_idx) {
+            Some(ty) => ty.clone(),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to parse type of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to parse constant flag */
+        let constant = match record.operands.get(3) {
+            Some(type_idx) => *type_idx != 0,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to read constant flag of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to parse initial value idx */
+        let init_val_idx = match record.operands.get(4) {
+            Some(init_val_idx) => *init_val_idx,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read initial value idx of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse linkage */
+        let linkage = match record.operands.get(5) {
+            Some(linkage) => *linkage,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to read linkage type of function entry: {}", error);
+                return Err(error);
+            }
+        };
+        let linkage = match codes::linkage::Linkage::try_from(linkage) {
+            Ok(linkage) => linkage,
+            Err(error) => {
+                log::error!("Unable to parse linkage type of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to parse alignment */
+        let alignment = match record.operands.get(6) {
+            Some(alignment) => *alignment,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!("Unable to read alignment of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to parse section */
+        let section = match record.operands.get(7) {
+            Some(section) => *section,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!("Unable to read section of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to parse visibility */
+        let visibility = match record.operands.get(8) {
+            Some(visibility) => *visibility,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read visibility type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let visibility = match codes::visibility::Visibility::try_from(visibility) {
+            Ok(visibility) => visibility,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse visibility type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse threadlocal */
+        let threadlocal = match record.operands.get(8) {
+            Some(threadlocal) => *threadlocal,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read threadlocal type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let threadlocal = match codes::threadlocal::Threadlocal::try_from(threadlocal) {
+            Ok(threadlocal) => threadlocal,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse threadlocal type of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Create parameter list */
+        let mut parameters = Vec::new();
+        match ty.deref() {
+            ty::Type::Function { param_tys, .. } => {
+                for param_ty in param_tys.iter() {
+                    let parameter =
+                        local_variable::LocalVariable::new(parameters.len(), param_ty.clone());
+                    parameters.push(local_variable::LocalVariableRef::new(parameter));
+                }
+            }
+
+            _ => {
+                todo!();
+            }
+        }
+
+        Ok(Self {
+            strtab_offset,
+            strtab_size,
+            init_val_idx,
+            section,
+            identifier: "?".to_string(),
+            parameters,
+            ty,
+            alignment: 2 << (alignment - 1),
+            linkage,
+            constant,
+            visibility,
+            threadlocal,
+
+            attributes: vec![],
+            ret_attributes: vec![],
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FunctionRef(Rc<RefCell<Function>>);
+
+impl AsRef<Rc<RefCell<Function>>> for FunctionRef {
+    fn as_ref(&self) -> &Rc<RefCell<Function>> {
+        &self.0
+    }
+}
+
+impl Display for FunctionRef {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.0.borrow())
+    }
+}
+
+impl FunctionRef {
+    pub fn new(variable: Function) -> FunctionRef {
+        Self(Rc::new(RefCell::new(variable)))
+    }
+}
