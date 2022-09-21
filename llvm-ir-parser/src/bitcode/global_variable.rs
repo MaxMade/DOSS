@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::fmt::Display;
-use std::ops::Deref;
 use std::rc::Rc;
 
 use crate::bitcode::r#type as ty;
