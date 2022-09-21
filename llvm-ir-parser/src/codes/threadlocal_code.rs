@@ -3,7 +3,7 @@ use std::convert::TryFrom;
 use std::fmt::Display;
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Threadlocal {
+pub enum ThreadlocalCode {
     NotThreadLocal = 0,
     ThreadLocal = 1,
     LocalDynamic = 2,
@@ -11,19 +11,19 @@ pub enum Threadlocal {
     LocalExec = 4,
 }
 
-impl Display for Threadlocal {
+impl Display for ThreadlocalCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Threadlocal::NotThreadLocal => write!(f, "NotThreadLocal"),
-            Threadlocal::ThreadLocal => write!(f, "ThreadLocal"),
-            Threadlocal::LocalDynamic => write!(f, "LocalDynamic"),
-            Threadlocal::InitialExec => write!(f, "InitialExec"),
-            Threadlocal::LocalExec => write!(f, "LocalExec"),
+            ThreadlocalCode::NotThreadLocal => write!(f, "NotThreadLocal"),
+            ThreadlocalCode::ThreadLocal => write!(f, "ThreadLocal"),
+            ThreadlocalCode::LocalDynamic => write!(f, "LocalDynamic"),
+            ThreadlocalCode::InitialExec => write!(f, "InitialExec"),
+            ThreadlocalCode::LocalExec => write!(f, "LocalExec"),
         }
     }
 }
 
-impl TryFrom<usize> for Threadlocal {
+impl TryFrom<usize> for ThreadlocalCode {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
