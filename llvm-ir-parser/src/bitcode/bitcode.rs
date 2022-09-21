@@ -25,6 +25,7 @@ pub struct Bitcode {
     pub triple: Option<String>,
     pub data_layout: Option<String>,
     pub source_filename: Option<String>,
+    pub vstoffset: Option<usize>,
     pub types: Vec<ty::TypeRef>,
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
     pub functions: Vec<function::FunctionRef>,
@@ -55,6 +56,7 @@ impl Bitcode {
             triple: None,
             data_layout: None,
             source_filename: None,
+            vstoffset: None,
             types: vec![],
             global_variables: vec![],
             functions: vec![],
@@ -485,6 +487,9 @@ impl Bitcode {
                             .borrow_mut()
                             .set_identifier(format!("?{}", self.global_variables.len()));
                         self.functions.push(value);
+                    }
+                    module::Module::VSTOffset { value } => {
+                        self.vstoffset = Some(value);
                     }
                 }
             }
