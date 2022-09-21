@@ -3,7 +3,7 @@ use std::convert::TryFrom;
 use std::fmt::Display;
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum Linkage {
+pub enum LinkageCode {
     External = 0,
     Weak = 1,
     Appending = 2,
@@ -19,27 +19,27 @@ pub enum Linkage {
     AvailableExternally = 12,
 }
 
-impl Display for Linkage {
+impl Display for LinkageCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Linkage::External => write!(f, "External"),
-            Linkage::Weak => write!(f, "Weak"),
-            Linkage::Appending => write!(f, "Appending"),
-            Linkage::Internal => write!(f, "Internal"),
-            Linkage::LinkOnce => write!(f, "LinkOnce"),
-            Linkage::DllImport => write!(f, "DllImport"),
-            Linkage::DLLExport => write!(f, "DLLExport"),
-            Linkage::ExternWeak => write!(f, "ExternWeak"),
-            Linkage::Common => write!(f, "Common"),
-            Linkage::Private => write!(f, "Private"),
-            Linkage::WeakOdr => write!(f, "WeakOdr"),
-            Linkage::LinkonceOdr => write!(f, "LinkonceOdr"),
-            Linkage::AvailableExternally => write!(f, "AvailableExternally"),
+            LinkageCode::External => write!(f, "External"),
+            LinkageCode::Weak => write!(f, "Weak"),
+            LinkageCode::Appending => write!(f, "Appending"),
+            LinkageCode::Internal => write!(f, "Internal"),
+            LinkageCode::LinkOnce => write!(f, "LinkOnce"),
+            LinkageCode::DllImport => write!(f, "DllImport"),
+            LinkageCode::DLLExport => write!(f, "DLLExport"),
+            LinkageCode::ExternWeak => write!(f, "ExternWeak"),
+            LinkageCode::Common => write!(f, "Common"),
+            LinkageCode::Private => write!(f, "Private"),
+            LinkageCode::WeakOdr => write!(f, "WeakOdr"),
+            LinkageCode::LinkonceOdr => write!(f, "LinkonceOdr"),
+            LinkageCode::AvailableExternally => write!(f, "AvailableExternally"),
         }
     }
 }
 
-impl TryFrom<usize> for Linkage {
+impl TryFrom<usize> for LinkageCode {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
