@@ -30,6 +30,7 @@ pub struct Bitcode {
     pub types: Vec<ty::TypeRef>,
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
     pub functions: Vec<function::FunctionRef>,
+    pub constants: Vec<constant::ConstantRef>,
 
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
@@ -39,6 +40,7 @@ pub struct Bitcode {
     block_info_target: Option<codes::block_id::BlockID>,
     attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
     attributes: Vec<Vec<attribute::AttributeGroupRef>>,
+    current_settype: Option<ty::TypeRef>,
 }
 
 impl Bitcode {
@@ -61,6 +63,7 @@ impl Bitcode {
             types: vec![],
             global_variables: vec![],
             functions: vec![],
+            constants: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -69,6 +72,7 @@ impl Bitcode {
             block_info_target: None,
             attribute_group_table: HashMap::new(),
             attributes: vec![],
+            current_settype: None,
         };
 
         /* Try parsing bitcode */
@@ -551,7 +555,7 @@ impl Bitcode {
                 );
             }
             codes::block_id::BlockID::Constants => {
-                let constant = match constant::Constant::try_from((record, None, &self.types)) {
+                let constant = match constant::Constant::try_from((record, self.current_settype.clone(), &self.types)) {
                     Ok(constant) => constant,
                     Err(error) => {
                         log::error!("Unable to constant entry: {}", error);
@@ -559,6 +563,11 @@ impl Bitcode {
                     }
                 };
                 log::info!("{}", constant);
+
+                match constant {
+                    constant::Constant::Settype{ ty } => self.current_settype = Some(ty),
+                    _ => self.constants.push(constant::ConstantRef::new(constant)),
+                }
             }
             codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
 

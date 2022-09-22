@@ -5,14 +5,15 @@ use std::rc::Rc;
 use crate::error;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::codes;
 
 /// Constant Information
 #[derive(Debug, PartialEq, Eq)]
 pub enum Constant {
-    // Settype,
+    Settype{ty: ty::TypeRef},
     // Null,
     // Undef,
-    // Integer,
+    Integer{ty: ty::TypeRef, value: isize},
     // WideInteger,
     // Float,
     // Aggregate,
@@ -40,7 +41,10 @@ pub enum Constant {
 
 impl Display for Constant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        todo!();
+        match self {
+            Constant::Settype { ty } => write!(f, "Settype({})", ty),
+            Constant::Integer {ty, value} => write!(f, "{} {}", ty, value),
+        }
     }
 }
 
@@ -64,7 +68,129 @@ impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)
     fn try_from(value: (record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
-        todo!("TODO: Implement Constant::try_from({})", record);
+        let tys = value.2;
+
+        /* Parse record code */
+        let code = match record.values.get(0) {
+            Some(code) => code,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to parse code of constant entry: {}", error);
+                return Err(error);
+            }
+        };
+        let code = match code {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to parse code of constant entry: {}", error);
+                return Err(error);
+            }
+        };
+        let code = match codes::constant_code::ConstantCode::try_from(code) {
+            Ok(code) => code,
+            Err(error) => {
+                log::error!("Unable to parse code of constant entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        match code {
+            codes::constant_code::ConstantCode::Settype => {
+                let ty_idx = match record.values.get(1) {
+                    Some(ty_idx) => ty_idx,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse Settype of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty_idx = match ty_idx {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } |
+                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse Settype of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match tys.get(ty_idx) {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse code of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Settype{ ty })
+            }
+            codes::constant_code::ConstantCode::Null => todo!(),
+            codes::constant_code::ConstantCode::Undef => todo!(),
+            codes::constant_code::ConstantCode::Integer => {
+                let value = match record.values.get(1) {
+                    Some(value) => value,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let value = match value {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } |
+                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match ty {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* value is postive value */
+                if value & 0b1 == 0 {
+                    return Ok(Self::Integer { ty, value: isize::try_from(value >> 1).unwrap() });
+
+                /* value is negative value */
+                } else {
+                    return Ok(Self::Integer { ty, value: -isize::try_from((!value) >> 1).unwrap() });
+                }
+            }
+            codes::constant_code::ConstantCode::WideInteger => todo!(),
+            codes::constant_code::ConstantCode::Float => todo!(),
+            codes::constant_code::ConstantCode::Aggregate => todo!(),
+            codes::constant_code::ConstantCode::String => todo!(),
+            codes::constant_code::ConstantCode::CString => todo!(),
+            codes::constant_code::ConstantCode::CeBinop => todo!(),
+            codes::constant_code::ConstantCode::CeCast => todo!(),
+            codes::constant_code::ConstantCode::CeGep => todo!(),
+            codes::constant_code::ConstantCode::CeSelect => todo!(),
+            codes::constant_code::ConstantCode::CeExtractElt => todo!(),
+            codes::constant_code::ConstantCode::CeInsertElt => todo!(),
+            codes::constant_code::ConstantCode::CeShuffleVec => todo!(),
+            codes::constant_code::ConstantCode::CeCmp => todo!(),
+            codes::constant_code::ConstantCode::CeShufVecEx => todo!(),
+            codes::constant_code::ConstantCode::CeInboundsGep => todo!(),
+            codes::constant_code::ConstantCode::Blockaddress => todo!(),
+            codes::constant_code::ConstantCode::Data => todo!(),
+            codes::constant_code::ConstantCode::CeGepWithInrangeIndex => todo!(),
+            codes::constant_code::ConstantCode::CeUnop => todo!(),
+            codes::constant_code::ConstantCode::Poison => todo!(),
+            codes::constant_code::ConstantCode::DSOLocalEquivalent => todo!(),
+            codes::constant_code::ConstantCode::NoCfiValue => todo!(),
+            codes::constant_code::ConstantCode::Inlineasm => todo!(),
+        }
     }
 }
 
