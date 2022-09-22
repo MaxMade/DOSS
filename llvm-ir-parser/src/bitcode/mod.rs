@@ -10,4 +10,5 @@ pub mod identification;
 pub mod local_variable;
 pub mod module;
 pub mod record;
+pub mod strtab;
 pub mod r#type;
