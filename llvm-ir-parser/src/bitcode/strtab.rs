@@ -5,8 +5,8 @@ use crate::bitcode::record;
 use crate::error;
 
 #[derive(Debug)]
-pub struct Strtab{
-    pub value: String
+pub struct Strtab {
+    pub value: String,
 }
 
 impl Display for Strtab {
@@ -44,6 +44,6 @@ impl TryFrom<record::UnabbreviatedRecord> for Strtab {
             strtab.push(chararcter);
         }
 
-        Ok(Self {value: strtab })
+        Ok(Self { value: strtab })
     }
 }

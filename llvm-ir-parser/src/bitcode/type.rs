@@ -116,7 +116,7 @@ impl Display for Type {
             Self::Bfloat => write!(f, "bfloat"),
             Self::X86AMX => write!(f, "x86_amx"),
             Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
-            Self::StructName { name } => write!(f, "{}", name),
+            Self::StructName { name } => write!(f, "StructName({})", name),
         }
     }
 }
