@@ -8,17 +8,17 @@ use crate::codes;
 use crate::error;
 
 /// Constant Information
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq)]
 pub enum Constant {
     Settype { ty: ty::TypeRef },
     // Null,
     // Undef,
     Integer { ty: ty::TypeRef, value: isize },
     // WideInteger,
-    // Float,
+    Float { ty: ty::TypeRef, value: f64 },
     // Aggregate,
     // String,
-    CString { value: String },
+    CString { ty: ty::TypeRef, value: String },
     // CeBinop,
     // CeCast,
     // CeGep,
@@ -44,7 +44,8 @@ impl Display for Constant {
         match self {
             Constant::Settype { ty } => write!(f, "Settype({})", ty),
             Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
-            Constant::CString { value } => write!(f, "\"{}\"", value),
+            Constant::CString { ty, value } => write!(f, "{} \"{}\"", ty, value),
+            Constant::Float { ty, value } => write!(f, "{} {}", ty, value),
         }
     }
 }
@@ -112,6 +113,7 @@ impl
 
         match code {
             codes::constant_code::ConstantCode::Settype => {
+                /* Parse type */
                 let ty_idx = match record.values.get(1) {
                     Some(ty_idx) => ty_idx,
                     None => {
@@ -164,6 +166,7 @@ impl
                     }
                 };
 
+                /* Get current type (from Settype entry) */
                 let ty = match ty {
                     Some(ty) => ty,
                     None => {
@@ -230,7 +233,17 @@ impl
                     };
                 }
 
-                Ok(Self::CString { value: string })
+                /* Get current type (from Settype entry) */
+                let ty = match ty {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::CString { ty, value: string })
             }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
             codes::constant_code::ConstantCode::CeCast => todo!(),
@@ -271,11 +284,73 @@ impl
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
-        todo!("TODO: Implement Constant::try_from({})", record);
+        let ty = value.1;
+        let _tys = value.2;
+
+        let code = match codes::constant_code::ConstantCode::try_from(record.code) {
+            Ok(code) => code,
+            Err(error) => {
+                log::error!("Unable to parse code of constant entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        match code {
+            codes::constant_code::ConstantCode::Settype => todo!(),
+            codes::constant_code::ConstantCode::Null => todo!(),
+            codes::constant_code::ConstantCode::Undef => todo!(),
+            codes::constant_code::ConstantCode::Integer => todo!(),
+            codes::constant_code::ConstantCode::WideInteger => todo!(),
+            codes::constant_code::ConstantCode::Float => {
+                /* Parse flaot */
+                let value = match record.operands.get(0) {
+                    Some(value) => *value,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse Float of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                let value = f64::from_bits(value as u64);
+
+                /* Get current type (from Settype entry) */
+                let ty = match ty {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Float { ty, value })
+            }
+            codes::constant_code::ConstantCode::Aggregate => todo!(),
+            codes::constant_code::ConstantCode::String => todo!(),
+            codes::constant_code::ConstantCode::CString => todo!(),
+            codes::constant_code::ConstantCode::CeBinop => todo!(),
+            codes::constant_code::ConstantCode::CeCast => todo!(),
+            codes::constant_code::ConstantCode::CeGep => todo!(),
+            codes::constant_code::ConstantCode::CeSelect => todo!(),
+            codes::constant_code::ConstantCode::CeExtractElt => todo!(),
+            codes::constant_code::ConstantCode::CeInsertElt => todo!(),
+            codes::constant_code::ConstantCode::CeShuffleVec => todo!(),
+            codes::constant_code::ConstantCode::CeCmp => todo!(),
+            codes::constant_code::ConstantCode::CeShufVecEx => todo!(),
+            codes::constant_code::ConstantCode::CeInboundsGep => todo!(),
+            codes::constant_code::ConstantCode::Blockaddress => todo!(),
+            codes::constant_code::ConstantCode::Data => todo!(),
+            codes::constant_code::ConstantCode::CeGepWithInrangeIndex => todo!(),
+            codes::constant_code::ConstantCode::CeUnop => todo!(),
+            codes::constant_code::ConstantCode::Poison => todo!(),
+            codes::constant_code::ConstantCode::DSOLocalEquivalent => todo!(),
+            codes::constant_code::ConstantCode::NoCfiValue => todo!(),
+            codes::constant_code::ConstantCode::Inlineasm => todo!(),
+        }
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ConstantRef(Rc<Constant>);
 
 impl AsRef<Constant> for ConstantRef {
