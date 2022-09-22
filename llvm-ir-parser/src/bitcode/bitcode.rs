@@ -14,6 +14,7 @@ use crate::bitcode::identification;
 use crate::bitcode::module;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::strtab;
 use crate::codes::abbreviation_id;
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
@@ -31,6 +32,7 @@ pub struct Bitcode {
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
     pub functions: Vec<function::FunctionRef>,
     pub constants: Vec<constant::ConstantRef>,
+    pub strtab: Vec<String>,
 
     abbreviation_id_width_stack: Vec<usize>,
     block_id_stack: Vec<codes::block_id::BlockID>,
@@ -64,6 +66,7 @@ impl Bitcode {
             global_variables: vec![],
             functions: vec![],
             constants: vec![],
+            strtab: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -650,7 +653,19 @@ impl Bitcode {
             codes::block_id::BlockID::MetadataKind => {
                 todo!("TODO: process {} for MetadataKind", record)
             }
-            codes::block_id::BlockID::Strtab => todo!("TODO: process {} for Strtab", record),
+
+            codes::block_id::BlockID::Strtab => {
+                let strtab = match strtab::Strtab::try_from(record) {
+                    Ok(strtab) => strtab,
+                    Err(error) => {
+                        log::error!("Unable to process Strtab entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", strtab);
+                self.strtab.push(strtab.value);
+            }
+
             codes::block_id::BlockID::FullLTOGlobalValSummary => {
                 todo!("TODO: process {} for FullLTOGlobalValSummary", record)
             }
