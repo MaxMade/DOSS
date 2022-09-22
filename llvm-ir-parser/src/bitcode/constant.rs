@@ -3,6 +3,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use crate::bitcode::r#type as ty;
+use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::codes;
 use crate::error;
@@ -16,7 +17,7 @@ pub enum Constant {
     Integer { ty: ty::TypeRef, value: isize },
     // WideInteger,
     Float { ty: ty::TypeRef, value: f64 },
-    // Aggregate,
+    Aggregate { ty: ty::TypeRef, values: Vec<ConstantRef> },
     // String,
     CString { ty: ty::TypeRef, value: String },
     // CeBinop,
@@ -46,22 +47,27 @@ impl Display for Constant {
             Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
             Constant::CString { ty, value } => write!(f, "{} \"{}\"", ty, value),
             Constant::Float { ty, value } => write!(f, "{} {}", ty, value),
+            Constant::Aggregate { ty, values } => {
+                let list: Vec<String> = values.iter().map(|e| e.to_string()).collect();
+                write!(f, "{} {{{}}}", ty, list.join("; "))
+            }
         }
     }
 }
 
-impl TryFrom<(record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>)> for Constant {
+impl TryFrom<(record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>, &Vec<operand::Operand>)> for Constant {
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>),
+        value: (record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>, &Vec<operand::Operand>),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
         let tys = value.2;
+        let ops = value.3;
         match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, ty, tys)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, ty, tys)),
+            record::Record::AbbreviatedRecord(record) => Self::try_from((record, ty, tys, ops)),
+            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, ty, tys, ops)),
         }
     }
 }
@@ -71,6 +77,7 @@ impl
         record::AbbreviatedRecord,
         Option<ty::TypeRef>,
         &Vec<ty::TypeRef>,
+        &Vec<operand::Operand>
     )> for Constant
 {
     type Error = error::JitError;
@@ -80,11 +87,13 @@ impl
             record::AbbreviatedRecord,
             Option<ty::TypeRef>,
             &Vec<ty::TypeRef>,
+            &Vec<operand::Operand>
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
         let tys = value.2;
+        let ops = value.3;
 
         /* Parse record code */
         let code = match record.values.get(0) {
@@ -193,7 +202,72 @@ impl
             }
             codes::constant_code::ConstantCode::WideInteger => todo!(),
             codes::constant_code::ConstantCode::Float => todo!(),
-            codes::constant_code::ConstantCode::Aggregate => todo!(),
+            codes::constant_code::ConstantCode::Aggregate => {
+                /* Get array */
+                let array = match record.values.get(1) {
+                    Some(array) => array,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read Aggregate of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let array = match array {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read Aggregate of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let mut constants = Vec::new();
+                for element in array.iter() {
+                    let idx = match element {
+                        record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                        | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
+                            *value
+                        }
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to read CString of constant entry: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    let operand = match ops.get(idx) {
+                        Some(operand) => operand,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
+                            log::error!("Unable to read Aggregate of constant entry: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    match operand {
+                        operand::Operand::Constant(constant) => {
+                            constants.push(constant.clone());
+                        }
+                        _ => {
+
+                        }
+                    }
+                }
+
+                /* Get current type (from Settype entry) */
+                let ty = match ty {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Aggregate of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+
+                Ok(Self::Aggregate { ty, values: constants })
+            }
             codes::constant_code::ConstantCode::String => todo!(),
             codes::constant_code::ConstantCode::CString => {
                 /* Parse string */
@@ -272,6 +346,7 @@ impl
         record::UnabbreviatedRecord,
         Option<ty::TypeRef>,
         &Vec<ty::TypeRef>,
+        &Vec<operand::Operand>,
     )> for Constant
 {
     type Error = error::JitError;
@@ -281,11 +356,13 @@ impl
             record::UnabbreviatedRecord,
             Option<ty::TypeRef>,
             &Vec<ty::TypeRef>,
+            &Vec<operand::Operand>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
         let _tys = value.2;
+        let _ops = value.3;
 
         let code = match codes::constant_code::ConstantCode::try_from(record.code) {
             Ok(code) => code,
