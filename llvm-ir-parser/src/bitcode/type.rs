@@ -226,7 +226,58 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                 return Ok(Self::Pointer { ty, addr_space });
             }
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
-            codes::type_code::TypeCode::Array => todo!("TODO: Implement Array"),
+            codes::type_code::TypeCode::Array => {
+                /* Parse len */
+                let len = match record.values.get(1) {
+                    Some(len) => len,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read array length of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let len = match len {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read array length of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Parse type */
+                let ty_idx = match record.values.get(2) {
+                    Some(ty_idx) => ty_idx,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read array type of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty_idx = match ty_idx {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read array type of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match types.get(ty_idx) {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to read array type of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Array { len, ty })
+            }
             codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
             codes::type_code::TypeCode::X86FP80 => todo!("TODO: Implement X86FP80"),
             codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),

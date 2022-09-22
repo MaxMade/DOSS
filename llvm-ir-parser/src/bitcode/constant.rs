@@ -2,18 +2,18 @@ use std::fmt::Display;
 use std::ops::Deref;
 use std::rc::Rc;
 
-use crate::error;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::codes;
+use crate::error;
 
 /// Constant Information
 #[derive(Debug, PartialEq, Eq)]
 pub enum Constant {
-    Settype{ty: ty::TypeRef},
+    Settype { ty: ty::TypeRef },
     // Null,
     // Undef,
-    Integer{ty: ty::TypeRef, value: isize},
+    Integer { ty: ty::TypeRef, value: isize },
     // WideInteger,
     // Float,
     // Aggregate,
@@ -43,7 +43,7 @@ impl Display for Constant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Constant::Settype { ty } => write!(f, "Settype({})", ty),
-            Constant::Integer {ty, value} => write!(f, "{} {}", ty, value),
+            Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
         }
     }
 }
@@ -51,7 +51,9 @@ impl Display for Constant {
 impl TryFrom<(record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>)> for Constant {
     type Error = error::JitError;
 
-    fn try_from(value: (record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
+    fn try_from(
+        value: (record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>),
+    ) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
         let tys = value.2;
@@ -62,10 +64,22 @@ impl TryFrom<(record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>)> for Const
     }
 }
 
-impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)> for Constant {
+impl
+    TryFrom<(
+        record::AbbreviatedRecord,
+        Option<ty::TypeRef>,
+        &Vec<ty::TypeRef>,
+    )> for Constant
+{
     type Error = error::JitError;
 
-    fn try_from(value: (record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
+    fn try_from(
+        value: (
+            record::AbbreviatedRecord,
+            Option<ty::TypeRef>,
+            &Vec<ty::TypeRef>,
+        ),
+    ) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
         let tys = value.2;
@@ -107,8 +121,8 @@ impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)
                 };
 
                 let ty_idx = match ty_idx {
-                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } |
-                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
                         let error = error::JitError::InvalidRecordOperandType;
                         log::error!("Unable to parse Settype of constant entry: {}", error);
@@ -125,7 +139,7 @@ impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)
                     }
                 };
 
-                Ok(Self::Settype{ ty })
+                Ok(Self::Settype { ty })
             }
             codes::constant_code::ConstantCode::Null => todo!(),
             codes::constant_code::ConstantCode::Undef => todo!(),
@@ -140,8 +154,8 @@ impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)
                 };
 
                 let value = match value {
-                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } |
-                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
                         let error = error::JitError::InvalidRecordOperandType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
@@ -160,11 +174,17 @@ impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)
 
                 /* value is postive value */
                 if value & 0b1 == 0 {
-                    return Ok(Self::Integer { ty, value: isize::try_from(value >> 1).unwrap() });
+                    return Ok(Self::Integer {
+                        ty,
+                        value: isize::try_from(value >> 1).unwrap(),
+                    });
 
                 /* value is negative value */
                 } else {
-                    return Ok(Self::Integer { ty, value: -isize::try_from((!value) >> 1).unwrap() });
+                    return Ok(Self::Integer {
+                        ty,
+                        value: -isize::try_from((!value) >> 1).unwrap(),
+                    });
                 }
             }
             codes::constant_code::ConstantCode::WideInteger => todo!(),
@@ -194,11 +214,22 @@ impl TryFrom<(record::AbbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)
     }
 }
 
-
-impl TryFrom<(record::UnabbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)> for Constant {
+impl
+    TryFrom<(
+        record::UnabbreviatedRecord,
+        Option<ty::TypeRef>,
+        &Vec<ty::TypeRef>,
+    )> for Constant
+{
     type Error = error::JitError;
 
-    fn try_from(value: (record::UnabbreviatedRecord, Option<ty::TypeRef>, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
+    fn try_from(
+        value: (
+            record::UnabbreviatedRecord,
+            Option<ty::TypeRef>,
+            &Vec<ty::TypeRef>,
+        ),
+    ) -> Result<Self, Self::Error> {
         let record = value.0;
         todo!("TODO: Implement Constant::try_from({})", record);
     }
