@@ -421,7 +421,10 @@ impl Bitcode {
         let block_id = match self.block_id_stack.last() {
             Some(id) => id,
             None => {
-                let error = error::JitError::UnexpectedUnabbreviatedRecord;
+                let error = match record {
+                    record::Record::AbbreviatedRecord(_) => error::JitError::UnexpectedAbbreviatedRecord,
+                    record::Record::UnabbreviatedRecord(_) => error::JitError::UnexpectedUnabbreviatedRecord,
+                };
                 log::error!("{}", error);
                 return Err(error);
             }
