@@ -617,6 +617,16 @@ impl Bitcode {
                 };
                 log::info!("{}", ty);
 
+                /* XXX: May remove StructName afterwards */
+                if let Some(ty) = self.types.last() {
+                    match ty.as_ref() {
+                        ty::Type::StructName { .. } => {
+                            self.types.pop();
+                        }
+                        _ => { /* Nothing to do here */ }
+                    }
+                }
+
                 match ty {
                     ty::Type::Numentry { .. } => { /* Nothing to do here */ }
                     ty::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
@@ -671,7 +681,6 @@ impl Bitcode {
             }
             codes::block_id::BlockID::Unknown => {
                 log::warn!("Skipping Unknown-Record: {}", record);
-
             }
         }
 

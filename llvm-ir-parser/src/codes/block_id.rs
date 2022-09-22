@@ -21,7 +21,7 @@ pub enum BlockID {
     FullLTOGlobalValSummary = 23,
     Symtab = 24,
     SyncScopeNames = 25,
-    Unknown
+    Unknown,
 }
 
 impl Display for BlockID {
@@ -52,7 +52,6 @@ impl Display for BlockID {
 }
 
 impl From<usize> for BlockID {
-
     fn from(value: usize) -> Self {
         if value == Self::BlockInfo as usize {
             Self::BlockInfo
