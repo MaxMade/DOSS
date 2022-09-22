@@ -64,17 +64,7 @@ impl TryFrom<record::UnabbreviatedRecord> for BlockInfo {
         /* Further process record based on provided code */
         match code {
             codes::block_info_code::BlockInfoCode::SetBID => {
-                let block_id = match codes::block_id::BlockID::try_from(value.operands[0]) {
-                    Ok(block_id) => block_id,
-                    Err(error) => {
-                        log::error!(
-                            "Unable to parse block id of SetBID within blockinfo entry: {}",
-                            error
-                        );
-                        return Err(error);
-                    }
-                };
-
+                let block_id = codes::block_id::BlockID::from(value.operands[0]);
                 return Ok(Self::SetBID { id: block_id });
             }
             codes::block_info_code::BlockInfoCode::BlockName => todo!(),

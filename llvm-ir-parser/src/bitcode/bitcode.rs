@@ -252,13 +252,7 @@ impl Bitcode {
                 return Err(error);
             }
         };
-        let block_id = match codes::block_id::BlockID::try_from(block_id) {
-            Ok(block_id) => block_id,
-            Err(error) => {
-                log::error!("Unable to parse block ID: {}", error);
-                return Err(error);
-            }
-        };
+        let block_id = codes::block_id::BlockID::from(block_id);
 
         /* Try to read new abbreviation ID width */
         let new_abbrev_id_width = match bitreader.get_variable_width_integer(4) {
@@ -674,6 +668,10 @@ impl Bitcode {
             codes::block_id::BlockID::Symtab => todo!("TODO: process {} for Symtab", record),
             codes::block_id::BlockID::SyncScopeNames => {
                 todo!("TODO: process {} for SyncScopeNames", record)
+            }
+            codes::block_id::BlockID::Unknown => {
+                log::warn!("Skipping Unknown-Record: {}", record);
+
             }
         }
 

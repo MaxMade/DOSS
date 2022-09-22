@@ -1,5 +1,3 @@
-use crate::error;
-use std::convert::TryFrom;
 use std::fmt::Display;
 
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
@@ -23,6 +21,7 @@ pub enum BlockID {
     FullLTOGlobalValSummary = 23,
     Symtab = 24,
     SyncScopeNames = 25,
+    Unknown
 }
 
 impl Display for BlockID {
@@ -47,56 +46,54 @@ impl Display for BlockID {
             Self::FullLTOGlobalValSummary => write!(f, "FullLTOGlobalValSummary Block ID"),
             Self::Symtab => write!(f, "Symtab Block ID"),
             Self::SyncScopeNames => write!(f, "SyncScopeNames Block ID"),
+            Self::Unknown => write!(f, "Unknown Block ID"),
         }
     }
 }
 
-impl TryFrom<usize> for BlockID {
-    type Error = error::JitError;
+impl From<usize> for BlockID {
 
-    fn try_from(value: usize) -> Result<Self, Self::Error> {
+    fn from(value: usize) -> Self {
         if value == Self::BlockInfo as usize {
-            Ok(Self::BlockInfo)
+            Self::BlockInfo
         } else if value == Self::Module as usize {
-            Ok(Self::Module)
+            Self::Module
         } else if value == Self::ParamAttr as usize {
-            Ok(Self::ParamAttr)
+            Self::ParamAttr
         } else if value == Self::ParamAttrGroup as usize {
-            Ok(Self::ParamAttrGroup)
+            Self::ParamAttrGroup
         } else if value == Self::Constants as usize {
-            Ok(Self::Constants)
+            Self::Constants
         } else if value == Self::Function as usize {
-            Ok(Self::Function)
+            Self::Function
         } else if value == Self::Identification as usize {
-            Ok(Self::Identification)
+            Self::Identification
         } else if value == Self::ValueSymtab as usize {
-            Ok(Self::ValueSymtab)
+            Self::ValueSymtab
         } else if value == Self::Metadata as usize {
-            Ok(Self::Metadata)
+            Self::Metadata
         } else if value == Self::MetadataAttachmentID as usize {
-            Ok(Self::MetadataAttachmentID)
+            Self::MetadataAttachmentID
         } else if value == Self::Type as usize {
-            Ok(Self::Type)
+            Self::Type
         } else if value == Self::Uselist as usize {
-            Ok(Self::Uselist)
+            Self::Uselist
         } else if value == Self::ModuleStrtab as usize {
-            Ok(Self::ModuleStrtab)
+            Self::ModuleStrtab
         } else if value == Self::OperandBundleTags as usize {
-            Ok(Self::OperandBundleTags)
+            Self::OperandBundleTags
         } else if value == Self::MetadataKind as usize {
-            Ok(Self::MetadataKind)
+            Self::MetadataKind
         } else if value == Self::Strtab as usize {
-            Ok(Self::Strtab)
+            Self::Strtab
         } else if value == Self::FullLTOGlobalValSummary as usize {
-            Ok(Self::FullLTOGlobalValSummary)
+            Self::FullLTOGlobalValSummary
         } else if value == Self::Symtab as usize {
-            Ok(Self::Symtab)
+            Self::Symtab
         } else if value == Self::SyncScopeNames as usize {
-            Ok(Self::SyncScopeNames)
+            Self::SyncScopeNames
         } else {
-            let error = error::JitError::InvalidBlockID { id: value };
-            log::error!("{}", error);
-            return Err(error);
+            Self::Unknown
         }
     }
 }
