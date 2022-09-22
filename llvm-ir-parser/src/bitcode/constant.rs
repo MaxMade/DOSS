@@ -2,8 +2,8 @@ use std::fmt::Display;
 use std::ops::Deref;
 use std::rc::Rc;
 
-use crate::bitcode::r#type as ty;
 use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::codes;
 use crate::error;
@@ -11,15 +11,31 @@ use crate::error;
 /// Constant Information
 #[derive(Debug, PartialEq)]
 pub enum Constant {
-    Settype { ty: ty::TypeRef },
-    // Null,
+    Settype {
+        ty: ty::TypeRef,
+    },
+    Null {
+        ty: ty::TypeRef,
+    },
     // Undef,
-    Integer { ty: ty::TypeRef, value: isize },
+    Integer {
+        ty: ty::TypeRef,
+        value: isize,
+    },
     // WideInteger,
-    Float { ty: ty::TypeRef, value: f64 },
-    Aggregate { ty: ty::TypeRef, values: Vec<ConstantRef> },
+    Float {
+        ty: ty::TypeRef,
+        value: f64,
+    },
+    Aggregate {
+        ty: ty::TypeRef,
+        values: Vec<ConstantRef>,
+    },
     // String,
-    CString { ty: ty::TypeRef, value: String },
+    CString {
+        ty: ty::TypeRef,
+        value: String,
+    },
     // CeBinop,
     // CeCast,
     // CeGep,
@@ -51,15 +67,28 @@ impl Display for Constant {
                 let list: Vec<String> = values.iter().map(|e| e.to_string()).collect();
                 write!(f, "{} {{{}}}", ty, list.join("; "))
             }
+            Constant::Null { ty } => write!(f, "{} null", ty),
         }
     }
 }
 
-impl TryFrom<(record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>, &Vec<operand::Operand>)> for Constant {
+impl
+    TryFrom<(
+        record::Record,
+        Option<ty::TypeRef>,
+        &Vec<ty::TypeRef>,
+        &Vec<operand::Operand>,
+    )> for Constant
+{
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::Record, Option<ty::TypeRef>, &Vec<ty::TypeRef>, &Vec<operand::Operand>),
+        value: (
+            record::Record,
+            Option<ty::TypeRef>,
+            &Vec<ty::TypeRef>,
+            &Vec<operand::Operand>,
+        ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let ty = value.1;
@@ -77,7 +106,7 @@ impl
         record::AbbreviatedRecord,
         Option<ty::TypeRef>,
         &Vec<ty::TypeRef>,
-        &Vec<operand::Operand>
+        &Vec<operand::Operand>,
     )> for Constant
 {
     type Error = error::JitError;
@@ -87,7 +116,7 @@ impl
             record::AbbreviatedRecord,
             Option<ty::TypeRef>,
             &Vec<ty::TypeRef>,
-            &Vec<operand::Operand>
+            &Vec<operand::Operand>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
@@ -249,9 +278,7 @@ impl
                         operand::Operand::Constant(constant) => {
                             constants.push(constant.clone());
                         }
-                        _ => {
-
-                        }
+                        _ => {}
                     }
                 }
 
@@ -265,8 +292,10 @@ impl
                     }
                 };
 
-
-                Ok(Self::Aggregate { ty, values: constants })
+                Ok(Self::Aggregate {
+                    ty,
+                    values: constants,
+                })
             }
             codes::constant_code::ConstantCode::String => todo!(),
             codes::constant_code::ConstantCode::CString => {
@@ -374,7 +403,19 @@ impl
 
         match code {
             codes::constant_code::ConstantCode::Settype => todo!(),
-            codes::constant_code::ConstantCode::Null => todo!(),
+            codes::constant_code::ConstantCode::Null => {
+                /* Get current type (from Settype entry) */
+                let ty = match ty {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Null { ty })
+            }
             codes::constant_code::ConstantCode::Undef => todo!(),
             codes::constant_code::ConstantCode::Integer => todo!(),
             codes::constant_code::ConstantCode::WideInteger => todo!(),
