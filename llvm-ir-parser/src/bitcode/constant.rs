@@ -18,7 +18,7 @@ pub enum Constant {
     // Float,
     // Aggregate,
     // String,
-    // CString,
+    CString { value: String },
     // CeBinop,
     // CeCast,
     // CeGep,
@@ -44,6 +44,7 @@ impl Display for Constant {
         match self {
             Constant::Settype { ty } => write!(f, "Settype({})", ty),
             Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
+            Constant::CString { value } => write!(f, "\"{}\"", value),
         }
     }
 }
@@ -191,7 +192,46 @@ impl
             codes::constant_code::ConstantCode::Float => todo!(),
             codes::constant_code::ConstantCode::Aggregate => todo!(),
             codes::constant_code::ConstantCode::String => todo!(),
-            codes::constant_code::ConstantCode::CString => todo!(),
+            codes::constant_code::ConstantCode::CString => {
+                /* Parse string */
+                let array = match record.values.get(1) {
+                    Some(array) => array,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read CString of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let array = match array {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read CString of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let mut string = String::new();
+                for element in array.iter() {
+                    match element {
+                        record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                        | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
+                            string.push(char::from_u32(*value as u32).unwrap_or('�'));
+                        }
+                        record::AbbreviatedRecordOperand::Char6Operand { value } => {
+                            string.push(*value);
+                        }
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to read CString of constant entry: {}", error);
+                            return Err(error);
+                        }
+                    };
+                }
+
+                Ok(Self::CString { value: string })
+            }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
             codes::constant_code::ConstantCode::CeCast => todo!(),
             codes::constant_code::ConstantCode::CeGep => todo!(),
