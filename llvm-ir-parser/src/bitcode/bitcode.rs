@@ -606,9 +606,11 @@ impl Bitcode {
             codes::block_id::BlockID::ValueSymtab => {
                 todo!("TODO: process {} for ValueSymtab", record)
             }
-            codes::block_id::BlockID::Metadata => todo!("TODO: process {} for Metadata", record),
+            codes::block_id::BlockID::Metadata => {
+                log::warn!("TODO: Skipping Metadata-Record: {}", record);
+            }
             codes::block_id::BlockID::MetadataAttachmentID => {
-                todo!("TODO: process {} for MetadataAttachmentID", record)
+                log::warn!("TODO: Skipping MetadataAttachmentID-Record: {}", record);
             }
 
             codes::block_id::BlockID::Type => {
@@ -651,7 +653,7 @@ impl Bitcode {
                 todo!("TODO: process {} for OperandBundleTags", record)
             }
             codes::block_id::BlockID::MetadataKind => {
-                todo!("TODO: process {} for MetadataKind", record)
+                log::warn!("TODO: Skipping MetadataKind-Record: {}", record);
             }
 
             codes::block_id::BlockID::Strtab => {
