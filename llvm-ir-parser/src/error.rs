@@ -2,7 +2,6 @@ use std::{error::Error, fmt::Display};
 
 #[derive(Debug)]
 pub enum JitError {
-    InvalidBlockID { id: usize },
     InvalidAttributeKindCode { code: usize },
     InvalidModuleCode { code: usize },
     InvalidTypeCode { code: usize },
@@ -45,9 +44,6 @@ pub enum JitError {
 impl Display for JitError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            JitError::InvalidBlockID { id } => {
-                write!(f, "Invalid block ID: {}", id)
-            }
             JitError::InvalidAttributeKindCode { code } => {
                 write!(f, "Invalid attribute kind code: {}", code)
             }
