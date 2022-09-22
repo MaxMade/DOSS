@@ -12,6 +12,7 @@ use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::identification;
 use crate::bitcode::module;
+use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::strtab;
@@ -43,6 +44,7 @@ pub struct Bitcode {
     attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
     attributes: Vec<Vec<attribute::AttributeGroupRef>>,
     current_settype: Option<ty::TypeRef>,
+    operands: Vec<operand::Operand>,
 }
 
 impl Bitcode {
@@ -76,6 +78,7 @@ impl Bitcode {
             attribute_group_table: HashMap::new(),
             attributes: vec![],
             current_settype: None,
+            operands: vec![],
         };
 
         /* Try parsing bitcode */
@@ -489,14 +492,16 @@ impl Bitcode {
                             .as_ref()
                             .borrow_mut()
                             .set_identifier(format!("?{}", self.global_variables.len()));
-                        self.global_variables.push(value);
+                        self.global_variables.push(value.clone());
+                        self.operands.push(operand::Operand::GlobalVariable(value));
                     }
                     module::Module::Function { value } => {
                         value
                             .as_ref()
                             .borrow_mut()
                             .set_identifier(format!("?{}", self.global_variables.len()));
-                        self.functions.push(value);
+                        self.functions.push(value.clone());
+                        self.operands.push(operand::Operand::Function(value));
                     }
                     module::Module::VSTOffset { value } => {
                         self.vstoffset = Some(value);
@@ -561,6 +566,7 @@ impl Bitcode {
                     record,
                     self.current_settype.clone(),
                     &self.types,
+                    &self.operands,
                 )) {
                     Ok(constant) => constant,
                     Err(error) => {
@@ -572,7 +578,11 @@ impl Bitcode {
 
                 match constant {
                     constant::Constant::Settype { ty } => self.current_settype = Some(ty),
-                    _ => self.constants.push(constant::ConstantRef::new(constant)),
+                    _ => {
+                        let constant = constant::ConstantRef::new(constant);
+                        self.constants.push(constant.clone());
+                        self.operands.push(operand::Operand::Constant(constant));
+                    }
                 }
             }
             codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
