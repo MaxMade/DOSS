@@ -86,25 +86,51 @@ impl Display for Module {
     }
 }
 
-impl TryFrom<(record::Record, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Module {
+impl
+    TryFrom<(
+        record::Record,
+        &Vec<ty::TypeRef>,
+        &Vec<Vec<attribute::AttributeGroupRef>>,
+    )> for Module
+{
     type Error = error::JitError;
 
-    fn try_from(value: (record::Record, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)) -> Result<Self, Self::Error> {
+    fn try_from(
+        value: (
+            record::Record,
+            &Vec<ty::TypeRef>,
+            &Vec<Vec<attribute::AttributeGroupRef>>,
+        ),
+    ) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;
         let attributes = value.2;
         match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types, attributes)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types, attributes)),
+            record::Record::AbbreviatedRecord(record) => {
+                Self::try_from((record, types, attributes))
+            }
+            record::Record::UnabbreviatedRecord(record) => {
+                Self::try_from((record, types, attributes))
+            }
         }
     }
 }
 
-impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Module {
+impl
+    TryFrom<(
+        record::AbbreviatedRecord,
+        &Vec<ty::TypeRef>,
+        &Vec<Vec<attribute::AttributeGroupRef>>,
+    )> for Module
+{
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>),
+        value: (
+            record::AbbreviatedRecord,
+            &Vec<ty::TypeRef>,
+            &Vec<Vec<attribute::AttributeGroupRef>>,
+        ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;
@@ -162,13 +188,10 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
             codes::module_code::ModuleCode::VSTOffset => {
                 let vstoffset = match record.values.get(1) {
-                    Some(vstoffset ) => vstoffset ,
+                    Some(vstoffset) => vstoffset,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
-                        log::error!(
-                            "Unable to read VSTOffset within module entry: {}",
-                            error
-                        );
+                        log::error!("Unable to read VSTOffset within module entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -237,11 +260,21 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::
     }
 }
 
-impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Module {
+impl
+    TryFrom<(
+        record::UnabbreviatedRecord,
+        &Vec<ty::TypeRef>,
+        &Vec<Vec<attribute::AttributeGroupRef>>,
+    )> for Module
+{
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>),
+        value: (
+            record::UnabbreviatedRecord,
+            &Vec<ty::TypeRef>,
+            &Vec<Vec<attribute::AttributeGroupRef>>,
+        ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;

@@ -426,8 +426,12 @@ impl Bitcode {
             Some(id) => id,
             None => {
                 let error = match record {
-                    record::Record::AbbreviatedRecord(_) => error::JitError::UnexpectedAbbreviatedRecord,
-                    record::Record::UnabbreviatedRecord(_) => error::JitError::UnexpectedUnabbreviatedRecord,
+                    record::Record::AbbreviatedRecord(_) => {
+                        error::JitError::UnexpectedAbbreviatedRecord
+                    }
+                    record::Record::UnabbreviatedRecord(_) => {
+                        error::JitError::UnexpectedUnabbreviatedRecord
+                    }
                 };
                 log::error!("{}", error);
                 return Err(error);
@@ -460,7 +464,8 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Module => {
-                let module = match module::Module::try_from((record, &self.types, &self.attributes)) {
+                let module = match module::Module::try_from((record, &self.types, &self.attributes))
+                {
                     Ok(module) => module,
                     Err(error) => {
                         log::error!("Unable to process module entry: {}", error);
@@ -555,7 +560,11 @@ impl Bitcode {
                 );
             }
             codes::block_id::BlockID::Constants => {
-                let constant = match constant::Constant::try_from((record, self.current_settype.clone(), &self.types)) {
+                let constant = match constant::Constant::try_from((
+                    record,
+                    self.current_settype.clone(),
+                    &self.types,
+                )) {
                     Ok(constant) => constant,
                     Err(error) => {
                         log::error!("Unable to constant entry: {}", error);
@@ -565,7 +574,7 @@ impl Bitcode {
                 log::info!("{}", constant);
 
                 match constant {
-                    constant::Constant::Settype{ ty } => self.current_settype = Some(ty),
+                    constant::Constant::Settype { ty } => self.current_settype = Some(ty),
                     _ => self.constants.push(constant::ConstantRef::new(constant)),
                 }
             }
@@ -613,7 +622,6 @@ impl Bitcode {
                     ty::Type::Numentry { .. } => { /* Nothing to do here */ }
                     ty::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
                     ty::Type::Half => todo!("TODO: Implement Type::Half"),
-                    ty::Type::Array { .. } => todo!("TODO: Implement Type::Array"),
                     ty::Type::Vector { .. } => todo!("TODO: Implement Type::Vector"),
                     ty::Type::X86FP80 => todo!("TODO: Implement Type::X86FP80"),
                     ty::Type::FP128 => todo!("TODO: Implement Type::FP128"),

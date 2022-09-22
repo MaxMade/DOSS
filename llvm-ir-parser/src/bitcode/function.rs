@@ -49,36 +49,72 @@ impl Display for Function {
     }
 }
 
-impl TryFrom<(record::Record, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Function {
+impl
+    TryFrom<(
+        record::Record,
+        &Vec<ty::TypeRef>,
+        &Vec<Vec<attribute::AttributeGroupRef>>,
+    )> for Function
+{
     type Error = error::JitError;
 
-    fn try_from(value: (record::Record, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)) -> Result<Self, Self::Error> {
+    fn try_from(
+        value: (
+            record::Record,
+            &Vec<ty::TypeRef>,
+            &Vec<Vec<attribute::AttributeGroupRef>>,
+        ),
+    ) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;
         let attributes = value.2;
         match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types, attributes)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types, attributes)),
+            record::Record::AbbreviatedRecord(record) => {
+                Self::try_from((record, types, attributes))
+            }
+            record::Record::UnabbreviatedRecord(record) => {
+                Self::try_from((record, types, attributes))
+            }
         }
     }
 }
 
-impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Function {
+impl
+    TryFrom<(
+        record::AbbreviatedRecord,
+        &Vec<ty::TypeRef>,
+        &Vec<Vec<attribute::AttributeGroupRef>>,
+    )> for Function
+{
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::AbbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>),
+        value: (
+            record::AbbreviatedRecord,
+            &Vec<ty::TypeRef>,
+            &Vec<Vec<attribute::AttributeGroupRef>>,
+        ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         todo!("TODO: Implement Function::try_from({})", record)
     }
 }
 
-impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>)> for Function {
+impl
+    TryFrom<(
+        record::UnabbreviatedRecord,
+        &Vec<ty::TypeRef>,
+        &Vec<Vec<attribute::AttributeGroupRef>>,
+    )> for Function
+{
     type Error = error::JitError;
 
     fn try_from(
-        value: (record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute::AttributeGroupRef>>),
+        value: (
+            record::UnabbreviatedRecord,
+            &Vec<ty::TypeRef>,
+            &Vec<Vec<attribute::AttributeGroupRef>>,
+        ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let types = value.1;
@@ -311,7 +347,10 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute
             Some(attr_idx) => *attr_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!("Unable to read attribute index of function entry: {}", error);
+                log::error!(
+                    "Unable to read attribute index of function entry: {}",
+                    error
+                );
                 return Err(error);
             }
         };
@@ -328,18 +367,19 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute
                 return Err(error);
             }
         };
-        let preemption_specifier = match codes::preemption_specifier_code::PreemptionSpecifierCode::try_from(
-            preemption_specifier,
-        ) {
-            Ok(preemption_specifier) => preemption_specifier,
-            Err(error) => {
-                log::error!(
-                    "Unable to parse preemption specifier of function entry: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
+        let preemption_specifier =
+            match codes::preemption_specifier_code::PreemptionSpecifierCode::try_from(
+                preemption_specifier,
+            ) {
+                Ok(preemption_specifier) => preemption_specifier,
+                Err(error) => {
+                    log::error!(
+                        "Unable to parse preemption specifier of function entry: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
 
         /* Create parameter list */
         let mut params = Vec::new();
@@ -376,7 +416,10 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute
                             Some(parameter) => parameter,
                             None => {
                                 let error = error::JitError::UnknownParameter;
-                                log::error!("Unable to assign attribute to function parameter: {}", error);
+                                log::error!(
+                                    "Unable to assign attribute to function parameter: {}",
+                                    error
+                                );
                                 return Err(error);
                             }
                         };
@@ -390,7 +433,6 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>, &Vec<Vec<attribute
         for param in params {
             parameters.push(local_variable::LocalVariableRef::new(param));
         }
-
 
         Ok(Self {
             strtab_offset,
