@@ -38,6 +38,7 @@ pub enum JitError {
 
     UnknownType,
     UnknownParameter,
+    UnknownOperand,
     InvalidAttributeGroupIndex,
 }
 
@@ -143,6 +144,9 @@ impl Display for JitError {
             }
             JitError::UnknownParameter => {
                 write!(f, "Unknown parameter")
+            }
+            JitError::UnknownOperand => {
+                write!(f, "Unknown operand")
             }
             JitError::InvalidAttributeGroupIndex => {
                 write!(f, "Invalid attribute group index")

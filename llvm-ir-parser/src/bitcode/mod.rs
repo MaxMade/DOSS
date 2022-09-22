@@ -9,6 +9,7 @@ pub mod global_variable;
 pub mod identification;
 pub mod local_variable;
 pub mod module;
+pub mod operand;
 pub mod record;
 pub mod strtab;
 pub mod r#type;
