@@ -14,5 +14,6 @@ pub mod local_variable;
 pub mod module;
 pub mod operand;
 pub mod record;
+pub mod store;
 pub mod strtab;
 pub mod r#type;

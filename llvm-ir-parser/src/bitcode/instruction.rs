@@ -9,6 +9,7 @@ use crate::bitcode::function;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::store;
 use crate::codes;
 use crate::error;
 
@@ -17,6 +18,7 @@ use crate::error;
 pub enum Instruction {
     DeclareBlocks(declare_blocks::DeclareBlocks),
     Alloca(alloca::Alloca),
+    Store(store::Store),
 }
 
 impl Display for Instruction {
@@ -24,6 +26,7 @@ impl Display for Instruction {
         match self {
             Instruction::DeclareBlocks(entry) => write!(f, "{}", entry),
             Instruction::Alloca(entry) => write!(f, "{}", entry),
+            Instruction::Store(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -244,7 +247,7 @@ impl
                 let declare_blocks = match declare_blocks::DeclareBlocks::try_from(value) {
                     Ok(declare_blocks) => declare_blocks,
                     Err(error) => {
-                        log::error!("Unable to process DeclareBlocks instruction: {}", error);
+                        log::error!("Unable to process declare_blocks instruction: {}", error);
                         return Err(error);
                     }
                 };
@@ -276,7 +279,7 @@ impl
                 let alloca = match alloca::Alloca::try_from(value) {
                     Ok(alloca) => alloca,
                     Err(error) => {
-                        log::error!("Unable to process Alloca instruction: {}", error);
+                        log::error!("Unable to process alloca instruction: {}", error);
                         return Err(error);
                     }
                 };
@@ -306,7 +309,17 @@ impl
                 todo!("Implement InstLoadAtomic for {}", record)
             }
             codes::opcode::FunctionCode::InstGep => todo!("Implement InstGep for {}", record),
-            codes::opcode::FunctionCode::InstStore => todo!("Implement InstStore for {}", record),
+            codes::opcode::FunctionCode::InstStore => {
+                let store = match store::Store::try_from(value) {
+                    Ok(store) => store,
+                    Err(error) => {
+                        log::error!("Unable to process store instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Store(store))
+            }
             codes::opcode::FunctionCode::InstStoreAtomic => {
                 todo!("Implement InstStoreAtomic for {}", record)
             }
