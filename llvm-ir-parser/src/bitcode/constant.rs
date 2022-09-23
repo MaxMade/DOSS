@@ -37,23 +37,26 @@ pub enum Constant {
         value: String,
     },
     // CeBinop,
-    // CeCast,
-    // CeGep,
-    // CeSelect,
-    // CeExtractElt,
-    // CeInsertElt,
-    // CeShuffleVec,
-    // CeCmp,
-    // CeShufVecEx,
-    // CeInboundsGep,
-    // Blockaddress,
-    // Data,
-    // CeGepWithInrangeIndex,
-    // CeUnop,
-    // Poison,
-    // DSOLocalEquivalent,
-    // NoCfiValue,
-    // Inlineasm,
+    CeCast {
+        opcode: codes::opcode::CastOpcode,
+        ty: ty::TypeRef,
+        operand: operand::Operand,
+    }, // CeGep,
+       // CeSelect,
+       // CeExtractElt,
+       // CeInsertElt,
+       // CeShuffleVec,
+       // CeCmp,
+       // CeShufVecEx,
+       // CeInboundsGep,
+       // Blockaddress,
+       // Data,
+       // CeGepWithInrangeIndex,
+       // CeUnop,
+       // Poison,
+       // DSOLocalEquivalent,
+       // NoCfiValue,
+       // Inlineasm,
 }
 
 impl Display for Constant {
@@ -68,6 +71,11 @@ impl Display for Constant {
                 write!(f, "{} {{{}}}", ty, list.join("; "))
             }
             Constant::Null { ty } => write!(f, "{} null", ty),
+            Constant::CeCast {
+                opcode,
+                ty,
+                operand,
+            } => write!(f, "{} {} {}", opcode, ty, operand),
         }
     }
 }
@@ -349,7 +357,99 @@ impl
                 Ok(Self::CString { ty, value: string })
             }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
-            codes::constant_code::ConstantCode::CeCast => todo!(),
+            codes::constant_code::ConstantCode::CeCast => {
+                /* Read opcode */
+                let opcode = match record.values.get(1) {
+                    Some(opcode) => opcode,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to process cast opcode of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let opcode = match opcode {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to process cast opcode of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let opcode = match codes::opcode::CastOpcode::try_from(opcode) {
+                    Ok(opcode) => opcode,
+                    Err(error) => {
+                        log::error!("Unable to process cast opcode of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Read target type */
+                let ty = match record.values.get(2) {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read cast type of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match ty {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to process cast type of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match tys.get(ty) {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to process cast type of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Read operand */
+                let operand = match record.values.get(3) {
+                    Some(operand) => operand,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read cast operand of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let operand = match operand {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                    | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read cast operand of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let operand = match ops.get(operand) {
+                    Some(operand) => operand.clone(),
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!("Unable to read cast operand of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::CeCast {
+                    opcode,
+                    ty,
+                    operand,
+                })
+            }
             codes::constant_code::ConstantCode::CeGep => todo!(),
             codes::constant_code::ConstantCode::CeSelect => todo!(),
             codes::constant_code::ConstantCode::CeExtractElt => todo!(),

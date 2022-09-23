@@ -6,7 +6,7 @@ use crate::bitcode::global_variable;
 use crate::bitcode::local_variable;
 
 /// (Local) Variable Information
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Operand {
     Constant(constant::ConstantRef),
     Function(function::FunctionRef),
