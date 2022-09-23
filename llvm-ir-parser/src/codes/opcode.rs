@@ -3,7 +3,7 @@ use std::fmt::Display;
 
 use crate::error;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum FunctionCode {
     DeclareBlocks = 1,
     InstBinop = 2,
@@ -198,7 +198,7 @@ impl TryFrom<usize> for FunctionCode {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum CastOpcode {
     Trunc = 0,
     ZExt = 1,
@@ -273,7 +273,7 @@ impl TryFrom<usize> for CastOpcode {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum UnaryOpcode {
     FNeg = 0,
 }
@@ -300,7 +300,7 @@ impl TryFrom<usize> for UnaryOpcode {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum BinaryOpcode {
     Add = 0,
     Sub = 1,
@@ -375,7 +375,7 @@ impl TryFrom<usize> for BinaryOpcode {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum RMWOperation {
     Xchg = 0,
     Add = 1,
@@ -458,7 +458,7 @@ impl TryFrom<usize> for RMWOperation {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum OverflowingBinaryOperatorOptionalFlag {
     NoUnsignedWrap = 0,
     NoSignedWrap = 1,
@@ -489,7 +489,7 @@ impl TryFrom<usize> for OverflowingBinaryOperatorOptionalFlag {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum FastMathMap {
     UnsafeAlgebra = (1 << 0),
     NoNans = (1 << 1),
@@ -544,7 +544,7 @@ impl TryFrom<usize> for FastMathMap {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum PossiblyExactOperatorOptionalFlag {
     Exact = 0,
 }
@@ -569,7 +569,7 @@ impl TryFrom<usize> for PossiblyExactOperatorOptionalFlag {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum AtomicOrderingCode {
     NotAtomic = 0,
     Unordered = 1,
@@ -620,7 +620,7 @@ impl TryFrom<usize> for AtomicOrderingCode {
     }
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum CallMarkersFlag {
     Tail = 0,
     CConv = 1,

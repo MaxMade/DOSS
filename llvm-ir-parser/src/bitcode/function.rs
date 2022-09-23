@@ -1,3 +1,4 @@
+use crate::bitcode::r#type::Typed;
 use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::fmt::Display;
@@ -22,6 +23,7 @@ pub struct Function {
 
     pub identifier: String,
     pub parameters: Vec<local_variable::LocalVariableRef>,
+    pub local_variables: Vec<local_variable::LocalVariableRef>,
     pub ty: ty::TypeRef,
     pub alignment: usize,
     pub linkage: codes::linkage_code::LinkageCode,
@@ -42,6 +44,18 @@ pub struct Function {
 impl Function {
     pub fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
+    }
+
+    pub fn alloc_local_variable(&mut self, ty: ty::TypeRef) -> local_variable::LocalVariableRef {
+        let local_variable = local_variable::LocalVariable {
+            identifier: self.parameters.len() + self.local_variables.len(),
+            ty,
+            attributes: vec![],
+        };
+        let local_variable = local_variable::LocalVariableRef::new(local_variable);
+
+        self.local_variables.push(local_variable.clone());
+        local_variable
     }
 }
 
@@ -444,6 +458,7 @@ impl
 
             identifier: "?".to_string(),
             parameters,
+            local_variables: vec![],
             ty,
             alignment: 1 << (alignment - 1),
             linkage,
@@ -459,6 +474,17 @@ impl
             ret_attributes,
             instructions: vec![],
         })
+    }
+}
+
+impl Typed for Function {
+    fn typed(&self) -> ty::TypeRef {
+        let ret_ty = match self.ty.as_ref() {
+            ty::Type::Function { ret_ty, .. } => ret_ty.clone(),
+            _ => panic!("Function type be must be an actual function"),
+        };
+
+        ret_ty
     }
 }
 
@@ -480,5 +506,11 @@ impl Display for FunctionRef {
 impl FunctionRef {
     pub fn new(variable: Function) -> FunctionRef {
         Self(Rc::new(RefCell::new(variable)))
+    }
+}
+
+impl Typed for FunctionRef {
+    fn typed(&self) -> ty::TypeRef {
+        self.as_ref().borrow().typed()
     }
 }

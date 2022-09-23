@@ -610,6 +610,7 @@ impl Bitcode {
                     record,
                     function.clone(),
                     &self.operands,
+                    &self.types,
                 )) {
                     Ok(instruction) => instruction,
                     Err(error) => {

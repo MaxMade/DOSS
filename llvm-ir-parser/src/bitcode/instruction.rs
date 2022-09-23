@@ -3,9 +3,11 @@ use std::fmt::Display;
 use std::ops::Deref;
 use std::rc::Rc;
 
+use crate::bitcode::alloca;
 use crate::bitcode::declare_blocks;
 use crate::bitcode::function;
 use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::codes;
 use crate::error;
@@ -14,12 +16,14 @@ use crate::error;
 #[derive(Debug, PartialEq, Eq)]
 pub enum Instruction {
     DeclareBlocks(declare_blocks::DeclareBlocks),
+    Alloca(alloca::Alloca),
 }
 
 impl Display for Instruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Instruction::DeclareBlocks(entry) => write!(f, "{}", entry),
+            Instruction::Alloca(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -29,6 +33,7 @@ impl
         record::Record,
         function::FunctionRef,
         &Vec<operand::Operand>,
+        &Vec<ty::TypeRef>,
     )> for Instruction
 {
     type Error = error::JitError;
@@ -38,18 +43,20 @@ impl
             record::Record,
             function::FunctionRef,
             &Vec<operand::Operand>,
+            &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let function = value.1;
         let operands = value.2;
+        let types = value.3;
 
         match record {
             record::Record::AbbreviatedRecord(record) => {
-                Instruction::try_from((record, function, operands))
+                Instruction::try_from((record, function, operands, types))
             }
             record::Record::UnabbreviatedRecord(record) => {
-                Instruction::try_from((record, function, operands))
+                Instruction::try_from((record, function, operands, types))
             }
         }
     }
@@ -60,6 +67,7 @@ impl
         record::AbbreviatedRecord,
         function::FunctionRef,
         &Vec<operand::Operand>,
+        &Vec<ty::TypeRef>,
     )> for Instruction
 {
     type Error = error::JitError;
@@ -69,11 +77,13 @@ impl
             record::AbbreviatedRecord,
             function::FunctionRef,
             &Vec<operand::Operand>,
+            &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = &value.0;
         let _function = &value.1;
         let _operands = &value.2;
+        let _types = value.3;
 
         /* Parse record code */
         let code = match record.values.get(0) {
@@ -203,6 +213,7 @@ impl
         record::UnabbreviatedRecord,
         function::FunctionRef,
         &Vec<operand::Operand>,
+        &Vec<ty::TypeRef>,
     )> for Instruction
 {
     type Error = error::JitError;
@@ -212,11 +223,13 @@ impl
             record::UnabbreviatedRecord,
             function::FunctionRef,
             &Vec<operand::Operand>,
+            &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = &value.0;
         let _function = &value.1;
         let _operands = &value.2;
+        let _types = &value.3;
 
         let code = match codes::opcode::FunctionCode::try_from(record.code) {
             Ok(code) => code,
@@ -259,7 +272,17 @@ impl
                 todo!("Implement InstUnreachable for {}", record)
             }
             codes::opcode::FunctionCode::InstPhi => todo!("Implement InstPhi for {}", record),
-            codes::opcode::FunctionCode::InstAlloca => todo!("Implement InstAlloca for {}", record),
+            codes::opcode::FunctionCode::InstAlloca => {
+                let alloca = match alloca::Alloca::try_from(value) {
+                    Ok(alloca) => alloca,
+                    Err(error) => {
+                        log::error!("Unable to process Alloca instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Ok(Self::Alloca(alloca))
+            }
             codes::opcode::FunctionCode::InstLoad => todo!("Implement InstLoad for {}", record),
             codes::opcode::FunctionCode::InstVaarg => todo!("Implement InstVaarg for {}", record),
             codes::opcode::FunctionCode::InstExtractVal => {
@@ -321,6 +344,40 @@ impl
                 todo!("Implement BlockaddrUsers for {}", record)
             }
         }
+    }
+}
+
+impl Instruction {
+    pub fn get_operand(
+        idx: usize,
+        function: function::FunctionRef,
+        operands: &Vec<operand::Operand>,
+    ) -> Result<operand::Operand, error::JitError> {
+        /* Search within operands table */
+        if idx < operands.len() {
+            return Ok(operands[idx].clone());
+        }
+
+        /* Search within parameter of function */
+        let idx = idx - operands.len();
+        let function = function.as_ref().borrow();
+        if idx < function.parameters.len() {
+            return Ok(operand::Operand::LocalVariable(
+                function.parameters[idx].clone(),
+            ));
+        }
+
+        /* Search within local variables of function */
+        let idx = idx - function.parameters.len();
+        if idx < function.local_variables.len() {
+            return Ok(operand::Operand::LocalVariable(
+                function.local_variables[idx].clone(),
+            ));
+        }
+
+        let error = error::JitError::UnknownOperand;
+        log::error!("Unable to read instruction operand: {}", error);
+        Err(error)
     }
 }
 

@@ -1,3 +1,4 @@
+use crate::bitcode::r#type::Typed;
 use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::fmt::Display;
@@ -253,6 +254,12 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
     }
 }
 
+impl Typed for GlobalVariable {
+    fn typed(&self) -> ty::TypeRef {
+        self.ty.clone()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GlobalVariableRef(Rc<RefCell<GlobalVariable>>);
 
@@ -271,5 +278,11 @@ impl Display for GlobalVariableRef {
 impl GlobalVariableRef {
     pub fn new(variable: GlobalVariable) -> GlobalVariableRef {
         Self(Rc::new(RefCell::new(variable)))
+    }
+}
+
+impl Typed for GlobalVariableRef {
+    fn typed(&self) -> ty::TypeRef {
+        self.as_ref().borrow().typed()
     }
 }
