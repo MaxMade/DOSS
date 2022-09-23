@@ -5,6 +5,7 @@ use std::ops::Deref;
 use std::rc::Rc;
 
 use crate::bitcode::attribute;
+use crate::bitcode::instruction;
 use crate::bitcode::local_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
@@ -32,6 +33,7 @@ pub struct Function {
     pub dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
     pub compat: usize,
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
+    pub instructions: Vec<instruction::InstructionRef>,
 
     pub attributes: Vec<attribute::AttributeRef>,
     pub ret_attributes: Vec<attribute::AttributeRef>,
@@ -455,6 +457,7 @@ impl
             preemption_specifier,
             attributes,
             ret_attributes,
+            instructions: vec![],
         })
     }
 }
