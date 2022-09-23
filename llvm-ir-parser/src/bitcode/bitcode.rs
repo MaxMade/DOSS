@@ -499,10 +499,10 @@ impl Bitcode {
                         self.data_layout = Some(value);
                     }
                     module::Module::GlobalVariable { value } => {
-                        value
-                            .as_ref()
-                            .borrow_mut()
-                            .set_identifier(format!("?{}", self.global_variables.len()));
+                        value.as_ref().borrow_mut().set_identifier(format!(
+                            "global_variable?{}",
+                            self.global_variables.len()
+                        ));
                         self.global_variables.push(value.clone());
                         self.operands.push(operand::Operand::GlobalVariable(value));
                     }
@@ -510,7 +510,7 @@ impl Bitcode {
                         value
                             .as_ref()
                             .borrow_mut()
-                            .set_identifier(format!("?{}", self.global_variables.len()));
+                            .set_identifier(format!("function?{}", self.global_variables.len()));
                         self.functions.push(value.clone());
                         self.operands.push(operand::Operand::Function(value));
                     }
