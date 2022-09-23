@@ -11,6 +11,7 @@ use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::identification;
+use crate::bitcode::instruction;
 use crate::bitcode::module;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
@@ -45,6 +46,7 @@ pub struct Bitcode {
     attributes: Vec<Vec<attribute::AttributeGroupRef>>,
     current_settype: Option<ty::TypeRef>,
     operands: Vec<operand::Operand>,
+    current_function_idx: usize,
 }
 
 impl Bitcode {
@@ -79,6 +81,7 @@ impl Bitcode {
             attributes: vec![],
             current_settype: None,
             operands: vec![],
+            current_function_idx: 0,
         };
 
         /* Try parsing bitcode */
@@ -417,6 +420,14 @@ impl Bitcode {
             return Err(error);
         }
 
+        /* Update current function index */
+        match block_id {
+            codes::block_id::BlockID::Function => {
+                self.current_function_idx += 1;
+            }
+            _ => { /* Nothing to do here */ }
+        }
+
         Ok(())
     }
 
@@ -550,7 +561,7 @@ impl Bitcode {
                 let attribute_group = match attribute::AttributeGroup::try_from(record) {
                     Ok(attribute_group) => attribute_group,
                     Err(error) => {
-                        log::error!("Unable to attribute group entry: {}", error);
+                        log::error!("Unable to process attribute group entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -570,7 +581,7 @@ impl Bitcode {
                 )) {
                     Ok(constant) => constant,
                     Err(error) => {
-                        log::error!("Unable to constant entry: {}", error);
+                        log::error!("Unable to process constant entry: {}", error);
                         return Err(error);
                     }
                 };
@@ -585,7 +596,35 @@ impl Bitcode {
                     }
                 }
             }
-            codes::block_id::BlockID::Function => todo!("TODO: process {} for Function", record),
+            codes::block_id::BlockID::Function => {
+                let function = match self.functions.get(self.current_function_idx) {
+                    Some(function) => function.clone(),
+                    None => {
+                        let error = error::JitError::UnknownFunction;
+                        log::error!("Unable to process function entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let instruction = match instruction::Instruction::try_from((
+                    record,
+                    function.clone(),
+                    &self.operands,
+                )) {
+                    Ok(instruction) => instruction,
+                    Err(error) => {
+                        log::error!("Unable to process function entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                log::info!("{}", instruction);
+
+                function
+                    .as_ref()
+                    .borrow_mut()
+                    .instructions
+                    .push(instruction::InstructionRef::new(instruction));
+            }
 
             codes::block_id::BlockID::Identification => {
                 let identification = match identification::Identification::try_from(record) {
