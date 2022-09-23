@@ -1,3 +1,4 @@
+use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::ops::Deref;
 use std::rc::Rc;
@@ -58,6 +59,8 @@ pub enum Constant {
        // NoCfiValue,
        // Inlineasm,
 }
+
+impl Eq for Constant {}
 
 impl Display for Constant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -568,7 +571,21 @@ impl
     }
 }
 
-#[derive(Debug, Clone, PartialEq)]
+impl Typed for Constant {
+    fn typed(&self) -> ty::TypeRef {
+        match self {
+            Constant::Settype { ty, .. } => ty.clone(),
+            Constant::Null { ty, .. } => ty.clone(),
+            Constant::Integer { ty, .. } => ty.clone(),
+            Constant::Float { ty, .. } => ty.clone(),
+            Constant::Aggregate { ty, .. } => ty.clone(),
+            Constant::CString { ty, .. } => ty.clone(),
+            Constant::CeCast { ty, .. } => ty.clone(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConstantRef(Rc<Constant>);
 
 impl AsRef<Constant> for ConstantRef {
@@ -593,5 +610,11 @@ impl Display for ConstantRef {
 impl ConstantRef {
     pub fn new(ty: Constant) -> Self {
         Self(Rc::new(ty))
+    }
+}
+
+impl Typed for ConstantRef {
+    fn typed(&self) -> ty::TypeRef {
+        self.as_ref().typed()
     }
 }

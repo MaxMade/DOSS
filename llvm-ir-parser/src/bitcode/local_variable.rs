@@ -4,6 +4,7 @@ use std::rc::Rc;
 
 use crate::bitcode::attribute;
 use crate::bitcode::r#type as ty;
+use crate::bitcode::r#type::Typed;
 
 /// (Local) Variable Information
 #[derive(Debug, PartialEq, Eq)]
@@ -29,6 +30,12 @@ impl LocalVariable {
     }
 }
 
+impl Typed for LocalVariable {
+    fn typed(&self) -> ty::TypeRef {
+        self.ty.clone()
+    }
+}
+
 impl AsRef<LocalVariable> for LocalVariableRef {
     fn as_ref(&self) -> &LocalVariable {
         self.0.as_ref()
@@ -51,8 +58,15 @@ impl Display for LocalVariableRef {
         write!(f, "{}", self.0)
     }
 }
+
 impl LocalVariableRef {
     pub fn new(ty: LocalVariable) -> Self {
         Self(Rc::new(ty))
+    }
+}
+
+impl Typed for LocalVariableRef {
+    fn typed(&self) -> ty::TypeRef {
+        self.as_ref().typed()
     }
 }

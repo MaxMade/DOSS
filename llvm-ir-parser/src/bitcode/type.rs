@@ -87,14 +87,14 @@ impl Display for Type {
                 if *packed {
                     write!(
                         f,
-                        "struct {}{{{}}} __attribute__((__packed__))",
+                        "{}{{{}}} __attribute__((__packed__))",
                         name.as_ref().unwrap_or(&String::new()),
                         tys.join("; ")
                     )
                 } else {
                     write!(
                         f,
-                        "struct {}{{{}}}",
+                        "{}{{{}}}",
                         name.as_ref().unwrap_or(&String::new()),
                         tys.join("; ")
                     )
@@ -619,4 +619,8 @@ impl TypeRef {
     pub fn new(ty: Type) -> Self {
         Self(Rc::new(ty))
     }
+}
+
+pub trait Typed {
+    fn typed(&self) -> TypeRef;
 }

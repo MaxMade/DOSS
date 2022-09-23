@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use crate::bitcode::function;
 use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::codes;
 use crate::error;
@@ -26,6 +27,7 @@ impl
         record::Record,
         function::FunctionRef,
         &Vec<operand::Operand>,
+        &Vec<ty::TypeRef>,
     )> for DeclareBlocks
 {
     type Error = error::JitError;
@@ -35,18 +37,20 @@ impl
             record::Record,
             function::FunctionRef,
             &Vec<operand::Operand>,
+            &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
         let function = value.1;
         let operands = value.2;
+        let types = value.3;
 
         match record {
             record::Record::AbbreviatedRecord(record) => {
-                DeclareBlocks::try_from((record, function, operands))
+                DeclareBlocks::try_from((record, function, operands, types))
             }
             record::Record::UnabbreviatedRecord(record) => {
-                DeclareBlocks::try_from((record, function, operands))
+                DeclareBlocks::try_from((record, function, operands, types))
             }
         }
     }
@@ -57,6 +61,7 @@ impl
         record::AbbreviatedRecord,
         function::FunctionRef,
         &Vec<operand::Operand>,
+        &Vec<ty::TypeRef>,
     )> for DeclareBlocks
 {
     type Error = error::JitError;
@@ -66,11 +71,10 @@ impl
             record::AbbreviatedRecord,
             function::FunctionRef,
             &Vec<operand::Operand>,
+            &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
-        let _function = value.1;
-        let _operands = value.2;
 
         todo!("TODO: Implement DeclareBlocks::try_from({})", record);
     }
@@ -81,6 +85,7 @@ impl
         record::UnabbreviatedRecord,
         function::FunctionRef,
         &Vec<operand::Operand>,
+        &Vec<ty::TypeRef>,
     )> for DeclareBlocks
 {
     type Error = error::JitError;
@@ -90,11 +95,10 @@ impl
             record::UnabbreviatedRecord,
             function::FunctionRef,
             &Vec<operand::Operand>,
+            &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
-        let _function = value.1;
-        let _operands = value.2;
 
         let n = match record.operands.get(0) {
             Some(n) => *n,
