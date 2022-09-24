@@ -1,59 +1,22 @@
 use std::convert::TryFrom;
-use std::fmt::Display;
+use std::marker::PhantomData;
 
+use crate::bitcode::bitcode;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
 #[derive(Debug)]
-pub enum BlockInfo {
-    SetBID { id: codes::block_id::BlockID },
-    BlockName { name: String },
-    SetRecordName { name: String },
-}
+pub enum BlockInfo {}
 
-impl Display for BlockInfo {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            BlockInfo::SetBID { id } => write!(f, "SetBID({})", id),
-            BlockInfo::BlockName { name } => write!(f, "BlockName({})", name),
-            BlockInfo::SetRecordName { name } => write!(f, "SetRecordName({})", name),
-        }
-    }
-}
-
-impl TryFrom<record::Record> for BlockInfo {
-    type Error = error::JitError;
-
-    fn try_from(value: record::Record) -> Result<Self, Self::Error> {
-        match value {
-            record::Record::AbbreviatedRecord(record) => Self::try_from(record),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from(record),
-        }
-    }
-}
-
-impl TryFrom<record::AbbreviatedRecord> for BlockInfo {
-    type Error = error::JitError;
-
-    fn try_from(value: record::AbbreviatedRecord) -> Result<Self, Self::Error> {
-        todo!("TODO: Implement BlockInfo::try_from({})", value)
-    }
-}
-
-impl TryFrom<record::UnabbreviatedRecord> for BlockInfo {
-    type Error = error::JitError;
-
-    fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
-        /* Sanity check: Unabbreviated record must have single operand */
-        if value.operands.len() != 1 {
-            let error = error::JitError::InvalidRecordOperandNumber;
-            log::error!("Unable to parse {} as blockinfo entry: {}", value, error);
-            return Err(error);
-        }
-
+impl ProcessRecord<BlockInfo> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<BlockInfo>, error::JitError> {
         /* Parse record code */
-        let code = match codes::block_info_code::BlockInfoCode::try_from(value.code) {
+        let code = match codes::block_info_code::BlockInfoCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of blockinfo entry: {}", error);
@@ -64,11 +27,22 @@ impl TryFrom<record::UnabbreviatedRecord> for BlockInfo {
         /* Further process record based on provided code */
         match code {
             codes::block_info_code::BlockInfoCode::SetBID => {
-                let block_id = codes::block_id::BlockID::from(value.operands[0]);
-                return Ok(Self::SetBID { id: block_id });
+                let block_id = match record.operands.get(0) {
+                    Some(block_id) => *block_id,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse {} as blockinfo entry: {}", record, error);
+                        return Err(error);
+                    }
+                };
+                let block_id = codes::block_id::BlockID::from(block_id);
+                log::info!("Set Block ID: {}", block_id);
+                self.block_info_target = Some(block_id);
             }
             codes::block_info_code::BlockInfoCode::BlockName => todo!(),
             codes::block_info_code::BlockInfoCode::SetRecordName => todo!(),
         }
+
+        Ok(PhantomData::default())
     }
 }
