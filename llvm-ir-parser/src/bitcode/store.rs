@@ -1,4 +1,5 @@
 use crate::bitcode::r#type::Typed;
+use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
@@ -39,7 +40,7 @@ impl
     TryFrom<(
         record::Record,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Store
 {
@@ -49,7 +50,7 @@ impl
         value: (
             record::Record,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -57,6 +58,12 @@ impl
         let function = value.1;
         let operands = value.2;
         let types = value.3;
+
+         for operand in operands {
+             eprintln!("Operand: {}", operand);
+         }
+         eprintln!("Record: {}", record);
+
 
         match record {
             record::Record::AbbreviatedRecord(record) => {
@@ -73,7 +80,7 @@ impl
     TryFrom<(
         record::AbbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Store
 {
@@ -83,7 +90,7 @@ impl
         value: (
             record::AbbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -99,7 +106,7 @@ impl
     TryFrom<(
         record::UnabbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Store
 {
@@ -109,7 +116,7 @@ impl
         value: (
             record::UnabbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {

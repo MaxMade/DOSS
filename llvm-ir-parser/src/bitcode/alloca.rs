@@ -1,4 +1,5 @@
 use crate::bitcode::r#type::Typed;
+use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
@@ -34,7 +35,7 @@ impl
     TryFrom<(
         record::Record,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Alloca
 {
@@ -44,7 +45,7 @@ impl
         value: (
             record::Record,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -68,7 +69,7 @@ impl
     TryFrom<(
         record::AbbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Alloca
 {
@@ -78,7 +79,7 @@ impl
         value: (
             record::AbbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -94,7 +95,7 @@ impl
     TryFrom<(
         record::UnabbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Alloca
 {
@@ -104,7 +105,7 @@ impl
         value: (
             record::UnabbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -112,6 +113,11 @@ impl
         let function = value.1;
         let operands = value.2;
         let types = value.3;
+
+        for operand in operands {
+            eprintln!("Operand: {}", operand);
+        }
+        eprintln!("Record: {}", record);
 
         /* Parse destination type */
         let dst_type = match record.operands.get(0) {
@@ -148,9 +154,10 @@ impl
         };
 
         let src_operand =
-            match instruction::Instruction::get_operand(src_operand, function.clone(), operands) {
-                Ok(src_operand) => src_operand.clone(),
-                Err(error) => {
+            match operands.get(src_operand) {
+                Some(src_operand) => src_operand.clone(),
+                None => {
+                    let error = error::JitError::UnknownOperand;
                     log::error!("Unable to process source operand of alloca: {}", error);
                     return Err(error);
                 }

@@ -1,5 +1,6 @@
 use crate::bitcode::r#type::Typed;
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::ops::Deref;
@@ -23,7 +24,7 @@ pub struct Function {
 
     pub identifier: String,
     pub parameters: Vec<local_variable::LocalVariableRef>,
-    pub local_variables: Vec<local_variable::LocalVariableRef>,
+    pub local_variables: VecDeque<local_variable::LocalVariableRef>,
     pub ty: ty::TypeRef,
     pub alignment: usize,
     pub linkage: codes::linkage_code::LinkageCode,
@@ -54,7 +55,7 @@ impl Function {
         };
         let local_variable = local_variable::LocalVariableRef::new(local_variable);
 
-        self.local_variables.push(local_variable.clone());
+        self.local_variables.push_front(local_variable.clone());
         local_variable
     }
 }
@@ -458,7 +459,7 @@ impl
 
             identifier: "?".to_string(),
             parameters,
-            local_variables: vec![],
+            local_variables: VecDeque::new(),
             ty,
             alignment: 1 << (alignment - 1),
             linkage,

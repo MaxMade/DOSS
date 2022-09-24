@@ -1,4 +1,5 @@
 use crate::{codes, error};
+use std::collections::VecDeque;
 use std::convert::TryFrom;
 
 use std::collections::HashMap;
@@ -45,7 +46,7 @@ pub struct Bitcode {
     attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
     attributes: Vec<Vec<attribute::AttributeGroupRef>>,
     current_settype: Option<ty::TypeRef>,
-    operands: Vec<operand::Operand>,
+    operands: VecDeque<operand::Operand>,
     current_function_idx: usize,
 }
 
@@ -80,7 +81,7 @@ impl Bitcode {
             attribute_group_table: HashMap::new(),
             attributes: vec![],
             current_settype: None,
-            operands: vec![],
+            operands: VecDeque::new(),
             current_function_idx: 0,
         };
 
@@ -504,7 +505,7 @@ impl Bitcode {
                             self.global_variables.len()
                         ));
                         self.global_variables.push(value.clone());
-                        self.operands.push(operand::Operand::GlobalVariable(value));
+                        self.operands.push_front(operand::Operand::GlobalVariable(value));
                     }
                     module::Module::Function { value } => {
                         value
@@ -512,7 +513,7 @@ impl Bitcode {
                             .borrow_mut()
                             .set_identifier(format!("function?{}", self.global_variables.len()));
                         self.functions.push(value.clone());
-                        self.operands.push(operand::Operand::Function(value));
+                        self.operands.push_front(operand::Operand::Function(value));
                     }
                     module::Module::VSTOffset { value } => {
                         self.vstoffset = Some(value);
@@ -592,7 +593,7 @@ impl Bitcode {
                     _ => {
                         let constant = constant::ConstantRef::new(constant);
                         self.constants.push(constant.clone());
-                        self.operands.push(operand::Operand::Constant(constant));
+                        self.operands.push_front(operand::Operand::Constant(constant));
                     }
                 }
             }
