@@ -1,8 +1,8 @@
-use crate::{codes, error};
-use std::collections::VecDeque;
 use std::convert::TryFrom;
 
 use std::collections::HashMap;
+use std::collections::VecDeque;
+use std::marker::PhantomData;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::attribute;
@@ -17,8 +17,10 @@ use crate::bitcode::module;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::strtab;
 use crate::codes::abbreviation_id;
+use crate::{codes, error};
 
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
@@ -35,19 +37,18 @@ pub struct Bitcode {
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
     pub functions: Vec<function::FunctionRef>,
     pub constants: Vec<constant::ConstantRef>,
+    pub operands: VecDeque<operand::Operand>,
     pub strtab: Vec<String>,
 
-    abbreviation_id_width_stack: Vec<usize>,
-    block_id_stack: Vec<codes::block_id::BlockID>,
-    abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
-    global_abbreviation_definitions_map:
-        HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
-    block_info_target: Option<codes::block_id::BlockID>,
-    attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
-    attributes: Vec<Vec<attribute::AttributeGroupRef>>,
-    current_settype: Option<ty::TypeRef>,
-    operands: VecDeque<operand::Operand>,
-    current_function_idx: usize,
+    pub abbreviation_id_width_stack: Vec<usize>,
+    pub block_id_stack: Vec<codes::block_id::BlockID>,
+    pub abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
+    pub global_abbreviation_definitions_map: HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
+    pub block_info_target: Option<codes::block_id::BlockID>,
+    pub attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
+    pub attributes: Vec<Vec<attribute::AttributeGroupRef>>,
+    pub current_settype: Option<ty::TypeRef>,
+    pub current_function_idx: usize,
 }
 
 impl Bitcode {
@@ -162,7 +163,7 @@ impl Bitcode {
 
                     /* Further process unabbreviated record */
                     if let Err(error) =
-                        module.process_record(record::Record::UnabbreviatedRecord(record))
+                        module.legacy_process_record(record::Record::UnabbreviatedRecord(record))
                     {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
@@ -209,7 +210,7 @@ impl Bitcode {
 
                     /* Further process abbreviated record */
                     if let Err(error) =
-                        module.process_record(record::Record::AbbreviatedRecord(record))
+                        module.legacy_process_record(record::Record::AbbreviatedRecord(record))
                     {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
@@ -432,7 +433,7 @@ impl Bitcode {
         Ok(())
     }
 
-    fn process_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
+    fn legacy_process_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
         /* Get current block id */
         let block_id = match self.block_id_stack.last() {
             Some(id) => id,
@@ -453,26 +454,34 @@ impl Bitcode {
         /* Process block-specific unabbreviated record */
         match block_id {
             codes::block_id::BlockID::BlockInfo => {
-                let blockinfo = match block_info::BlockInfo::try_from(record) {
-                    Ok(blockinfo) => blockinfo,
+                let _: PhantomData<block_info::BlockInfo> = match self.process_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process blockinfo entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", blockinfo);
 
-                match blockinfo {
-                    block_info::BlockInfo::SetBID { id } => {
-                        self.block_info_target = Some(id);
-                    }
-                    block_info::BlockInfo::BlockName { .. } => {
-                        todo!("TODO: Process {} as BlockName", blockinfo)
-                    }
-                    block_info::BlockInfo::SetRecordName { .. } => {
-                        todo!("TODO: Process {} as SetRecordName", blockinfo)
-                    }
-                }
+                // let blockinfo = match block_info::BlockInfo::try_from(record) {
+                //     Ok(blockinfo) => blockinfo,
+                //     Err(error) => {
+                //         log::error!("Unable to process blockinfo entry: {}", error);
+                //         return Err(error);
+                //     }
+                // };
+                // log::info!("{}", blockinfo);
+
+                // match blockinfo {
+                //     block_info::BlockInfo::SetBID { id } => {
+                //         self.block_info_target = Some(id);
+                //     }
+                //     block_info::BlockInfo::BlockName { .. } => {
+                //         todo!("TODO: Process {} as BlockName", blockinfo)
+                //     }
+                //     block_info::BlockInfo::SetRecordName { .. } => {
+                //         todo!("TODO: Process {} as SetRecordName", blockinfo)
+                //     }
+                // }
             }
 
             codes::block_id::BlockID::Module => {
@@ -505,7 +514,8 @@ impl Bitcode {
                             self.global_variables.len()
                         ));
                         self.global_variables.push(value.clone());
-                        self.operands.push_front(operand::Operand::GlobalVariable(value));
+                        self.operands
+                            .push_front(operand::Operand::GlobalVariable(value));
                     }
                     module::Module::Function { value } => {
                         value
@@ -593,7 +603,8 @@ impl Bitcode {
                     _ => {
                         let constant = constant::ConstantRef::new(constant);
                         self.constants.push(constant.clone());
-                        self.operands.push_front(operand::Operand::Constant(constant));
+                        self.operands
+                            .push_front(operand::Operand::Constant(constant));
                     }
                 }
             }
