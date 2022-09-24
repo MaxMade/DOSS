@@ -1,13 +1,18 @@
+use crate::bitcode::operand;
 use crate::bitcode::r#type::Typed;
 use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::marker::PhantomData;
 use std::rc::Rc;
 
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::codes;
 use crate::error;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::record::ProcessRecord;
 
 /// (Global) Variable Information
 #[derive(Debug, PartialEq, Eq)]
@@ -38,40 +43,11 @@ impl Display for GlobalVariable {
     }
 }
 
-impl TryFrom<(record::Record, &Vec<ty::TypeRef>)> for GlobalVariable {
-    type Error = error::JitError;
-
-    fn try_from(value: (record::Record, &Vec<ty::TypeRef>)) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-        match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types)),
-        }
-    }
-}
-
-impl TryFrom<(record::AbbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariable {
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (record::AbbreviatedRecord, &Vec<ty::TypeRef>),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let _types = value.1;
-        todo!("TODO: Implement GlobalVariable::try_from({})", record)
-    }
-}
-
-impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariable {
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (record::UnabbreviatedRecord, &Vec<ty::TypeRef>),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-
+impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<GlobalVariable>, error::JitError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
@@ -111,7 +87,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
             }
         };
 
-        let ty = match types.get(type_idx) {
+        let ty = match self.types.get(type_idx) {
             Some(ty) => ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;
@@ -238,7 +214,7 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
             }
         };
 
-        Ok(Self {
+        let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
             init_val_idx,
@@ -250,7 +226,15 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<ty::TypeRef>)> for GlobalVariabl
             constant,
             visibility,
             threadlocal,
-        })
+        };
+        log::info!("Global Variable: {}", global_variable);
+
+        let global_variable = GlobalVariableRef::new(global_variable);
+        self.global_variables.push(global_variable.clone());
+        self.operands
+            .push_front(operand::Operand::GlobalVariable(global_variable));
+
+        return Ok(PhantomData::default());
     }
 }
 

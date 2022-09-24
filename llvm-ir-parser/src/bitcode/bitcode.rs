@@ -465,50 +465,13 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Module => {
-                let module = match module::Module::try_from((record, &self.types, &self.attributes))
-                {
-                    Ok(module) => module,
+                let _: PhantomData<module::Module> = match self.process_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process module entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", module);
-
-                match module {
-                    module::Module::Version { value } => {
-                        self.version = Some(value);
-                    }
-                    module::Module::Triple { value } => {
-                        self.triple = Some(value);
-                    }
-                    module::Module::DataLayout { value } => {
-                        self.data_layout = Some(value);
-                    }
-                    module::Module::SourceFilename { value } => {
-                        self.data_layout = Some(value);
-                    }
-                    module::Module::GlobalVariable { value } => {
-                        value.as_ref().borrow_mut().set_identifier(format!(
-                            "global_variable?{}",
-                            self.global_variables.len()
-                        ));
-                        self.global_variables.push(value.clone());
-                        self.operands
-                            .push_front(operand::Operand::GlobalVariable(value));
-                    }
-                    module::Module::Function { value } => {
-                        value
-                            .as_ref()
-                            .borrow_mut()
-                            .set_identifier(format!("function?{}", self.global_variables.len()));
-                        self.functions.push(value.clone());
-                        self.operands.push_front(operand::Operand::Function(value));
-                    }
-                    module::Module::VSTOffset { value } => {
-                        self.vstoffset = Some(value);
-                    }
-                }
             }
 
             codes::block_id::BlockID::ParamAttr => {
