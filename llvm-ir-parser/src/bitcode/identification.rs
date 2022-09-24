@@ -1,59 +1,39 @@
 use std::convert::TryFrom;
-use std::fmt::Display;
+use std::marker::PhantomData;
 
+use crate::bitcode::bitcode;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
 #[derive(Debug)]
-pub enum Identification {
-    Producer { value: String },
-    Epoch { value: usize },
-}
+pub enum Identification {}
 
-impl Display for Identification {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Identification::Producer { value } => write!(f, "Producer: {}", value),
-            Identification::Epoch { value } => write!(f, "Epoch: {}", value),
-        }
-    }
-}
-
-impl TryFrom<record::Record> for Identification {
-    type Error = error::JitError;
-
-    fn try_from(value: record::Record) -> Result<Self, Self::Error> {
-        match value {
-            record::Record::AbbreviatedRecord(record) => Self::try_from(record),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from(record),
-        }
-    }
-}
-
-impl TryFrom<record::AbbreviatedRecord> for Identification {
-    type Error = error::JitError;
-
-    fn try_from(value: record::AbbreviatedRecord) -> Result<Self, Self::Error> {
+impl ProcessRecord<Identification> for bitcode::Bitcode {
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Identification>, error::JitError> {
         /* Sanity check: Abbreviated record must have two operands */
-        if value.values.len() != 2 {
+        if record.values.len() != 2 {
             let error = error::JitError::InvalidRecordOperandNumber;
             log::error!(
                 "Unable to parse {} as identification entry: {}",
-                value,
+                record,
                 error
             );
             return Err(error);
         }
 
         /* Parse record code */
-        let code = match value.values[0] {
+        let code = match record.values[0] {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => value,
             _ => {
                 let error = error::JitError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to parse {} as identification entry: {}",
-                    value,
+                    record,
                     error
                 );
                 return Err(error);
@@ -71,7 +51,7 @@ impl TryFrom<record::AbbreviatedRecord> for Identification {
         match code {
             /* Process record as producer entry */
             codes::identification_code::IdentificationCode::String => {
-                match &value.values[1] {
+                match &record.values[1] {
                     record::AbbreviatedRecordOperand::ArrayOperand { values } => {
                         let mut string = String::new();
                         for value in values {
@@ -87,7 +67,9 @@ impl TryFrom<record::AbbreviatedRecord> for Identification {
                             };
                         }
 
-                        return Ok(Self::Producer { value: string });
+                        log::info!("Producer: {}", string);
+                        self.producer = string;
+                        return Ok(PhantomData::default());
                     }
 
                     _ => {
@@ -102,9 +84,11 @@ impl TryFrom<record::AbbreviatedRecord> for Identification {
             }
 
             /* Process record as epoch entry */
-            codes::identification_code::IdentificationCode::Epoch => match value.values[1] {
+            codes::identification_code::IdentificationCode::Epoch => match record.values[1] {
                 record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                    return Ok(Self::Epoch { value });
+                    log::info!("Epoch: {}", value);
+                    self.epoch = Some(value);
+                    return Ok(PhantomData::default());
                 }
                 _ => {
                     let error = error::JitError::InvalidRecordOperandType;
@@ -116,13 +100,5 @@ impl TryFrom<record::AbbreviatedRecord> for Identification {
                 }
             },
         }
-    }
-}
-
-impl TryFrom<record::UnabbreviatedRecord> for Identification {
-    type Error = error::JitError;
-
-    fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
-        todo!("TODO: Implement Identification::try_from({})", value)
     }
 }

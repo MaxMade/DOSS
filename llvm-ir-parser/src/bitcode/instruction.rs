@@ -372,7 +372,9 @@ impl Instruction {
         /* Search within operands table */
         let local_variables = function.as_ref().borrow().local_variables.clone();
         if idx < local_variables.len() {
-            return Ok(operand::Operand::LocalVariable(local_variables[idx].clone()));
+            return Ok(operand::Operand::LocalVariable(
+                local_variables[idx].clone(),
+            ));
         }
 
         /* Search within parameter of function */

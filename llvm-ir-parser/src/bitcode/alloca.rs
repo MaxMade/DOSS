@@ -153,15 +153,14 @@ impl
             }
         };
 
-        let src_operand =
-            match operands.get(src_operand) {
-                Some(src_operand) => src_operand.clone(),
-                None => {
-                    let error = error::JitError::UnknownOperand;
-                    log::error!("Unable to process source operand of alloca: {}", error);
-                    return Err(error);
-                }
-            };
+        let src_operand = match operands.get(src_operand) {
+            Some(src_operand) => src_operand.clone(),
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to process source operand of alloca: {}", error);
+                return Err(error);
+            }
+        };
 
         /* Parse alignment */
         let alignment = match record.operands.get(3) {

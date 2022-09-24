@@ -43,7 +43,8 @@ pub struct Bitcode {
     pub abbreviation_id_width_stack: Vec<usize>,
     pub block_id_stack: Vec<codes::block_id::BlockID>,
     pub abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
-    pub global_abbreviation_definitions_map: HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
+    pub global_abbreviation_definitions_map:
+        HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
     pub block_info_target: Option<codes::block_id::BlockID>,
     pub attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
     pub attributes: Vec<Vec<attribute::AttributeGroupRef>>,
@@ -461,27 +462,6 @@ impl Bitcode {
                         return Err(error);
                     }
                 };
-
-                // let blockinfo = match block_info::BlockInfo::try_from(record) {
-                //     Ok(blockinfo) => blockinfo,
-                //     Err(error) => {
-                //         log::error!("Unable to process blockinfo entry: {}", error);
-                //         return Err(error);
-                //     }
-                // };
-                // log::info!("{}", blockinfo);
-
-                // match blockinfo {
-                //     block_info::BlockInfo::SetBID { id } => {
-                //         self.block_info_target = Some(id);
-                //     }
-                //     block_info::BlockInfo::BlockName { .. } => {
-                //         todo!("TODO: Process {} as BlockName", blockinfo)
-                //     }
-                //     block_info::BlockInfo::SetRecordName { .. } => {
-                //         todo!("TODO: Process {} as SetRecordName", blockinfo)
-                //     }
-                // }
             }
 
             codes::block_id::BlockID::Module => {
@@ -640,23 +620,14 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Identification => {
-                let identification = match identification::Identification::try_from(record) {
-                    Ok(identification) => identification,
-                    Err(error) => {
-                        log::error!("Unable to process identification entry: {}", error);
-                        return Err(error);
-                    }
-                };
-                log::info!("{}", identification);
-
-                match identification {
-                    identification::Identification::Producer { value } => {
-                        self.producer = value;
-                    }
-                    identification::Identification::Epoch { value } => {
-                        self.epoch = Some(value);
-                    }
-                }
+                let _: PhantomData<identification::Identification> =
+                    match self.process_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process identification entry: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
 
             codes::block_id::BlockID::ValueSymtab => {

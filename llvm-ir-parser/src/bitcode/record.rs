@@ -374,10 +374,7 @@ impl Display for Record {
 }
 
 pub trait ProcessRecord<T> {
-    fn process_record(
-        &mut self,
-        record: Record,
-    ) -> Result<PhantomData<T>, error::JitError> {
+    fn process_record(&mut self, record: Record) -> Result<PhantomData<T>, error::JitError> {
         match record {
             Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
             Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
