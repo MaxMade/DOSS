@@ -1,16 +1,20 @@
+use crate::bitcode::operand;
 use crate::bitcode::r#type::Typed;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use crate::bitcode::attribute;
+use crate::bitcode::bitcode;
 use crate::bitcode::instruction;
 use crate::bitcode::local_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
@@ -66,77 +70,11 @@ impl Display for Function {
     }
 }
 
-impl
-    TryFrom<(
-        record::Record,
-        &Vec<ty::TypeRef>,
-        &Vec<Vec<attribute::AttributeGroupRef>>,
-    )> for Function
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::Record,
-            &Vec<ty::TypeRef>,
-            &Vec<Vec<attribute::AttributeGroupRef>>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-        let attributes = value.2;
-        match record {
-            record::Record::AbbreviatedRecord(record) => {
-                Self::try_from((record, types, attributes))
-            }
-            record::Record::UnabbreviatedRecord(record) => {
-                Self::try_from((record, types, attributes))
-            }
-        }
-    }
-}
-
-impl
-    TryFrom<(
-        record::AbbreviatedRecord,
-        &Vec<ty::TypeRef>,
-        &Vec<Vec<attribute::AttributeGroupRef>>,
-    )> for Function
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::AbbreviatedRecord,
-            &Vec<ty::TypeRef>,
-            &Vec<Vec<attribute::AttributeGroupRef>>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        todo!("TODO: Implement Function::try_from({})", record)
-    }
-}
-
-impl
-    TryFrom<(
-        record::UnabbreviatedRecord,
-        &Vec<ty::TypeRef>,
-        &Vec<Vec<attribute::AttributeGroupRef>>,
-    )> for Function
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::UnabbreviatedRecord,
-            &Vec<ty::TypeRef>,
-            &Vec<Vec<attribute::AttributeGroupRef>>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-        let attrs = value.2;
-
+impl ProcessRecord<Function> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Function>, error::JitError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
@@ -173,7 +111,7 @@ impl
             }
         };
 
-        let ty = match types.get(type_idx) {
+        let ty = match self.types.get(type_idx) {
             Some(ty) => ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;
@@ -419,7 +357,7 @@ impl
         /* Add attributes */
         let mut attributes = Vec::new();
         let mut ret_attributes = Vec::new();
-        if let Some(attrs) = attrs.get(attr_idx) {
+        if let Some(attrs) = self.attributes.get(attr_idx) {
             for attr in attrs.iter() {
                 match attr.target {
                     attribute::AttributeGroupTarget::ReturnValue => {
@@ -451,7 +389,7 @@ impl
             parameters.push(local_variable::LocalVariableRef::new(param));
         }
 
-        Ok(Self {
+        let function = Function {
             strtab_offset,
             strtab_size,
             init_val_idx,
@@ -474,7 +412,15 @@ impl
             attributes,
             ret_attributes,
             instructions: vec![],
-        })
+        };
+        log::info!("Function: {}", function);
+
+        let function = FunctionRef::new(function);
+        self.functions.push(function.clone());
+        self.operands
+            .push_front(operand::Operand::Function(function));
+
+        return Ok(PhantomData::default());
     }
 }
 
