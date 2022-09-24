@@ -604,45 +604,13 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Type => {
-                let ty = match ty::Type::try_from((record, &self.types)) {
-                    Ok(ty) => ty,
+                let _: PhantomData<ty::Type> = match self.process_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process type entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", ty);
-
-                /* XXX: May remove StructName afterwards */
-                if let Some(ty) = self.types.last() {
-                    match ty.as_ref() {
-                        ty::Type::StructName { .. } => {
-                            self.types.pop();
-                        }
-                        _ => { /* Nothing to do here */ }
-                    }
-                }
-
-                match ty {
-                    ty::Type::Numentry { .. } => { /* Nothing to do here */ }
-                    ty::Type::Opaque { .. } => todo!("TODO: Implement Type::Opaque"),
-                    ty::Type::Half => todo!("TODO: Implement Type::Half"),
-                    ty::Type::Vector { .. } => todo!("TODO: Implement Type::Vector"),
-                    ty::Type::X86FP80 => todo!("TODO: Implement Type::X86FP80"),
-                    ty::Type::FP128 => todo!("TODO: Implement Type::FP128"),
-                    ty::Type::PPCFP128 => todo!("TODO: Implement Type::PPCFP128"),
-                    ty::Type::X86MMX => todo!("TODO: Implement Type::X86MMX"),
-                    ty::Type::Token => todo!("TODO: Implement Type::Token"),
-                    ty::Type::Bfloat => todo!("TODO: Implement Type::Bfloat"),
-                    ty::Type::X86AMX => todo!("TODO: Implement Type::X86AMX"),
-                    ty::Type::OpaquePointer { .. } => {
-                        todo!("TODO: Implement Type::OpaquePointer")
-                    }
-
-                    _ => {
-                        self.types.push(ty::TypeRef::new(ty));
-                    }
-                }
             }
 
             codes::block_id::BlockID::Uselist => todo!("TODO: process {} for Uselist", record),

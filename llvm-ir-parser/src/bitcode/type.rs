@@ -1,9 +1,13 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::rc::Rc;
 
+use crate::bitcode::bitcode;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
@@ -121,26 +125,11 @@ impl Display for Type {
     }
 }
 
-impl TryFrom<(record::Record, &Vec<TypeRef>)> for Type {
-    type Error = error::JitError;
-
-    fn try_from(value: (record::Record, &Vec<TypeRef>)) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-        match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, types)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, types)),
-        }
-    }
-}
-
-impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
-    type Error = error::JitError;
-
-    fn try_from(value: (record::AbbreviatedRecord, &Vec<TypeRef>)) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-
+impl ProcessRecord<Type> for bitcode::Bitcode {
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Type>, error::JitError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
@@ -195,7 +184,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 };
 
-                let ty = match types.get(ty) {
+                let ty = match self.types.get(ty) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -223,7 +212,12 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 };
 
-                return Ok(Self::Pointer { ty, addr_space });
+                let pointer = Type::Pointer { ty, addr_space };
+                log::info!("{}", pointer);
+
+                let pointer = TypeRef::new(pointer);
+                self.types.push(pointer);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
             codes::type_code::TypeCode::Array => {
@@ -267,7 +261,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 };
 
-                let ty = match types.get(ty_idx) {
+                let ty = match self.types.get(ty_idx) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -276,14 +270,24 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 };
 
-                Ok(Self::Array { len, ty })
+                let array = Type::Array { len, ty };
+                log::info!("{}", array);
+
+                let array = TypeRef::new(array);
+                self.types.push(array);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
             codes::type_code::TypeCode::X86FP80 => todo!("TODO: Implement X86FP80"),
             codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),
             codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
             codes::type_code::TypeCode::Metadata => {
-                return Ok(Self::Metadata);
+                let metadata = Type::Metadata;
+                log::info!("{}", metadata);
+
+                let metadata = TypeRef::new(metadata);
+                self.types.push(metadata);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
@@ -326,7 +330,12 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 }
 
-                return Ok(Self::StructName { name });
+                let struct_name = Type::StructName { name };
+                log::info!("{}", struct_name);
+
+                let struct_name = TypeRef::new(struct_name);
+                self.types.push(struct_name);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructNamed => {
                 /* Parse packed flag */
@@ -379,7 +388,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = match types.get(*value) {
+                            let ty = match self.types.get(*value) {
                                 Some(ty) => ty.clone(),
                                 None => {
                                     let error = error::JitError::UnknownType;
@@ -403,16 +412,31 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                 }
 
                 /* Try to get struct name */
-                let name = types.last().map_or(None, |ty| match ty.deref() {
+                let name = self.types.last().map_or(None, |ty| match ty.deref() {
                     Type::StructName { name } => Some(name.clone()),
                     _ => None,
                 });
 
-                return Ok(Self::Struct {
+                /* XXX: May remove StructName afterwards */
+                if let Some(ty) = self.types.last() {
+                    match ty.as_ref() {
+                        ty::Type::StructName { .. } => {
+                            self.types.pop();
+                        }
+                        _ => { /* Nothing to do here */ }
+                    }
+                }
+
+                let structure = Type::Struct {
                     name,
                     packed,
                     tys: member_types,
-                });
+                };
+                log::info!("{}", structure);
+
+                let structure = TypeRef::new(structure);
+                self.types.push(structure);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Function => {
                 /* Parse variadic flag */
@@ -475,7 +499,7 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = match types.get(*value) {
+                            let ty = match self.types.get(*value) {
                                 Some(ty) => ty.clone(),
                                 None => {
                                     let error = error::JitError::UnknownType;
@@ -501,11 +525,16 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 }
 
-                return Ok(Self::Function {
+                let function = Type::Function {
                     variadic,
                     ret_ty: ret_param_types[0].clone(),
                     param_tys: ret_param_types[1..].iter().cloned().collect(),
-                });
+                };
+                log::info!("{}", function);
+
+                let function = TypeRef::new(function);
+                self.types.push(function);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
             codes::type_code::TypeCode::Bfloat => todo!("TODO: Implement Bfloat"),
@@ -513,15 +542,11 @@ impl TryFrom<(record::AbbreviatedRecord, &Vec<TypeRef>)> for Type {
             codes::type_code::TypeCode::OpaquePointer => todo!("TODO: Implement OpaquePointer"),
         }
     }
-}
 
-impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
-    type Error = error::JitError;
-
-    fn try_from(value: (record::UnabbreviatedRecord, &Vec<TypeRef>)) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let types = value.1;
-
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Type>, error::JitError> {
         /* Parse record code */
         let code = match codes::type_code::TypeCode::try_from(record.code) {
             Ok(code) => code,
@@ -543,19 +568,41 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 };
 
-                return Ok(Self::Numentry { len });
+                let numentry = Type::Numentry { len };
+                log::info!("{}", numentry);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Void => {
-                return Ok(Self::Void);
+                let void = Type::Void;
+                log::info!("{}", void);
+
+                let void = TypeRef::new(void);
+                self.types.push(void);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Float => {
-                return Ok(Self::Float);
+                let float = Type::Float;
+                log::info!("{}", float);
+
+                let float = TypeRef::new(float);
+                self.types.push(float);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Double => {
-                return Ok(Self::Double);
+                let double = Type::Double;
+                log::info!("{}", double);
+
+                let double = TypeRef::new(double);
+                self.types.push(double);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Label => {
-                return Ok(Self::Label);
+                let label = Type::Label;
+                log::info!("{}", label);
+
+                let label = TypeRef::new(label);
+                self.types.push(label);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
             codes::type_code::TypeCode::Integer => {
@@ -568,7 +615,12 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
                     }
                 };
 
-                return Ok(Self::Integer { width });
+                let integer = Type::Integer { width };
+                log::info!("{}", integer);
+
+                let integer = TypeRef::new(integer);
+                self.types.push(integer);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Pointer => todo!("TODO: Implement Pointer"),
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
@@ -578,7 +630,12 @@ impl TryFrom<(record::UnabbreviatedRecord, &Vec<TypeRef>)> for Type {
             codes::type_code::TypeCode::FP128 => todo!("TODO: Implement FP128"),
             codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
             codes::type_code::TypeCode::Metadata => {
-                return Ok(Self::Metadata);
+                let metadata = Type::Metadata;
+                log::info!("{}", metadata);
+
+                let metadata = TypeRef::new(metadata);
+                self.types.push(metadata);
+                return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
