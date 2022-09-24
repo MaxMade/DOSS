@@ -1,4 +1,6 @@
+use std::any::type_name;
 use std::fmt::Display;
+use std::marker::PhantomData;
 
 use crate::bitcode;
 use crate::error;
@@ -368,5 +370,31 @@ impl Display for Record {
             Record::AbbreviatedRecord(record) => write!(f, "{}", record),
             Record::UnabbreviatedRecord(record) => write!(f, "{}", record),
         }
+    }
+}
+
+pub trait ProcessRecord<T> {
+    fn process_record(
+        &mut self,
+        record: Record,
+    ) -> Result<PhantomData<T>, error::JitError> {
+        match record {
+            Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
+            Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
+        }
+    }
+
+    fn process_abbrev_record(
+        &mut self,
+        record: AbbreviatedRecord,
+    ) -> Result<PhantomData<T>, error::JitError> {
+        todo!("TODO: Implement {}::process_abbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());
+    }
+
+    fn process_unabbrev_record(
+        &mut self,
+        record: UnabbreviatedRecord,
+    ) -> Result<PhantomData<T>, error::JitError> {
+        todo!("TODO: Implement {}::process_unabbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());
     }
 }
