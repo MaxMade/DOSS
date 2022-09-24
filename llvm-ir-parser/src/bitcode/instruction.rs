@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::ops::Deref;
@@ -35,7 +36,7 @@ impl
     TryFrom<(
         record::Record,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Instruction
 {
@@ -45,7 +46,7 @@ impl
         value: (
             record::Record,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -69,7 +70,7 @@ impl
     TryFrom<(
         record::AbbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Instruction
 {
@@ -79,7 +80,7 @@ impl
         value: (
             record::AbbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -215,7 +216,7 @@ impl
     TryFrom<(
         record::UnabbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for Instruction
 {
@@ -225,7 +226,7 @@ impl
         value: (
             record::UnabbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -364,28 +365,20 @@ impl Instruction {
     pub fn get_operand(
         idx: usize,
         function: function::FunctionRef,
-        operands: &Vec<operand::Operand>,
+        operands: &VecDeque<operand::Operand>,
     ) -> Result<operand::Operand, error::JitError> {
+        let idx = idx - 1;
+
         /* Search within operands table */
-        if idx < operands.len() {
-            return Ok(operands[idx].clone());
+        let local_variables = function.as_ref().borrow().local_variables.clone();
+        if idx < local_variables.len() {
+            return Ok(operand::Operand::LocalVariable(local_variables[idx].clone()));
         }
 
         /* Search within parameter of function */
-        let idx = idx - operands.len();
-        let function = function.as_ref().borrow();
-        if idx < function.parameters.len() {
-            return Ok(operand::Operand::LocalVariable(
-                function.parameters[idx].clone(),
-            ));
-        }
-
-        /* Search within local variables of function */
-        let idx = idx - function.parameters.len();
-        if idx < function.local_variables.len() {
-            return Ok(operand::Operand::LocalVariable(
-                function.local_variables[idx].clone(),
-            ));
+        let idx = idx - local_variables.len();
+        if idx < operands.len() {
+            return Ok(operands[idx].clone());
         }
 
         let error = error::JitError::UnknownOperand;

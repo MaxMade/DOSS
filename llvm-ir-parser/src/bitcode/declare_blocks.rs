@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::ops::Deref;
@@ -26,7 +27,7 @@ impl
     TryFrom<(
         record::Record,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for DeclareBlocks
 {
@@ -36,7 +37,7 @@ impl
         value: (
             record::Record,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -60,7 +61,7 @@ impl
     TryFrom<(
         record::AbbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for DeclareBlocks
 {
@@ -70,7 +71,7 @@ impl
         value: (
             record::AbbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {
@@ -84,7 +85,7 @@ impl
     TryFrom<(
         record::UnabbreviatedRecord,
         function::FunctionRef,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
         &Vec<ty::TypeRef>,
     )> for DeclareBlocks
 {
@@ -94,7 +95,7 @@ impl
         value: (
             record::UnabbreviatedRecord,
             function::FunctionRef,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
             &Vec<ty::TypeRef>,
         ),
     ) -> Result<Self, Self::Error> {

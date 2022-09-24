@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::ops::Deref;
@@ -88,7 +89,7 @@ impl
         record::Record,
         Option<ty::TypeRef>,
         &Vec<ty::TypeRef>,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
     )> for Constant
 {
     type Error = error::JitError;
@@ -98,7 +99,7 @@ impl
             record::Record,
             Option<ty::TypeRef>,
             &Vec<ty::TypeRef>,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
@@ -117,7 +118,7 @@ impl
         record::AbbreviatedRecord,
         Option<ty::TypeRef>,
         &Vec<ty::TypeRef>,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
     )> for Constant
 {
     type Error = error::JitError;
@@ -127,7 +128,7 @@ impl
             record::AbbreviatedRecord,
             Option<ty::TypeRef>,
             &Vec<ty::TypeRef>,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
@@ -478,7 +479,7 @@ impl
         record::UnabbreviatedRecord,
         Option<ty::TypeRef>,
         &Vec<ty::TypeRef>,
-        &Vec<operand::Operand>,
+        &VecDeque<operand::Operand>,
     )> for Constant
 {
     type Error = error::JitError;
@@ -488,7 +489,7 @@ impl
             record::UnabbreviatedRecord,
             Option<ty::TypeRef>,
             &Vec<ty::TypeRef>,
-            &Vec<operand::Operand>,
+            &VecDeque<operand::Operand>,
         ),
     ) -> Result<Self, Self::Error> {
         let record = value.0;
