@@ -59,11 +59,10 @@ impl
         let operands = value.2;
         let types = value.3;
 
-         for operand in operands {
-             eprintln!("Operand: {}", operand);
-         }
-         eprintln!("Record: {}", record);
-
+        for operand in operands {
+            eprintln!("Operand: {}", operand);
+        }
+        eprintln!("Record: {}", record);
 
         match record {
             record::Record::AbbreviatedRecord(record) => {

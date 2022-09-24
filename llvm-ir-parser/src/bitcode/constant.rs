@@ -1,5 +1,5 @@
-use std::collections::VecDeque;
 use crate::bitcode::r#type::Typed;
+use std::collections::VecDeque;
 use std::fmt::Display;
 use std::ops::Deref;
 use std::rc::Rc;
