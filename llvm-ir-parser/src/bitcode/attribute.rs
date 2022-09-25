@@ -1,10 +1,13 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::iter::Peekable;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::rc::Rc;
 
+use crate::bitcode::bitcode;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
@@ -685,31 +688,13 @@ impl Display for AttributeGroup {
     }
 }
 
-impl TryFrom<record::Record> for AttributeGroup {
-    type Error = error::JitError;
-
-    fn try_from(value: record::Record) -> Result<Self, Self::Error> {
-        match value {
-            record::Record::AbbreviatedRecord(record) => Self::try_from(record),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from(record),
-        }
-    }
-}
-
-impl TryFrom<record::AbbreviatedRecord> for AttributeGroup {
-    type Error = error::JitError;
-
-    fn try_from(value: record::AbbreviatedRecord) -> Result<Self, Self::Error> {
-        todo!("TODO: Implement AttributeGroup::try_from({})", value)
-    }
-}
-
-impl TryFrom<record::UnabbreviatedRecord> for AttributeGroup {
-    type Error = error::JitError;
-
-    fn try_from(value: record::UnabbreviatedRecord) -> Result<Self, Self::Error> {
+impl ProcessRecord<AttributeGroup> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<AttributeGroup>, error::JitError> {
         /* Read group id */
-        let group_id = match value.operands.get(0) {
+        let group_id = match record.operands.get(0) {
             Some(group_id) => *group_id,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -722,7 +707,7 @@ impl TryFrom<record::UnabbreviatedRecord> for AttributeGroup {
         };
 
         /* Read target */
-        let target = match value.operands.get(1) {
+        let target = match record.operands.get(1) {
             Some(target) => AttributeGroupTarget::from(*target),
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -733,7 +718,7 @@ impl TryFrom<record::UnabbreviatedRecord> for AttributeGroup {
 
         /* Read attributes */
         let mut attributes = Vec::new();
-        let mut operands = value.operands[2..].iter().peekable();
+        let mut operands = record.operands[2..].iter().peekable();
         while operands.peek().is_some() {
             let attribute = match Attribute::try_from(&mut operands) {
                 Ok(attribute) => attribute,
@@ -749,11 +734,16 @@ impl TryFrom<record::UnabbreviatedRecord> for AttributeGroup {
             attributes.push(AttributeRef::new(attribute));
         }
 
-        Ok(Self {
+        let attr_group = AttributeGroup {
             group_id,
             target,
             attributes,
-        })
+        };
+        log::info!("{}", attr_group);
+
+        self.attribute_group_table
+            .insert(attr_group.group_id, AttributeGroupRef::new(attr_group));
+        return Ok(PhantomData::default());
     }
 }
 
