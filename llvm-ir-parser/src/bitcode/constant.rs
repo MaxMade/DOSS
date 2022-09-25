@@ -426,7 +426,10 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
             codes::constant_code::ConstantCode::Inlineasm => todo!(),
         };
         log::info!("{}", constant);
-        self.constants.push(ConstantRef::new(constant));
+        let constant = ConstantRef::new(constant);
+        self.constants.push(constant.clone());
+        self.operands
+            .push_front(operand::Operand::Constant(constant));
         return Ok(PhantomData::default());
     }
 
@@ -511,6 +514,11 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         self.constants.push(constant.clone());
         self.operands
             .push_front(operand::Operand::Constant(constant));
+
+        eprintln!("TEST");
+        for (i, operand) in self.operands.iter().enumerate() {
+            eprintln!("=> {}: {}", i, operand);
+        }
         return Ok(PhantomData::default());
     }
 }
