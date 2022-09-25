@@ -53,7 +53,7 @@ impl Function {
 
     pub fn alloc_local_variable(&mut self, ty: ty::TypeRef) -> local_variable::LocalVariableRef {
         let local_variable = local_variable::LocalVariable {
-            identifier: self.parameters.len() + self.local_variables.len(),
+            identifier: self.parameters.len() + self.local_variables.len() + 1,
             ty,
             attributes: vec![],
         };
