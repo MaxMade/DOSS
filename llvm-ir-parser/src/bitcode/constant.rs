@@ -1,21 +1,20 @@
 use crate::bitcode::r#type::Typed;
-use std::collections::VecDeque;
 use std::fmt::Display;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::rc::Rc;
 
+use crate::bitcode::bitcode;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
 /// Constant Information
 #[derive(Debug, PartialEq)]
 pub enum Constant {
-    Settype {
-        ty: ty::TypeRef,
-    },
     Null {
         ty: ty::TypeRef,
     },
@@ -43,22 +42,23 @@ pub enum Constant {
         opcode: codes::opcode::CastOpcode,
         ty: ty::TypeRef,
         operand: operand::Operand,
-    }, // CeGep,
-       // CeSelect,
-       // CeExtractElt,
-       // CeInsertElt,
-       // CeShuffleVec,
-       // CeCmp,
-       // CeShufVecEx,
-       // CeInboundsGep,
-       // Blockaddress,
-       // Data,
-       // CeGepWithInrangeIndex,
-       // CeUnop,
-       // Poison,
-       // DSOLocalEquivalent,
-       // NoCfiValue,
-       // Inlineasm,
+    },
+    // CeGep,
+    // CeSelect,
+    // CeExtractElt,
+    // CeInsertElt,
+    // CeShuffleVec,
+    // CeCmp,
+    // CeShufVecEx,
+    // CeInboundsGep,
+    // Blockaddress,
+    // Data,
+    // CeGepWithInrangeIndex,
+    // CeUnop,
+    // Poison,
+    // DSOLocalEquivalent,
+    // NoCfiValue,
+    // Inlineasm,
 }
 
 impl Eq for Constant {}
@@ -66,7 +66,6 @@ impl Eq for Constant {}
 impl Display for Constant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Constant::Settype { ty } => write!(f, "Settype({})", ty),
             Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
             Constant::CString { ty, value } => write!(f, "{} \"{}\"", ty, value),
             Constant::Float { ty, value } => write!(f, "{} {}", ty, value),
@@ -84,58 +83,11 @@ impl Display for Constant {
     }
 }
 
-impl
-    TryFrom<(
-        record::Record,
-        Option<ty::TypeRef>,
-        &Vec<ty::TypeRef>,
-        &VecDeque<operand::Operand>,
-    )> for Constant
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::Record,
-            Option<ty::TypeRef>,
-            &Vec<ty::TypeRef>,
-            &VecDeque<operand::Operand>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let ty = value.1;
-        let tys = value.2;
-        let ops = value.3;
-        match record {
-            record::Record::AbbreviatedRecord(record) => Self::try_from((record, ty, tys, ops)),
-            record::Record::UnabbreviatedRecord(record) => Self::try_from((record, ty, tys, ops)),
-        }
-    }
-}
-
-impl
-    TryFrom<(
-        record::AbbreviatedRecord,
-        Option<ty::TypeRef>,
-        &Vec<ty::TypeRef>,
-        &VecDeque<operand::Operand>,
-    )> for Constant
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::AbbreviatedRecord,
-            Option<ty::TypeRef>,
-            &Vec<ty::TypeRef>,
-            &VecDeque<operand::Operand>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let ty = value.1;
-        let tys = value.2;
-        let ops = value.3;
-
+impl ProcessRecord<Constant> for bitcode::Bitcode {
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Constant>, error::JitError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
@@ -161,7 +113,7 @@ impl
             }
         };
 
-        match code {
+        let constant = match code {
             codes::constant_code::ConstantCode::Settype => {
                 /* Parse type */
                 let ty_idx = match record.values.get(1) {
@@ -183,7 +135,7 @@ impl
                     }
                 };
 
-                let ty = match tys.get(ty_idx) {
+                let ty = match self.types.get(ty_idx) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -191,8 +143,10 @@ impl
                         return Err(error);
                     }
                 };
+                log::info!("Set type: {}", ty);
 
-                Ok(Self::Settype { ty })
+                self.current_settype = Some(ty);
+                return Ok(PhantomData::default());
             }
             codes::constant_code::ConstantCode::Null => todo!(),
             codes::constant_code::ConstantCode::Undef => todo!(),
@@ -217,8 +171,8 @@ impl
                 };
 
                 /* Get current type (from Settype entry) */
-                let ty = match ty {
-                    Some(ty) => ty,
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
@@ -228,17 +182,17 @@ impl
 
                 /* value is postive value */
                 if value & 0b1 == 0 {
-                    return Ok(Self::Integer {
+                    Constant::Integer {
                         ty,
                         value: isize::try_from(value >> 1).unwrap(),
-                    });
+                    }
 
-                /* value is negative value */
+                    /* value is negative value */
                 } else {
-                    return Ok(Self::Integer {
+                    Constant::Integer {
                         ty,
                         value: -isize::try_from((!value) >> 1).unwrap(),
-                    });
+                    }
                 }
             }
             codes::constant_code::ConstantCode::WideInteger => todo!(),
@@ -277,7 +231,7 @@ impl
                         }
                     };
 
-                    let operand = match ops.get(idx) {
+                    let operand = match self.operands.get(idx) {
                         Some(operand) => operand,
                         None => {
                             let error = error::JitError::UnknownOperand;
@@ -295,8 +249,8 @@ impl
                 }
 
                 /* Get current type (from Settype entry) */
-                let ty = match ty {
-                    Some(ty) => ty,
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
                         log::error!("Unable to parse Aggregate of constant entry: {}", error);
@@ -304,10 +258,10 @@ impl
                     }
                 };
 
-                Ok(Self::Aggregate {
+                Constant::Aggregate {
                     ty,
                     values: constants,
-                })
+                }
             }
             codes::constant_code::ConstantCode::String => todo!(),
             codes::constant_code::ConstantCode::CString => {
@@ -349,8 +303,8 @@ impl
                 }
 
                 /* Get current type (from Settype entry) */
-                let ty = match ty {
-                    Some(ty) => ty,
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
@@ -358,7 +312,7 @@ impl
                     }
                 };
 
-                Ok(Self::CString { ty, value: string })
+                Constant::CString { ty, value: string }
             }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
             codes::constant_code::ConstantCode::CeCast => {
@@ -410,7 +364,7 @@ impl
                     }
                 };
 
-                let ty = match tys.get(ty) {
+                let ty = match self.types.get(ty) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -439,7 +393,7 @@ impl
                     }
                 };
 
-                let operand = match ops.get(operand) {
+                let operand = match self.operands.get(operand) {
                     Some(operand) => operand.clone(),
                     None => {
                         let error = error::JitError::UnknownOperand;
@@ -448,11 +402,11 @@ impl
                     }
                 };
 
-                Ok(Self::CeCast {
+                Constant::CeCast {
                     opcode,
                     ty,
                     operand,
-                })
+                }
             }
             codes::constant_code::ConstantCode::CeGep => todo!(),
             codes::constant_code::ConstantCode::CeSelect => todo!(),
@@ -470,33 +424,16 @@ impl
             codes::constant_code::ConstantCode::DSOLocalEquivalent => todo!(),
             codes::constant_code::ConstantCode::NoCfiValue => todo!(),
             codes::constant_code::ConstantCode::Inlineasm => todo!(),
-        }
+        };
+        log::info!("{}", constant);
+        self.constants.push(ConstantRef::new(constant));
+        return Ok(PhantomData::default());
     }
-}
 
-impl
-    TryFrom<(
-        record::UnabbreviatedRecord,
-        Option<ty::TypeRef>,
-        &Vec<ty::TypeRef>,
-        &VecDeque<operand::Operand>,
-    )> for Constant
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::UnabbreviatedRecord,
-            Option<ty::TypeRef>,
-            &Vec<ty::TypeRef>,
-            &VecDeque<operand::Operand>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let ty = value.1;
-        let _tys = value.2;
-        let _ops = value.3;
-
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Constant>, error::JitError> {
         let code = match codes::constant_code::ConstantCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
@@ -505,12 +442,12 @@ impl
             }
         };
 
-        match code {
+        let constant = match code {
             codes::constant_code::ConstantCode::Settype => todo!(),
             codes::constant_code::ConstantCode::Null => {
                 /* Get current type (from Settype entry) */
-                let ty = match ty {
-                    Some(ty) => ty,
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
@@ -518,7 +455,7 @@ impl
                     }
                 };
 
-                Ok(Self::Null { ty })
+                Constant::Null { ty }
             }
             codes::constant_code::ConstantCode::Undef => todo!(),
             codes::constant_code::ConstantCode::Integer => todo!(),
@@ -536,8 +473,8 @@ impl
                 let value = f64::from_bits(value as u64);
 
                 /* Get current type (from Settype entry) */
-                let ty = match ty {
-                    Some(ty) => ty,
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
@@ -545,7 +482,7 @@ impl
                     }
                 };
 
-                Ok(Self::Float { ty, value })
+                Constant::Float { ty, value }
             }
             codes::constant_code::ConstantCode::Aggregate => todo!(),
             codes::constant_code::ConstantCode::String => todo!(),
@@ -568,14 +505,19 @@ impl
             codes::constant_code::ConstantCode::DSOLocalEquivalent => todo!(),
             codes::constant_code::ConstantCode::NoCfiValue => todo!(),
             codes::constant_code::ConstantCode::Inlineasm => todo!(),
-        }
+        };
+        log::info!("{}", constant);
+        let constant = ConstantRef::new(constant);
+        self.constants.push(constant.clone());
+        self.operands
+            .push_front(operand::Operand::Constant(constant));
+        return Ok(PhantomData::default());
     }
 }
 
 impl Typed for Constant {
     fn typed(&self) -> ty::TypeRef {
         match self {
-            Constant::Settype { ty, .. } => ty.clone(),
             Constant::Null { ty, .. } => ty.clone(),
             Constant::Integer { ty, .. } => ty.clone(),
             Constant::Float { ty, .. } => ty.clone(),

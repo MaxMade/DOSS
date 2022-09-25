@@ -527,29 +527,13 @@ impl Bitcode {
                 );
             }
             codes::block_id::BlockID::Constants => {
-                let constant = match constant::Constant::try_from((
-                    record,
-                    self.current_settype.clone(),
-                    &self.types,
-                    &self.operands,
-                )) {
-                    Ok(constant) => constant,
+                let _: PhantomData<constant::Constant> = match self.process_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
-                        log::error!("Unable to process constant entry: {}", error);
+                        log::error!("Unable to process constants entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", constant);
-
-                match constant {
-                    constant::Constant::Settype { ty } => self.current_settype = Some(ty),
-                    _ => {
-                        let constant = constant::ConstantRef::new(constant);
-                        self.constants.push(constant.clone());
-                        self.operands
-                            .push_front(operand::Operand::Constant(constant));
-                    }
-                }
             }
             codes::block_id::BlockID::Function => {
                 let function = match self.functions.get(self.current_function_idx) {
