@@ -1,14 +1,10 @@
-use std::collections::VecDeque;
-use std::convert::TryFrom;
 use std::fmt::Display;
-use std::ops::Deref;
-use std::rc::Rc;
+use std::marker::PhantomData;
 
-use crate::bitcode::function;
+use crate::bitcode::bitcode;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
-use crate::codes;
+use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
 /// (Global) Variable Information
@@ -23,84 +19,11 @@ impl Display for DeclareBlocks {
     }
 }
 
-impl
-    TryFrom<(
-        record::Record,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for DeclareBlocks
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::Record,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let function = value.1;
-        let operands = value.2;
-        let types = value.3;
-
-        match record {
-            record::Record::AbbreviatedRecord(record) => {
-                DeclareBlocks::try_from((record, function, operands, types))
-            }
-            record::Record::UnabbreviatedRecord(record) => {
-                DeclareBlocks::try_from((record, function, operands, types))
-            }
-        }
-    }
-}
-
-impl
-    TryFrom<(
-        record::AbbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for DeclareBlocks
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::AbbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-
-        todo!("TODO: Implement DeclareBlocks::try_from({})", record);
-    }
-}
-
-impl
-    TryFrom<(
-        record::UnabbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for DeclareBlocks
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::UnabbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-
+impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<DeclareBlocks>, error::JitError> {
         let n = match record.operands.get(0) {
             Some(n) => *n,
             None => {
@@ -110,6 +33,23 @@ impl
             }
         };
 
-        Ok(Self { n })
+        let declare_blocks = DeclareBlocks { n };
+        log::info!("{}", declare_blocks);
+
+        /* Push arguments onto operand stack */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!("Unable to process DeclareBlocks: {}", error);
+                return Err(error);
+            }
+        };
+        for parameter in function.as_ref().borrow().parameters.iter() {
+            self.operands
+                .push_front(operand::Operand::LocalVariable(parameter.clone()));
+        }
+
+        return Ok(PhantomData::default());
     }
 }

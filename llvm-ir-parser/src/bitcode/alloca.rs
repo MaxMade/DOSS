@@ -1,13 +1,12 @@
 use crate::bitcode::r#type::Typed;
-use std::collections::VecDeque;
-use std::convert::TryFrom;
 use std::fmt::Display;
+use std::marker::PhantomData;
 
-use crate::bitcode::function;
+use crate::bitcode::bitcode;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
 /// (Global) Variable Information
@@ -31,94 +30,11 @@ impl Display for Alloca {
     }
 }
 
-impl
-    TryFrom<(
-        record::Record,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Alloca
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::Record,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let function = value.1;
-        let operands = value.2;
-        let types = value.3;
-
-        match record {
-            record::Record::AbbreviatedRecord(record) => {
-                Alloca::try_from((record, function, operands, types))
-            }
-            record::Record::UnabbreviatedRecord(record) => {
-                Alloca::try_from((record, function, operands, types))
-            }
-        }
-    }
-}
-
-impl
-    TryFrom<(
-        record::AbbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Alloca
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::AbbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let _function = value.1;
-        let _operands = value.2;
-
-        todo!("TODO: Implement Alloca::try_from({})", record);
-    }
-}
-
-impl
-    TryFrom<(
-        record::UnabbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Alloca
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::UnabbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let function = value.1;
-        let operands = value.2;
-        let types = value.3;
-
-        for operand in operands {
-            eprintln!("Operand: {}", operand);
-        }
-        eprintln!("Record: {}", record);
-
+impl ProcessRecord<Alloca> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Alloca>, error::JitError> {
         /* Parse destination type */
         let dst_type = match record.operands.get(0) {
             Some(dst_type) => *dst_type,
@@ -131,7 +47,7 @@ impl
                 return Err(error);
             }
         };
-        let dst_type = match types.get(dst_type) {
+        let dst_type = match self.types.get(dst_type) {
             Some(dst_type) => dst_type,
             None => {
                 let error = error::JitError::UnknownType;
@@ -153,7 +69,7 @@ impl
             }
         };
 
-        let src_operand = match operands.get(src_operand) {
+        let src_operand = match self.constants.get(src_operand) {
             Some(src_operand) => src_operand.clone(),
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -173,17 +89,35 @@ impl
         };
 
         /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of alloca: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
         let dst_operand = operand::Operand::LocalVariable(
             function
                 .as_ref()
                 .borrow_mut()
                 .alloc_local_variable(dst_type.clone()),
         );
+        self.operands.push_front(dst_operand.clone());
 
-        Ok(Self {
+        let alloca = instruction::Instruction::Alloca(Alloca {
             dst_operand,
-            src_operand,
+            src_operand: operand::Operand::Constant(src_operand),
             alignment,
-        })
+        });
+        log::info!("{}", alloca);
+        let alloca = instruction::InstructionRef::new(alloca);
+
+        function.as_ref().borrow_mut().instructions.push(alloca);
+        return Ok(PhantomData::default());
     }
 }
