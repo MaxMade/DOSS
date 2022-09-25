@@ -2,12 +2,15 @@ use crate::bitcode::r#type::Typed;
 use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::marker::PhantomData;
 
+use crate::bitcode::bitcode;
 use crate::bitcode::function;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -36,93 +39,11 @@ impl Display for Store {
     }
 }
 
-impl
-    TryFrom<(
-        record::Record,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Store
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::Record,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let function = value.1;
-        let operands = value.2;
-        let types = value.3;
-
-        for operand in operands {
-            eprintln!("Operand: {}", operand);
-        }
-        eprintln!("Record: {}", record);
-
-        match record {
-            record::Record::AbbreviatedRecord(record) => {
-                Store::try_from((record, function, operands, types))
-            }
-            record::Record::UnabbreviatedRecord(record) => {
-                Store::try_from((record, function, operands, types))
-            }
-        }
-    }
-}
-
-impl
-    TryFrom<(
-        record::AbbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Store
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::AbbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let _function = value.1;
-        let _operands = value.2;
-
-        todo!("TODO: Implement Store::try_from({})", record);
-    }
-}
-
-impl
-    TryFrom<(
-        record::UnabbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Store
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::UnabbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let function = value.1;
-        let operands = value.2;
-
+impl ProcessRecord<Store> for bitcode::Bitcode {
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Store>, error::JitError> {
         /* Parse destination operand */
         let dst_operand = match record.operands.get(0) {
             Some(dst_operand) => *dst_operand,
@@ -132,17 +53,17 @@ impl
                 return Err(error);
             }
         };
-        let dst_operand =
-            match instruction::Instruction::get_operand(dst_operand, function.clone(), operands) {
-                Ok(dst_operand) => dst_operand,
-                Err(error) => {
-                    log::error!(
-                        "Unable to process destination operand type of store: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            };
+        let dst_operand = match self.operands.get(dst_operand) {
+            Some(dst_operand) => dst_operand.clone(),
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!(
+                    "Unable to process destination operand type of store: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
 
         /* Parse src_operand */
         let src_operand = match record.operands.get(1) {
@@ -154,14 +75,14 @@ impl
             }
         };
 
-        let src_operand =
-            match instruction::Instruction::get_operand(src_operand, function.clone(), operands) {
-                Ok(src_operand) => src_operand.clone(),
-                Err(error) => {
-                    log::error!("Unable to process source operand of store: {}", error);
-                    return Err(error);
-                }
-            };
+        let src_operand = match self.operands.get(src_operand) {
+            Some(src_operand) => src_operand.clone(),
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to process source operand of store: {}", error);
+                return Err(error);
+            }
+        };
 
         /* Parse alignment */
         let alignment = match record.operands.get(2) {
@@ -183,11 +104,28 @@ impl
             }
         };
 
-        Ok(Self {
+        let store = instruction::Instruction::Store(Store {
             dst_operand,
             src_operand,
             alignment,
             volatile,
-        })
+        });
+        log::info!("{}", store);
+        let store = instruction::InstructionRef::new(store);
+
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of alloca: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        function.as_ref().borrow_mut().instructions.push(store);
+
+        return Ok(PhantomData::default());
     }
 }

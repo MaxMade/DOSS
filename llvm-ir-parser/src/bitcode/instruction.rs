@@ -1,20 +1,21 @@
 use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::rc::Rc;
 
 use crate::bitcode::alloca;
+use crate::bitcode::bitcode;
 use crate::bitcode::declare_blocks;
 use crate::bitcode::function;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::store;
 use crate::codes;
 use crate::error;
 
-/// (Global) Variable Information
 #[derive(Debug, PartialEq, Eq)]
 pub enum Instruction {
     DeclareBlocks(declare_blocks::DeclareBlocks),
@@ -32,63 +33,11 @@ impl Display for Instruction {
     }
 }
 
-impl
-    TryFrom<(
-        record::Record,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Instruction
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::Record,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = value.0;
-        let function = value.1;
-        let operands = value.2;
-        let types = value.3;
-
-        match record {
-            record::Record::AbbreviatedRecord(record) => {
-                Instruction::try_from((record, function, operands, types))
-            }
-            record::Record::UnabbreviatedRecord(record) => {
-                Instruction::try_from((record, function, operands, types))
-            }
-        }
-    }
-}
-
-impl
-    TryFrom<(
-        record::AbbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Instruction
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::AbbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = &value.0;
-        let _function = &value.1;
-        let _operands = &value.2;
-        let _types = value.3;
-
+impl ProcessRecord<Instruction> for bitcode::Bitcode {
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Instruction>, error::JitError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
@@ -116,15 +65,16 @@ impl
 
         match code {
             codes::opcode::FunctionCode::DeclareBlocks => {
-                let declare_blocks = match declare_blocks::DeclareBlocks::try_from(value) {
-                    Ok(declare_blocks) => declare_blocks,
-                    Err(error) => {
-                        log::error!("Unable to process DeclareBlocks instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<declare_blocks::DeclareBlocks> =
+                    match self.process_abbrev_record(record) {
+                        Ok(declare_blocks) => declare_blocks,
+                        Err(error) => {
+                            log::error!("Unable to process DeclareBlocks instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
 
-                Ok(Self::DeclareBlocks(declare_blocks))
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstBinop => todo!("Implement InstBinop for {}", record),
             codes::opcode::FunctionCode::InstCast => todo!("Implement InstCast for {}", record),
@@ -210,31 +160,11 @@ impl
             }
         }
     }
-}
 
-impl
-    TryFrom<(
-        record::UnabbreviatedRecord,
-        function::FunctionRef,
-        &VecDeque<operand::Operand>,
-        &Vec<ty::TypeRef>,
-    )> for Instruction
-{
-    type Error = error::JitError;
-
-    fn try_from(
-        value: (
-            record::UnabbreviatedRecord,
-            function::FunctionRef,
-            &VecDeque<operand::Operand>,
-            &Vec<ty::TypeRef>,
-        ),
-    ) -> Result<Self, Self::Error> {
-        let record = &value.0;
-        let _function = &value.1;
-        let _operands = &value.2;
-        let _types = &value.3;
-
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Instruction>, error::JitError> {
         let code = match codes::opcode::FunctionCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
@@ -245,15 +175,16 @@ impl
 
         match code {
             codes::opcode::FunctionCode::DeclareBlocks => {
-                let declare_blocks = match declare_blocks::DeclareBlocks::try_from(value) {
-                    Ok(declare_blocks) => declare_blocks,
-                    Err(error) => {
-                        log::error!("Unable to process declare_blocks instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<declare_blocks::DeclareBlocks> =
+                    match self.process_unabbrev_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process declare_blocks instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
 
-                Ok(Self::DeclareBlocks(declare_blocks))
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstBinop => todo!("Implement InstBinop for {}", record),
             codes::opcode::FunctionCode::InstCast => todo!("Implement InstCast for {}", record),
@@ -277,15 +208,15 @@ impl
             }
             codes::opcode::FunctionCode::InstPhi => todo!("Implement InstPhi for {}", record),
             codes::opcode::FunctionCode::InstAlloca => {
-                let alloca = match alloca::Alloca::try_from(value) {
-                    Ok(alloca) => alloca,
+                let _: PhantomData<alloca::Alloca> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process alloca instruction: {}", error);
                         return Err(error);
                     }
                 };
 
-                Ok(Self::Alloca(alloca))
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstLoad => todo!("Implement InstLoad for {}", record),
             codes::opcode::FunctionCode::InstVaarg => todo!("Implement InstVaarg for {}", record),
@@ -311,15 +242,15 @@ impl
             }
             codes::opcode::FunctionCode::InstGep => todo!("Implement InstGep for {}", record),
             codes::opcode::FunctionCode::InstStore => {
-                let store = match store::Store::try_from(value) {
-                    Ok(store) => store,
+                let _: PhantomData<store::Store> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process store instruction: {}", error);
                         return Err(error);
                     }
                 };
 
-                Ok(Self::Store(store))
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstStoreAtomic => {
                 todo!("Implement InstStoreAtomic for {}", record)

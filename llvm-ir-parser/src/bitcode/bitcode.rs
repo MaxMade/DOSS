@@ -415,7 +415,7 @@ impl Bitcode {
             self.abbreviation_id_width_stack.len() == self.abbreviation_definition_stack.len() + 1
         );
 
-        log::info!("Leave block with {}", block_id,);
+        log::info!("Leave block with {}", block_id);
 
         /* Align to 32 bits */
         if let Err(error) = bitreader.align(32) {
@@ -423,12 +423,9 @@ impl Bitcode {
             return Err(error);
         }
 
-        /* Update current function index */
-        match block_id {
-            codes::block_id::BlockID::Function => {
-                self.current_function_idx += 1;
-            }
-            _ => { /* Nothing to do here */ }
+        /* Update function index (if necessary) */
+        if block_id == codes::block_id::BlockID::Function {
+            self.current_function_idx += 1;
         }
 
         Ok(())
@@ -530,34 +527,13 @@ impl Bitcode {
                 };
             }
             codes::block_id::BlockID::Function => {
-                let function = match self.functions.get(self.current_function_idx) {
-                    Some(function) => function.clone(),
-                    None => {
-                        let error = error::JitError::UnknownFunction;
-                        log::error!("Unable to process function entry: {}", error);
-                        return Err(error);
-                    }
-                };
-
-                let instruction = match instruction::Instruction::try_from((
-                    record,
-                    function.clone(),
-                    &self.operands,
-                    &self.types,
-                )) {
-                    Ok(instruction) => instruction,
+                let _: PhantomData<function::Function> = match self.process_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process function entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", instruction);
-
-                function
-                    .as_ref()
-                    .borrow_mut()
-                    .instructions
-                    .push(instruction::InstructionRef::new(instruction));
             }
 
             codes::block_id::BlockID::Identification => {
