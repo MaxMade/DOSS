@@ -512,19 +512,13 @@ impl Bitcode {
                 }
             }
             codes::block_id::BlockID::ParamAttrGroup => {
-                let attribute_group = match attribute::AttributeGroup::try_from(record) {
+                let _: PhantomData<attribute::AttributeGroup> = match self.process_record(record) {
                     Ok(attribute_group) => attribute_group,
                     Err(error) => {
                         log::error!("Unable to process attribute group entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", attribute_group);
-
-                self.attribute_group_table.insert(
-                    attribute_group.group_id,
-                    attribute::AttributeGroupRef::new(attribute_group),
-                );
             }
             codes::block_id::BlockID::Constants => {
                 let _: PhantomData<constant::Constant> = match self.process_record(record) {
