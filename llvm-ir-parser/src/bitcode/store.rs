@@ -44,7 +44,6 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<std::marker::PhantomData<Store>, error::JitError> {
-
         /* Parse destination operand */
         let dst_operand = match record.operands.get(0) {
             Some(dst_operand) => *dst_operand,
@@ -117,7 +116,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
-                    "Unable to allocate local variable for result of alloca: {}",
+                    "Unable to identify surrounding function of alloca: {}",
                     error
                 );
                 return Err(error);

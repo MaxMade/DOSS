@@ -10,6 +10,7 @@ pub mod function;
 pub mod global_variable;
 pub mod identification;
 pub mod instruction;
+pub mod load;
 pub mod local_variable;
 pub mod module;
 pub mod operand;

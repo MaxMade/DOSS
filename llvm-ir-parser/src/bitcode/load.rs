@@ -1,0 +1,182 @@
+use crate::bitcode::r#type::Typed;
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Load {
+    dst_operand: operand::Operand,
+    src_operand: operand::Operand,
+    alignment: usize,
+    volatile: bool,
+}
+
+impl Display for Load {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} = load", self.dst_operand)?;
+        if self.volatile {
+            write!(f, " volatile")?;
+        }
+        write!(
+            f,
+            " {}, {} {}, align {}",
+            self.dst_operand.typed(),
+            self.src_operand.typed(),
+            self.src_operand,
+            self.alignment
+        )
+    }
+}
+
+impl ProcessRecord<Load> for bitcode::Bitcode {
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Load>, error::JitError> {
+        /* Parse source operand */
+        let src_operand = match record.values.get(1) {
+            Some(src_operand) => src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process source operand of load: {}", error);
+                return Err(error);
+            }
+        };
+        let src_operand = match src_operand {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+            | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => value,
+
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process source operand of load: {}", error);
+                return Err(error);
+            }
+        };
+        let src_operand = match self.get_operand(*src_operand) {
+            Ok(src_operand) => src_operand.clone(),
+            Err(error) => {
+                log::error!("Unable to process source operand type of load: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse dst_type */
+        let dst_type = match record.values.get(2) {
+            Some(dst_type) => dst_type,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process destination type of load: {}", error);
+                return Err(error);
+            }
+        };
+        let dst_type = match dst_type {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+            | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => value,
+
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process destination type of load: {}", error);
+                return Err(error);
+            }
+        };
+        let dst_type = match self.types.get(*dst_type) {
+            Some(dst_type) => dst_type.clone(),
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to process destination type of load: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse alignment */
+        let alignment = match record.values.get(3) {
+            Some(alignment) => alignment,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process alignment of load: {}", error);
+                return Err(error);
+            }
+        };
+        let alignment = match alignment {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+            | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => 1 << (value - 1),
+
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process alignment of load: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse volatile */
+        let volatile = match record.values.get(4) {
+            Some(volatile) => volatile,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process volatile flag of load: {}", error);
+                return Err(error);
+            }
+        };
+        let volatile = match volatile {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+            | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value != 0,
+
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process destination operand of load: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of alloca: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_operand = operand::Operand::LocalVariable(
+            function
+                .as_ref()
+                .borrow_mut()
+                .alloc_local_variable(dst_type.clone()),
+        );
+        self.operands.push_front(dst_operand.clone());
+
+        let load = instruction::Instruction::Load(Load {
+            dst_operand,
+            src_operand,
+            alignment,
+            volatile,
+        });
+        log::info!("{}", load);
+        let load = instruction::InstructionRef::new(load);
+
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of store: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        function.as_ref().borrow_mut().instructions.push(load);
+
+        return Ok(PhantomData::default());
+    }
+}
