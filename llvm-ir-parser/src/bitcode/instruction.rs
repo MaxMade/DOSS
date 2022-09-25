@@ -16,6 +16,8 @@ use crate::bitcode::store;
 use crate::codes;
 use crate::error;
 
+use super::constant;
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Instruction {
     DeclareBlocks(declare_blocks::DeclareBlocks),
@@ -292,31 +294,41 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
     }
 }
 
-impl Instruction {
-    pub fn get_operand(
-        idx: usize,
-        function: function::FunctionRef,
-        operands: &VecDeque<operand::Operand>,
-    ) -> Result<operand::Operand, error::JitError> {
+impl bitcode::Bitcode {
+    pub fn get_operand(&self, idx: usize) -> Result<operand::Operand, error::JitError> {
+        if idx == 0 {
+            let error = error::JitError::UnknownOperand;
+            log::error!("Unable to get operand: {}", error);
+            return Err(error);
+        }
         let idx = idx - 1;
 
-        /* Search within operands table */
-        let local_variables = function.as_ref().borrow().local_variables.clone();
-        if idx < local_variables.len() {
-            return Ok(operand::Operand::LocalVariable(
-                local_variables[idx].clone(),
-            ));
+        match self.operands.get(idx) {
+            Some(operand) => return Ok(operand.clone()),
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to get operand: {}", error);
+                return Err(error);
+            }
         }
+    }
 
-        /* Search within parameter of function */
-        let idx = idx - local_variables.len();
-        if idx < operands.len() {
-            return Ok(operands[idx].clone());
+    pub fn get_constant(&self, idx: usize) -> Result<constant::ConstantRef, error::JitError> {
+        if idx == 0 {
+            let error = error::JitError::UnknownOperand;
+            log::error!("Unable to get operand: {}", error);
+            return Err(error);
         }
+        let idx = idx - 1;
 
-        let error = error::JitError::UnknownOperand;
-        log::error!("Unable to read instruction operand: {}", error);
-        Err(error)
+        match self.constants.get(idx) {
+            Some(constant) => return Ok(constant.clone()),
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to get operand: {}", error);
+                return Err(error);
+            }
+        }
     }
 }
 
