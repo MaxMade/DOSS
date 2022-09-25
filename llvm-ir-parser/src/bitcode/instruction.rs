@@ -9,6 +9,7 @@ use crate::bitcode::alloca;
 use crate::bitcode::bitcode;
 use crate::bitcode::declare_blocks;
 use crate::bitcode::function;
+use crate::bitcode::load;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
@@ -23,6 +24,7 @@ pub enum Instruction {
     DeclareBlocks(declare_blocks::DeclareBlocks),
     Alloca(alloca::Alloca),
     Store(store::Store),
+    Load(load::Load),
 }
 
 impl Display for Instruction {
@@ -31,6 +33,7 @@ impl Display for Instruction {
             Instruction::DeclareBlocks(entry) => write!(f, "{}", entry),
             Instruction::Alloca(entry) => write!(f, "{}", entry),
             Instruction::Store(entry) => write!(f, "{}", entry),
+            Instruction::Load(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -100,7 +103,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             }
             codes::opcode::FunctionCode::InstPhi => todo!("Implement InstPhi for {}", record),
             codes::opcode::FunctionCode::InstAlloca => todo!("Implement InstAlloca for {}", record),
-            codes::opcode::FunctionCode::InstLoad => todo!("Implement InstLoad for {}", record),
+            codes::opcode::FunctionCode::InstLoad => {
+                let _: PhantomData<load::Load> = match self.process_abbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process load instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstVaarg => todo!("Implement InstVaarg for {}", record),
             codes::opcode::FunctionCode::InstExtractVal => {
                 todo!("Implement InstExtractVal for {}", record)
