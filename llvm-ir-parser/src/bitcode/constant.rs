@@ -76,7 +76,14 @@ impl Display for Constant {
                 let list: Vec<String> = values.iter().map(|e| e.to_string()).collect();
                 write!(f, "{} {{{}}}", ty, list.join("; "))
             }
-            Constant::Null { ty } => write!(f, "{} null", ty),
+            Constant::Null { ty } => match ty.as_ref() {
+                ty::Type::Integer { .. } => {
+                    write!(f, "{} 0", ty)
+                }
+                _ => {
+                    write!(f, "{} NULL", ty)
+                }
+            },
             Constant::CeCast {
                 opcode,
                 ty,
