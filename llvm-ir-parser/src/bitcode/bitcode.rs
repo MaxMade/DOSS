@@ -527,7 +527,7 @@ impl Bitcode {
                 };
             }
             codes::block_id::BlockID::Function => {
-                let _: PhantomData<function::Function> = match self.process_record(record) {
+                let _: PhantomData<instruction::Instruction> = match self.process_record(record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process function entry: {}", error);
