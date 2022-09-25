@@ -625,15 +625,13 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::Strtab => {
-                let strtab = match strtab::Strtab::try_from(record) {
-                    Ok(strtab) => strtab,
+                let _: PhantomData<strtab::Strtab> = match self.process_record(record) {
+                    Ok(marker) => marker,
                     Err(error) => {
-                        log::error!("Unable to process Strtab entry: {}", error);
+                        log::error!("Unable to process strtab entry: {}", error);
                         return Err(error);
                     }
                 };
-                log::info!("{}", strtab);
-                self.strtab.push(strtab.value);
             }
 
             codes::block_id::BlockID::FullLTOGlobalValSummary => {
