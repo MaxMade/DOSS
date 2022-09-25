@@ -18,9 +18,10 @@ impl ProcessRecord<Strtab> for bitcode::Bitcode {
             let chararcter = char::from_u32(*character as u32).unwrap_or('�');
             entry.push(chararcter);
         }
-        log::info!("\"{}\"", entry.trim());
+        let entry = entry.trim();
+        log::info!("\"{}\"", entry);
 
-        self.strtab.push(entry);
+        self.strtab.push(entry.to_string());
         return Ok(PhantomData::default());
     }
 }
