@@ -227,7 +227,14 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             visibility,
             threadlocal,
         };
-        log::info!("Global Variable: {}", global_variable);
+
+        log::info!(
+            "Global Variable: {} = {} {}, align {}",
+            global_variable,
+            global_variable.linkage,
+            global_variable.ty,
+            global_variable.alignment
+        );
 
         let global_variable = GlobalVariableRef::new(global_variable);
         self.global_variables.push(global_variable.clone());

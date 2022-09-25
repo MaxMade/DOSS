@@ -389,6 +389,31 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             parameters.push(local_variable::LocalVariableRef::new(param));
         }
 
+        if log::log_enabled!(log::Level::Info) {
+            let (variadic, ret_ty) = match ty.as_ref() {
+                ty::Type::Function {
+                    variadic, ret_ty, ..
+                } => (variadic, ret_ty),
+                _ => panic!("Expected function type!"),
+            };
+
+            let variadic = match variadic {
+                true => ", ...",
+                false => "",
+            };
+
+            let mut parameter_list: Vec<String> = Vec::new();
+            for parameter in parameters.iter() {
+                let mut parameter_list_entry = String::new();
+                parameter_list_entry.push_str(parameter.ty.to_string().as_str());
+                parameter_list_entry.push(' ');
+                parameter_list_entry.push_str(parameter.to_string().as_str());
+                parameter_list.push(parameter_list_entry);
+            }
+
+            log::info!("{} @?({}{})", ret_ty, parameter_list.join(", "), variadic);
+        }
+
         let function = Function {
             strtab_offset,
             strtab_size,
@@ -413,7 +438,6 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             ret_attributes,
             instructions: vec![],
         };
-        log::info!("Function: {}", function);
 
         let function = FunctionRef::new(function);
         self.functions.push(function.clone());
