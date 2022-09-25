@@ -15,6 +15,9 @@ use crate::error;
 /// Constant Information
 #[derive(Debug, PartialEq)]
 pub enum Constant {
+    SetType {
+        ty: ty::TypeRef,
+    },
     Null {
         ty: ty::TypeRef,
     },
@@ -79,6 +82,7 @@ impl Display for Constant {
                 ty,
                 operand,
             } => write!(f, "{} {} {}", opcode, ty, operand),
+            Constant::SetType { ty } => write!(f, "SetType({})", ty),
         }
     }
 }
@@ -145,8 +149,8 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                 };
                 log::info!("Set type: {}", ty);
 
-                self.current_settype = Some(ty);
-                return Ok(PhantomData::default());
+                self.current_settype = Some(ty.clone());
+                Constant::SetType { ty }
             }
             codes::constant_code::ConstantCode::Null => todo!(),
             codes::constant_code::ConstantCode::Undef => todo!(),
@@ -428,8 +432,15 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         log::info!("{}", constant);
         let constant = ConstantRef::new(constant);
         self.constants.push(constant.clone());
-        self.operands
-            .push_front(operand::Operand::Constant(constant));
+
+        match constant.as_ref() {
+            Constant::SetType { .. } => { /* Nothing to do here */ }
+            _ => {
+                self.operands
+                    .push_front(operand::Operand::Constant(constant));
+            }
+        }
+
         return Ok(PhantomData::default());
     }
 
@@ -512,13 +523,15 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         log::info!("{}", constant);
         let constant = ConstantRef::new(constant);
         self.constants.push(constant.clone());
-        self.operands
-            .push_front(operand::Operand::Constant(constant));
 
-        eprintln!("TEST");
-        for (i, operand) in self.operands.iter().enumerate() {
-            eprintln!("=> {}: {}", i, operand);
+        match constant.as_ref() {
+            Constant::SetType { .. } => { /* Nothing to do here */ }
+            _ => {
+                self.operands
+                    .push_front(operand::Operand::Constant(constant));
+            }
         }
+
         return Ok(PhantomData::default());
     }
 }
@@ -526,6 +539,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
 impl Typed for Constant {
     fn typed(&self) -> ty::TypeRef {
         match self {
+            Constant::SetType { ty } => ty.clone(),
             Constant::Null { ty, .. } => ty.clone(),
             Constant::Integer { ty, .. } => ty.clone(),
             Constant::Float { ty, .. } => ty.clone(),

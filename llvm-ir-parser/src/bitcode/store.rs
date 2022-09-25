@@ -44,6 +44,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<std::marker::PhantomData<Store>, error::JitError> {
+
         /* Parse destination operand */
         let dst_operand = match record.operands.get(0) {
             Some(dst_operand) => *dst_operand,
@@ -53,10 +54,9 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = match self.operands.get(dst_operand) {
-            Some(dst_operand) => dst_operand.clone(),
-            None => {
-                let error = error::JitError::UnknownOperand;
+        let dst_operand = match self.get_operand(dst_operand) {
+            Ok(dst_operand) => dst_operand.clone(),
+            Err(error) => {
                 log::error!(
                     "Unable to process destination operand type of store: {}",
                     error
@@ -75,10 +75,9 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
             }
         };
 
-        let src_operand = match self.operands.get(src_operand) {
-            Some(src_operand) => src_operand.clone(),
-            None => {
-                let error = error::JitError::UnknownOperand;
+        let src_operand = match self.get_operand(src_operand) {
+            Ok(src_operand) => src_operand.clone(),
+            Err(error) => {
                 log::error!("Unable to process source operand of store: {}", error);
                 return Err(error);
             }
