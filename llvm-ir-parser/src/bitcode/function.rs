@@ -1,12 +1,9 @@
 use crate::bitcode::operand;
 use crate::bitcode::r#type::Typed;
-use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
-use std::ops::Deref;
-use std::rc::Rc;
 
 use crate::bitcode::attribute;
 use crate::bitcode::bitcode;
@@ -15,11 +12,12 @@ use crate::bitcode::local_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
 /// (Global) Variable Information
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Function {
     pub(in crate::bitcode) strtab_offset: usize,
     pub(in crate::bitcode) strtab_size: usize,
@@ -338,11 +336,12 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
 
         /* Create parameter list */
         let mut params = Vec::new();
-        match ty.deref() {
+        match &*ty.as_ref() {
             ty::Type::Function { param_tys, .. } => {
                 for param_ty in param_tys.iter() {
                     let parameter =
                         local_variable::LocalVariable::new(params.len(), param_ty.clone());
+                    let parameter = local_variable::LocalVariableRef::new(parameter);
                     params.push(parameter);
                 }
             }
@@ -379,22 +378,28 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
                             }
                         };
 
-                        parameter.attributes.extend(attr.attributes.iter().cloned());
+                        parameter
+                            .as_mut()
+                            .attributes
+                            .extend(attr.attributes.iter().cloned());
                     }
                 }
             }
         }
         let mut parameters = Vec::new();
         for param in params {
-            parameters.push(local_variable::LocalVariableRef::new(param));
+            parameters.push(param.clone());
         }
 
         if log::log_enabled!(log::Level::Info) {
-            let (variadic, ret_ty) = match ty.as_ref() {
-                ty::Type::Function {
-                    variadic, ret_ty, ..
-                } => (variadic, ret_ty),
-                _ => panic!("Expected function type!"),
+            let variadic = match *ty.as_ref() {
+                ty::Type::Function { variadic, .. } => variadic,
+                _ => todo!(),
+            };
+
+            let ret_ty = match &*ty.as_ref() {
+                ty::Type::Function { ret_ty, .. } => ret_ty.clone(),
+                _ => todo!(),
             };
 
             let variadic = match variadic {
@@ -403,9 +408,9 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             };
 
             let mut parameter_list: Vec<String> = Vec::new();
-            for parameter in parameters.iter() {
+            for parameter in parameters.iter().cloned() {
                 let mut parameter_list_entry = String::new();
-                parameter_list_entry.push_str(parameter.ty.to_string().as_str());
+                parameter_list_entry.push_str(parameter.as_ref().typed().to_string().as_str());
                 parameter_list_entry.push(' ');
                 parameter_list_entry.push_str(parameter.to_string().as_str());
                 parameter_list.push(parameter_list_entry);
@@ -450,7 +455,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
 
 impl Typed for Function {
     fn typed(&self) -> ty::TypeRef {
-        let ret_ty = match self.ty.as_ref() {
+        let ret_ty = match &*self.ty.as_ref() {
             ty::Type::Function { ret_ty, .. } => ret_ty.clone(),
             _ => panic!("Function type be must be an actual function"),
         };
@@ -459,29 +464,10 @@ impl Typed for Function {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FunctionRef(Rc<RefCell<Function>>);
-
-impl AsRef<Rc<RefCell<Function>>> for FunctionRef {
-    fn as_ref(&self) -> &Rc<RefCell<Function>> {
-        &self.0
-    }
-}
-
-impl Display for FunctionRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0.borrow())
-    }
-}
-
-impl FunctionRef {
-    pub fn new(variable: Function) -> FunctionRef {
-        Self(Rc::new(RefCell::new(variable)))
-    }
-}
+pub type FunctionRef = reference::Reference<Function>;
 
 impl Typed for FunctionRef {
     fn typed(&self) -> ty::TypeRef {
-        self.as_ref().borrow().typed()
+        self.as_ref().typed()
     }
 }

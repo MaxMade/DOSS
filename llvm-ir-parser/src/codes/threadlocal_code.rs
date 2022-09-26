@@ -2,7 +2,7 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ThreadlocalCode {
     NotThreadLocal = 0,
     ThreadLocal = 1,

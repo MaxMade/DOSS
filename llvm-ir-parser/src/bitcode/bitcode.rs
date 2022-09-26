@@ -223,7 +223,7 @@ impl Bitcode {
 
         /* Update names of functions/global variables */
         if let Some(strings) = module.symtab.last() {
-            for mut function in module.functions.iter().map(|e| e.as_ref().borrow_mut()) {
+            for mut function in module.functions.iter().map(|e| e.as_mut()) {
                 let identifier = match strings
                     .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
                 {
@@ -238,11 +238,7 @@ impl Bitcode {
                 function.set_identifier(identifier.to_string());
             }
 
-            for mut global_variable in module
-                .global_variables
-                .iter()
-                .map(|e| e.as_ref().borrow_mut())
-            {
+            for mut global_variable in module.global_variables.iter().map(|e| e.as_mut()) {
                 let identifier = match strings.get(
                     global_variable.strtab_offset
                         ..global_variable.strtab_offset + global_variable.strtab_size,

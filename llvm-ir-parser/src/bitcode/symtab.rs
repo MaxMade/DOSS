@@ -37,7 +37,7 @@ impl ProcessRecord<Symtab> for bitcode::Bitcode {
         log::info!("\"{}\"", entry);
 
         /* Update names */
-        for mut function in self.functions.iter().map(|e| e.as_ref().borrow_mut()) {
+        for mut function in self.functions.iter().map(|e| e.as_mut()) {
             let identifier = match entry
                 .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
             {
@@ -52,11 +52,7 @@ impl ProcessRecord<Symtab> for bitcode::Bitcode {
             function.set_identifier(identifier.to_string());
         }
 
-        for mut global_variable in self
-            .global_variables
-            .iter()
-            .map(|e| e.as_ref().borrow_mut())
-        {
+        for mut global_variable in self.global_variables.iter().map(|e| e.as_mut()) {
             let identifier = match entry.get(
                 global_variable.strtab_offset
                     ..global_variable.strtab_offset + global_variable.strtab_size,

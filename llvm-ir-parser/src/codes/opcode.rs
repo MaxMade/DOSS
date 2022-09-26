@@ -198,7 +198,7 @@ impl TryFrom<usize> for FunctionCode {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum CastOpcode {
     Trunc = 0,
     ZExt = 1,

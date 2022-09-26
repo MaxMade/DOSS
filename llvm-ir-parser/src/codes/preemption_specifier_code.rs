@@ -2,7 +2,7 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum PreemptionSpecifierCode {
     DSOPreemptable = 0,
     DSOLocal = 1,

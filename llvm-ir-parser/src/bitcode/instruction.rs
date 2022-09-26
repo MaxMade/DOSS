@@ -1,16 +1,16 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
-use std::ops::Deref;
-use std::rc::Rc;
 
 use crate::bitcode::alloca;
 use crate::bitcode::bitcode;
+use crate::bitcode::constant;
 use crate::bitcode::declare_blocks;
 use crate::bitcode::load;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
 use crate::bitcode::ret;
 use crate::bitcode::store;
 use crate::codes;
@@ -333,48 +333,33 @@ impl bitcode::Bitcode {
         }
     }
 
-    pub fn get_constant(&self, idx: usize) -> Result<operand::Operand, error::JitError> {
+    pub fn get_constant(&self, idx: usize) -> Result<constant::ConstantRef, error::JitError> {
         if idx == 0 {
             let error = error::JitError::UnknownOperand;
             log::error!("Unable to get operand: {}", error);
             return Err(error);
         }
 
-        match self.operands.get(self.operands.len() - idx - 1) {
-            Some(operand) => return Ok(operand.clone()),
+        let constant = match self.operands.get(self.operands.len() - idx - 1) {
+            Some(operand) => operand.clone(),
             None => {
                 let error = error::JitError::UnknownOperand;
                 log::error!("Unable to get operand: {}", error);
                 return Err(error);
             }
-        }
+        };
+
+        let constant = match constant {
+            operand::Operand::Constant(constant) => constant,
+            _ => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to get operand: {}", error);
+                return Err(error);
+            }
+        };
+
+        Ok(constant)
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InstructionRef(Rc<Instruction>);
-
-impl AsRef<Instruction> for InstructionRef {
-    fn as_ref(&self) -> &Instruction {
-        self.0.as_ref()
-    }
-}
-
-impl Deref for InstructionRef {
-    type Target = Instruction;
-
-    fn deref(&self) -> &Instruction {
-        self.0.deref()
-    }
-}
-
-impl Display for InstructionRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-impl InstructionRef {
-    pub fn new(ty: Instruction) -> Self {
-        Self(Rc::new(ty))
-    }
-}
+pub type InstructionRef = reference::Reference<Instruction>;

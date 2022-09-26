@@ -30,7 +30,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
     ) -> Result<std::marker::PhantomData<Ret>, error::JitError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
-            Some(function) => function,
+            Some(function) => function.clone(),
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
@@ -49,7 +49,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
                 log::info!("{}", ret);
 
                 let ret = instruction::InstructionRef::new(ret);
-                function.as_ref().borrow_mut().instructions.push(ret);
+                function.as_mut().instructions.push(ret);
                 return Ok(PhantomData::default());
             }
         };
@@ -76,7 +76,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
         log::info!("{}", ret);
 
         let ret = instruction::InstructionRef::new(ret);
-        function.as_ref().borrow_mut().instructions.push(ret);
+        function.as_mut().instructions.push(ret);
         return Ok(PhantomData::default());
     }
 }

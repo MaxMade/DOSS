@@ -118,7 +118,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        function.as_ref().borrow_mut().instructions.push(store);
+        function.as_mut().instructions.push(store);
 
         return Ok(PhantomData::default());
     }

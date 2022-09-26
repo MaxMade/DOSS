@@ -147,12 +147,8 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             }
         };
 
-        let dst_operand = operand::Operand::LocalVariable(
-            function
-                .as_ref()
-                .borrow_mut()
-                .alloc_local_variable(dst_type.clone()),
-        );
+        let dst_operand = function.as_mut().alloc_local_variable(dst_type.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
         self.operands.push_front(dst_operand.clone());
 
         let load = instruction::Instruction::Load(Load {
@@ -163,19 +159,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
         });
         log::info!("{}", load);
         let load = instruction::InstructionRef::new(load);
-
-        let function = match self.functions.get(self.current_function_idx) {
-            Some(function) => function,
-            None => {
-                let error = error::JitError::UnknownFunction;
-                log::error!(
-                    "Unable to allocate local variable for result of store: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
-        function.as_ref().borrow_mut().instructions.push(load);
+        function.as_mut().instructions.push(load);
 
         return Ok(PhantomData::default());
     }
