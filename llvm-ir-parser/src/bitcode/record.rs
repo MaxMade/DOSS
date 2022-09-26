@@ -283,6 +283,12 @@ impl AbbreviatedRecordOperand {
                         values.push(byte);
                     }
 
+                    /* Try to align to multiple of 32bits */
+                    if let Err(error) = bitreader.align(32) {
+                        log::error!("Unable to align to multiple of 32bits within blob abbreviated record operand: {}", error);
+                        return Err(error);
+                    }
+
                     return Ok(Self::BlobOperand { values });
             }
         }
