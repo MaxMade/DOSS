@@ -110,7 +110,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
 
         let alloca = instruction::Instruction::Alloca(Alloca {
             dst_operand,
-            src_operand: operand::Operand::Constant(src_operand),
+            src_operand,
             alignment,
         });
         log::info!("{}", alloca);

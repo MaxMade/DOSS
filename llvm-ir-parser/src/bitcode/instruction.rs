@@ -326,16 +326,15 @@ impl bitcode::Bitcode {
         }
     }
 
-    pub fn get_constant(&self, idx: usize) -> Result<constant::ConstantRef, error::JitError> {
+    pub fn get_constant(&self, idx: usize) -> Result<operand::Operand, error::JitError> {
         if idx == 0 {
             let error = error::JitError::UnknownOperand;
             log::error!("Unable to get operand: {}", error);
             return Err(error);
         }
-        let idx = idx - 1;
 
-        match self.constants.get(idx) {
-            Some(constant) => return Ok(constant.clone()),
+        match self.operands.get(self.operands.len() - idx - 1) {
+            Some(operand) => return Ok(operand.clone()),
             None => {
                 let error = error::JitError::UnknownOperand;
                 log::error!("Unable to get operand: {}", error);
