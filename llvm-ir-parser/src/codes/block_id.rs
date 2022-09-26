@@ -15,12 +15,13 @@ pub enum BlockID {
     Type = 17,
     Uselist = 18,
     ModuleStrtab = 19,
-    OperandBundleTags = 20,
-    MetadataKind = 21,
-    Strtab = 22,
-    FullLTOGlobalValSummary = 23,
-    Symtab = 24,
-    SyncScopeNames = 25,
+    GlobalValSummaryBlock = 20,
+    OperandBundleTags = 21,
+    MetadataKind = 22,
+    Strtab = 23,
+    FullLTOGlobalValSummary = 24,
+    Symtab = 25,
+    SyncScopeNames = 26,
     Unknown,
 }
 
@@ -40,6 +41,7 @@ impl Display for BlockID {
             Self::Type => write!(f, "Type Block ID"),
             Self::Uselist => write!(f, "Uselist Block ID"),
             Self::ModuleStrtab => write!(f, "ModuleStrtab Block ID"),
+            Self::GlobalValSummaryBlock => write!(f, "GlobalValSummaryBlock Block ID"),
             Self::OperandBundleTags => write!(f, "OperandBundleTags Block ID"),
             Self::MetadataKind => write!(f, "MetadataKind Block ID"),
             Self::Strtab => write!(f, "Strtab Block ID"),
@@ -79,6 +81,8 @@ impl From<usize> for BlockID {
             Self::Uselist
         } else if value == Self::ModuleStrtab as usize {
             Self::ModuleStrtab
+        } else if value == Self::GlobalValSummaryBlock as usize {
+            Self::GlobalValSummaryBlock
         } else if value == Self::OperandBundleTags as usize {
             Self::OperandBundleTags
         } else if value == Self::MetadataKind as usize {

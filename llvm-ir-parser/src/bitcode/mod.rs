@@ -18,4 +18,5 @@ pub mod record;
 pub mod ret;
 pub mod store;
 pub mod strtab;
+pub mod symtab;
 pub mod r#type;

@@ -40,6 +40,7 @@ pub enum JitError {
     UnknownParameter,
     UnknownOperand,
     UnknownFunction,
+    UnknownSymbol,
     InvalidAttributeGroupIndex,
 }
 
@@ -154,6 +155,9 @@ impl Display for JitError {
             }
             JitError::UnknownFunction => {
                 write!(f, "Unknown function")
+            }
+            JitError::UnknownSymbol => {
+                write!(f, "Unknown symbol")
             }
         }
     }

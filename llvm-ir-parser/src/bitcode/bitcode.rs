@@ -39,6 +39,7 @@ pub struct Bitcode {
     pub constants: Vec<constant::ConstantRef>,
     pub operands: VecDeque<operand::Operand>,
     pub strtab: Vec<String>,
+    pub symtab: String,
 
     pub abbreviation_id_width_stack: Vec<usize>,
     pub block_id_stack: Vec<codes::block_id::BlockID>,
@@ -74,6 +75,7 @@ impl Bitcode {
             functions: vec![],
             constants: vec![],
             strtab: vec![],
+            symtab: String::new(),
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -573,6 +575,9 @@ impl Bitcode {
             codes::block_id::BlockID::ModuleStrtab => {
                 todo!("TODO: process {} for module strtab", record)
             }
+            codes::block_id::BlockID::GlobalValSummaryBlock => {
+                todo!("TODO: process {} for global value summary block", record)
+            }
             codes::block_id::BlockID::OperandBundleTags => {
                 log::warn!("TODO: Skipping operand bundle tags record: {}", record)
             }
@@ -596,7 +601,15 @@ impl Bitcode {
                     record
                 );
             }
-            codes::block_id::BlockID::Symtab => todo!("TODO: process {} for Symtab", record),
+            codes::block_id::BlockID::Symtab => {
+                let _: PhantomData<strtab::Strtab> = match self.process_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process strtab entry: {}", error);
+                        return Err(error);
+                    }
+                };
+            }
             codes::block_id::BlockID::SyncScopeNames => {
                 log::warn!("TODO: Skipping sync scope names: {}", record);
             }
