@@ -21,10 +21,10 @@ use crate::error;
 /// (Global) Variable Information
 #[derive(Debug, PartialEq, Eq)]
 pub struct Function {
-    pub strtab_offset: usize,
-    pub strtab_size: usize,
-    init_val_idx: usize,
-    section: usize,
+    pub(in crate::bitcode) strtab_offset: usize,
+    pub(in crate::bitcode) strtab_size: usize,
+    pub(in crate::bitcode) init_val_idx: usize,
+    pub(in crate::bitcode) section: usize,
 
     pub identifier: String,
     pub parameters: Vec<local_variable::LocalVariableRef>,

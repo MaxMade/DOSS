@@ -41,16 +41,17 @@ pub struct Bitcode {
     pub strtab: Vec<String>,
     pub symtab: Vec<String>,
 
-    pub abbreviation_id_width_stack: Vec<usize>,
-    pub block_id_stack: Vec<codes::block_id::BlockID>,
-    pub abbreviation_definition_stack: Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
-    pub global_abbreviation_definitions_map:
+    pub(in crate::bitcode) abbreviation_id_width_stack: Vec<usize>,
+    pub(in crate::bitcode) block_id_stack: Vec<codes::block_id::BlockID>,
+    pub(in crate::bitcode) abbreviation_definition_stack:
+        Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
+    pub(in crate::bitcode) global_abbreviation_definitions_map:
         HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
-    pub block_info_target: Option<codes::block_id::BlockID>,
-    pub attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
-    pub attributes: Vec<Vec<attribute::AttributeGroupRef>>,
-    pub current_settype: Option<ty::TypeRef>,
-    pub current_function_idx: usize,
+    pub(in crate::bitcode) block_info_target: Option<codes::block_id::BlockID>,
+    pub(in crate::bitcode) attribute_group_table: HashMap<usize, attribute::AttributeGroupRef>,
+    pub(in crate::bitcode) attributes: Vec<Vec<attribute::AttributeGroupRef>>,
+    pub(in crate::bitcode) current_settype: Option<ty::TypeRef>,
+    pub(in crate::bitcode) current_function_idx: usize,
 }
 
 impl Bitcode {
