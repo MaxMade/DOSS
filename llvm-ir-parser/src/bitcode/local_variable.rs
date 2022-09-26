@@ -11,7 +11,7 @@ use crate::bitcode::r#type::Typed;
 pub struct LocalVariable {
     pub identifier: usize,
     pub ty: ty::TypeRef,
-    pub attributes: Vec<attribute::AttributeRef>,
+    pub attributes: Vec<attribute::Attribute>,
 }
 
 impl Display for LocalVariable {
