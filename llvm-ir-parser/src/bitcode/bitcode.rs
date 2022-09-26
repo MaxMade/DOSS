@@ -548,13 +548,13 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::ValueSymtab => {
-                todo!("TODO: process {} for ValueSymtab", record)
+                log::warn!("TODO: Skipping value symtab: {}", record);
             }
             codes::block_id::BlockID::Metadata => {
-                log::warn!("TODO: Skipping Metadata-Record: {}", record);
+                log::warn!("TODO: Skipping metadata record: {}", record);
             }
             codes::block_id::BlockID::MetadataAttachmentID => {
-                log::warn!("TODO: Skipping MetadataAttachmentID-Record: {}", record);
+                log::warn!("TODO: Skipping metadata attachment ID record: {}", record);
             }
 
             codes::block_id::BlockID::Type => {
@@ -567,15 +567,17 @@ impl Bitcode {
                 };
             }
 
-            codes::block_id::BlockID::Uselist => todo!("TODO: process {} for Uselist", record),
+            codes::block_id::BlockID::Uselist => {
+                log::warn!("TODO: Skipping use list record: {}", record);
+            }
             codes::block_id::BlockID::ModuleStrtab => {
-                todo!("TODO: process {} for ModuleStrtab", record)
+                todo!("TODO: process {} for module strtab", record)
             }
             codes::block_id::BlockID::OperandBundleTags => {
-                todo!("TODO: process {} for OperandBundleTags", record)
+                log::warn!("TODO: Skipping operand bundle tags record: {}", record)
             }
             codes::block_id::BlockID::MetadataKind => {
-                log::warn!("TODO: Skipping MetadataKind-Record: {}", record);
+                log::warn!("TODO: Skipping metadata kind record: {}", record);
             }
 
             codes::block_id::BlockID::Strtab => {
@@ -589,14 +591,17 @@ impl Bitcode {
             }
 
             codes::block_id::BlockID::FullLTOGlobalValSummary => {
-                todo!("TODO: process {} for FullLTOGlobalValSummary", record)
+                log::warn!(
+                    "TODO: Skipping Full LTO global variable summary: {}",
+                    record
+                );
             }
             codes::block_id::BlockID::Symtab => todo!("TODO: process {} for Symtab", record),
             codes::block_id::BlockID::SyncScopeNames => {
-                todo!("TODO: process {} for SyncScopeNames", record)
+                log::warn!("TODO: Skipping sync scope names: {}", record);
             }
             codes::block_id::BlockID::Unknown => {
-                log::warn!("Skipping Unknown-Record: {}", record);
+                log::warn!("Skipping unknown record: {}", record);
             }
         }
 
