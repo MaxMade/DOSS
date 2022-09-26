@@ -17,8 +17,8 @@ use crate::bitcode::record::ProcessRecord;
 /// (Global) Variable Information
 #[derive(Debug, PartialEq, Eq)]
 pub struct GlobalVariable {
-    strtab_offset: usize,
-    strtab_size: usize,
+    pub strtab_offset: usize,
+    pub strtab_size: usize,
     init_val_idx: usize,
     section: usize,
 
