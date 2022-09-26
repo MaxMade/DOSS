@@ -39,7 +39,7 @@ pub struct Bitcode {
     pub constants: Vec<constant::ConstantRef>,
     pub operands: VecDeque<operand::Operand>,
     pub strtab: Vec<String>,
-    pub symtab: String,
+    pub symtab: Vec<String>,
 
     pub abbreviation_id_width_stack: Vec<usize>,
     pub block_id_stack: Vec<codes::block_id::BlockID>,
@@ -75,7 +75,7 @@ impl Bitcode {
             functions: vec![],
             constants: vec![],
             strtab: vec![],
-            symtab: String::new(),
+            symtab: vec![],
 
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
@@ -166,7 +166,7 @@ impl Bitcode {
 
                     /* Further process unabbreviated record */
                     if let Err(error) =
-                        module.legacy_process_record(record::Record::UnabbreviatedRecord(record))
+                        module.process_generic_record(record::Record::UnabbreviatedRecord(record))
                     {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
@@ -213,12 +213,50 @@ impl Bitcode {
 
                     /* Further process abbreviated record */
                     if let Err(error) =
-                        module.legacy_process_record(record::Record::AbbreviatedRecord(record))
+                        module.process_generic_record(record::Record::AbbreviatedRecord(record))
                     {
                         log::error!("Unable to parse abbreviated record: {}", error);
                         return Err(error);
                     }
                 }
+            }
+        }
+
+        /* Update names of functions/global variables */
+        if let Some(strings) = module.symtab.last() {
+            for mut function in module.functions.iter().map(|e| e.as_ref().borrow_mut()) {
+                let identifier = match strings
+                    .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
+                {
+                    Some(identifier) => identifier,
+                    None => {
+                        let error = error::JitError::UnknownSymbol;
+                        log::error!("Unable to set function name: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                function.set_identifier(identifier.to_string());
+            }
+
+            for mut global_variable in module
+                .global_variables
+                .iter()
+                .map(|e| e.as_ref().borrow_mut())
+            {
+                let identifier = match strings.get(
+                    global_variable.strtab_offset
+                        ..global_variable.strtab_offset + global_variable.strtab_size,
+                ) {
+                    Some(identifier) => identifier,
+                    None => {
+                        let error = error::JitError::UnknownSymbol;
+                        log::error!("Unable to set global_variable name: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                global_variable.set_identifier(identifier.to_string());
             }
         }
 
@@ -433,7 +471,7 @@ impl Bitcode {
         Ok(())
     }
 
-    fn legacy_process_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
+    fn process_generic_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
         /* Get current block id */
         let block_id = match self.block_id_stack.last() {
             Some(id) => id,
