@@ -17,10 +17,10 @@ use crate::bitcode::record::ProcessRecord;
 /// (Global) Variable Information
 #[derive(Debug, PartialEq, Eq)]
 pub struct GlobalVariable {
-    pub strtab_offset: usize,
-    pub strtab_size: usize,
-    init_val_idx: usize,
-    section: usize,
+    pub(in crate::bitcode) strtab_offset: usize,
+    pub(in crate::bitcode) strtab_size: usize,
+    pub(in crate::bitcode) init_val_idx: usize,
+    pub(in crate::bitcode) section: usize,
 
     pub identifier: String,
     pub ty: ty::TypeRef,
