@@ -20,9 +20,9 @@ pub enum Type {
     Float,
     Double,
     Label,
-    Opaque {
-        name: String,
-    },
+    // Opaque {
+    //     name: String,
+    // },
     Integer {
         width: usize,
     },
@@ -30,20 +30,20 @@ pub enum Type {
         ty: TypeRef,
         addr_space: usize,
     },
-    Half,
+    // Half,
     Array {
         len: usize,
         ty: TypeRef,
     },
-    Vector {
-        len: usize,
-        ty: TypeRef,
-    },
-    X86FP80,
-    FP128,
-    PPCFP128,
+    // Vector {
+    //     len: usize,
+    //     ty: TypeRef,
+    // },
+    // X86FP80,
+    // FP128,
+    // PPCFP128,
     Metadata,
-    X86MMX,
+    // X86MMX,
     Struct {
         name: Option<String>,
         packed: bool,
@@ -54,14 +54,13 @@ pub enum Type {
         ret_ty: TypeRef,
         param_tys: Vec<TypeRef>,
     },
-    Token,
-    Bfloat,
-    X86AMX,
-    OpaquePointer {
-        name: String,
-        addr_space: usize,
-    },
-
+    // Token,
+    // Bfloat,
+    // X86AMX,
+    // OpaquePointer {
+    //     name: String,
+    //     addr_space: usize,
+    // },
     StructName {
         name: String,
     },
@@ -75,17 +74,17 @@ impl Display for Type {
             Self::Float => write!(f, "float"),
             Self::Double => write!(f, "double"),
             Self::Label => write!(f, "label"),
-            Self::Opaque { name } => write!(f, "{}", name),
+            // Self::Opaque { name } => write!(f, "{}", name),
             Self::Integer { width } => write!(f, "i{}", width),
             Self::Pointer { ty, .. } => write!(f, "{}*", ty),
-            Self::Half => write!(f, "half"),
+            // Self::Half => write!(f, "half"),
             Self::Array { len, ty } => write!(f, "{}[{}]", ty, len),
-            Self::Vector { len, ty } => write!(f, "{}[{}]", ty, len),
-            Self::X86FP80 => write!(f, "x86_fp80"),
-            Self::FP128 => write!(f, "fp128"),
-            Self::PPCFP128 => write!(f, "ppc_fp128"),
+            // Self::Vector { len, ty } => write!(f, "{}[{}]", ty, len),
+            // Self::X86FP80 => write!(f, "x86_fp80"),
+            // Self::FP128 => write!(f, "fp128"),
+            // Self::PPCFP128 => write!(f, "ppc_fp128"),
             Self::Metadata => write!(f, "metadata"),
-            Self::X86MMX => write!(f, "x86_mmx"),
+            // Self::X86MMX => write!(f, "x86_mmx"),
             Self::Struct { name, packed, tys } => {
                 let tys: Vec<String> = tys.iter().map(|e| e.to_string()).collect();
                 if *packed {
@@ -116,10 +115,10 @@ impl Display for Type {
                     write!(f, "{} (*)({})", ret_ty, param_tys.join(", "))
                 }
             }
-            Self::Token => write!(f, "token"),
-            Self::Bfloat => write!(f, "bfloat"),
-            Self::X86AMX => write!(f, "x86_amx"),
-            Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
+            // Self::Token => write!(f, "token"),
+            // Self::Bfloat => write!(f, "bfloat"),
+            // Self::X86AMX => write!(f, "x86_amx"),
+            // Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
             Self::StructName { name } => write!(f, "StructName({})", name),
         }
     }
