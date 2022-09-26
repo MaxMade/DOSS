@@ -72,7 +72,7 @@ impl ProcessRecord<Symtab> for bitcode::Bitcode {
             global_variable.set_identifier(identifier.to_string());
         }
 
-        self.symtab = entry;
+        self.symtab.push(entry);
         return Ok(PhantomData::default());
     }
 }
