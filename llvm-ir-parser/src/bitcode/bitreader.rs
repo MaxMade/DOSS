@@ -42,7 +42,7 @@ impl BitReader {
     }
 
     pub fn reached_eof(&self) -> bool {
-        self.array_index > self.input.len()
+        self.array_index >= self.input.len()
     }
 
     pub fn align(&mut self, alignment: usize) -> Result<(), error::JitError> {
