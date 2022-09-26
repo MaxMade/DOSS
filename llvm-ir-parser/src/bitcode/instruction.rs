@@ -1,4 +1,3 @@
-use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -8,7 +7,6 @@ use std::rc::Rc;
 use crate::bitcode::alloca;
 use crate::bitcode::bitcode;
 use crate::bitcode::declare_blocks;
-use crate::bitcode::function;
 use crate::bitcode::load;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -18,11 +16,8 @@ use crate::bitcode::store;
 use crate::codes;
 use crate::error;
 
-use super::constant;
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum Instruction {
-    DeclareBlocks(declare_blocks::DeclareBlocks),
     Alloca(alloca::Alloca),
     Store(store::Store),
     Load(load::Load),
@@ -32,7 +27,6 @@ pub enum Instruction {
 impl Display for Instruction {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Instruction::DeclareBlocks(entry) => write!(f, "{}", entry),
             Instruction::Alloca(entry) => write!(f, "{}", entry),
             Instruction::Store(entry) => write!(f, "{}", entry),
             Instruction::Load(entry) => write!(f, "{}", entry),

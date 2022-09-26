@@ -1,4 +1,3 @@
-use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
 

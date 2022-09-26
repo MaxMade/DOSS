@@ -1,14 +1,10 @@
 use crate::bitcode::r#type::Typed;
-use std::collections::VecDeque;
-use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::function;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;

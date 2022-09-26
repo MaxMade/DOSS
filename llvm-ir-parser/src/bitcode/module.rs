@@ -1,5 +1,4 @@
 use std::convert::TryFrom;
-use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;

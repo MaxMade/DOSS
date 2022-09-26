@@ -42,9 +42,7 @@ impl From<usize> for AttributeGroupTarget {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Attribute {
-    Alignment {
-        alignment: usize,
-    },
+    Alignment { alignment: usize },
     AlwaysInline,
     ByVal,
     InlineHint,
@@ -68,9 +66,7 @@ pub enum Attribute {
     Returned,
     ReturnsTwice,
     SExt,
-    StackAlignment {
-        alignment: usize,
-    },
+    StackAlignment { alignment: usize },
     StackProtect,
     StackProtectReq,
     StackProtectStrong,
@@ -86,12 +82,8 @@ pub enum Attribute {
     InAlloca,
     NonNull,
     JumpTable,
-    Dereferenceable {
-        len: usize,
-    },
-    DereferenceableOrNull {
-        len: usize,
-    },
+    Dereferenceable { len: usize },
+    DereferenceableOrNull { len: usize },
     Convergent,
     SafeStack,
     ArgMemOnly,
@@ -100,10 +92,7 @@ pub enum Attribute {
     NoRecurse,
     InaccessibleMemOnly,
     InaccessibleMemOrArgMemOnly,
-    AllocSize {
-        size: usize,
-        num: usize,
-    },
+    AllocSize { size: usize, num: usize },
     WriteOnly,
     Speculatable,
     StrictFp,
@@ -126,32 +115,19 @@ pub enum Attribute {
     NoCallback,
     Hot,
     NoProfile,
-    VScaleRange {
-        min: usize,
-        max: usize,
-    },
+    VScaleRange { min: usize, max: usize },
     SwiftAsync,
     NoSanitizeCoverage,
     ElementType,
     DisableSanitizerInstrumentation,
     NoSanitizeBounds,
-    AllocAlign {
-        size: usize,
-        num: usize,
-        alignment: usize,
-    },
     AllocatedPointer,
     AllocKind,
     PresplitCoroutine,
     FnRetThunkExtern,
     SkipProfile,
-    StringAttribute {
-        name: String,
-    },
-    StringValueAttribute {
-        name: String,
-        value: String,
-    },
+    StringAttribute { name: String },
+    StringValueAttribute { name: String, value: String },
 }
 
 impl Display for Attribute {
@@ -240,11 +216,6 @@ impl Display for Attribute {
                 write!(f, "disable_sanitizer_instrumentation")
             }
             Attribute::NoSanitizeBounds => write!(f, "no_sanitize_bounds"),
-            Attribute::AllocAlign {
-                size,
-                num,
-                alignment,
-            } => write!(f, "alloc_align({}, {}, {})", size, num, alignment),
             Attribute::AllocatedPointer => write!(f, "allocated_pointer"),
             Attribute::AllocKind => write!(f, "alloc_kind"),
             Attribute::PresplitCoroutine => write!(f, "presplit_coroutine"),
