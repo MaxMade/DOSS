@@ -13,6 +13,7 @@ use crate::bitcode::load;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::ret;
 use crate::bitcode::store;
 use crate::codes;
 use crate::error;
@@ -25,6 +26,7 @@ pub enum Instruction {
     Alloca(alloca::Alloca),
     Store(store::Store),
     Load(load::Load),
+    Ret(ret::Ret),
 }
 
 impl Display for Instruction {
@@ -34,6 +36,7 @@ impl Display for Instruction {
             Instruction::Alloca(entry) => write!(f, "{}", entry),
             Instruction::Store(entry) => write!(f, "{}", entry),
             Instruction::Load(entry) => write!(f, "{}", entry),
+            Instruction::Ret(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -94,7 +97,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
                 todo!("Implement InstShuffleVec for {}", record)
             }
             codes::opcode::FunctionCode::InstCmp => todo!("Implement InstCmp for {}", record),
-            codes::opcode::FunctionCode::InstRet => todo!("Implement InstRet for {}", record),
+            codes::opcode::FunctionCode::InstRet => {
+                let _: PhantomData<ret::Ret> = match self.process_abbrev_record(record) {
+                    Ok(declare_blocks) => declare_blocks,
+                    Err(error) => {
+                        log::error!("Unable to process ret instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstBr => todo!("Implement InstBr for {}", record),
             codes::opcode::FunctionCode::InstSwitch => todo!("Implement InstSwitch for {}", record),
             codes::opcode::FunctionCode::InstInvoke => todo!("Implement InstInvoke for {}", record),
