@@ -2,8 +2,6 @@ use std::convert::TryFrom;
 use std::fmt::Display;
 use std::iter::Peekable;
 use std::marker::PhantomData;
-use std::ops::Deref;
-use std::rc::Rc;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::record;
@@ -11,7 +9,7 @@ use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum AttributeGroupTarget {
     ReturnValue,
     Function,
@@ -40,7 +38,7 @@ impl From<usize> for AttributeGroupTarget {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Attribute {
     Alignment { alignment: usize },
     AlwaysInline,
@@ -639,11 +637,11 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone)]
 pub struct AttributeGroup {
     pub group_id: usize,
     pub target: AttributeGroupTarget,
-    pub attributes: Vec<AttributeRef>,
+    pub attributes: Vec<Attribute>,
 }
 
 impl Display for AttributeGroup {
@@ -702,7 +700,7 @@ impl ProcessRecord<AttributeGroup> for bitcode::Bitcode {
                 }
             };
 
-            attributes.push(AttributeRef::new(attribute));
+            attributes.push(attribute);
         }
 
         let attr_group = AttributeGroup {
@@ -713,65 +711,7 @@ impl ProcessRecord<AttributeGroup> for bitcode::Bitcode {
         log::info!("{}", attr_group);
 
         self.attribute_group_table
-            .insert(attr_group.group_id, AttributeGroupRef::new(attr_group));
+            .insert(attr_group.group_id, attr_group);
         return Ok(PhantomData::default());
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AttributeRef(Rc<Attribute>);
-
-impl AsRef<Attribute> for AttributeRef {
-    fn as_ref(&self) -> &Attribute {
-        self.0.as_ref()
-    }
-}
-
-impl Deref for AttributeRef {
-    type Target = Attribute;
-
-    fn deref(&self) -> &Attribute {
-        self.0.deref()
-    }
-}
-
-impl Display for AttributeRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl AttributeRef {
-    pub fn new(ty: Attribute) -> Self {
-        Self(Rc::new(ty))
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AttributeGroupRef(Rc<AttributeGroup>);
-
-impl AsRef<AttributeGroup> for AttributeGroupRef {
-    fn as_ref(&self) -> &AttributeGroup {
-        self.0.as_ref()
-    }
-}
-
-impl Deref for AttributeGroupRef {
-    type Target = AttributeGroup;
-
-    fn deref(&self) -> &AttributeGroup {
-        self.0.deref()
-    }
-}
-
-impl Display for AttributeGroupRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-
-impl AttributeGroupRef {
-    pub fn new(ty: AttributeGroup) -> Self {
-        Self(Rc::new(ty))
     }
 }

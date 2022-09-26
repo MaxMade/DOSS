@@ -42,8 +42,8 @@ pub struct Function {
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
     pub instructions: Vec<instruction::InstructionRef>,
 
-    pub attributes: Vec<attribute::AttributeRef>,
-    pub ret_attributes: Vec<attribute::AttributeRef>,
+    pub attributes: Vec<attribute::Attribute>,
+    pub ret_attributes: Vec<attribute::Attribute>,
 }
 
 impl Function {
