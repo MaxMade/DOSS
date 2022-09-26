@@ -45,7 +45,7 @@ impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        for parameter in function.as_ref().borrow().parameters.iter() {
+        for parameter in function.as_mut().parameters.iter() {
             self.operands
                 .push_front(operand::Operand::LocalVariable(parameter.clone()));
         }

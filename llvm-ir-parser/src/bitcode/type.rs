@@ -1,13 +1,11 @@
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
-use std::ops::Deref;
-use std::rc::Rc;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
@@ -411,20 +409,20 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 }
 
                 /* Try to get struct name */
-                let name = self.types.last().map_or(None, |ty| match ty.deref() {
+                let name = self.types.last().map_or(None, |ty| match &*ty.as_ref() {
                     Type::StructName { name } => Some(name.clone()),
                     _ => None,
                 });
 
                 /* XXX: May remove StructName afterwards */
-                if let Some(ty) = self.types.last() {
-                    match ty.as_ref() {
-                        ty::Type::StructName { .. } => {
-                            self.types.pop();
-                        }
-                        _ => { /* Nothing to do here */ }
-                    }
-                }
+                if self.types.last().map_or(false, |e| match *e.as_ref() {
+                    Type::StructName { .. } => true,
+                    _ => false,
+                }) {
+                    self.types.pop()
+                } else {
+                    None
+                };
 
                 let structure = Type::Struct {
                     name,
@@ -649,33 +647,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
     }
 }
 
-impl AsRef<Type> for TypeRef {
-    fn as_ref(&self) -> &Type {
-        self.0.as_ref()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TypeRef(Rc<Type>);
-
-impl Deref for TypeRef {
-    type Target = Type;
-
-    fn deref(&self) -> &Type {
-        self.0.deref()
-    }
-}
-
-impl Display for TypeRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-impl TypeRef {
-    pub fn new(ty: Type) -> Self {
-        Self(Rc::new(ty))
-    }
-}
+pub type TypeRef = reference::Reference<Type>;
 
 pub trait Typed {
     fn typed(&self) -> TypeRef;

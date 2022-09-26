@@ -1,19 +1,18 @@
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
-use std::ops::Deref;
-use std::rc::Rc;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
 /// Constant Information
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum Constant {
     SetType {
         ty: ty::TypeRef,
@@ -33,7 +32,7 @@ pub enum Constant {
     },
     Aggregate {
         ty: ty::TypeRef,
-        values: Vec<ConstantRef>,
+        values: Vec<operand::Operand>,
     },
     // String,
     CString {
@@ -76,7 +75,7 @@ impl Display for Constant {
                 let list: Vec<String> = values.iter().map(|e| e.to_string()).collect();
                 write!(f, "{} {{{}}}", ty, list.join("; "))
             }
-            Constant::Null { ty } => match ty.as_ref() {
+            Constant::Null { ty } => match *ty.as_ref() {
                 ty::Type::Integer { .. } => {
                     write!(f, "{} 0", ty)
                 }
@@ -252,8 +251,8 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     };
 
                     match operand {
-                        operand::Operand::Constant(constant) => {
-                            constants.push(constant.clone());
+                        operand::Operand::Constant(_) => {
+                            constants.push(operand.clone());
                         }
                         _ => {}
                     }
@@ -440,12 +439,11 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         let constant = ConstantRef::new(constant);
         self.constants.push(constant.clone());
 
-        match constant.as_ref() {
+        match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
-            _ => {
-                self.operands
-                    .push_front(operand::Operand::Constant(constant));
-            }
+            _ => self
+                .operands
+                .push_front(operand::Operand::Constant(constant)),
         }
 
         return Ok(PhantomData::default());
@@ -531,12 +529,11 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         let constant = ConstantRef::new(constant);
         self.constants.push(constant.clone());
 
-        match constant.as_ref() {
+        match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
-            _ => {
-                self.operands
-                    .push_front(operand::Operand::Constant(constant));
-            }
+            _ => self
+                .operands
+                .push_front(operand::Operand::Constant(constant)),
         }
 
         return Ok(PhantomData::default());
@@ -557,33 +554,7 @@ impl Typed for Constant {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConstantRef(Rc<Constant>);
-
-impl AsRef<Constant> for ConstantRef {
-    fn as_ref(&self) -> &Constant {
-        self.0.as_ref()
-    }
-}
-
-impl Deref for ConstantRef {
-    type Target = Constant;
-
-    fn deref(&self) -> &Constant {
-        self.0.deref()
-    }
-}
-
-impl Display for ConstantRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
-    }
-}
-impl ConstantRef {
-    pub fn new(ty: Constant) -> Self {
-        Self(Rc::new(ty))
-    }
-}
+pub type ConstantRef = reference::Reference<Constant>;
 
 impl Typed for ConstantRef {
     fn typed(&self) -> ty::TypeRef {

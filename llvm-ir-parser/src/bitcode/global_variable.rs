@@ -1,18 +1,16 @@
 use crate::bitcode::operand;
 use crate::bitcode::r#type::Typed;
-use std::cell::RefCell;
 use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
-use std::rc::Rc;
-
-use crate::bitcode::r#type as ty;
-use crate::bitcode::record;
-use crate::codes;
-use crate::error;
 
 use crate::bitcode::bitcode;
+use crate::bitcode::r#type as ty;
+use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
+use crate::codes;
+use crate::error;
 
 /// (Global) Variable Information
 #[derive(Debug, PartialEq, Eq)]
@@ -251,29 +249,10 @@ impl Typed for GlobalVariable {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GlobalVariableRef(Rc<RefCell<GlobalVariable>>);
-
-impl AsRef<Rc<RefCell<GlobalVariable>>> for GlobalVariableRef {
-    fn as_ref(&self) -> &Rc<RefCell<GlobalVariable>> {
-        &self.0
-    }
-}
-
-impl Display for GlobalVariableRef {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0.borrow())
-    }
-}
-
-impl GlobalVariableRef {
-    pub fn new(variable: GlobalVariable) -> GlobalVariableRef {
-        Self(Rc::new(RefCell::new(variable)))
-    }
-}
+pub type GlobalVariableRef = reference::Reference<GlobalVariable>;
 
 impl Typed for GlobalVariableRef {
     fn typed(&self) -> ty::TypeRef {
-        self.as_ref().borrow().typed()
+        self.as_ref().typed()
     }
 }

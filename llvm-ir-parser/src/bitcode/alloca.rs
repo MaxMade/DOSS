@@ -77,6 +77,8 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
 
+        let src_operand = operand::Operand::Constant(src_operand);
+
         /* Parse alignment */
         let alignment = match record.operands.get(3) {
             Some(alignment) => 1 << (*alignment - 65),
@@ -89,7 +91,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
 
         /* Allocate new (destination) local variable */
         let function = match self.functions.get(self.current_function_idx) {
-            Some(function) => function,
+            Some(function) => function.clone(),
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
@@ -100,12 +102,8 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
 
-        let dst_operand = operand::Operand::LocalVariable(
-            function
-                .as_ref()
-                .borrow_mut()
-                .alloc_local_variable(dst_type.clone()),
-        );
+        let dst_operand = function.as_mut().alloc_local_variable(dst_type.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
         self.operands.push_front(dst_operand.clone());
 
         let alloca = instruction::Instruction::Alloca(Alloca {
@@ -116,7 +114,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
         log::info!("{}", alloca);
         let alloca = instruction::InstructionRef::new(alloca);
 
-        function.as_ref().borrow_mut().instructions.push(alloca);
+        function.as_mut().instructions.push(alloca);
         return Ok(PhantomData::default());
     }
 }
