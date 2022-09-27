@@ -2,22 +2,42 @@ mod bitcode;
 mod codes;
 mod error;
 
+use clap::Parser;
 use env_logger;
-use std::env;
 use std::process;
 
+#[derive(Parser)]
+#[clap(author, version, about, long_about = None)]
+struct Cli {
+    /// Bitcode name to operate on.
+    #[clap(value_parser)]
+    file: String,
+
+    /// Turn debugging information on.
+    #[clap(short, long, action = clap::ArgAction::Count)]
+    verbose: u8,
+}
+
 fn main() -> Result<process::ExitCode, error::JitError> {
-    let args: Vec<String> = env::args().collect();
-    if args.len() != 2 {
-        eprintln!("Usage: {} BITCODE-FILE", args[0]);
-        process::exit(1);
+    /* Process command line arguments */
+    let cli = Cli::parse();
+
+    /* Initialize environment logger */
+    let verbose = cli.verbose;
+    let mut builder = env_logger::Builder::from_default_env();
+    if verbose == 0 {
+        builder.init();
+    } else if verbose == 1 {
+        builder.filter(None, log::LevelFilter::Info).init();
+    } else if verbose == 2 {
+        builder.filter(None, log::LevelFilter::Debug).init();
+    } else {
+        builder.filter(None, log::LevelFilter::Trace).init();
     }
 
-    /* Initialize enviroment logger */
-    env_logger::init();
-
     /* Read bitcode file */
-    let bitcode = match std::fs::read(&args[1]) {
+    let file = cli.file.clone();
+    let bitcode = match std::fs::read(file) {
         Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to read bitcode file: {}", error);
