@@ -16,6 +16,10 @@ struct Cli {
     /// Turn debugging information on.
     #[clap(short, long, action = clap::ArgAction::Count)]
     verbose: u8,
+
+    /// Dump parsed information.
+    #[clap(long, value_parser, value_name = "dump-ir")]
+    dump_ir: bool,
 }
 
 fn main() -> Result<process::ExitCode, error::JitError> {
@@ -41,7 +45,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
         Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to read bitcode file: {}", error);
-            return Ok(process::ExitCode::from(1));
+            return Ok(process::ExitCode::FAILURE);
         }
     };
 
@@ -56,6 +60,72 @@ fn main() -> Result<process::ExitCode, error::JitError> {
             return Err(error);
         }
     };
+
+    /* Dump LLVM IR code */
+    let dump = cli.dump_ir;
+    if dump {
+        /* Dump Module Information */
+        if let Some(source_file) = &bitcode.source_filename {
+            println!("source_filename = \"{}\"", source_file)
+        }
+        if let Some(target_datalayout) = &bitcode.data_layout {
+            println!("target datalayoput = \"{}\"", target_datalayout)
+        }
+        if let Some(target_triple) = &bitcode.triple {
+            println!("taget triple = \"{}\"", target_triple)
+        }
+
+        println!();
+
+        /* Dump Global Variables */
+        for global_variable in bitcode.global_variables.iter().map(|e| e.as_ref()) {
+            /* TODO: Implement Intial Value */
+            println!(
+                "{} = {} {} {}, align {}",
+                global_variable,
+                global_variable.linkage,
+                global_variable.visibility,
+                global_variable.ty,
+                global_variable.alignment
+            );
+        }
+
+        println!();
+
+        /* Dump Functions */
+        for function in bitcode.functions.iter().map(|e| e.as_ref()) {
+            /* Dump Function Attributes */
+            let attributes: Vec<String> =
+                function.attributes.iter().map(|e| e.to_string()).collect();
+            println!("Function Attrs: {}", attributes.join(", "));
+
+            /* Dump Function Signature */
+            let parameters: Vec<String> = function
+                .parameters
+                .iter()
+                .map(|e| {
+                    let e = e.as_ref();
+                    let parameter_attributes: Vec<String> =
+                        e.attributes.iter().map(|e| e.clone().to_string()).collect();
+                    format!("{} {} {}", e.ty, parameter_attributes.join(", "), e)
+                })
+                .collect();
+            println!(
+                "define {} {} {}({}) {{",
+                function.preemption_specifier,
+                function.ret_ty,
+                function,
+                parameters.join(", ")
+            );
+
+            /* Dump IR Code */
+            for instruction in function.instructions.iter().map(|e| e.as_ref()) {
+                println!("  {}", instruction);
+            }
+
+            println!("}}");
+        }
+    }
 
     let exit_status = 0;
     Ok(process::ExitCode::from(exit_status))
