@@ -5,8 +5,10 @@ use std::marker::PhantomData;
 use crate::bitcode::bitcode;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
 use crate::error;
 
 /// (Global) Variable Information
@@ -19,13 +21,14 @@ pub struct Alloca {
 
 impl Display for Alloca {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let dst_pointee_type = match &*self.dst_operand.typed().as_ref() {
+            ty::Type::Pointer { ty, .. } => ty.clone(),
+            _ => panic!("Type of destination operand must be a pointer!"),
+        };
         write!(
             f,
             "{} = alloca {}, {}, align {}",
-            self.dst_operand,
-            self.dst_operand.typed(),
-            self.src_operand,
-            self.alignment
+            self.dst_operand, dst_pointee_type, self.src_operand, self.alignment
         )
     }
 }
@@ -48,13 +51,34 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
         let dst_type = match self.types.get(dst_type) {
-            Some(dst_type) => dst_type,
+            Some(dst_type) => reference::Reference::new(ty::Type::Pointer {
+                ty: dst_type.clone(),
+                addr_space: 0,
+            }),
             None => {
                 let error = error::JitError::UnknownType;
                 log::error!(
                     "Unable to process destination operand type of alloca: {}",
                     error
                 );
+                return Err(error);
+            }
+        };
+
+        /* Parse source type */
+        let src_type = match record.operands.get(1) {
+            Some(src_type) => *src_type,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process source operand type of alloca: {}", error);
+                return Err(error);
+            }
+        };
+        let src_type = match self.types.get(src_type) {
+            Some(src_type) => src_type.clone(),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to process source operand type of alloca: {}", error);
                 return Err(error);
             }
         };
@@ -76,6 +100,12 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+
+        if src_operand.as_ref().typed() != src_type {
+            let error = error::JitError::InvalidRecordOperandType;
+            log::error!("Unexpected source operand type: {}", error);
+            return Err(error);
+        }
 
         let src_operand = operand::Operand::Constant(src_operand);
 
