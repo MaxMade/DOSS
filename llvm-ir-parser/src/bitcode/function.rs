@@ -28,6 +28,7 @@ pub struct Function {
     pub parameters: Vec<local_variable::LocalVariableRef>,
     pub local_variables: VecDeque<local_variable::LocalVariableRef>,
     pub ty: ty::TypeRef,
+    pub ret_ty: ty::TypeRef,
     pub alignment: usize,
     pub linkage: codes::linkage_code::LinkageCode,
     pub constant: bool,
@@ -114,6 +115,19 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             None => {
                 let error = error::JitError::UnknownType;
                 log::error!("Unable to parse type of function entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        let (ret_ty, param_tys, variadic) = match &*ty.as_ref() {
+            ty::Type::Function {
+                ret_ty,
+                param_tys,
+                variadic,
+            } => (ret_ty.clone(), param_tys.clone(), variadic.clone()),
+            _ => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to parse type of function parameter: {}", error);
                 return Err(error);
             }
         };
@@ -334,23 +348,12 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
                 }
             };
 
-        /* Create parameter list */
+        /* Parse parameters */
         let mut params = Vec::new();
-        match &*ty.as_ref() {
-            ty::Type::Function { param_tys, .. } => {
-                for param_ty in param_tys.iter() {
-                    let parameter =
-                        local_variable::LocalVariable::new(params.len(), param_ty.clone());
-                    let parameter = local_variable::LocalVariableRef::new(parameter);
-                    params.push(parameter);
-                }
-            }
-
-            _ => {
-                let error = error::JitError::UnknownType;
-                log::error!("Unable to parse type of function parameter: {}", error);
-                return Err(error);
-            }
+        for param_ty in param_tys.iter() {
+            let parameter = local_variable::LocalVariable::new(params.len(), param_ty.clone());
+            let parameter = local_variable::LocalVariableRef::new(parameter);
+            params.push(parameter);
         }
 
         /* Add attributes */
@@ -392,21 +395,6 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         }
 
         if log::log_enabled!(log::Level::Info) {
-            let variadic = match *ty.as_ref() {
-                ty::Type::Function { variadic, .. } => variadic,
-                _ => todo!(),
-            };
-
-            let ret_ty = match &*ty.as_ref() {
-                ty::Type::Function { ret_ty, .. } => ret_ty.clone(),
-                _ => todo!(),
-            };
-
-            let variadic = match variadic {
-                true => ", ...",
-                false => "",
-            };
-
             let mut parameter_list: Vec<String> = Vec::new();
             for parameter in parameters.iter().cloned() {
                 let mut parameter_list_entry = String::new();
@@ -429,6 +417,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             parameters,
             local_variables: VecDeque::new(),
             ty,
+            ret_ty,
             alignment: 1 << (alignment - 1),
             linkage,
             constant,
