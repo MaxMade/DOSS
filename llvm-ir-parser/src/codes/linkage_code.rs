@@ -22,19 +22,19 @@ pub enum LinkageCode {
 impl Display for LinkageCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            LinkageCode::External => write!(f, "External"),
-            LinkageCode::Weak => write!(f, "Weak"),
-            LinkageCode::Appending => write!(f, "Appending"),
-            LinkageCode::Internal => write!(f, "Internal"),
-            LinkageCode::LinkOnce => write!(f, "LinkOnce"),
-            LinkageCode::DllImport => write!(f, "DllImport"),
-            LinkageCode::DLLExport => write!(f, "DLLExport"),
-            LinkageCode::ExternWeak => write!(f, "ExternWeak"),
-            LinkageCode::Common => write!(f, "Common"),
-            LinkageCode::Private => write!(f, "Private"),
-            LinkageCode::WeakOdr => write!(f, "WeakOdr"),
-            LinkageCode::LinkonceOdr => write!(f, "LinkonceOdr"),
-            LinkageCode::AvailableExternally => write!(f, "AvailableExternally"),
+            LinkageCode::External => write!(f, "external"),
+            LinkageCode::Weak => write!(f, "weak"),
+            LinkageCode::Appending => write!(f, "appending"),
+            LinkageCode::Internal => write!(f, "internal"),
+            LinkageCode::LinkOnce => write!(f, "link_once"),
+            LinkageCode::DllImport => write!(f, "dll_import"),
+            LinkageCode::DLLExport => write!(f, "dll_export"),
+            LinkageCode::ExternWeak => write!(f, "extern_weak"),
+            LinkageCode::Common => write!(f, "common"),
+            LinkageCode::Private => write!(f, "private"),
+            LinkageCode::WeakOdr => write!(f, "weak_odr"),
+            LinkageCode::LinkonceOdr => write!(f, "link_onc_eodr"),
+            LinkageCode::AvailableExternally => write!(f, "available_externally"),
         }
     }
 }
