@@ -3,6 +3,7 @@ use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
+use crate::bitcode::constant;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
@@ -21,10 +22,33 @@ pub struct Alloca {
 
 impl Display for Alloca {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        /* Try to evaluate source operand */
+        let src_operand_value = match &self.src_operand {
+            operand::Operand::Constant(constant) => match &*constant.as_ref() {
+                constant::Constant::Integer { value, .. } => Some(*value),
+                _ => panic!("Source operand must be constant integer value!"),
+            },
+            _ => None,
+        };
+
+        /* Get destination pointee type */
         let dst_pointee_type = match &*self.dst_operand.typed().as_ref() {
             ty::Type::Pointer { ty, .. } => ty.clone(),
             _ => panic!("Type of destination operand must be a pointer!"),
         };
+
+        /* Use short format */
+        if let Some(value) = src_operand_value {
+            if value == 1 {
+                return write!(
+                    f,
+                    "{} = alloca {}, align {}",
+                    self.dst_operand, dst_pointee_type, self.alignment
+                );
+            }
+        }
+
+        /* Use fallback format */
         write!(
             f,
             "{} = alloca {}, {}, align {}",
@@ -82,6 +106,14 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+        match &*src_type.as_ref() {
+            ty::Type::Integer { .. } => { /* Nothing to do here */ }
+            _ => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to evaluate source operand of alloca: {}", error);
+                return Err(error);
+            }
+        }
 
         /* Parse src_operand */
         let src_operand = match record.operands.get(2) {
