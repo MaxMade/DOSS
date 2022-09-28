@@ -12,9 +12,9 @@ pub enum VisibilityCode {
 impl Display for VisibilityCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            VisibilityCode::Default => write!(f, "Default"),
-            VisibilityCode::Hidden => write!(f, "Hidden"),
-            VisibilityCode::Protected => write!(f, "Protected"),
+            VisibilityCode::Default => write!(f, "global"),
+            VisibilityCode::Hidden => write!(f, "hidden"),
+            VisibilityCode::Protected => write!(f, "protected"),
         }
     }
 }
