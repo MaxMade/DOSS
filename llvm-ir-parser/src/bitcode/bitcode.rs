@@ -463,6 +463,24 @@ impl Bitcode {
             self.current_function_idx += 1;
         }
 
+        /* Update constant initializer value of global variables */
+        if let codes::block_id::BlockID::Module = block_id {
+            for mut global_variable in self.global_variables.iter().map(|e| e.as_mut()) {
+                if global_variable.init_val_idx > self.operands.len() {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to read initializer operand of global variable width module description: {}", error);
+                    return Err(error);
+                }
+
+                let operand = match global_variable.init_val_idx {
+                    0 => None,
+                    idx => Some(self.operands[self.operands.len() - idx].clone()),
+                };
+
+                global_variable.initializer = operand;
+            }
+        }
+
         Ok(())
     }
 

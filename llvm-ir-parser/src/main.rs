@@ -79,13 +79,15 @@ fn main() -> Result<process::ExitCode, error::JitError> {
 
         /* Dump Global Variables */
         for global_variable in bitcode.global_variables.iter().map(|e| e.as_ref()) {
-            /* TODO: Implement Intial Value */
             println!(
                 "{} = {} {} {}, align {}",
                 global_variable,
                 global_variable.linkage,
                 global_variable.visibility,
-                global_variable.ty,
+                global_variable
+                    .initializer
+                    .as_ref()
+                    .map_or(String::from("?"), |e| e.to_string()),
                 global_variable.alignment
             );
         }
