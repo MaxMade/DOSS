@@ -1,0 +1,117 @@
+use crate::bitcode::r#type::Typed;
+use std::fmt::Display;
+
+use crate::bitcode::constant;
+use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
+use crate::error;
+
+#[derive(Debug, PartialEq, Clone)]
+pub enum Value {
+    Bool { ty: ty::TypeRef, value: bool },
+
+    Character { ty: ty::TypeRef, value: char },
+
+    Integer { ty: ty::TypeRef, value: isize },
+
+    Float { ty: ty::TypeRef, value: f64 },
+
+    Array { ty: ty::TypeRef, values: Vec<Value> },
+
+    Structure { ty: ty::TypeRef, values: Vec<Value> },
+
+    Pointer { ty: ty::TypeRef, value: usize },
+}
+
+impl Eq for Value {}
+
+impl Display for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Value::Bool { value, .. } => write!(f, "{}", value),
+            Value::Character { value, .. } => write!(f, "{}", value),
+            Value::Integer { value, .. } => write!(f, "{}", value),
+            Value::Float { value, .. } => write!(f, "{}", value),
+            Value::Pointer { value, .. } => write!(f, "0x{:x}", value),
+            Value::Array { values, .. } => {
+                let values: Vec<String> = values.iter().map(|e| e.to_string()).collect();
+                write!(f, "[{}]", values.join(", "))
+            }
+            Value::Structure { values, .. } => {
+                let values: Vec<String> = values.iter().map(|e| e.to_string()).collect();
+                write!(f, "{{{}}}", values.join(", "))
+            }
+        }
+    }
+}
+
+impl TryFrom<constant::ConstantRef> for Value {
+    type Error = error::JitError;
+
+    fn try_from(constant: constant::ConstantRef) -> Result<Self, error::JitError> {
+        match &*constant.as_ref() {
+            constant::Constant::Null { ty } => match &*ty.as_ref() {
+                ty::Type::Float => Ok(Self::Float {
+                    ty: ty.clone(),
+                    value: 0.0,
+                }),
+                ty::Type::Double => Ok(Self::Float {
+                    ty: ty.clone(),
+                    value: 0.0,
+                }),
+                ty::Type::Integer { .. } => Ok(Self::Integer {
+                    ty: ty.clone(),
+                    value: 0,
+                }),
+                ty::Type::Pointer { .. } => Ok(Self::Pointer {
+                    ty: ty.clone(),
+                    value: 0,
+                }),
+                ty::Type::Function { .. } => Ok(Self::Pointer {
+                    ty: ty.clone(),
+                    value: 0,
+                }),
+                _ => {
+                    let error = error::JitError::NonMatchingType;
+                    log::error!("Unable to convert {} to Value: {}", constant, error);
+                    return Err(error);
+                }
+            },
+            constant::Constant::Integer { ty, value } => Ok(Self::Integer {
+                ty: ty.clone(),
+                value: *value,
+            }),
+            constant::Constant::Float { ty, value } => Ok(Self::Float {
+                ty: ty.clone(),
+                value: *value,
+            }),
+            constant::Constant::Aggregate { .. } => {
+                todo!("TODO: Implement Value::try_from({})", constant)
+            }
+            constant::Constant::CString { .. } => {
+                todo!("TODO: Implement Value::try_from({})", constant)
+            }
+            _ => {
+                let error = error::JitError::NonMatchingType;
+                log::error!("Unable to convert {} to Value: {}", constant, error);
+                return Err(error);
+            }
+        }
+    }
+}
+
+impl Typed for Value {
+    fn typed(&self) -> ty::TypeRef {
+        match self {
+            Value::Bool { ty, .. }
+            | Value::Character { ty, .. }
+            | Value::Integer { ty, .. }
+            | Value::Float { ty, .. }
+            | Value::Array { ty, .. }
+            | Value::Structure { ty, .. }
+            | Value::Pointer { ty, .. } => {
+                return ty.clone();
+            }
+        }
+    }
+}
