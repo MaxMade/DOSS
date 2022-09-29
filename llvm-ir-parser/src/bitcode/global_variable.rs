@@ -21,6 +21,7 @@ pub struct GlobalVariable {
     pub(in crate::bitcode) section: usize,
 
     pub identifier: String,
+    pub initializer: Option<operand::Operand>,
     pub ty: ty::TypeRef,
     pub alignment: usize,
     pub linkage: codes::linkage_code::LinkageCode,
@@ -218,6 +219,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             init_val_idx,
             section,
             identifier: "?".to_string(),
+            initializer: None,
             ty,
             alignment: 1 << (alignment - 1),
             linkage,
