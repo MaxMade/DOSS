@@ -1,11 +1,30 @@
 use std::fmt::Display;
 
+/// Abstraction of Abbreviation ID Codes
 #[derive(Debug, Copy, Clone, PartialEq)]
 pub enum AbbreviationID {
+    /// End current block.
+    ///
+    /// Encoding: `[END_BLOCK, <align32bits>]`.
     EndBlock,
+    /// Enter new subblock.
+    ///
+    /// Encoding: `[ENTER_SUBBLOCK, blockid (vbr8), newabbrevlen (vbr4), <align32bits>, blocklen (32)]`.
     EnterSubblock,
+    /// Define new abbreviation.
+    ///
+    /// Encoding: `[DEFINE_ABBREV, numabbrevops (vbr5), abbrevop0, abbrevop1, ...]`.
+    /// See [AbbreviationOperandCode](crate::codes::abbreviation_operand_code::AbbreviationOperandCode) for encoding of
+    /// abbrevation operands.
     DefineAbbreviation,
+    /// Add new unabbreviated record.
+    ///
+    /// Encoding: `[UNABBREV_RECORD, code (vbr6), numops (vbr6), op0 (vbr6), op1 (vbr6), ...].
     UnabbreviatedRecord,
+    /// Add new (application-specific) abbreviated record.
+    ///
+    /// Encoding: `[<abbrevid>, fields...]`. The assocaited ID is implicitly derived (starting
+    /// from 4).
     AbbreviatedRecord(usize),
 }
 
