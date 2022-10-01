@@ -58,7 +58,7 @@ pub enum AttributeKindCode {
     Returned = 22,
     /// Indicate the function returns twice (for example using `setjmp`).
     ReturnsTwice = 23,
-    // TODO: Add documentation for AttributeKindCode::SExt
+    /// Indicate that the parameter should be signed extended.
     SExt = 24,
     /// Specify the required alignment for storing parameter to a stack slot.
     StackAlignment = 25,
@@ -78,7 +78,7 @@ pub enum AttributeKindCode {
     SanitizeMemory = 32,
     /// Require an unwind table.
     UwTable = 33,
-    // TODO: Add documentation for AttributeKindCode::ZExt
+    /// Indicate that the parameter should be zero extended.
     ZExt = 34,
     /// Recognize the function as non builtin.
     Builtin = 35,
@@ -460,6 +460,214 @@ impl TryFrom<usize> for AttributeKindCode {
             let error = error::JitError::InvalidAttributeKindCode { code: value };
             log::error!("{}", error);
             return Err(error);
+        }
+    }
+}
+
+impl AttributeKindCode {
+    /// Check if attribute kind is applicable to functions.
+    ///
+    /// # Examples
+    /// ```
+    /// let attribute = AttributeKindCode::AlwaysInline;
+    /// assert_eq!(attribute.is_function_attribute(), true);
+    /// ```
+    pub fn is_function_attribute(&self) -> bool {
+        match self {
+            AttributeKindCode::Alignment => true,
+            AttributeKindCode::AlwaysInline => true,
+            AttributeKindCode::ByVal => false,
+            AttributeKindCode::InlineHint => true,
+            AttributeKindCode::InReg => false,
+            AttributeKindCode::MinSize => true,
+            AttributeKindCode::Naked => true,
+            AttributeKindCode::Nest => false,
+            AttributeKindCode::NoAlias => false,
+            AttributeKindCode::NoBuiltin => true,
+            AttributeKindCode::NoCapture => false,
+            AttributeKindCode::NoDuplicate => true,
+            AttributeKindCode::NoImplicitFloat => true,
+            AttributeKindCode::NoInline => true,
+            AttributeKindCode::NonLazyBind => true,
+            AttributeKindCode::NoRedZone => true,
+            AttributeKindCode::NoReturn => true,
+            AttributeKindCode::NoUnwind => true,
+            AttributeKindCode::OptimizeForSize => true,
+            AttributeKindCode::ReadNone => true,
+            AttributeKindCode::ReadOnly => true,
+            AttributeKindCode::Returned => false,
+            AttributeKindCode::ReturnsTwice => true,
+            AttributeKindCode::SExt => false,
+            AttributeKindCode::StackAlignment => false,
+            AttributeKindCode::StackProtect => true,
+            AttributeKindCode::StackProtectReq => true,
+            AttributeKindCode::StackProtectStrong => true,
+            AttributeKindCode::StructRet => {
+                todo!("TODO: Implement branch for AttributeKindCode::StructRet")
+            }
+            AttributeKindCode::SanitizeAddress => true,
+            AttributeKindCode::SanitizeThread => true,
+            AttributeKindCode::SanitizeMemory => true,
+            AttributeKindCode::UwTable => true,
+            AttributeKindCode::ZExt => false,
+            AttributeKindCode::Builtin => true,
+            AttributeKindCode::Cold => true,
+            AttributeKindCode::OptimizeNone => true,
+            AttributeKindCode::InAlloca => false,
+            AttributeKindCode::NonNull => false,
+            AttributeKindCode::JumpTable => true,
+            AttributeKindCode::Dereferenceable => false,
+            AttributeKindCode::DereferenceableOrNull => false,
+            AttributeKindCode::Convergent => true,
+            AttributeKindCode::SafeStack => true,
+            AttributeKindCode::ArgMemOnly => true,
+            AttributeKindCode::SwiftSelf => false,
+            AttributeKindCode::SwiftError => false,
+            AttributeKindCode::NoRecurse => true,
+            AttributeKindCode::InaccessibleMemOnly => true,
+            AttributeKindCode::InaccessibleMemOrArgMemOnly => true,
+            AttributeKindCode::AllocSize => true,
+            AttributeKindCode::WriteOnly => true,
+            AttributeKindCode::Speculatable => true,
+            AttributeKindCode::StrictFp => true,
+            AttributeKindCode::SanitizeHWAddress => true,
+            AttributeKindCode::NoCfCheck => true,
+            AttributeKindCode::OptimizeForFuzzing => true,
+            AttributeKindCode::ShadowCallStack => true,
+            AttributeKindCode::SpeculativeLoadHardening => true,
+            AttributeKindCode::ImmArg => false,
+            AttributeKindCode::WillReturn => true,
+            AttributeKindCode::NoFree => true,
+            AttributeKindCode::NoSync => true,
+            AttributeKindCode::SanitizeMemtag => true,
+            AttributeKindCode::Preallocated => false,
+            AttributeKindCode::NoMerge => true,
+            AttributeKindCode::NullPointerIsValid => true,
+            AttributeKindCode::NoUndef => true,
+            AttributeKindCode::ByRef => false,
+            AttributeKindCode::MustProgress => true,
+            AttributeKindCode::NoCallback => {
+                todo!("TODO: Implement branch for AttributeKindCode::NoCallback")
+            }
+            AttributeKindCode::Hot => true,
+            AttributeKindCode::NoProfile => true,
+            AttributeKindCode::VScaleRange => true,
+            AttributeKindCode::SwiftAsync => false,
+            AttributeKindCode::NoSanitizeCoverage => true,
+            AttributeKindCode::ElementType => false,
+            AttributeKindCode::DisableSanitizerInstrumentation => true,
+            AttributeKindCode::NoSanitizeBounds => true,
+            AttributeKindCode::AllocAlign => false,
+            AttributeKindCode::AllocatedPointer => false,
+            AttributeKindCode::AllocKind => true,
+            AttributeKindCode::PresplitCoroutine => {
+                todo!("TODO: Implement branch for AttributeKindCode::PresplitCoroutine")
+            }
+            AttributeKindCode::FnRetThunkExtern => true,
+            AttributeKindCode::SkipProfile => true,
+        }
+    }
+
+    /// Check if attribute kind is applicable to parameters or return values.
+    ///
+    /// # Examples
+    /// ```
+    /// let attribute = AttributeKindCode::Alignment;
+    /// assert_eq!(attribute.is_is_parameter_return_attribute(), true);
+    /// ```
+    pub fn is_parameter_return_attribute(&self) -> bool {
+        match self {
+            AttributeKindCode::Alignment => true,
+            AttributeKindCode::AlwaysInline => false,
+            AttributeKindCode::ByVal => true,
+            AttributeKindCode::InlineHint => false,
+            AttributeKindCode::InReg => true,
+            AttributeKindCode::MinSize => false,
+            AttributeKindCode::Naked => false,
+            AttributeKindCode::Nest => true,
+            AttributeKindCode::NoAlias => true,
+            AttributeKindCode::NoBuiltin => false,
+            AttributeKindCode::NoCapture => true,
+            AttributeKindCode::NoDuplicate => false,
+            AttributeKindCode::NoImplicitFloat => false,
+            AttributeKindCode::NoInline => false,
+            AttributeKindCode::NonLazyBind => false,
+            AttributeKindCode::NoRedZone => false,
+            AttributeKindCode::NoReturn => false,
+            AttributeKindCode::NoUnwind => false,
+            AttributeKindCode::OptimizeForSize => false,
+            AttributeKindCode::ReadNone => false,
+            AttributeKindCode::ReadOnly => false,
+            AttributeKindCode::Returned => true,
+            AttributeKindCode::ReturnsTwice => false,
+            AttributeKindCode::SExt => true,
+            AttributeKindCode::StackAlignment => true,
+            AttributeKindCode::StackProtect => false,
+            AttributeKindCode::StackProtectReq => false,
+            AttributeKindCode::StackProtectStrong => false,
+            AttributeKindCode::StructRet => {
+                todo!("TODO: Implement branch for AttributeKindCode::StructRet")
+            }
+            AttributeKindCode::SanitizeAddress => false,
+            AttributeKindCode::SanitizeThread => false,
+            AttributeKindCode::SanitizeMemory => false,
+            AttributeKindCode::UwTable => false,
+            AttributeKindCode::ZExt => true,
+            AttributeKindCode::Builtin => false,
+            AttributeKindCode::Cold => false,
+            AttributeKindCode::OptimizeNone => false,
+            AttributeKindCode::InAlloca => true,
+            AttributeKindCode::NonNull => true,
+            AttributeKindCode::JumpTable => false,
+            AttributeKindCode::Dereferenceable => true,
+            AttributeKindCode::DereferenceableOrNull => true,
+            AttributeKindCode::Convergent => false,
+            AttributeKindCode::SafeStack => false,
+            AttributeKindCode::ArgMemOnly => false,
+            AttributeKindCode::SwiftSelf => true,
+            AttributeKindCode::SwiftError => true,
+            AttributeKindCode::NoRecurse => false,
+            AttributeKindCode::InaccessibleMemOnly => false,
+            AttributeKindCode::InaccessibleMemOrArgMemOnly => false,
+            AttributeKindCode::AllocSize => false,
+            AttributeKindCode::WriteOnly => false,
+            AttributeKindCode::Speculatable => false,
+            AttributeKindCode::StrictFp => false,
+            AttributeKindCode::SanitizeHWAddress => false,
+            AttributeKindCode::NoCfCheck => false,
+            AttributeKindCode::OptimizeForFuzzing => false,
+            AttributeKindCode::ShadowCallStack => false,
+            AttributeKindCode::SpeculativeLoadHardening => false,
+            AttributeKindCode::ImmArg => true,
+            AttributeKindCode::WillReturn => false,
+            AttributeKindCode::NoFree => true,
+            AttributeKindCode::NoSync => false,
+            AttributeKindCode::SanitizeMemtag => false,
+            AttributeKindCode::Preallocated => true,
+            AttributeKindCode::NoMerge => false,
+            AttributeKindCode::NullPointerIsValid => false,
+            AttributeKindCode::NoUndef => true,
+            AttributeKindCode::ByRef => true,
+            AttributeKindCode::MustProgress => false,
+            AttributeKindCode::NoCallback => {
+                todo!("TODO: Implement branch for AttributeKindCode::NoCallback")
+            }
+            AttributeKindCode::Hot => false,
+            AttributeKindCode::NoProfile => false,
+            AttributeKindCode::VScaleRange => false,
+            AttributeKindCode::SwiftAsync => true,
+            AttributeKindCode::NoSanitizeCoverage => false,
+            AttributeKindCode::ElementType => true,
+            AttributeKindCode::DisableSanitizerInstrumentation => false,
+            AttributeKindCode::NoSanitizeBounds => false,
+            AttributeKindCode::AllocAlign => true,
+            AttributeKindCode::AllocatedPointer => true,
+            AttributeKindCode::AllocKind => false,
+            AttributeKindCode::PresplitCoroutine => {
+                todo!("TODO: Implement branch for AttributeKindCode::PresplitCoroutine")
+            }
+            AttributeKindCode::FnRetThunkExtern => false,
+            AttributeKindCode::SkipProfile => false,
         }
     }
 }
