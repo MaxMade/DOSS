@@ -3,92 +3,190 @@ use std::fmt::Display;
 
 use crate::error;
 
+/// Attributes Kinds
+///
+/// See [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes) and
+/// [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
 #[derive(Debug, PartialEq)]
 pub enum AttributeKindCode {
+    /// Align the parameter/function.
     Alignment = 1,
+    /// Always inline the function.
     AlwaysInline = 2,
+    // Pass the argument by value.
     ByVal = 3,
+    /// May inline the function.
     InlineHint = 4,
+    // Pass the argument in register.
     InReg = 5,
+    /// Optimize the function for minimum size.
     MinSize = 6,
+    /// Disable the generation of function pro-/epilogue.
     Naked = 7,
+    /// Indicate to excise the pointer parameter using the trampoline intrinsics.
     Nest = 8,
+    /// Ensure that the memory locations pointed by (or based on) the function argument/return
+    /// value will no be externally modified (during the execution of the function).
     NoAlias = 9,
+    /// Recognize the function as non builtin.
     NoBuiltin = 10,
+    /// Indicate the callee does not capture the pointer.
     NoCapture = 11,
+    /// Indicate that calls to the function cannot be duplicated.
     NoDuplicate = 12,
+    /// Disallow implicit floating-point code.
     NoImplicitFloat = 13,
+    /// Never inline the function.
     NoInline = 14,
+    /// Suppress lazy symbol binding for the function.
     NonLazyBind = 15,
+    /// Disable the generation of a red zone.
     NoRedZone = 16,
+    /// Indicate the function will never return.
     NoReturn = 17,
+    /// Indicate the function will never raise an exception.
     NoUnwind = 18,
+    /// Optimize the function for minimum size.
     OptimizeForSize = 19,
+    /// Indicate the function computes result without reading/modifying state through any non-argument
+    /// values (and without any pointer dereferencing).
     ReadNone = 20,
+    /// Indicate the function computes result without modifying state. Only argument pointers
+    /// are dereferenced.
     ReadOnly = 21,
+    /// Indicate the function will always return its argument.
     Returned = 22,
+    /// Indicate the function returns twice (for example using `setjmp`).
     ReturnsTwice = 23,
+    // TODO: Add documentation for AttributeKindCode::SExt
     SExt = 24,
+    /// Specify the required alignment for storing parameter to a stack slot.
     StackAlignment = 25,
+    /// Indicate the function should emit a stack smashing protector.
     StackProtect = 26,
+    /// Indicate the function should *always* emit a stack smashing protector.
     StackProtectReq = 27,
+    /// Indicate the function should emit a stack smashing protector.
     StackProtectStrong = 28,
+    // TODO: Add documentation for AttributeKindCode::StructRet
     StructRet = 29,
+    /// Indicate enabled address sanitizer checks
     SanitizeAddress = 30,
+    /// Indicate enabled thread sanitizer checks
     SanitizeThread = 31,
+    /// Indicate enabled memory sanitizer checks
     SanitizeMemory = 32,
+    /// Require an unwind table.
     UwTable = 33,
+    // TODO: Add documentation for AttributeKindCode::ZExt
     ZExt = 34,
+    /// Recognize the function as non builtin.
     Builtin = 35,
+    /// Indicate that the function is rarely called.
     Cold = 36,
+    /// Skip most optimization passes for this function.
     OptimizeNone = 37,
+    /// Allow the coller to take the address of outgoing stack arguments.
     InAlloca = 38,
+    /// Indicate that the parameter/return value is not null.
     NonNull = 39,
+    /// Indicate that the function should be added to the jump-instruction table at code-generation
+    /// time.
     JumpTable = 40,
+    /// Indicate the parameter/return value is dereferencable.
     Dereferenceable = 41,
+    /// Indicate the parameter/return value is dereferencable or null.
     DereferenceableOrNull = 42,
+    /// Indicate a convergent function.
     Convergent = 43,
+    /// Indicate that safe stack protection (separate stack regions for protected return addresses/register
+    /// spills/local variable and unsafe space) is enabled.
     SafeStack = 44,
+    /// Indicate that the only memory accesses inside the function are loads/stores to
+    /// (pointer-typed) arguments.
     ArgMemOnly = 45,
+    /// Indicate the argument is the `self`/`context` parameter.
     SwiftSelf = 46,
+    // TODO: Add documentation for AttributeKindCode::SwiftError
     SwiftError = 47,
+    /// Indicate the function will not directly/indirectly called recursively.
     NoRecurse = 48,
+    /// Indicate that the function may only access memory that is not accessible by the module being compiled before return from the function.
     InaccessibleMemOnly = 49,
+    /// Indicate that the function may only access memory that is either not accessible by the module being compiled, or is pointed to by its pointer arguments
     InaccessibleMemOrArgMemOnly = 50,
+    /// Indicate that the function will always return at least a given number of bytes (or null).
     AllocSize = 51,
+    /// Indicates that the function may write to but does not read from memory visible outside the `writeonly` function.
     WriteOnly = 52,
+    /// Indicate that the function does not have any effects besides calculating its result and does not have undefined behavior.
     Speculatable = 53,
+    /// Requires strict floating-point semantics for called function.
     StrictFp = 54,
+    /// Indicate enabled hardware address sanitizer checks
     SanitizeHWAddress = 55,
+    /// Disabled control flow checks.
     NoCfCheck = 56,
+    /// Indicate that the function is optimized for maximum fuzzing signal
     OptimizeForFuzzing = 57,
+    /// Enabled shadow call stack.
     ShadowCallStack = 58,
+    /// Enabled speculative load hardening.
     SpeculativeLoadHardening = 59,
+    /// Indicate parameter requires to be immediate value.
     ImmArg = 60,
+    /// Indicate that a call of this function will either exhibit undefined behavior or comes back and continues execution at a point in the existing call stack that includes the current invocation.
     WillReturn = 61,
+    /// Indicate that the callee will not the pointer argument.
     NoFree = 62,
+    /// Indicate that the function will not communicate (synchronize) with other threads.
     NoSync = 63,
+    /// Indicate enabled memory tag sanitizer checks (for ARMv8 MTE).
     SanitizeMemtag = 64,
+    /// Indicate that the pointer parameter should really be passed by value to the function, and that the pointer parameter’s pointee has already been initialized before the call instruction.
     Preallocated = 65,
+    /// Prevent function call merging.
     NoMerge = 66,
+    /// Indicate null pointer is a valid argument.
     NullPointerIsValid = 67,
+    // TODO: Add documentation for AttributeKindCode::NoUndef
     NoUndef = 68,
+    /// Pass argument by reference.
     ByRef = 69,
+    /// Indicate the function is required to return, unwind or interact with the environment in an
+    /// observable way.
     MustProgress = 70,
+    // TODO: Add documentation for AttributeKindCode::NoCallback
     NoCallback = 71,
+    /// Indicate that the function is an hot spot of the program execution.
     Hot = 72,
+    /// Prevent instrumentation based profiling
     NoProfile = 73,
+    /// Indicate minimum/maximum vscale value for the given function.
     VScaleRange = 74,
+    /// Indicate that the parameter is the asynchronous context parameter and triggers the creation of a target-specific extended frame record to store this pointer
     SwiftAsync = 75,
+    /// Disable sanitizer coverage instrumentation for the given function.
     NoSanitizeCoverage = 76,
+    /// Specify pointer element type (compatible with opaque pointers).
     ElementType = 77,
+    /// Disable sanitizer instrumentation.
     DisableSanitizerInstrumentation = 78,
+    /// Disable bound sanitizer instrumentation.
     NoSanitizeBounds = 79,
+    /// Indicate the alignment of the return value is equal to the alignment of the given
+    /// parameter.
     AllocAlign = 80,
+    /// Indicate the parameter will be manipulated by the allocator (e.g. `realloc`).
     AllocatedPointer = 81,
+    /// Describe behaviour of an allocation function.
     AllocKind = 82,
+    // TODO: Add documentation for AttributeKindCode::PresplitCoroutine
     PresplitCoroutine = 83,
+    /// Indicate thate returns from the function should be replaced with jumps to
+    /// externally-defined architecture-specific symbols (e.g. `__x86_return_thunk` for x86).
     FnRetThunkExtern = 84,
+    /// Prevent instrumentation based profiling.
     SkipProfile = 85,
 }
 
