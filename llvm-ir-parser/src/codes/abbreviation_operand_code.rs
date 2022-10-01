@@ -3,11 +3,48 @@ use std::convert::TryFrom;
 use std::fmt::Display;
 
 #[derive(Debug, Copy, Clone, PartialEq)]
+/// Abbreviation Definiton Operands
+///
+/// See [DEFINE_ABBREV_ENCODING](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
 pub enum AbbreviationOperandCode {
+    /// Fixed-width Operand
+    ///
+    /// Encoding: `[0 (1), FIXED_ENCODING (3), width (vbr5)]`.
     FixedEncodedOperand = 1,
+    /// Variable-width Operand
+    ///
+    /// Encoding: `[0 (1), VARIABLE_ENCODING (3), width (vbr5)]`.
     VariableEncodedOperand = 2,
+    /// Array Operand
+    ///
+    /// The array operand takes no extra data, but expects another operand to follow it, indicating
+    /// the element type of the array. Its length is described by the first entry (as vbr6) of the
+    /// abbreviation.
+    ///
+    /// Encoding: `[0 (1), ARRAY_ENCODING (3)]`.
     ArrayEncodedOperand = 3,
+    /// Character Operand
+    ///
+    /// This operand takes no extra data, but is emitted as a fixed-width 6 bit value, encoding
+    /// character as follows:
+    /// ```
+    /// 'a' .. 'z' ---  0 .. 25
+    /// 'A' .. 'Z' --- 26 .. 51
+    /// '0' .. '9' --- 52 .. 61
+    /// '.' --- 62
+    /// '_' --- 63
+    /// ```
+    /// The Char6EncodedOperand will typically follow the ArrayEncodedOperand to be used as a
+    /// artificial string operand.
+    ///
+    /// Encoding: `[0, CHAR6_ENCODING (3)]`
     Char6EncodedOperand = 4,
+    /// Blob Operand
+    ///
+    /// The blob operand takes no extra data. The length of 8-bit object array is indicated by its
+    /// first entry (as vbr6).
+    ///
+    /// Encoding: `[0 (1), BLOB_ENCODING (3)]`.
     BlobEncodedOperand = 5,
 }
 
