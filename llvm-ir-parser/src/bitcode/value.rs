@@ -2,7 +2,6 @@ use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 
 use crate::bitcode::constant;
-use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
 
@@ -72,7 +71,7 @@ impl TryFrom<constant::ConstantRef> for Value {
                     value: 0,
                 }),
                 _ => {
-                    let error = error::JitError::NonMatchingType;
+                    let error = error::JitError::NonCompatibleType;
                     log::error!("Unable to convert {} to Value: {}", constant, error);
                     return Err(error);
                 }
@@ -92,7 +91,7 @@ impl TryFrom<constant::ConstantRef> for Value {
                 todo!("TODO: Implement Value::try_from({})", constant)
             }
             _ => {
-                let error = error::JitError::NonMatchingType;
+                let error = error::JitError::NonCompatibleType;
                 log::error!("Unable to convert {} to Value: {}", constant, error);
                 return Err(error);
             }
