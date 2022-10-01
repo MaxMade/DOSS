@@ -1,3 +1,4 @@
+use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
@@ -45,8 +46,22 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
         let operand = match record.values.get(1) {
             Some(operand) => operand,
             None => {
+                /* Found ret without any operand */
                 let ret = instruction::Instruction::Ret(Ret { operand: None });
                 log::info!("{}", ret);
+
+                /* Type compatibility check: Return type must be void */
+                match *function.as_ref().ret_ty.as_ref() {
+                    crate::bitcode::r#type::Type::Void => { /* Nothing to do here */ }
+                    _ => {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!(
+                            "Unable to process ret instruction (without operand): {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
 
                 let ret = instruction::InstructionRef::new(ret);
                 function.as_mut().instructions.push(ret);
@@ -69,6 +84,18 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+
+        /* Type compatibility check: Return type must match type of operand */
+        if operand.typed() != function.as_ref().ret_ty {
+            let error = error::JitError::NonCompatibleType;
+            log::error!(
+                "Unable to process ret instruction (with operand): {} (expected: {}, got: {})",
+                error,
+                function.as_ref().typed(),
+                operand.typed()
+            );
+            return Err(error);
+        }
 
         let ret = instruction::Instruction::Ret(Ret {
             operand: Some(operand),

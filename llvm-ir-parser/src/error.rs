@@ -37,7 +37,7 @@ pub enum JitError {
     InvalidRecordOperandType,
 
     UnknownType,
-    NonMatchingType,
+    NonCompatibleType,
     UnknownParameter,
     UnknownOperand,
     UnknownFunction,
@@ -160,8 +160,8 @@ impl Display for JitError {
             JitError::UnknownSymbol => {
                 write!(f, "Unknown symbol")
             }
-            JitError::NonMatchingType => {
-                write!(f, "Non matching type")
+            JitError::NonCompatibleType => {
+                write!(f, "Non compatible type")
             }
         }
     }
