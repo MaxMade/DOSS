@@ -5,6 +5,7 @@ use std::marker::PhantomData;
 use crate::bitcode::bitcode;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
@@ -77,6 +78,25 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+
+        /* Compatibility Check: Pointee type of destination operand must match type of source operand */
+        if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.typed().as_ref() {
+            if *ty != src_operand.typed() {
+                let error = error::JitError::NonCompatibleType;
+                log::error!(
+                    "Unable to store source operand to destination operand: {}",
+                    error
+                );
+                return Err(error);
+            }
+        } else {
+            let error = error::JitError::NonCompatibleType;
+            log::error!(
+                "Unable to store source operand to destination operand: {}",
+                error
+            );
+            return Err(error);
+        }
 
         /* Parse alignment */
         let alignment = match record.operands.get(2) {
