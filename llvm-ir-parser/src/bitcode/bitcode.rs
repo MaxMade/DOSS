@@ -606,7 +606,7 @@ impl Bitcode {
             codes::block_id::BlockID::Metadata => {
                 log::warn!("TODO: Skipping metadata record: {}", record);
             }
-            codes::block_id::BlockID::MetadataAttachmentID => {
+            codes::block_id::BlockID::MetadataAttachment => {
                 log::warn!("TODO: Skipping metadata attachment ID record: {}", record);
             }
 
