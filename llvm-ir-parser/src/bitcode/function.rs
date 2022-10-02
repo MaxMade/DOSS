@@ -16,40 +16,74 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
-/// (Global) Variable Information
+/// Module Function
+///
+/// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Function {
+    /// Offset within string table.
     pub(in crate::bitcode) strtab_offset: usize,
+    /// Size within string table.
     pub(in crate::bitcode) strtab_size: usize,
-    pub(in crate::bitcode) init_val_idx: usize,
+    /// Section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     pub(in crate::bitcode) section: usize,
+    /// Garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
+    pub(in crate::bitcode) gc_idx: usize,
+    /// Prologue data index (if non-zero).
+    pub(in crate::bitcode) prologue_data_idx: usize,
+    /// Prefix data index (if non-zero).
+    pub(in crate::bitcode) prefix_data_idx: usize,
+    /// Personality function (in non-zero).
+    pub(in crate::bitcode) personality_fn_idx: usize,
 
+    /// Function identifier.
     pub identifier: String,
+    /// Parameter list.
     pub parameters: Vec<local_variable::LocalVariableRef>,
+    /// List of local variables (excluding parameters).
     pub local_variables: VecDeque<local_variable::LocalVariableRef>,
+    /// Function type.
     pub ty: ty::TypeRef,
+    /// Return type.
     pub ret_ty: ty::TypeRef,
-    pub alignment: usize,
+    /// Calling convention.
+    pub calling_convention: codes::calling_convention::CallingCollectionCode,
+    /// Function prototype flag.
+    pub prototype: bool,
+    /// Linkage.
     pub linkage: codes::linkage_code::LinkageCode,
-    pub constant: bool,
+    /// Visibility.
     pub visibility: codes::visibility_code::VisibilityCode,
-    pub threadlocal: codes::threadlocal_code::ThreadlocalCode,
+    /// Encoding of unnamed address attribute.
     pub unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
-    pub externally_initialized: bool,
+    /// DLL storage class.
     pub dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
+    /// Compat encoding.
     pub compat: usize,
+    /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
+    /// Instruction list.
     pub instructions: Vec<instruction::InstructionRef>,
 
+    /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
+    /// Return value attributes.
     pub ret_attributes: Vec<attribute::Attribute>,
 }
 
 impl Function {
+    /// Set identifier of `Function`.
+    ///
+    /// * `identifier`: Target identifier
+    ///
+    /// # Examples
     pub fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
 
+    /// Add a new local variable to `Function`
+    ///
+    /// * `ty`: Type of local variable
     pub fn alloc_local_variable(&mut self, ty: ty::TypeRef) -> local_variable::LocalVariableRef {
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len() + 1,
@@ -132,25 +166,37 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             }
         };
 
-        /* Try to parse constant flag */
-        let constant = match record.operands.get(3) {
-            Some(type_idx) => *type_idx != 0,
+        /* Try to parse calling convention */
+        let calling_convention = match record.operands.get(3) {
+            Some(calling_convention) => *calling_convention,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!("Unable to read constant flag of function entry: {}", error);
+                log::error!(
+                    "Unable to read calling convention of function entry: {}",
+                    error
+                );
                 return Err(error);
             }
         };
 
-        /* Try to parse initial value idx */
-        let init_val_idx = match record.operands.get(4) {
-            Some(init_val_idx) => *init_val_idx,
+        let calling_convention =
+            match codes::calling_convention::CallingCollectionCode::try_from(calling_convention) {
+                Ok(calling_convention) => calling_convention,
+                Err(error) => {
+                    log::error!(
+                        "Unable to parse calling convention of function entry: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+        /* Try to parse prototype flag */
+        let prototype = match record.operands.get(4) {
+            Some(prototype) => *prototype != 0,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!(
-                    "Unable to read initial value idx of function entry: {}",
-                    error
-                );
+                log::error!("Unable to read prototype flag of function entry: {}", error);
                 return Err(error);
             }
         };
@@ -172,15 +218,19 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             }
         };
 
-        /* Try to parse alignment */
-        let alignment = match record.operands.get(6) {
-            Some(alignment) => *alignment,
+        /* Try to parse param_attr */
+        let param_attr = match record.operands.get(6) {
+            Some(param_attr) => *param_attr,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
-                log::warn!("Unable to read alignment of function entry: {}", error);
+                log::warn!(
+                    "Unable to read parameter attribute index of function entry: {}",
+                    error
+                );
                 return Err(error);
             }
         };
+        eprintln!("ParamAttr: {}", param_attr);
 
         /* Try to parse section */
         let section = match record.operands.get(7) {
@@ -215,23 +265,13 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             }
         };
 
-        /* Try to parse threadlocal */
-        let threadlocal = match record.operands.get(9) {
-            Some(threadlocal) => *threadlocal,
+        /* Try to parse garbage collector index (within MODULE_CODE_GCNAME entries) */
+        let gc_idx = match record.operands.get(9) {
+            Some(gc_idx) => *gc_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read threadlocal type of function entry: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
-        let threadlocal = match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
-            Ok(threadlocal) => threadlocal,
-            Err(error) => {
-                log::error!(
-                    "Unable to parse threadlocal type of function entry: {}",
+                    "Unable to read garbage collection index of function entry: {}",
                     error
                 );
                 return Err(error);
@@ -244,7 +284,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read unnamed_addr type of function entry: {}",
+                    "Unable to read unnamed address attribute of function entry: {}",
                     error
                 );
                 return Err(error);
@@ -261,13 +301,13 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             }
         };
 
-        /* Try to parse exernally initialized flag */
-        let externally_initialized = match record.operands.get(11) {
-            Some(externally_initialized) => *externally_initialized != 0,
+        /* Try to proglogue_data index */
+        let prologue_data_idx = match record.operands.get(11) {
+            Some(prologue_data_idx) => *prologue_data_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read externally initialized flag of function entry: {}",
+                    "Unable to read prologue data index of function entry: {}",
                     error
                 );
                 return Err(error);
@@ -309,13 +349,26 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             }
         };
 
-        /* Try to attribute index */
-        let attr_idx = match record.operands.get(14) {
-            Some(attr_idx) => *attr_idx,
+        /* Try to prefix_data index */
+        let prefix_data_idx = match record.operands.get(14) {
+            Some(prefix_data_idx) => *prefix_data_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read attribute index of function entry: {}",
+                    "Unable to read prefix data index of function entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to personality function index */
+        let personality_fn_idx = match record.operands.get(15) {
+            Some(personality_fn_idx) => *personality_fn_idx,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read personality function index of function entry: {}",
                     error
                 );
                 return Err(error);
@@ -323,12 +376,12 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         };
 
         /* Try to preemption specifier */
-        let preemption_specifier = match record.operands.get(12) {
+        let preemption_specifier = match record.operands.get(16) {
             Some(preemption_specifier) => *preemption_specifier,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read DLL storage class type of function entry: {}",
+                    "Unable to read preemption specifier of function entry: {}",
                     error
                 );
                 return Err(error);
@@ -359,32 +412,34 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         /* Add attributes */
         let mut attributes = Vec::new();
         let mut ret_attributes = Vec::new();
-        if let Some(attrs) = self.attributes.get(attr_idx) {
-            for attr in attrs.iter() {
-                match attr.target {
-                    attribute::AttributeGroupTarget::ReturnValue => {
-                        ret_attributes.extend(attr.attributes.iter().cloned());
-                    }
-                    attribute::AttributeGroupTarget::Function => {
-                        attributes.extend(attr.attributes.iter().cloned());
-                    }
-                    attribute::AttributeGroupTarget::Parameter(idx) => {
-                        let parameter = match params.get_mut(idx) {
-                            Some(parameter) => parameter,
-                            None => {
-                                let error = error::JitError::UnknownParameter;
-                                log::error!(
-                                    "Unable to assign attribute to function parameter: {}",
-                                    error
-                                );
-                                return Err(error);
-                            }
-                        };
+        if param_attr != 0 {
+            if let Some(attrs) = self.attributes.get(param_attr - 1) {
+                for attr in attrs.iter() {
+                    match attr.target {
+                        attribute::AttributeGroupTarget::ReturnValue => {
+                            ret_attributes.extend(attr.attributes.iter().cloned());
+                        }
+                        attribute::AttributeGroupTarget::Function => {
+                            attributes.extend(attr.attributes.iter().cloned());
+                        }
+                        attribute::AttributeGroupTarget::Parameter(idx) => {
+                            let parameter = match params.get_mut(idx) {
+                                Some(parameter) => parameter,
+                                None => {
+                                    let error = error::JitError::UnknownParameter;
+                                    log::error!(
+                                        "Unable to assign attribute to function parameter: {}",
+                                        error
+                                    );
+                                    return Err(error);
+                                }
+                            };
 
-                        parameter
-                            .as_mut()
-                            .attributes
-                            .extend(attr.attributes.iter().cloned());
+                            parameter
+                                .as_mut()
+                                .attributes
+                                .extend(attr.attributes.iter().cloned());
+                        }
                     }
                 }
             }
@@ -410,26 +465,29 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         let function = Function {
             strtab_offset,
             strtab_size,
-            init_val_idx,
             section,
+            gc_idx,
+            prologue_data_idx,
+            prefix_data_idx,
+            personality_fn_idx,
 
             identifier: "?".to_string(),
             parameters,
             local_variables: VecDeque::new(),
             ty,
             ret_ty,
-            alignment: 1 << (alignment - 1),
+            calling_convention,
+            prototype,
             linkage,
-            constant,
             visibility,
-            threadlocal,
             unnamed_addr,
-            externally_initialized,
             dll_storage_class,
             compat,
             preemption_specifier,
+
             attributes,
             ret_attributes,
+
             instructions: vec![],
         };
 
