@@ -1,27 +1,51 @@
 use std::fmt::Display;
 
+/// Block IDs (used by `enter_subblock`);
+///
+/// See [LLVM IR Blocks](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-blocks).
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub enum BlockID {
+    /// The `BLOCKINFO` block allows the description of metadata for other blocks.
     BlockInfo = 0,
+    /// The `Module` block contains the entire module, and describes a variety of per-module information.
     Module = 8,
+    /// The `ParamAttr` block numerates the parameter attributes.
     ParamAttr = 9,
+    /// The `ParamAttrGroup` block describes the attribute group table.
     ParamAttrGroup = 10,
+    /// The `Constants` block describes constants for a module or function.
     Constants = 11,
+    /// The `Function` block describes a function body.
     Function = 12,
+    /// The `Identification` block describes metadata of the generation process.
     Identification = 13,
+    /// The `ValueSymtab` block describes a value symbol table.
     ValueSymtab = 14,
+    /// The `Metadata` block describes metadata items.
     Metadata = 15,
-    MetadataAttachmentID = 16,
+    /// The `MetadataAttachment` block describes metadata items.
+    MetadataAttachment = 16,
+    /// The `Type` block describes all of the types in the module.
     Type = 17,
+    // TODO: Add description of `BlockID::Uselist`
     Uselist = 18,
+    // TODO: Add description of `BlockID::ModuleStrtab`
     ModuleStrtab = 19,
+    // TODO: Add description of `BlockID::GlobalValSummaryBlock`
     GlobalValSummaryBlock = 20,
+    // TODO: Add description of `BlockID::OperandBundleTags`
     OperandBundleTags = 21,
+    // TODO: Add description of `BlockID::MetadataKind`
     MetadataKind = 22,
+    /// The `Strtab` block contains the bitcode file’s string table.
     Strtab = 23,
+    // TODO: Add description of `BlockID::FullLTOGlobalValSummary`
     FullLTOGlobalValSummary = 24,
+    // TODO: Add description of `BlockID::Symtab`
     Symtab = 25,
+    // TODO: Add description of `BlockID::SyncScopeNames`
     SyncScopeNames = 26,
+    /// Unknown block ID.
     Unknown,
 }
 
@@ -37,7 +61,7 @@ impl Display for BlockID {
             Self::Identification => write!(f, "Identification Block ID"),
             Self::ValueSymtab => write!(f, "ValueSymtab Block ID"),
             Self::Metadata => write!(f, "Metadata Block ID"),
-            Self::MetadataAttachmentID => write!(f, "MetadataAttachmentID Block ID"),
+            Self::MetadataAttachment => write!(f, "MetadataAttachmentID Block ID"),
             Self::Type => write!(f, "Type Block ID"),
             Self::Uselist => write!(f, "Uselist Block ID"),
             Self::ModuleStrtab => write!(f, "ModuleStrtab Block ID"),
@@ -73,8 +97,8 @@ impl From<usize> for BlockID {
             Self::ValueSymtab
         } else if value == Self::Metadata as usize {
             Self::Metadata
-        } else if value == Self::MetadataAttachmentID as usize {
-            Self::MetadataAttachmentID
+        } else if value == Self::MetadataAttachment as usize {
+            Self::MetadataAttachment
         } else if value == Self::Type as usize {
             Self::Type
         } else if value == Self::Uselist as usize {
