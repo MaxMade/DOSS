@@ -36,6 +36,14 @@ impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
         let declare_blocks = DeclareBlocks { n };
         log::info!("{}", declare_blocks);
 
+        /* Pop previous arguments/local Variable */
+        while let Some(operand) = self.operands.front() {
+            match operand {
+                operand::Operand::LocalVariable(_) => self.operands.pop_front(),
+                _ => break,
+            };
+        }
+
         /* Push arguments onto operand stack */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
