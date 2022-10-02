@@ -2,34 +2,63 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Codes for constants table entries
+///
+/// See [ConstantsCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a2f7b2c9070dd196b7bad476149a7ece1).
 #[derive(Debug, PartialEq)]
 pub enum ConstantCode {
+    /// Set type of following constants table entries.
     Settype = 1,
+    /// NULL entry.
     Null = 2,
+    /// Undefined entry.
     Undef = 3,
+    /// Integer Entry.
     Integer = 4,
+    /// Wide integer entry.
     WideInteger = 5,
+    /// Floating pointer entry.
     Float = 6,
+    /// Aggregated entry (`struct`, `array`, ...).
     Aggregate = 7,
+    /// String entry.
     String = 8,
+    /// C-style string entry.
     CString = 9,
+    /// Result of binary operation.
     CeBinop = 10,
+    /// Result of cast operation.
     CeCast = 11,
+    /// Result of get-element-pointer operation.
     CeGep = 12,
+    /// Result of select operation.
     CeSelect = 13,
+    /// Result of extract-element operation.
     CeExtractElt = 14,
+    /// Result of insert-element operation.
     CeInsertElt = 15,
+    /// Result of shuffle-vector operation.
     CeShuffleVec = 16,
+    /// Result of compare operation.
     CeCmp = 17,
+    /// Result of extract-element operation.
     CeShufVecEx = 19,
+    /// Result of in-bounds get-element-pointer operation.
     CeInboundsGep = 20,
+    /// Block address entry.
     Blockaddress = 21,
+    /// Data entry.
     Data = 22,
+    /// Result of get-element-pointer in-range operation.
     CeGepWithInrangeIndex = 24,
+    /// Result of unary operation.
     CeUnop = 25,
+    /// Poison entry (result of erroneous operation).
     Poison = 26,
     DSOLocalEquivalent = 27,
+    /// No control flow integrity value
     NoCfiValue = 29,
+    /// Inline assembly value.
     Inlineasm = 30,
 }
 
