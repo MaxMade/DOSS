@@ -2,10 +2,22 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Record Codes within BLOCKINFO block.
+///
+/// See [BLOCKINFO Block](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
 pub enum BlockInfoCode {
+    /// The `SETBID` record (code 1) indicates which block ID is being described.
+    ///
+    /// Encoding: `[SETBID, blockid]`.
     SetBID = 1,
+    /// The `BLOCKNAME` record (code 2) specifies the block name.
+    ///
+    /// Encoding: `[BLOCKNAME, ...name...]`.
     BlockName = 2,
+    /// The `SETRECORDNAME` record (code 3) specifies a record ID and its associated name.
+    ///
+    /// Encoding: `[SETRECORDNAME, RecordID, ...name...]`.
     SetRecordName = 3,
 }
 
