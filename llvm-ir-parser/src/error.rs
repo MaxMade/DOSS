@@ -20,6 +20,7 @@ pub enum JitError {
     InvalidUnnamedAddrCode { code: usize },
     InvalidDLLStorageClassCode { code: usize },
     InvalidPreemptionSpecifierCode { code: usize },
+    InvalidCallingConventionCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -101,6 +102,9 @@ impl Display for JitError {
             }
             JitError::InvalidPreemptionSpecifierCode { code } => {
                 write!(f, "Invalid preemption specifier code: {}", code)
+            }
+            JitError::InvalidCallingConventionCode { code } => {
+                write!(f, "Invalid calling convention code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
