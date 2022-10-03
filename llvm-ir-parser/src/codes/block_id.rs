@@ -1,6 +1,9 @@
 use std::fmt::Display;
 
-/// Block IDs (used by `enter_subblock`);
+/// Block IDs (used by `enter_subblock`)
+///
+/// Blocks in a bitstream denote nested regions of the stream, and are identified by a content-specific ID.
+/// Nested blocks capture the hierarchical structure of the data encoded in it, and various properties are associated with blocks as the file is parsed.
 ///
 /// See [LLVM IR Blocks](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-blocks).
 #[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
