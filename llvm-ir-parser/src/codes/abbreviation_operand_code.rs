@@ -5,6 +5,11 @@ use std::fmt::Display;
 #[derive(Debug, Copy, Clone, PartialEq)]
 /// Abbreviation Definiton Operands
 ///
+/// Each abbreviation definition may consists of serval abbrevation operands. These operands come in three forms:
+/// * Literal operands: `[1 (1), litvalue (vbr8)]` — Literal operands specify that the value in the result is always a single specific value.
+/// * Encoding info without data: `[0 (1), encoding (3)]` — Operand encodings that do not have extra data are just emitted as their code.
+/// * Encoding info with data: `[0 (1), encoding (3), value (vbr5)]` — Operand encodings that do have extra data are emitted as their code, followed by the extra data.
+///
 /// See [DEFINE_ABBREV_ENCODING](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
 pub enum AbbreviationOperandCode {
     /// Fixed-width Operand
