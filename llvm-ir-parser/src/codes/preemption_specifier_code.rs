@@ -2,9 +2,14 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Preemption Specifier
+///
+/// See [Runtime Preemption Specifiers](https://llvm.org/docs/LangRef.html#runtime-preemption-specifiers).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum PreemptionSpecifierCode {
+    /// Indicates that the function or variable may be replaced by a symbol from outside the linkage unit at runtime.
     DSOPreemptable = 0,
+    /// The compiler may assume that a function or variable marked as `dso_local` will resolve to a symbol within the same linkage unit. Direct access will be generated even if the definition is not within this compilation unit.
     DSOLocal = 1,
 }
 
