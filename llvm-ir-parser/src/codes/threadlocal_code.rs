@@ -2,12 +2,20 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Theadlocal Codes
+///
+/// See [Thread Local Storage Models](https://llvm.org/docs/LangRef.html#thread-local-storage-models).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum ThreadlocalCode {
+    /// Non-threadlocal variable
     NotThreadLocal = 0,
+    /// Threadlocal variable
     ThreadLocal = 1,
+    /// Threadlocal variable which is only used within the current shared library.
     LocalDynamic = 2,
+    /// Threadlocal variable which will not be dynamically loaded.
     InitialExec = 3,
+    /// Threadlocal variable which is defined in the executable and only useed within it.
     LocalExec = 4,
 }
 
