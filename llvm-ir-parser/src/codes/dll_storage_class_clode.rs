@@ -2,10 +2,16 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// DLL Storage Class Code
+///
+/// See [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum DLLStorageClassCode {
+    /// Default.
     Default = 0,
+    /// DLL import.
     DLLImport = 1,
+    /// DLL export.
     DLLExport = 2,
 }
 
