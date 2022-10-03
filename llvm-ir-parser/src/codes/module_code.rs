@@ -3,22 +3,45 @@ use std::fmt::Display;
 
 use crate::error;
 
+/// Module Block Codes.
+///
+/// The `module` block is the top-level block for the LLVM bitcode file, which contains information
+/// about the module itself.
+///
+/// See [MODULE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#module-block-contents).
 #[derive(Debug, PartialEq)]
 pub enum ModuleCode {
+    /// This record contains a single value indicating the format version.
     Version = 1,
+    /// This record contains a variable number of values representing the bytes of the *target triple* specification string.
     Triple = 2,
+    /// This record contains a variable number of values representing the bytes of the *target datalayout* specification string.
     DataLayout = 3,
+    /// This record contains a variable number of values representing the bytes of *module assembly* strings, with individual assembly blocks separated by the '\n' characters.
     Asm = 4,
+    /// This record contains a variable number of values representing the bytes of a single *section name* string.
     SectionName = 5,
+    /// This record contains a variable number of values representing the bytes of a single dependent library name string, one of the libraries mentioned in a deplibs declaration.
     Deplib = 6,
+    /// The `GLOBALVAR` record marks the declaration or definition of a global variable. See
+    /// [GlobalVariable](crate::bitcode::global_variable::GlobalVariable).
     GlobalVar = 7,
+    /// The `GLOBALVAR` record marks the declaration or definition of a function. See
+    /// [Function](crate::bitcode::function::Function).
     Function = 8,
-    Gcname = 11,
+    /// This record contains a variable number of values representing the bytes of a single garbage collector name string.
+    GCName = 11,
+    // TODO: Add documentation for ModuleCode::Comdat.
     Comdat = 12,
+    // TODO: Add documentation for ModuleCode::VSTOffset.
     VSTOffset = 13,
+    /// The `Alias` marks the definition of an alias.
     Alias = 14,
+    /// This record contains a variable number of values representing the bytes of the source file name string.
     SourceFilename = 16,
+    // TODO: Add documentation for ModuleCode::Hash.
     Hash = 17,
+    // TODO: Add documentation for ModuleCode::IFunc.
     IFunc = 18,
 }
 
@@ -33,7 +56,7 @@ impl Display for ModuleCode {
             Self::Deplib => write!(f, "Deplib"),
             Self::GlobalVar => write!(f, "GlobalVar"),
             Self::Function => write!(f, "Function"),
-            Self::Gcname => write!(f, "Gcname"),
+            Self::GCName => write!(f, "Gcname"),
             Self::Comdat => write!(f, "Comdat"),
             Self::VSTOffset => write!(f, "VSTOffset"),
             Self::Alias => write!(f, "Alias"),
@@ -64,8 +87,8 @@ impl TryFrom<usize> for ModuleCode {
             Ok(Self::GlobalVar)
         } else if value == Self::Function as usize {
             Ok(Self::Function)
-        } else if value == Self::Gcname as usize {
-            Ok(Self::Gcname)
+        } else if value == Self::GCName as usize {
+            Ok(Self::GCName)
         } else if value == Self::Comdat as usize {
             Ok(Self::Comdat)
         } else if value == Self::VSTOffset as usize {
