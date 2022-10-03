@@ -4,7 +4,9 @@ use std::fmt::Display;
 
 /// DLL Storage Class Code
 ///
-/// See [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record).
+/// Each global variable, function or alias can specify one of the following DLL storage class.
+///
+/// See [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record) and [DLL Storage Classes](https://llvm.org/docs/LangRef.html#dll-storage-classes).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum DLLStorageClassCode {
     /// Default.
