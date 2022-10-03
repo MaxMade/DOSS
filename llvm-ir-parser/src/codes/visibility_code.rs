@@ -2,10 +2,18 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Visibility
+///
+/// See [Visibility Styles](https://llvm.org/docs/LangRef.html#visibility-styles).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum VisibilityCode {
+    /// `Default` visibility of the target object file format.
     Default = 0,
+    /// Global variables and functions with `Hidden` visibility are not placed into the dynamic
+    /// symbol table.
     Hidden = 1,
+    /// Global variables and functions with `Hidden` visibility are placed into the dynamic
+    /// symbol table.
     Protected = 2,
 }
 
