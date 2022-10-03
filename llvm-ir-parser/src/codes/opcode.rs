@@ -3,50 +3,111 @@ use std::fmt::Display;
 
 use crate::error;
 
+// Function Opcodes
+//
+// See:
+// * [Terminator Instructions](https://llvm.org/docs/LangRef.html#terminator-instructions)
+// * [Unary Operations](https://llvm.org/docs/LangRef.html#unary-operations)
+// * [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations)
+// * [Bitwise Binary Operations](https://llvm.org/docs/LangRef.html#bitwise-binary-operations)
+// * [Vector Operations](https://llvm.org/docs/LangRef.html#vector-operations)
+// * [Memory Access and Addressing Operations](https://llvm.org/docs/LangRef.html#memory-access-and-addressing-operations)
+// * [Conversion Operations](https://llvm.org/docs/LangRef.html#conversion-operations)
+// * [Other Operations](https://llvm.org/docs/LangRef.html#other-operations)
 #[derive(Debug, PartialEq, Eq)]
 pub enum FunctionCode {
+    /// Declare a new function.
     DeclareBlocks = 1,
+    /// Binary operation.
     InstBinop = 2,
+    /// Cast operation.
     InstCast = 3,
+    /// Select operation. Select one value based on a condition.
     InstSelect = 5,
+    /// Extract element operation. Extract a single value from a vector at a specified index.
     InstExtractElt = 6,
+    /// Insert element operation. Insert a single value into a vector at a specified index.
     InstInsertElt = 7,
+    /// Shuffle vector operation. Construct a permutation of elements from two input
+    /// vectors, returning a vector with the same element type as the input and length that is the
+    /// same as the shuffle mask.
     InstShuffleVec = 8,
+    /// Compare operation.
     InstCmp = 9,
+    /// Return operation.
     InstRet = 10,
+    /// Branch operation.
     InstBr = 11,
+    /// Switch operation.
     InstSwitch = 12,
+    /// Invoke operation. Transfer control flow to specified function (as *normal function call* or
+    /// *exception invocation*).
     InstInvoke = 13,
+    /// Pseudo unreachable operation (used by optimizer).
     InstUnreachable = 15,
+    /// Phi operation.
     InstPhi = 16,
+    /// Alloca operation.
     InstAlloca = 19,
+    /// Load operation.
     InstLoad = 20,
+    /// Variable argument operation. Access arguments passed through the variable argument area of
+    /// a function call.
     InstVaarg = 23,
+    /// Extract value operation. Extract the value of a member field from an aggregate value.
     InstExtractVal = 26,
+    /// Insert value operation. Insert the value into a member field from of an aggregate value.
     InstInsertVal = 27,
+    /// Compare operation.
     InstCmp2 = 28,
+    // TODO: Add documentation for FunctionCode::InstVselect.
     InstVselect = 29,
+    /// Indirect branch operation. Perform an direct branch to a label within the current
+    /// function.
     InstIndirectBr = 31,
+    // TODO: Add documentation for FunctionCode::Vall.
     InstVall = 34,
+    /// Pseudo debugging-operation. Specify the associated source code location.
     DebugLoc = 35,
+    // Fence operation. Implement ordering constraints of *synchronizes-with* edges.
     InstFence = 36,
+    // TODO: Add documentation for FunctionCode::InstResume.
     InstResume = 39,
+    /// Atomic load operation.
     InstLoadAtomic = 41,
+    /// Get-element-pointer value operation. Get the address of a subelement of an aggregate data
+    /// structure.
     InstGep = 43,
+    /// Store operation.
     InstStore = 44,
+    /// Atomic store operation.
     InstStoreAtomic = 45,
+    // Atomic compare-exchange operation.
     InstCmpxchg = 46,
+    // TODO: Add documentation for FunctionCode::InstLandingPad.
     InstLandingPad = 47,
+    // TODO: Add documentation for FunctionCode::InstCleanupRet.
     InstCleanupRet = 48,
+    // TODO: Add documentation for FunctionCode::InstCatchRet.
     InstCatchRet = 49,
+    // TODO: Add documentation for FunctionCode::InstCatchPad.
     InstCatchPad = 50,
+    // TODO: Add documentation for FunctionCode::InstCleanupPad.
     InstCleanupPad = 51,
+    // TODO: Add documentation for FunctionCode::InstCatchSwitch.
     InstCatchSwitch = 52,
+    // TODO: Add documentation for FunctionCode::OperandBundle.
     OperandBundle = 55,
+    /// Unary operation.
     InstUnop = 56,
+    /// Call branch operations. Transfer control flow to specified function, with the possibility
+    /// of control flow transfer to either the `fallthrough` label or one of the `indirect` labels.
     InstCallbr = 57,
+    /// Freeze operation. Stop propagation of `undef` and `poison` values.
     InstFreeze = 58,
+    /// Atomic read-write-modify operation.
     InstAtomicRMW = 59,
+    /// Block address operation. Compute the address of the specified basic block.
     BlockaddrUsers = 60,
 }
 
