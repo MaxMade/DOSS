@@ -5,6 +5,18 @@ use crate::error;
 
 /// Attributes Kinds
 ///
+/// Encoding: `kind, key [, ...], [value [, ...]]`.
+///
+/// Each attribute is either a well-known LLVM attribute (possibly with an integer value associated with it), or an arbitrary string (possibly with an arbitrary string value associated with it).
+/// The kind value is an integer code distinguishing between these possibilities:
+/// * code 0: Well-known attribute
+/// * code 1: Well-known attribute with an integer value
+/// * code 3: String attribute
+/// * code 4: String attribute with a string value
+///
+/// For well-known attributes (code 0 or 1), the key value is an integer code identifying the attribute. For attributes with an integer argument (code 1), the value value indicates the argument.
+/// For string attributes (code 3 or 4), the key value is actually a variable number of values representing the bytes of a null-terminated string. For attributes with a string argument (code 4), the value value is similarly a variable number of values representing the bytes of a null-terminated string.
+///
 /// See [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes) and
 /// [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
 #[derive(Debug, PartialEq)]
