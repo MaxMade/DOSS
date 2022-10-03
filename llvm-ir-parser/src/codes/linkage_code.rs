@@ -2,20 +2,36 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Linkage Codes.
+///
+/// See [MODULE_CODE_GLOBALVAR](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum LinkageCode {
+    /// External linkage.
     External = 0,
+    /// Weak linkage.
     Weak = 1,
+    /// Appending linkage.
     Appending = 2,
+    /// Internal linkage.
     Internal = 3,
+    /// Link-once linkage.
     LinkOnce = 4,
+    /// DLL import linkage.
     DllImport = 5,
+    /// DLL export linkage.
     DLLExport = 6,
+    /// Extern (weak) linkage.
     ExternWeak = 7,
+    /// Common linkage.
     Common = 8,
+    /// Private linkage.
     Private = 9,
+    /// Weak order linkage.
     WeakOdr = 10,
+    /// Link-once order linkage
     LinkonceOdr = 11,
+    /// Available externally linkage.
     AvailableExternally = 12,
 }
 
@@ -26,14 +42,14 @@ impl Display for LinkageCode {
             LinkageCode::Weak => write!(f, "weak"),
             LinkageCode::Appending => write!(f, "appending"),
             LinkageCode::Internal => write!(f, "internal"),
-            LinkageCode::LinkOnce => write!(f, "link_once"),
-            LinkageCode::DllImport => write!(f, "dll_import"),
-            LinkageCode::DLLExport => write!(f, "dll_export"),
+            LinkageCode::LinkOnce => write!(f, "linkonce"),
+            LinkageCode::DllImport => write!(f, "dllimport"),
+            LinkageCode::DLLExport => write!(f, "dllexport"),
             LinkageCode::ExternWeak => write!(f, "extern_weak"),
             LinkageCode::Common => write!(f, "common"),
             LinkageCode::Private => write!(f, "private"),
             LinkageCode::WeakOdr => write!(f, "weak_odr"),
-            LinkageCode::LinkonceOdr => write!(f, "link_onc_eodr"),
+            LinkageCode::LinkonceOdr => write!(f, "linkonce_odr"),
             LinkageCode::AvailableExternally => write!(f, "available_externally"),
         }
     }
