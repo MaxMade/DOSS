@@ -63,7 +63,7 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
 
                 return Ok(PhantomData::default());
             }
-            codes::module_code::ModuleCode::Gcname => todo!("TODO: Implement Gcname"),
+            codes::module_code::ModuleCode::GCName => todo!("TODO: Implement Gcname"),
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
             codes::module_code::ModuleCode::VSTOffset => {
                 let vstoffset = match record.values.get(1) {
@@ -227,7 +227,7 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
 
                 return Ok(PhantomData::default());
             }
-            codes::module_code::ModuleCode::Gcname => todo!("TODO: Implement Gcname"),
+            codes::module_code::ModuleCode::GCName => todo!("TODO: Implement Gcname"),
             codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
             codes::module_code::ModuleCode::VSTOffset => todo!("TODO: Implement VSTOffset"),
             codes::module_code::ModuleCode::Alias => todo!("TODO: Implement Alias"),
