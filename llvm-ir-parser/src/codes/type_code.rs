@@ -3,31 +3,58 @@ use std::fmt::Display;
 
 use crate::error;
 
+/// LLVM Types
+///
+/// See [Type System](https://llvm.org/docs/LangRef.html#type-system).
 #[derive(Debug, PartialEq)]
 pub enum TypeCode {
     Numentry = 1,
+    /// The `void` type does not represent any value and has no size.
     Void = 2,
+    /// The `float` type describes a 32-bit floating-point value.
     Float = 3,
+    /// The `double` type describes a 64-bit floating-point value.
     Double = 4,
+    /// The `label` type represents a code label.
     Label = 5,
+    /// The `opaque` type represents a structure types that do not have a body specified.
     Opaque = 6,
+    /// The `integer` type describes an arbitrary bit width integer.
     Integer = 7,
+    /// The `pointer` type specifies a memory location.
     Pointer = 8,
+    /// The `half` type describes a 16-bit floating-point value.
     Half = 10,
+    /// The `array` type is a derived type that arranges elements sequentially in memory.
     Array = 11,
+    /// The `vector` type is a derived type that arranges elements sequentially in memory which can
+    /// be processed in parallel using SIMD instructions.
     Vector = 12,
+    /// The `x86_fp80` type describes a 80-bit floating-point value.
     X86FP80 = 13,
+    /// The `fp128` type describes a 128-bit floating-point value.
     FP128 = 14,
+    /// The `ppc_fp128` type describes a 128-bit floating-point value (two 64-bits).
     PPCFP128 = 15,
+    /// The `metadata` represents an embedded metadata.
     Metadata = 16,
+    /// The `x86_mmx` type describes a value in a MMX register (of the x86 architecture).
     X86MMX = 17,
+    /// The `struct_anon` type describes an unnamed collection of data members together in memory.
     StructAnon = 18,
+    /// The `struct_anon` type describes a name for the following `struct_named`/`opaque` entry.
     StructName = 19,
+    /// The `struct_named` type describes a named collection of data members together in memory.
     StructNamed = 20,
+    /// The `function` type consists of a return type and a list of formal parameter types.
     Function = 21,
+    // TODO: Document TypeCode::Token.
     Token = 22,
+    /// The `bfloat` type describes a 16-bit "brain" floating-point value.
     Bfloat = 23,
+    /// The `x86_amx` type describes a value in an AMX tile register (of the x86 architecture).
     X86AMX = 24,
+    // TODO: Document TypeCode::OpaquePointer.
     OpaquePointer = 25,
 }
 
