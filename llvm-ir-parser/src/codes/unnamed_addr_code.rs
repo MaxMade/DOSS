@@ -2,10 +2,17 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Unnamed Address.
+///
+/// See [Global Variables](https://llvm.org/docs/LangRef.html#global-variables).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum UnnamedAddrCode {
+    // Not unnamed address.
     NotUnnamedAddr = 0,
+    /// `UnnamedAddr` indicates that the address is not significant, only the content.
     UnnamedAddr = 1,
+    /// `LocalUnnamedAddr` indicates that the address is not known to not be significant within the
+    /// module.
     LocalUnnamedAddr = 2,
 }
 
