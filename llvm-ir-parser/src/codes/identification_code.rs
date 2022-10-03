@@ -2,9 +2,14 @@ use crate::error;
 use std::convert::TryFrom;
 use std::fmt::Display;
 
+/// Codes for identification codes (description of producer details).
+///
+/// See [IdentificationCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a2dde66e038f5a0836d72e760f731a4b4).
 #[derive(Debug, PartialEq)]
 pub enum IdentificationCode {
+    /// Name of producer (e.g. LLVM14.0.0).
     String = 1,
+    /// Epoch.
     Epoch = 2,
 }
 
