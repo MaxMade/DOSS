@@ -4,32 +4,34 @@ use std::fmt::Display;
 
 /// Linkage Codes.
 ///
-/// See [MODULE_CODE_GLOBALVAR](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record).
+/// All global variables and functions have to specify its linkage type.
+///
+/// See [MODULE_CODE_GLOBALVAR](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record) and [Linkage Types](https://llvm.org/docs/LangRef.html#linkage-types).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum LinkageCode {
     /// External linkage.
     External = 0,
-    /// Weak linkage.
+    /// Weak linkage: Same as `LinkOnce`, except unreferenced globals may not be discarded.
     Weak = 1,
-    /// Appending linkage.
+    /// Appending linkage: Merge multiple symbols by appending within object file.
     Appending = 2,
-    /// Internal linkage.
+    /// Internal linkage: Same as `Private`, except the value shows as a local symbol in the object file.
     Internal = 3,
-    /// Link-once linkage.
+    /// Link-once linkage: Multiple symbols will be merged at link time.
     LinkOnce = 4,
     /// DLL import linkage.
     DllImport = 5,
     /// DLL export linkage.
     DLLExport = 6,
-    /// Extern (weak) linkage.
+    /// Extern (weak) linkage: Same as `Weak` execept undefined references will become null.
     ExternWeak = 7,
-    /// Common linkage.
+    /// Common linkage: Same as `Weak`, except must have a zero initializer.
     Common = 8,
-    /// Private linkage.
+    /// Private linkage: Only directly accessible by objects in the current module.
     Private = 9,
-    /// Weak order linkage.
+    /// Weak one-definition-rulelinkage.
     WeakOdr = 10,
-    /// Link-once order linkage
+    /// Link-once one-definition-rule linkage
     LinkonceOdr = 11,
     /// Available externally linkage.
     AvailableExternally = 12,
