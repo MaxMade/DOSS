@@ -4,42 +4,44 @@ use std::fmt::Display;
 
 /// Calling Convention Codes
 ///
-/// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
+/// Each LLVM function, `call`/`invokes` instruction can all have an *optional* calling convention specifier. The calling convention of any pair of dynamic caller/callee must match, otherwise the behaviour of the program is undefined.
+///
+/// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record) and [Calling Conventions](https://llvm.org/docs/LangRef.html#calling-conventions).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum CallingCollectionCode {
-    /// C-Style Calling Convention.
+    /// C-Style calling convention.
     CCC = 0,
-    /// Fast Calling Convention.
+    /// Fast calling convention.
     FastCC = 8,
-    /// Cold Calling Convention.
+    /// Cold calling convention.
     ColdCC = 9,
-    /// Webkit JavaScript Calling Convention.
+    /// Webkit JavaScript calling convention.
     WebkitJsCC = 12,
-    /// Any Reg Calling Convention.
+    /// Dynamic calling convention for code patching.
     AnyRegCC = 13,
-    /// Preserve Most Calling Convention
+    /// *PreserveMost* calling convention.
     PreserveMostCC = 14,
-    /// Preserve All Calling Convention
+    /// *PreserveAll* calling convention
     PreserveAllCC = 15,
-    /// Swift Calling Convention
+    /// Swift calling convention
     SwiftCC = 16,
-    /// Cxx Fast TLS Calling Convention.
+    /// Cxx fast TLS calling convention.
     CxxFastTlsCC = 17,
-    /// Tail Calling Convention.
+    /// Tail calling convention.
     TailCC = 18,
-    /// CF Guard Calling Convention.
+    /// Windows control clow guard calling convention.
     CfGuardCheckCC = 19,
-    /// Swift Tail Calling Convention.
+    /// Swift tail calling convention.
     SwiftTailCC = 20,
-    /// x86 Standard Calling Convention.
+    /// x86 standard calling convention.
     X86StdCallCC = 64,
-    /// x86 Fast Calling Convention.
+    /// x86 fast calling convention.
     X86FastCallCC = 65,
-    /// ARM APCS Calling Convention.
+    /// ARM APCS calling convention.
     ArmApcsCC = 66,
-    /// ARM AAPCS Calling Convention.
+    /// ARM AAPCS calling convention.
     ArmAapcsCC = 67,
-    /// ARM AAPCS Vfp Calling Convention.
+    /// ARM AAPCS Vfp calling convention.
     ArmAapcsVfpCC = 68,
 }
 
@@ -51,14 +53,16 @@ impl Display for CallingCollectionCode {
             CallingCollectionCode::ColdCC => write!(f, "Cold Calling Convention"),
             CallingCollectionCode::WebkitJsCC => write!(f, "Webkit JavaScript Calling Convention"),
             CallingCollectionCode::AnyRegCC => write!(f, "AnyReg Calling Convention"),
-            CallingCollectionCode::PreserveMostCC => write!(f, "Preserve Most Calling Convention"),
-            CallingCollectionCode::PreserveAllCC => write!(f, "Preserve All Calling Convention"),
+            CallingCollectionCode::PreserveMostCC => write!(f, "PreserveMost Calling Convention"),
+            CallingCollectionCode::PreserveAllCC => write!(f, "PreserveAll Calling Convention"),
             CallingCollectionCode::SwiftCC => write!(f, "Swift Calling Convention"),
             CallingCollectionCode::CxxFastTlsCC => write!(f, "Cxx Fast Tls Calling Convention"),
             CallingCollectionCode::TailCC => write!(f, "Tail Calling Convention"),
-            CallingCollectionCode::CfGuardCheckCC => write!(f, "Cf Guard Check Calling Convention"),
+            CallingCollectionCode::CfGuardCheckCC => write!(f, "CF Guard Check Calling Convention"),
             CallingCollectionCode::SwiftTailCC => write!(f, "Swift Tail Calling Convention"),
-            CallingCollectionCode::X86StdCallCC => write!(f, "X86 Std Call Calling Convention"),
+            CallingCollectionCode::X86StdCallCC => {
+                write!(f, "X86 Standard Call Calling Convention")
+            }
             CallingCollectionCode::X86FastCallCC => write!(f, "X86 Fast Call Calling Convention"),
             CallingCollectionCode::ArmApcsCC => write!(f, "Arm APCS Calling Convention"),
             CallingCollectionCode::ArmAapcsCC => write!(f, "Arm AAPCS Calling Convention"),
