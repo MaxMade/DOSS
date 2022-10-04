@@ -5,8 +5,18 @@ use crate::bitcode;
 use crate::codes;
 use crate::error;
 
+/// Application-specific abbreviation definition
+///
+/// The `DEFINE_ABBREV` record defines a new abbreviation in the scope of the current block (and *only* within the current block).
+/// The associated ID is implicitly assigned by sequentially incrementing its block-specific counter (with an initial value of 4).
+/// Any abbreviations defined in a `BLOCKINFO` block for the particular block type receive IDs first, in order, followed by any abbreviations defined within the block itself.
+///
+/// Encoding: `[DEFINE_ABBREV, numabbrevops (vbr5), abbrevop0, abbrevop1, ...]`.
+///
+/// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
 #[derive(Debug, Clone)]
 pub struct AbbreviationDefinition {
+    /// Operands of the abbreviation definition.
     pub operands: Vec<AbbreviationDefinitionOperand>,
 }
 
@@ -18,6 +28,15 @@ impl Display for AbbreviationDefinition {
 }
 
 impl AbbreviationDefinition {
+    /// Parse new application-specific abbreviation definition.
+    ///
+    /// * `bitreader`: Bitreader object.
+    ///
+    /// # Errors
+    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
     pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read number of operands */
         let num_operands = match bitreader.get_variable_width_integer(5) {
@@ -53,13 +72,54 @@ impl AbbreviationDefinition {
     }
 }
 
+/// Operand within abbreviation definition
 #[derive(Debug, Clone)]
 pub enum AbbreviationDefinitionOperand {
     LiteralOperand(usize),
+    /// Fixed-width Operand
+    ///
+    /// The fixed-width operand defines a new fixed-width integer which number of bits is described
+    /// by the tuple struct member.
+    ///
+    /// Encoding: `[0 (1), FIXED_ENCODING (3), width (vbr5)]`.
     FixedEncodedOperand(usize),
+    /// Variable-width Operand
+    ///
+    /// The variable-width operand defines a new variable-width integer which number of bits is described
+    /// by the tuple struct member.
+    ///
+    /// Encoding: `[0 (1), VARIABLE_ENCODING (3), width (vbr5)]`.
     VariableEncodedOperand(usize),
+    /// Array Operand
+    ///
+    /// The array operand takes no extra data, but expects another operand to follow it, indicating
+    /// the element type of the array. Its length is described by the first entry (as vbr6) of the
+    /// abbreviation.
+    ///
+    /// Encoding: `[0 (1), ARRAY_ENCODING (3)]`.
     ArrayEncodedOperand,
+    /// Character Operand
+    ///
+    /// This operand takes no extra data, but is emitted as a fixed-width 6 bit value, encoding
+    /// character as follows:
+    /// ```
+    /// 'a' .. 'z' ---  0 .. 25
+    /// 'A' .. 'Z' --- 26 .. 51
+    /// '0' .. '9' --- 52 .. 61
+    /// '.' --- 62
+    /// '_' --- 63
+    /// ```
+    /// The Char6EncodedOperand will typically follow the ArrayEncodedOperand to be used as a
+    /// artificial string operand.
+    ///
+    /// Encoding: `[0, CHAR6_ENCODING (3)]`
     Char6EncodedOperand,
+    /// Blob Operand
+    ///
+    /// The blob operand takes no extra data. The length of 8-bit object array is indicated by its
+    /// first entry (as vbr6).
+    ///
+    /// Encoding: `[0 (1), BLOB_ENCODING (3)]`.
     BlobEncodedOperand,
 }
 
@@ -89,6 +149,15 @@ impl Display for AbbreviationDefinitionOperand {
 }
 
 impl AbbreviationDefinitionOperand {
+    /// Parse next application-specific abbreviation definition operand.
+    ///
+    /// * `bitreader`: Bitreader object.
+    ///
+    /// # Errors
+    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
     pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read operand type (Part 1) */
         let is_literal_operand = match bitreader.get_fixed_width_integer(1) {
