@@ -12,11 +12,23 @@ use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
 
-/// (Global) Variable Information
+/// Alloca instruction.
+///
+/// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically freed upon exiting.
+/// If the address space is not explicitly specified, the object is allocated in the address space described by the module-global [datalayout](crate::bitcode::module::Module) string.
+///
+/// # Syntax
+/// ```llvm
+/// <result> = alloca [inalloca] <type> [, <ty> <NumElements>] [, align <alignment>] [, addrspace(<num>)]`
+/// ```
+/// See [`alloca` Instruction](https://llvm.org/docs/LangRef.html#alloca-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Alloca {
+    /// Destination operand.
     dst_operand: operand::Operand,
+    /// Source operand.
     src_operand: operand::Operand,
+    /// Required alignment of destination operand.
     alignment: usize,
 }
 
