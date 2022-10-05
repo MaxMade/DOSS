@@ -9,10 +9,14 @@ use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
+/// Target of attribute group.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum AttributeGroupTarget {
+    /// Return value attribute.
     ReturnValue,
+    /// Function attribute.
     Function,
+    /// Attribute of nth parameter.
     Parameter(usize),
 }
 
@@ -38,94 +42,212 @@ impl From<usize> for AttributeGroupTarget {
     }
 }
 
+/// Attributes
+///
+/// See [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes) and
+/// [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Attribute {
-    Alignment { alignment: usize },
+    /// Align the parameter/function.
+    Alignment {
+        alignment: usize,
+    },
+    /// Always inline the function.
     AlwaysInline,
+    // Pass the argument by value.
     ByVal,
+    /// May inline the function.
     InlineHint,
+    // Pass the argument in register.
     InReg,
+    /// Optimize the function for minimum size.
     MinSize,
+    /// Disable the generation of function pro-/epilogue.
     Naked,
+    /// Indicate to excise the pointer parameter using the trampoline intrinsics.
     Nest,
+    /// Ensure that the memory locations pointed by (or based on) the function argument/return
+    /// value will no be externally modified (during the execution of the function).
     NoAlias,
+    /// Recognize the function as non builtin.
     NoBuiltin,
+    /// Indicate the callee does not capture the pointer.
     NoCapture,
+    /// Indicate that calls to the function cannot be duplicated.
     NoDuplicate,
+    /// Disallow implicit floating-point code.
     NoImplicitFloat,
+    /// Never inline the function.
     NoInline,
+    /// Suppress lazy symbol binding for the function.
     NonLazyBind,
+    /// Disable the generation of a red zone.
     NoRedZone,
+    /// Indicate the function will never return.
     NoReturn,
+    /// Indicate the function will never raise an exception.
     NoUnwind,
+    /// Optimize the function for minimum size.
     OptimizeForSize,
+    /// Indicate the function computes result without reading/modifying state through any non-argument
+    /// values (and without any pointer dereferencing).
     ReadNone,
+    /// Indicate the function computes result without modifying state. Only argument pointers
+    /// are dereferenced.
     ReadOnly,
+    /// Indicate the function will always return its argument.
     Returned,
+    /// Indicate the function returns twice (for example using `setjmp`).
     ReturnsTwice,
+    /// Indicate that the parameter should be signed extended.
     SExt,
-    StackAlignment { alignment: usize },
+    /// Specify the required alignment for storing parameter to a stack slot.
+    StackAlignment {
+        alignment: usize,
+    },
+    /// Indicate the function should emit a stack smashing protector.
     StackProtect,
+    /// Indicate the function should *always* emit a stack smashing protector.
     StackProtectReq,
+    /// Indicate the function should emit a stack smashing protector.
     StackProtectStrong,
+    // TODO: Add documentation for Attribute::StructRet
     StructRet,
+    /// Indicate enabled address sanitizer checks
     SanitizeAddress,
+    /// Indicate enabled thread sanitizer checks
     SanitizeThread,
+    /// Indicate enabled memory sanitizer checks
     SanitizeMemory,
+    /// Require an unwind table.
     UwTable,
+    /// Indicate that the parameter should be zero extended.
     ZExt,
+    /// Recognize the function as non builtin.
     Builtin,
+    /// Indicate that the function is rarely called.
     Cold,
+    /// Skip most optimization passes for this function.
     OptimizeNone,
+    /// Allow the coller to take the address of outgoing stack arguments.
     InAlloca,
+    /// Indicate that the parameter/return value is not null.
     NonNull,
+    /// Indicate that the function should be added to the jump-instruction table at code-generation
+    /// time.
     JumpTable,
-    Dereferenceable { len: usize },
-    DereferenceableOrNull { len: usize },
+    /// Indicate the parameter/return value is dereferencable (for at least `len` bytes).
+    Dereferenceable {
+        len: usize,
+    },
+    /// Indicate the parameter/return value is dereferencable or null (for at least `len` bytes).
+    DereferenceableOrNull {
+        len: usize,
+    },
+    /// Indicate a convergent function.
     Convergent,
+    /// Indicate that safe stack protection (separate stack regions for protected return addresses/register
+    /// spills/local variable and unsafe space) is enabled.
     SafeStack,
+    /// Indicate that the only memory accesses inside the function are loads/stores to
+    /// (pointer-typed) arguments.
     ArgMemOnly,
+    /// Indicate the argument is the `self`/`context` parameter.
     SwiftSelf,
+    // TODO: Add documentation for Attribute::SwiftError
     SwiftError,
+    /// Indicate the function will not directly/indirectly called recursively.
     NoRecurse,
+    /// Indicate that the function may only access memory that is not accessible by the module being compiled before return from the function.
     InaccessibleMemOnly,
+    /// Indicate that the function may only access memory that is either not accessible by the module being compiled, or is pointed to by its pointer arguments
     InaccessibleMemOrArgMemOnly,
-    AllocSize { size: usize, num: usize },
+    /// Indicate that the function will always return at least a given number of bytes (or null).
+    AllocSize {
+        size: usize,
+        num: usize,
+    },
+    /// Indicates that the function may write to but does not read from memory visible outside the `writeonly` function.
     WriteOnly,
+    /// Indicate that the function does not have any effects besides calculating its result and does not have undefined behavior.
     Speculatable,
+    /// Requires strict floating-point semantics for called function.
     StrictFp,
+    /// Indicate enabled hardware address sanitizer checks
     SanitizeHWAddress,
+    /// Disabled control flow checks.
     NoCfCheck,
+    /// Indicate that the function is optimized for maximum fuzzing signal
     OptimizeForFuzzing,
+    /// Enabled shadow call stack.
     ShadowCallStack,
+    /// Enabled speculative load hardening.
     SpeculativeLoadHardening,
+    /// Indicate parameter requires to be immediate value.
     ImmArg,
+    /// Indicate that a call of this function will either exhibit undefined behavior or comes back and continues execution at a point in the existing call stack that includes the current invocation.
     WillReturn,
+    /// Indicate that the callee will not the pointer argument.
     NoFree,
+    /// Indicate that the function will not communicate (synchronize) with other threads.
     NoSync,
+    /// Indicate enabled memory tag sanitizer checks (for ARMv8 MTE).
     SanitizeMemtag,
+    /// Indicate that the pointer parameter should really be passed by value to the function, and that the pointer parameter’s pointee has already been initialized before the call instruction.
     Preallocated,
+    /// Prevent function call merging.
     NoMerge,
+    /// Indicate null pointer is a valid argument.
     NullPointerIsValid,
+    // TODO: Add documentation for Attribute::NoUndef
     NoUndef,
+    /// Pass argument by reference.
     ByRef,
+    /// Indicate the function is required to return, unwind or interact with the environment in an
+    /// observable way.
     MustProgress,
+    // TODO: Add documentation for AttributeKindCode::NoCallback
     NoCallback,
+    /// Indicate that the function is an hot spot of the program execution.
     Hot,
+    /// Prevent instrumentation based profiling
     NoProfile,
-    VScaleRange { min: usize, max: usize },
+    /// Indicate minimum/maximum vscale value for the given function.
+    VScaleRange {
+        min: usize,
+        max: usize,
+    },
+    /// Indicate that the parameter is the asynchronous context parameter and triggers the creation of a target-specific extended frame record to store this pointer
     SwiftAsync,
+    /// Disable sanitizer coverage instrumentation for the given function.
     NoSanitizeCoverage,
+    /// Specify pointer element type (compatible with opaque pointers).
     ElementType,
+    /// Disable sanitizer instrumentation.
     DisableSanitizerInstrumentation,
+    /// Disable bound sanitizer instrumentation.
     NoSanitizeBounds,
+    /// Indicate the alignment of the return value is equal to the alignment of the given
+    /// parameter.
     AllocatedPointer,
+    /// Indicate the parameter will be manipulated by the allocator (e.g. `realloc`).
     AllocKind,
+    // TODO: Add documentation for Attribute::PresplitCoroutine
     PresplitCoroutine,
+    /// Indicate thate returns from the function should be replaced with jumps to
+    /// externally-defined architecture-specific symbols (e.g. `__x86_return_thunk` for x86).
     FnRetThunkExtern,
+    /// Prevent instrumentation based profiling.
     SkipProfile,
-    StringAttribute { name: String },
-    StringValueAttribute { name: String, value: String },
+    /// Generic string attribute. For example: `thunk`.
+    StringAttribute {
+        name: String,
+    },
+    /// Generic string attribute with additional value. For example: `"frame-pointer"="all"`.
+    StringValueAttribute {
+        name: String,
+        value: String,
+    },
 }
 
 impl Display for Attribute {
@@ -639,10 +761,22 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
     }
 }
 
+/// Attribute Group
+///
+/// The `PARAMATTR_GROUP_BLOCK` record defines an new attribute group which can be referenced
+/// within the `PARAMATTR_CODE_ENTRY`.
+///
+/// Encoding: `[ENTRY, grpid, paramidx, attr0, attr1, ...]`. For encoding of `attr<n>` see
+/// [AttributeKingCode](crate::codes::attribute_kind_code::AttributeKindCode).
+///
+/// See [PARAMATTR_GRP_CODE_ENTRY Record](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-grp-code-entry-record).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct AttributeGroup {
+    /// Group ID (which may be referenced by `PARAMATTR_CODE_ENTRY`.
     pub group_id: usize,
+    /// Target of the attribute group.
     pub target: AttributeGroupTarget,
+    /// List of supplied attributes.
     pub attributes: Vec<Attribute>,
 }
 
