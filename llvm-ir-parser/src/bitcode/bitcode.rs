@@ -20,39 +20,171 @@ use crate::bitcode::strtab;
 use crate::codes::abbreviation_id;
 use crate::{codes, error};
 
+/// Initial abbreviation definition width.
+///
+/// See [Blocks](https://www.llvm.org/docs/BitCodeFormat.html#blocks).
 const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
+
+/// Start value of application-specific abbreviation IDs.
+///
+/// See [Abbreviation IDs](https://www.llvm.org/docs/BitCodeFormat.html#abbreviation-ids).
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 
 pub struct Bitcode {
+    /// Producer of bitcode file.
+    ///
+    /// See [IdentificationCode](crate::codes::identification_code::IdentificationCode).
     pub producer: String,
+    /// Epoch.
+    ///
+    /// See [IdentificationCode](crate::codes::identification_code::IdentificationCode).
     pub epoch: Option<usize>,
+    /// Format version.
+    ///
+    /// See [ModuleCode](crate::codes::module_code::ModuleCode) and [MODULE_CODE_VERSION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-version-record).
     pub version: Option<usize>,
+    /// Target triple specification string.
+    ///
+    /// See [ModuleCode](crate::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
     pub triple: Option<String>,
+    /// Target datalayout specification string.
+    ///
+    /// See [ModuleCode](crate::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
     pub data_layout: Option<String>,
+    /// Source filename.
+    ///
+    /// See [ModuleCode](crate::codes::module_code::ModuleCode).
     pub source_filename: Option<String>,
+    // TODO: Add documentation for Bitcode::vstoffset.
     pub vstoffset: Option<usize>,
+    /// Type table.
+    ///
+    /// See [TypeCode](crate::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
     pub types: Vec<ty::TypeRef>,
+    /// List of global variables.
+    ///
+    /// See [GlobalVariable](crate::bitcode::global_variable::GlobalVariable) and
+    /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
+    /// List of functions.
+    ///
+    /// See [Function](crate::bitcode::function::Function) and
+    /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
     pub functions: Vec<function::FunctionRef>,
+    /// Constant Table.
+    ///
+    /// See [Constant](crate::bitcode::constant::Constant).
     pub constants: Vec<constant::ConstantRef>,
+    /// Operands Stack.
+    ///
+    /// See [Operand](crate::bitcode::operand::Operand).
     pub operands: VecDeque<operand::Operand>,
+    /// String Table.
+    ///
+    /// See [Strtab](crate::bitcode::strtab::Strtab) and [STRTAB_BLOCK
+    /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#strtab-block-contents).
     pub strtab: Vec<String>,
+    /// Symbol Table.
+    ///
+    /// See [Symtab](crate::bitcode::symtab::Symtab).
     pub symtab: Vec<String>,
 
+    /// **Internal** stack of abbreviation ID widths.
+    ///
+    /// Each block specifies the current abbreviation ID width for its own body.
+    /// Due to the hierarchical structure of the blocks, the `Bitcode` parser must keep track of
+    /// the current abbreviation ID width while entering (and leaving) new block scopes.
+    ///
+    /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(in crate::bitcode) abbreviation_id_width_stack: Vec<usize>,
+    /// **Internal** stack of block IDs.
+    ///
+    /// Each block must have a known block ID to give its embedded records a predefined semantics.
+    /// Due to the hierarchical structure of the blocks, the `Bitcode` parser must keep track of
+    /// the current block ID width while entering (and leaving) new scopes.
+    ///
+    /// See [ENTER_SUBBLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#enter-subblock-encoding).
     pub(in crate::bitcode) block_id_stack: Vec<codes::block_id::BlockID>,
+    /// **Internal** stack of abbreviation definition.
+    ///
+    /// Each block may add new application-specific abbreviation definition to its internal set.
+    /// Due to the hierarchical structure of the blocks, the `Bitcode` parser must keep track of
+    /// the each set while entering (and leaving) new block scopes.
+    ///
+    /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(in crate::bitcode) abbreviation_definition_stack:
         Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
+    /// **Internal** map of abbreviation definition within `BLOCKINFO`.
+    ///
+    /// While application-specific abbreviation definition are normally only visible in its
+    /// surrounding block, definition within the `BLOCKINFO` are globally referencable by the
+    /// specified block type.
+    /// Therefore, the `Bitcode` parser must keep track of every global abbreviation definition and
+    /// its mapping to the provided block ID.
+    ///
+    /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(in crate::bitcode) global_abbreviation_definitions_map:
         HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
+    /// **Internal** `SETBID` target of `BLOCKINFO`.
+    ///
+    /// The `BLOCKINFO` may introduce new (global) application-specific abbreviation definition for other block
+    /// types, as specified by the `SETBID` record.
+    /// The `Bitcode` parser must keep of the current targeted block ID.
+    ///
+    /// See [#0 - BLOCKINFO Block](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     pub(in crate::bitcode) block_info_target: Option<codes::block_id::BlockID>,
+    /// **Internal** attribute groups table.
+    ///
+    /// The `PARAMATTR_GROUP_BLOCK` block may introduce new attribute groups which are
+    /// referenced within the `PARAMATTR_CODE_ENTRY` record.
+    /// Therefore, the `Bitcode` parser has to keep track of them.
+    ///
+    /// See [AttributeGroup](crate::bitcode::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
     pub(in crate::bitcode) attribute_group_table: HashMap<usize, attribute::AttributeGroup>,
+    /// **Internal** list of attributes.
+    ///
+    /// The `Bitcode` parser manages its own *internal* list of all identified attributes within
+    /// the examined module.
+    ///
+    /// See:
+    /// * [Attribute](crate::bitcode::attribute::Attribute)
+    /// * [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
+    /// * [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes)
+    /// * [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
     pub(in crate::bitcode) attributes: Vec<Vec<attribute::AttributeGroup>>,
+    /// **Internal** `SETTYPE` target of `Constants` block.
+    ///
+    /// The `CONSTANTS` block has to explicit state the type of its constant definition by emitting the `SETTYPE` record.
+    /// While parsing the constants table, the `Bitcode` parser must keep of the current targeted type.
+    ///
+    /// See [Constant](crate::bitcode::constant::Constant).
     pub(in crate::bitcode) current_settype: Option<ty::TypeRef>,
+    /// **Internal** target function index.
+    ///
+    /// To match the global function definition (as [MODULE_CODE_FUNCTION
+    /// Record](MODULE_CODE_FUNCTION Record)) and the associated function body (as [Function_BLOCK
+    /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents)), the
+    /// `Bitcode` parser keeps track of the current function index.
+    ///
+    /// See [Function](crate::bitcode::function::Function).
     pub(in crate::bitcode) current_function_idx: usize,
 }
 
 impl Bitcode {
+    /// Parse bitcode module.
+    ///
+    /// * `bitreader`: Bitstream reader
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// // Read the entire contents of a bitcode file into a bytes vector
+    /// let bitcode = std::fs::read("test.bc").unwrap();
+    /// // Prepare new bitstream reader
+    /// let mut bitreader = crate::bitcode::bitreader::BitReader::new(bitcode);
+    /// // Parse bitcode file
+    /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader).unwrap();
+    /// ```
     pub fn new(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(bitreader) {
@@ -258,6 +390,20 @@ impl Bitcode {
         Ok(module)
     }
 
+    /// Verify magic string of bitcode file.
+    ///
+    /// Verify the magic signature (encoded as `['B' (8), 'C' (8), 0x0 (4), 0xC (4), 0xE (4), 0xD (4)]`) for LLVM IR files.
+    ///
+    /// * `bitreader`: Bitstream reader
+    ///
+    /// # Errors
+    ///
+    /// * [`InvalidBitcodeFileSignature`](crate::error::JitError::InvalidBitcodeFileSignature)
+    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    ///
+    /// See [LLVM IR Magic Number](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-magic-number).
     fn verify_magic_string(bitreader: &mut bitreader::BitReader) -> Result<(), error::JitError> {
         /* Check magic string */
         let mut magic_string: [usize; 4] = [0usize; 4];
@@ -284,6 +430,21 @@ impl Bitcode {
         Ok(())
     }
 
+    /// Process `ENTER_SUBBLOCK` record.
+    ///
+    /// Create a new block as part of the builtin `ENTER_SUBBLOCK` abbreviation.
+    /// The record follows the following format: `[ENTER_SUBBLOCK, blockid (vbr8), newabbrevlen
+    /// (vbr4), <align32bits>, blocklen (32)]`.
+    ///
+    /// * `bitreader`: Bitstream reader
+    ///
+    /// # Errors
+    ///
+    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    ///
+    /// See [ENTER_SUBBLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#enter-subblock-encoding).
     fn process_enter_subblock(
         &mut self,
         bitreader: &mut bitreader::BitReader,
@@ -353,11 +514,26 @@ impl Bitcode {
         return Ok(());
     }
 
+    /// Process `DEFINE_ABBREV` record.
+    ///
+    /// Define a new abbreviation as part of the builtin `DEFINE_ABBREV` abbreviation.
+    ///
+    /// * `bitreader`: Bitstream reader
+    ///
+    /// # Errors
+    ///
+    /// * [`UnexpectedAbbreviationDefinition`](crate::error::JitError::UnexpectedAbbreviationDefinition)
+    /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
+    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    ///
+    /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     fn process_define_abbreviation(
         &mut self,
         bitreader: &mut bitreader::BitReader,
     ) -> Result<(), error::JitError> {
-        /* Try to read abbreviation definiton */
+        /* Try to read abbreviation definition */
         let abbreviation_definition =
             match abbreviation_definition::AbbreviationDefinition::parse(bitreader) {
                 Ok(abbreviation_definition) => abbreviation_definition,
@@ -368,7 +544,7 @@ impl Bitcode {
             };
         log::info!("{}", abbreviation_definition);
 
-        /* Check for local or global definiton */
+        /* Check for local or global definition */
         let block_id = match self.block_id_stack.last() {
             Some(block_id) => block_id,
             None => {
@@ -380,7 +556,7 @@ impl Bitcode {
 
         /* Update internals */
         match block_id {
-            /* Global definiton */
+            /* Global definition */
             codes::block_id::BlockID::BlockInfo => {
                 let target_block_id = match self.block_info_target {
                     Some(target_block_id) => target_block_id,
@@ -405,7 +581,7 @@ impl Bitcode {
                 }
             }
 
-            /* Local defintion */
+            /* Local definition */
             _ => {
                 /* XXX: Calling unwrap() here is okay as an abbreviation_definition without
                  * surrounding block will already trigger an error situation in advance. */
@@ -419,6 +595,20 @@ impl Bitcode {
         Ok(())
     }
 
+    /// Process `END_BLOCK` record.
+    ///
+    /// Leave the current block scope as part of the builtin `END_BLOCK` abbreviation.
+    /// The record follows the following format: `[END_BLOCK, <align32bits>]`.
+    ///
+    /// * `bitreader`: Bitstream reader
+    ///
+    /// # Errors
+    ///
+    /// * [`UnexpectedEndBlock`](crate::error::JitError::UnexpectedEndBlock)
+    /// * [`UnknownOperand`](crate::error::JitError::UnknownOperand)
+    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    ///
+    /// See [END_BLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#end-block-encoding).
     fn process_end_block(
         &mut self,
         bitreader: &mut bitreader::BitReader,
@@ -484,6 +674,9 @@ impl Bitcode {
         Ok(())
     }
 
+    /// Process the given record within as part of the current block scope.
+    ///
+    /// * `record`: Bitstream reader
     fn process_generic_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
         /* Get current block id */
         let block_id = match self.block_id_stack.last() {
