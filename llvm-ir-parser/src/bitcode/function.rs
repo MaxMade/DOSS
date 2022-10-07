@@ -21,19 +21,19 @@ use crate::error;
 /// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Function {
-    /// Offset within string table.
+    /// **Internal** offset within string table.
     pub(in crate::bitcode) strtab_offset: usize,
-    /// Size within string table.
+    /// **Internal** size within string table.
     pub(in crate::bitcode) strtab_size: usize,
-    /// Section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
+    /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     pub(in crate::bitcode) section: usize,
-    /// Garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
+    /// **Internal** garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
     pub(in crate::bitcode) gc_idx: usize,
-    /// Prologue data index (if non-zero).
+    /// **Internal** prologue data index (if non-zero).
     pub(in crate::bitcode) prologue_data_idx: usize,
-    /// Prefix data index (if non-zero).
+    /// **Internal** prefix data index (if non-zero).
     pub(in crate::bitcode) prefix_data_idx: usize,
-    /// Personality function (in non-zero).
+    /// **Internal** personality function (in non-zero).
     pub(in crate::bitcode) personality_fn_idx: usize,
 
     /// Function identifier.
@@ -75,8 +75,6 @@ impl Function {
     /// Set identifier of `Function`.
     ///
     /// * `identifier`: Target identifier
-    ///
-    /// # Examples
     pub fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
@@ -104,6 +102,22 @@ impl Display for Function {
 }
 
 impl ProcessRecord<Function> for bitcode::Bitcode {
+    /// Process unabbreviated record within `MODULE` block.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [UnknownType](crate::error::JitError::UnknownType)
+    /// * [UnknownParameter](crate::error::JitError::UnknownParameter)
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidCallingConventionCode](crate::error::JitError::InvalidCallingConventionCode)
+    /// * [InvalidLinkageCode](crate::error::JitError::InvalidLinkageCode)
+    /// * [InvalidVisibilityCode](crate::error::JitError::InvalidVisibilityCode)
+    /// * [InvalidUnnamedAddrCode](crate::error::JitError::InvalidUnnamedAddrCode)
+    /// * [InvalidDLLStorageClassCode](crate::error::JitError::InvalidDLLStorageClassCode)
+    /// * [InvalidPreemptionSpecifierCode](crate::error::JitError::InvalidPreemptionSpecifierCode)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
