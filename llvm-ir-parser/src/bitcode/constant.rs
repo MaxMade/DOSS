@@ -11,35 +11,35 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
-/// Constant Information
+/// Constant operand
+///
+/// The records of the `Constant` blocks enumerate the entries of the module constant table.
+///
+/// See [Constants](https://llvm.org/docs/LangRef.html#constants) and
+/// [ConstantsCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a2f7b2c9070dd196b7bad476149a7ece1).
 #[derive(Debug, PartialEq, Clone)]
 pub enum Constant {
-    SetType {
-        ty: ty::TypeRef,
-    },
-    Null {
-        ty: ty::TypeRef,
-    },
+    /// The `SETTYPE` record will determine the type for its following records (till the next
+    /// `SETTYPE` is found).
+    SetType { ty: ty::TypeRef },
+    /// The `NULL` value.
+    Null { ty: ty::TypeRef },
     // Undef,
-    Integer {
-        ty: ty::TypeRef,
-        value: isize,
-    },
+    /// A integer integer value.
+    Integer { ty: ty::TypeRef, value: isize },
     // WideInteger,
-    Float {
-        ty: ty::TypeRef,
-        value: f64,
-    },
+    /// A floating point value.
+    Float { ty: ty::TypeRef, value: f64 },
+    /// An `AGGREGATE` constant describes either an array or struct constant.
     Aggregate {
         ty: ty::TypeRef,
         values: Vec<operand::Operand>,
     },
     // String,
-    CString {
-        ty: ty::TypeRef,
-        value: String,
-    },
+    /// A C-style string value.
+    CString { ty: ty::TypeRef, value: String },
     // CeBinop,
+    /// The result of an `*cast` operation.
     CeCast {
         opcode: codes::opcode::CastOpcode,
         ty: ty::TypeRef,
@@ -94,6 +94,15 @@ impl Display for Constant {
 }
 
 impl ProcessRecord<Constant> for bitcode::Bitcode {
+    /// Process unabbreviated record within `Constants` block.
+    ///
+    /// The `Constants` blocks consists of records describing the entries of the constant table.
+    /// Hereby, each entry (except from the `SETTYPE` record) will create a corresponding
+    /// `Constant`.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
