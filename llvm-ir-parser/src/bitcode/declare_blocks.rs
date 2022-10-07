@@ -7,7 +7,12 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
-/// (Global) Variable Information
+/// `DECLARE_BLOCK` pseudo-instruction.
+///
+/// The `DECLARE_BLOCK` within the `FUNCTION` block will mark the start of an new function.
+/// Especially, all parameters of the associated function must be pushed onto the operand stack.
+///
+/// See [FUNCTION_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents).
 #[derive(Debug, PartialEq, Eq)]
 pub struct DeclareBlocks {
     pub n: usize,
@@ -20,6 +25,16 @@ impl Display for DeclareBlocks {
 }
 
 impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
+    /// Process unabbreviated record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    ///
+    /// See [UnexpectedAbbreviatedRecord](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
