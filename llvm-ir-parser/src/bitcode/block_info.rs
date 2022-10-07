@@ -7,10 +7,25 @@ use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
+/// `BLOCKINFO` Marker.
 #[derive(Debug)]
 pub enum BlockInfo {}
 
 impl ProcessRecord<BlockInfo> for bitcode::Bitcode {
+    /// Process unabbreviated record within `BLOCKINFO` block.
+    ///
+    /// The `BLOCKINFO` allows the description of metadata (such as names of blocks/records) for
+    /// other blocks. Hereby, the `SetBID` record will be used to indicate the target block ID.
+    /// Mainly, globally referencable abbreviations will be introduced.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [InvalidBlockInfoCode](crate::error::JitError::InvalidBlockInfoCode)
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    ///
+    /// See [UnexpectedAbbreviatedRecord](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
