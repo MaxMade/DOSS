@@ -12,25 +12,48 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
-/// (Global) Variable Information
+/// (Global) Variable Definition.
+///
+/// The `GLOBALVAR` allows the declaration or definition of a global variable.
+///
+/// Encoding: `[GLOBALVAR, strtab offset, strtab size, pointer type, isconst, initid, linkage,
+/// alignment, section, visibility, threadlocal, unnamed_addr, externally_initialized,
+/// dllstorageclass, comdat, attributes, preemptionspecifier]`
+///
+/// See [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record).
 #[derive(Debug, PartialEq, Eq)]
 pub struct GlobalVariable {
+    /// **Internal** offset within string table.
     pub(in crate::bitcode) strtab_offset: usize,
+    /// **Internal** size within string table.
     pub(in crate::bitcode) strtab_size: usize,
+    /// **Internal** value index of the initializer (if non-zero).
     pub(in crate::bitcode) init_val_idx: usize,
+    /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     pub(in crate::bitcode) section: usize,
 
+    /// Variable identifier.
     pub identifier: String,
+    /// Initializer value.
     pub initializer: Option<operand::Operand>,
+    /// Variable type.
     pub ty: ty::TypeRef,
+    /// Required alignment of variable.
     pub alignment: usize,
+    /// Linkage.
     pub linkage: codes::linkage_code::LinkageCode,
+    /// Constant flag.
     pub constant: bool,
+    /// Visibility.
     pub visibility: codes::visibility_code::VisibilityCode,
+    /// Locality regrading multi-threading.
     pub threadlocal: codes::threadlocal_code::ThreadlocalCode,
 }
 
 impl GlobalVariable {
+    /// Set identifier of `GlobalVariable`.
+    ///
+    /// * `identifier`: Target identifier
     pub fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
@@ -43,6 +66,17 @@ impl Display for GlobalVariable {
 }
 
 impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
+    /// Process unabbreviated `GLOBALVAR` record within `MODULE` block.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [UnknownType](crate::error::JitError::UnknownType)
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidThreadlocalCode](crate::error::JitError::InvalidThreadlocalCode)
+    /// * [InvalidLinkageCode](crate::error::JitError::InvalidLinkageCode)
+    /// * [InvalidVisibilityCode](crate::error::JitError::InvalidVisibilityCode)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
