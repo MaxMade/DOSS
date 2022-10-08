@@ -285,6 +285,7 @@ impl Typed for GlobalVariable {
     }
 }
 
+/// Shared (mutable) reference to GlobalVariable
 pub type GlobalVariableRef = reference::Reference<GlobalVariable>;
 
 impl Typed for GlobalVariableRef {
