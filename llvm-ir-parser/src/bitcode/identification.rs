@@ -7,10 +7,23 @@ use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
+/// `Identification` Marker
 #[derive(Debug)]
 pub enum Identification {}
 
 impl ProcessRecord<Identification> for bitcode::Bitcode {
+    /// Process unabbreviated `Identification` record
+    ///
+    /// The `Identification` block contains information on the bitcode versioning. Hereby, the
+    /// `procducer` and `epoch` records may be found which will be saved within the `Bitcode`
+    /// structure.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidAttributeCode ](crate::error::JitError::InvalidAttributeCode)
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
