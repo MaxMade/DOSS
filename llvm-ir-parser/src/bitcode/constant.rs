@@ -563,6 +563,7 @@ impl Typed for Constant {
     }
 }
 
+/// Shared (mutable) reference to constant.
 pub type ConstantRef = reference::Reference<Constant>;
 
 impl Typed for ConstantRef {
