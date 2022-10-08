@@ -16,11 +16,50 @@ use crate::bitcode::store;
 use crate::codes;
 use crate::error;
 
+/// Instruction abstraction.
+///
+/// The `Instruction` enum contains an entry for each LLVM IR instruction.
+///
+/// For further information, see [Instruction Reference](https://llvm.org/docs/LangRef.html#instruction-reference).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Instruction {
+    /// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically released when this function returns to its caller.
+    ///
+    /// # Syntax
+    /// ```
+    /// <result> = alloca [inalloca] <type> [, <ty> <NumElements>] [, align <alignment>] [, addrspace(<num>)] ; yields type addrspace(num)*:result
+    /// ```
+    ///
+    /// See [`alloca` Instruction](https://llvm.org/docs/LangRef.html#alloca-instruction).
     Alloca(alloca::Alloca),
+    /// The `store` instruction is used to write to memory.
+    ///
+    /// # Syntax
+    /// ```
+    /// store [volatile] <ty> <value>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.group !<empty_node>]                ; yields void
+    /// store atomic [volatile] <ty> <value>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>] ; yields void
+    /// ```
+    ///
+    /// See [`store` Instruction](https://llvm.org/docs/LangRef.html#store-instruction).
     Store(store::Store),
+    /// The `load` instruction is used to read from memory.
+    ///
+    /// # Syntax
+    /// ```
+    /// <result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.load !<empty_node>][, !invariant.group !<empty_node>][, !nonnull !<empty_node>][, !dereferenceable !<deref_bytes_node>][, !dereferenceable_or_null !<deref_bytes_node>][, !align !<align_node>][, !noundef !<empty_node>]
+    /// <result> = load atomic [volatile] <ty>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>]
+    /// ```
+    ///
+    /// See [`load` Instruction](https://llvm.org/docs/LangRef.html#load-instruction).
     Load(load::Load),
+    /// The `ret` instruction is used to return control flow (with an optionally value) to the caller.
+    ///
+    /// # Syntax
+    /// ```
+    /// ret <type> <value>       ; Return a value from a non-void function
+    /// ret void                 ; Return from void function
+    /// ```
+    /// See [`ret` Instruction](https://llvm.org/docs/LangRef.html#ret-instruction).
     Ret(ret::Ret),
 }
 
@@ -36,6 +75,13 @@ impl Display for Instruction {
 }
 
 impl ProcessRecord<Instruction> for bitcode::Bitcode {
+    /// Process abbreviated record within `FUNCTION` block
+    ///
+    /// Each record of the `FUNCTION` represents an single instruction. Depending on the found
+    /// code, the appropriate `process_abbrev_record` or `process_unabbrev_record` (e.g.
+    /// `ProcessRecord<Alloca>`) will be invoked.
+    ///
+    /// * `record`: Abbreviated record.
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
@@ -183,6 +229,13 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
         }
     }
 
+    /// Process unabbreviated record within `FUNCTION` block
+    ///
+    /// Each record of the `FUNCTION` represents an single instruction. Depending on the found
+    /// code, the appropriate `process_abbrev_record` or `process_unabbrev_record` (e.g.
+    /// `ProcessRecord<Alloca>`) will be invoked.
+    ///
+    /// * `record`: Unabbreviated record.
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
@@ -315,6 +368,19 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
 }
 
 impl bitcode::Bitcode {
+    /// Returns entry from operand stack depending on the specified `idx`.
+    ///
+    /// The LLVM IR bitcode format organizes its instruction operands in form of a stack which
+    /// consists of the [`Constant`](crate::bitcode::constant::Constant),
+    /// [`LocalVariable`s](crate::bitcode::local_variable::LocalVariable),
+    /// [`GlobalVariable`s](crate::bitcode::global_variable::GlobalVariable)
+    /// and [`Function`s](crate::bitcode::function::Function). This helper will return the
+    /// appropriate operand entry or signal an error.
+    ///
+    /// * `idx`: Index
+    ///
+    /// # Errors
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
     pub fn get_operand(&self, idx: usize) -> Result<operand::Operand, error::JitError> {
         if idx == 0 {
             let error = error::JitError::UnknownOperand;
@@ -333,6 +399,19 @@ impl bitcode::Bitcode {
         }
     }
 
+    /// Returns constant from operand stack depending on the specified `idx`.
+    ///
+    /// The LLVM IR bitcode format organizes its instruction operands in form of a stack which
+    /// consists of the [`Constant`](crate::bitcode::constant::Constant),
+    /// [`LocalVariable`s](crate::bitcode::local_variable::LocalVariable),
+    /// [`GlobalVariable`s](crate::bitcode::global_variable::GlobalVariable)
+    /// and [`Function`s](crate::bitcode::function::Function). This helper will return the
+    /// appropriate constant operand entry or signal an error.
+    ///
+    /// * `idx`: Index
+    ///
+    /// # Errors
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
     pub fn get_constant(&self, idx: usize) -> Result<constant::ConstantRef, error::JitError> {
         if idx == 0 {
             let error = error::JitError::UnknownOperand;
@@ -362,4 +441,5 @@ impl bitcode::Bitcode {
     }
 }
 
+/// Mutable (shared) instruction reference.
 pub type InstructionRef = reference::Reference<Instruction>;
