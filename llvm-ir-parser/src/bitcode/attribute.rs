@@ -794,6 +794,14 @@ impl Display for AttributeGroup {
 }
 
 impl ProcessRecord<AttributeGroup> for bitcode::Bitcode {
+    /// Process unabbreviated `AttributeGroup` record
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidAttributeCode ](crate::error::JitError::InvalidAttributeCode)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
