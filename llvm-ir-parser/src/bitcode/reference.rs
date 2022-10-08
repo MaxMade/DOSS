@@ -5,6 +5,7 @@ use std::fmt::Debug;
 use std::fmt::Display;
 use std::rc::Rc;
 
+/// Mutable (shared) reference wrapper.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Reference<T>(Rc<RefCell<T>>)
 where
@@ -14,14 +15,29 @@ impl<T> Reference<T>
 where
     T: Debug + Display + Eq + PartialEq + Sized,
 {
+    /// Create a new reference from owned `T`.
+    ///
+    /// * `t`: Owned `T`.
     pub fn new(t: T) -> Self {
         Reference(Rc::new(RefCell::new(t)))
     }
 
+    /// Immutably borrows the wrapped value.
+    ///
+    /// The borrow lasts until the returned Ref exits scope. Multiple immutable borrows can be taken out at the same time.
+    ///
+    /// # Panics
+    /// Panics if the value is currently mutably borrowed.
     pub fn as_ref(&self) -> Ref<T> {
         self.0.borrow()
     }
 
+    /// Mutably borrows the wrapped value.
+    ///
+    /// The borrow lasts until the returned RefMut or all RefMuts derived from it exit scope. The value cannot be borrowed while this borrow is active.
+    ///
+    /// # Panics
+    /// Panics if the value is currently borrowed.
     pub fn as_mut(&self) -> RefMut<T> {
         self.0.borrow_mut()
     }
