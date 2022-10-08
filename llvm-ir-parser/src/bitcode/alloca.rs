@@ -70,6 +70,15 @@ impl Display for Alloca {
 }
 
 impl ProcessRecord<Alloca> for bitcode::Bitcode {
+    /// Process abbreviated `alloca` record within `FUNCTION` block
+    ///
+    /// * `record`: Abbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownType](crate::error::JitError::UnknownType)
+    /// * [InvalidRecordOperandType](crate::error::JitError::InvalidRecordOperandType)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
