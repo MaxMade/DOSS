@@ -4,6 +4,8 @@ use crate::bitcode::attribute;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
+use crate::bitcode::value;
+use crate::error;
 
 /// Local Variable.
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -14,6 +16,8 @@ pub struct LocalVariable {
     pub ty: ty::TypeRef,
     /// Attribute list of variable.
     pub attributes: Vec<attribute::Attribute>,
+    /// Value of variable.
+    pub value: value::Value,
 }
 
 impl Display for LocalVariable {
@@ -27,12 +31,20 @@ impl LocalVariable {
     ///
     /// * `identifier`: Variable identifier
     /// * `ty`: Variable type
-    pub fn new(identifier: usize, ty: ty::TypeRef) -> Self {
-        Self {
+    pub fn new(identifier: usize, ty: ty::TypeRef) -> Result<Self, error::JitError> {
+        let value = match value::Value::try_from(ty.clone()) {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!("Unable to create new local variable: {}", error);
+                return Err(error);
+            }
+        };
+        Ok(Self {
             identifier,
             ty,
             attributes: Vec::new(),
-        }
+            value,
+        })
     }
 }
 

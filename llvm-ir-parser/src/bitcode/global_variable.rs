@@ -9,6 +9,7 @@ use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
+use crate::bitcode::value;
 use crate::codes;
 use crate::error;
 
@@ -34,8 +35,8 @@ pub struct GlobalVariable {
 
     /// Variable identifier.
     pub identifier: String,
-    /// Initializer value.
-    pub initializer: Option<operand::Operand>,
+    /// Variable value.
+    pub value: value::Value,
     /// Variable type.
     pub ty: ty::TypeRef,
     /// Required alignment of variable.
@@ -125,6 +126,18 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             None => {
                 let error = error::JitError::UnknownType;
                 log::error!("Unable to parse type of global variable entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Create default value for given type */
+        let value = match value::Value::try_from(ty.clone()) {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!(
+                    "Unable to create default initializer value for global variable entry: {}",
+                    error
+                );
                 return Err(error);
             }
         };
@@ -253,7 +266,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             init_val_idx,
             section,
             identifier: "?".to_string(),
-            initializer: None,
+            value,
             ty,
             alignment: 1 << (alignment - 1),
             linkage,

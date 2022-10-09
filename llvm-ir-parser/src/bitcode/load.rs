@@ -200,14 +200,23 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
-                    "Unable to allocate local variable for result of alloca: {}",
+                    "Unable to allocate local variable for result of load: {}",
                     error
                 );
                 return Err(error);
             }
         };
 
-        let dst_operand = function.as_mut().alloc_local_variable(dst_type.clone());
+        let dst_operand = match function.as_mut().alloc_local_variable(dst_type.clone()) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of load: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
         self.operands.push_front(dst_operand.clone());
 
