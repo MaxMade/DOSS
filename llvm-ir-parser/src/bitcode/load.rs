@@ -5,9 +5,9 @@ use std::marker::PhantomData;
 use crate::bitcode::bitcode;
 use crate::bitcode::instruction;
 use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
-use crate::bitcode::r#type as ty;
 use crate::error;
 
 /// Load instruction.
@@ -134,7 +134,6 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 );
                 return Err(error);
             }
-
         } else {
             if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.typed().as_ref() {
                 if *ty != dst_type {
@@ -148,7 +147,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             } else {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
-                        "Unable to load destination operand from source operand: {}",
+                    "Unable to load destination operand from source operand: {}",
                     error
                 );
                 return Err(error);
