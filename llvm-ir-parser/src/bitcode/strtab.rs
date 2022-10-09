@@ -5,10 +5,21 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
+/// String table marker
+///
+/// The string table of the bitcode file.
 #[derive(Debug)]
 pub enum Strtab {}
 
 impl ProcessRecord<Strtab> for bitcode::Bitcode {
+    /// Process abbreviated record within `STRTAB_BLOCK`.
+    ///
+    /// * `record`: Abbreviated record
+    ///
+    /// # Errors
+    /// error::JitError::InvalidRecordOperandNumber
+    /// error::JitError::InvalidRecordOperandType
+    /// error::JitError::UnkownSymbol
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
@@ -72,6 +83,9 @@ impl ProcessRecord<Strtab> for bitcode::Bitcode {
         return Ok(PhantomData::default());
     }
 
+    /// Process unabbreviated record within `STRTAB_BLOCK`.
+    ///
+    /// * `record`: Unabbreviated record
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
