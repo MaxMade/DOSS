@@ -70,9 +70,9 @@ impl Display for Alloca {
 }
 
 impl ProcessRecord<Alloca> for bitcode::Bitcode {
-    /// Process abbreviated `alloca` record within `FUNCTION` block
+    /// Process unabbreviated `alloca` record within `FUNCTION` block
     ///
-    /// * `record`: Abbreviated record.
+    /// * `record`: Unabbreviated record.
     ///
     /// # Errors
     /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
