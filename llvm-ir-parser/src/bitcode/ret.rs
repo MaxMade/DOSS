@@ -9,8 +9,20 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
+/// Ret instruction.
+///
+/// The `ret` instruction returns the control flow (and an optionally value) to the caller.
+///
+/// # Syntax
+/// ```llvm
+/// ret <type> <value> ; Return a value from a non-void function
+/// ret void           ; Return from void function
+/// ```
+///
+/// See [`ret` Instruction](https://llvm.org/docs/LangRef.html#ret-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ret {
+    /// Optional return value.
     operand: Option<operand::Operand>,
 }
 
@@ -25,6 +37,15 @@ impl Display for Ret {
 }
 
 impl ProcessRecord<Ret> for bitcode::Bitcode {
+    /// Process abbreviated `ret` record within `FUNCTION` block
+    ///
+    /// * `record`: Abbreviated record.
+    ///
+    /// # Errors
+    /// * [UnknownType](crate::error::JitError::UnknownType)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
