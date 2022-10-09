@@ -6,12 +6,27 @@ use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::local_variable;
 
-/// (Local) Variable Information
+/// Instruction Operand
+///
+/// Each instruction operand is either a constant, function, global variable or local varible.
+/// Internally, all operands are organizied in form of a stack.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Operand {
+    /// Constant.
+    ///
+    /// See [Constant](crate::bitcode::constant::Constant).
     Constant(constant::ConstantRef),
+    /// Function.
+    ///
+    /// See [Function](crate::bitcode::function::Function).
     Function(function::FunctionRef),
+    /// Global Variable.
+    ///
+    /// See [Constant](crate::bitcode::global_variable::GlobalVariable).
     GlobalVariable(global_variable::GlobalVariableRef),
+    /// Local Variable.
+    ///
+    /// See [Constant](crate::bitcode::local_variable::LocalVariable).
     LocalVariable(local_variable::LocalVariableRef),
 }
 
