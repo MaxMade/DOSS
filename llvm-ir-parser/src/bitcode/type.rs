@@ -20,9 +20,7 @@ use crate::error;
 pub enum Type {
     /// The `NUMENTRY` record contains a single value which indicates the total number of type code entries in the type table of the module.
     /// Encoding: `[NUMENTRY, numentries]`.
-    Numentry {
-        len: usize,
-    },
+    Numentry { len: usize },
     /// The `VOID` record adds a void type to the type table.
     /// Encoding: `[VOID]`.
     Void,
@@ -40,22 +38,14 @@ pub enum Type {
     // },
     /// The `INTEGER` record adds an integer type to the type table.
     /// Encoding: `[INTEGER, width]`.
-    Integer {
-        width: usize,
-    },
+    Integer { width: usize },
     /// The `POINTER` record adds a pointer type to the type table.
     /// Encoding: `[POINTER, pointee type, address space]`.
-    Pointer {
-        ty: TypeRef,
-        addr_space: usize,
-    },
+    Pointer { ty: TypeRef, addr_space: usize },
     // Half,
     /// The `ARRAY` record adds an array type to the type table.
     /// Encoding: `[ARRAY, numelts, eltty]`.
-    Array {
-        len: usize,
-        ty: TypeRef,
-    },
+    Array { len: usize, ty: TypeRef },
     // Vector {
     //     len: usize,
     //     ty: TypeRef,
@@ -92,9 +82,7 @@ pub enum Type {
     // },
     /// The `STRUCT_NAME` record contains a variable number of values representing the bytes of a struct name.
     /// Encoding: `[STRUCT_NAME, ...string...]`.
-    StructName {
-        name: String,
-    },
+    StructName { name: String },
 }
 
 impl Display for Type {
