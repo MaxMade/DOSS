@@ -5,20 +5,22 @@ use crate::bitcode::constant;
 use crate::bitcode::r#type as ty;
 use crate::error;
 
+/// Value abstraction.
 #[derive(Debug, PartialEq, Clone)]
 pub enum Value {
-    Bool { ty: ty::TypeRef, value: bool },
-
-    Character { ty: ty::TypeRef, value: char },
-
+    /// Integer value.
     Integer { ty: ty::TypeRef, value: isize },
 
+    /// Floating point value.
     Float { ty: ty::TypeRef, value: f64 },
 
+    /// Array of values.
     Array { ty: ty::TypeRef, values: Vec<Value> },
 
+    /// Structured values
     Structure { ty: ty::TypeRef, values: Vec<Value> },
 
+    /// Pointer value.
     Pointer { ty: ty::TypeRef, value: usize },
 }
 
@@ -27,8 +29,6 @@ impl Eq for Value {}
 impl Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Value::Bool { value, .. } => write!(f, "{}", value),
-            Value::Character { value, .. } => write!(f, "{}", value),
             Value::Integer { value, .. } => write!(f, "{}", value),
             Value::Float { value, .. } => write!(f, "{}", value),
             Value::Pointer { value, .. } => write!(f, "0x{:x}", value),
@@ -99,12 +99,72 @@ impl TryFrom<constant::ConstantRef> for Value {
     }
 }
 
+impl TryFrom<ty::TypeRef> for Value {
+    type Error = error::JitError;
+
+    fn try_from(ty: ty::TypeRef) -> Result<Self, error::JitError> {
+        match &*ty.as_ref() {
+            ty::Type::Float => Ok(Self::Float {
+                ty: ty.clone(),
+                value: 0.0,
+            }),
+            ty::Type::Double => Ok(Self::Float {
+                ty: ty.clone(),
+                value: 0.0,
+            }),
+            ty::Type::Integer { .. } => Ok(Self::Integer {
+                ty: ty.clone(),
+                value: 0,
+            }),
+            ty::Type::Pointer { .. } => Ok(Self::Pointer {
+                ty: ty.clone(),
+                value: 0,
+            }),
+            ty::Type::Array { len, ty } => {
+                let value = match Self::try_from(ty.clone()) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        log::error!("Unable to convert {} to Value: {}", ty, error);
+                        return Err(error);
+                    }
+                };
+
+                let values = (0..*len).map(|_e| value.clone()).collect();
+                Ok(Self::Array {
+                    ty: ty.clone(),
+                    values,
+                })
+            }
+            ty::Type::Struct { tys, .. } => {
+                let mut values = Vec::new();
+                for ty in tys.iter().cloned() {
+                    match Self::try_from(ty.clone()) {
+                        Ok(value) => values.push(value),
+                        Err(error) => {
+                            log::error!("Unable to convert {} to Value: {}", ty, error);
+                            return Err(error);
+                        }
+                    }
+                }
+                Ok(Self::Structure {
+                    ty: ty.clone(),
+                    values,
+                })
+            }
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Unable to convert {} to Value: {}", ty, error);
+                return Err(error);
+            }
+        }
+    }
+}
+
 impl Typed for Value {
+    /// Get value type.
     fn typed(&self) -> ty::TypeRef {
         match self {
-            Value::Bool { ty, .. }
-            | Value::Character { ty, .. }
-            | Value::Integer { ty, .. }
+            Value::Integer { ty, .. }
             | Value::Float { ty, .. }
             | Value::Array { ty, .. }
             | Value::Structure { ty, .. }
