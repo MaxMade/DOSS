@@ -5,6 +5,13 @@ use std::marker::PhantomData;
 use crate::bitcode;
 use crate::error;
 
+/// Abbreviated Record.
+///
+/// An abbreviated record is an abbreviation ID followed by a set of fields that are encoded according to a [AbbreviationDefinition](crate::bitcode::abbreviation_definition::AbbreviationDefinition).
+/// The associated code is encoded as its first value.
+/// Encoding: `[<abbrevid>, fields...]`.
+///
+/// See [Abbreviated Record Encoding](https://www.llvm.org/docs/BitCodeFormat.html#abbreviated-record-encoding).
 #[derive(Debug, Clone)]
 pub struct AbbreviatedRecord {
     pub values: Vec<AbbreviatedRecordOperand>,
@@ -18,6 +25,12 @@ impl Display for AbbreviatedRecord {
 }
 
 impl AbbreviatedRecord {
+    /// Parse abbreviated record.
+    ///
+    /// Try to read record according to the provided abbreviation definition.
+    ///
+    /// * `defintion`: Abbreviation definition
+    /// * `bitreader`: Bitstream reader
     pub fn parse(
         defintion: &bitcode::abbreviation_definition::AbbreviationDefinition,
         bitreader: &mut bitcode::bitreader::BitReader,
@@ -142,26 +155,38 @@ impl AbbreviatedRecord {
     }
 }
 
+/// Operand of abbreviated record.
+///
+/// An abbreviation definition consists of the DEFINE_ABBREV followed by a VBR that specifies the number of abbrev operands, then the abbrev operands themselves.
+/// Abbreviation operands come in three basic forms:
+/// 1. Literal operands
+/// 2. Encoded info without data
+/// 3. Encoded info with extra data
+/// Hereby, the encoded info can be further categorized by its ID:
+/// 1. Fixed-Width
+/// 2. Variable-Width
+/// 3. Array
+/// 4. Char6
+/// 5. Blob
+///
+/// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
 #[derive(Debug, Clone)]
 pub enum AbbreviatedRecordOperand {
-    LiteralOperand {
-        value: usize,
-    },
-    FixedWidthOperand {
-        value: usize,
-    },
-    VariableWidthOperand {
-        value: usize,
-    },
+    /// The `LiteralOperand` specifies a single value.
+    LiteralOperand { value: usize },
+    /// The `FixedWidthOperand` specifies a fixed-width integer value.
+    FixedWidthOperand { value: usize },
+    /// The `VariableWidthOperand` specifies a variable-width integer value.
+    VariableWidthOperand { value: usize },
+    /// The `ArrayOperand` specifies an array of values. The type of each element is indicate by the
+    /// its following operand.
     ArrayOperand {
         values: Vec<AbbreviatedRecordOperand>,
     },
-    Char6Operand {
-        value: char,
-    },
-    BlobOperand {
-        values: Vec<usize>,
-    },
+    /// The `Char6Operand` specifies an `Char6` encoded value.
+    Char6Operand { value: char },
+    /// The `BlobOperand` specifies an arbitrary object consisting of an array of bytes.
+    BlobOperand { values: Vec<usize> },
 }
 
 impl Display for AbbreviatedRecordOperand {
@@ -192,6 +217,11 @@ impl Display for AbbreviatedRecordOperand {
 }
 
 impl AbbreviatedRecordOperand {
+    /// Return the corresponding `AbbreviatedRecordOperand` for the provided
+    /// `AbbreviationDefinitionOperand`.
+    ///
+    /// * `operand`: Operand of the abbreviation definition.
+    /// * `bitreader`: Bitstream reader.
     pub fn parse(
         operand: &bitcode::abbreviation_definition::AbbreviationDefinitionOperand,
         bitreader: &mut bitcode::bitreader::BitReader,
@@ -295,6 +325,14 @@ impl AbbreviatedRecordOperand {
     }
 }
 
+/// Unabbreviated record.
+///
+/// An `UNABBREV_RECORD` provides a default fallback encoding, which is both completely general and extremely inefficient.
+/// It can describe an arbitrary record by emitting the code and operands as VBRs
+///
+/// Encoding: `[UNABBREV_RECORD, code (vbr6), numops (vbr6), op0 (vbr6), op1 (vbr6), ...]`.
+///
+/// See [UNABBREV_RECORD Encoding](UNABBREV_RECORD Encoding).
 #[derive(Debug, Clone)]
 pub struct UnabbreviatedRecord {
     pub code: usize,
@@ -320,6 +358,12 @@ impl Display for UnabbreviatedRecord {
 }
 
 impl UnabbreviatedRecord {
+    /// Parse unabbreviated record.
+    ///
+    /// Try to read unabbreviated record.
+    ///
+    /// * `defintion`: Abbreviation definition
+    /// * `bitreader`: Bitstream reader
     pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read code */
         let code = match bitreader.get_variable_width_integer(6) {
@@ -364,6 +408,7 @@ impl UnabbreviatedRecord {
     }
 }
 
+/// Generic abstraction of abbreviated/unabbreviated records.
 #[derive(Debug, Clone)]
 pub enum Record {
     AbbreviatedRecord(AbbreviatedRecord),
@@ -380,6 +425,10 @@ impl Display for Record {
 }
 
 pub trait ProcessRecord<T> {
+    /// Convenience helper to invoke `process_abbrev_record` or `process_unabbrev_record` depending
+    /// on the provided record.
+    ///
+    /// * `record`: Generic record.
     fn process_record(&mut self, record: Record) -> Result<PhantomData<T>, error::JitError> {
         match record {
             Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
@@ -387,6 +436,9 @@ pub trait ProcessRecord<T> {
         }
     }
 
+    /// Process abbreviated record in the context of `T`.
+    ///
+    /// * `record`: Abbreviated record.
     fn process_abbrev_record(
         &mut self,
         record: AbbreviatedRecord,
@@ -394,6 +446,9 @@ pub trait ProcessRecord<T> {
         todo!("TODO: Implement {}::process_abbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());
     }
 
+    /// Process unabbreviated record in the context of `T`.
+    ///
+    /// * `record`: Unabbreviated record.
     fn process_unabbrev_record(
         &mut self,
         record: UnabbreviatedRecord,
