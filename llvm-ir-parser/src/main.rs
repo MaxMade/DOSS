@@ -1,6 +1,7 @@
 mod bitcode;
 mod codes;
 mod error;
+mod interpreter;
 
 use clap::Parser;
 use env_logger;
@@ -9,10 +10,6 @@ use std::process;
 #[derive(Parser)]
 #[clap(author, version, about, long_about = None)]
 struct Cli {
-    /// Bitcode name to operate on.
-    #[clap(value_parser)]
-    file: String,
-
     /// Turn debugging information on.
     #[clap(short, long, action = clap::ArgAction::Count)]
     verbose: u8,
@@ -20,6 +17,21 @@ struct Cli {
     /// Dump parsed information.
     #[clap(long, value_parser, value_name = "dump-ir")]
     dump_ir: bool,
+
+    /// Bitcode name to operate on.
+    #[clap(
+        long,
+        value_parser,
+        value_name = "function-name",
+        default_value = "main"
+    )]
+    entry_fn: String,
+
+    /// Bitcode name to operate on.
+    #[clap(value_parser)]
+    file: String,
+
+    args: Vec<String>,
 }
 
 fn main() -> Result<process::ExitCode, error::JitError> {
@@ -38,6 +50,10 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     } else {
         builder.filter(None, log::LevelFilter::Trace).init();
     }
+
+    /* Prepare execution environment */
+    let entry_fn = cli.entry_fn.clone();
+    let args = cli.args.iter().cloned().collect();
 
     /* Read bitcode file */
     let file = cli.file.clone();
@@ -126,6 +142,15 @@ fn main() -> Result<process::ExitCode, error::JitError> {
         }
     }
 
-    let exit_status = 0;
+    /* Prepare interpreter */
+    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode);
+    let exit_status = match interpreter.interpret(entry_fn, args) {
+        Ok(exit_status) => exit_status,
+        Err(error) => {
+            eprintln!("Unable to create module from bitcode reader: {}", error);
+            return Err(error);
+        }
+    };
+
     Ok(process::ExitCode::from(exit_status))
 }
