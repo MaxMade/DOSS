@@ -9,10 +9,35 @@ use crate::bitcode::record::ProcessRecord;
 use crate::codes;
 use crate::error;
 
+/// `Module` marker
+///
+/// Process abbreviated record within `MODULE` block.
+///
+/// The `MODULE_BLOCK` block is the top-level block for LLVM bitcode files, and each module in a bitcode file must contain exactly one.
+/// A bitcode file with multi-module bitcode is valid.
+/// In general its records contain information about the module itself, including:
+/// * `VERSION`: This record contains a single value indicating the format version. Versions 0, 1 and 2 are supported at this time. The difference between version 0 and 1 is in the encoding of instruction operands in each `FUNCTION_BLOCK`. * `TRIPLE`: This record contains a variable number of values representing the bytes of the target `triple` specification string.
+/// * `DATALAYOUT`: This record contains a variable number of values representing the bytes of the target `datalayout` specification string.
+/// * `ASM`: This record contains a variable number of values representing the bytes of the module `asm` strings (seperated by '\n').
+/// * `DEPLIB`: This record contains a variable number of values representing the bytes of a single `dependent library name` string.
+/// * `GLOBALVAR`: This record marks the declaration or definition of a `global variable`.
+/// * `FUNCTION`: This record marks the declaration or definition of a `function`.
+/// * `ALIAS`: This record marks the definition of a `alias`.
+/// * `GCNAME`: This record contains a variable number of values representing the bytes of a `single garbage collector name` string.
+/// * `SOURCEFILENAME`: This record contains a variable number of values representing the bytes of a `source filename` string.
+///
+/// * `record`: Abbreviated record
+///
+/// See [MODULE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#module-block-contents).
 #[derive(Debug)]
 pub enum Module {}
 
 impl ProcessRecord<Module> for bitcode::Bitcode {
+    /// Process abbreviated record within `MODULE` block.
+    ///
+    /// * `record`: Abbreviated record
+    ///
+    /// See [MODULE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#module-block-contents).
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
@@ -140,6 +165,11 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
         }
     }
 
+    /// Process unabbreviated record within `MODULE` block.
+    ///
+    /// * `record`: Unabbreviated record
+    ///
+    /// See [MODULE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#module-block-contents).
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
