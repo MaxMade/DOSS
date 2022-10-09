@@ -10,11 +10,27 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
+/// Store instruction
+///
+/// The `store` instruction is used to write to memory.
+///
+/// # Syntax
+///
+/// ```llvm
+/// store [volatile] <ty> <value>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.group !<empty_node>]                ; yields void
+/// store atomic [volatile] <ty> <value>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>] ; yields void
+/// ```
+///
+/// See [`store` Instruction](https://llvm.org/docs/LangRef.html#store-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Store {
+    /// Destination operand.
     dst_operand: operand::Operand,
+    /// Source operand.
     src_operand: operand::Operand,
+    /// Required alignemnt for destination operand.
     alignment: usize,
+    /// Volatile flag.
     volatile: bool,
 }
 
@@ -37,6 +53,15 @@ impl Display for Store {
 }
 
 impl ProcessRecord<Store> for bitcode::Bitcode {
+    /// Process unabbreviated `store` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
