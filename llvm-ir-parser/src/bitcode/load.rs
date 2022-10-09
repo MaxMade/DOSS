@@ -94,6 +94,25 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             }
         };
 
+        /* Compatibility Check: Pointee type of source operand must match type of destination operand */
+        if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.typed().as_ref() {
+            if *ty != dst_type {
+                let error = error::JitError::NonCompatibleType;
+                log::error!(
+                    "Unable to load destination operand from source operand: {}",
+                    error
+                );
+                return Err(error);
+            }
+        } else {
+            let error = error::JitError::NonCompatibleType;
+            log::error!(
+                    "Unable to load destination operand from source operand: {}",
+                error
+            );
+            return Err(error);
+        }
+
         /* Parse alignment */
         let alignment = match record.values.get(3) {
             Some(alignment) => alignment,
