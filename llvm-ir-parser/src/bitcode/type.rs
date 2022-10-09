@@ -9,26 +9,49 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
+/// LLVM Type
+///
+/// Within the `TYPE_BLOCK`, each record (except from `Numentry`) will add an entry to the module
+/// global type table. Each of those entries may be referenced by instructions, constants,
+/// metadata, or other records in general.
+///
+/// See [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Type {
+    /// The `NUMENTRY` record contains a single value which indicates the total number of type code entries in the type table of the module.
+    /// Encoding: `[NUMENTRY, numentries]`.
     Numentry {
         len: usize,
     },
+    /// The `VOID` record adds a void type to the type table.
+    /// Encoding: `[VOID]`.
     Void,
+    /// The `FLOAT` record adds a float (32-bit floating point) type to the type table.
+    /// Encoding: `[FLOAT]`.
     Float,
+    /// The `DOUBLE` record adds a double (64-bit floating point) type to the type table.
+    /// Encoding: `[DOUBLE]`.
     Double,
+    /// The LABEL record adds a label type to the type table.
+    /// Encoding: `[LABEL]`.
     Label,
     // Opaque {
     //     name: String,
     // },
+    /// The `INTEGER` record adds an integer type to the type table.
+    /// Encoding: `[INTEGER, width]`.
     Integer {
         width: usize,
     },
+    /// The `POINTER` record adds a pointer type to the type table.
+    /// Encoding: `[POINTER, pointee type, address space]`.
     Pointer {
         ty: TypeRef,
         addr_space: usize,
     },
     // Half,
+    /// The `ARRAY` record adds an array type to the type table.
+    /// Encoding: `[ARRAY, numelts, eltty]`.
     Array {
         len: usize,
         ty: TypeRef,
@@ -40,13 +63,21 @@ pub enum Type {
     // X86FP80,
     // FP128,
     // PPCFP128,
+    /// The METADATA record adds a metadata type to the type table.
+    /// Encoding: `[METADATA]`.
     Metadata,
     // X86MMX,
+    /// The `STRUCT_ANON` record adds a literal struct type to the type table.
+    /// The `STRUCT_NAMED` record adds an identified struct type to the type table, with a
+    /// name defined by a previously encountered STRUCT_NAME record.
+    /// Encoding: `[STRUCT_ANON, ispacked, ...eltty...]` or `[STRUCT_NAMED, ispacked, ...eltty...]`.
     Struct {
         name: Option<String>,
         packed: bool,
         tys: Vec<TypeRef>,
     },
+    /// The `FUNCTION` record adds a function type to the type table.
+    /// Encoding: `[FUNCTION, vararg, retty, ...paramty... ]`.
     Function {
         variadic: bool,
         ret_ty: TypeRef,
@@ -59,6 +90,8 @@ pub enum Type {
     //     name: String,
     //     addr_space: usize,
     // },
+    /// The `STRUCT_NAME` record contains a variable number of values representing the bytes of a struct name.
+    /// Encoding: `[STRUCT_NAME, ...string...]`.
     StructName {
         name: String,
     },
@@ -123,6 +156,11 @@ impl Display for Type {
 }
 
 impl ProcessRecord<Type> for bitcode::Bitcode {
+    /// Process abbreviated records within `TYPE` block.
+    ///
+    /// Each parsed abbreviated type will be added to the internal type table.
+    ///
+    /// * `record`: Abbreviated record
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
@@ -540,6 +578,11 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
         }
     }
 
+    /// Process unabbreviated records within `TYPE` block.
+    ///
+    /// Each parsed unabbreviated type will be added to the internal type table.
+    ///
+    /// * `record`: Unabbreviated record
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
@@ -647,8 +690,11 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
     }
 }
 
+/// Shared (mutable) type reference.
 pub type TypeRef = reference::Reference<Type>;
 
+/// Return type of LLVM IR object.
 pub trait Typed {
+    /// Return the type of a LLVM IR object.
     fn typed(&self) -> TypeRef;
 }
