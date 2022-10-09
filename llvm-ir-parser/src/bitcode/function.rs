@@ -13,6 +13,7 @@ use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
+use crate::bitcode::value;
 use crate::codes;
 use crate::error;
 
@@ -82,16 +83,27 @@ impl Function {
     /// Add a new local variable to `Function`
     ///
     /// * `ty`: Type of local variable
-    pub fn alloc_local_variable(&mut self, ty: ty::TypeRef) -> local_variable::LocalVariableRef {
+    pub fn alloc_local_variable(
+        &mut self,
+        ty: ty::TypeRef,
+    ) -> Result<local_variable::LocalVariableRef, error::JitError> {
+        let value = match value::Value::try_from(ty.clone()) {
+            Ok(value) => value,
+            Err(error) => {
+                log::error!("Unable to create new local variable: {}", error);
+                return Err(error);
+            }
+        };
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len() + 1,
             ty,
             attributes: vec![],
+            value,
         };
         let local_variable = local_variable::LocalVariableRef::new(local_variable);
 
         self.local_variables.push_front(local_variable.clone());
-        local_variable
+        Ok(local_variable)
     }
 }
 
@@ -418,7 +430,17 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         /* Parse parameters */
         let mut params = Vec::new();
         for param_ty in param_tys.iter() {
-            let parameter = local_variable::LocalVariable::new(params.len(), param_ty.clone());
+            let parameter = match local_variable::LocalVariable::new(params.len(), param_ty.clone())
+            {
+                Ok(parameter) => parameter,
+                Err(error) => {
+                    log::error!(
+                        "Unable to create local variable for function parameter: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
             let parameter = local_variable::LocalVariableRef::new(parameter);
             params.push(parameter);
         }

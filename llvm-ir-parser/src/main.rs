@@ -84,10 +84,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
                 global_variable,
                 global_variable.linkage,
                 global_variable.visibility,
-                global_variable
-                    .initializer
-                    .as_ref()
-                    .map_or(String::from("?"), |e| e.to_string()),
+                global_variable.value,
                 global_variable.alignment
             );
         }
