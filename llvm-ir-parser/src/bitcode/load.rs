@@ -7,13 +7,30 @@ use crate::bitcode::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::r#type as ty;
 use crate::error;
 
+/// Load instruction.
+///
+/// The `load` instruction is used to read from memory.
+///
+/// # Syntax
+///
+/// ```
+/// <result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.load !<empty_node>][, !invariant.group !<empty_node>][, !nonnull !<empty_node>][, !dereferenceable !<deref_bytes_node>][, !dereferenceable_or_null !<deref_bytes_node>][, !align !<align_node>][, !noundef !<empty_node>]
+/// <result> = load atomic [volatile] <ty>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>]
+/// ```
+///
+/// See [`load` Instruction](https://llvm.org/docs/LangRef.html#load-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Load {
+    /// Destination operand.
     dst_operand: operand::Operand,
+    /// Source operand.
     src_operand: operand::Operand,
+    /// Required alignment of source operand.
     alignment: usize,
+    /// Volatile flag.
     volatile: bool,
 }
 
@@ -35,6 +52,16 @@ impl Display for Load {
 }
 
 impl ProcessRecord<Load> for bitcode::Bitcode {
+    /// Process abbreviated `load` record within `FUNCTION` block
+    ///
+    /// * `record`: Abbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidRecordOperandType](crate::error::JitError::InvalidRecordOperandType)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
