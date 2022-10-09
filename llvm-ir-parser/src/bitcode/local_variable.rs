@@ -5,11 +5,14 @@ use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
 
-/// (Local) Variable Information
+/// Local Variable.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct LocalVariable {
+    /// Function-specific identifier
     pub identifier: usize,
+    /// Variable type.
     pub ty: ty::TypeRef,
+    /// Attribute list of variable.
     pub attributes: Vec<attribute::Attribute>,
 }
 
@@ -20,6 +23,10 @@ impl Display for LocalVariable {
 }
 
 impl LocalVariable {
+    /// Create a new local variable.
+    ///
+    /// * `identifier`: Variable identifier
+    /// * `ty`: Variable type
     pub fn new(identifier: usize, ty: ty::TypeRef) -> Self {
         Self {
             identifier,
@@ -35,6 +42,7 @@ impl Typed for LocalVariable {
     }
 }
 
+/// Shared (mutable) local variable reference.
 pub type LocalVariableRef = reference::Reference<LocalVariable>;
 
 impl Typed for LocalVariableRef {
