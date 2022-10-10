@@ -2,6 +2,7 @@ mod bitcode;
 mod codes;
 mod error;
 mod interpreter;
+mod tests;
 
 use std::path;
 
