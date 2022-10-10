@@ -3,6 +3,8 @@ mod codes;
 mod error;
 mod interpreter;
 
+use std::path;
+
 use clap::Parser;
 use env_logger;
 use std::process;
@@ -51,12 +53,8 @@ fn main() -> Result<process::ExitCode, error::JitError> {
         builder.filter(None, log::LevelFilter::Trace).init();
     }
 
-    /* Prepare execution environment */
-    let entry_fn = cli.entry_fn.clone();
-    let args = cli.args.iter().cloned().collect();
-
     /* Read bitcode file */
-    let file = cli.file.clone();
+    let file = path::Path::new(&cli.file);
     let bitcode = match std::fs::read(file) {
         Ok(bitcode) => bitcode,
         Err(error) => {
@@ -64,6 +62,11 @@ fn main() -> Result<process::ExitCode, error::JitError> {
             return Ok(process::ExitCode::FAILURE);
         }
     };
+
+    /* Prepare execution environment */
+    let entry_fn = cli.entry_fn.clone();
+    let mut args = vec![String::from(file.file_stem().unwrap().to_str().unwrap())];
+    args.extend(cli.args.iter().cloned());
 
     /* Create bitcode reader */
     let mut bitreader = bitcode::bitreader::BitReader::new(bitcode);
