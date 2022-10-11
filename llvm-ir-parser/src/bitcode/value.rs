@@ -2,6 +2,7 @@ use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 
 use crate::bitcode::constant;
+use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
 
@@ -20,8 +21,11 @@ pub enum Value {
     /// Structured values
     Structure { ty: ty::TypeRef, values: Vec<Value> },
 
-    /// Pointer value.
-    Pointer { ty: ty::TypeRef, value: usize },
+    /// Pointer (or function) value.
+    Pointer {
+        ty: ty::TypeRef,
+        value: Option<operand::Operand>,
+    },
 }
 
 impl Eq for Value {}
@@ -31,7 +35,15 @@ impl Display for Value {
         match self {
             Value::Integer { value, .. } => write!(f, "{}", value),
             Value::Float { value, .. } => write!(f, "{}", value),
-            Value::Pointer { value, .. } => write!(f, "0x{:x}", value),
+            Value::Pointer { value, .. } => match value {
+                Some(value) => {
+                    let ptr: *const operand::Operand = &*value;
+                    write!(f, "0x{:064x}", ptr as usize)
+                }
+                None => {
+                    write!(f, "0x{:064x}", 0)
+                }
+            },
             Value::Array { values, .. } => {
                 let values: Vec<String> = values.iter().map(|e| e.to_string()).collect();
                 write!(f, "[{}]", values.join(", "))
@@ -64,11 +76,11 @@ impl TryFrom<constant::ConstantRef> for Value {
                 }),
                 ty::Type::Pointer { .. } => Ok(Self::Pointer {
                     ty: ty.clone(),
-                    value: 0,
+                    value: Some(operand::Operand::Constant(constant.clone())),
                 }),
                 ty::Type::Function { .. } => Ok(Self::Pointer {
                     ty: ty.clone(),
-                    value: 0,
+                    value: Some(operand::Operand::Constant(constant.clone())),
                 }),
                 _ => {
                     let error = error::JitError::NonCompatibleType;
@@ -118,7 +130,7 @@ impl TryFrom<ty::TypeRef> for Value {
             }),
             ty::Type::Pointer { .. } => Ok(Self::Pointer {
                 ty: ty.clone(),
-                value: 0,
+                value: None,
             }),
             ty::Type::Array { len, ty } => {
                 let value = match Self::try_from(ty.clone()) {
