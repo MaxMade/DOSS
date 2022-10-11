@@ -145,6 +145,14 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
                         record::AbbreviatedRecordOperand::Char6Operand { value } => {
                             src_filename.push(*value);
                         }
+                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
+                            src_filename
+                                .push(char::from_u32((*value).try_into().unwrap()).unwrap_or('�'));
+                        }
+                        record::AbbreviatedRecordOperand::FixedWidthOperand { value } => {
+                            src_filename
+                                .push(char::from_u32((*value).try_into().unwrap()).unwrap_or('�'));
+                        }
                         _ => {
                             let error = error::JitError::InvalidRecordOperandType;
                             log::error!(
