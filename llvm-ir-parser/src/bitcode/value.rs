@@ -18,10 +18,16 @@ pub enum Value {
     Float { ty: ty::TypeRef, value: f64 },
 
     /// Array of values.
-    Array { ty: ty::TypeRef, values: Vec<Value> },
+    Array {
+        ty: ty::TypeRef,
+        values: Vec<ValueRef>,
+    },
 
     /// Structured values
-    Structure { ty: ty::TypeRef, values: Vec<Value> },
+    Structure {
+        ty: ty::TypeRef,
+        values: Vec<ValueRef>,
+    },
 
     /// Pointer (or function) value.
     Pointer {
@@ -143,7 +149,7 @@ impl TryFrom<ty::TypeRef> for Value {
                     }
                 };
 
-                let values = (0..*len).map(|_e| value.clone()).collect();
+                let values = (0..*len).map(|_e| ValueRef::new(value.clone())).collect();
                 Ok(Self::Array {
                     ty: ty.clone(),
                     values,
@@ -153,7 +159,7 @@ impl TryFrom<ty::TypeRef> for Value {
                 let mut values = Vec::new();
                 for ty in tys.iter().cloned() {
                     match Self::try_from(ty.clone()) {
-                        Ok(value) => values.push(value),
+                        Ok(value) => values.push(ValueRef::new(value)),
                         Err(error) => {
                             log::error!("Unable to convert {} to Value: {}", ty, error);
                             return Err(error);
