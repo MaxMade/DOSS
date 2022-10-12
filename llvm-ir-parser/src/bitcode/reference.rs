@@ -41,6 +41,11 @@ where
     pub fn as_mut(&self) -> RefMut<T> {
         self.0.borrow_mut()
     }
+
+    /// Get pointer to embedded `T`.
+    pub fn as_ptr(&self) -> *mut T {
+        self.0.as_ptr()
+    }
 }
 
 impl<T> Display for Reference<T>

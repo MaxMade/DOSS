@@ -17,7 +17,7 @@ pub struct LocalVariable {
     /// Attribute list of variable.
     pub attributes: Vec<attribute::Attribute>,
     /// Value of variable.
-    pub value: value::Value,
+    pub value: value::ValueRef,
 }
 
 impl Display for LocalVariable {
@@ -39,6 +39,7 @@ impl LocalVariable {
                 return Err(error);
             }
         };
+        let value = value::ValueRef::new(value);
         Ok(Self {
             identifier,
             ty,

@@ -94,6 +94,7 @@ impl Function {
                 return Err(error);
             }
         };
+        let value = value::ValueRef::new(value);
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len() + 1,
             ty,
