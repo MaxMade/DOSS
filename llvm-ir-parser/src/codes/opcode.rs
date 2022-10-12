@@ -65,8 +65,8 @@ pub enum FunctionCode {
     /// Indirect branch operation. Perform an direct branch to a label within the current
     /// function.
     InstIndirectBr = 31,
-    // TODO: Add documentation for FunctionCode::Vall.
-    InstVall = 34,
+    // Function call operation.
+    InstCall = 34,
     /// Pseudo debugging-operation. Specify the associated source code location.
     DebugLoc = 35,
     // Fence operation. Implement ordering constraints of *synchronizes-with* edges.
@@ -136,7 +136,7 @@ impl Display for FunctionCode {
             Self::InstCmp2 => write!(f, "InstCmp2"),
             Self::InstVselect => write!(f, "InstVselect"),
             Self::InstIndirectBr => write!(f, "InstIndirectBr"),
-            Self::InstVall => write!(f, "InstVall"),
+            Self::InstCall => write!(f, "InstCall"),
             Self::DebugLoc => write!(f, "DebugLoc"),
             Self::InstFence => write!(f, "InstFence"),
             Self::InstResume => write!(f, "InstResume"),
@@ -209,8 +209,8 @@ impl TryFrom<usize> for FunctionCode {
             Ok(Self::InstVselect)
         } else if value == Self::InstIndirectBr as usize {
             Ok(Self::InstIndirectBr)
-        } else if value == Self::InstVall as usize {
-            Ok(Self::InstVall)
+        } else if value == Self::InstCall as usize {
+            Ok(Self::InstCall)
         } else if value == Self::DebugLoc as usize {
             Ok(Self::DebugLoc)
         } else if value == Self::InstFence as usize {
