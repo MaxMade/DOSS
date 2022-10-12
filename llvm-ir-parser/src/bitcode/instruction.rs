@@ -181,7 +181,7 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstIndirectBr => {
                 todo!("Implement InstIndirectBr for {}", record)
             }
-            codes::opcode::FunctionCode::InstVall => todo!("Implement InstVall for {}", record),
+            codes::opcode::FunctionCode::InstCall => todo!("Implement InstCall for {}", record),
             codes::opcode::FunctionCode::DebugLoc => todo!("Implement DebugLoc for {}", record),
             codes::opcode::FunctionCode::InstFence => todo!("Implement InstFence for {}", record),
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
@@ -308,7 +308,7 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstIndirectBr => {
                 todo!("Implement InstIndirectBr for {}", record)
             }
-            codes::opcode::FunctionCode::InstVall => todo!("Implement InstVall for {}", record),
+            codes::opcode::FunctionCode::InstCall => todo!("Implement InstCall for {}", record),
             codes::opcode::FunctionCode::DebugLoc => todo!("Implement DebugLoc for {}", record),
             codes::opcode::FunctionCode::InstFence => todo!("Implement InstFence for {}", record),
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
