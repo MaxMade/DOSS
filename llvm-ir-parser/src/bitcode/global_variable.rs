@@ -36,7 +36,7 @@ pub struct GlobalVariable {
     /// Variable identifier.
     pub identifier: String,
     /// Variable value.
-    pub value: value::Value,
+    pub value: value::ValueRef,
     /// Variable type.
     pub ty: ty::TypeRef,
     /// Required alignment of variable.
@@ -141,6 +141,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+        let value = value::ValueRef::new(value);
 
         /* Try to parse constant flag */
         let constant = match record.operands.get(3) {

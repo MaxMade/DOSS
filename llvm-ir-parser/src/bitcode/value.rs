@@ -1,9 +1,11 @@
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
+use std::rc::Rc;
 
 use crate::bitcode::constant;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
+use crate::bitcode::reference;
 use crate::error;
 
 /// Value abstraction.
@@ -24,7 +26,7 @@ pub enum Value {
     /// Pointer (or function) value.
     Pointer {
         ty: ty::TypeRef,
-        value: Option<operand::Operand>,
+        value: Option<ValueRef>,
     },
 }
 
@@ -37,7 +39,7 @@ impl Display for Value {
             Value::Float { value, .. } => write!(f, "{}", value),
             Value::Pointer { value, .. } => match value {
                 Some(value) => {
-                    let ptr: *const operand::Operand = &*value;
+                    let ptr = value.as_ptr();
                     write!(f, "0x{:064x}", ptr as usize)
                 }
                 None => {
@@ -76,11 +78,11 @@ impl TryFrom<constant::ConstantRef> for Value {
                 }),
                 ty::Type::Pointer { .. } => Ok(Self::Pointer {
                     ty: ty.clone(),
-                    value: Some(operand::Operand::Constant(constant.clone())),
+                    value: None,
                 }),
                 ty::Type::Function { .. } => Ok(Self::Pointer {
                     ty: ty.clone(),
-                    value: Some(operand::Operand::Constant(constant.clone())),
+                    value: None,
                 }),
                 _ => {
                     let error = error::JitError::NonCompatibleType;
@@ -186,3 +188,6 @@ impl Typed for Value {
         }
     }
 }
+
+/// Shared (mutable) value reference
+pub type ValueRef = reference::Reference<Value>;

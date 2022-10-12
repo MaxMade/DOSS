@@ -65,7 +65,7 @@ impl Interpreter {
         let mut argc = local_variable::LocalVariable::new(0, ty.clone()).unwrap();
 
         /* Set value of local variable */
-        argc.value = value;
+        argc.value = value::ValueRef::new(value);
 
         /* Set attribute */
         argc.attributes.push(attribute::Attribute::NoUndef);

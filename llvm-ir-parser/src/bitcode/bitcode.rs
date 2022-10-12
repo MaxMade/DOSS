@@ -678,7 +678,7 @@ impl Bitcode {
                             }
                         };
 
-                        global_variable.value = value;
+                        global_variable.value = value::ValueRef::new(value);
                     }
                     operand::Operand::Function(_) => todo!("TODO: Handle Function"),
                     operand::Operand::GlobalVariable(variable) => {
