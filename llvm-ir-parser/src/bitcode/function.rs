@@ -13,7 +13,6 @@ use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
-use crate::bitcode::value;
 use crate::codes;
 use crate::error;
 
@@ -87,19 +86,10 @@ impl Function {
         &mut self,
         ty: ty::TypeRef,
     ) -> Result<local_variable::LocalVariableRef, error::JitError> {
-        let value = match value::Value::try_from(ty.clone()) {
-            Ok(value) => value,
-            Err(error) => {
-                log::error!("Unable to create new local variable: {}", error);
-                return Err(error);
-            }
-        };
-        let value = value::ValueRef::new(value);
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len() + 1,
             ty,
             attributes: vec![],
-            value,
         };
         let local_variable = local_variable::LocalVariableRef::new(local_variable);
 
