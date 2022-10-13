@@ -684,9 +684,7 @@ impl Bitcode {
                     operand::Operand::GlobalVariable(variable) => {
                         global_variable.value = variable.as_ref().value.clone();
                     }
-                    operand::Operand::LocalVariable(variable) => {
-                        global_variable.value = variable.as_ref().value.clone();
-                    }
+                    operand::Operand::LocalVariable(_) => { /* Nothing to do here */ }
                 }
             }
         }

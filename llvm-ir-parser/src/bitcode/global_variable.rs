@@ -131,16 +131,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* Create default value for given type */
-        let value = match value::Value::try_from(ty.clone()) {
-            Ok(value) => value,
-            Err(error) => {
-                log::error!(
-                    "Unable to create default initializer value for global variable entry: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
+        let value = value::Value::from(ty.clone());
         let value = value::ValueRef::new(value);
 
         /* Try to parse constant flag */
