@@ -9,8 +9,11 @@ use crate::error;
 /// Value abstraction.
 #[derive(Debug, PartialEq, Clone)]
 pub enum Value {
-    /// Uninitialized pseudo-value
+    /// Uninitialized pseudo-value.
     Uninitialized { ty: ty::TypeRef },
+
+    /// Pseudo program counter.
+    PC { value: usize },
 
     /// Integer value.
     Integer { ty: ty::TypeRef, value: isize },
@@ -62,6 +65,7 @@ impl Display for Value {
                 write!(f, "{{{}}}", values.join(", "))
             }
             Value::Uninitialized { .. } => write!(f, "?"),
+            Value::PC { value } => write!(f, "0x{:064x}", value),
         }
     }
 }
@@ -139,6 +143,7 @@ impl Typed for Value {
             | Value::Pointer { ty, .. } => {
                 return ty.clone();
             }
+            Value::PC { value: _ } => panic!(),
         }
     }
 }

@@ -1,3 +1,4 @@
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -24,6 +25,8 @@ use crate::error;
 /// See [`store` Instruction](https://llvm.org/docs/LangRef.html#store-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Store {
+    /// *Internal* program counter.
+    pc: usize,
     /// Destination operand.
     dst_operand: operand::Operand,
     /// Source operand.
@@ -32,6 +35,12 @@ pub struct Store {
     alignment: usize,
     /// Volatile flag.
     volatile: bool,
+}
+
+impl ProgramCounter for Store {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
 }
 
 impl Display for Store {
@@ -144,6 +153,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
         };
 
         let store = instruction::Instruction::Store(Store {
+            pc: self.allocate_pc(),
             dst_operand,
             src_operand,
             alignment,

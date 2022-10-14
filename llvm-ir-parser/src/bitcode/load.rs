@@ -1,3 +1,4 @@
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -24,6 +25,8 @@ use crate::error;
 /// See [`load` Instruction](https://llvm.org/docs/LangRef.html#load-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Load {
+    /// *Internal* program counter.
+    pc: usize,
     /// Destination operand.
     dst_operand: operand::Operand,
     /// Source operand.
@@ -32,6 +35,12 @@ pub struct Load {
     alignment: usize,
     /// Volatile flag.
     volatile: bool,
+}
+
+impl ProgramCounter for Load {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
 }
 
 impl Display for Load {
@@ -194,6 +203,8 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             }
         };
 
+        let pc = self.allocate_pc();
+
         /* Allocate new (destination) local variable */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function,
@@ -221,6 +232,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
         self.operands.push_front(dst_operand.clone());
 
         let load = instruction::Instruction::Load(Load {
+            pc,
             dst_operand,
             src_operand,
             alignment,

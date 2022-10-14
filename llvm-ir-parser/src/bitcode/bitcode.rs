@@ -90,6 +90,8 @@ pub struct Bitcode {
     /// See [Symtab](crate::bitcode::symtab::Symtab).
     pub symtab: Vec<String>,
 
+    /// **Internal** instruction count.
+    pub(in crate::bitcode) instruction_count: usize,
     /// **Internal** stack of abbreviation ID widths.
     ///
     /// Each block specifies the current abbreviation ID width for its own body.
@@ -209,6 +211,7 @@ impl Bitcode {
             strtab: vec![],
             symtab: vec![],
 
+            instruction_count: 0,
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
@@ -881,5 +884,12 @@ impl Bitcode {
         }
 
         Ok(())
+    }
+
+    /// Allocate a new pseudo program counter.
+    pub fn allocate_pc(&mut self) -> usize {
+        let ret = self.instruction_count;
+        self.instruction_count += 1;
+        return ret;
     }
 }
