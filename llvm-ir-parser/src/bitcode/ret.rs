@@ -1,3 +1,4 @@
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -22,8 +23,16 @@ use crate::error;
 /// See [`ret` Instruction](https://llvm.org/docs/LangRef.html#ret-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ret {
+    /// *Internal* program counter.
+    pc: usize,
     /// Optional return value.
     operand: Option<operand::Operand>,
+}
+
+impl ProgramCounter for Ret {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
 }
 
 impl Display for Ret {
@@ -68,7 +77,10 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
             Some(operand) => operand,
             None => {
                 /* Found ret without any operand */
-                let ret = instruction::Instruction::Ret(Ret { operand: None });
+                let ret = instruction::Instruction::Ret(Ret {
+                    pc: self.allocate_pc(),
+                    operand: None,
+                });
                 log::info!("{}", ret);
 
                 /* Type compatibility check: Return type must be void */
@@ -119,6 +131,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
         }
 
         let ret = instruction::Instruction::Ret(Ret {
+            pc: self.allocate_pc(),
             operand: Some(operand),
         });
         log::info!("{}", ret);

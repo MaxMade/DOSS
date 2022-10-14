@@ -1,3 +1,4 @@
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -24,12 +25,20 @@ use crate::error;
 /// See [`alloca` Instruction](https://llvm.org/docs/LangRef.html#alloca-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct Alloca {
+    /// *Internal* program counter.
+    pc: usize,
     /// Destination operand.
     dst_operand: operand::Operand,
     /// Source operand.
     src_operand: operand::Operand,
     /// Required alignment of destination operand.
     alignment: usize,
+}
+
+impl ProgramCounter for Alloca {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
 }
 
 impl Display for Alloca {
@@ -199,6 +208,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
         self.operands.push_front(dst_operand.clone());
 
         let alloca = instruction::Instruction::Alloca(Alloca {
+            pc: self.allocate_pc(),
             dst_operand,
             src_operand,
             alignment,

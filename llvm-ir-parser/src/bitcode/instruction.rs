@@ -441,5 +441,21 @@ impl bitcode::Bitcode {
     }
 }
 
+pub trait ProgramCounter {
+    /// Get program counter of instruction.
+    fn get_pc(&self) -> usize;
+}
+
+impl ProgramCounter for Instruction {
+    fn get_pc(&self) -> usize {
+        match self {
+            Instruction::Alloca(instr) => instr.get_pc(),
+            Instruction::Store(instr) => instr.get_pc(),
+            Instruction::Load(instr) => instr.get_pc(),
+            Instruction::Ret(instr) => instr.get_pc(),
+        }
+    }
+}
+
 /// Mutable (shared) instruction reference.
 pub type InstructionRef = reference::Reference<Instruction>;
