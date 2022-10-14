@@ -4,6 +4,7 @@ pub mod attribute;
 pub mod bitcode;
 pub mod bitreader;
 pub mod block_info;
+pub mod call;
 pub mod constant;
 pub mod declare_blocks;
 pub mod function;

@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 
 use crate::bitcode::alloca;
 use crate::bitcode::bitcode;
+use crate::bitcode::call;
 use crate::bitcode::constant;
 use crate::bitcode::declare_blocks;
 use crate::bitcode::load;
@@ -61,6 +62,15 @@ pub enum Instruction {
     /// ```
     /// See [`ret` Instruction](https://llvm.org/docs/LangRef.html#ret-instruction).
     Ret(ret::Ret),
+    /// The `call` instruction represents a simple function call.
+    ///
+    /// # Syntax
+    /// ```llvm
+    /// <result> = [tail | musttail | notail ] call [fast-math flags] [cconv] [ret attrs] [addrspace(<num>)]
+    ///            <ty>|<fnty> <fnptrval>(<function args>) [fn attrs] [ operand bundles ]
+    /// ```
+    /// See [`call` Instruction](https://llvm.org/docs/LangRef.html#call-instruction).
+    Call(call::Call),
 }
 
 impl Display for Instruction {
@@ -70,6 +80,7 @@ impl Display for Instruction {
             Instruction::Store(entry) => write!(f, "{}", entry),
             Instruction::Load(entry) => write!(f, "{}", entry),
             Instruction::Ret(entry) => write!(f, "{}", entry),
+            Instruction::Call(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -308,7 +319,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstIndirectBr => {
                 todo!("Implement InstIndirectBr for {}", record)
             }
-            codes::opcode::FunctionCode::InstCall => todo!("Implement InstCall for {}", record),
+            codes::opcode::FunctionCode::InstCall => {
+                let _: PhantomData<call::Call> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process call instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::DebugLoc => todo!("Implement DebugLoc for {}", record),
             codes::opcode::FunctionCode::InstFence => todo!("Implement InstFence for {}", record),
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
@@ -453,6 +474,7 @@ impl ProgramCounter for Instruction {
             Instruction::Store(instr) => instr.get_pc(),
             Instruction::Load(instr) => instr.get_pc(),
             Instruction::Ret(instr) => instr.get_pc(),
+            Instruction::Call(instr) => instr.get_pc(),
         }
     }
 }
