@@ -44,6 +44,9 @@ pub enum JitError {
     UnknownFunction,
     UnknownSymbol,
     InvalidAttributeGroupIndex,
+
+    InvalidEntryFunction,
+    InvalidPC,
 }
 
 impl Display for JitError {
@@ -166,6 +169,13 @@ impl Display for JitError {
             }
             JitError::NonCompatibleType => {
                 write!(f, "Non compatible type")
+            }
+
+            JitError::InvalidEntryFunction => {
+                write!(f, "Invalid signature for entry function")
+            }
+            JitError::InvalidPC => {
+                write!(f, "Invalid program counter")
             }
         }
     }

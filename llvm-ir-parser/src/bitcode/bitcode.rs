@@ -72,6 +72,8 @@ pub struct Bitcode {
     /// See [Function](crate::bitcode::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
     pub functions: Vec<function::FunctionRef>,
+    /// Instruction sequence.
+    pub instructions: Vec<instruction::InstructionRef>,
     /// Constant Table.
     ///
     /// See [Constant](crate::bitcode::constant::Constant).
@@ -207,6 +209,7 @@ impl Bitcode {
             types: vec![],
             global_variables: vec![],
             functions: vec![],
+            instructions: vec![],
             constants: vec![],
             strtab: vec![],
             symtab: vec![],

@@ -137,7 +137,8 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
         log::info!("{}", ret);
 
         let ret = instruction::InstructionRef::new(ret);
-        function.as_mut().instructions.push(ret);
+        function.as_mut().instructions.push(ret.clone());
+        self.instructions.push(ret);
         return Ok(PhantomData::default());
     }
 }

@@ -216,7 +216,8 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
         log::info!("{}", alloca);
         let alloca = instruction::InstructionRef::new(alloca);
 
-        function.as_mut().instructions.push(alloca);
+        function.as_mut().instructions.push(alloca.clone());
+        self.instructions.push(alloca);
         return Ok(PhantomData::default());
     }
 }
