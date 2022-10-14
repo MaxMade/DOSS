@@ -240,7 +240,8 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
         });
         log::info!("{}", load);
         let load = instruction::InstructionRef::new(load);
-        function.as_mut().instructions.push(load);
+        function.as_mut().instructions.push(load.clone());
+        self.instructions.push(load);
 
         return Ok(PhantomData::default());
     }

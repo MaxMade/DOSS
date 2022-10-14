@@ -481,3 +481,9 @@ impl ProgramCounter for Instruction {
 
 /// Mutable (shared) instruction reference.
 pub type InstructionRef = reference::Reference<Instruction>;
+
+impl ProgramCounter for InstructionRef {
+    fn get_pc(&self) -> usize {
+        self.as_ref().get_pc()
+    }
+}
