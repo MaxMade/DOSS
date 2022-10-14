@@ -681,6 +681,9 @@ impl TryFrom<usize> for AtomicOrderingCode {
     }
 }
 
+// Call Makers.
+//
+// See []().
 #[derive(Debug, PartialEq, Eq)]
 pub enum CallMarkersFlag {
     Tail = 0,
@@ -708,17 +711,17 @@ impl TryFrom<usize> for CallMarkersFlag {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
-        if value == Self::Tail as usize {
+        if value == 1 << Self::Tail as usize {
             Ok(Self::Tail)
-        } else if value == Self::CConv as usize {
+        } else if value == 1 << Self::CConv as usize {
             Ok(Self::CConv)
-        } else if value == Self::MustTail as usize {
+        } else if value == 1 << Self::MustTail as usize {
             Ok(Self::MustTail)
-        } else if value == Self::ExplicitType as usize {
+        } else if value == 1 << Self::ExplicitType as usize {
             Ok(Self::ExplicitType)
-        } else if value == Self::Notail as usize {
+        } else if value == 1 << Self::Notail as usize {
             Ok(Self::Notail)
-        } else if value == Self::Fmf as usize {
+        } else if value == 1 << Self::Fmf as usize {
             Ok(Self::Fmf)
         } else {
             let error = error::JitError::InvalidOpcode { code: value };

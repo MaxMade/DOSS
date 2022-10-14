@@ -1,0 +1,290 @@
+use crate::bitcode::instruction;
+use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::r#type::Typed;
+use crate::codes::opcode;
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::bitcode::reference;
+use crate::error;
+
+/// Call instruction.
+///
+/// The `call` instruction represents a simple function call.
+///
+/// # Syntax
+/// ```llvm
+/// <result> = [tail | musttail | notail ] call [fast-math flags] [cconv] [ret attrs] [addrspace(<num>)]
+///            <ty>|<fnty> <fnptrval>(<function args>) [fn attrs] [ operand bundles ]
+/// ```
+/// See [`call` Instruction](https://llvm.org/docs/LangRef.html#call-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Call {
+    /// *Internal* program counter.
+    pc: usize,
+    /// Invoked function
+    func: operand::Operand,
+    /// Destination operand.
+    dst_operand: Option<operand::Operand>,
+    /// Parameters.
+    parameters: Vec<operand::Operand>,
+    /// Variadic Flag.
+    variadic: bool,
+    /// Call marker.
+    call_marker: opcode::CallMarkersFlag,
+    // Fast-Math marker.
+    // fm_marker: opcode::FastMathMap,
+}
+
+impl ProgramCounter for Call {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
+}
+
+impl Display for Call {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(dst_operand) = &self.dst_operand {
+            write!(f, "{} = call {}", dst_operand, dst_operand.typed())?;
+        } else {
+            write!(f, "call void")?;
+        }
+
+        write!(f, " {}", self.func)?;
+
+        write!(f, "(")?;
+
+        let parameter_list: Vec<String> = self
+            .parameters
+            .iter()
+            .map(|e| match &*e {
+                operand::Operand::Constant(entry) => {
+                    format!("{} {}", entry.as_ref().typed(), entry)
+                }
+                operand::Operand::Function(entry) => {
+                    format!("{} {}", entry.as_ref().typed(), entry)
+                }
+                operand::Operand::GlobalVariable(entry) => {
+                    format!("{} {}", entry.as_ref().typed(), entry)
+                }
+                operand::Operand::LocalVariable(entry) => {
+                    format!("{} {}", entry.as_ref().typed(), entry)
+                }
+            })
+            .collect();
+        write!(f, "{}", parameter_list.join(", "))?;
+
+        write!(f, ")")
+    }
+}
+
+impl ProcessRecord<Call> for bitcode::Bitcode {
+    /// Process unabbreviated `call` record within `FUNCTION` block
+    ///
+    /// * `record`: Unabbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownType](crate::error::JitError::UnknownType)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    /// * [InvalidRecordOperandType](crate::error::JitError::InvalidRecordOperandType)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Call>, error::JitError> {
+        /* TODO: Unknown record operand */
+        let value = match record.operands.get(0) {
+            Some(value) => *value,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to process unknown record operand type of call: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        log::warn!(
+            "Unknown first record operand of call instruction: {}",
+            value
+        );
+
+        /* Parse call_marker */
+        let call_marker = match record.operands.get(1) {
+            Some(call_marker) => *call_marker,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to process destination operand type of call: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let call_marker = match opcode::CallMarkersFlag::try_from(call_marker) {
+            Ok(call_marker) => call_marker,
+            Err(error) => {
+                log::error!("Unable to process call marker of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse function type */
+        let func_type = match record.operands.get(2) {
+            Some(func_type) => *func_type,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process function type of call: {}", error);
+                return Err(error);
+            }
+        };
+        let func_type = match self.types.get(func_type) {
+            Some(func_type) => reference::Reference::new(ty::Type::Pointer {
+                ty: func_type.clone(),
+                addr_space: 0,
+            }),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to process function type of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        let func_type = match &*func_type.as_ref() {
+            ty::Type::Pointer { ty, .. } => ty.clone(),
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Unable to process function type of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        let (variadic, ret_ty, param_tys): (bool, ty::TypeRef, Vec<ty::TypeRef>) =
+            match &*func_type.as_ref() {
+                ty::Type::Function {
+                    variadic,
+                    ret_ty,
+                    param_tys,
+                } => (
+                    *variadic,
+                    ret_ty.clone(),
+                    param_tys.iter().cloned().collect(),
+                ),
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!("Unable to process function type of call: {}", error);
+                    return Err(error);
+                }
+            };
+
+        /* Parse function operand */
+        let func_operand = match record.operands.get(3) {
+            Some(func_operand) => *func_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process function identifier of call: {}", error);
+                return Err(error);
+            }
+        };
+        let func_operand = match self.get_operand(func_operand) {
+            Ok(func_operand) => func_operand,
+            Err(error) => {
+                log::error!("Unable to process function identifier of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse remaining parameters */
+        let mut parameter_operands = Vec::new();
+        for parameter_operand in &record.operands[4..] {
+            let parameter_operand = match self.get_operand(*parameter_operand) {
+                Ok(parameter_operand) => parameter_operand,
+                Err(error) => {
+                    log::error!("Unable to process parameters of call: {}", error);
+                    return Err(error);
+                }
+            };
+
+            parameter_operands.push(parameter_operand);
+        }
+
+        /* Sanity check of parameters */
+        if parameter_operands.len() != param_tys.len() {
+            let error = error::JitError::InvalidRecordOperandNumber;
+            log::error!("Unable to parse all function parameter of call: {}", error);
+            return Err(error);
+        }
+
+        for (parameter_operand, parameter_ty) in parameter_operands.iter().zip(param_tys.iter()) {
+            if parameter_operand.typed() != *parameter_ty {
+                let error = error::JitError::NonCompatibleType;
+                log::error!(
+                    "Declared and provided parameter type do not match: {}",
+                    error
+                );
+                return Err(error);
+            }
+        }
+
+        /* Get surrounding function */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!("Unable to find invoking function of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Allocate destination variable (if necessary) */
+        let dst_operand = match &*ret_ty.as_ref() {
+            ty::Type::Void => None,
+            ty::Type::Float
+            | ty::Type::Double
+            | ty::Type::Integer { .. }
+            | ty::Type::Pointer { .. }
+            | ty::Type::Array { .. }
+            | ty::Type::Struct { .. } => {
+                let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {
+                    Ok(local_variable) => local_variable,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to allocate (destination) local variable of call: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
+                self.operands.push_front(dst_operand.clone());
+                Some(dst_operand)
+            }
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Unable to process destination type of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        let call = instruction::Instruction::Call(Call {
+            pc: self.allocate_pc(),
+            func: func_operand,
+            dst_operand,
+            parameters: parameter_operands,
+            variadic,
+            call_marker,
+        });
+        log::info!("{}", call);
+        let call = instruction::InstructionRef::new(call);
+
+        function.as_mut().instructions.push(call);
+        return Ok(PhantomData::default());
+    }
+}

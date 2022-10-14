@@ -230,7 +230,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* Try to parse threadlocal */
-        let threadlocal = match record.operands.get(8) {
+        let threadlocal = match record.operands.get(9) {
             Some(threadlocal) => *threadlocal,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
