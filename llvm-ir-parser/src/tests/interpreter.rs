@@ -4,6 +4,8 @@ use crate::bitcode;
 use crate::interpreter;
 use crate::tests::common;
 
+const STACK_SIZE: usize = 16 * 1024 * 1024;
+
 #[test]
 fn main_return_0() {
     /* Prepare (optional) logging */
@@ -20,7 +22,9 @@ fn main_return_0() {
     let bitcode = bitcode.unwrap();
 
     /* Create interpreter */
-    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode);
+    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
@@ -43,7 +47,9 @@ fn main_return_fn() {
     let bitcode = bitcode.unwrap();
 
     /* Create interpreter */
-    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode);
+    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();

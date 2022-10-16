@@ -22,4 +22,3 @@ pub mod store;
 pub mod strtab;
 pub mod symtab;
 pub mod r#type;
-pub mod value;

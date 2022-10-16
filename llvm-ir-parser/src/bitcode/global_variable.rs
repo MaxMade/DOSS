@@ -2,6 +2,7 @@ use crate::bitcode::operand;
 use crate::bitcode::r#type::Typed;
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::hash::Hash;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
@@ -9,7 +10,6 @@ use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
-use crate::bitcode::value;
 use crate::codes;
 use crate::error;
 
@@ -35,8 +35,8 @@ pub struct GlobalVariable {
 
     /// Variable identifier.
     pub identifier: String,
-    /// Variable value.
-    pub value: value::ValueRef,
+    /// Initializer value.
+    pub initializer: Option<operand::Operand>,
     /// Variable type.
     pub ty: ty::TypeRef,
     /// Required alignment of variable.
@@ -57,6 +57,27 @@ impl GlobalVariable {
     /// * `identifier`: Target identifier
     pub fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
+    }
+
+    /// Determine size of `GlobalVariable`.
+    ///
+    /// # Panics
+    /// This function will invoke `Type::size()` to determine the size of the global variable which
+    /// may panics.
+    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
+    pub fn size(&self) -> usize {
+        return self.ty.as_ref().size();
+    }
+
+    /// Determine alignment of `GlobalVariable`.
+    pub fn alignment(&self) -> usize {
+        return self.alignment;
+    }
+}
+
+impl Hash for GlobalVariable {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state)
     }
 }
 
@@ -129,10 +150,6 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-
-        /* Create default value for given type */
-        let value = value::Value::from(ty.clone());
-        let value = value::ValueRef::new(value);
 
         /* Try to parse constant flag */
         let constant = match record.operands.get(3) {
@@ -258,7 +275,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             init_val_idx,
             section,
             identifier: "?".to_string(),
-            value,
+            initializer: None,
             ty,
             alignment: 1 << (alignment - 1),
             linkage,
@@ -296,5 +313,11 @@ pub type GlobalVariableRef = reference::Reference<GlobalVariable>;
 impl Typed for GlobalVariableRef {
     fn typed(&self) -> ty::TypeRef {
         self.as_ref().typed()
+    }
+}
+
+impl Hash for GlobalVariableRef {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_ref().hash(state)
     }
 }

@@ -30,6 +30,26 @@ pub enum Operand {
     LocalVariable(local_variable::LocalVariableRef),
 }
 
+impl Operand {
+    pub fn size(&self) -> usize {
+        match self {
+            Operand::Constant(operand) => operand.as_ref().size(),
+            Operand::Function(operand) => panic!("Unable to determine size of Function"),
+            Operand::GlobalVariable(operand) => operand.as_ref().size(),
+            Operand::LocalVariable(operand) => operand.as_ref().size(),
+        }
+    }
+
+    pub fn alignment(&self) -> usize {
+        match self {
+            Operand::Constant(operand) => operand.as_ref().alignment(),
+            Operand::Function(operand) => panic!("Unable to determine alignment of Function"),
+            Operand::GlobalVariable(operand) => operand.as_ref().alignment(),
+            Operand::LocalVariable(operand) => operand.as_ref().alignment(),
+        }
+    }
+}
+
 impl Display for Operand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

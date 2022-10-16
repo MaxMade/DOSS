@@ -47,6 +47,8 @@ pub enum JitError {
 
     InvalidEntryFunction,
     InvalidPC,
+    OutOfMemory,
+    StackOverflow,
 }
 
 impl Display for JitError {
@@ -176,6 +178,12 @@ impl Display for JitError {
             }
             JitError::InvalidPC => {
                 write!(f, "Invalid program counter")
+            }
+            JitError::OutOfMemory => {
+                write!(f, "Out of memory")
+            }
+            JitError::StackOverflow => {
+                write!(f, "Stack overflow")
             }
         }
     }

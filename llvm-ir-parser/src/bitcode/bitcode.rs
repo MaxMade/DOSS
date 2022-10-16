@@ -17,7 +17,6 @@ use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::strtab;
-use crate::bitcode::value;
 use crate::codes::abbreviation_id;
 use crate::{codes, error};
 
@@ -666,32 +665,19 @@ impl Bitcode {
                 if global_variable.init_val_idx == 0 {
                     continue;
                 }
-                if global_variable.init_val_idx > self.operands.len() {
-                    let error = error::JitError::UnknownOperand;
-                    log::error!("Unable to read initializer operand of global variable within module description: {}", error);
-                    return Err(error);
-                }
 
-                let operand =
-                    self.operands[self.operands.len() - global_variable.init_val_idx].clone();
-                match operand {
-                    operand::Operand::Constant(constant) => {
-                        let value = match value::Value::try_from(constant) {
-                            Ok(value) => value,
-                            Err(error) => {
-                                log::error!("Unable to assign initializer value of global variable within module description: {}", error);
-                                return Err(error);
-                            }
-                        };
-
-                        global_variable.value = value::ValueRef::new(value);
+                let operand = match self
+                    .operands
+                    .get(self.operands.len() - global_variable.init_val_idx)
+                {
+                    Some(operand) => operand,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!("Unable to read initializer operand of global variable within module description: {}", error);
+                        return Err(error);
                     }
-                    operand::Operand::Function(_) => todo!("TODO: Handle Function"),
-                    operand::Operand::GlobalVariable(variable) => {
-                        global_variable.value = variable.as_ref().value.clone();
-                    }
-                    operand::Operand::LocalVariable(_) => { /* Nothing to do here */ }
-                }
+                };
+                global_variable.initializer = Some(operand.clone());
             }
         }
 
