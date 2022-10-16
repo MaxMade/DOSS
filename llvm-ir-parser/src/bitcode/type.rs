@@ -2,6 +2,9 @@ use std::convert::TryFrom;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
+use std::mem::align_of;
+use std::mem::size_of;
+
 use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
@@ -83,6 +86,175 @@ pub enum Type {
     /// The `STRUCT_NAME` record contains a variable number of values representing the bytes of a struct name.
     /// Encoding: `[STRUCT_NAME, ...string...]`.
     StructName { name: String },
+}
+
+impl Type {
+    /// Determine size of type in memory.
+    ///
+    /// # Panics
+    /// The `size()` function will panic, if one of the following types is used:
+    /// * `Type::Numentry`
+    /// * `Type::Void`
+    /// * `Type::Label`
+    /// * `Type::Integer`, if its `width` is not `1`, `8`, `16`, `32` or `64`
+    /// * `Type::Metadata`
+    /// * `Type::Function`
+    pub fn size(&self) -> usize {
+        match self {
+            Type::Numentry { len } => panic!("Unable to determine size of 'NUMENTRY'!"),
+            Type::Void => panic!("Unable to determine size of 'void' type"),
+            Type::Float => size_of::<f32>(),
+            Type::Double => size_of::<f64>(),
+            Type::Label => panic!("Unable to determine size of 'LABEL'"),
+            Type::Integer { width } => match width {
+                1 => size_of::<bool>(),
+                8 => size_of::<i8>(),
+                16 => size_of::<i16>(),
+                32 => size_of::<i32>(),
+                64 => size_of::<i64>(),
+                _ => panic!("Unable to determine size of `integer` with {} bits", width),
+            },
+            Type::Pointer { ty, addr_space } => size_of::<*mut u8>(),
+            Type::Array { len, ty } => len * ty.as_ref().size(),
+            Type::Metadata => panic!("Unable to determine size of 'Metadata'"),
+            Type::Struct { name, packed, tys } => {
+                if *packed {
+                    let mut size = 0;
+                    for ty in tys {
+                        size += ty.as_ref().size();
+                    }
+
+                    return size;
+                } else {
+                    let mut size = 0;
+                    for ty in tys {
+                        size += ty.as_ref().size();
+
+                        /* Align next member */
+                        let reminder = size % size_of::<*mut u8>();
+                        if reminder != 0 {
+                            size += size_of::<*mut u8>() - reminder;
+                        }
+                    }
+
+                    return size;
+                }
+            }
+            Type::Function {
+                variadic,
+                ret_ty,
+                param_tys,
+            } => panic!("Unable to determine size of 'FUNCTION'"),
+            Type::StructName { name } => panic!("Unable to determine size of 'STRUCT_NAME'"),
+        }
+    }
+
+    /// Determine alignment of type in memory.
+    ///
+    /// # Panics
+    /// The `alignment()` function will panic, if one of the following types is used:
+    /// * `Type::Numentry`
+    /// * `Type::Void`
+    /// * `Type::Label`
+    /// * `Type::Integer`, if its `width` is not `1`, `8`, `16`, `32` or `64`
+    /// * `Type::Metadata`
+    /// * `Type::Function`
+    pub fn alignment(&self) -> usize {
+        match self {
+            Type::Numentry { len } => panic!("Unable to determine alignment of 'NUMENTRY'!"),
+            Type::Void => panic!("Unable to determine alignment of 'void' type"),
+            Type::Float => align_of::<f32>(),
+            Type::Double => align_of::<f64>(),
+            Type::Label => panic!("Unable to determine alignment of 'LABEL'"),
+            Type::Integer { width } => match width {
+                1 => align_of::<bool>(),
+                8 => align_of::<i8>(),
+                16 => align_of::<i16>(),
+                32 => align_of::<i32>(),
+                64 => align_of::<i64>(),
+                _ => panic!(
+                    "Unable to determine alignment of `integer` with {} bits",
+                    width
+                ),
+            },
+            Type::Pointer { ty, addr_space } => align_of::<*mut u8>(),
+            Type::Array { len, ty } => len * ty.as_ref().size(),
+            Type::Metadata => panic!("Unable to determine alignment of 'Metadata'"),
+            Type::Struct { name, packed, tys } => match tys.get(0) {
+                Some(ty) => ty.as_ref().alignment(),
+                None => 1,
+            },
+            Type::Function {
+                variadic,
+                ret_ty,
+                param_tys,
+            } => panic!("Unable to determine alignment of 'FUNCTION'"),
+            Type::StructName { name } => panic!("Unable to determine alignment of 'STRUCT_NAME'"),
+        }
+    }
+
+    /// Get offset of nth member.
+    ///
+    /// * `mem_idx`: 0-based member index.
+    pub fn offset_of(&self, mem_idx: usize) -> Option<usize> {
+        match self {
+            Type::Numentry { len: _ } => None,
+            Type::Void => None,
+            Type::Float => None,
+            Type::Double => None,
+            Type::Label => None,
+            Type::Integer { width: _ } => None,
+            Type::Pointer {
+                ty: _,
+                addr_space: _,
+            } => None,
+            Type::Array { len, ty } => {
+                if mem_idx >= *len {
+                    return None;
+                }
+
+                return Some(ty.as_ref().size() * mem_idx);
+            }
+            Type::Metadata => None,
+            Type::Struct {
+                name: _,
+                packed,
+                tys,
+            } => {
+                if mem_idx >= tys.len() {
+                    return None;
+                }
+
+                if *packed {
+                    let mut offset = 0usize;
+                    for ty in tys.iter() {
+                        offset += ty.as_ref().size();
+                    }
+                    return Some(offset);
+                } else {
+                    let mut offset = 0usize;
+                    for ty in tys.iter() {
+                        let size = ty.as_ref().size();
+                        let alignment = ty.as_ref().alignment();
+
+                        let reminder = offset % alignment;
+                        if reminder != 0 {
+                            offset += alignment - reminder;
+                        }
+
+                        offset += size;
+                    }
+                    return Some(offset);
+                }
+            }
+            Type::Function {
+                variadic: _,
+                ret_ty: _,
+                param_tys: _,
+            } => None,
+            Type::StructName { name: _ } => None,
+        }
+    }
 }
 
 impl Display for Type {

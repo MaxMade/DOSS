@@ -63,6 +63,56 @@ pub enum Constant {
     // Inlineasm,
 }
 
+impl Constant {
+    /// Determine size of constant.
+    ///
+    /// # Panics
+    /// In general, the `size()` function will panic if the one of the following `Constant`s is given:
+    /// * `Constant::SetType`
+    /// * `Constant::CeCast`
+    /// Besides, the underlying call to Type::size() may panic as well.
+    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
+    pub fn size(&self) -> usize {
+        match self {
+            Constant::SetType { ty } => panic!("Unable to determine size of {}", self),
+            Constant::Null { ty } => ty.as_ref().size(),
+            Constant::Integer { ty, .. } => ty.as_ref().size(),
+            Constant::Float { ty, .. } => ty.as_ref().size(),
+            Constant::Aggregate { ty, values } => ty.as_ref().size(),
+            Constant::CString { ty, value } => ty.as_ref().size(),
+            Constant::CeCast {
+                opcode,
+                ty,
+                operand,
+            } => panic!("Unable to determine size of {}", self),
+        }
+    }
+
+    /// Determine alignment of constant.
+    ///
+    /// # Panics
+    /// In general, the `alignmen()` function will panic if the one of the following `Constant`s is given:
+    /// * `Constant::SetType`
+    /// * `Constant::CeCast`
+    /// Besides, the underlying call to Type::alignment() may panic as well.
+    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
+    pub fn alignment(&self) -> usize {
+        match self {
+            Constant::SetType { ty } => panic!("Unable to determine alignment of {}", self),
+            Constant::Null { ty } => ty.as_ref().alignment(),
+            Constant::Integer { ty, .. } => ty.as_ref().alignment(),
+            Constant::Float { ty, .. } => ty.as_ref().alignment(),
+            Constant::Aggregate { ty, values } => ty.as_ref().alignment(),
+            Constant::CString { ty, value } => ty.as_ref().alignment(),
+            Constant::CeCast {
+                opcode,
+                ty,
+                operand,
+            } => panic!("Unable to determine alignment of {}", self),
+        }
+    }
+}
+
 impl Eq for Constant {}
 
 impl Display for Constant {

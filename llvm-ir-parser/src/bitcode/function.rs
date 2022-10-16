@@ -247,7 +247,6 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        eprintln!("ParamAttr: {}", param_attr);
 
         /* Try to parse section */
         let section = match record.operands.get(7) {

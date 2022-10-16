@@ -104,7 +104,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
                 global_variable,
                 global_variable.linkage,
                 global_variable.visibility,
-                global_variable.value,
+                global_variable.initializer.as_ref().unwrap(),
                 global_variable.alignment
             );
         }
@@ -147,11 +147,18 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     }
 
     /* Prepare interpreter */
-    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode);
+    let mut interpreter =
+        match interpreter::interpreter::Interpreter::new(bitcode, 10 * 1024 * 1024) {
+            Ok(interpreter) => interpreter,
+            Err(error) => {
+                eprintln!("Unable to create interpreter: {}", error);
+                return Err(error);
+            }
+        };
     let exit_status = match interpreter.interpret(entry_fn, args) {
         Ok(exit_status) => exit_status,
         Err(error) => {
-            eprintln!("Unable to create module from bitcode reader: {}", error);
+            eprintln!("Unable to interpret LLVM IR: {}", error);
             return Err(error);
         }
     };
