@@ -169,7 +169,7 @@ impl Type {
     /// * `Type::Function`
     pub fn alignment(&self) -> usize {
         match self {
-            Type::Numentry { len } => panic!("Unable to determine alignment of 'NUMENTRY'!"),
+            Type::Numentry { len: _ } => panic!("Unable to determine alignment of 'NUMENTRY'!"),
             Type::Void => panic!("Unable to determine alignment of 'void' type"),
             Type::Float => align_of::<f32>(),
             Type::Double => align_of::<f64>(),
@@ -185,19 +185,35 @@ impl Type {
                     width
                 ),
             },
-            Type::Pointer { ty, addr_space } => align_of::<*mut u8>(),
-            Type::Array { len, ty } => len * ty.as_ref().size(),
+            Type::Pointer {
+                ty: _,
+                addr_space: _,
+            } => align_of::<*mut u8>(),
+            Type::Array { len: _, ty } => ty.as_ref().alignment(),
             Type::Metadata => panic!("Unable to determine alignment of 'Metadata'"),
-            Type::Struct { name, packed, tys } => match tys.get(0) {
-                Some(ty) => ty.as_ref().alignment(),
-                None => 1,
-            },
+            Type::Struct {
+                name: _,
+                packed: _,
+                tys,
+            } => {
+                /* Alignment of struct is equal to alignment of largest member */
+                let mut alignment = 1;
+                for ty in tys.iter() {
+                    let ty_alignment = ty.as_ref().alignment();
+                    if ty_alignment > alignment {
+                        alignment = ty_alignment;
+                    }
+                }
+                alignment
+            }
             Type::Function {
-                variadic,
-                ret_ty,
-                param_tys,
+                variadic: _,
+                ret_ty: _,
+                param_tys: _,
             } => panic!("Unable to determine alignment of 'FUNCTION'"),
-            Type::StructName { name } => panic!("Unable to determine alignment of 'STRUCT_NAME'"),
+            Type::StructName { name: _ } => {
+                panic!("Unable to determine alignment of 'STRUCT_NAME'")
+            }
         }
     }
 
@@ -235,13 +251,13 @@ impl Type {
 
                 if *packed {
                     let mut offset = 0usize;
-                    for ty in tys.iter() {
+                    for ty in &tys[0..mem_idx] {
                         offset += ty.as_ref().size();
                     }
                     return Some(offset);
                 } else {
                     let mut offset = 0usize;
-                    for ty in tys.iter() {
+                    for ty in &tys[0..mem_idx] {
                         let size = ty.as_ref().size();
                         let alignment = ty.as_ref().alignment();
 
