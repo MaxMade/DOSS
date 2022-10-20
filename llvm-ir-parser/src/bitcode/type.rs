@@ -101,7 +101,7 @@ impl Type {
     /// * `Type::Function`
     pub fn size(&self) -> usize {
         match self {
-            Type::Numentry { len } => panic!("Unable to determine size of 'NUMENTRY'!"),
+            Type::Numentry { len: _ } => panic!("Unable to determine size of 'NUMENTRY'!"),
             Type::Void => panic!("Unable to determine size of 'void' type"),
             Type::Float => size_of::<f32>(),
             Type::Double => size_of::<f64>(),
@@ -114,10 +114,17 @@ impl Type {
                 64 => size_of::<i64>(),
                 _ => panic!("Unable to determine size of `integer` with {} bits", width),
             },
-            Type::Pointer { ty, addr_space } => size_of::<*mut u8>(),
+            Type::Pointer {
+                ty: _,
+                addr_space: _,
+            } => size_of::<*mut u8>(),
             Type::Array { len, ty } => len * ty.as_ref().size(),
             Type::Metadata => panic!("Unable to determine size of 'Metadata'"),
-            Type::Struct { name, packed, tys } => {
+            Type::Struct {
+                name: _,
+                packed,
+                tys,
+            } => {
                 if *packed {
                     let mut size = 0;
                     for ty in tys {
@@ -127,25 +134,26 @@ impl Type {
                     return size;
                 } else {
                     let mut size = 0;
-                    for ty in tys {
-                        size += ty.as_ref().size();
-
+                    for ty in tys.iter() {
                         /* Align next member */
-                        let reminder = size % size_of::<*mut u8>();
+                        let reminder = size % ty.as_ref().alignment();
                         if reminder != 0 {
-                            size += size_of::<*mut u8>() - reminder;
+                            size += ty.as_ref().alignment() - reminder;
                         }
+
+                        /* Add size of member */
+                        size += ty.as_ref().size();
                     }
 
                     return size;
                 }
             }
             Type::Function {
-                variadic,
-                ret_ty,
-                param_tys,
+                variadic: _,
+                ret_ty: _,
+                param_tys: _,
             } => panic!("Unable to determine size of 'FUNCTION'"),
-            Type::StructName { name } => panic!("Unable to determine size of 'STRUCT_NAME'"),
+            Type::StructName { name: _ } => panic!("Unable to determine size of 'STRUCT_NAME'"),
         }
     }
 
