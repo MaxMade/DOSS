@@ -257,7 +257,7 @@ impl Type {
                     return Some(offset);
                 } else {
                     let mut offset = 0usize;
-                    for ty in &tys[0..mem_idx] {
+                    for (i, ty) in tys[0..=mem_idx].iter().enumerate() {
                         let size = ty.as_ref().size();
                         let alignment = ty.as_ref().alignment();
 
@@ -266,7 +266,9 @@ impl Type {
                             offset += alignment - reminder;
                         }
 
-                        offset += size;
+                        if i != mem_idx {
+                            offset += size;
+                        }
                     }
                     return Some(offset);
                 }
