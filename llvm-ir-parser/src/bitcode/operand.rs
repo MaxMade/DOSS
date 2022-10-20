@@ -34,7 +34,7 @@ impl Operand {
     pub fn size(&self) -> usize {
         match self {
             Operand::Constant(operand) => operand.as_ref().size(),
-            Operand::Function(operand) => panic!("Unable to determine size of Function"),
+            Operand::Function(_) => panic!("Unable to determine size of Function"),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
             Operand::LocalVariable(operand) => operand.as_ref().size(),
         }
@@ -43,7 +43,7 @@ impl Operand {
     pub fn alignment(&self) -> usize {
         match self {
             Operand::Constant(operand) => operand.as_ref().alignment(),
-            Operand::Function(operand) => panic!("Unable to determine alignment of Function"),
+            Operand::Function(_) => panic!("Unable to determine alignment of Function"),
             Operand::GlobalVariable(operand) => operand.as_ref().alignment(),
             Operand::LocalVariable(operand) => operand.as_ref().alignment(),
         }

@@ -74,16 +74,16 @@ impl Constant {
     /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
     pub fn size(&self) -> usize {
         match self {
-            Constant::SetType { ty } => panic!("Unable to determine size of {}", self),
+            Constant::SetType { ty: _ } => panic!("Unable to determine size of {}", self),
             Constant::Null { ty } => ty.as_ref().size(),
             Constant::Integer { ty, .. } => ty.as_ref().size(),
             Constant::Float { ty, .. } => ty.as_ref().size(),
-            Constant::Aggregate { ty, values } => ty.as_ref().size(),
-            Constant::CString { ty, value } => ty.as_ref().size(),
+            Constant::Aggregate { ty, values: _ } => ty.as_ref().size(),
+            Constant::CString { ty, value: _ } => ty.as_ref().size(),
             Constant::CeCast {
-                opcode,
-                ty,
-                operand,
+                opcode: _,
+                ty: _,
+                operand: _,
             } => panic!("Unable to determine size of {}", self),
         }
     }
@@ -98,16 +98,16 @@ impl Constant {
     /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
     pub fn alignment(&self) -> usize {
         match self {
-            Constant::SetType { ty } => panic!("Unable to determine alignment of {}", self),
+            Constant::SetType { ty: _ } => panic!("Unable to determine alignment of {}", self),
             Constant::Null { ty } => ty.as_ref().alignment(),
             Constant::Integer { ty, .. } => ty.as_ref().alignment(),
             Constant::Float { ty, .. } => ty.as_ref().alignment(),
-            Constant::Aggregate { ty, values } => ty.as_ref().alignment(),
-            Constant::CString { ty, value } => ty.as_ref().alignment(),
+            Constant::Aggregate { ty, values: _ } => ty.as_ref().alignment(),
+            Constant::CString { ty, value: _ } => ty.as_ref().alignment(),
             Constant::CeCast {
-                opcode,
-                ty,
-                operand,
+                opcode: _,
+                ty: _,
+                operand: _,
             } => panic!("Unable to determine alignment of {}", self),
         }
     }
