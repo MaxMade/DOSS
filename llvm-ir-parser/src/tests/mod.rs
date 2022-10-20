@@ -1,3 +1,3 @@
-#[cfg(test)]
+#![cfg(test)]
 mod common;
 mod interpreter;
