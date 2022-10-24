@@ -16,6 +16,24 @@ pub struct FloatValue {
     pub val: f32,
 }
 
+impl FloatValue {
+    /// Create a new `FloatValue`
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut f32, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: f32::default(),
+        }
+    }
+}
+
 impl Display for FloatValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)

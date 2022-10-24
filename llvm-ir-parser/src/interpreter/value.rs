@@ -1,6 +1,7 @@
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 
+use crate::bitcode::r#type as ty;
 use crate::interpreter::array_value;
 use crate::interpreter::double_value;
 use crate::interpreter::float_value;
@@ -21,6 +22,56 @@ pub enum Value {
     PointerValue(pointer_value::PointerValue),
     ArrayValue(array_value::ArrayValue),
     StructValue(struct_value::StructValue),
+}
+
+impl Value {
+    /// Create a new `Value` from provided type.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut u8, ty: ty::TypeRef) -> Value {
+        match &*ty.as_ref() {
+            ty::Type::Numentry { len: _ } => panic!("Unable to create Value for Type::Numentry"),
+            ty::Type::Void => panic!("Unable to create Value for Type::Numentry"),
+            ty::Type::Float => {
+                Self::FloatValue(float_value::FloatValue::new(ptr.cast(), ty.clone()))
+            }
+            ty::Type::Double => {
+                Self::DoubleValue(double_value::DoubleValue::new(ptr.cast(), ty.clone()))
+            }
+            ty::Type::Label => panic!("Unable to create Value for Type::Label"),
+            ty::Type::Integer { width } => match width {
+                1 => Self::BoolValue(integer_value::BoolValue::new(ptr.cast(), ty.clone())),
+                8 => Self::Int8Value(integer_value::Int8Value::new(ptr.cast(), ty.clone())),
+                16 => Self::Int16Value(integer_value::Int16Value::new(ptr.cast(), ty.clone())),
+                32 => Self::Int32Value(integer_value::Int32Value::new(ptr.cast(), ty.clone())),
+                64 => Self::Int64Value(integer_value::Int64Value::new(ptr.cast(), ty.clone())),
+                _ => panic!("Unable to create Value for Type::Integer({})", width),
+            },
+            ty::Type::Pointer { .. } => {
+                Self::PointerValue(pointer_value::PointerValue::new(ptr, ty.clone()))
+            }
+            ty::Type::Array { .. } => {
+                Self::ArrayValue(array_value::ArrayValue::new(ptr.cast(), ty.clone()))
+            }
+            ty::Type::Metadata => panic!("Unable to create Value for Type::Metadata"),
+            ty::Type::Struct { .. } => {
+                Self::StructValue(struct_value::StructValue::new(ptr.cast(), ty.clone()))
+            }
+            ty::Type::Function {
+                variadic: _,
+                ret_ty: _,
+                param_tys: _,
+            } => panic!("Unable to create Value for Type::Function"),
+            ty::Type::StructName { name: _ } => {
+                panic!("Unable to create Value for Type::StructName")
+            }
+        }
+    }
 }
 
 pub trait AsPtr {

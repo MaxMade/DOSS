@@ -8,13 +8,41 @@ use crate::interpreter::value::Value;
 #[derive(Debug, Clone)]
 pub struct ArrayValue {
     /// Pointer to value.
-    pub ptr: *mut *const u8,
+    pub ptr: *mut u8,
 
     /// Value type.
     pub ty: ty::TypeRef,
 
     /// Last read values.
     pub vals: Vec<Value>,
+}
+
+impl ArrayValue {
+    /// Create a new `ArrayValue`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut u8, ty: ty::TypeRef) -> Self {
+        let mut drag = ptr;
+        let (len, element_ty) = match &*ty.as_ref() {
+            ty::Type::Array { len, ty } => (*len, ty.clone()),
+            _ => {
+                panic!("Invalid type: Non array type for ArrayValue!");
+            }
+        };
+
+        let mut vals = Vec::new();
+        for i in 0..len {
+            vals.push(Value::new(drag.cast(), element_ty.clone()));
+            drag = unsafe { ptr.add(ty.as_ref().offset_of(i).unwrap()).cast() };
+        }
+
+        Self { ptr, ty, vals }
+    }
 }
 
 impl Display for ArrayValue {

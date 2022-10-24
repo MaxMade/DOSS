@@ -7,13 +7,32 @@ use crate::interpreter::value::AsPtr;
 #[derive(Debug, Clone)]
 pub struct PointerValue {
     /// Pointer to value.
-    pub ptr: *mut *const u8,
+    pub ptr: *mut *mut u8,
 
     /// Value type.
     pub ty: ty::TypeRef,
 
     /// Last read value.
-    pub val: *const u8,
+    pub val: *mut u8,
+}
+
+impl PointerValue {
+    /// Create a new `PointerValue`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut u8, ty: ty::TypeRef) -> Self {
+        let val: *mut u8 = std::ptr::null_mut();
+        Self {
+            ptr: ptr.cast(),
+            ty,
+            val,
+        }
+    }
 }
 
 impl Display for PointerValue {

@@ -16,6 +16,24 @@ pub struct BoolValue {
     pub val: bool,
 }
 
+impl BoolValue {
+    /// Create a new `BoolValue`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut bool, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: bool::default(),
+        }
+    }
+}
+
 impl Display for BoolValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
@@ -45,6 +63,24 @@ pub struct Int8Value {
 
     /// Last read value.
     pub val: i8,
+}
+
+impl Int8Value {
+    /// Create a new `Int8Value`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut i8, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: i8::default(),
+        }
+    }
 }
 
 impl Display for Int8Value {
@@ -78,6 +114,24 @@ pub struct Int16Value {
     pub val: i16,
 }
 
+impl Int16Value {
+    /// Create a new `Int16Value`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut i16, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: i16::default(),
+        }
+    }
+}
+
 impl Display for Int16Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
@@ -109,6 +163,24 @@ pub struct Int32Value {
     pub val: i32,
 }
 
+impl Int32Value {
+    /// Create a new `Int32Value`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut i32, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: i32::default(),
+        }
+    }
+}
+
 impl Display for Int32Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
@@ -138,6 +210,24 @@ pub struct Int64Value {
 
     /// Last read value.
     pub val: i64,
+}
+
+impl Int64Value {
+    /// Create a new `Int64Value`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut i64, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: i64::default(),
+        }
+    }
 }
 
 impl Display for Int64Value {

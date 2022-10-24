@@ -16,6 +16,24 @@ pub struct DoubleValue {
     pub val: f64,
 }
 
+impl DoubleValue {
+    /// Create a new `DoubleValue`.
+    ///
+    /// * `ptr`: Pointer to beginning of allocated memory.
+    /// * `ty`: Type associated with value.
+    ///
+    /// # Caution
+    /// This functions assumes that the allocated memory region is large for writing the associated
+    /// value.
+    pub fn new(ptr: *mut f64, ty: ty::TypeRef) -> Self {
+        Self {
+            ptr,
+            ty,
+            val: f64::default(),
+        }
+    }
+}
+
 impl Display for DoubleValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
