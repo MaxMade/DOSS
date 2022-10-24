@@ -4,10 +4,12 @@ use std::mem::align_of;
 use std::mem::size_of;
 
 use crate::bitcode::r#type as ty;
+use crate::tests::common;
 
 #[test]
 #[should_panic]
 fn size_numentry() {
+	common::init();
     let ty = ty::Type::Numentry { len: 0 };
     ty.size();
 }
@@ -15,12 +17,14 @@ fn size_numentry() {
 #[test]
 #[should_panic]
 fn alignment_numentry() {
+	common::init();
     let ty = ty::Type::Numentry { len: 0 };
     ty.alignment();
 }
 
 #[test]
 fn offset_of_numentry() {
+	common::init();
     let ty = ty::Type::Numentry { len: 0 };
     assert_eq!(ty.offset_of(0), None);
 }
@@ -28,6 +32,7 @@ fn offset_of_numentry() {
 #[test]
 #[should_panic]
 fn size_void() {
+	common::init();
     let ty = ty::Type::Void;
     ty.size();
 }
@@ -35,48 +40,56 @@ fn size_void() {
 #[test]
 #[should_panic]
 fn alignment_void() {
+	common::init();
     let ty = ty::Type::Void;
     ty.alignment();
 }
 
 #[test]
 fn offset_of_void() {
+	common::init();
     let ty = ty::Type::Void;
     assert_eq!(ty.offset_of(0), None);
 }
 
 #[test]
 fn size_float() {
+	common::init();
     let ty = ty::Type::Float;
     assert_eq!(ty.size(), size_of::<f32>());
 }
 
 #[test]
 fn alignment_float() {
+	common::init();
     let ty = ty::Type::Float;
     assert_eq!(ty.alignment(), align_of::<f32>());
 }
 
 #[test]
 fn offset_of_float() {
+	common::init();
     let ty = ty::Type::Float;
     assert_eq!(ty.offset_of(0), None);
 }
 
 #[test]
 fn size_double() {
+	common::init();
     let ty = ty::Type::Double;
     assert_eq!(ty.size(), size_of::<f64>());
 }
 
 #[test]
 fn alignment_double() {
+	common::init();
     let ty = ty::Type::Double;
     assert_eq!(ty.alignment(), align_of::<f64>());
 }
 
 #[test]
 fn offset_of_double() {
+	common::init();
     let ty = ty::Type::Double;
     assert_eq!(ty.offset_of(0), None);
 }
@@ -84,6 +97,7 @@ fn offset_of_double() {
 #[test]
 #[should_panic]
 fn size_label() {
+	common::init();
     let ty = ty::Type::Label;
     ty.size();
 }
@@ -91,30 +105,35 @@ fn size_label() {
 #[test]
 #[should_panic]
 fn alignment_label() {
+	common::init();
     let ty = ty::Type::Label;
     ty.alignment();
 }
 
 #[test]
 fn offset_of_label() {
+	common::init();
     let ty = ty::Type::Label;
     assert_eq!(ty.offset_of(0), None);
 }
 
 #[test]
 fn size_1bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 1 };
     assert_eq!(ty.size(), size_of::<bool>());
 }
 
 #[test]
 fn alignment_1bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 1 };
     assert_eq!(ty.size(), align_of::<bool>());
 }
 
 #[test]
 fn offset_of_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 8 };
     assert_eq!(ty.offset_of(0), None);
 }
@@ -122,6 +141,7 @@ fn offset_of_integer() {
 #[test]
 #[should_panic]
 fn size_2bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 2 };
     ty.size();
 }
@@ -129,60 +149,70 @@ fn size_2bit_integer() {
 #[test]
 #[should_panic]
 fn alignment_2bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 2 };
     ty.alignment();
 }
 
 #[test]
 fn size_8bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 8 };
     assert_eq!(ty.size(), size_of::<i8>());
 }
 
 #[test]
 fn alignment_8bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 8 };
     assert_eq!(ty.size(), align_of::<i8>());
 }
 
 #[test]
 fn size_16bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 16 };
     assert_eq!(ty.size(), size_of::<i16>());
 }
 
 #[test]
 fn alignment_16bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 16 };
     assert_eq!(ty.size(), align_of::<i16>());
 }
 
 #[test]
 fn size_32bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 32 };
     assert_eq!(ty.size(), size_of::<i32>());
 }
 
 #[test]
 fn alignment_32bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 32 };
     assert_eq!(ty.size(), align_of::<i32>());
 }
 
 #[test]
 fn size_64bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 64 };
     assert_eq!(ty.size(), size_of::<i64>());
 }
 
 #[test]
 fn alignment_64bit_integer() {
+	common::init();
     let ty = ty::Type::Integer { width: 64 };
     assert_eq!(ty.size(), align_of::<i64>());
 }
 
 #[test]
 fn size_pointer() {
+	common::init();
     let pointee_ty = ty::Type::Integer { width: 64 };
     let pointee_ty = ty::TypeRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
@@ -194,6 +224,7 @@ fn size_pointer() {
 
 #[test]
 fn alignment_pointer() {
+	common::init();
     let pointee_ty = ty::Type::Integer { width: 64 };
     let pointee_ty = ty::TypeRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
@@ -205,6 +236,7 @@ fn alignment_pointer() {
 
 #[test]
 fn offset_of_pointer() {
+	common::init();
     let pointee_ty = ty::Type::Integer { width: 64 };
     let pointee_ty = ty::TypeRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
@@ -216,6 +248,7 @@ fn offset_of_pointer() {
 
 #[test]
 fn size_array() {
+	common::init();
     let element_ty = ty::Type::Integer { width: 64 };
     let element_ty = ty::TypeRef::new(element_ty);
     let len = 42;
@@ -229,6 +262,7 @@ fn size_array() {
 
 #[test]
 fn alignment_array() {
+	common::init();
     let element_ty = ty::Type::Integer { width: 64 };
     let element_ty = ty::TypeRef::new(element_ty);
     let len = 42;
@@ -242,6 +276,7 @@ fn alignment_array() {
 
 #[test]
 fn offset_of_array() {
+	common::init();
     let element_ty = ty::Type::Integer { width: 64 };
     let element_ty = ty::TypeRef::new(element_ty);
     let len = 42;
@@ -259,6 +294,7 @@ fn offset_of_array() {
 
 #[test]
 fn size_empty_array() {
+	common::init();
     let element_ty = ty::Type::Integer { width: 64 };
     let element_ty = ty::TypeRef::new(element_ty);
     let len = 0;
@@ -272,6 +308,7 @@ fn size_empty_array() {
 
 #[test]
 fn alignment_empty_array() {
+	common::init();
     let element_ty = ty::Type::Integer { width: 64 };
     let element_ty = ty::TypeRef::new(element_ty);
     let len = 0;
@@ -285,6 +322,7 @@ fn alignment_empty_array() {
 
 #[test]
 fn offset_of_empty_array() {
+	common::init();
     let element_ty = ty::Type::Integer { width: 64 };
     let element_ty = ty::TypeRef::new(element_ty);
     let len = 0;
@@ -299,6 +337,7 @@ fn offset_of_empty_array() {
 #[test]
 #[should_panic]
 fn size_metadata() {
+	common::init();
     let ty = ty::Type::Metadata;
     ty.size();
 }
@@ -306,18 +345,21 @@ fn size_metadata() {
 #[test]
 #[should_panic]
 fn alignment_metadata() {
+	common::init();
     let ty = ty::Type::Metadata;
     ty.alignment();
 }
 
 #[test]
 fn offset_of_metadata() {
+	common::init();
     let ty = ty::Type::Metadata;
     assert_eq!(ty.offset_of(0), None);
 }
 
 #[test]
 fn size_empty_struct() {
+	common::init();
     let ty = ty::Type::Struct {
         name: None,
         packed: false,
@@ -328,6 +370,7 @@ fn size_empty_struct() {
 
 #[test]
 fn alignment_empty_struct() {
+	common::init();
     let ty = ty::Type::Struct {
         name: None,
         packed: false,
@@ -338,6 +381,7 @@ fn alignment_empty_struct() {
 
 #[test]
 fn offset_of_empty_struct() {
+	common::init();
     let ty = ty::Type::Struct {
         name: None,
         packed: false,
@@ -349,6 +393,7 @@ fn offset_of_empty_struct() {
 
 #[test]
 fn size_packed_empty_struct() {
+	common::init();
     let ty = ty::Type::Struct {
         name: None,
         packed: true,
@@ -359,6 +404,7 @@ fn size_packed_empty_struct() {
 
 #[test]
 fn alignment_packed_empty_struct() {
+	common::init();
     let ty = ty::Type::Struct {
         name: None,
         packed: true,
@@ -369,6 +415,7 @@ fn alignment_packed_empty_struct() {
 
 #[test]
 fn offset_of_packed_empty_struct() {
+	common::init();
     let ty = ty::Type::Struct {
         name: None,
         packed: true,
@@ -380,6 +427,7 @@ fn offset_of_packed_empty_struct() {
 
 #[test]
 fn size_struct() {
+	common::init();
     let tys = vec![
         ty::TypeRef::new(ty::Type::Integer { width: 8 }),
         ty::TypeRef::new(ty::Type::Integer { width: 64 }),
@@ -410,6 +458,7 @@ fn size_struct() {
 
 #[test]
 fn alignment_struct() {
+	common::init();
     let tys = vec![
         ty::TypeRef::new(ty::Type::Integer { width: 8 }),
         ty::TypeRef::new(ty::Type::Integer { width: 64 }),
@@ -428,6 +477,7 @@ fn alignment_struct() {
 
 #[test]
 fn offset_of_struct() {
+	common::init();
     let tys = vec![
         ty::TypeRef::new(ty::Type::Integer { width: 8 }),
         ty::TypeRef::new(ty::Type::Integer { width: 64 }),
@@ -459,6 +509,7 @@ fn offset_of_struct() {
 
 #[test]
 fn size_packed_struct() {
+	common::init();
     let tys = vec![
         ty::TypeRef::new(ty::Type::Integer { width: 8 }),
         ty::TypeRef::new(ty::Type::Integer { width: 64 }),
@@ -474,6 +525,7 @@ fn size_packed_struct() {
 
 #[test]
 fn alignment_packed_struct() {
+	common::init();
     let tys = vec![
         ty::TypeRef::new(ty::Type::Integer { width: 8 }),
         ty::TypeRef::new(ty::Type::Integer { width: 64 }),
@@ -492,6 +544,7 @@ fn alignment_packed_struct() {
 
 #[test]
 fn offset_of_packed_struct() {
+	common::init();
     let tys = vec![
         ty::TypeRef::new(ty::Type::Integer { width: 8 }),
         ty::TypeRef::new(ty::Type::Integer { width: 64 }),
