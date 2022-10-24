@@ -28,11 +28,11 @@ pub struct Alloca {
     /// *Internal* program counter.
     pc: usize,
     /// Destination operand.
-    dst_operand: operand::Operand,
+    pub dst_operand: operand::Operand,
     /// Source operand.
-    src_operand: operand::Operand,
+    pub src_operand: operand::Operand,
     /// Required alignment of destination operand.
-    alignment: usize,
+    pub alignment: usize,
 }
 
 impl ProgramCounter for Alloca {
