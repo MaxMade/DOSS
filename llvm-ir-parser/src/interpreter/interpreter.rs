@@ -26,6 +26,25 @@ use std::mem::size_of;
 /// The `POISON_PILL_PC` will mark the returning from the entry function.
 const POISON_PILL_PC: usize = usize::MAX;
 
+/// Required minimum stack alignment.
+pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
+    16
+} else if cfg!(target_arch = "x86_64") {
+    16
+} else if cfg!(target_arch = "mips") {
+    8
+} else if cfg!(target_arch = "powerpc") {
+    8
+} else if cfg!(target_arch = "powerpc64") {
+    16
+} else if cfg!(target_arch = "arm") {
+    8
+} else if cfg!(target_arch = "aarch64") {
+    16
+} else {
+    16
+};
+
 /// LLVM IR Interpreter
 ///
 /// TODO: Lookup of pointers using sorted list of values. Cleanup of local values will be trivial due to simply poping values of the list.
