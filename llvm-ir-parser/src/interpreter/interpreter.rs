@@ -11,8 +11,10 @@ use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
 use crate::interpreter::array_value;
+use crate::interpreter::pointer_value;
 use crate::interpreter::stack_frame;
 use crate::interpreter::value;
+use crate::interpreter::value::AsPtr;
 
 use std::alloc::alloc;
 use std::alloc::dealloc;
@@ -241,10 +243,10 @@ impl Interpreter {
                     return Err(error);
                 }
             };
-            let argc_type = argc_operand.as_ref().ty.clone();
+            let argc_ty = argc_operand.as_ref().ty.clone();
 
             /* Step 2.2: Check type of argc */
-            match *argc_type.as_ref() {
+            match *argc_ty.as_ref() {
                 ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
                 _ => {
                     let error = error::JitError::NonCompatibleType;
@@ -262,10 +264,10 @@ impl Interpreter {
                     return Err(error);
                 }
             };
-            let argv_type = argv_operand.as_ref().ty.clone();
+            let argv_ty = argv_operand.as_ref().ty.clone();
 
             /* Step 2.4: Check type argv */
-            match &*argv_type.as_ref() {
+            match &*argv_ty.as_ref() {
                 ty::Type::Pointer { ty, addr_space: _ } => {
                     match &*ty.as_ref() {
                         ty::Type::Pointer { ty, addr_space: _ } => {
@@ -395,20 +397,37 @@ impl Interpreter {
              * Step 5: Allocate placeholder for return value
              */
 
-            /* Step 5.1: Allocate stack memor */
+            /* Step 5.1: Allocate stack memory */
             self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
 
-            /* Align stack pointer */
+            /* Step 5.2: Align stack pointer */
             let alignment = usize::max(ret_ty.as_ref().alignment(), STACK_ALIGNMENT);
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
-            /* Step 5.2: Save return value */
+            /* Step 5.3: Save return value */
             let _ret_value = value::Value::new(self.sp, ret_ty);
 
             /*
              * Step 6: Push argv onto stack
              */
+
+            /* Step 6.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(argv_ty.as_ref().size()) };
+
+            /* Step 6.2: Align stack pointer */
+            let alignment = usize::max(argv_ty.as_ref().alignment(), STACK_ALIGNMENT);
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 5.3: Save argv value */
+            let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
+            argv_value.val = array_value.as_ptr() as *mut u8;
+            let argv_value = value::Value::PointerValue(argv_value);
+
+            /* Step 5.4: Write vaue to memory */
+            self.write_value(&argv_value);
+
             todo!();
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
