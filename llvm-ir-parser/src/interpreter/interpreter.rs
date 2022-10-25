@@ -405,6 +405,7 @@ impl Interpreter {
             let alignment = ret_ty.as_ref().alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
+            log::trace!("Address of return value of main: {:#018x}", self.sp as usize);
 
             /* Step 5.3: Save return value */
             let _ret_value = value::Value::new(self.sp, ret_ty);
@@ -420,6 +421,7 @@ impl Interpreter {
             let alignment = argv_ty.as_ref().alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
+            log::trace!("Address of argv of main: {:#018x}", self.sp as usize);
 
             /* Step 6.3: Save argv value */
             let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
@@ -440,6 +442,7 @@ impl Interpreter {
             let alignment = argc_ty.as_ref().alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
+            log::trace!("Address of argc of main: {:#018x}", self.sp as usize);
 
             /* Step 7.3: Save argc value */
             let mut argc_value = integer_value::Int32Value::new(self.sp.cast(), argc_ty.clone());
@@ -486,6 +489,7 @@ impl Interpreter {
             self.write_raw_value(self.fp as *mut u8, self.sp.cast());
 
             self.fp = self.sp;
+            log::trace!("Frame pointer of main function: {:#018x}", self.fp as usize);
 
             /*
              * Step 10: Align current frame pointer
