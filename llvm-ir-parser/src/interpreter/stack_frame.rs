@@ -25,11 +25,11 @@ use crate::interpreter::interpreter;
 /// + ----------------+
 /// | <alignment>     |
 /// + ----------------+
-/// | %0              |
+/// | %<n+1>          |
 /// + ----------------+
 /// | ...             |
 /// + ----------------+ <- Stack Pointer
-/// | %<n-1>          |
+/// | %<n+m>          |
 /// + ----------------+
 /// | ...             |
 /// ```
@@ -47,6 +47,9 @@ pub struct StackFrame {
 }
 
 impl StackFrame {
+    /// Calculate stack frame for given function.
+    ///
+    /// * `function`: Traget function.
     pub fn new(function: &function::FunctionRef) -> Self {
         let mut size_map = HashMap::new();
         let mut align_map = HashMap::new();
@@ -74,7 +77,7 @@ impl StackFrame {
                         _ => panic!("Source operand of alloca instruction should be constant!"),
                     };
 
-                    /* Further process u_operand */
+                    /* Further process src_operand */
                     let (ty, src_operand) = match &*src_operand.as_ref() {
                         crate::bitcode::constant::Constant::Integer { ty, value } => {
                             (ty.clone(), *value)
@@ -128,12 +131,11 @@ impl StackFrame {
         /* Allocate memory for local variables */
         let mut offset = 0usize;
         let mut offset_local_variables = HashMap::new();
-        for (i, local_var) in function.as_ref().local_variables.iter().enumerate().rev() {
+        for (i, local_var) in function.as_ref().local_variables.iter().enumerate() {
             offset_local_variables.insert(local_var.as_ref().get_identifier(), offset);
             offset += local_var.as_ref().size();
 
-            if i != 0 {
-                let next_param = &function.as_ref().local_variables[i - 1];
+            if let Some(next_param) = function.as_ref().local_variables.get(i + 1) {
                 let alignment = next_param.as_ref().alignment();
                 let reminder = offset % alignment;
                 if reminder != 0 {
@@ -199,5 +201,25 @@ impl StackFrame {
             offset_parameters,
             offset_local_variables,
         }
+    }
+
+    /// Get total size of stack frame.
+    pub fn size(&self) -> usize {
+        self.size
+    }
+
+    /// Get required alignment of stack frame.
+    pub fn alignment(&self) -> usize {
+        self.alignment
+    }
+
+    #[cfg(test)]
+    pub fn get_relative_offset_ret_value(&self) -> Option<usize> {
+        self.offset_ret_value
+    }
+
+    #[cfg(test)]
+    pub fn get_offset_local_variables(&self) -> &HashMap<usize, usize> {
+        &self.offset_local_variables
     }
 }
