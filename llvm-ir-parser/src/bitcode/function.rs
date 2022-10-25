@@ -3,6 +3,7 @@ use crate::bitcode::r#type::Typed;
 use std::collections::VecDeque;
 use std::convert::TryFrom;
 use std::fmt::Display;
+use std::hash::Hash;
 use std::marker::PhantomData;
 
 use crate::bitcode::attribute;
@@ -101,6 +102,12 @@ impl Function {
 impl Display for Function {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "@{}", self.identifier)
+    }
+}
+
+impl Hash for Function {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state);
     }
 }
 
@@ -538,6 +545,12 @@ impl Typed for Function {
 }
 
 pub type FunctionRef = reference::Reference<Function>;
+
+impl Hash for FunctionRef {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.as_ref().hash(state);
+    }
+}
 
 impl Typed for FunctionRef {
     fn typed(&self) -> ty::TypeRef {

@@ -26,7 +26,7 @@ fn main_return_0() {
 
     /* Get stack frame for main */
     let main_function = &bitcode.functions[0];
-    let stack_frame = interpreter::stack_frame::StackFrame::new(main_function);
+    let stack_frame = interpreter::stack_frame::StackFrame::new(main_function.clone());
 
     /* Alignment check of local variables */
     let expected_alignment = usize::max(
