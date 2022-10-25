@@ -449,6 +449,69 @@ impl Interpreter {
             /* Step 7.4: Write value to memory */
             self.write_value(&argc_value);
 
+            /*
+             * Step 8: Push return address
+             */
+
+            /* Step 8.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+
+            /* Step 8.2: Align stack pointer */
+            let alignment = align_of::<*mut u8>();
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 8.2: Align stack pointer */
+            let alignment = argc_ty.as_ref().alignment();
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+            self.write_raw_value(self.pc as *mut u8, self.sp.cast());
+
+            /*
+             * Step 9: Push and update frame pointer address
+             */
+
+            /* Step 9.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+
+            /* Step 9.2: Align stack pointer */
+            let alignment = align_of::<*mut u8>();
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 9.2: Align stack pointer */
+            let alignment = argc_ty.as_ref().alignment();
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+            self.write_raw_value(self.fp as *mut u8, self.sp.cast());
+
+            self.fp = self.sp;
+
+            /*
+             * Step 10: Align current frame pointer
+             */
+            let stack_frame = self.stack_frames.get(&function).unwrap();
+            let alignment = stack_frame.alignment();
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+            self.write_raw_value(self.fp as *mut u8, self.sp.cast());
+
+            /*
+             * Step 11: Allocate new stack frame
+             */
+            self.sp = unsafe { self.sp.sub(stack_frame.size()) };
+
+            /*
+             * Step 12: Jump to main function
+             */
+            self.pc = function.as_ref().instructions.first().unwrap().get_pc();
+            while self.pc != POISON_PILL_PC {
+                self.interpret_next_instruction();
+            }
+
+            /*
+             * Step 13: Get return value
+             */
             todo!();
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
@@ -660,21 +723,6 @@ impl Interpreter {
                 }
             }
         }
-    }
-
-    fn lookup_local_value(
-        &self,
-        _function: function::FunctionRef,
-        _local_var: local_variable::LocalVariableRef,
-    ) -> Result<value::Value, error::JitError> {
-        todo!("TODO: Implement me");
-    }
-
-    fn lookup_global_value(
-        &self,
-        _global_var: global_variable::GlobalVariableRef,
-    ) -> Result<value::Value, error::JitError> {
-        todo!("TODO: Implement me");
     }
 }
 
