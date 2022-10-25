@@ -11,6 +11,7 @@ use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
 use crate::interpreter::array_value;
+use crate::interpreter::integer_value;
 use crate::interpreter::pointer_value;
 use crate::interpreter::stack_frame;
 use crate::interpreter::value;
@@ -401,7 +402,7 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
 
             /* Step 5.2: Align stack pointer */
-            let alignment = usize::max(ret_ty.as_ref().alignment(), STACK_ALIGNMENT);
+            let alignment = ret_ty.as_ref().alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
@@ -416,17 +417,37 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(argv_ty.as_ref().size()) };
 
             /* Step 6.2: Align stack pointer */
-            let alignment = usize::max(argv_ty.as_ref().alignment(), STACK_ALIGNMENT);
+            let alignment = argv_ty.as_ref().alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
-            /* Step 5.3: Save argv value */
+            /* Step 6.3: Save argv value */
             let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
             argv_value.val = array_value.as_ptr() as *mut u8;
             let argv_value = value::Value::PointerValue(argv_value);
 
-            /* Step 5.4: Write vaue to memory */
+            /* Step 6.4: Write value to memory */
             self.write_value(&argv_value);
+
+            /*
+             * Step 7: Push argc onto stack
+             */
+
+            /* Step 7.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(argc_ty.as_ref().size()) };
+
+            /* Step 7.2: Align stack pointer */
+            let alignment = argc_ty.as_ref().alignment();
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 7.3: Save argc value */
+            let mut argc_value = integer_value::Int32Value::new(self.sp.cast(), argc_ty.clone());
+            argc_value.val = args.len() as i32;
+            let argc_value = value::Value::Int32Value(argc_value);
+
+            /* Step 7.4: Write value to memory */
+            self.write_value(&argc_value);
 
             todo!();
         } else {
