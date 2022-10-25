@@ -50,7 +50,7 @@ impl StackFrame {
     /// Calculate stack frame for given function.
     ///
     /// * `function`: Traget function.
-    pub fn new(function: &function::FunctionRef) -> Self {
+    pub fn new(function: function::FunctionRef) -> Self {
         let mut size_map = HashMap::new();
         let mut align_map = HashMap::new();
         /* Process local variables associated with alloca instructions */

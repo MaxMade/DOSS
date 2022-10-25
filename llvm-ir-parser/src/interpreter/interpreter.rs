@@ -3,13 +3,14 @@
 
 use crate::bitcode::bitcode;
 use crate::bitcode::constant;
-// use crate::bitcode::function;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::local_variable;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
+use crate::interpreter::stack_frame;
 use crate::interpreter::value;
 
 use std::alloc::alloc;
@@ -46,8 +47,6 @@ pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
 };
 
 /// LLVM IR Interpreter
-///
-/// TODO: Lookup of pointers using sorted list of values. Cleanup of local values will be trivial due to simply poping values of the list.
 pub struct Interpreter {
     /// Parsed LLVM bitcode.
     bitcode: bitcode::Bitcode,
@@ -67,14 +66,14 @@ pub struct Interpreter {
     /// Data memory.
     data_mem: (*mut u8, Layout),
 
-    /// List of values for local variables
-    local_var_values: Vec<value::Value>,
+    /// Map of precalculated stack frame layouts.
+    stack_frames: HashMap<function::FunctionRef, stack_frame::StackFrame>,
 
     /// List of values for local variables
     global_var_values: HashMap<global_variable::GlobalVariableRef, value::Value>,
 
-    /// Unwinding (function) stack.
-    unwinding_stack: Vec<function::FunctionRef>,
+    /// Lookup table: Logical address to function reference.
+    functions: Vec<function::FunctionRef>,
 }
 
 impl Interpreter {
@@ -82,7 +81,122 @@ impl Interpreter {
     ///
     /// * `bitcode`: Parsed LLVM bitcode
     pub fn new(bitcode: bitcode::Bitcode, stack_size: usize) -> Result<Self, error::JitError> {
-        todo!("TODO: Implement me");
+        /* Get required memory layout for stack */
+        let stack_layout = Layout::from_size_align(stack_size, STACK_ALIGNMENT).unwrap();
+
+        /* Allocate stack */
+        let stack = unsafe {
+            let stack = alloc(stack_layout);
+            if stack.is_null() {
+                let error = error::JitError::OutOfMemory;
+                log::warn!("Unable to allcote stack memory: {}", error);
+                return Err(error);
+            }
+
+            stack
+        };
+        let stack_mem = (stack, stack_layout);
+
+        /* Prepare stack pointer */
+        let sp = unsafe { stack.add(stack_size) };
+
+        /* Pre-calculate stack frame layout of each function */
+        let mut stack_frames = HashMap::new();
+        for function in &bitcode.functions {
+            let stack_frame = stack_frame::StackFrame::new(function.clone());
+            stack_frames.insert(function.clone(), stack_frame);
+        }
+
+        /* Get required alignment of data memory */
+        let data_alignment = bitcode
+            .global_variables
+            .iter()
+            .map(|e| e.as_ref().alignment())
+            .max()
+            .unwrap_or(STACK_ALIGNMENT);
+
+        /* Get required memory layout for data */
+        let mut data_size = 0usize;
+        for i in 0..bitcode.global_variables.len() {
+            let global_var = &bitcode.global_variables[i];
+            let global_var_size = global_var.as_ref().size();
+
+            /* Allocate actual size */
+            data_size += global_var_size;
+
+            /* Consider alignment of next global variable */
+            if let Some(next_global_var) = bitcode.global_variables.get(i + 1) {
+                let next_global_var_alignment = next_global_var.as_ref().alignment();
+                let reminder = data_size % next_global_var_alignment;
+                if reminder != 0 {
+                    data_size += next_global_var_alignment - reminder;
+                }
+            }
+        }
+        let data_layout = Layout::from_size_align(data_size, data_alignment).unwrap();
+
+        /* Allocate data */
+        let data = unsafe {
+            let data = alloc(data_layout);
+            if data.is_null() {
+                let error = error::JitError::OutOfMemory;
+                log::warn!("Unable to allcote data memory: {}", error);
+                return Err(error);
+            }
+
+            data
+        };
+        let data_mem = (data, data_layout);
+
+        /* Allocate global variables */
+        let mut drag_data_ptr = data;
+        let mut global_var_values = HashMap::new();
+        for i in 0..bitcode.global_variables.len() {
+            assert!(drag_data_ptr >= data_mem.0);
+            assert!(drag_data_ptr < unsafe { data_mem.0.add(data_mem.1.size()) });
+
+            let global_var = &bitcode.global_variables[i];
+            let global_var_size = global_var.as_ref().size();
+
+            /* Create value */
+            let value = value::Value::new(drag_data_ptr, global_var.as_ref().ty.clone());
+
+            /* Allocate size of global variables */
+            drag_data_ptr = unsafe { drag_data_ptr.add(global_var_size) };
+
+            /* Consider alignment of next global variable */
+            if let Some(next_global_var) = bitcode.global_variables.get(i + 1) {
+                let next_global_var_alignment = next_global_var.as_ref().alignment();
+                let reminder = (drag_data_ptr as usize) % next_global_var_alignment;
+                if reminder != 0 {
+                    drag_data_ptr =
+                        unsafe { drag_data_ptr.add((drag_data_ptr as usize) - reminder) };
+                }
+            }
+        }
+        assert_eq!(drag_data_ptr, unsafe { data.add(data_size) });
+
+        /* Initialize global variable */
+        for global_var in &bitcode.global_variables {
+            todo!("TODO: Initialize global variable: {}!", global_var);
+        }
+
+        /* Create lookup table for functions */
+        let mut functions = Vec::new();
+        functions.extend(bitcode.functions.iter().cloned());
+        functions.sort_by_key(|f| f.as_ref().instructions.first().unwrap().as_ref().get_pc());
+
+        Ok(Self {
+            bitcode,
+            pc: POISON_PILL_PC,
+            sp,
+            fp: sp,
+            stack_mem,
+            data_mem,
+            stack_frames,
+            global_var_values,
+            functions,
+        })
     }
 
     /// Interpret LLVM IR code.
@@ -103,7 +217,6 @@ impl Interpreter {
     fn interpret_next_instruction(&mut self) -> Result<(), error::JitError> {
         todo!("TODO: Implement me");
     }
-
     /// Prepare `argc` as `i<n> noundef %0`.
     ///
     /// * `args_len`: Length of `args`.
@@ -116,6 +229,41 @@ impl Interpreter {
     /// * `args`: Rusty `args`.
     fn prepare_argv(&mut self, args: Vec<String>, ty: ty::TypeRef) -> Result<(), error::JitError> {
         todo!("TODO: Implement me");
+    }
+
+    /// Lookup function for given program counter
+    ///
+    /// * `pc`: Program counter
+    fn lookup_function(&self, pc: usize) -> Option<function::FunctionRef> {
+        match self
+            .functions
+            .binary_search_by(|f| f.as_ref().instructions.first().unwrap().get_pc().cmp(&pc))
+        {
+            Ok(idx) => Some(self.functions[idx].clone()),
+            Err(idx) => {
+                /* No suitable function found */
+                if idx == 0 {
+                    return None;
+                }
+
+                /* Look up PC referes to another instruction of the function */
+                let function_candidate = &self.functions[idx - 1];
+                if idx
+                    < function_candidate
+                        .as_ref()
+                        .instructions
+                        .first()
+                        .unwrap()
+                        .get_pc()
+                        + function_candidate.as_ref().instructions.len()
+                {
+                    return Some(function_candidate.clone());
+                }
+
+                /* No matching function found */
+                return None;
+            }
+        }
     }
 
     /// Read raw value from data/stack memory.
