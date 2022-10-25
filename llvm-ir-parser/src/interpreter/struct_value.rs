@@ -27,7 +27,6 @@ impl StructValue {
     /// This functions assumes that the allocated memory region is large for writing the associated
     /// value.
     pub fn new(ptr: *mut u8, ty: ty::TypeRef) -> Self {
-        let mut drag = ptr;
         let member_tys = match &*ty.as_ref() {
             ty::Type::Struct {
                 name: _,
@@ -41,8 +40,8 @@ impl StructValue {
 
         let mut vals = Vec::new();
         for i in 0..member_tys.len() {
+            let drag: *mut u8 = unsafe { ptr.add(ty.as_ref().offset_of(i).unwrap()).cast() };
             vals.push(Value::new(drag.cast(), member_tys[i].clone()));
-            drag = unsafe { ptr.add(ty.as_ref().offset_of(i).unwrap()).cast() };
         }
 
         Self { ptr, ty, vals }
