@@ -224,8 +224,15 @@ impl Interpreter {
             }
         };
 
+        /*
+         * Step 1: Check entry function
+         */
         if entry_fn.eq("main") {
-            /* Get type of argc */
+            /*
+             * Step 2: Check type of argc/argv/return value
+             */
+
+            /* Step 2.1: Get type of argc */
             let argc_operand = match function.as_ref().parameters.get(0) {
                 Some(argc) => argc.clone(),
                 None => {
@@ -236,7 +243,7 @@ impl Interpreter {
             };
             let argc_type = argc_operand.as_ref().ty.clone();
 
-            /* Check type */
+            /* Step 2.2: Check type of argc */
             match *argc_type.as_ref() {
                 ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
                 _ => {
@@ -246,7 +253,7 @@ impl Interpreter {
                 }
             }
 
-            /* Get type of argv */
+            /* Step 2.3: Get type of argv */
             let argv_operand = match function.as_ref().parameters.get(1) {
                 Some(argv) => argv.clone(),
                 None => {
@@ -257,7 +264,7 @@ impl Interpreter {
             };
             let argv_type = argv_operand.as_ref().ty.clone();
 
-            /* Check type */
+            /* Step 2.4: Check type argv */
             match &*argv_type.as_ref() {
                 ty::Type::Pointer { ty, addr_space: _ } => {
                     match &*ty.as_ref() {
@@ -288,10 +295,10 @@ impl Interpreter {
                 }
             };
 
-            /* Get type of return value */
+            /* Step 2.5: Get type of return value */
             let ret_ty = function.as_ref().ret_ty.clone();
 
-            /* Check type */
+            /* Step 2.6: Check type of return value */
             match &*ret_ty.as_ref() {
                 ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
                 _ => {
@@ -301,10 +308,12 @@ impl Interpreter {
                 }
             }
 
-            /* Push args onto stack */
+            /*
+             * Step 3: Push args onto stack
+             */
             let mut args_pointer = Vec::new();
             for arg in &args {
-                /* Prepare type */
+                /* Step 3.1: Prepare type */
                 let ty = ty::Type::Integer { width: 8 };
                 let ty = ty::TypeRef::new(ty);
                 let ty = ty::Type::Array {
@@ -313,7 +322,7 @@ impl Interpreter {
                 };
                 let ty = ty::TypeRef::new(ty);
 
-                /* Allocate stack memory */
+                /* Step 3.2: Allocate stack memory */
                 self.sp = unsafe { self.sp.sub(ty.as_ref().size()) };
 
                 /* Align stack pointer */
@@ -324,7 +333,7 @@ impl Interpreter {
                 /* Save pointer */
                 args_pointer.push(self.sp);
 
-                /* Create value */
+                /* Step 3.3 Create value */
                 let mut array_value = array_value::ArrayValue::new(self.sp, ty);
 
                 for (i, char) in arg.chars().enumerate() {
@@ -334,12 +343,59 @@ impl Interpreter {
                         _ => panic!("Unexpected value type!"),
                     };
                 }
-
                 let value = value::Value::ArrayValue(array_value);
+
+                /* Step 3.4: Write value to memory */
                 self.write_value(&value);
             }
 
-            /* Push placeholder for return value onto stack */
+            /*
+             * Step 4: Push array of pointers onto stack
+             */
+            args_pointer.push(std::ptr::null_mut());
+
+            /* Step 4.1: Prepare type of array of pointers */
+            let args_ptr_array_ty = ty::Type::Integer { width: 8 };
+            let args_ptr_array_ty = ty::TypeRef::new(args_ptr_array_ty);
+            let args_ptr_array_ty = ty::Type::Pointer {
+                ty: args_ptr_array_ty,
+                addr_space: 0,
+            };
+            let args_ptr_array_ty = ty::TypeRef::new(args_ptr_array_ty);
+            let args_ptr_array_ty = ty::Type::Array {
+                len: args_pointer.len(),
+                ty: args_ptr_array_ty,
+            };
+            let args_ptr_array_ty = ty::TypeRef::new(args_ptr_array_ty);
+
+            /* Step 4.2: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(args_ptr_array_ty.as_ref().size()) };
+
+            /* Align stack pointer */
+            let alignment = usize::max(args_ptr_array_ty.as_ref().alignment(), STACK_ALIGNMENT);
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 4.3 Create value */
+            let mut array_value = array_value::ArrayValue::new(self.sp, args_ptr_array_ty);
+
+            for (i, ptr) in args_pointer.iter().enumerate() {
+                let element_value = &mut array_value.vals[i];
+                match element_value {
+                    value::Value::PointerValue(pointer_value) => pointer_value.val = *ptr,
+                    _ => panic!("Unexpected value type!"),
+                };
+            }
+            let array_value = value::Value::ArrayValue(array_value);
+
+            /* Step 4.4: Write value to memory */
+            self.write_value(&array_value);
+
+            /*
+             * Step 5: Allocate placeholder for return value
+             */
+
+            /* Step 5.1: Allocate stack memor */
             self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
 
             /* Align stack pointer */
@@ -347,10 +403,12 @@ impl Interpreter {
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
-            /* Save return value */
+            /* Step 5.2: Save return value */
             let _ret_value = value::Value::new(self.sp, ret_ty);
 
-            /* Push argv onto stack */
+            /*
+             * Step 6: Push argv onto stack
+             */
             todo!();
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
