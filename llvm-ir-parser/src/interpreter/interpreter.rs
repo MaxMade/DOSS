@@ -288,6 +288,19 @@ impl Interpreter {
                 }
             };
 
+            /* Get type of return value */
+            let ret_ty = function.as_ref().ret_ty.clone();
+
+            /* Check type */
+            match &*ret_ty.as_ref() {
+                ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::warn!("Unable to prepare argc for main function: {}", error);
+                    return Err(error);
+                }
+            }
+
             /* Push args onto stack */
             let mut args_pointer = Vec::new();
             for arg in &args {
@@ -326,6 +339,18 @@ impl Interpreter {
                 self.write_value(&value);
             }
 
+            /* Push placeholder for return value onto stack */
+            self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
+
+            /* Align stack pointer */
+            let alignment = usize::max(ret_ty.as_ref().alignment(), STACK_ALIGNMENT);
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Save return value */
+            let _ret_value = value::Value::new(self.sp, ret_ty);
+
+            /* Push argv onto stack */
             todo!();
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
