@@ -10,6 +10,7 @@ use crate::bitcode::local_variable;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
+use crate::interpreter::array_value;
 use crate::interpreter::stack_frame;
 use crate::interpreter::value;
 
@@ -208,7 +209,127 @@ impl Interpreter {
         entry_fn: String,
         args: Vec<String>,
     ) -> Result<u8, error::JitError> {
-        todo!("TODO: Implement me");
+        /* Search associated function definition */
+        let function = match self
+            .bitcode
+            .functions
+            .iter()
+            .find(|e| e.as_ref().identifier == entry_fn)
+        {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!("Unable to find entry function: {}", error);
+                return Err(error);
+            }
+        };
+
+        if entry_fn.eq("main") {
+            /* Get type of argc */
+            let argc_operand = match function.as_ref().parameters.get(0) {
+                Some(argc) => argc.clone(),
+                None => {
+                    let error = error::JitError::InvalidEntryFunction;
+                    log::error!("Unable to interpret main function: {}", error);
+                    return Err(error);
+                }
+            };
+            let argc_type = argc_operand.as_ref().ty.clone();
+
+            /* Check type */
+            match *argc_type.as_ref() {
+                ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::warn!("Unable to prepare argc for main function: {}", error);
+                    return Err(error);
+                }
+            }
+
+            /* Get type of argv */
+            let argv_operand = match function.as_ref().parameters.get(1) {
+                Some(argv) => argv.clone(),
+                None => {
+                    let error = error::JitError::InvalidEntryFunction;
+                    log::error!("Unable to interpret main function: {}", error);
+                    return Err(error);
+                }
+            };
+            let argv_type = argv_operand.as_ref().ty.clone();
+
+            /* Check type */
+            match &*argv_type.as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => {
+                    match &*ty.as_ref() {
+                        ty::Type::Pointer { ty, addr_space: _ } => {
+                            match *ty.as_ref() {
+                                ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
+                                _ => {
+                                    let error = error::JitError::NonCompatibleType;
+                                    log::warn!(
+                                        "Unable to prepare argc for main function: {}",
+                                        error
+                                    );
+                                    return Err(error);
+                                }
+                            }
+                        }
+                        _ => {
+                            let error = error::JitError::NonCompatibleType;
+                            log::warn!("Unable to prepare argv for main function: {}", error);
+                            return Err(error);
+                        }
+                    }
+                }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::warn!("Unable to prepare argv for main function: {}", error);
+                    return Err(error);
+                }
+            };
+
+            /* Push args onto stack */
+            let mut args_pointer = Vec::new();
+            for arg in &args {
+                /* Prepare type */
+                let ty = ty::Type::Integer { width: 8 };
+                let ty = ty::TypeRef::new(ty);
+                let ty = ty::Type::Array {
+                    len: arg.len() + 1,
+                    ty,
+                };
+                let ty = ty::TypeRef::new(ty);
+
+                /* Allocate stack memory */
+                self.sp = unsafe { self.sp.sub(ty.as_ref().size()) };
+
+                /* Align stack pointer */
+                let alignment = usize::max(ty.as_ref().alignment(), STACK_ALIGNMENT);
+                let reminder = (self.sp as usize) % alignment;
+                self.sp = unsafe { self.sp.sub(reminder) };
+
+                /* Save pointer */
+                args_pointer.push(self.sp);
+
+                /* Create value */
+                let mut array_value = array_value::ArrayValue::new(self.sp, ty);
+
+                for (i, char) in arg.chars().enumerate() {
+                    let char_value = &mut array_value.vals[i];
+                    match char_value {
+                        value::Value::Int8Value(char_value) => char_value.val = char as i8,
+                        _ => panic!("Unexpected value type!"),
+                    };
+                }
+
+                let value = value::Value::ArrayValue(array_value);
+                self.write_value(&value);
+            }
+
+            todo!();
+        } else {
+            todo!("TODO: Implement handeling of non-standard main entry-function!");
+        }
     }
 
     /// Interpret next instruction.
@@ -378,14 +499,14 @@ impl Interpreter {
         } else if (data_start <= start && start < data_end) && (data_start < end && end <= data_end)
         {
             unsafe { ptr.write_unaligned(t) };
+        } else {
+            panic!(
+                "Potential out-of-bounds write:\nptr: {:#018x},\nstack: {:#018x} - {:#018x},\ndata: {:#018x} - {:#018x}",
+                ptr as usize,
+                stack_start as usize, stack_end as usize,
+                data_start as usize, data_end as usize
+            );
         }
-
-        panic!(
-            "Potential out-of-bounds write:\nptr: {:#018x},\nstack: {:#018x} - {:#018x},\ndata: {:#018x} - {:#018x}",
-            ptr as usize,
-            stack_start as usize, stack_end as usize,
-            data_start as usize, data_end as usize
-        );
     }
 
     /// Write value to data/stack memory.
