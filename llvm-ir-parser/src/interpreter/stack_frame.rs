@@ -40,9 +40,9 @@ pub struct StackFrame {
     size: usize,
     /// Offset of the return value (relative to the saved frame pointer).
     offset_ret_value: Option<usize>,
-    /// Offset of the parameters (relative to the saved frame pointer).
+    /// Offset of the parameters (relative to the frame pointer).
     offset_parameters: HashMap<usize, usize>,
-    /// Offset of the parameters (relative to the updated stack pointer).
+    /// Offset of the parameters (relative to the stack pointer).
     offset_local_variables: HashMap<usize, usize>,
 }
 
