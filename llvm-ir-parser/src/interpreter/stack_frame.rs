@@ -132,17 +132,15 @@ impl StackFrame {
         /* Allocate memory for local variables */
         let mut offset = 0usize;
         let mut offset_local_variables = HashMap::new();
-        for (i, local_var) in function.as_ref().local_variables.iter().enumerate() {
+        for local_var in function.as_ref().local_variables.iter() {
+            let alignment = local_var.as_ref().alignment();
+            let reminder = offset % alignment;
+            if reminder != 0 {
+                offset += alignment - reminder;
+            }
+
             offset_local_variables.insert(local_var.as_ref().get_identifier(), offset);
             offset += local_var.as_ref().size();
-
-            if let Some(next_param) = function.as_ref().local_variables.get(i + 1) {
-                let alignment = next_param.as_ref().alignment();
-                let reminder = offset % alignment;
-                if reminder != 0 {
-                    offset += alignment - reminder;
-                }
-            }
         }
 
         /* Determine total stack frame size */
