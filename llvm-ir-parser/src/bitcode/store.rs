@@ -28,13 +28,13 @@ pub struct Store {
     /// *Internal* program counter.
     pc: usize,
     /// Destination operand.
-    dst_operand: operand::Operand,
+    pub dst_operand: operand::Operand,
     /// Source operand.
-    src_operand: operand::Operand,
+    pub src_operand: operand::Operand,
     /// Required alignemnt for destination operand.
-    alignment: usize,
+    pub alignment: usize,
     /// Volatile flag.
-    volatile: bool,
+    pub volatile: bool,
 }
 
 impl ProgramCounter for Store {
