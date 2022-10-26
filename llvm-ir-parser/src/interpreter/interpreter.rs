@@ -64,7 +64,7 @@ pub struct Interpreter {
     bitcode: bitcode::Bitcode,
 
     /// Program counter.
-    pc: usize,
+    pub(in crate::interpreter) pc: usize,
 
     /// Stack pointer.
     sp: *mut u8,
@@ -549,7 +549,7 @@ impl Interpreter {
     fn interpret_next_instruction(&mut self) -> Result<(), error::JitError> {
         /* Step 1: Fetch next instruction */
         let instruction = match self.bitcode.instructions.get(self.pc) {
-            Some(instruction) => instruction,
+            Some(instruction) => instruction.clone(),
             None => {
                 let error = error::JitError::InvalidPC;
                 log::error!(
@@ -562,12 +562,8 @@ impl Interpreter {
         };
 
         /* Step 2: Execute instruction */
-        match &*instruction.as_ref() {
-            crate::bitcode::instruction::Instruction::Alloca(_) => {
-                /* Nothing to do here */
-                self.pc += 1;
-                Ok(())
-            }
+        let result = match &*instruction.as_ref() {
+            crate::bitcode::instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
             crate::bitcode::instruction::Instruction::Store(instr) => {
                 todo!("TODO: Interpret \"{}\"", instr);
             }
@@ -580,7 +576,9 @@ impl Interpreter {
             crate::bitcode::instruction::Instruction::Call(instr) => {
                 todo!("TODO: Interpret \"{}\"", instr);
             }
-        }
+        };
+
+        return result;
     }
 
     /// Lookup function for given program counter
