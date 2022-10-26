@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::mem::align_of;
 use std::mem::size_of;
 
 use crate::bitcode::function;
@@ -151,23 +152,36 @@ impl StackFrame {
             stack_frame_size += maximum_alignment - reminder;
         }
 
+        /* Skip frame pointer */
+        let mut offset = size_of::<*mut u8>();
+        let reminder = offset % interpreter::STACK_ALIGNMENT;
+        if reminder != 0 {
+            offset += interpreter::STACK_ALIGNMENT - reminder;
+        }
+
+        /* Skip return address */
+        offset += size_of::<*mut u8>();
+        let reminder = offset % interpreter::STACK_ALIGNMENT;
+        if reminder != 0 {
+            offset += interpreter::STACK_ALIGNMENT - reminder;
+        }
+
         /* Allocated memory for parameters  */
         let mut offset_parameters = HashMap::new();
-        let mut offset = size_of::<*mut u8>();
         for param in function.as_ref().parameters.iter() {
             let param = param.as_ref();
 
+            offset_parameters.insert(param.get_identifier(), offset);
+
             let size = param.size();
-            let alignment = param.alignment();
+            offset += size;
+
+            let alignment = interpreter::STACK_ALIGNMENT;
 
             let reminder = offset % alignment;
             if reminder != 0 {
                 offset += alignment - reminder;
             }
-
-            offset_parameters.insert(param.get_identifier(), offset);
-
-            offset += size;
         }
 
         /* Optional: Offset of the return value */
@@ -183,7 +197,7 @@ impl StackFrame {
         let offset_ret_value = match &*ret_ty.as_ref() {
             crate::bitcode::r#type::Type::Void => None,
             _ => {
-                let alignment = ret_ty.as_ref().alignment();
+                let alignment = interpreter::STACK_ALIGNMENT;
 
                 let reminder = offset % alignment;
                 if reminder != 0 {

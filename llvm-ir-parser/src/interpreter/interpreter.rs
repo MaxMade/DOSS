@@ -402,10 +402,13 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
 
             /* Step 5.2: Align stack pointer */
-            let alignment = ret_ty.as_ref().alignment();
+            let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of return value of main: {:#018x}", self.sp as usize);
+            log::trace!(
+                "Address of return value of main: {:#018x}",
+                self.sp as usize
+            );
 
             /* Step 5.3: Save return value */
             let _ret_value = value::Value::new(self.sp, ret_ty);
@@ -418,7 +421,7 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(argv_ty.as_ref().size()) };
 
             /* Step 6.2: Align stack pointer */
-            let alignment = argv_ty.as_ref().alignment();
+            let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
             log::trace!("Address of argv of main: {:#018x}", self.sp as usize);
@@ -439,7 +442,7 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(argc_ty.as_ref().size()) };
 
             /* Step 7.2: Align stack pointer */
-            let alignment = argc_ty.as_ref().alignment();
+            let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
             log::trace!("Address of argc of main: {:#018x}", self.sp as usize);
@@ -460,15 +463,16 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
 
             /* Step 8.2: Align stack pointer */
-            let alignment = align_of::<*mut u8>();
+            let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
             /* Step 8.2: Align stack pointer */
-            let alignment = argc_ty.as_ref().alignment();
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
             self.write_raw_value(self.pc as *mut u8, self.sp.cast());
+            log::trace!(
+                "Return address of main function: {:#018x}",
+                self.sp as usize
+            );
 
             /*
              * Step 9: Push and update frame pointer address
@@ -478,7 +482,7 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
 
             /* Step 9.2: Align stack pointer */
-            let alignment = align_of::<*mut u8>();
+            let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
@@ -492,13 +496,12 @@ impl Interpreter {
             log::trace!("Frame pointer of main function: {:#018x}", self.fp as usize);
 
             /*
-             * Step 10: Align current frame pointer
+             * Step 10: Align current sstack pointer
              */
             let stack_frame = self.stack_frames.get(&function).unwrap();
             let alignment = stack_frame.alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            self.write_raw_value(self.fp as *mut u8, self.sp.cast());
 
             /*
              * Step 11: Allocate new stack frame
