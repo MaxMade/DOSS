@@ -1,13 +1,7 @@
-#![allow(dead_code)]
-#![allow(unused)]
-
 use crate::bitcode::bitcode;
-use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::instruction::ProgramCounter;
-use crate::bitcode::local_variable;
-use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::error;
 use crate::interpreter::array_value;
@@ -22,8 +16,6 @@ use std::alloc::dealloc;
 use std::alloc::Layout;
 use std::any::type_name;
 use std::collections::HashMap;
-use std::mem;
-use std::mem::align_of;
 use std::mem::size_of;
 
 /// Poison pill programm counter.
@@ -49,6 +41,22 @@ pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
 } else {
     16
 };
+
+macro_rules! stringify_address {
+    ($value:expr) => {
+        if size_of::<*mut u8>() == 2 {
+            format!("{:#06x}", $value as usize)
+        } else if size_of::<*mut u8>() == 4 {
+            format!("{:#010x}", $value as usize)
+        } else if size_of::<*mut u8>() == 8 {
+            format!("{:#018x}", $value as usize)
+        } else if size_of::<*mut u8>() == 16 {
+            format!("{:#034x}", $value as usize)
+        } else {
+            panic!("Unsupported pointer width: {} bits", size_of::<*mut u8>());
+        }
+    };
+}
 
 /// LLVM IR Interpreter
 pub struct Interpreter {
@@ -406,8 +414,8 @@ impl Interpreter {
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
             log::trace!(
-                "Address of return value of main: {:#018x}",
-                self.sp as usize
+                "Address of return value of main: {}",
+                stringify_address!(self.sp)
             );
 
             /* Step 5.3: Save return value */
@@ -424,7 +432,7 @@ impl Interpreter {
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argv of main: {:#018x}", self.sp as usize);
+            log::trace!("Address of argv of main: {}", stringify_address!(self.sp));
 
             /* Step 6.3: Save argv value */
             let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
@@ -445,7 +453,7 @@ impl Interpreter {
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argc of main: {:#018x}", self.sp as usize);
+            log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
 
             /* Step 7.3: Save argc value */
             let mut argc_value = integer_value::Int32Value::new(self.sp.cast(), argc_ty.clone());
@@ -470,8 +478,8 @@ impl Interpreter {
             /* Step 8.2: Align stack pointer */
             self.write_raw_value(self.pc as *mut u8, self.sp.cast());
             log::trace!(
-                "Return address of main function: {:#018x}",
-                self.sp as usize
+                "Return address of main function: {}",
+                stringify_address!(self.sp)
             );
 
             /*
@@ -493,7 +501,10 @@ impl Interpreter {
             self.write_raw_value(self.fp as *mut u8, self.sp.cast());
 
             self.fp = self.sp;
-            log::trace!("Frame pointer of main function: {:#018x}", self.fp as usize);
+            log::trace!(
+                "Frame pointer of main function: {}",
+                stringify_address!(self.fp)
+            );
 
             /*
              * Step 10: Align current sstack pointer
@@ -513,7 +524,14 @@ impl Interpreter {
              */
             self.pc = function.as_ref().instructions.first().unwrap().get_pc();
             while self.pc != POISON_PILL_PC {
-                self.interpret_next_instruction();
+                if let Err(error) = self.interpret_next_instruction() {
+                    log::error!(
+                        "Unable to execute next instruction (PC: {}): {}",
+                        stringify_address!(self.pc),
+                        error
+                    );
+                    return Err(error);
+                };
             }
 
             /*
@@ -529,20 +547,40 @@ impl Interpreter {
     ///
     /// Interpret the next instruction as specified by the current `self.pc`.
     fn interpret_next_instruction(&mut self) -> Result<(), error::JitError> {
-        todo!("TODO: Implement me");
-    }
-    /// Prepare `argc` as `i<n> noundef %0`.
-    ///
-    /// * `args_len`: Length of `args`.
-    fn prepare_argc(&mut self, args_len: usize, ty: ty::TypeRef) -> Result<(), error::JitError> {
-        todo!("TODO: Implement me");
-    }
+        /* Step 1: Fetch next instruction */
+        let instruction = match self.bitcode.instructions.get(self.pc) {
+            Some(instruction) => instruction,
+            None => {
+                let error = error::JitError::InvalidPC;
+                log::error!(
+                    "Unable to fetch next instruction (PC: {}): {}",
+                    stringify_address!(self.pc),
+                    error
+                );
+                return Err(error);
+            }
+        };
 
-    /// Prepare `argv` as `i<m>** noundef %1`.
-    ///
-    /// * `args`: Rusty `args`.
-    fn prepare_argv(&mut self, args: Vec<String>, ty: ty::TypeRef) -> Result<(), error::JitError> {
-        todo!("TODO: Implement me");
+        /* Step 2: Execute instruction */
+        match &*instruction.as_ref() {
+            crate::bitcode::instruction::Instruction::Alloca(_) => {
+                /* Nothing to do here */
+                self.pc += 1;
+                Ok(())
+            }
+            crate::bitcode::instruction::Instruction::Store(instr) => {
+                todo!("TODO: Interpret \"{}\"", instr);
+            }
+            crate::bitcode::instruction::Instruction::Load(instr) => {
+                todo!("TODO: Interpret \"{}\"", instr);
+            }
+            crate::bitcode::instruction::Instruction::Ret(instr) => {
+                todo!("TODO: Interpret \"{}\"", instr);
+            }
+            crate::bitcode::instruction::Instruction::Call(instr) => {
+                todo!("TODO: Interpret \"{}\"", instr);
+            }
+        }
     }
 
     /// Lookup function for given program counter
@@ -594,8 +632,8 @@ impl Interpreter {
         /* Check alignment */
         if ptr.align_offset(alignment) != 0 {
             log::warn!(
-                "Potential unaligned memory access! Pointer: {:#018x}, Type: {}",
-                ptr as usize,
+                "Potential unaligned memory access! Pointer: {}, Type: {}",
+                stringify_address! {ptr},
                 type_name::<T>()
             );
         }
@@ -619,10 +657,12 @@ impl Interpreter {
         }
 
         panic!(
-            "Potential out-of-bounds read:\nptr: {:#018x},\nstack: {:#018x} - {:#018x},\ndata: {:#018x} - {:#018x}",
-            ptr as usize,
-            stack_start as usize, stack_end as usize,
-            data_start as usize, data_end as usize
+            "Potential out-of-bounds read:\nptr: {},\nstack: {} - {},\ndata: {} - {}",
+            stringify_address!(ptr),
+            stringify_address!(stack_start),
+            stringify_address!(stack_end),
+            stringify_address!(data_start),
+            stringify_address!(data_end)
         );
     }
 
@@ -671,8 +711,8 @@ impl Interpreter {
         /* Check alignment */
         if ptr.align_offset(alignment) != 0 {
             log::warn!(
-                "Potential unaligned memory access! Pointer: {:#018x}, Type: {}",
-                ptr as usize,
+                "Potential unaligned memory access! Pointer: {}, Type: {}",
+                stringify_address!(ptr),
                 type_name::<T>()
             );
         }
@@ -694,10 +734,12 @@ impl Interpreter {
             unsafe { ptr.write_unaligned(t) };
         } else {
             panic!(
-                "Potential out-of-bounds write:\nptr: {:#018x},\nstack: {:#018x} - {:#018x},\ndata: {:#018x} - {:#018x}",
-                ptr as usize,
-                stack_start as usize, stack_end as usize,
-                data_start as usize, data_end as usize
+                "Potential out-of-bounds write:\nptr: {},\nstack: {} - {},\ndata: {} - {}",
+                stringify_address!(ptr),
+                stringify_address!(stack_start),
+                stringify_address!(stack_end),
+                stringify_address!(data_start),
+                stringify_address!(data_end)
             );
         }
     }
