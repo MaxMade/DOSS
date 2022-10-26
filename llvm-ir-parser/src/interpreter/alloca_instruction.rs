@@ -12,7 +12,7 @@ impl interpreter::Interpreter {
         /* Increment program counter */
         self.pc += 1;
 
-        /* Nothing else left to do as stack frames are allocated in advance */
+        /* Nothing to do here */
 
         Ok(())
     }

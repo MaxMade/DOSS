@@ -1,10 +1,11 @@
 use std::collections::HashMap;
-use std::mem::align_of;
 use std::mem::size_of;
 
 use crate::bitcode::function;
 use crate::bitcode::local_variable;
 use crate::interpreter::interpreter;
+
+use crate::interpreter::value;
 
 /// Stack frame of a function.
 ///
@@ -26,6 +27,8 @@ use crate::interpreter::interpreter;
 /// + ----------------+
 /// | <alignment>     |
 /// + ----------------+
+/// | <alloca>        |
+/// + ----------------+
 /// | %<n+1>          |
 /// + ----------------+
 /// | ...             |
@@ -39,6 +42,8 @@ pub struct StackFrame {
     alignment: usize,
     /// Total Stack frame size.
     size: usize,
+    /// Offset stack-allocated memory (using `alloca`).
+    offset_alloca: HashMap<usize, usize>,
     /// Offset of the return value (relative to the saved frame pointer).
     offset_ret_value: Option<usize>,
     /// Offset of the parameters (relative to the frame pointer).
@@ -50,11 +55,15 @@ pub struct StackFrame {
 impl StackFrame {
     /// Calculate stack frame for given function.
     ///
-    /// * `function`: Traget function.
+    /// * `function`: Target function.
     pub fn new(function: function::FunctionRef) -> Self {
         let mut size_map = HashMap::new();
         let mut align_map = HashMap::new();
-        /* Process local variables associated with alloca instructions */
+        let mut alloca_size_map = HashMap::new();
+        let mut alloca_align_map = HashMap::new();
+        let mut maximum_alignment = 1;
+
+        /* Process memory associated with alloca instructions */
         for instr in &function.as_ref().instructions {
             match &*instr.as_ref() {
                 crate::bitcode::instruction::Instruction::Alloca(alloca) => {
@@ -62,7 +71,7 @@ impl StackFrame {
                     let src_operand = &alloca.src_operand;
                     let alignment = alloca.alignment;
 
-                    /* Further process src_operand */
+                    /* Further process dst_operand */
                     let dst_operand = match dst_operand {
                         crate::bitcode::operand::Operand::LocalVariable(local_variable) => {
                             local_variable
@@ -88,11 +97,11 @@ impl StackFrame {
                         ),
                     };
 
-                    size_map.insert(
+                    alloca_size_map.insert(
                         dst_operand.as_ref().get_identifier(),
                         ty.as_ref().size() * (src_operand as usize),
                     );
-                    align_map.insert(dst_operand.as_ref().get_identifier(), alignment);
+                    alloca_align_map.insert(dst_operand.as_ref().get_identifier(), alignment);
                 }
                 _ => { /* Ignore me */ }
             }
@@ -100,10 +109,6 @@ impl StackFrame {
 
         /* Process remaining local variables associated */
         for local_var in &function.as_ref().local_variables {
-            if size_map.contains_key(&local_var.as_ref().get_identifier()) {
-                continue;
-            }
-
             let size = local_var.as_ref().size();
             let alignment = local_var.as_ref().alignment();
 
@@ -111,11 +116,16 @@ impl StackFrame {
             align_map.insert(local_var.as_ref().get_identifier(), alignment);
         }
 
-        /* Get maximum alignment of local_variables */
-        let mut maximum_alignment = *align_map
+        /* Get maximum alignment of alloca/local_variables */
+        let maximum_alloca_alignment = *alloca_align_map
             .values()
             .max()
             .unwrap_or(&interpreter::STACK_ALIGNMENT);
+        let maximum_var_alignment = *align_map
+            .values()
+            .max()
+            .unwrap_or(&interpreter::STACK_ALIGNMENT);
+        let mut maximum_alignment = usize::max(maximum_alloca_alignment, maximum_var_alignment);
         if maximum_alignment < interpreter::STACK_ALIGNMENT {
             maximum_alignment = interpreter::STACK_ALIGNMENT;
         }
@@ -141,6 +151,26 @@ impl StackFrame {
 
             offset_local_variables.insert(local_var.as_ref().get_identifier(), offset);
             offset += local_var.as_ref().size();
+        }
+
+        /* Allocate memory for alloca */
+        let mut offset_alloca = HashMap::new();
+        for local_var in function.as_ref().local_variables.iter() {
+            let identifier = local_var.as_ref().get_identifier();
+            if !alloca_size_map.contains_key(&identifier) {
+                continue;
+            }
+
+            let size = alloca_size_map.get(&identifier).unwrap();
+            let alignment = alloca_align_map.get(&identifier).unwrap();
+
+            let reminder = offset % alignment;
+            if reminder != 0 {
+                offset += alignment - reminder;
+            }
+
+            offset_alloca.insert(identifier, offset);
+            offset += size;
         }
 
         /* Determine total stack frame size */
@@ -209,6 +239,7 @@ impl StackFrame {
         Self {
             alignment: maximum_alignment,
             size: stack_frame_size,
+            offset_alloca,
             offset_ret_value,
             offset_parameters,
             offset_local_variables,
@@ -226,12 +257,57 @@ impl StackFrame {
     }
 
     #[cfg(test)]
-    pub fn get_relative_offset_ret_value(&self) -> Option<usize> {
-        self.offset_ret_value
-    }
-
-    #[cfg(test)]
     pub fn get_offset_local_variables(&self) -> &HashMap<usize, usize> {
         &self.offset_local_variables
+    }
+}
+
+impl interpreter::Interpreter {
+    /// Get value for parameter/local variable.
+    ///
+    /// * `local_var`: Target local variable.
+    /// * `stack_frame`: Stack frame of the current function scope.
+    pub fn get_value(
+        &self,
+        local_var: local_variable::LocalVariableRef,
+        stack_frame: &StackFrame,
+    ) -> Option<value::Value> {
+        /* Lookup offset within stack frame (relative to stack pointer */
+        if let Some(offset) = stack_frame
+            .offset_local_variables
+            .get(&local_var.as_ref().get_identifier())
+        {
+            let ptr = unsafe { self.sp.add(*offset) };
+            let mut value = value::Value::new(ptr, local_var.as_ref().ty.clone());
+
+            /* If the local variable is the target of an `alloca` instruction, this value must be
+             * immediately written! */
+            if let Some(offset) = stack_frame
+                .offset_alloca
+                .get(&local_var.as_ref().get_identifier())
+            {
+                match &mut value {
+                    value::Value::PointerValue(ptr_value) => {
+                        ptr_value.val = unsafe { self.sp.add(*offset) }
+                    }
+                    _ => panic!("Destintation of alloca instruction must be pointer value!"),
+                }
+
+                self.write_value(&value);
+            };
+
+            return Some(value);
+        }
+
+        /* Lookup offset within parameter list (relative to frame pointer */
+        if let Some(offset) = stack_frame
+            .offset_parameters
+            .get(&local_var.as_ref().get_identifier())
+        {
+            let ptr = unsafe { self.fp.add(*offset) };
+            return Some(value::Value::new(ptr, local_var.as_ref().ty.clone()));
+        }
+
+        return None;
     }
 }

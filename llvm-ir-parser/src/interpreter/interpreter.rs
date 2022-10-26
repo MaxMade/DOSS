@@ -67,10 +67,10 @@ pub struct Interpreter {
     pub(in crate::interpreter) pc: usize,
 
     /// Stack pointer.
-    sp: *mut u8,
+    pub(in crate::interpreter) sp: *mut u8,
 
     /// Frame pointer.
-    fp: *mut u8,
+    pub(in crate::interpreter) fp: *mut u8,
 
     /// Stack memory.
     stack_mem: (*mut u8, Layout),
@@ -79,10 +79,12 @@ pub struct Interpreter {
     data_mem: (*mut u8, Layout),
 
     /// Map of precalculated stack frame layouts.
-    stack_frames: HashMap<function::FunctionRef, stack_frame::StackFrame>,
+    pub(in crate::interpreter) stack_frames:
+        HashMap<function::FunctionRef, stack_frame::StackFrame>,
 
     /// List of values for local variables
-    global_var_values: HashMap<global_variable::GlobalVariableRef, value::Value>,
+    pub(in crate::interpreter) global_var_values:
+        HashMap<global_variable::GlobalVariableRef, value::Value>,
 
     /// Lookup table: Logical address to function reference.
     functions: Vec<function::FunctionRef>,
@@ -565,9 +567,7 @@ impl Interpreter {
         /* Step 2: Execute instruction */
         let result = match &*instruction.as_ref() {
             crate::bitcode::instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
-            crate::bitcode::instruction::Instruction::Store(instr) => {
-                todo!("TODO: Interpret \"{}\"", instr);
-            }
+            crate::bitcode::instruction::Instruction::Store(instr) => self.interpret_store(instr),
             crate::bitcode::instruction::Instruction::Load(instr) => {
                 todo!("TODO: Interpret \"{}\"", instr);
             }
@@ -585,7 +585,10 @@ impl Interpreter {
     /// Lookup function for given program counter
     ///
     /// * `pc`: Program counter
-    fn lookup_function(&self, pc: usize) -> Option<function::FunctionRef> {
+    pub(in crate::interpreter) fn lookup_function(
+        &self,
+        pc: usize,
+    ) -> Option<function::FunctionRef> {
         match self
             .functions
             .binary_search_by(|f| f.as_ref().instructions.first().unwrap().get_pc().cmp(&pc))
@@ -672,7 +675,7 @@ impl Interpreter {
     /// # Panics
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
-    fn read_value(&self, value: &mut value::Value) {
+    pub(in crate::interpreter) fn read_value(&self, value: &mut value::Value) {
         match value {
             value::Value::FloatValue(value) => value.val = self.read_raw_value(value.ptr.cast()),
             value::Value::DoubleValue(value) => value.val = self.read_raw_value(value.ptr.cast()),
@@ -750,7 +753,7 @@ impl Interpreter {
     /// # Panics
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
-    fn write_value(&self, value: &value::Value) {
+    pub(in crate::interpreter) fn write_value(&self, value: &value::Value) {
         match value {
             value::Value::FloatValue(value) => self.write_raw_value(value.val, value.ptr.cast()),
             value::Value::DoubleValue(value) => self.write_raw_value(value.val, value.ptr.cast()),

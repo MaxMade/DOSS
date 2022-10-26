@@ -1,3 +1,4 @@
+use crate::bitcode::constant;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 
@@ -132,6 +133,32 @@ impl Display for Value {
             Value::PointerValue(value) => write!(f, "{}", value),
             Value::ArrayValue(value) => write!(f, "{}", value),
             Value::StructValue(value) => write!(f, "{}", value),
+        }
+    }
+}
+
+impl From<constant::ConstantRef> for Value {
+    fn from(constant: constant::ConstantRef) -> Self {
+        match &*constant.as_ref() {
+            constant::Constant::SetType { ty: _ } => {
+                panic!("Unable to convert Constant::SetType to Value!")
+            }
+            constant::Constant::Null { ty } => {
+                Self::new(std::ptr::null::<u8>() as *mut u8, ty.clone())
+            }
+            constant::Constant::Integer { ty: _, value: _ } => todo!(),
+            constant::Constant::Float { ty: _, value: _ } => todo!(),
+            constant::Constant::Aggregate { ty: _, values: _ } => {
+                todo!("TODO: Implement From<Constant::CString> for Value!")
+            }
+            constant::Constant::CString { ty: _, value: _ } => {
+                todo!("TODO: Implement From<Constant::CString> for Value!")
+            }
+            constant::Constant::CeCast {
+                opcode: _,
+                ty: _,
+                operand: _,
+            } => panic!("Unable to convert Constant::CeCast to Value!"),
         }
     }
 }
