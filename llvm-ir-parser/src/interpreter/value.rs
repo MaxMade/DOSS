@@ -146,7 +146,19 @@ impl From<constant::ConstantRef> for Value {
             constant::Constant::Null { ty } => {
                 Self::new(std::ptr::null::<u8>() as *mut u8, ty.clone())
             }
-            constant::Constant::Integer { ty: _, value: _ } => todo!(),
+            constant::Constant::Integer { ty, value } => {
+                let mut ret = Self::new(std::ptr::null::<u8>() as *mut u8, ty.clone());
+                match &mut ret {
+                    Value::BoolValue(ret) => ret.val = *value != 0,
+                    Value::Int8Value(ret) => ret.val = *value as i8,
+                    Value::Int16Value(ret) => ret.val = *value as i16,
+                    Value::Int32Value(ret) => ret.val = *value as i32,
+                    Value::Int64Value(ret) => ret.val = *value as i64,
+                    _ => panic!("Expected integer (or boolean) value for integer constant!"),
+                }
+
+                ret
+            }
             constant::Constant::Float { ty: _, value: _ } => todo!(),
             constant::Constant::Aggregate { ty: _, values: _ } => {
                 todo!("TODO: Implement From<Constant::CString> for Value!")

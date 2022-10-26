@@ -1,4 +1,5 @@
 use crate::bitcode::bitcode;
+use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::instruction::ProgramCounter;
@@ -406,7 +407,7 @@ impl Interpreter {
             self.write_value(&array_value);
 
             /*
-             * Step 5: Allocate placeholder for return value
+             * Step 5: Allocate memory for argc
              */
 
             /* Step 5.1: Allocate stack memory */
@@ -417,57 +418,75 @@ impl Interpreter {
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
             log::trace!(
-                "Address of return value of main: {}",
+                "Address of argc of main: {}",
                 stringify_address!(self.sp)
             );
 
-            /* Step 5.3: Save return value */
-            let _ret_value = value::Value::new(self.sp, ret_ty);
+            /* Step 5.3: Save pointer to argc */
+            let argc_ptr = self.sp;
+
+            /* Step 5.4: Write argc */
+            let argc_constant = constant::Constant::Integer { ty: argc_ty.clone(), value: args.len() as isize };
+            let argc_constant = constant::ConstantRef::new(argc_constant);
+            let mut argc_value = value::Value::from(argc_constant);
+            match &mut argc_value {
+                value::Value::Int8Value(value) => value.ptr = argc_ptr.cast(),
+                value::Value::Int16Value(value) => value.ptr = argc_ptr.cast(),
+                value::Value::Int32Value(value) => value.ptr = argc_ptr.cast(),
+                value::Value::Int64Value(value) => value.ptr = argc_ptr.cast(),
+                _ => panic!("Unexpected non-integer value for argc!"),
+            };
+            self.write_value(&argc_value);
 
             /*
-             * Step 6: Push argv onto stack
+             * Step 6: Allocate placeholder for return value
              */
 
             /* Step 6.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(argv_ty.as_ref().size()) };
+            self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
 
             /* Step 6.2: Align stack pointer */
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argv of main: {}", stringify_address!(self.sp));
+            log::trace!(
+                "Address of return value of main: {}",
+                stringify_address!(self.sp)
+            );
 
-            /* Step 6.3: Save argv value */
-            let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
-            argv_value.val = array_value.as_ptr() as *mut u8;
-            let argv_value = value::Value::PointerValue(argv_value);
+            /* Step 6.3: Save return value */
+            let ret_value_ptr = self.sp;
+            let _ret_value = value::Value::new(ret_value_ptr, ret_ty);
 
-            /* Step 6.4: Write value to memory */
-            self.write_value(&argv_value);
+            /* Step 6.4: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+
+            /* Step 6.5: Align stack pointer */
+            let alignment = STACK_ALIGNMENT;
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 6.6: Push pointer placeholder for return value */
+            self.write_raw_value(ret_value_ptr, self.sp.cast());
 
             /*
-             * Step 7: Push argc onto stack
+             * Step 7: Push argv onto stack
              */
 
             /* Step 7.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(argc_ty.as_ref().size()) };
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
 
             /* Step 7.2: Align stack pointer */
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
+            log::trace!("Address of argv of main: {}", stringify_address!(self.sp));
 
-            /* Step 7.3: Save argc value */
-            let mut argc_value = integer_value::Int32Value::new(self.sp.cast(), argc_ty.clone());
-            argc_value.val = args.len() as i32;
-            let argc_value = value::Value::Int32Value(argc_value);
-
-            /* Step 7.4: Write value to memory */
-            self.write_value(&argc_value);
+            /* Step 7.3: Write pointer (of value) to memory */
+            self.write_raw_value(array_value.as_ptr() as *mut u8, self.sp.cast());
 
             /*
-             * Step 8: Push return address
+             * Step 8: Push argc onto stack
              */
 
             /* Step 8.1: Allocate stack memory */
@@ -477,16 +496,13 @@ impl Interpreter {
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
+            log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
 
-            /* Step 8.2: Align stack pointer */
-            self.write_raw_value(self.pc as *mut u8, self.sp.cast());
-            log::trace!(
-                "Return address of main function: {}",
-                stringify_address!(self.sp)
-            );
+            /* Step 8.4: Write value to memory */
+            self.write_raw_value(argc_ptr, self.sp.cast());
 
             /*
-             * Step 9: Push and update frame pointer address
+             * Step 9: Push return address
              */
 
             /* Step 9.1: Allocate stack memory */
@@ -498,6 +514,25 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(reminder) };
 
             /* Step 9.2: Align stack pointer */
+            self.write_raw_value(self.pc as *mut u8, self.sp.cast());
+            log::trace!(
+                "Return address of main function: {}",
+                stringify_address!(self.sp)
+            );
+
+            /*
+             * Step 10: Push and update frame pointer address
+             */
+
+            /* Step 10.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+
+            /* Step 10.2: Align stack pointer */
+            let alignment = STACK_ALIGNMENT;
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 10.2: Align stack pointer */
             let alignment = argc_ty.as_ref().alignment();
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
@@ -510,7 +545,7 @@ impl Interpreter {
             );
 
             /*
-             * Step 10: Align current sstack pointer
+             * Step 11: Align current sstack pointer
              */
             let stack_frame = self.stack_frames.get(&function).unwrap();
             let alignment = stack_frame.alignment();
@@ -518,12 +553,12 @@ impl Interpreter {
             self.sp = unsafe { self.sp.sub(reminder) };
 
             /*
-             * Step 11: Allocate new stack frame
+             * Step 12: Allocate new stack frame
              */
             self.sp = unsafe { self.sp.sub(stack_frame.size()) };
 
             /*
-             * Step 12: Jump to main function
+             * Step 13: Jump to main function
              */
             self.pc = function.as_ref().instructions.first().unwrap().get_pc();
             while self.pc != POISON_PILL_PC {
@@ -538,7 +573,7 @@ impl Interpreter {
             }
 
             /*
-             * Step 13: Get return value
+             * Step 14: Get return value
              */
             todo!();
         } else {
@@ -627,7 +662,7 @@ impl Interpreter {
     /// # Panics
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
-    fn read_raw_value<T>(&self, ptr: *const T) -> T {
+    pub(in crate::interpreter) fn read_raw_value<T>(&self, ptr: *const T) -> T {
         let size = size_of::<T>();
         let alignment = size_of::<T>();
 
@@ -706,7 +741,7 @@ impl Interpreter {
     /// # Panics
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
-    fn write_raw_value<T>(&self, t: T, ptr: *mut T) {
+    pub(in crate::interpreter) fn write_raw_value<T>(&self, t: T, ptr: *mut T) {
         let size = size_of::<T>();
         let alignment = size_of::<T>();
 
