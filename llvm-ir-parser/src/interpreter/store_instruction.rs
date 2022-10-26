@@ -10,7 +10,7 @@ use crate::interpreter::value;
 impl interpreter::Interpreter {
     /// Interpret `store` instruction
     ///
-    /// * `_alloc`: Instruction
+    /// * `store`: Instruction
     pub fn interpret_store(&mut self, store: &store::Store) -> Result<(), error::JitError> {
         /* Get destination operand */
         let dst_operand = &store.dst_operand;

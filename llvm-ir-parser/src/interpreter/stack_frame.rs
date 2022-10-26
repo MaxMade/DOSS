@@ -11,31 +11,31 @@ use crate::interpreter::value;
 ///
 /// # Layout
 /// ```
-/// | ...             |
-/// +-----------------+
-/// | Return Value    |
-/// +-----------------+
-/// | Parameter <n-1> |
-/// +-----------------+
-/// | ...             |
-/// +-----------------+
-/// | Parameter 0     |
-/// + ----------------+
-/// | Return Addr.    |
-/// + ----------------+ <- Frame Pointer
-/// | Frame Pointer   |
-/// + ----------------+
-/// | <alignment>     |
-/// + ----------------+
-/// | <alloca>        |
-/// + ----------------+
-/// | %<n+1>          |
-/// + ----------------+
-/// | ...             |
-/// + ----------------+ <- Stack Pointer
-/// | %<n+m>          |
-/// + ----------------+
-/// | ...             |
+/// | ...                    |
+/// +------------------------+
+/// | Ptr to Return Value    |
+/// +------------------------+
+/// | Ptr to Parameter <n-1> |
+/// +------------------------+
+/// | ...                    |
+/// +------------------------+
+/// | Ptr to Parameter 0     |
+/// + -----------------------+
+/// | Return Addr.           |
+/// + -----------------------+ <- Frame Pointer
+/// | Frame Pointer          |
+/// + -----------------------+
+/// | <alignment>            |
+/// + -----------------------+
+/// | <alloca>               |
+/// + -----------------------+
+/// | %<n+1>                 |
+/// + -----------------------+
+/// | ...                    |
+/// + -----------------------+ <- Stack Pointer
+/// | %<n+m>                 |
+/// + -----------------------+
+/// | ...                    |
 /// ```
 pub struct StackFrame {
     /// Alignment of the stack frame.
@@ -130,15 +130,6 @@ impl StackFrame {
             maximum_alignment = interpreter::STACK_ALIGNMENT;
         }
 
-        /* Process parameters */
-        for param in &function.as_ref().parameters {
-            let size = param.as_ref().size();
-            let alignment = param.as_ref().size();
-
-            size_map.insert(param.as_ref().get_identifier(), size);
-            align_map.insert(param.as_ref().get_identifier(), alignment);
-        }
-
         /* Allocate memory for local variables */
         let mut offset = 0usize;
         let mut offset_local_variables = HashMap::new();
@@ -201,7 +192,7 @@ impl StackFrame {
 
             offset_parameters.insert(param.get_identifier(), offset);
 
-            let size = param.size();
+            let size = size_of::<*mut u8>();
             offset += size;
 
             let alignment = interpreter::STACK_ALIGNMENT;
@@ -304,8 +295,27 @@ impl interpreter::Interpreter {
             .offset_parameters
             .get(&local_var.as_ref().get_identifier())
         {
-            let ptr = unsafe { self.fp.add(*offset) };
+            let ptr: *mut *mut u8 = unsafe { self.fp.add(*offset).cast() };
+
+            /*  Follow pointer to actual parameter */
+            let ptr = self.read_raw_value(ptr);
+
             return Some(value::Value::new(ptr, local_var.as_ref().ty.clone()));
+        }
+
+        return None;
+    }
+
+    /// Get (optional) value
+    pub fn get_ret_value(
+        &self,
+        function: function::FunctionRef,
+        stack_frame: &StackFrame,
+    ) -> Option<value::Value> {
+        /* Lookup offset (relative to frame pointer) */
+        if let Some(offset) = stack_frame.offset_ret_value {
+            let ptr = unsafe { self.fp.add(offset) };
+            return Some(value::Value::new(ptr, function.as_ref().ty.clone()));
         }
 
         return None;
