@@ -172,6 +172,7 @@ impl Interpreter {
 
             /* Create value */
             let value = value::Value::new(drag_data_ptr, global_var.as_ref().ty.clone());
+            global_var_values.insert(global_var.clone(), value);
 
             /* Allocate size of global variables */
             drag_data_ptr = unsafe { drag_data_ptr.add(global_var_size) };
