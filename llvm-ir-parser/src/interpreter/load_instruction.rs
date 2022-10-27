@@ -59,6 +59,7 @@ impl interpreter::Interpreter {
                 let mut dst_value = self.get_value(local_var.clone(), stack_frame).unwrap();
                 let saved_ptr = dst_value.as_ptr() as *mut u8;
 
+                /* Update pointer to load from source */
                 match &mut dst_value {
                     value::Value::FloatValue(value) => value.ptr = src_value.val.cast(),
                     value::Value::DoubleValue(value) => value.ptr = src_value.val.cast(),
@@ -72,9 +73,10 @@ impl interpreter::Interpreter {
                     value::Value::StructValue(value) => value.ptr = src_value.val.cast(),
                 }
 
-                /* Perform actual read */
+                /* Read value from updated source */
                 self.read_value(&mut dst_value);
 
+                /* Restore old destination pointer */
                 match &mut dst_value {
                     value::Value::FloatValue(value) => value.ptr = saved_ptr.cast(),
                     value::Value::DoubleValue(value) => value.ptr = saved_ptr.cast(),
@@ -88,7 +90,7 @@ impl interpreter::Interpreter {
                     value::Value::StructValue(value) => value.ptr = saved_ptr.cast(),
                 }
 
-                /* Write-back read value */
+                /* Write-back read value to old destination pointer */
                 self.write_value(&dst_value);
             }
         };
