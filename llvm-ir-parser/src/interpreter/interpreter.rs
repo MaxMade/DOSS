@@ -6,8 +6,6 @@ use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::r#type as ty;
 use crate::error;
 use crate::interpreter::array_value;
-use crate::interpreter::integer_value;
-use crate::interpreter::pointer_value;
 use crate::interpreter::stack_frame;
 use crate::interpreter::value;
 use crate::interpreter::value::AsPtr;
@@ -260,7 +258,11 @@ impl Interpreter {
 
             /* Step 2.2: Check type of argc */
             match *argc_ty.as_ref() {
-                ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
+                ty::Type::Integer { width } => {
+                    if width != 32 {
+                        todo!("TODO: Currently the argv must be i32!");
+                    }
+                }
                 _ => {
                     let error = error::JitError::NonCompatibleType;
                     log::warn!("Unable to prepare argc for main function: {}", error);
@@ -281,28 +283,25 @@ impl Interpreter {
 
             /* Step 2.4: Check type argv */
             match &*argv_ty.as_ref() {
-                ty::Type::Pointer { ty, addr_space: _ } => {
-                    match &*ty.as_ref() {
-                        ty::Type::Pointer { ty, addr_space: _ } => {
-                            match *ty.as_ref() {
-                                ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
-                                _ => {
-                                    let error = error::JitError::NonCompatibleType;
-                                    log::warn!(
-                                        "Unable to prepare argc for main function: {}",
-                                        error
-                                    );
-                                    return Err(error);
-                                }
+                ty::Type::Pointer { ty, addr_space: _ } => match &*ty.as_ref() {
+                    ty::Type::Pointer { ty, addr_space: _ } => match *ty.as_ref() {
+                        ty::Type::Integer { width } => {
+                            if width != 8 {
+                                todo!("TODO: Currently the argv must be a pointer to a pointer to i8!");
                             }
                         }
                         _ => {
                             let error = error::JitError::NonCompatibleType;
-                            log::warn!("Unable to prepare argv for main function: {}", error);
+                            log::warn!("Unable to prepare argc for main function: {}", error);
                             return Err(error);
                         }
+                    },
+                    _ => {
+                        let error = error::JitError::NonCompatibleType;
+                        log::warn!("Unable to prepare argv for main function: {}", error);
+                        return Err(error);
                     }
-                }
+                },
                 _ => {
                     let error = error::JitError::NonCompatibleType;
                     log::warn!("Unable to prepare argv for main function: {}", error);
@@ -417,16 +416,16 @@ impl Interpreter {
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!(
-                "Address of argc of main: {}",
-                stringify_address!(self.sp)
-            );
+            log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
 
             /* Step 5.3: Save pointer to argc */
             let argc_ptr = self.sp;
 
             /* Step 5.4: Write argc */
-            let argc_constant = constant::Constant::Integer { ty: argc_ty.clone(), value: args.len() as isize };
+            let argc_constant = constant::Constant::Integer {
+                ty: argc_ty.clone(),
+                value: args.len() as isize,
+            };
             let argc_constant = constant::ConstantRef::new(argc_constant);
             let mut argc_value = value::Value::from(argc_constant);
             match &mut argc_value {
@@ -456,7 +455,7 @@ impl Interpreter {
 
             /* Step 6.3: Save return value */
             let ret_value_ptr = self.sp;
-            let _ret_value = value::Value::new(ret_value_ptr, ret_ty);
+            let mut ret_value = value::Value::new(ret_value_ptr, ret_ty);
 
             /* Step 6.4: Allocate stack memory */
             self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
@@ -575,7 +574,14 @@ impl Interpreter {
             /*
              * Step 14: Get return value
              */
-            todo!();
+            self.read_value(&mut ret_value);
+            match ret_value {
+                value::Value::Int8Value(value) => return Ok(value.val as u8),
+                value::Value::Int16Value(value) => return Ok(value.val as u8),
+                value::Value::Int32Value(value) => return Ok(value.val as u8),
+                value::Value::Int64Value(value) => return Ok(value.val as u8),
+                _ => panic!("Return type of main must be a integer value!"),
+            }
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
         }
@@ -606,9 +612,7 @@ impl Interpreter {
             crate::bitcode::instruction::Instruction::Load(instr) => {
                 todo!("TODO: Interpret \"{}\"", instr);
             }
-            crate::bitcode::instruction::Instruction::Ret(instr) => {
-                todo!("TODO: Interpret \"{}\"", instr);
-            }
+            crate::bitcode::instruction::Instruction::Ret(instr) => self.interpret_ret(instr),
             crate::bitcode::instruction::Instruction::Call(instr) => {
                 todo!("TODO: Interpret \"{}\"", instr);
             }

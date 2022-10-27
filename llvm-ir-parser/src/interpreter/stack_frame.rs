@@ -315,7 +315,7 @@ impl interpreter::Interpreter {
         /* Lookup offset (relative to frame pointer) */
         if let Some(offset) = stack_frame.offset_ret_value {
             let ptr = unsafe { self.fp.add(offset) };
-            return Some(value::Value::new(ptr, function.as_ref().ty.clone()));
+            return Some(value::Value::new(ptr, function.as_ref().ret_ty.clone()));
         }
 
         return None;

@@ -5,6 +5,7 @@ pub mod float_value;
 pub mod integer_value;
 pub mod interpreter;
 pub mod pointer_value;
+pub mod ret_instruction;
 pub mod stack_frame;
 pub mod store_instruction;
 pub mod struct_value;
