@@ -50,16 +50,36 @@ impl interpreter::Interpreter {
             crate::bitcode::operand::Operand::Constant(constant) => {
                 let mut src_value = value::Value::from(constant.clone());
                 match &mut src_value {
-                    value::Value::FloatValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::DoubleValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::BoolValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int8Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int16Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int32Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int64Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::PointerValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::ArrayValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::StructValue(value) => value.ptr = dst_value.ptr.cast(),
+                    value::Value::FloatValue(value) => {
+                        value.ptr = self.read_raw_value(self.read_raw_value(dst_value.ptr.cast()))
+                    }
+                    value::Value::DoubleValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::BoolValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int8Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int16Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int32Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int64Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::PointerValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::ArrayValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::StructValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
                 }
 
                 self.write_value(&src_value);
@@ -79,16 +99,36 @@ impl interpreter::Interpreter {
                 self.read_value(&mut src_value);
 
                 match &mut src_value {
-                    value::Value::FloatValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::DoubleValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::BoolValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int8Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int16Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int32Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::Int64Value(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::PointerValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::ArrayValue(value) => value.ptr = dst_value.ptr.cast(),
-                    value::Value::StructValue(value) => value.ptr = dst_value.ptr.cast(),
+                    value::Value::FloatValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::DoubleValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::BoolValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int8Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int16Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int32Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::Int64Value(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::PointerValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::ArrayValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
+                    value::Value::StructValue(value) => {
+                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
+                    }
                 }
 
                 self.write_value(&src_value);

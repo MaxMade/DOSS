@@ -26,7 +26,7 @@ pub struct Ret {
     /// *Internal* program counter.
     pc: usize,
     /// Optional return value.
-    operand: Option<operand::Operand>,
+    pub operand: Option<operand::Operand>,
 }
 
 impl ProgramCounter for Ret {

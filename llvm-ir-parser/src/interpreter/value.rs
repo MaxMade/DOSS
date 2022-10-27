@@ -73,6 +73,51 @@ impl Value {
             }
         }
     }
+
+    pub(in crate::interpreter) fn assign_val(dst: &mut Self, src: &mut Self) {
+        match dst {
+            Value::FloatValue(dst) => match src {
+                Value::FloatValue(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::DoubleValue(dst) => match src {
+                Value::DoubleValue(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::BoolValue(dst) => match src {
+                Value::BoolValue(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::Int8Value(dst) => match src {
+                Value::Int8Value(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::Int16Value(dst) => match src {
+                Value::Int16Value(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::Int32Value(dst) => match src {
+                Value::Int32Value(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::Int64Value(dst) => match src {
+                Value::Int64Value(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::PointerValue(dst) => match src {
+                Value::PointerValue(src) => dst.val = src.val,
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::ArrayValue(dst) => match src {
+                Value::ArrayValue(src) => dst.vals = src.vals.clone(),
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+            Value::StructValue(dst) => match src {
+                Value::StructValue(src) => dst.vals = src.vals.clone(),
+                _ => panic!("Unable to assign non-matching value types!"),
+            },
+        }
+    }
 }
 
 pub trait AsPtr {

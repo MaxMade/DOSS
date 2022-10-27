@@ -1,0 +1,88 @@
+use crate::bitcode::instruction::ProgramCounter;
+
+use crate::bitcode::r#type::Typed;
+use crate::bitcode::ret;
+use crate::error;
+use crate::interpreter::interpreter;
+use crate::interpreter::value;
+
+impl interpreter::Interpreter {
+    /// Interpret `ret` instruction
+    ///
+    /// * `ret`: Instruction
+    pub fn interpret_ret(&mut self, ret: &ret::Ret) -> Result<(), error::JitError> {
+        let function = self.lookup_function(ret.get_pc()).unwrap();
+        let stack_frame = self.stack_frames.get(&function).unwrap();
+
+        /* Store return value */
+        if let Some(operand) = &ret.operand {
+            assert_eq!(function.as_ref().ret_ty.clone(), operand.typed());
+
+            /* Get src/dst value */
+            let mut dst_value = self.get_ret_value(function.clone(), stack_frame).unwrap();
+            self.read_value(&mut dst_value);
+
+            let mut src_value = match operand {
+                crate::bitcode::operand::Operand::Constant(constant) => {
+                    let src_value = value::Value::from(constant.clone());
+                    src_value
+                }
+                crate::bitcode::operand::Operand::Function(_) => {
+                    panic!("Destination of return instruction must not be function operand!")
+                }
+                crate::bitcode::operand::Operand::GlobalVariable(var) => {
+                    let mut src_value = self.global_var_values.get(var).unwrap().clone();
+                    self.read_value(&mut src_value);
+                    src_value
+                }
+                crate::bitcode::operand::Operand::LocalVariable(var) => {
+                    let mut src_value = self.get_value(var.clone(), stack_frame).unwrap();
+                    self.read_value(&mut src_value);
+                    src_value
+                }
+            };
+
+            /* Assign src to dst */
+            value::Value::assign_val(&mut dst_value, &mut src_value);
+
+            /* Write dst value */
+            self.write_value(&dst_value);
+        }
+
+        /* Pop stack frame */
+        self.sp = self.fp;
+
+        /* Pop frame pointer */
+        self.fp = self.pop_ptr();
+
+        /* Pop return address */
+        let pc = self.pop_ptr() as usize;
+
+        /* Cleanup of pointers to parameters */
+        for _param in &function.as_ref().parameters {
+            self.pop_ptr();
+        }
+
+        /* Optionally: Cleanup of pointer to return value */
+        if let Some(_operand) = &ret.operand {
+            self.pop_ptr();
+        }
+
+        /* Perform ret */
+        self.pc = pc;
+
+        Ok(())
+    }
+
+    fn pop_ptr(&mut self) -> *mut u8 {
+        let ret = self.read_raw_value(self.sp.cast());
+
+        self.sp = unsafe { self.sp.add(std::mem::size_of::<*mut u8>()) };
+        let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+        if reminder != 0 {
+            self.sp = unsafe { self.sp.add(interpreter::STACK_ALIGNMENT - reminder) };
+        }
+
+        ret
+    }
+}
