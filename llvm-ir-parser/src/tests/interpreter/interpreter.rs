@@ -37,7 +37,7 @@ fn main_return_argc() {
     common::init();
 
     /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_0/test.bc").unwrap();
+    let input = std::fs::read("./tests_inputs/main_return_argc/test.bc").unwrap();
     /* Create bitstream reader */
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
