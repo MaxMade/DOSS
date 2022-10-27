@@ -609,9 +609,7 @@ impl Interpreter {
         let result = match &*instruction.as_ref() {
             crate::bitcode::instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
             crate::bitcode::instruction::Instruction::Store(instr) => self.interpret_store(instr),
-            crate::bitcode::instruction::Instruction::Load(instr) => {
-                todo!("TODO: Interpret \"{}\"", instr);
-            }
+            crate::bitcode::instruction::Instruction::Load(instr) => self.interpret_load(instr),
             crate::bitcode::instruction::Instruction::Ret(instr) => self.interpret_ret(instr),
             crate::bitcode::instruction::Instruction::Call(instr) => {
                 todo!("TODO: Interpret \"{}\"", instr);
