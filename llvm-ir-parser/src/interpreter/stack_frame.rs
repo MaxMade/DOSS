@@ -158,7 +158,6 @@ impl StackFrame {
 
             let size = alloca_size_map.get(&identifier).unwrap();
             let alignment = alloca_align_map.get(&identifier).unwrap();
-            log::error!("%{}: {} bytes", identifier, size);
 
             let reminder = offset % alignment;
             if reminder != 0 {
@@ -319,7 +318,11 @@ impl interpreter::Interpreter {
     ) -> Option<value::Value> {
         /* Lookup offset (relative to frame pointer) */
         if let Some(offset) = stack_frame.offset_ret_value {
-            let ptr = unsafe { self.fp.add(offset) };
+            let ptr: *mut *mut u8 = unsafe { self.fp.add(offset).cast() };
+
+            /*  Follow pointer to actual return value */
+            let ptr = self.read_raw_value(ptr);
+
             return Some(value::Value::new(ptr, function.as_ref().ret_ty.clone()));
         }
 
