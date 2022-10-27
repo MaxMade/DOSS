@@ -61,7 +61,7 @@ impl StackFrame {
         let mut align_map = HashMap::new();
         let mut alloca_size_map = HashMap::new();
         let mut alloca_align_map = HashMap::new();
-        let mut maximum_alignment = 1;
+        let mut maximum_alignment;
 
         /* Process memory associated with alloca instructions */
         for instr in &function.as_ref().instructions {
@@ -71,7 +71,7 @@ impl StackFrame {
                     let src_operand = &alloca.src_operand;
                     let alignment = alloca.alignment;
 
-                    /* Further process dst_operand */
+                    /* Process dst_operand */
                     let dst_operand = match dst_operand {
                         crate::bitcode::operand::Operand::LocalVariable(local_variable) => {
                             local_variable
@@ -81,17 +81,21 @@ impl StackFrame {
                         ),
                     };
 
-                    /* Further process src_operand */
+                    /* Process dst_operand even further */
+                    let ty = match &*dst_operand.as_ref().ty.as_ref() {
+                        crate::bitcode::r#type::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                        _ => panic!("Destination operand must be pointer type!"),
+                    };
+
+                    /* Process src_operand */
                     let src_operand = match src_operand {
                         crate::bitcode::operand::Operand::Constant(constant) => constant,
                         _ => panic!("Source operand of alloca instruction should be constant!"),
                     };
 
-                    /* Further process src_operand */
-                    let (ty, src_operand) = match &*src_operand.as_ref() {
-                        crate::bitcode::constant::Constant::Integer { ty, value } => {
-                            (ty.clone(), *value)
-                        }
+                    /* Process src_operand even further */
+                    let src_operand = match &*src_operand.as_ref() {
+                        crate::bitcode::constant::Constant::Integer { ty: _, value } => *value,
                         _ => panic!(
                             "Source operand of alloca instruction should be integer constant!"
                         ),
@@ -125,7 +129,7 @@ impl StackFrame {
             .values()
             .max()
             .unwrap_or(&interpreter::STACK_ALIGNMENT);
-        let mut maximum_alignment = usize::max(maximum_alloca_alignment, maximum_var_alignment);
+        maximum_alignment = usize::max(maximum_alloca_alignment, maximum_var_alignment);
         if maximum_alignment < interpreter::STACK_ALIGNMENT {
             maximum_alignment = interpreter::STACK_ALIGNMENT;
         }
@@ -154,6 +158,7 @@ impl StackFrame {
 
             let size = alloca_size_map.get(&identifier).unwrap();
             let alignment = alloca_align_map.get(&identifier).unwrap();
+            log::error!("%{}: {} bytes", identifier, size);
 
             let reminder = offset % alignment;
             if reminder != 0 {
