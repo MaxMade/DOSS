@@ -1,6 +1,5 @@
-use std::fmt::Display;
-
 use crate::bitcode::instruction::ProgramCounter;
+use crate::interpreter::value::AsPtr;
 
 use crate::bitcode::store;
 use crate::error;
@@ -49,40 +48,23 @@ impl interpreter::Interpreter {
         match src_operand {
             crate::bitcode::operand::Operand::Constant(constant) => {
                 let mut src_value = value::Value::from(constant.clone());
+
+                /* Update pointer to store to destination */
                 match &mut src_value {
-                    value::Value::FloatValue(value) => {
-                        value.ptr = self.read_raw_value(self.read_raw_value(dst_value.ptr.cast()))
-                    }
-                    value::Value::DoubleValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::BoolValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int8Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int16Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int32Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int64Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::PointerValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::ArrayValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::StructValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
+                    value::Value::FloatValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::DoubleValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::BoolValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int8Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int16Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int32Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int64Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::PointerValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::ArrayValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::StructValue(value) => value.ptr = dst_value.val.cast(),
                 }
 
-                self.write_value(&src_value);
+                /* Write constant to updated destination */
+                self.write_value(&mut src_value);
             }
             crate::bitcode::operand::Operand::Function(_) => {
                 panic!("Source operand of store instruction is function!")
@@ -98,40 +80,22 @@ impl interpreter::Interpreter {
                 /* Read source value */
                 self.read_value(&mut src_value);
 
+                /* Update pointer to store to destination */
                 match &mut src_value {
-                    value::Value::FloatValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::DoubleValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::BoolValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int8Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int16Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int32Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::Int64Value(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::PointerValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::ArrayValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
-                    value::Value::StructValue(value) => {
-                        value.ptr = self.read_raw_value(dst_value.ptr.cast())
-                    }
+                    value::Value::FloatValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::DoubleValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::BoolValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int8Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int16Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int32Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::Int64Value(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::PointerValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::ArrayValue(value) => value.ptr = dst_value.val.cast(),
+                    value::Value::StructValue(value) => value.ptr = dst_value.val.cast(),
                 }
 
-                self.write_value(&src_value);
+                /* Write-back read value to updated destination */
+                self.write_value(&mut src_value);
             }
         };
 
