@@ -502,7 +502,7 @@ impl Interpreter {
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
-            /* Step 9.2: Align stack pointer */
+            /* Step 9.3: Write return address */
             self.write_raw_value(self.pc as *mut u8, self.sp.cast());
             log::trace!(
                 "Return address of main function: {}",
@@ -521,12 +521,10 @@ impl Interpreter {
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
-            /* Step 10.2: Align stack pointer */
-            let alignment = argc_ty.as_ref().alignment();
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
+            /* Step 10.3: Write frame pointer */
             self.write_raw_value(self.fp as *mut u8, self.sp.cast());
 
+            /* Step 10.4: Update frame pointer */
             self.fp = self.sp;
             log::trace!(
                 "Frame pointer of main function: {}",
@@ -534,7 +532,7 @@ impl Interpreter {
             );
 
             /*
-             * Step 11: Align current sstack pointer
+             * Step 11: Align current stack pointer
              */
             let stack_frame = self.stack_frames.get(&function).unwrap();
             let alignment = stack_frame.alignment();
@@ -601,9 +599,7 @@ impl Interpreter {
             crate::bitcode::instruction::Instruction::Store(instr) => self.interpret_store(instr),
             crate::bitcode::instruction::Instruction::Load(instr) => self.interpret_load(instr),
             crate::bitcode::instruction::Instruction::Ret(instr) => self.interpret_ret(instr),
-            crate::bitcode::instruction::Instruction::Call(instr) => {
-                todo!("TODO: Interpret \"{}\"", instr);
-            }
+            crate::bitcode::instruction::Instruction::Call(instr) => self.interpret_call(instr),
         };
 
         return result;

@@ -41,6 +41,8 @@ pub struct Function {
     pub identifier: String,
     /// Parameter list.
     pub parameters: Vec<local_variable::LocalVariableRef>,
+    /// Variadic flag.
+    pub variadic: bool,
     /// List of local variables (excluding parameters).
     pub local_variables: VecDeque<local_variable::LocalVariableRef>,
     /// Function type.
@@ -506,6 +508,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
 
             identifier: "?".to_string(),
             parameters,
+            variadic,
             local_variables: VecDeque::new(),
             ty,
             ret_ty,

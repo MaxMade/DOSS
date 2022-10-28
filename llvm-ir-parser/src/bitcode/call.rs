@@ -28,15 +28,15 @@ pub struct Call {
     /// *Internal* program counter.
     pc: usize,
     /// Invoked function
-    func: operand::Operand,
+    pub func: operand::Operand,
     /// Destination operand.
-    dst_operand: Option<operand::Operand>,
+    pub dst_operand: Option<operand::Operand>,
     /// Parameters.
-    parameters: Vec<operand::Operand>,
+    pub parameters: Vec<operand::Operand>,
     /// Variadic Flag.
-    variadic: bool,
+    pub variadic: bool,
     /// Call marker.
-    call_marker: opcode::CallMarkersFlag,
+    pub call_marker: opcode::CallMarkersFlag,
     // Fast-Math marker.
     // fm_marker: opcode::FastMathMap,
 }
