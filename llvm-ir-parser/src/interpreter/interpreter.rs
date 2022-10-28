@@ -6,6 +6,7 @@ use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::r#type as ty;
 use crate::error;
 use crate::interpreter::array_value;
+use crate::interpreter::pointer_value;
 use crate::interpreter::stack_frame;
 use crate::interpreter::value;
 use crate::interpreter::value::AsPtr;
@@ -406,7 +407,7 @@ impl Interpreter {
             self.write_value(&array_value);
 
             /*
-             * Step 5: Allocate memory for argc
+             * Step 5: Allocate placeholder for return value
              */
 
             /* Step 5.1: Allocate stack memory */
@@ -416,12 +417,64 @@ impl Interpreter {
             let alignment = STACK_ALIGNMENT;
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
+            log::trace!(
+                "Address of return value of main: {}",
+                stringify_address!(self.sp)
+            );
+
+            /* Step 5.3: Save return value */
+            let mut ret_value = value::Value::new(self.sp, ret_ty);
+
+            /*
+             * Step 6: Push pointer to placeholder of return value
+             */
+
+            /* Step 6.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+
+            /* Step 6.2: Align stack pointer */
+            let alignment = STACK_ALIGNMENT;
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Step 6.3: Push pointer to placeholder for return value */
+            self.write_raw_value(ret_value.as_ptr(), self.sp.cast());
+
+            /*
+             * Step 7: Push argv onto stack
+             */
+
+            /* Step 7.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(argv_ty.as_ref().size()) };
+
+            /* Step 7.2: Align stack pointer */
+            let alignment = STACK_ALIGNMENT;
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
+            log::trace!("Address of argv of main: {}", stringify_address!(self.sp));
+
+            /* Step 7.3: Write argv pointer */
+            let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
+            argv_value.val = array_value.as_ptr() as *mut u8;
+            self.write_value(&value::Value::PointerValue(argv_value));
+
+            /*
+             * Step 8: Push argc onto stack
+             */
+
+            /* Step 8.1: Allocate stack memory */
+            self.sp = unsafe { self.sp.sub(argc_ty.as_ref().size()) };
+
+            /* Step 8.2: Align stack pointer */
+            let alignment = STACK_ALIGNMENT;
+            let reminder = (self.sp as usize) % alignment;
+            self.sp = unsafe { self.sp.sub(reminder) };
             log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
 
-            /* Step 5.3: Save pointer to argc */
+            /* Step 8.3: Save pointer to argc */
             let argc_ptr = self.sp;
 
-            /* Step 5.4: Write argc */
+            /* Step 8.4: Write argc */
             let argc_constant = constant::Constant::Integer {
                 ty: argc_ty.clone(),
                 value: args.len() as isize,
@@ -436,69 +489,6 @@ impl Interpreter {
                 _ => panic!("Unexpected non-integer value for argc!"),
             };
             self.write_value(&argc_value);
-
-            /*
-             * Step 6: Allocate placeholder for return value
-             */
-
-            /* Step 6.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
-
-            /* Step 6.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!(
-                "Address of return value of main: {}",
-                stringify_address!(self.sp)
-            );
-
-            /* Step 6.3: Save return value */
-            let ret_value_ptr = self.sp;
-            let mut ret_value = value::Value::new(ret_value_ptr, ret_ty);
-
-            /* Step 6.4: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
-
-            /* Step 6.5: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-
-            /* Step 6.6: Push pointer placeholder for return value */
-            self.write_raw_value(ret_value_ptr, self.sp.cast());
-
-            /*
-             * Step 7: Push argv onto stack
-             */
-
-            /* Step 7.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
-
-            /* Step 7.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argv of main: {}", stringify_address!(self.sp));
-
-            /* Step 7.3: Write pointer (of value) to memory */
-            self.write_raw_value(array_value.as_ptr() as *mut u8, self.sp.cast());
-
-            /*
-             * Step 8: Push argc onto stack
-             */
-
-            /* Step 8.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
-
-            /* Step 8.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
-
-            /* Step 8.4: Write value to memory */
-            self.write_raw_value(argc_ptr, self.sp.cast());
 
             /*
              * Step 9: Push return address

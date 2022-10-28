@@ -15,11 +15,11 @@ use crate::interpreter::value;
 /// +------------------------+
 /// | Ptr to Return Value    |
 /// +------------------------+
-/// | Ptr to Parameter <n-1> |
+/// | Parameter <n-1> (copy) |
 /// +------------------------+
 /// | ...                    |
 /// +------------------------+
-/// | Ptr to Parameter 0     |
+/// | Parameter 0 (copy)     |
 /// + -----------------------+
 /// | Return Addr.           |
 /// + -----------------------+ <- Frame Pointer
@@ -196,8 +196,7 @@ impl StackFrame {
 
             offset_parameters.insert(param.get_identifier(), offset);
 
-            let size = size_of::<*mut u8>();
-            offset += size;
+            offset += param.size();
 
             let alignment = interpreter::STACK_ALIGNMENT;
 
@@ -299,11 +298,7 @@ impl interpreter::Interpreter {
             .offset_parameters
             .get(&local_var.as_ref().get_identifier())
         {
-            let ptr: *mut *mut u8 = unsafe { self.fp.add(*offset).cast() };
-
-            /*  Follow pointer to actual parameter */
-            let ptr = self.read_raw_value(ptr);
-
+            let ptr = unsafe { self.fp.add(*offset) };
             return Some(value::Value::new(ptr, local_var.as_ref().ty.clone()));
         }
 
