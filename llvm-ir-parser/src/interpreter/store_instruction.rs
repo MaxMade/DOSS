@@ -1,5 +1,4 @@
 use crate::bitcode::instruction::ProgramCounter;
-use crate::interpreter::value::AsPtr;
 
 use crate::bitcode::store;
 use crate::error;

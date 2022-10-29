@@ -22,7 +22,7 @@ fn main_return_0() {
     let bitcode = bitcode.unwrap();
 
     /* Create interpreter */
-    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -47,7 +47,7 @@ fn main_return_argc() {
     let bitcode = bitcode.unwrap();
 
     /* Create interpreter */
-    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -75,7 +75,7 @@ fn main_return_fn() {
     let bitcode = bitcode.unwrap();
 
     /* Create interpreter */
-    let mut interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);

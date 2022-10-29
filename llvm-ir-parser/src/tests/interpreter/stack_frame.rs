@@ -1,7 +1,5 @@
 #![cfg(test)]
 
-use std::collections::HashMap;
-
 use crate::bitcode;
 use crate::interpreter;
 use crate::tests::common;

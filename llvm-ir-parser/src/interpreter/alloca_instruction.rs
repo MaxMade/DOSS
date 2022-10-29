@@ -1,5 +1,3 @@
-use std::fmt::Display;
-
 use crate::bitcode::alloca;
 use crate::error;
 use crate::interpreter::interpreter;
