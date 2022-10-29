@@ -183,10 +183,15 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 }
             };
 
-        /* Currently functions involving metadata are *not* supported */
-        if param_tys.iter().any(|p| p.as_ref().eq(&ty::Type::Metadata)) {
-            panic!("Currently, functions involving metadata are *not* supported!");
-        }
+        /* Get surrounding function */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!("Unable to find invoking function of call: {}", error);
+                return Err(error);
+            }
+        };
 
         /* Parse function operand */
         let func_operand = match record.operands.get(3) {
@@ -201,48 +206,6 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             Ok(func_operand) => func_operand,
             Err(error) => {
                 log::error!("Unable to process function identifier of call: {}", error);
-                return Err(error);
-            }
-        };
-
-        /* Parse remaining parameters */
-        let mut parameter_operands = Vec::new();
-        for parameter_operand in &record.operands[4..] {
-            let parameter_operand = match self.get_operand(*parameter_operand) {
-                Ok(parameter_operand) => parameter_operand,
-                Err(error) => {
-                    log::error!("Unable to process parameters of call: {}", error);
-                    return Err(error);
-                }
-            };
-
-            parameter_operands.push(parameter_operand);
-        }
-
-        /* Sanity check of parameters */
-        if parameter_operands.len() != param_tys.len() {
-            let error = error::JitError::InvalidRecordOperandNumber;
-            log::error!("Unable to parse all function parameter of call: {}", error);
-            return Err(error);
-        }
-
-        for (parameter_operand, parameter_ty) in parameter_operands.iter().zip(param_tys.iter()) {
-            if parameter_operand.typed() != *parameter_ty {
-                let error = error::JitError::NonCompatibleType;
-                log::error!(
-                    "Declared and provided parameter type do not match: {}",
-                    error
-                );
-                return Err(error);
-            }
-        }
-
-        /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
-            Some(function) => function.clone(),
-            None => {
-                let error = error::JitError::UnknownFunction;
-                log::error!("Unable to find invoking function of call: {}", error);
                 return Err(error);
             }
         };
@@ -277,6 +240,57 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+
+        /* XXX: Currently functions involving metadata are *not* supported. Skipping... */
+        if param_tys.iter().any(|p| p.as_ref().eq(&ty::Type::Metadata)) {
+            log::error!("Skipping LLVM internal function!");
+            let call = instruction::Instruction::Call(Call {
+                pc: self.allocate_pc(),
+                func: func_operand,
+                dst_operand,
+                parameters: vec![],
+                variadic,
+                call_marker,
+            });
+            log::info!("{}", call);
+            let call = instruction::InstructionRef::new(call);
+            function.as_mut().instructions.push(call.clone());
+            self.instructions.push(call);
+
+            return Ok(PhantomData::default());
+        }
+
+        /* Parse remaining parameters */
+        let mut parameter_operands = Vec::new();
+        for parameter_operand in &record.operands[4..] {
+            let parameter_operand = match self.get_operand(*parameter_operand) {
+                Ok(parameter_operand) => parameter_operand,
+                Err(error) => {
+                    log::error!("Unable to process parameters of call: {}", error);
+                    return Err(error);
+                }
+            };
+
+            parameter_operands.push(parameter_operand);
+        }
+
+        /* Sanity check of parameters */
+        if parameter_operands.len() != param_tys.len() {
+            let error = error::JitError::InvalidRecordOperandNumber;
+            log::error!("Unable to parse all function parameter of call: {}", error);
+            return Err(error);
+        }
+
+        for (parameter_operand, parameter_ty) in parameter_operands.iter().zip(param_tys.iter()) {
+            if parameter_operand.typed() != *parameter_ty {
+                let error = error::JitError::NonCompatibleType;
+                log::error!(
+                    "Declared and provided parameter type do not match: {}",
+                    error
+                );
+                return Err(error);
+            }
+        }
 
         let call = instruction::Instruction::Call(Call {
             pc: self.allocate_pc(),
