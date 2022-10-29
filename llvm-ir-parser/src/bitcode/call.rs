@@ -183,6 +183,11 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 }
             };
 
+        /* Currently functions involving metadata are *not* supported */
+        if param_tys.iter().any(|p| p.as_ref().eq(&ty::Type::Metadata)) {
+            panic!("Currently, functions involving metadata are *not* supported!");
+        }
+
         /* Parse function operand */
         let func_operand = match record.operands.get(3) {
             Some(func_operand) => *func_operand,
