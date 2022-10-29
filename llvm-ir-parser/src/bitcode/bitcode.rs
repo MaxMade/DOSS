@@ -11,6 +11,7 @@ use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::identification;
 use crate::bitcode::instruction;
+use crate::bitcode::metadata;
 use crate::bitcode::module;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
@@ -807,7 +808,13 @@ impl Bitcode {
                 log::warn!("TODO: Skipping value symtab: {}", record);
             }
             codes::block_id::BlockID::Metadata => {
-                log::warn!("TODO: Skipping metadata record: {}", record);
+                let _: PhantomData<metadata::Metadata> = match self.process_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process identification entry: {}", error);
+                        return Err(error);
+                    }
+                };
             }
             codes::block_id::BlockID::MetadataAttachment => {
                 log::warn!("TODO: Skipping metadata attachment ID record: {}", record);
