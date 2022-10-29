@@ -13,6 +13,7 @@ pub mod identification;
 pub mod instruction;
 pub mod load;
 pub mod local_variable;
+pub mod metadata;
 pub mod module;
 pub mod operand;
 pub mod record;

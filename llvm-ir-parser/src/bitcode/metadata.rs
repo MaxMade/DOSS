@@ -1,0 +1,282 @@
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::bitreader;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::codes;
+use crate::error;
+
+/// Metadata value
+#[derive(Debug, PartialEq, Clone)]
+pub enum Metadata {
+    /// List of metadata strings.
+    ///
+    /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2140).
+    Strings { strings: Vec<String> },
+
+}
+
+impl Eq for Metadata {}
+
+impl Display for Metadata {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Metadata::Strings { strings } => write!(f, "[{}]", strings.join(", ")),
+        }
+    }
+}
+
+impl ProcessRecord<Metadata> for bitcode::Bitcode {
+    /// Process unabbreviated record within `Metadata` block.
+    ///
+    /// * `record`: Unabbreviated record
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Metadata>, error::JitError> {
+        /* Parse record code */
+        let code = match record.values.get(0) {
+            Some(code) => code,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to parse code of metadata entry: {}", error);
+                return Err(error);
+            }
+        };
+        let code = match code {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to parse code of metadata entry: {}", error);
+                return Err(error);
+            }
+        };
+        let code = match codes::metadata_code::MetadataCode::try_from(code) {
+            Ok(code) => code,
+            Err(error) => {
+                log::error!("Unable to parse code of metadata entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        match code {
+            codes::metadata_code::MetadataCode::Value => todo!(),
+            codes::metadata_code::MetadataCode::Node => todo!(),
+            codes::metadata_code::MetadataCode::Name => todo!(),
+            codes::metadata_code::MetadataCode::DistinctNode => todo!(),
+            codes::metadata_code::MetadataCode::Kind => todo!(),
+            codes::metadata_code::MetadataCode::Location => todo!(),
+            codes::metadata_code::MetadataCode::NamedNode => todo!(),
+            codes::metadata_code::MetadataCode::Attachment => todo!(),
+            codes::metadata_code::MetadataCode::GenericDebug => todo!(),
+            codes::metadata_code::MetadataCode::Subrange => todo!(),
+            codes::metadata_code::MetadataCode::Enumerator => todo!(),
+            codes::metadata_code::MetadataCode::BasicType => todo!(),
+            codes::metadata_code::MetadataCode::File => todo!(),
+            codes::metadata_code::MetadataCode::DerivedType => todo!(),
+            codes::metadata_code::MetadataCode::CompositeType => todo!(),
+            codes::metadata_code::MetadataCode::SubroutineType => todo!(),
+            codes::metadata_code::MetadataCode::CompileUnit => todo!(),
+            codes::metadata_code::MetadataCode::Subprogram => todo!(),
+            codes::metadata_code::MetadataCode::LexicalBlock => todo!(),
+            codes::metadata_code::MetadataCode::LexicalBlockFile => todo!(),
+            codes::metadata_code::MetadataCode::Namespace => todo!(),
+            codes::metadata_code::MetadataCode::TemplateType => todo!(),
+            codes::metadata_code::MetadataCode::TemplateValue => todo!(),
+            codes::metadata_code::MetadataCode::GlobalVar => todo!(),
+            codes::metadata_code::MetadataCode::LocalVar => todo!(),
+            codes::metadata_code::MetadataCode::Expression => todo!(),
+            codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
+            codes::metadata_code::MetadataCode::ImportedEntity => todo!(),
+            codes::metadata_code::MetadataCode::Module => todo!(),
+            codes::metadata_code::MetadataCode::Macro => todo!(),
+            codes::metadata_code::MetadataCode::MacroFile => todo!(),
+            codes::metadata_code::MetadataCode::Strings => {
+                /* Read number of strings */
+                let number = match record.values.get(1) {
+                    Some(number) => number,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse number of metadata string entres: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let number = match number {
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to parse number of metadata string entres: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Read offset of strings */
+                let offset = match record.values.get(2) {
+                    Some(offset) => offset,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse offset of metadata string entres: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let offset = match offset {
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to parse offset of metadata string entres: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Read strings */
+                let strings = match record.values.get(3) {
+                    Some(offset) => offset,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse  metadata strings: {}", error);
+                        return Err(error);
+                    }
+                };
+                let strings = match strings {
+                    record::AbbreviatedRecordOperand::BlobOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse  metadata strings: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Sanity check */
+                if strings.len() < offset {
+                    let error = error::JitError::InvalidRecordOperandType;
+                    log::error!("Unable to parse blob of metadata strings: {}", error);
+                    return Err(error);
+                }
+
+                /* Parse strings */
+                let mut drag = offset;
+                let mut bitreader = bitreader::BitReader::new(
+                    strings[0..offset].iter().map(|e| *e as u8).collect(),
+                );
+                let mut result = Vec::new();
+                for _i in 0..number {
+                    let length = match bitreader.get_variable_width_integer(6) {
+                        Ok(length) => length,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to parse length of next metadata string: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    /* Sanity check */
+                    if drag + length > strings.len() {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to parse next string from blob of metadata strings: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+
+                    let string = String::from_utf8(
+                        strings[drag..drag + length]
+                            .iter()
+                            .map(|e| *e as u8)
+                            .collect(),
+                    )
+                    .unwrap();
+                    result.push(string);
+
+                    drag += length;
+                }
+
+                let metadata = Metadata::Strings { strings: result };
+                log::info!("{}", metadata);
+            }
+            codes::metadata_code::MetadataCode::GlobalDeclAttachment => todo!(),
+            codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
+            codes::metadata_code::MetadataCode::IndexOffset => todo!(),
+            codes::metadata_code::MetadataCode::Index => todo!(),
+            codes::metadata_code::MetadataCode::Label => todo!(),
+            codes::metadata_code::MetadataCode::StringType => todo!(),
+            codes::metadata_code::MetadataCode::CommonBlock => todo!(),
+            codes::metadata_code::MetadataCode::GenericSubrange => todo!(),
+            codes::metadata_code::MetadataCode::ArgList => todo!(),
+        }
+
+        return Ok(PhantomData::default());
+    }
+
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Metadata>, error::JitError> {
+        let code = match codes::metadata_code::MetadataCode::try_from(record.code) {
+            Ok(code) => code,
+            Err(error) => { log::error!("Unable to parse code of metadata entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        match code {
+            codes::metadata_code::MetadataCode::Value => todo!(),
+            codes::metadata_code::MetadataCode::Node => todo!(),
+            codes::metadata_code::MetadataCode::Name => todo!(),
+            codes::metadata_code::MetadataCode::DistinctNode => todo!(),
+            codes::metadata_code::MetadataCode::Kind => todo!(),
+            codes::metadata_code::MetadataCode::Location => todo!(),
+            codes::metadata_code::MetadataCode::NamedNode => todo!(),
+            codes::metadata_code::MetadataCode::Attachment => todo!(),
+            codes::metadata_code::MetadataCode::GenericDebug => todo!(),
+            codes::metadata_code::MetadataCode::Subrange => todo!(),
+            codes::metadata_code::MetadataCode::Enumerator => todo!(),
+            codes::metadata_code::MetadataCode::BasicType => todo!(),
+            codes::metadata_code::MetadataCode::File => todo!(),
+            codes::metadata_code::MetadataCode::DerivedType => todo!(),
+            codes::metadata_code::MetadataCode::CompositeType => todo!(),
+            codes::metadata_code::MetadataCode::SubroutineType => todo!(),
+            codes::metadata_code::MetadataCode::CompileUnit => todo!(),
+            codes::metadata_code::MetadataCode::Subprogram => todo!(),
+            codes::metadata_code::MetadataCode::LexicalBlock => todo!(),
+            codes::metadata_code::MetadataCode::LexicalBlockFile => todo!(),
+            codes::metadata_code::MetadataCode::Namespace => todo!(),
+            codes::metadata_code::MetadataCode::TemplateType => todo!(),
+            codes::metadata_code::MetadataCode::TemplateValue => todo!(),
+            codes::metadata_code::MetadataCode::GlobalVar => todo!(),
+            codes::metadata_code::MetadataCode::LocalVar => todo!(),
+            codes::metadata_code::MetadataCode::Expression => todo!(),
+            codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
+            codes::metadata_code::MetadataCode::ImportedEntity => todo!(),
+            codes::metadata_code::MetadataCode::Module => todo!(),
+            codes::metadata_code::MetadataCode::Macro => todo!(),
+            codes::metadata_code::MetadataCode::MacroFile => todo!(),
+            codes::metadata_code::MetadataCode::Strings => todo!(),
+            codes::metadata_code::MetadataCode::GlobalDeclAttachment => todo!(),
+            codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
+            codes::metadata_code::MetadataCode::IndexOffset => todo!(),
+            codes::metadata_code::MetadataCode::Index => todo!(),
+            codes::metadata_code::MetadataCode::Label => todo!(),
+            codes::metadata_code::MetadataCode::StringType => todo!(),
+            codes::metadata_code::MetadataCode::CommonBlock => todo!(),
+            codes::metadata_code::MetadataCode::GenericSubrange => todo!(),
+            codes::metadata_code::MetadataCode::ArgList => todo!(),
+        }
+    }
+}
