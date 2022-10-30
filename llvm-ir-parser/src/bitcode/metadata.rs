@@ -3,6 +3,8 @@ use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::bitreader;
+use crate::bitcode::constant;
+use crate::bitcode::r#type::Typed;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::codes;
@@ -16,6 +18,10 @@ pub enum Metadata {
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2140).
     Strings { strings: Vec<String> },
 
+    /// Metadata value.
+    ///
+    /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
+    Value { value: constant::ConstantRef },
 }
 
 impl Eq for Metadata {}
@@ -24,6 +30,7 @@ impl Display for Metadata {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Metadata::Strings { strings } => write!(f, "[{}]", strings.join(", ")),
+            Metadata::Value { value } => write!(f, "{}", value),
         }
     }
 }
@@ -230,13 +237,60 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
     ) -> Result<std::marker::PhantomData<Metadata>, error::JitError> {
         let code = match codes::metadata_code::MetadataCode::try_from(record.code) {
             Ok(code) => code,
-            Err(error) => { log::error!("Unable to parse code of metadata entry: {}", error);
+            Err(error) => {
+                log::error!("Unable to parse code of metadata entry: {}", error);
                 return Err(error);
             }
         };
 
         match code {
-            codes::metadata_code::MetadataCode::Value => todo!(),
+            codes::metadata_code::MetadataCode::Value => {
+                /* Parse type of value */
+                let type_idx = match record.operands.get(0) {
+                    Some(type_idx) => *type_idx,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse type of metadata value entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match self.types.get(type_idx) {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse type of metadata value entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Parse value */
+                let value_idx = match record.operands.get(1) {
+                    Some(value_idx) => *value_idx,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse value metadata entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let value = match self.get_constant(value_idx) {
+                    Ok(value) => value,
+                    Err(error) => {
+                        log::error!("Unable to parse value metadata entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                if value.as_ref().typed() != ty {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!("Detected type error of metadata value entry: {}", error);
+                    return Err(error);
+                }
+
+                let metadata = Metadata::Value { value };
+                log::info!("{}", metadata);
+            }
             codes::metadata_code::MetadataCode::Node => todo!(),
             codes::metadata_code::MetadataCode::Name => todo!(),
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
@@ -278,5 +332,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::GenericSubrange => todo!(),
             codes::metadata_code::MetadataCode::ArgList => todo!(),
         }
+
+        return Ok(PhantomData::default());
     }
 }
