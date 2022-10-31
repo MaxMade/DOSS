@@ -21,6 +21,8 @@ pub enum JitError {
     InvalidDLLStorageClassCode { code: usize },
     InvalidPreemptionSpecifierCode { code: usize },
     InvalidCallingConventionCode { code: usize },
+    InvalidDwarfLanguageCode { code: usize },
+    InvalidEmissionKindCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -44,6 +46,7 @@ pub enum JitError {
     UnknownFunction,
     UnknownSymbol,
     InvalidAttributeGroupIndex,
+    UnknownMetadata,
 
     InvalidEntryFunction,
     InvalidPC,
@@ -110,6 +113,12 @@ impl Display for JitError {
             JitError::InvalidCallingConventionCode { code } => {
                 write!(f, "Invalid calling convention code: {}", code)
             }
+            JitError::InvalidDwarfLanguageCode { code } => {
+                write!(f, "Invalid DWARF language code: {}", code)
+            }
+            JitError::InvalidEmissionKindCode { code } => {
+                write!(f, "Invalid emisson kind code: {}", code)
+            }
 
             JitError::UnexpectedEOF => {
                 write!(f, "Unexpected EOF")
@@ -170,6 +179,9 @@ impl Display for JitError {
             }
             JitError::NonCompatibleType => {
                 write!(f, "Non compatible type")
+            }
+            JitError::UnknownMetadata => {
+                write!(f, "Unkown metadata")
             }
 
             JitError::InvalidEntryFunction => {

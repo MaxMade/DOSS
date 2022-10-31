@@ -91,6 +91,10 @@ pub struct Bitcode {
     ///
     /// See [Symtab](crate::bitcode::symtab::Symtab).
     pub symtab: Vec<String>,
+    /// Metadata Table.
+    ///
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    pub metadata: Vec<metadata::MetadataRef>,
 
     /// **Internal** instruction count.
     pub(in crate::bitcode) instruction_count: usize,
@@ -213,6 +217,7 @@ impl Bitcode {
             constants: vec![],
             strtab: vec![],
             symtab: vec![],
+            metadata: vec![],
 
             instruction_count: 0,
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
