@@ -4,6 +4,7 @@ pub mod attribute_kind_code;
 pub mod block_id;
 pub mod block_info_code;
 pub mod calling_convention;
+pub mod checksum_kind;
 pub mod comdat_selection_kind_code;
 pub mod constant_code;
 pub mod debug_emissone_kind;

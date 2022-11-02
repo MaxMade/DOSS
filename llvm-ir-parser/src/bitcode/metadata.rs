@@ -28,6 +28,18 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
     CompileUnit,
+
+    /// Metadata describing a file.
+    ///
+    /// See [`MetadataLoader.cpp#L1607`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1607).
+    File {
+        distinct: bool,
+        file: String,
+        directory: String,
+        checksum_kind: Option<codes::checksum_kind::ChecksumKind>,
+        checksum: Option<String>,
+        source: Option<String>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -37,7 +49,34 @@ impl Display for Metadata {
         match self {
             Metadata::String { string } => write!(f, "\"{}\"", string),
             Metadata::Value { value } => write!(f, "{}", value),
-            Metadata::CompileUnit => write!(f, "CompileUnit (unsupported!)"),
+            Metadata::CompileUnit => write!(f, "distinct !DICompileUnit(unsupported!)"),
+            Metadata::File {
+                distinct,
+                file,
+                directory,
+                checksum_kind,
+                checksum,
+                source,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(
+                    f,
+                    "!DIFile(filename: \"{}\", directory: \"{}\"",
+                    file, directory
+                )?;
+                if let Some(checksum_kind) = checksum_kind {
+                    write!(f, ", checksum_kind: {}", checksum_kind)?;
+                };
+                if let Some(checksum) = checksum {
+                    write!(f, ", checksum: {}", checksum)?;
+                };
+                if let Some(source) = source {
+                    write!(f, ", source: {}", source)?;
+                };
+                write!(f, ")")
+            }
         }
     }
 }
@@ -309,7 +348,171 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::Subrange => todo!(),
             codes::metadata_code::MetadataCode::Enumerator => todo!(),
             codes::metadata_code::MetadataCode::BasicType => todo!(),
-            codes::metadata_code::MetadataCode::File => todo!(),
+            codes::metadata_code::MetadataCode::File => {
+                /* Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => *distinct != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse distinct of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Parse filename */
+                let filename = match record.operands.get(1) {
+                    Some(filename) => *filename,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse filename of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+                let filename = match self.get_metadata(filename) {
+                    Ok(filename) => filename,
+                    Err(error) => {
+                        log::error!("Unable to parse filename of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+                let file = match &*filename.as_ref() {
+                    Metadata::String { string } => string.clone(),
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse filename of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Parse directory */
+                let directory = match record.operands.get(2) {
+                    Some(directory) => *directory,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse directory of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+                let directory = match self.get_metadata(directory) {
+                    Ok(directory) => directory,
+                    Err(error) => {
+                        log::error!("Unable to parse directory of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+                let directory = match &*directory.as_ref() {
+                    Metadata::String { string } => string.clone(),
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse directory of MetadataCode::File: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Parse checksum (if necessary) */
+                let mut checksum_kind = None;
+                let mut checksum = None;
+                if record.operands.len() >= 5 {
+                    let cs_kind = match record.operands.get(3) {
+                        Some(cs_kind) => *cs_kind,
+                        None => {
+                            let error = error::JitError::InvalidRecordOperandNumber;
+                            log::error!(
+                                "Unable to parse checksum kind of MetadataCode::File: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    let cs = match record.operands.get(4) {
+                        Some(cs) => *cs,
+                        None => {
+                            let error = error::JitError::InvalidRecordOperandNumber;
+                            log::error!(
+                                "Unable to parse checksum of MetadataCode::File: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    if cs_kind != 0 && cs != 0 {
+                        checksum_kind = match codes::checksum_kind::ChecksumKind::try_from(cs_kind)
+                        {
+                            Ok(checksum_kind) => Some(checksum_kind),
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to parse checksum kind of MetadataCode::File: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        };
+                    }
+
+                    let cs = match self.get_metadata(cs) {
+                        Ok(cs) => cs,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to parse checksum of MetadataCode::File: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+                    checksum = match &*cs.as_ref() {
+                        Metadata::String { string } => Some(string.clone()),
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!(
+                                "Unable to parse checksum of MetadataCode::File: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+                }
+
+                /* Parse source */
+                let mut source = None;
+                if record.operands.len() == 6 {
+                    let src = match record.operands.get(5) {
+                        Some(src) => *src,
+                        None => {
+                            let error = error::JitError::InvalidRecordOperandNumber;
+                            log::error!("Unable to parse source of MetadataCode::File: {}", error);
+                            return Err(error);
+                        }
+                    };
+                    let src = match self.get_metadata(src) {
+                        Ok(src) => src,
+                        Err(error) => {
+                            log::error!("Unable to parse source of MetadataCode::File: {}", error);
+                            return Err(error);
+                        }
+                    };
+                    source = match &*src.as_ref() {
+                        Metadata::String { string } => Some(string.clone()),
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to parse source of MetadataCode::File: {}", error);
+                            return Err(error);
+                        }
+                    };
+                }
+
+                let metadata = Metadata::File {
+                    distinct,
+                    file,
+                    directory,
+                    checksum_kind,
+                    checksum,
+                    source,
+                };
+                log::info!("{}", metadata);
+                self.metadata.push(MetadataRef::new(metadata));
+            }
             codes::metadata_code::MetadataCode::DerivedType => todo!(),
             codes::metadata_code::MetadataCode::CompositeType => todo!(),
             codes::metadata_code::MetadataCode::SubroutineType => todo!(),
@@ -346,6 +549,16 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 
         return Ok(PhantomData::default());
     }
+
+    fn process_record(
+        &mut self,
+        record: record::Record,
+    ) -> Result<PhantomData<Metadata>, error::JitError> {
+        match record {
+            record::Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
+            record::Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
+        }
+    }
 }
 
 /// Mutable (shared) metadaa reference.
@@ -359,7 +572,7 @@ impl bitcode::Bitcode {
         &self,
         idx: usize,
     ) -> Result<MetadataRef, error::JitError> {
-        if idx > 1 {
+        if idx > 0 {
             if let Some(metadata) = self.metadata.get(idx - 1) {
                 return Ok(metadata.clone());
             }
