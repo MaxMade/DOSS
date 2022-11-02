@@ -23,6 +23,7 @@ pub enum JitError {
     InvalidCallingConventionCode { code: usize },
     InvalidDwarfLanguageCode { code: usize },
     InvalidEmissionKindCode { code: usize },
+    InvalidChecksumKindCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -118,6 +119,9 @@ impl Display for JitError {
             }
             JitError::InvalidEmissionKindCode { code } => {
                 write!(f, "Invalid emisson kind code: {}", code)
+            }
+            JitError::InvalidChecksumKindCode { code } => {
+                write!(f, "Invalid checksum kind code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
