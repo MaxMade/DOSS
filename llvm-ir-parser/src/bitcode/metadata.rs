@@ -40,6 +40,11 @@ pub enum Metadata {
         checksum: Option<String>,
         source: Option<String>,
     },
+
+    /// Metadata node.
+    ///
+    /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
+    Node { values: Vec<MetadataRef> },
 }
 
 impl Eq for Metadata {}
@@ -47,7 +52,7 @@ impl Eq for Metadata {}
 impl Display for Metadata {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Metadata::String { string } => write!(f, "\"{}\"", string),
+            Metadata::String { string } => write!(f, "!\"{}\"", string),
             Metadata::Value { value } => write!(f, "{}", value),
             Metadata::CompileUnit => write!(f, "distinct !DICompileUnit(unsupported!)"),
             Metadata::File {
@@ -77,6 +82,15 @@ impl Display for Metadata {
                 };
                 write!(f, ")")
             }
+            Metadata::Node { values } => write!(
+                f,
+                "!{{{}}}",
+                values
+                    .iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<String>>()
+                    .join(", ")
+            ),
         }
     }
 }
@@ -337,7 +351,24 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 log::info!("{}", metadata);
                 self.metadata.push(MetadataRef::new(metadata));
             }
-            codes::metadata_code::MetadataCode::Node => todo!(),
+            codes::metadata_code::MetadataCode::Node => {
+                let mut values = Vec::new();
+                for operand in &record.operands {
+                    let metadata = match self.get_metadata(*operand) {
+                        Ok(metadata) => metadata,
+                        Err(error) => {
+                            log::error!("Unable to parse value of metadata node: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(metadata);
+                }
+
+                let metadata = Metadata::Node { values };
+                log::info!("{}", metadata);
+                self.metadata.push(MetadataRef::new(metadata));
+            }
             codes::metadata_code::MetadataCode::Name => todo!(),
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
             codes::metadata_code::MetadataCode::Kind => todo!(),
