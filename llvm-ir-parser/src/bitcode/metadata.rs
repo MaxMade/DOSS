@@ -14,15 +14,21 @@ use crate::error;
 /// Metadata value
 #[derive(Debug, PartialEq, Clone)]
 pub enum Metadata {
+    Uninitialized,
+
     /// Single entry of metadata strings list.
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2140).
-    String { string: String },
+    String {
+        string: String,
+    },
 
     /// Metadata value.
     ///
     /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
-    Value { value: constant::ConstantRef },
+    Value {
+        value: constant::ConstantRef,
+    },
 
     /// Metadata describing a compile unit.
     ///
@@ -34,17 +40,19 @@ pub enum Metadata {
     /// See [`MetadataLoader.cpp#L1607`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1607).
     File {
         distinct: bool,
-        file: String,
-        directory: String,
+        file: MetadataRef,
+        directory: MetadataRef,
         checksum_kind: Option<codes::checksum_kind::ChecksumKind>,
-        checksum: Option<String>,
-        source: Option<String>,
+        checksum: Option<MetadataRef>,
+        source: Option<MetadataRef>,
     },
 
     /// Metadata node.
     ///
     /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
-    Node { values: Vec<MetadataRef> },
+    Node {
+        values: Vec<MetadataRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -52,6 +60,7 @@ impl Eq for Metadata {}
 impl Display for Metadata {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Metadata::Uninitialized => write!(f, "(uninitialized)"),
             Metadata::String { string } => write!(f, "!\"{}\"", string),
             Metadata::Value { value } => write!(f, "{}", value),
             Metadata::CompileUnit => write!(f, "distinct !DICompileUnit(unsupported!)"),
@@ -66,11 +75,7 @@ impl Display for Metadata {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
-                write!(
-                    f,
-                    "!DIFile(filename: \"{}\", directory: \"{}\"",
-                    file, directory
-                )?;
+                write!(f, "!DIFile(filename: {}, directory: {}", file, directory)?;
                 if let Some(checksum_kind) = checksum_kind {
                     write!(f, ", checksum_kind: {}", checksum_kind)?;
                 };
@@ -271,7 +276,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 
                     let metadata = Metadata::String { string };
                     log::info!("{}", metadata);
-                    self.metadata.push(MetadataRef::new(metadata));
+                    self.update_metadata(metadata);
 
                     drag += length;
                 }
@@ -349,14 +354,15 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 
                 let metadata = Metadata::Value { value };
                 log::info!("{}", metadata);
-                self.metadata.push(MetadataRef::new(metadata));
+                self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
                 let mut values = Vec::new();
                 for operand in &record.operands {
-                    let metadata = match self.get_metadata(*operand) {
-                        Ok(metadata) => metadata,
-                        Err(error) => {
+                    let metadata = match self.get_or_create_metadata(*operand) {
+                        Some(metadata) => metadata,
+                        None => {
+                            let error = error::JitError::UnknownMetadata;
                             log::error!("Unable to parse value of metadata node: {}", error);
                             return Err(error);
                         }
@@ -367,7 +373,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 
                 let metadata = Metadata::Node { values };
                 log::info!("{}", metadata);
-                self.metadata.push(MetadataRef::new(metadata));
+                self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Name => todo!(),
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
@@ -391,25 +397,18 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 };
 
                 /* Parse filename */
-                let filename = match record.operands.get(1) {
-                    Some(filename) => *filename,
+                let file = match record.operands.get(1) {
+                    Some(file) => *file,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse filename of MetadataCode::File: {}", error);
                         return Err(error);
                     }
                 };
-                let filename = match self.get_metadata(filename) {
-                    Ok(filename) => filename,
-                    Err(error) => {
-                        log::error!("Unable to parse filename of MetadataCode::File: {}", error);
-                        return Err(error);
-                    }
-                };
-                let file = match &*filename.as_ref() {
-                    Metadata::String { string } => string.clone(),
-                    _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                let file = match self.get_or_create_metadata(file) {
+                    Some(file) => file,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
                         log::error!("Unable to parse filename of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -424,17 +423,10 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                let directory = match self.get_metadata(directory) {
-                    Ok(directory) => directory,
-                    Err(error) => {
-                        log::error!("Unable to parse directory of MetadataCode::File: {}", error);
-                        return Err(error);
-                    }
-                };
-                let directory = match &*directory.as_ref() {
-                    Metadata::String { string } => string.clone(),
-                    _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                let directory = match self.get_or_create_metadata(directory) {
+                    Some(directory) => directory,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
                         log::error!("Unable to parse directory of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -482,20 +474,10 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         };
                     }
 
-                    let cs = match self.get_metadata(cs) {
-                        Ok(cs) => cs,
-                        Err(error) => {
-                            log::error!(
-                                "Unable to parse checksum of MetadataCode::File: {}",
-                                error
-                            );
-                            return Err(error);
-                        }
-                    };
-                    checksum = match &*cs.as_ref() {
-                        Metadata::String { string } => Some(string.clone()),
-                        _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                    checksum = match self.get_or_create_metadata(cs) {
+                        Some(cs) => Some(cs),
+                        None => {
+                            let error = error::JitError::UnknownMetadata;
                             log::error!(
                                 "Unable to parse checksum of MetadataCode::File: {}",
                                 error
@@ -516,17 +498,10 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                             return Err(error);
                         }
                     };
-                    let src = match self.get_metadata(src) {
-                        Ok(src) => src,
-                        Err(error) => {
-                            log::error!("Unable to parse source of MetadataCode::File: {}", error);
-                            return Err(error);
-                        }
-                    };
-                    source = match &*src.as_ref() {
-                        Metadata::String { string } => Some(string.clone()),
-                        _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                    source = match self.get_or_create_metadata(src) {
+                        Some(src) => Some(src),
+                        None => {
+                            let error = error::JitError::UnknownMetadata;
                             log::error!("Unable to parse source of MetadataCode::File: {}", error);
                             return Err(error);
                         }
@@ -542,7 +517,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     source,
                 };
                 log::info!("{}", metadata);
-                self.metadata.push(MetadataRef::new(metadata));
+                self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::DerivedType => todo!(),
             codes::metadata_code::MetadataCode::CompositeType => todo!(),
@@ -550,7 +525,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::CompileUnit => {
                 let metadata = Metadata::CompileUnit;
                 log::info!("{}", metadata);
-                self.metadata.push(MetadataRef::new(metadata));
+                self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Subprogram => todo!(),
             codes::metadata_code::MetadataCode::LexicalBlock => todo!(),
@@ -592,23 +567,41 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
     }
 }
 
-/// Mutable (shared) metadaa reference.
+/// Mutable (shared) metadata reference.
 pub type MetadataRef = reference::Reference<Metadata>;
 
 impl bitcode::Bitcode {
-    /// Get metadata from index
+    /// Get metadata for provided index. If no entry with the respective index exists, create an
+    /// uninitialized one and return it.
     ///
     /// * `idx`: 1-based index to metadata table.
-    pub(in crate::bitcode) fn get_metadata(
-        &self,
-        idx: usize,
-    ) -> Result<MetadataRef, error::JitError> {
+    pub(in crate::bitcode) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataRef> {
         if idx > 0 {
-            if let Some(metadata) = self.metadata.get(idx - 1) {
-                return Ok(metadata.clone());
+            // Create additional entries
+            if idx > self.metadata.len() {
+                self.metadata
+                    .resize(idx, MetadataRef::new(Metadata::Uninitialized));
             }
+
+            // Return reference to entry
+            return Some(self.metadata[idx - 1].clone());
         }
 
-        return Err(error::JitError::UnknownMetadata);
+        return None;
+    }
+
+    /// Update entry of metadata table.
+    ///
+    /// * `metadata`: Source metadata.
+    pub(in crate::bitcode) fn update_metadata(&mut self, metadata: Metadata) {
+        assert!(self.current_metadata_idx <= self.metadata.len());
+
+        if self.current_metadata_idx < self.metadata.len() {
+            *self.metadata[self.current_metadata_idx].as_mut() = metadata;
+        } else {
+            self.metadata.push(MetadataRef::new(metadata));
+        }
+
+        self.current_metadata_idx += 1;
     }
 }
