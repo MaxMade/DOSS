@@ -177,6 +177,15 @@ pub struct Bitcode {
     ///
     /// See [Function](crate::bitcode::function::Function).
     pub(in crate::bitcode) current_function_idx: usize,
+    /// **Internal** metadata counter.
+    ///
+    /// The LLVM bitcode format allows forward references to metadata entries. Hereby, the
+    /// `Bitcode` parser may create uninitialized entries which will be replaced at the time of
+    /// definition. Therefore, the it must keep track of the next valid index within the metadata
+    /// table.
+    ///
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    pub(in crate::bitcode) current_metadata_idx: usize,
 }
 
 impl Bitcode {
@@ -230,6 +239,7 @@ impl Bitcode {
             current_settype: None,
             operands: VecDeque::new(),
             current_function_idx: 0,
+            current_metadata_idx: 0,
         };
 
         /* Try parsing bitcode */
