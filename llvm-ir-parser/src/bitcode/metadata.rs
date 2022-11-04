@@ -53,6 +53,18 @@ pub enum Metadata {
     Node {
         values: Vec<MetadataRef>,
     },
+
+    /// Name of metadata node.
+    Name {
+        name: String,
+    },
+
+    /// Named metadata node.
+    ///
+    /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
+    NamedNode {
+        values: Vec<MetadataRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -88,6 +100,16 @@ impl Display for Metadata {
                 write!(f, ")")
             }
             Metadata::Node { values } => write!(
+                f,
+                "!{{{}}}",
+                values
+                    .iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<String>>()
+                    .join(", ")
+            ),
+            Metadata::Name { name } => write!(f, "{}", name),
+            Metadata::NamedNode { values } => write!(
                 f,
                 "!{{{}}}",
                 values
@@ -136,7 +158,48 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
         match code {
             codes::metadata_code::MetadataCode::Value => todo!(),
             codes::metadata_code::MetadataCode::Node => todo!(),
-            codes::metadata_code::MetadataCode::Name => todo!(),
+            codes::metadata_code::MetadataCode::Name => {
+                /* Read name */
+                let mut name = String::new();
+                let operand = match record.values.get(1) {
+                    Some(operand) => operand,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse metadata name entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                match operand {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => {
+                        for value in values {
+                            match value {
+                                record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                                | record::AbbreviatedRecordOperand::VariableWidthOperand {
+                                    value,
+                                } => {
+                                    name.push(char::from_u32(*value as u32).unwrap_or('�'));
+                                }
+                                _ => {
+                                    let error = error::JitError::InvalidRecordOperandType;
+                                    log::error!(
+                                        "Unable to parse character of metadata name entry: {}",
+                                        error
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to parse metadata name entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let metadata = Metadata::Name { name };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
             codes::metadata_code::MetadataCode::Kind => todo!(),
             codes::metadata_code::MetadataCode::Location => todo!(),
@@ -379,7 +442,25 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
             codes::metadata_code::MetadataCode::Kind => todo!(),
             codes::metadata_code::MetadataCode::Location => todo!(),
-            codes::metadata_code::MetadataCode::NamedNode => todo!(),
+            codes::metadata_code::MetadataCode::NamedNode => {
+                let mut values = Vec::new();
+                for operand in &record.operands {
+                    let metadata = match self.get_or_create_metadata(*operand + 1) {
+                        Some(metadata) => metadata,
+                        None => {
+                            let error = error::JitError::UnknownMetadata;
+                            log::error!("Unable to parse value of metadata node: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(metadata.clone());
+                }
+
+                let metadata = Metadata::NamedNode { values };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::Attachment => todo!(),
             codes::metadata_code::MetadataCode::GenericDebug => todo!(),
             codes::metadata_code::MetadataCode::Subrange => todo!(),
@@ -571,8 +652,8 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 pub type MetadataRef = reference::Reference<Metadata>;
 
 impl bitcode::Bitcode {
-    /// Get metadata for provided index. If no entry with the respective index exists, create an
-    /// uninitialized one and return it.
+    /// Get raw metadata for provided index. If no entry with the respective index exists, create
+    /// an uninitialized one and return it.
     ///
     /// * `idx`: 1-based index to metadata table.
     pub(in crate::bitcode) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataRef> {
@@ -590,7 +671,7 @@ impl bitcode::Bitcode {
         return None;
     }
 
-    /// Update entry of metadata table.
+    /// Update entries of metadata tables.
     ///
     /// * `metadata`: Source metadata.
     pub(in crate::bitcode) fn update_metadata(&mut self, metadata: Metadata) {
@@ -600,7 +681,7 @@ impl bitcode::Bitcode {
             *self.metadata[self.current_metadata_idx].as_mut() = metadata;
         } else {
             self.metadata.push(MetadataRef::new(metadata));
-        }
+        };
 
         self.current_metadata_idx += 1;
     }
