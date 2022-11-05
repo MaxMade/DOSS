@@ -33,7 +33,21 @@ pub enum Metadata {
     /// Metadata describing a compile unit.
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
-    CompileUnit,
+    CompileUnit {
+        source_language: codes::dwarf_code::Language,
+        file_name: MetadataRef,
+        producer: MetadataRef,
+        optimized: bool,
+        flags: Option<MetadataRef>,
+        runtime_version: usize,
+        split_debug_filename: Option<MetadataRef>,
+        emission_kind: codes::debug_emissone_kind::DebugEmissionKind,
+        enum_types: Option<MetadataRef>,
+        retained_types: Option<MetadataRef>,
+        list_subprograms: Option<MetadataRef>,
+        global_variables: Option<MetadataRef>,
+        imported_entries: Option<MetadataRef>,
+    },
 
     /// Metadata describing a file.
     ///
@@ -75,7 +89,52 @@ impl Display for Metadata {
             Metadata::Uninitialized => write!(f, "(uninitialized)"),
             Metadata::String { string } => write!(f, "!\"{}\"", string),
             Metadata::Value { value } => write!(f, "{}", value),
-            Metadata::CompileUnit => write!(f, "distinct !DICompileUnit(unsupported!)"),
+            Metadata::CompileUnit {
+                source_language,
+                file_name,
+                producer,
+                optimized,
+                flags,
+                runtime_version,
+                split_debug_filename,
+                emission_kind,
+                enum_types,
+                retained_types,
+                list_subprograms,
+                global_variables,
+                imported_entries,
+            } => {
+                write!(f, "distinct !DICompileUnit(")?;
+                write!(
+                    f,
+                    "language: {}, file: {}, producer: {}, isOptimized: {}",
+                    source_language, file_name, producer, optimized
+                )?;
+                if let Some(flags) = flags {
+                    write!(f, ", flags: {}", flags)?;
+                }
+                write!(f, ", runtime_version: {}", runtime_version)?;
+                if let Some(split_debug_filename) = split_debug_filename {
+                    write!(f, ", splitDebugFilename: {}", split_debug_filename)?;
+                }
+                write!(f, ", emissionKind: {}", emission_kind)?;
+                if let Some(enum_types) = enum_types {
+                    write!(f, ", enumTypes: {}", enum_types)?;
+                }
+                if let Some(retained_types) = retained_types {
+                    write!(f, ", retainedTypes: {}", retained_types)?;
+                }
+                if let Some(list_subprograms) = list_subprograms {
+                    write!(f, ", listSubprograms: {}", list_subprograms)?;
+                }
+                if let Some(global_variables) = global_variables {
+                    write!(f, ", globalVariables: {}", global_variables)?;
+                }
+                if let Some(imported_entries) = imported_entries {
+                    write!(f, ", importedEntries: {}", imported_entries)?;
+                }
+                write!(f, ")")
+            }
             Metadata::File {
                 distinct,
                 file,
@@ -604,7 +663,243 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::CompositeType => todo!(),
             codes::metadata_code::MetadataCode::SubroutineType => todo!(),
             codes::metadata_code::MetadataCode::CompileUnit => {
-                let metadata = Metadata::CompileUnit;
+                /* Skip operand 0: CompileUnit is *always* distinct. */
+
+                /* Operand 1: Parse source language */
+                let source_language = match record.operands.get(1) {
+                    Some(source_language) => *source_language,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse source language of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let source_language = match codes::dwarf_code::Language::try_from(source_language) {
+                    Ok(source_language) => source_language,
+                    Err(error) => {
+                        log::error!("Unable to parse source language of metadata compile unit as DWARF language: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Parse file name */
+                let file_name = match record.operands.get(2) {
+                    Some(file_name_idx) => *file_name_idx,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse file name of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let file_name = match self.get_or_create_metadata(file_name) {
+                    Some(file_name) => file_name,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
+                        log::error!(
+                            "Unable to parse file name of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 3: Parse producer */
+                let producer = match record.operands.get(3) {
+                    Some(producer) => *producer,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse producer of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let producer = match self.get_or_create_metadata(producer) {
+                    Some(producer) => producer,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
+                        log::error!(
+                            "Unable to parse producer of metadata comile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 4: Optimization flag */
+                let optimized = match record.operands.get(4) {
+                    Some(optimized) => *optimized != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse optimization flag of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 5: Parse flags */
+                let flags = match record.operands.get(5) {
+                    Some(flags) => *flags,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse flags of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let flags = self.get_or_create_metadata(flags);
+
+                /* Operand 6: Parse runtime version */
+                let runtime_version = match record.operands.get(6) {
+                    Some(runtime_version) => *runtime_version,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse runtime version of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 7: Parse split debug filename */
+                let split_debug_filename = match record.operands.get(7) {
+                    Some(split_debug_filename) => *split_debug_filename,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to split split debug filename of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let split_debug_filename = self.get_or_create_metadata(split_debug_filename);
+
+                /* Operand 8: Parse emission kind */
+                let emission_kind = match record.operands.get(8) {
+                    Some(emission_kind) => *emission_kind,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse emisson kind of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let emission_kind =
+                    match codes::debug_emissone_kind::DebugEmissionKind::try_from(emission_kind) {
+                        Ok(emission_kind) => emission_kind,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to parse emisson kind of metadata compile unit entr: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                /* Operand 9: Parse enum types */
+                let enum_types = match record.operands.get(9) {
+                    Some(enum_types) => *enum_types,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to split split debug filename of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let enum_types = self.get_or_create_metadata(enum_types);
+
+                /* Operand 10: Parse retained types */
+                let retained_types = match record.operands.get(10) {
+                    Some(retained_types) => *retained_types,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to split split debug filename of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let retained_types = self.get_or_create_metadata(retained_types);
+
+                /* Operand 11: Parse list of subprograms */
+                let list_subprograms = match record.operands.get(11) {
+                    Some(list_subprograms) => *list_subprograms,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse list subprograms of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let list_subprograms = self.get_or_create_metadata(list_subprograms);
+
+                /* Operand 12: Parse global variables */
+                let global_variables = match record.operands.get(12) {
+                    Some(global_variables) => *global_variables,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to split split debug filename of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let global_variables = self.get_or_create_metadata(global_variables);
+
+                /* Operand 13: Parse imported entries */
+                let imported_entries = match record.operands.get(13) {
+                    Some(imported_entries) => *imported_entries,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to split split debug filename of metadata compile unit entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let imported_entries = self.get_or_create_metadata(imported_entries);
+
+                for operand in &record.operands[14..] {
+                    log::error!("Ignoring \"{}\" of metadata compile unit entry", operand);
+                }
+
+                let metadata = Metadata::CompileUnit {
+                    source_language,
+                    file_name,
+                    producer,
+                    optimized,
+                    flags,
+                    runtime_version,
+                    split_debug_filename,
+                    emission_kind,
+                    enum_types,
+                    retained_types,
+                    list_subprograms,
+                    global_variables,
+                    imported_entries,
+                };
                 log::info!("{}", metadata);
                 self.update_metadata(metadata);
             }
