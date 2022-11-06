@@ -92,6 +92,19 @@ pub enum Metadata {
         line: usize,
         ty: Option<MetadataRef>,
     },
+
+    /// Basic type.
+    ///
+    /// See [`MetadataLoader.cpp#L1406`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1406).
+    BasicType {
+        distinct: bool,
+        tag: usize,
+        name: MetadataRef,
+        size: usize,
+        alignment: usize,
+        encoding: codes::dwarf_code::AttributeType,
+        debug_info_flag: Option<codes::debug_info_code::Flag>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -213,6 +226,38 @@ impl Display for Metadata {
                 write!(f, ", line: {}", line)?;
                 if let Some(ty) = ty {
                     write!(f, ", type: {}", ty)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::BasicType {
+                distinct,
+                tag,
+                name,
+                size,
+                alignment,
+                encoding,
+                debug_info_flag,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIBasicType(")?;
+                write!(f, "name: {}", name)?;
+                if tag != &0 {
+                    write!(f, ", tag: {}", tag)?;
+                }
+                write!(f, ", size: {}", size)?;
+                if alignment != &0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
+                write!(f, ", encoding: {}", encoding)?;
+                if let Some(debug_info_flag) = debug_info_flag {
+                    match debug_info_flag {
+                        codes::debug_info_code::Flag::Zero => { /* Nothing to do here */ }
+                        _ => {
+                            write!(f, ", debugInfoFlag: {}", debug_info_flag)?;
+                        }
+                    }
                 }
                 write!(f, ")")
             }
@@ -569,7 +614,140 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::GenericDebug => todo!(),
             codes::metadata_code::MetadataCode::Subrange => todo!(),
             codes::metadata_code::MetadataCode::Enumerator => todo!(),
-            codes::metadata_code::MetadataCode::BasicType => todo!(),
+            codes::metadata_code::MetadataCode::BasicType => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => *distinct != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse tag */
+                let tag = match record.operands.get(1) {
+                    Some(tag) => *tag,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse tag of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Tag: {}", tag);
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(name) => *name,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse name of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let name = match self.get_or_create_metadata(name) {
+                    Some(name) => name,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
+                        log::error!(
+                            "Unable to parse name of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Name: {}", name);
+
+                /* Operand 3: Parse size */
+                let size = match record.operands.get(3) {
+                    Some(size) => *size,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse size of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Size: {}", size);
+
+                /* Operand 4: Parse alignment */
+                let alignment = match record.operands.get(4) {
+                    Some(alignment) => *alignment,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse alignment of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Alignment: {}", alignment);
+
+                /* Operand 5: Parse encoding */
+                let encoding = match record.operands.get(5) {
+                    Some(encoding) => *encoding,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse encoding of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let encoding = match codes::dwarf_code::AttributeType::try_from(encoding) {
+                    Ok(encoding) => encoding,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse encoding of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Encoding: {}", encoding);
+
+                /* (Optional) operand 6: Parse debug info flag */
+                let debug_info_flag = match record.operands.get(6) {
+                    Some(debug_info_flag) => {
+                        match codes::debug_info_code::Flag::try_from(*debug_info_flag) {
+                            Ok(debug_info_flag) => Some(debug_info_flag),
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to parse debug info flag of metadata subprogram entry: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        }
+                    }
+                    None => None,
+                };
+
+                let metadata = Metadata::BasicType {
+                    distinct,
+                    tag,
+                    name,
+                    size,
+                    alignment,
+                    encoding,
+                    debug_info_flag,
+                };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::File => {
                 /* Parse distinct */
                 let distinct = match record.operands.get(0) {
@@ -989,7 +1167,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Scope: {}", scope);
 
                 /* Operand 2: Parse name */
                 let name = match record.operands.get(2) {
@@ -1014,7 +1191,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Name: {}", name);
 
                 /* Operand 3: Parse linkage name */
                 let linkage_name = match record.operands.get(3) {
@@ -1029,12 +1205,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
                 let linkage_name = self.get_or_create_metadata(linkage_name);
-                log::info!(
-                    "Linkage name: {}",
-                    linkage_name
-                        .as_ref()
-                        .map_or("None".to_string(), |e| e.to_string())
-                );
 
                 /* Operand 4: Parse file */
                 let file = match record.operands.get(4) {
@@ -1049,10 +1219,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
                 let file = self.get_or_create_metadata(file);
-                log::info!(
-                    "File: {}",
-                    file.as_ref().map_or("None".to_string(), |e| e.to_string())
-                );
 
                 /* Operand 5: Parse line */
                 let line = match record.operands.get(5) {
@@ -1066,7 +1232,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("line: {}", line);
 
                 /* Operand 6: Parse type */
                 let ty = match record.operands.get(6) {
@@ -1078,10 +1243,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
                 let ty = self.get_or_create_metadata(ty);
-                log::info!(
-                    "Type: {}",
-                    ty.as_ref().map_or("None".to_string(), |e| e.to_string())
-                );
 
                 for (i, operand) in record.operands[7..].iter().enumerate() {
                     log::warn!(

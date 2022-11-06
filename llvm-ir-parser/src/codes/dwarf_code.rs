@@ -187,3 +187,99 @@ impl TryFrom<usize> for Language {
         }
     }
 }
+
+/// DWARF attribute type codes.
+///
+/// See [`Dwarf.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/BinaryFormat/Dwarf.def#L702).
+#[derive(Debug, Clone, PartialEq)]
+pub enum AttributeType {
+    Address = 0x01,
+    Boolean = 0x02,
+    ComplexFloat = 0x03,
+    Float = 0x04,
+    Signed = 0x05,
+    SignedChar = 0x06,
+    Unsigned = 0x07,
+    UnsignedChar = 0x08,
+    ImaginaryFloat = 0x09,
+    PackedDecimal = 0x0a,
+    NumericString = 0x0b,
+    Edited = 0x0c,
+    SignedFixed = 0x0d,
+    UnsignedFixed = 0x0e,
+    DecimalFloat = 0x0f,
+    Utf = 0x10,
+    Ucs = 0x11,
+    Ascii = 0x12,
+}
+
+impl Display for AttributeType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AttributeType::Address => write!(f, "DW_ATE_address"),
+            AttributeType::Boolean => write!(f, "DW_ATE_boolean"),
+            AttributeType::ComplexFloat => write!(f, "DW_ATE_complex_float"),
+            AttributeType::Float => write!(f, "DW_ATE_flaot"),
+            AttributeType::Signed => write!(f, "DW_ATE_signed"),
+            AttributeType::SignedChar => write!(f, "DW_ATE_signed_char"),
+            AttributeType::Unsigned => write!(f, "DW_ATE_unsigned"),
+            AttributeType::UnsignedChar => write!(f, "DW_ATE_unsigned_char"),
+            AttributeType::ImaginaryFloat => write!(f, "DW_ATE_imaginary_float"),
+            AttributeType::PackedDecimal => write!(f, "DW_ATE_packed_decimal"),
+            AttributeType::NumericString => write!(f, "DW_ATE_numeric_string"),
+            AttributeType::Edited => write!(f, "DW_ATE_edited"),
+            AttributeType::SignedFixed => write!(f, "DW_ATE_signed_fixed"),
+            AttributeType::UnsignedFixed => write!(f, "DW_ATE_unsigned_fixed"),
+            AttributeType::DecimalFloat => write!(f, "DW_ATE_decimal_float"),
+            AttributeType::Utf => write!(f, "DW_ATE_UTF"),
+            AttributeType::Ucs => write!(f, "DW_ATE_UCS"),
+            AttributeType::Ascii => write!(f, "DW_ATE_ASCII"),
+        }
+    }
+}
+
+impl TryFrom<usize> for AttributeType {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Address as usize {
+            return Ok(Self::Address);
+        } else if value == Self::Boolean as usize {
+            return Ok(Self::Boolean);
+        } else if value == Self::ComplexFloat as usize {
+            return Ok(Self::ComplexFloat);
+        } else if value == Self::Float as usize {
+            return Ok(Self::Float);
+        } else if value == Self::Signed as usize {
+            return Ok(Self::Signed);
+        } else if value == Self::SignedChar as usize {
+            return Ok(Self::SignedChar);
+        } else if value == Self::Unsigned as usize {
+            return Ok(Self::Unsigned);
+        } else if value == Self::UnsignedChar as usize {
+            return Ok(Self::UnsignedChar);
+        } else if value == Self::ImaginaryFloat as usize {
+            return Ok(Self::ImaginaryFloat);
+        } else if value == Self::PackedDecimal as usize {
+            return Ok(Self::PackedDecimal);
+        } else if value == Self::NumericString as usize {
+            return Ok(Self::NumericString);
+        } else if value == Self::Edited as usize {
+            return Ok(Self::Edited);
+        } else if value == Self::SignedFixed as usize {
+            return Ok(Self::SignedFixed);
+        } else if value == Self::UnsignedFixed as usize {
+            return Ok(Self::UnsignedFixed);
+        } else if value == Self::DecimalFloat as usize {
+            return Ok(Self::DecimalFloat);
+        } else if value == Self::Utf as usize {
+            return Ok(Self::Utf);
+        } else if value == Self::Ucs as usize {
+            return Ok(Self::Ucs);
+        } else if value == Self::Ascii as usize {
+            return Ok(Self::Ascii);
+        } else {
+            return Err(error::JitError::InvalidDwarfAttributeCode { code: value });
+        }
+    }
+}
