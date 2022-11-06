@@ -95,6 +95,10 @@ pub struct Bitcode {
     ///
     /// See [Metadata](crate::bitcode::metadata::Metadata).
     pub metadata: Vec<metadata::MetadataRef>,
+    /// Named Metadata Table.
+    ///
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    pub named_metadata: HashMap<String, metadata::MetadataRef>,
 
     /// **Internal** instruction count.
     pub(in crate::bitcode) instruction_count: usize,
@@ -181,11 +185,19 @@ pub struct Bitcode {
     ///
     /// The LLVM bitcode format allows forward references to metadata entries. Hereby, the
     /// `Bitcode` parser may create uninitialized entries which will be replaced at the time of
-    /// definition. Therefore, the it must keep track of the next valid index within the metadata
-    /// table.
+    /// definition. Therefore, it must keep track of the next valid index within the actual
+    /// metadata table.
     ///
     /// See [Metadata](crate::bitcode::metadata::Metadata).
     pub(in crate::bitcode) current_metadata_idx: usize,
+    /// Raw metadata Table (excluding e.g. [Metadata::Value](crate::bitcode::metadata::Metadata::Value))
+    ///
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    pub(in crate::bitcode) raw_metadata: Vec<metadata::MetadataRef>,
+    /// Name of next [Metadata::NamedNode](crate::bitcode::metadata::Metadata::NamedNode).
+    ///
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    pub(in crate::bitcode) current_metadata_name: Option<String>,
 }
 
 impl Bitcode {
@@ -227,6 +239,7 @@ impl Bitcode {
             strtab: vec![],
             symtab: vec![],
             metadata: vec![],
+            named_metadata: HashMap::new(),
 
             instruction_count: 0,
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
@@ -240,6 +253,8 @@ impl Bitcode {
             operands: VecDeque::new(),
             current_function_idx: 0,
             current_metadata_idx: 0,
+            raw_metadata: vec![],
+            current_metadata_name: None,
         };
 
         /* Try parsing bitcode */
