@@ -255,9 +255,9 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
 
-                let metadata = Metadata::Name { name };
+                let metadata = Metadata::Name { name: name.clone() };
                 log::info!("{}", metadata);
-                self.update_metadata(metadata);
+                self.current_metadata_name = Some(name);
             }
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
             codes::metadata_code::MetadataCode::Kind => todo!(),
@@ -518,7 +518,9 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 
                 let metadata = Metadata::NamedNode { values };
                 log::info!("{}", metadata);
-                self.update_metadata(metadata);
+
+                let name = self.current_metadata_name.as_ref().unwrap_or(&"�".to_string()).clone();
+                self.named_metadata.insert(name, MetadataRef::new(metadata));
             }
             codes::metadata_code::MetadataCode::Attachment => todo!(),
             codes::metadata_code::MetadataCode::GenericDebug => todo!(),
@@ -954,13 +956,13 @@ impl bitcode::Bitcode {
     pub(in crate::bitcode) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataRef> {
         if idx > 0 {
             // Create additional entries
-            if idx > self.metadata.len() {
-                self.metadata
+            if idx > self.raw_metadata.len() {
+                self.raw_metadata
                     .resize(idx, MetadataRef::new(Metadata::Uninitialized));
             }
 
             // Return reference to entry
-            return Some(self.metadata[idx - 1].clone());
+            return Some(self.raw_metadata[idx - 1].clone());
         }
 
         return None;
@@ -970,12 +972,12 @@ impl bitcode::Bitcode {
     ///
     /// * `metadata`: Source metadata.
     pub(in crate::bitcode) fn update_metadata(&mut self, metadata: Metadata) {
-        assert!(self.current_metadata_idx <= self.metadata.len());
+        assert!(self.current_metadata_idx <= self.raw_metadata.len());
 
-        if self.current_metadata_idx < self.metadata.len() {
-            *self.metadata[self.current_metadata_idx].as_mut() = metadata;
+        if self.current_metadata_idx < self.raw_metadata.len() {
+            *self.raw_metadata[self.current_metadata_idx].as_mut() = metadata;
         } else {
-            self.metadata.push(MetadataRef::new(metadata));
+            self.raw_metadata.push(MetadataRef::new(metadata));
         };
 
         self.current_metadata_idx += 1;
