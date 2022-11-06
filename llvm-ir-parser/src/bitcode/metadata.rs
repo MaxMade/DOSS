@@ -79,6 +79,19 @@ pub enum Metadata {
     NamedNode {
         values: Vec<MetadataRef>,
     },
+
+    /// Subprogram node.
+    ///
+    /// See [`MetadataLoader.cpp#L1660`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1660).
+    Subprogram {
+        distinct: bool,
+        scope: MetadataRef,
+        name: MetadataRef,
+        linkage_name: Option<MetadataRef>,
+        file: Option<MetadataRef>,
+        line: usize,
+        ty: Option<MetadataRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -177,6 +190,32 @@ impl Display for Metadata {
                     .collect::<Vec<String>>()
                     .join(", ")
             ),
+            Metadata::Subprogram {
+                distinct,
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DISubprogram(name: {}", name)?;
+                write!(f, ", scope: {}", scope)?;
+                if let Some(linkage_name) = linkage_name {
+                    write!(f, ", linkageName: {}", linkage_name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                write!(f, ", line: {}", line)?;
+                if let Some(ty) = ty {
+                    write!(f, ", type: {}", ty)?;
+                }
+                write!(f, ")")
+            }
         }
     }
 }
@@ -519,7 +558,11 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 let metadata = Metadata::NamedNode { values };
                 log::info!("{}", metadata);
 
-                let name = self.current_metadata_name.as_ref().unwrap_or(&"�".to_string()).clone();
+                let name = self
+                    .current_metadata_name
+                    .as_ref()
+                    .unwrap_or(&"�".to_string())
+                    .clone();
                 self.named_metadata.insert(name, MetadataRef::new(metadata));
             }
             codes::metadata_code::MetadataCode::Attachment => todo!(),
@@ -883,8 +926,12 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 };
                 let imported_entries = self.get_or_create_metadata(imported_entries);
 
-                for operand in &record.operands[14..] {
-                    log::error!("Ignoring \"{}\" of metadata compile unit entry", operand);
+                for (i, operand) in record.operands[14..].iter().enumerate() {
+                    log::warn!(
+                        "Ignoring operand {} (\"{}\") of metadata compile unit entry",
+                        14 + i,
+                        operand
+                    );
                 }
 
                 let metadata = Metadata::CompileUnit {
@@ -905,7 +952,157 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 log::info!("{}", metadata);
                 self.update_metadata(metadata);
             }
-            codes::metadata_code::MetadataCode::Subprogram => todo!(),
+            codes::metadata_code::MetadataCode::Subprogram => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => *distinct != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse scope */
+                let scope = match record.operands.get(1) {
+                    Some(scope) => *scope,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse scope of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let scope = match self.get_or_create_metadata(scope) {
+                    Some(scope) => scope,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
+                        log::error!(
+                            "Unable to parse scope of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Scope: {}", scope);
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(name) => *name,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse name of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let name = match self.get_or_create_metadata(name) {
+                    Some(name) => name,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
+                        log::error!(
+                            "Unable to parse name of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("Name: {}", name);
+
+                /* Operand 3: Parse linkage name */
+                let linkage_name = match record.operands.get(3) {
+                    Some(linkage_name) => *linkage_name,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse linkage name of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let linkage_name = self.get_or_create_metadata(linkage_name);
+                log::info!(
+                    "Linkage name: {}",
+                    linkage_name
+                        .as_ref()
+                        .map_or("None".to_string(), |e| e.to_string())
+                );
+
+                /* Operand 4: Parse file */
+                let file = match record.operands.get(4) {
+                    Some(file) => *file,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse file of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let file = self.get_or_create_metadata(file);
+                log::info!(
+                    "File: {}",
+                    file.as_ref().map_or("None".to_string(), |e| e.to_string())
+                );
+
+                /* Operand 5: Parse line */
+                let line = match record.operands.get(5) {
+                    Some(line) => *line,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse line of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                log::info!("line: {}", line);
+
+                /* Operand 6: Parse type */
+                let ty = match record.operands.get(6) {
+                    Some(ty) => *ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse ty of metadata subprogram entry: {}", error);
+                        return Err(error);
+                    }
+                };
+                let ty = self.get_or_create_metadata(ty);
+                log::info!(
+                    "Type: {}",
+                    ty.as_ref().map_or("None".to_string(), |e| e.to_string())
+                );
+
+                for (i, operand) in record.operands[7..].iter().enumerate() {
+                    log::warn!(
+                        "Ignoring operand {} (\"{}\") of metadata subprogram entry",
+                        7 + i,
+                        operand
+                    );
+                }
+
+                let metadata = Metadata::Subprogram {
+                    distinct,
+                    scope,
+                    name,
+                    linkage_name,
+                    file,
+                    line,
+                    ty,
+                };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::LexicalBlock => todo!(),
             codes::metadata_code::MetadataCode::LexicalBlockFile => todo!(),
             codes::metadata_code::MetadataCode::Namespace => todo!(),
