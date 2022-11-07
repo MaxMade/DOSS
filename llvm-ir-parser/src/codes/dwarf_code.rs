@@ -283,3 +283,363 @@ impl TryFrom<usize> for AttributeType {
         }
     }
 }
+
+/// DWARF tag codes.
+///
+/// See [`Dwarf.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/BinaryFormat/Dwarf.def#L126).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Tag {
+    Null = 0x0000,
+    ArrayType = 0x0001,
+    ClassType = 0x0002,
+    EntryPoint = 0x0003,
+    EnumerationType = 0x0004,
+    FormalParameter = 0x0005,
+    ImportedDeclaration = 0x0008,
+    Label = 0x000a,
+    LexicalBlock = 0x000b,
+    Member = 0x000d,
+    PointerType = 0x000f,
+    ReferenceType = 0x0010,
+    CompileUnit = 0x0011,
+    StringType = 0x0012,
+    StructureType = 0x0013,
+    SubroutineType = 0x0015,
+    Typedef = 0x0016,
+    UnionType = 0x0017,
+    UnspecifiedParameters = 0x0018,
+    Variant = 0x0019,
+    CommonBlock = 0x001a,
+    CommonInclusion = 0x001b,
+    Inheritance = 0x001c,
+    InlinedSubroutine = 0x001d,
+    Module = 0x001e,
+    PtrToMemberType = 0x001f,
+    SetType = 0x0020,
+    SubrangeType = 0x0021,
+    WithStmt = 0x0022,
+    AccessDeclaration = 0x0023,
+    BaseType = 0x0024,
+    CatchBlock = 0x0025,
+    ConstType = 0x0026,
+    Constant = 0x0027,
+    Enumerator = 0x0028,
+    FileType = 0x0029,
+    Friend = 0x002a,
+    Namelist = 0x002b,
+    NamelistItem = 0x002c,
+    PackedType = 0x002d,
+    Subprogram = 0x002e,
+    TemplateTypeParameter = 0x002f,
+    TemplateValueParameter = 0x0030,
+    ThrownType = 0x0031,
+    TryBlock = 0x0032,
+    VariantPart = 0x0033,
+    Variable = 0x0034,
+    VolatileType = 0x0035,
+    DwarfProcedure = 0x0036,
+    RestrictType = 0x0037,
+    InterfaceType = 0x0038,
+    Namespace = 0x0039,
+    ImportedModule = 0x003a,
+    UnspecifiedType = 0x003b,
+    PartialUnit = 0x003c,
+    ImportedUnit = 0x003d,
+    Condition = 0x003f,
+    SharedType = 0x0040,
+    TypeUnit = 0x0041,
+    RvalueReferenceType = 0x0042,
+    TemplateAlias = 0x0043,
+    CoarrayType = 0x0044,
+    GenericSubrange = 0x0045,
+    DynamicType = 0x0046,
+    AtomicType = 0x0047,
+    CallSite = 0x0048,
+    CallSiteParameter = 0x0049,
+    SkeletonUnit = 0x004a,
+    ImmutableType = 0x004b,
+    MipsLoop = 0x4081,
+    FormatLabel = 0x4101,
+    FunctionTemplate = 0x4102,
+    ClassTemplate = 0x4103,
+    GnuTemplateTemplateParam = 0x4106,
+    GnuTemplateParameterPack = 0x4107,
+    GnuFormalParameterPack = 0x4108,
+    GnuCallSite = 0x4109,
+    GnuCallSiteParameter = 0x410a,
+    AppleProperty = 0x4200,
+    BorlandProperty = 0xb000,
+    BorlandDelphiString = 0xb001,
+    BorlandDelphiDynamicArray = 0xb002,
+    BorlandDelphiSet = 0xb003,
+    BorlandDelphiVariant = 0xb004,
+}
+
+impl Display for Tag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Tag::Null => write!(f, "DW_TAG_null"),
+            Tag::ArrayType => write!(f, "DW_TAG_array_type"),
+            Tag::ClassType => write!(f, "DW_TAG_class_type"),
+            Tag::EntryPoint => write!(f, "DW_TAG_entry_point"),
+            Tag::EnumerationType => write!(f, "DW_TAG_enumeration_type"),
+            Tag::FormalParameter => write!(f, "DW_TAG_formal_parameter"),
+            Tag::ImportedDeclaration => write!(f, "DW_TAG_imported_declaration"),
+            Tag::Label => write!(f, "DW_TAG_label"),
+            Tag::LexicalBlock => write!(f, "DW_TAG_lexical_block"),
+            Tag::Member => write!(f, "DW_TAG_member"),
+            Tag::PointerType => write!(f, "DW_TAG_pointer_type"),
+            Tag::ReferenceType => write!(f, "DW_TAG_reference_type"),
+            Tag::CompileUnit => write!(f, "DW_TAG_compile_unit"),
+            Tag::StringType => write!(f, "DW_TAG_string_type"),
+            Tag::StructureType => write!(f, "DW_TAG_structure_type"),
+            Tag::SubroutineType => write!(f, "DW_TAG_subroutine_type"),
+            Tag::Typedef => write!(f, "DW_TAG_typedef"),
+            Tag::UnionType => write!(f, "DW_TAG_union_type"),
+            Tag::UnspecifiedParameters => write!(f, "DW_TAGunspecified_parameters_"),
+            Tag::Variant => write!(f, "DW_TAG_variant"),
+            Tag::CommonBlock => write!(f, "DW_TAG_common_block"),
+            Tag::CommonInclusion => write!(f, "DW_TAG_common_inclusion"),
+            Tag::Inheritance => write!(f, "DW_TAG_inheritance"),
+            Tag::InlinedSubroutine => write!(f, "DW_TAG_inlined_subroutine"),
+            Tag::Module => write!(f, "DW_TAG_module"),
+            Tag::PtrToMemberType => write!(f, "DW_TAG_ptr_to_member_type"),
+            Tag::SetType => write!(f, "DW_TAG_set_type"),
+            Tag::SubrangeType => write!(f, "DW_TAG_subrange_type"),
+            Tag::WithStmt => write!(f, "DW_TAG_with_stmt"),
+            Tag::AccessDeclaration => write!(f, "DW_TAG_access_declaration"),
+            Tag::BaseType => write!(f, "DW_TAG_base_type"),
+            Tag::CatchBlock => write!(f, "DW_TAG_catch_block"),
+            Tag::ConstType => write!(f, "DW_TAG_const_type"),
+            Tag::Constant => write!(f, "DW_TAG_constant"),
+            Tag::Enumerator => write!(f, "DW_TAG_enumerator"),
+            Tag::FileType => write!(f, "DW_TAG_file_type"),
+            Tag::Friend => write!(f, "DW_TAG_friend"),
+            Tag::Namelist => write!(f, "DW_TAG_namelist"),
+            Tag::NamelistItem => write!(f, "DW_TAG_namelist_item"),
+            Tag::PackedType => write!(f, "DW_TAG_packed_type"),
+            Tag::Subprogram => write!(f, "DW_TAG_subprogram"),
+            Tag::TemplateTypeParameter => write!(f, "DW_TAG_template_type_parameter"),
+            Tag::TemplateValueParameter => write!(f, "DW_TAG_template_value_parameter"),
+            Tag::ThrownType => write!(f, "DW_TAG_thrown_type"),
+            Tag::TryBlock => write!(f, "DW_TAG_try_block"),
+            Tag::VariantPart => write!(f, "DW_TAG_variant_part"),
+            Tag::Variable => write!(f, "DW_TAG_variable"),
+            Tag::VolatileType => write!(f, "DW_TAG_volatile_type"),
+            Tag::DwarfProcedure => write!(f, "DW_TAG_dwarf_procedure"),
+            Tag::RestrictType => write!(f, "DW_TAG_restrict_type"),
+            Tag::InterfaceType => write!(f, "DW_TAG_interface_type"),
+            Tag::Namespace => write!(f, "DW_TAG_namespace"),
+            Tag::ImportedModule => write!(f, "DW_TAG_imported_module"),
+            Tag::UnspecifiedType => write!(f, "DW_TAG_unspecified_type"),
+            Tag::PartialUnit => write!(f, "DW_TAG_partial_unit"),
+            Tag::ImportedUnit => write!(f, "DW_TAG_imported_unit"),
+            Tag::Condition => write!(f, "DW_TAG_condition"),
+            Tag::SharedType => write!(f, "DW_TAG_shared_type"),
+            Tag::TypeUnit => write!(f, "DW_TAG_type_unit"),
+            Tag::RvalueReferenceType => write!(f, "DW_TAG_rvalue_reference_type"),
+            Tag::TemplateAlias => write!(f, "DW_TAG_template_alias"),
+            Tag::CoarrayType => write!(f, "DW_TAG_coarray_type"),
+            Tag::GenericSubrange => write!(f, "DW_TAG_generic_subrange"),
+            Tag::DynamicType => write!(f, "DW_TAG_dynamic_type"),
+            Tag::AtomicType => write!(f, "DW_TAG_atomic_type"),
+            Tag::CallSite => write!(f, "DW_TAG_call_site"),
+            Tag::CallSiteParameter => write!(f, "DW_TAG_call_site_parameter"),
+            Tag::SkeletonUnit => write!(f, "DW_TAG_skeleton_unit"),
+            Tag::ImmutableType => write!(f, "DW_TAG_immutable_type"),
+            Tag::MipsLoop => write!(f, "DW_TAG_MIPS_loop"),
+            Tag::FormatLabel => write!(f, "DW_TAG_format_label"),
+            Tag::FunctionTemplate => write!(f, "DW_TAG_function_template"),
+            Tag::ClassTemplate => write!(f, "DW_TAG_class_template"),
+            Tag::GnuTemplateTemplateParam => write!(f, "DW_TAG_GNU_template_template_param"),
+            Tag::GnuTemplateParameterPack => write!(f, "DW_TAG_GNU_template_parameter_pack"),
+            Tag::GnuFormalParameterPack => write!(f, "DW_TAG_GNU_formal_parameter_pack"),
+            Tag::GnuCallSite => write!(f, "DW_TAG_GNU_call_site"),
+            Tag::GnuCallSiteParameter => write!(f, "DW_TAG_GNU_call_site_parameter"),
+            Tag::AppleProperty => write!(f, "DW_TAG_APPLE_property"),
+            Tag::BorlandProperty => write!(f, "DW_TAG_BORLAND_property"),
+            Tag::BorlandDelphiString => write!(f, "DW_TAG_BORLAND_Delphi_string"),
+            Tag::BorlandDelphiDynamicArray => write!(f, "DW_TAG_BORLAND_Delphi_dynamic_array"),
+            Tag::BorlandDelphiSet => write!(f, "DW_TAG_BORLAND_Delphi_set"),
+            Tag::BorlandDelphiVariant => write!(f, "DW_TAG_BORLAND_Delphi_variant"),
+        }
+    }
+}
+
+impl TryFrom<usize> for Tag {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::Null as usize {
+            return Ok(Self::Null);
+        } else if value == Self::ArrayType as usize {
+            return Ok(Self::ArrayType);
+        } else if value == Self::ClassType as usize {
+            return Ok(Self::ClassType);
+        } else if value == Self::EntryPoint as usize {
+            return Ok(Self::EntryPoint);
+        } else if value == Self::EnumerationType as usize {
+            return Ok(Self::EnumerationType);
+        } else if value == Self::FormalParameter as usize {
+            return Ok(Self::FormalParameter);
+        } else if value == Self::ImportedDeclaration as usize {
+            return Ok(Self::ImportedDeclaration);
+        } else if value == Self::Label as usize {
+            return Ok(Self::Label);
+        } else if value == Self::LexicalBlock as usize {
+            return Ok(Self::LexicalBlock);
+        } else if value == Self::Member as usize {
+            return Ok(Self::Member);
+        } else if value == Self::PointerType as usize {
+            return Ok(Self::PointerType);
+        } else if value == Self::ReferenceType as usize {
+            return Ok(Self::ReferenceType);
+        } else if value == Self::CompileUnit as usize {
+            return Ok(Self::CompileUnit);
+        } else if value == Self::StringType as usize {
+            return Ok(Self::StringType);
+        } else if value == Self::StructureType as usize {
+            return Ok(Self::StructureType);
+        } else if value == Self::SubroutineType as usize {
+            return Ok(Self::SubroutineType);
+        } else if value == Self::Typedef as usize {
+            return Ok(Self::Typedef);
+        } else if value == Self::UnionType as usize {
+            return Ok(Self::UnionType);
+        } else if value == Self::UnspecifiedParameters as usize {
+            return Ok(Self::UnspecifiedParameters);
+        } else if value == Self::Variant as usize {
+            return Ok(Self::Variant);
+        } else if value == Self::CommonBlock as usize {
+            return Ok(Self::CommonBlock);
+        } else if value == Self::CommonInclusion as usize {
+            return Ok(Self::CommonInclusion);
+        } else if value == Self::Inheritance as usize {
+            return Ok(Self::Inheritance);
+        } else if value == Self::InlinedSubroutine as usize {
+            return Ok(Self::InlinedSubroutine);
+        } else if value == Self::Module as usize {
+            return Ok(Self::Module);
+        } else if value == Self::PtrToMemberType as usize {
+            return Ok(Self::PtrToMemberType);
+        } else if value == Self::SetType as usize {
+            return Ok(Self::SetType);
+        } else if value == Self::SubrangeType as usize {
+            return Ok(Self::SubrangeType);
+        } else if value == Self::WithStmt as usize {
+            return Ok(Self::WithStmt);
+        } else if value == Self::AccessDeclaration as usize {
+            return Ok(Self::AccessDeclaration);
+        } else if value == Self::BaseType as usize {
+            return Ok(Self::BaseType);
+        } else if value == Self::CatchBlock as usize {
+            return Ok(Self::CatchBlock);
+        } else if value == Self::ConstType as usize {
+            return Ok(Self::ConstType);
+        } else if value == Self::Constant as usize {
+            return Ok(Self::Constant);
+        } else if value == Self::Enumerator as usize {
+            return Ok(Self::Enumerator);
+        } else if value == Self::FileType as usize {
+            return Ok(Self::FileType);
+        } else if value == Self::Friend as usize {
+            return Ok(Self::Friend);
+        } else if value == Self::Namelist as usize {
+            return Ok(Self::Namelist);
+        } else if value == Self::NamelistItem as usize {
+            return Ok(Self::NamelistItem);
+        } else if value == Self::PackedType as usize {
+            return Ok(Self::PackedType);
+        } else if value == Self::Subprogram as usize {
+            return Ok(Self::Subprogram);
+        } else if value == Self::TemplateTypeParameter as usize {
+            return Ok(Self::TemplateTypeParameter);
+        } else if value == Self::TemplateValueParameter as usize {
+            return Ok(Self::TemplateValueParameter);
+        } else if value == Self::ThrownType as usize {
+            return Ok(Self::ThrownType);
+        } else if value == Self::TryBlock as usize {
+            return Ok(Self::TryBlock);
+        } else if value == Self::VariantPart as usize {
+            return Ok(Self::VariantPart);
+        } else if value == Self::Variable as usize {
+            return Ok(Self::Variable);
+        } else if value == Self::VolatileType as usize {
+            return Ok(Self::VolatileType);
+        } else if value == Self::DwarfProcedure as usize {
+            return Ok(Self::DwarfProcedure);
+        } else if value == Self::RestrictType as usize {
+            return Ok(Self::RestrictType);
+        } else if value == Self::InterfaceType as usize {
+            return Ok(Self::InterfaceType);
+        } else if value == Self::Namespace as usize {
+            return Ok(Self::Namespace);
+        } else if value == Self::ImportedModule as usize {
+            return Ok(Self::ImportedModule);
+        } else if value == Self::UnspecifiedType as usize {
+            return Ok(Self::UnspecifiedType);
+        } else if value == Self::PartialUnit as usize {
+            return Ok(Self::PartialUnit);
+        } else if value == Self::ImportedUnit as usize {
+            return Ok(Self::ImportedUnit);
+        } else if value == Self::Condition as usize {
+            return Ok(Self::Condition);
+        } else if value == Self::SharedType as usize {
+            return Ok(Self::SharedType);
+        } else if value == Self::TypeUnit as usize {
+            return Ok(Self::TypeUnit);
+        } else if value == Self::RvalueReferenceType as usize {
+            return Ok(Self::RvalueReferenceType);
+        } else if value == Self::TemplateAlias as usize {
+            return Ok(Self::TemplateAlias);
+        } else if value == Self::CoarrayType as usize {
+            return Ok(Self::CoarrayType);
+        } else if value == Self::GenericSubrange as usize {
+            return Ok(Self::GenericSubrange);
+        } else if value == Self::DynamicType as usize {
+            return Ok(Self::DynamicType);
+        } else if value == Self::AtomicType as usize {
+            return Ok(Self::AtomicType);
+        } else if value == Self::CallSite as usize {
+            return Ok(Self::CallSite);
+        } else if value == Self::CallSiteParameter as usize {
+            return Ok(Self::CallSiteParameter);
+        } else if value == Self::SkeletonUnit as usize {
+            return Ok(Self::SkeletonUnit);
+        } else if value == Self::ImmutableType as usize {
+            return Ok(Self::ImmutableType);
+        } else if value == Self::MipsLoop as usize {
+            return Ok(Self::MipsLoop);
+        } else if value == Self::FormatLabel as usize {
+            return Ok(Self::FormatLabel);
+        } else if value == Self::FunctionTemplate as usize {
+            return Ok(Self::FunctionTemplate);
+        } else if value == Self::ClassTemplate as usize {
+            return Ok(Self::ClassTemplate);
+        } else if value == Self::GnuTemplateTemplateParam as usize {
+            return Ok(Self::GnuTemplateTemplateParam);
+        } else if value == Self::GnuTemplateParameterPack as usize {
+            return Ok(Self::GnuTemplateParameterPack);
+        } else if value == Self::GnuFormalParameterPack as usize {
+            return Ok(Self::GnuFormalParameterPack);
+        } else if value == Self::GnuCallSite as usize {
+            return Ok(Self::GnuCallSite);
+        } else if value == Self::GnuCallSiteParameter as usize {
+            return Ok(Self::GnuCallSiteParameter);
+        } else if value == Self::AppleProperty as usize {
+            return Ok(Self::AppleProperty);
+        } else if value == Self::BorlandProperty as usize {
+            return Ok(Self::BorlandProperty);
+        } else if value == Self::BorlandDelphiString as usize {
+            return Ok(Self::BorlandDelphiString);
+        } else if value == Self::BorlandDelphiDynamicArray as usize {
+            return Ok(Self::BorlandDelphiDynamicArray);
+        } else if value == Self::BorlandDelphiSet as usize {
+            return Ok(Self::BorlandDelphiSet);
+        } else if value == Self::BorlandDelphiVariant as usize {
+            return Ok(Self::BorlandDelphiVariant);
+        } else {
+            return Err(error::JitError::InvalidDwarfTagCode { code: value });
+        }
+    }
+}

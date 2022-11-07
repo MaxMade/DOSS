@@ -98,12 +98,32 @@ pub enum Metadata {
     /// See [`MetadataLoader.cpp#L1406`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1406).
     BasicType {
         distinct: bool,
-        tag: usize,
+        tag: codes::dwarf_code::Tag,
         name: MetadataRef,
         size: usize,
         alignment: usize,
         encoding: codes::dwarf_code::AttributeType,
         debug_info_flag: Option<codes::debug_info_code::Flag>,
+    },
+
+    /// Derived type.
+    ///
+    /// See [`MetadataLoader.cpp#L1443`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1443).
+    DerivedType {
+        distinct: bool,
+        tag: codes::dwarf_code::Tag,
+        name: Option<MetadataRef>,
+        file: Option<MetadataRef>,
+        line: usize,
+        scope: Option<MetadataRef>,
+        base_type: Option<MetadataRef>,
+        size: usize,
+        alignment: usize,
+        offset: usize,
+        debug_info_flag: Option<codes::debug_info_code::Flag>,
+        extra_data: Option<MetadataRef>,
+        address_space: Option<usize>,
+        annotations: Option<MetadataRef>,
     },
 }
 
@@ -243,9 +263,10 @@ impl Display for Metadata {
                 }
                 write!(f, "!DIBasicType(")?;
                 write!(f, "name: {}", name)?;
-                if tag != &0 {
-                    write!(f, ", tag: {}", tag)?;
-                }
+                match tag {
+                    codes::dwarf_code::Tag::Null => { /* Nothing to do here */ }
+                    _ => write!(f, ", tag: {}", tag)?,
+                };
                 write!(f, ", size: {}", size)?;
                 if alignment != &0 {
                     write!(f, ", alignment: {}", alignment)?;
@@ -261,11 +282,80 @@ impl Display for Metadata {
                 }
                 write!(f, ")")
             }
+            Metadata::DerivedType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_type,
+                size,
+                alignment,
+                offset,
+                debug_info_flag,
+                extra_data,
+                address_space,
+                annotations,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIDerivedType(")?;
+                write!(f, "tag: {}", tag)?;
+                if let Some(name) = name {
+                    write!(f, ", name: {}", name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                if line != &0 {
+                    write!(f, ", line: {}", line)?;
+                }
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(base_type) = base_type {
+                    write!(f, ", baseType: {}", base_type)?;
+                }
+                if size != &0 {
+                    write!(f, ", size: {}", size)?;
+                }
+                if alignment != &0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
+                if offset != &0 {
+                    write!(f, ", offset: {}", offset)?;
+                }
+                if let Some(debug_info_flag) = debug_info_flag {
+                    write!(f, ", debug_info_flag: {}", debug_info_flag)?;
+                }
+                if let Some(extra_data) = extra_data {
+                    write!(f, ", extra_data: {}", extra_data)?;
+                }
+                if let Some(address_space) = address_space {
+                    write!(f, ", address_space: {}", address_space)?;
+                }
+                if let Some(annotations) = annotations {
+                    write!(f, ", annotations: {}", annotations)?;
+                }
+                write!(f, ")")
+            }
         }
     }
 }
 
 impl ProcessRecord<Metadata> for bitcode::Bitcode {
+    fn process_record(
+        &mut self,
+        record: record::Record,
+    ) -> Result<PhantomData<Metadata>, error::JitError> {
+        match record {
+            record::Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
+            record::Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
+        }
+    }
+
     /// Process unabbreviated record within `Metadata` block.
     ///
     /// * `record`: Unabbreviated record
@@ -340,7 +430,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 };
 
                 let metadata = Metadata::Name { name: name.clone() };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.current_metadata_name = Some(name);
             }
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
@@ -481,7 +571,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     .unwrap();
 
                     let metadata = Metadata::String { string };
-                    log::info!("{}", metadata);
+                    log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                     self.update_metadata(metadata);
 
                     drag += length;
@@ -559,7 +649,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 }
 
                 let metadata = Metadata::Value { value };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
@@ -578,7 +668,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 }
 
                 let metadata = Metadata::Node { values };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Name => todo!(),
@@ -601,7 +691,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 }
 
                 let metadata = Metadata::NamedNode { values };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
 
                 let name = self
                     .current_metadata_name
@@ -640,7 +730,16 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Tag: {}", tag);
+                let tag = match codes::dwarf_code::Tag::try_from(tag) {
+                    Ok(tag) => tag,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse tag of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
 
                 /* Operand 2: Parse name */
                 let name = match record.operands.get(2) {
@@ -665,7 +764,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Name: {}", name);
 
                 /* Operand 3: Parse size */
                 let size = match record.operands.get(3) {
@@ -679,7 +777,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Size: {}", size);
 
                 /* Operand 4: Parse alignment */
                 let alignment = match record.operands.get(4) {
@@ -693,7 +790,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Alignment: {}", alignment);
 
                 /* Operand 5: Parse encoding */
                 let encoding = match record.operands.get(5) {
@@ -717,7 +813,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                log::info!("Encoding: {}", encoding);
 
                 /* (Optional) operand 6: Parse debug info flag */
                 let debug_info_flag = match record.operands.get(6) {
@@ -745,7 +840,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     encoding,
                     debug_info_flag,
                 };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::File => {
@@ -879,10 +974,234 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     checksum,
                     source,
                 };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
-            codes::metadata_code::MetadataCode::DerivedType => todo!(),
+            codes::metadata_code::MetadataCode::DerivedType => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => *distinct != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse tag */
+                let tag = match record.operands.get(1) {
+                    Some(tag) => *tag,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse tag of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let tag = match codes::dwarf_code::Tag::try_from(tag) {
+                    Ok(tag) => tag,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse tag of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(name) => *name,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse name of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let name = self.get_or_create_metadata(name);
+
+                /* Operand 3: Parse file */
+                let file = match record.operands.get(3) {
+                    Some(file) => *file,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse file of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let file = self.get_or_create_metadata(file);
+
+                /* Operand 4: Parse line */
+                let line = match record.operands.get(4) {
+                    Some(line) => *line,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse line of metadata derived tpe entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 5: Parse scope */
+                let scope = match record.operands.get(5) {
+                    Some(scope) => *scope,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse scope of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let scope = self.get_or_create_metadata(scope);
+
+                /* Operand 6: Parse base type */
+                let base_type = match record.operands.get(6) {
+                    Some(base_type) => *base_type,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse base type of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let base_type = self.get_or_create_metadata(base_type);
+
+                /* Operand 7: Parse size */
+                let size = match record.operands.get(7) {
+                    Some(size) => *size,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse size of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 8: Parse alignment */
+                let alignment = match record.operands.get(8) {
+                    Some(alignment) => *alignment,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse alignment of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 9: Parse offset */
+                let offset = match record.operands.get(9) {
+                    Some(offset) => *offset,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse offset of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /*  Operand 10: Parse debug info flag */
+                let debug_info_flag = match record.operands.get(10) {
+                    Some(debug_info_flag) => {
+                        match codes::debug_info_code::Flag::try_from(*debug_info_flag) {
+                            Ok(debug_info_flag) => Some(debug_info_flag),
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to parse debug info flag of metadata derived type entry: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        }
+                    }
+                    None => None,
+                };
+
+                /* Operand 11: Parse extra_data */
+                let extra_data = match record.operands.get(11) {
+                    Some(extra_data) => *extra_data,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse extra data of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let extra_data = self.get_or_create_metadata(extra_data);
+
+                /* Operand 12: Parse address_space */
+                let address_space = match record.operands.get(12) {
+                    Some(address_space) => match address_space {
+                        0 => None,
+                        x => Some(x - 1),
+                    },
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse address space of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 13: Parse annotations */
+                let annotations = match record.operands.get(13) {
+                    Some(annotations) => *annotations,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse annotations of metadata derived type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let annotations = self.get_or_create_metadata(annotations);
+
+                let metadata = Metadata::DerivedType {
+                    distinct,
+                    tag,
+                    name,
+                    file,
+                    line,
+                    scope,
+                    base_type,
+                    size,
+                    alignment,
+                    offset,
+                    debug_info_flag,
+                    extra_data,
+                    address_space,
+                    annotations,
+                };
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::CompositeType => todo!(),
             codes::metadata_code::MetadataCode::SubroutineType => todo!(),
             codes::metadata_code::MetadataCode::CompileUnit => {
@@ -1127,7 +1446,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     global_variables,
                     imported_entries,
                 };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Subprogram => {
@@ -1261,7 +1580,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     line,
                     ty,
                 };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlock => todo!(),
@@ -1290,16 +1609,6 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
         }
 
         return Ok(PhantomData::default());
-    }
-
-    fn process_record(
-        &mut self,
-        record: record::Record,
-    ) -> Result<PhantomData<Metadata>, error::JitError> {
-        match record {
-            record::Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
-            record::Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
-        }
     }
 }
 
@@ -1333,6 +1642,10 @@ impl bitcode::Bitcode {
         assert!(self.current_metadata_idx <= self.raw_metadata.len());
 
         if self.current_metadata_idx < self.raw_metadata.len() {
+            match &*self.raw_metadata[self.current_metadata_idx].as_ref() {
+                Metadata::Uninitialized => { /* Nothing to do here */ },
+                _ => panic!("Invalid overwriting of metadata table entry {}", self.current_metadata_idx),
+            }
             *self.raw_metadata[self.current_metadata_idx].as_mut() = metadata;
         } else {
             self.raw_metadata.push(MetadataRef::new(metadata));

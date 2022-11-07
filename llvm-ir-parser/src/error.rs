@@ -26,6 +26,7 @@ pub enum JitError {
     InvalidChecksumKindCode { code: usize },
     InvalidDwarfAttributeCode { code: usize },
     InvaliDebugInfoFlag { code: usize },
+    InvalidDwarfTagCode { code: usize },
 
     UnexpectedEOF,
     IntegerOverflow,
@@ -130,6 +131,9 @@ impl Display for JitError {
             }
             JitError::InvaliDebugInfoFlag { code } => {
                 write!(f, "Invalid debug info flag code: {}", code)
+            }
+            JitError::InvalidDwarfTagCode { code } => {
+                write!(f, "Invalid DWARF tag code: {}", code)
             }
 
             JitError::UnexpectedEOF => {
