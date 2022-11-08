@@ -125,6 +125,16 @@ pub enum Metadata {
         address_space: Option<usize>,
         annotations: Option<MetadataRef>,
     },
+
+    /// Subroutine type.
+    ///
+    /// See [`MetadataLoader.cpp#L1568`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1568).
+    SubroutineType {
+        distinct: bool,
+        debug_info_flag: Option<codes::debug_info_code::Flag>,
+        ty: MetadataRef,
+        cc: Option<usize>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -328,7 +338,7 @@ impl Display for Metadata {
                     write!(f, ", offset: {}", offset)?;
                 }
                 if let Some(debug_info_flag) = debug_info_flag {
-                    write!(f, ", debug_info_flag: {}", debug_info_flag)?;
+                    write!(f, "debugInfoFlag: {}", debug_info_flag)?;
                 }
                 if let Some(extra_data) = extra_data {
                     write!(f, ", extra_data: {}", extra_data)?;
@@ -338,6 +348,25 @@ impl Display for Metadata {
                 }
                 if let Some(annotations) = annotations {
                     write!(f, ", annotations: {}", annotations)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::SubroutineType {
+                distinct,
+                debug_info_flag,
+                ty,
+                cc,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "DISubroutineType(")?;
+                write!(f, "{}", ty)?;
+                if let Some(debug_info_flag) = debug_info_flag {
+                    write!(f, "debugInfoFlag: {}", debug_info_flag)?;
+                }
+                if let Some(cc) = cc {
+                    write!(f, ", CC: {}", cc)?;
                 }
                 write!(f, ")")
             }
@@ -1203,7 +1232,83 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::CompositeType => todo!(),
-            codes::metadata_code::MetadataCode::SubroutineType => todo!(),
+            codes::metadata_code::MetadataCode::SubroutineType => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => *distinct != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata subroutine type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /*  Operand 1: Parse debug info flag */
+                let debug_info_flag = match record.operands.get(1) {
+                    Some(debug_info_flag) => {
+                        match codes::debug_info_code::Flag::try_from(*debug_info_flag) {
+                            Ok(debug_info_flag) => Some(debug_info_flag),
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to parse debug info flag of metadata derived type entry: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        }
+                    }
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata subroutine type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Parse type */
+                let ty = match record.operands.get(2) {
+                    Some(ty) => *ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse type of metadata subroutine type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let ty = match self.get_or_create_metadata(ty) {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse type of metadata subroutine type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 3: Parse CC */
+                let cc = match record.operands.get(3) {
+                    Some(cc) => Some(*cc),
+                    None => None,
+                };
+
+                let metadata = Metadata::SubroutineType {
+                    distinct,
+                    debug_info_flag,
+                    ty,
+                    cc,
+                };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::CompileUnit => {
                 /* Skip operand 0: CompileUnit is *always* distinct. */
 
