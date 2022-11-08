@@ -1639,17 +1639,16 @@ impl bitcode::Bitcode {
     ///
     /// * `metadata`: Source metadata.
     pub(in crate::bitcode) fn update_metadata(&mut self, metadata: Metadata) {
-        assert!(self.current_metadata_idx <= self.raw_metadata.len());
-
-        if self.current_metadata_idx < self.raw_metadata.len() {
-            match &*self.raw_metadata[self.current_metadata_idx].as_ref() {
-                Metadata::Uninitialized => { /* Nothing to do here */ },
-                _ => panic!("Invalid overwriting of metadata table entry {}", self.current_metadata_idx),
+        match self.current_metadata_idx.cmp(&self.raw_metadata.len()) {
+            std::cmp::Ordering::Less => {
+                assert!(*self.raw_metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized, "*self.raw_metadata[{}].as_ref() == Metadata::Uninitialized", self.current_metadata_idx);
+                self.raw_metadata[self.current_metadata_idx] = MetadataRef::new(metadata);
             }
-            *self.raw_metadata[self.current_metadata_idx].as_mut() = metadata;
-        } else {
-            self.raw_metadata.push(MetadataRef::new(metadata));
-        };
+            std::cmp::Ordering::Equal => {
+                self.raw_metadata.push(MetadataRef::new(metadata));
+            }
+            std::cmp::Ordering::Greater => panic!("Strikly increasing self.current_metadata_idx must be *never* bigger than size of raw metadata table"),
+        }
 
         self.current_metadata_idx += 1;
     }
