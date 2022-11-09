@@ -30,6 +30,16 @@ pub enum Metadata {
         value: constant::ConstantRef,
     },
 
+    /// Metadata value with forward reference to constant.
+    ///
+    /// This pseudo metadata represents a value which contains a forward reference to a constant.
+    /// The actual value will be resolved later on and replaced accordingly.
+    ///
+    /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
+    ForwardedValue {
+        value_idx: usize,
+    },
+
     /// Metadata describing a compile unit.
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
@@ -437,6 +447,7 @@ impl Display for Metadata {
                 }
                 write!(f, "!DIExpression")
             }
+            Metadata::ForwardedValue { value_idx } => write!(f, "??? (@{})", value_idx),
         }
     }
 }
@@ -730,23 +741,25 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
 
-                let value = match self.get_constant(value_idx) {
-                    Ok(value) => value,
-                    Err(error) => {
-                        log::error!("Unable to parse value metadata entry: {}", error);
-                        return Err(error);
+                match self.get_constant(value_idx) {
+                    Ok(value) => {
+                        if value.as_ref().typed() != ty {
+                            let error = error::JitError::NonCompatibleType;
+                            log::error!("Detected type error of metadata value entry: {}", error);
+                            return Err(error);
+                        }
+
+                        let metadata = Metadata::Value { value };
+                        log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
+                        self.update_metadata(metadata);
+                    }
+                    Err(_) => {
+                        log::warn!("Found forwarded metadata value!");
+                        let metadata = Metadata::ForwardedValue { value_idx };
+                        log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
+                        self.update_metadata(metadata);
                     }
                 };
-
-                if value.as_ref().typed() != ty {
-                    let error = error::JitError::NonCompatibleType;
-                    log::error!("Detected type error of metadata value entry: {}", error);
-                    return Err(error);
-                }
-
-                let metadata = Metadata::Value { value };
-                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
-                self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
                 let mut values = Vec::new();

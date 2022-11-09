@@ -440,6 +440,12 @@ impl bitcode::Bitcode {
             return Err(error);
         }
 
+        if idx >= self.operands.len() {
+            let error = error::JitError::UnknownOperand;
+            log::error!("Unable to get operand: {}", error);
+            return Err(error);
+        }
+
         let constant = match self.operands.get(self.operands.len() - idx - 1) {
             Some(operand) => operand.clone(),
             None => {
