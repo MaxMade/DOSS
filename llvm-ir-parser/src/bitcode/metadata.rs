@@ -135,6 +135,22 @@ pub enum Metadata {
         ty: MetadataRef,
         cc: Option<usize>,
     },
+
+    /// Local variable.
+    ///
+    /// See [`MetadataLoader.cpp#L1969`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1969).
+    LocalVariable {
+        distinct: bool,
+        scope: Option<MetadataRef>,
+        name: MetadataRef,
+        arg_nr: usize,
+        file: Option<MetadataRef>,
+        line: usize,
+        ty: Option<MetadataRef>,
+        debug_info_flag: codes::debug_info_code::Flag,
+        alignment: usize,
+        annotations: Option<MetadataRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -367,6 +383,44 @@ impl Display for Metadata {
                 }
                 if let Some(cc) = cc {
                     write!(f, ", CC: {}", cc)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::LocalVariable {
+                distinct,
+                scope,
+                name,
+                arg_nr,
+                file,
+                line,
+                ty,
+                debug_info_flag,
+                alignment,
+                annotations,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DILocalVariable(")?;
+                write!(f, "name: {}", name)?;
+                write!(f, ", argNr: {}", arg_nr)?;
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                write!(f, ", line: {}", line)?;
+                if let Some(ty) = ty {
+                    write!(f, ", type: {}", ty)?;
+                }
+                write!(f, ", debugInfoFlag: {}", debug_info_flag)?;
+                write!(f, ", alignment: {}", alignment)?;
+                if let Some(annotations) = annotations {
+                    write!(f, ", annotations: {}", annotations)?;
                 }
                 write!(f, ")")
             }
@@ -1694,7 +1748,178 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
             codes::metadata_code::MetadataCode::TemplateType => todo!(),
             codes::metadata_code::MetadataCode::TemplateValue => todo!(),
             codes::metadata_code::MetadataCode::GlobalVar => todo!(),
-            codes::metadata_code::MetadataCode::LocalVar => todo!(),
+            codes::metadata_code::MetadataCode::LocalVar => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => (*distinct & 0b1) != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse scope */
+                let scope = match record.operands.get(1) {
+                    Some(scope) => *scope,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse scope of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let scope = self.get_or_create_metadata(scope);
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(name) => *name,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse name of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let name = match self.get_or_create_metadata(name) {
+                    Some(name) => name,
+                    None => {
+                        let error = error::JitError::UnknownMetadata;
+                        log::error!(
+                            "Unable to parse name of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 3: Parse file */
+                let file = match record.operands.get(3) {
+                    Some(file) => *file,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse file of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let file = self.get_or_create_metadata(file);
+
+                /* Operand 4: Parse line */
+                let line = match record.operands.get(4) {
+                    Some(line) => *line,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse line of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 5: Parse type */
+                let ty = match record.operands.get(5) {
+                    Some(ty) => *ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse ty of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let ty = self.get_or_create_metadata(ty);
+
+                /* Operand 6: Parse argument number */
+                let arg_nr = match record.operands.get(6) {
+                    Some(arg_nr) => *arg_nr,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse arg_nr of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 7: Parse debug info flag */
+                let debug_info_flag = match record.operands.get(7) {
+                    Some(debug_info_flag) => {
+                        match codes::debug_info_code::Flag::try_from(*debug_info_flag) {
+                            Ok(debug_info_flag) => debug_info_flag,
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to parse debug info flag of metadata subprogram entry: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        }
+                    }
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse debug info flag of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 8: Parse alignment */
+                let alignment = match record.operands.get(8) {
+                    Some(alignment) => *alignment,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse alignment of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 9: Parse annotations */
+                let annotations = match record.operands.get(9) {
+                    Some(annotations) => *annotations,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse annotations of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let annotations = self.get_or_create_metadata(annotations);
+
+                let metadata = Metadata::LocalVariable {
+                    distinct,
+                    scope,
+                    name,
+                    arg_nr,
+                    file,
+                    line,
+                    ty,
+                    debug_info_flag,
+                    alignment,
+                    annotations,
+                };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::Expression => todo!(),
             codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
             codes::metadata_code::MetadataCode::ImportedEntity => todo!(),
