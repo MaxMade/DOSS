@@ -151,6 +151,13 @@ pub enum Metadata {
         alignment: usize,
         annotations: Option<MetadataRef>,
     },
+
+    /// Expression.
+    ///
+    /// See [`MetadataLoader.cpp#L2013`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2013).
+    Expression {
+        distinct: bool,
+    },
 }
 
 impl Eq for Metadata {}
@@ -423,6 +430,12 @@ impl Display for Metadata {
                     write!(f, ", annotations: {}", annotations)?;
                 }
                 write!(f, ")")
+            }
+            Metadata::Expression { distinct } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIExpression")
             }
         }
     }
@@ -1920,7 +1933,24 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 log::info!("{}", metadata);
                 self.update_metadata(metadata);
             }
-            codes::metadata_code::MetadataCode::Expression => todo!(),
+            codes::metadata_code::MetadataCode::Expression => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => (*distinct & 0b1) != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata local-variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let metadata = Metadata::Expression { distinct };
+                log::info!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
             codes::metadata_code::MetadataCode::ImportedEntity => todo!(),
             codes::metadata_code::MetadataCode::Module => todo!(),
