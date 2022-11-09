@@ -1373,7 +1373,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     ty,
                     cc,
                 };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::CompileUnit => {
@@ -1930,7 +1930,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     alignment,
                     annotations,
                 };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Expression => {
@@ -1948,7 +1948,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 };
 
                 let metadata = Metadata::Expression { distinct };
-                log::info!("{}", metadata);
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
