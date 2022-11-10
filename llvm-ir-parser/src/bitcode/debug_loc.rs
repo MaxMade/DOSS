@@ -1,0 +1,211 @@
+use crate::bitcode::instruction::ProgramCounter;
+use crate::codes;
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::instruction;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+/// Debug location instruction instruction
+///
+/// The `debugLoc` instruction is used to indicate a debugging location.
+///
+/// See [`store` Instruction](https://llvm.org/docs/LangRef.html#store-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct DebugLoc {
+    /// *Internal* program counter.
+    pc: usize,
+    /// Source code line.
+    pub line: usize,
+    /// Source code column.
+    pub col: Option<usize>,
+    /// File name.
+    pub file: String,
+    /// Directory name.
+    pub directory: String,
+}
+
+impl ProgramCounter for DebugLoc {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
+}
+
+impl Display for DebugLoc {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(col) = self.col {
+            return write!(
+                f,
+                "debugLoc {}, {}, \"{}\", \"{}\"",
+                self.line, col, self.file, self.directory
+            );
+        }
+        return write!(
+            f,
+            "debugLoc {}, \"{}\", \"{}\"",
+            self.line, self.file, self.directory
+        );
+    }
+}
+
+impl ProcessRecord<DebugLoc> for bitcode::Bitcode {
+    /// Process unabbreviated `debugLoc` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<DebugLoc>, error::JitError> {
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to identify surrounding function of debugLoc: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Check for DebugLocAgain: Repeating last instruction */
+        if record.code == codes::opcode::FunctionCode::DebugLocAgain as usize {
+            let last_debug_loc = function.as_ref().instructions.iter().rev().find(|e| {
+                match &*e.as_ref() {
+                    instruction::Instruction::DebugLoc(_) => true,
+                    _ => false,
+                }
+            }).map_or_else(|| {
+                todo!("TODO: Add suitable error abstraction!");
+            }, |e| e.clone());
+
+            function.as_mut().instructions.push(last_debug_loc.clone());
+            self.instructions.push(last_debug_loc);
+
+            return Ok(PhantomData::default());
+        }
+
+        /* Parse line */
+        let line = match record.operands.get(0) {
+            Some(line) => *line,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process line operand of debugLoc: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse column */
+        let col = match record.operands.get(1) {
+            Some(col) => *col,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process column operand of debugLoc: {}", error);
+                return Err(error);
+            }
+        };
+        let col = match col {
+            0 => None,
+            x => Some(x),
+        };
+
+        /* Parse scope */
+        let scope = match record.operands.get(2) {
+            Some(scope) => *scope - 1,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process scope of debugLoc: {}", error);
+                return Err(error);
+            }
+        };
+        let scope = match self.metadata.get(scope) {
+            Some(scope) => scope,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process scope of debugLoc: {}", error);
+                return Err(error);
+            }
+        };
+        let scope = match &*scope.as_ref() {
+            crate::bitcode::metadata::Metadata::Subprogram {
+                distinct: _,
+                scope,
+                name: _,
+                linkage_name: _,
+                file: _,
+                line: _,
+                ty: _,
+            } => scope.clone(),
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to process scope of debugLoc as Metadata::Subprogram: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let (file, directory) = match &*scope.as_ref() {
+            crate::bitcode::metadata::Metadata::File {
+                distinct: _,
+                file,
+                directory,
+                checksum_kind: _,
+                checksum: _,
+                source: _,
+            } => (file.clone(), directory.clone()),
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to process scope of debugLoc as Metadata::File: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let file = match &*file.as_ref() {
+            crate::bitcode::metadata::Metadata::String { string } => string.clone(),
+            _ => todo!(),
+        };
+
+        let directory = match &*directory.as_ref() {
+            crate::bitcode::metadata::Metadata::String { string } => string.clone(),
+            _ => todo!(),
+        };
+
+        /* Ignore unknown value. */
+        log::warn!(
+            "Ignoring unkown operand 3 of DebugLoc: {}",
+            record
+                .operands
+                .get(3)
+                .map_or("None".to_string(), |e| e.to_string())
+        );
+
+        let debug_loc = instruction::Instruction::DebugLoc(DebugLoc {
+            pc: self.allocate_pc(),
+            line,
+            col,
+            file,
+            directory,
+        });
+        log::info!("{}", debug_loc);
+        let debug_loc = instruction::InstructionRef::new(debug_loc);
+
+        function.as_mut().instructions.push(debug_loc.clone());
+        self.instructions.push(debug_loc);
+
+        return Ok(PhantomData::default());
+    }
+}

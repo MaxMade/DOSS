@@ -1,6 +1,7 @@
 pub mod alloca_instruction;
 pub mod array_value;
 pub mod call_instruction;
+pub mod debug_loc_instruction;
 pub mod double_value;
 pub mod float_value;
 pub mod integer_value;

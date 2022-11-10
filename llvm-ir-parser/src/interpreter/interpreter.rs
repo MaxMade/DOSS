@@ -600,6 +600,9 @@ impl Interpreter {
             crate::bitcode::instruction::Instruction::Load(instr) => self.interpret_load(instr),
             crate::bitcode::instruction::Instruction::Ret(instr) => self.interpret_ret(instr),
             crate::bitcode::instruction::Instruction::Call(instr) => self.interpret_call(instr),
+            crate::bitcode::instruction::Instruction::DebugLoc(instr) => {
+                self.interpret_debug_loc(instr)
+            }
         };
 
         return result;

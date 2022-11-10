@@ -190,10 +190,6 @@ pub struct Bitcode {
     ///
     /// See [Metadata](crate::bitcode::metadata::Metadata).
     pub(in crate::bitcode) current_metadata_idx: usize,
-    /// Raw metadata Table (excluding e.g. [Metadata::Value](crate::bitcode::metadata::Metadata::Value))
-    ///
-    /// See [Metadata](crate::bitcode::metadata::Metadata).
-    pub(in crate::bitcode) raw_metadata: Vec<metadata::MetadataRef>,
     /// Name of next [Metadata::NamedNode](crate::bitcode::metadata::Metadata::NamedNode).
     ///
     /// See [Metadata](crate::bitcode::metadata::Metadata).
@@ -253,7 +249,6 @@ impl Bitcode {
             operands: VecDeque::new(),
             current_function_idx: 0,
             current_metadata_idx: 0,
-            raw_metadata: vec![],
             current_metadata_name: None,
         };
 
