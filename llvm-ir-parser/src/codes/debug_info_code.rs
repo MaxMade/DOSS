@@ -149,7 +149,7 @@ impl TryFrom<usize> for Flag {
         } else if value == Self::AllCallsDescribed as usize {
             return Ok(Self::AllCallsDescribed);
         } else {
-            let error = error::JitError::InvalidDwarfLanguageCode { code: value };
+            let error = error::JitError::InvaliDebugInfoFlag { code: value };
             log::error!("{}", error);
             return Err(error);
         }
