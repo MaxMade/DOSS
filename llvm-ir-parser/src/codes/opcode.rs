@@ -65,6 +65,8 @@ pub enum FunctionCode {
     /// Indirect branch operation. Perform an direct branch to a label within the current
     /// function.
     InstIndirectBr = 31,
+    /// Pseudo debugging-operation. Specify the associated source code location.
+    DebugLocAgain = 33,
     // Function call operation.
     InstCall = 34,
     /// Pseudo debugging-operation. Specify the associated source code location.
@@ -137,6 +139,7 @@ impl Display for FunctionCode {
             Self::InstVselect => write!(f, "InstVselect"),
             Self::InstIndirectBr => write!(f, "InstIndirectBr"),
             Self::InstCall => write!(f, "InstCall"),
+            Self::DebugLocAgain => write!(f, "DebugLoc"),
             Self::DebugLoc => write!(f, "DebugLoc"),
             Self::InstFence => write!(f, "InstFence"),
             Self::InstResume => write!(f, "InstResume"),
@@ -211,6 +214,8 @@ impl TryFrom<usize> for FunctionCode {
             Ok(Self::InstIndirectBr)
         } else if value == Self::InstCall as usize {
             Ok(Self::InstCall)
+        } else if value == Self::DebugLocAgain as usize {
+            Ok(Self::DebugLocAgain)
         } else if value == Self::DebugLoc as usize {
             Ok(Self::DebugLoc)
         } else if value == Self::InstFence as usize {

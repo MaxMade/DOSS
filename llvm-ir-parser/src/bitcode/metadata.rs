@@ -1996,13 +1996,13 @@ impl bitcode::Bitcode {
     pub(in crate::bitcode) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataRef> {
         if idx > 0 {
             // Create additional entries
-            if idx > self.raw_metadata.len() {
-                self.raw_metadata
+            if idx > self.metadata.len() {
+                self.metadata
                     .resize(idx, MetadataRef::new(Metadata::Uninitialized));
             }
 
             // Return reference to entry
-            return Some(self.raw_metadata[idx - 1].clone());
+            return Some(self.metadata[idx - 1].clone());
         }
 
         return None;
@@ -2012,13 +2012,13 @@ impl bitcode::Bitcode {
     ///
     /// * `metadata`: Source metadata.
     pub(in crate::bitcode) fn update_metadata(&mut self, metadata: Metadata) {
-        match self.current_metadata_idx.cmp(&self.raw_metadata.len()) {
+        match self.current_metadata_idx.cmp(&self.metadata.len()) {
             std::cmp::Ordering::Less => {
-                assert!(*self.raw_metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized, "*self.raw_metadata[{}].as_ref() == Metadata::Uninitialized", self.current_metadata_idx);
-                self.raw_metadata[self.current_metadata_idx] = MetadataRef::new(metadata);
+                assert!(*self.metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized, "*self.metadata[{}].as_ref() == Metadata::Uninitialized", self.current_metadata_idx);
+                self.metadata[self.current_metadata_idx] = MetadataRef::new(metadata);
             }
             std::cmp::Ordering::Equal => {
-                self.raw_metadata.push(MetadataRef::new(metadata));
+                self.metadata.push(MetadataRef::new(metadata));
             }
             std::cmp::Ordering::Greater => panic!("Strikly increasing self.current_metadata_idx must be *never* bigger than size of raw metadata table"),
         }

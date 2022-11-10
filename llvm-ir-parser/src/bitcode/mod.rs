@@ -6,6 +6,7 @@ pub mod bitreader;
 pub mod block_info;
 pub mod call;
 pub mod constant;
+pub mod debug_loc;
 pub mod declare_blocks;
 pub mod function;
 pub mod global_variable;
