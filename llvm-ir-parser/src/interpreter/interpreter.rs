@@ -117,6 +117,9 @@ impl Interpreter {
         /* Pre-calculate stack frame layout of each function */
         let mut stack_frames = HashMap::new();
         for function in &bitcode.functions {
+            if function.as_ref().identifier.starts_with("llvm.") {
+                continue;
+            }
             let stack_frame = stack_frame::StackFrame::new(function.clone());
             stack_frames.insert(function.clone(), stack_frame);
         }
@@ -198,7 +201,12 @@ impl Interpreter {
 
         /* Create lookup table for functions */
         let mut functions = Vec::new();
-        functions.extend(bitcode.functions.iter().cloned());
+        for function in &bitcode.functions {
+            if function.as_ref().identifier.starts_with("llvm.") {
+                continue;
+            }
+            functions.push(function.clone());
+        }
         functions.sort_by_key(|f| f.as_ref().instructions.first().unwrap().as_ref().get_pc());
 
         Ok(Self {
