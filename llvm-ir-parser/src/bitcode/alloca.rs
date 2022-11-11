@@ -1,4 +1,8 @@
 use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -40,6 +44,31 @@ impl ProgramCounter for Alloca {
         self.pc
     }
 }
+
+impl AtomicInstructionCheck for Alloca {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Alloca {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Alloca {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for Alloca {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
 
 impl Display for Alloca {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

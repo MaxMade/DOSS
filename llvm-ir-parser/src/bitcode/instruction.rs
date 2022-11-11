@@ -473,6 +473,26 @@ pub trait ProgramCounter {
     fn get_pc(&self) -> usize;
 }
 
+pub trait TerminatorInstructionCheck {
+    /// Check if instruction is terminator instruction.
+    fn is_terminator(&self) -> bool;
+}
+
+pub trait AtomicInstructionCheck {
+    /// Check if instruction is atomic instruction.
+    fn is_atomic(&self) -> bool;
+}
+
+pub trait BinaryInstructionCheck {
+    /// Check if instruction is binary instruction.
+    fn is_binary(&self) -> bool;
+}
+
+pub trait UnaryInstructionCheck {
+    /// Check if instruction is unary instruction.
+    fn is_unary(&self) -> bool;
+}
+
 impl ProgramCounter for Instruction {
     fn get_pc(&self) -> usize {
         match self {
@@ -481,6 +501,54 @@ impl ProgramCounter for Instruction {
             Instruction::Load(instr) => instr.get_pc(),
             Instruction::Ret(instr) => instr.get_pc(),
             Instruction::Call(instr) => instr.get_pc(),
+        }
+    }
+}
+
+impl TerminatorInstructionCheck for Instruction {
+    fn is_terminator(&self) -> bool {
+        match self {
+            Instruction::Alloca(instr) => instr.is_terminator(),
+            Instruction::Store(instr) => instr.is_terminator(),
+            Instruction::Load(instr) => instr.is_terminator(),
+            Instruction::Ret(instr) => instr.is_terminator(),
+            Instruction::Call(instr) => instr.is_terminator(),
+        }
+    }
+}
+
+impl AtomicInstructionCheck for Instruction {
+    fn is_atomic(&self) -> bool {
+        match self {
+            Instruction::Alloca(instr) => instr.is_atomic(),
+            Instruction::Store(instr) => instr.is_atomic(),
+            Instruction::Load(instr) => instr.is_atomic(),
+            Instruction::Ret(instr) => instr.is_atomic(),
+            Instruction::Call(instr) => instr.is_atomic(),
+        }
+    }
+}
+
+impl UnaryInstructionCheck for Instruction {
+    fn is_unary(&self) -> bool {
+        match self {
+            Instruction::Alloca(instr) => instr.is_unary(),
+            Instruction::Store(instr) => instr.is_unary(),
+            Instruction::Load(instr) => instr.is_unary(),
+            Instruction::Ret(instr) => instr.is_unary(),
+            Instruction::Call(instr) => instr.is_unary(),
+        }
+    }
+}
+
+impl BinaryInstructionCheck for Instruction {
+    fn is_binary(&self) -> bool {
+        match self {
+            Instruction::Alloca(instr) => instr.is_binary(),
+            Instruction::Store(instr) => instr.is_binary(),
+            Instruction::Load(instr) => instr.is_binary(),
+            Instruction::Ret(instr) => instr.is_binary(),
+            Instruction::Call(instr) => instr.is_binary(),
         }
     }
 }

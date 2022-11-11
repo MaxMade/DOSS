@@ -1,4 +1,8 @@
 use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -32,6 +36,30 @@ pub struct Ret {
 impl ProgramCounter for Ret {
     fn get_pc(&self) -> usize {
         self.pc
+    }
+}
+
+impl AtomicInstructionCheck for Ret {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Ret {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Ret {
+    fn is_terminator(&self) -> bool {
+        true
+    }
+}
+
+impl UnaryInstructionCheck for Ret {
+    fn is_unary(&self) -> bool {
+        false
     }
 }
 

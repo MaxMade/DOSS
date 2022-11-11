@@ -1,11 +1,15 @@
-use crate::bitcode::instruction;
 use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
 use crate::codes::opcode;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
+use crate::bitcode::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
@@ -44,6 +48,30 @@ pub struct Call {
 impl ProgramCounter for Call {
     fn get_pc(&self) -> usize {
         self.pc
+    }
+}
+
+impl AtomicInstructionCheck for Call {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Call {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Call {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for Call {
+    fn is_unary(&self) -> bool {
+        false
     }
 }
 
