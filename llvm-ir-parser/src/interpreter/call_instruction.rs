@@ -15,10 +15,20 @@ impl interpreter::Interpreter {
     pub fn interpret_call(&mut self, call: &call::Call) -> Result<(), error::JitError> {
         let caller_function = self.lookup_function(call.get_pc()).unwrap();
         let stack_frame = self.stack_frames.get(&caller_function).unwrap();
+        let callee_function = match &call.func {
+            crate::bitcode::operand::Operand::Function(function) => function,
+            _ => panic!("Operand of call instruction must be a function!"),
+        };
         assert!(
-            !caller_function.as_ref().variadic,
+            !callee_function.as_ref().variadic,
             "Currently variadic functions are not supported!"
         );
+
+        /* Skip internal functions */
+        if callee_function.as_ref().identifier.starts_with("llvm.") {
+            self.pc += 1;
+            return Ok(());
+        }
 
         /* XXX:
          * The Interpreter::get_value(...) function depends on the precise location of the stack
@@ -97,10 +107,6 @@ impl interpreter::Interpreter {
         self.write_raw_value((self.pc + 1) as *mut u8, self.sp.cast());
 
         /* Update program counter */
-        let callee_function = match &call.func {
-            crate::bitcode::operand::Operand::Function(function) => function,
-            _ => panic!("Operand of call instruction must be a function!"),
-        };
         self.pc = callee_function
             .as_ref()
             .instructions
