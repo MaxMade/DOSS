@@ -611,6 +611,7 @@ impl Interpreter {
             crate::bitcode::instruction::Instruction::DebugLoc(instr) => {
                 self.interpret_debug_loc(instr)
             }
+            crate::bitcode::instruction::Instruction::ICmp(instr) => todo!("TODO: Implement me!"),
         };
 
         return result;

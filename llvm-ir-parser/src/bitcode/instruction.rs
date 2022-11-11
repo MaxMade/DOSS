@@ -8,6 +8,7 @@ use crate::bitcode::call;
 use crate::bitcode::constant;
 use crate::bitcode::debug_loc;
 use crate::bitcode::declare_blocks;
+use crate::bitcode::icmp;
 use crate::bitcode::load;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -72,8 +73,20 @@ pub enum Instruction {
     /// ```
     /// See [`call` Instruction](https://llvm.org/docs/LangRef.html#call-instruction).
     Call(call::Call),
-
+    /// The `debugLoc` pseudo-instruction marks the debug location for the next instructions.
     DebugLoc(debug_loc::DebugLoc),
+    /// ICmp instruction.
+    ///
+    /// The ‘icmp’ instruction returns a boolean value or a vector of boolean values based on comparison of its two integer, integer vector, pointer, or pointer vector operands.
+    ///
+    /// # Syntax
+    ///
+    /// ```
+    /// <result> = icmp <cond> <ty> <op1>, <op2>
+    /// ```
+    ///
+    /// See [`icmp` Instruction](https://llvm.org/docs/LangRef.html#icmp-instruction).
+    ICmp(icmp::ICmp),
 }
 
 impl Display for Instruction {
@@ -85,6 +98,7 @@ impl Display for Instruction {
             Instruction::Ret(entry) => write!(f, "{}", entry),
             Instruction::Call(entry) => write!(f, "{}", entry),
             Instruction::DebugLoc(entry) => write!(f, "{}", entry),
+            Instruction::ICmp(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -197,8 +211,9 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
                 todo!("Implement InstIndirectBr for {}", record)
             }
             codes::opcode::FunctionCode::InstCall => todo!("Implement InstCall for {}", record),
-            codes::opcode::FunctionCode::DebugLocAgain
-            | codes::opcode::FunctionCode::DebugLoc => todo!("Implement DebugLoc for {}", record),
+            codes::opcode::FunctionCode::DebugLocAgain | codes::opcode::FunctionCode::DebugLoc => {
+                todo!("Implement DebugLoc for {}", record)
+            }
             codes::opcode::FunctionCode::InstFence => todo!("Implement InstFence for {}", record),
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
             codes::opcode::FunctionCode::InstLoadAtomic => {
@@ -317,7 +332,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstInsertVal => {
                 todo!("Implement InstInsertVal for {}", record)
             }
-            codes::opcode::FunctionCode::InstCmp2 => todo!("Implement InstCmp2 for {}", record),
+            codes::opcode::FunctionCode::InstCmp2 => {
+                let _: PhantomData<icmp::ICmp> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process imcp instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstVselect => {
                 todo!("Implement InstVselect for {}", record)
             }
@@ -335,8 +360,7 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
 
                 return Ok(PhantomData::default());
             }
-            codes::opcode::FunctionCode::DebugLocAgain
-            | codes::opcode::FunctionCode::DebugLoc => {
+            codes::opcode::FunctionCode::DebugLocAgain | codes::opcode::FunctionCode::DebugLoc => {
                 let _: PhantomData<debug_loc::DebugLoc> = match self.process_unabbrev_record(record)
                 {
                     Ok(marker) => marker,
@@ -519,6 +543,7 @@ impl ProgramCounter for Instruction {
             Instruction::Ret(instr) => instr.get_pc(),
             Instruction::Call(instr) => instr.get_pc(),
             Instruction::DebugLoc(instr) => instr.get_pc(),
+            Instruction::ICmp(instr) => instr.get_pc(),
         }
     }
 }
@@ -531,6 +556,8 @@ impl TerminatorInstructionCheck for Instruction {
             Instruction::Load(instr) => instr.is_terminator(),
             Instruction::Ret(instr) => instr.is_terminator(),
             Instruction::Call(instr) => instr.is_terminator(),
+            Instruction::DebugLoc(instr) => instr.is_terminator(),
+            Instruction::ICmp(instr) => instr.is_terminator(),
         }
     }
 }
@@ -543,6 +570,8 @@ impl AtomicInstructionCheck for Instruction {
             Instruction::Load(instr) => instr.is_atomic(),
             Instruction::Ret(instr) => instr.is_atomic(),
             Instruction::Call(instr) => instr.is_atomic(),
+            Instruction::DebugLoc(instr) => instr.is_atomic(),
+            Instruction::ICmp(instr) => instr.is_atomic(),
         }
     }
 }
@@ -555,6 +584,8 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::Load(instr) => instr.is_unary(),
             Instruction::Ret(instr) => instr.is_unary(),
             Instruction::Call(instr) => instr.is_unary(),
+            Instruction::DebugLoc(instr) => instr.is_unary(),
+            Instruction::ICmp(instr) => instr.is_unary(),
         }
     }
 }
@@ -567,6 +598,8 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::Load(instr) => instr.is_binary(),
             Instruction::Ret(instr) => instr.is_binary(),
             Instruction::Call(instr) => instr.is_binary(),
+            Instruction::DebugLoc(instr) => instr.is_binary(),
+            Instruction::ICmp(instr) => instr.is_binary(),
         }
     }
 }

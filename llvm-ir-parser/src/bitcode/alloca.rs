@@ -1,6 +1,6 @@
-use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::AtomicInstructionCheck;
 use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
@@ -68,7 +68,6 @@ impl UnaryInstructionCheck for Alloca {
         false
     }
 }
-
 
 impl Display for Alloca {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {

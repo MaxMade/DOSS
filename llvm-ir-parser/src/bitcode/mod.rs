@@ -10,6 +10,7 @@ pub mod debug_loc;
 pub mod declare_blocks;
 pub mod function;
 pub mod global_variable;
+pub mod icmp;
 pub mod identification;
 pub mod instruction;
 pub mod load;

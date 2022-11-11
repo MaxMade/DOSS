@@ -1,6 +1,6 @@
-use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::AtomicInstructionCheck;
 use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
@@ -46,7 +46,6 @@ impl ProgramCounter for Load {
         self.pc
     }
 }
-
 
 impl AtomicInstructionCheck for Load {
     fn is_atomic(&self) -> bool {
