@@ -1,4 +1,8 @@
 use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -40,6 +44,30 @@ pub struct Store {
 impl ProgramCounter for Store {
     fn get_pc(&self) -> usize {
         self.pc
+    }
+}
+
+impl AtomicInstructionCheck for Store {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Store {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Store {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for Store {
+    fn is_unary(&self) -> bool {
+        false
     }
 }
 
