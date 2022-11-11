@@ -1,0 +1,240 @@
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
+use crate::bitcode::r#type::Typed;
+use crate::codes;
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::r#type as ty;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+/// ICmp instruction.
+///
+/// The ‘icmp’ instruction returns a boolean value or a vector of boolean values based on comparison of its two integer, integer vector, pointer, or pointer vector operands.
+///
+/// # Syntax
+///
+/// ```
+/// <result> = icmp <cond> <ty> <op1>, <op2>
+/// ```
+///
+/// See [`icmp` Instruction](https://llvm.org/docs/LangRef.html#icmp-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct ICmp {
+    /// *Internal* program counter.
+    pc: usize,
+    /// Destination operand.
+    pub dst_operand: operand::Operand,
+    /// Left source operand.
+    pub left_src_operand: operand::Operand,
+    /// Right source operand.
+    pub right_src_operand: operand::Operand,
+    /// Comparision kind.
+    pub kind: codes::opcode::CmpPredicateCodes,
+}
+
+impl ProgramCounter for ICmp {
+    fn get_pc(&self) -> usize {
+        self.pc
+    }
+}
+
+impl AtomicInstructionCheck for ICmp {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for ICmp {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for ICmp {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for ICmp {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
+impl Display for ICmp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} = imcp {} {}, {}",
+            self.dst_operand, self.kind, self.left_src_operand, self.right_src_operand
+        )
+    }
+}
+
+impl ProcessRecord<ICmp> for bitcode::Bitcode {
+    /// Process unabbreviated `icmp` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<ICmp>, error::JitError> {
+        /* Parse left_src_operand */
+        let left_src_operand = match record.operands.get(0) {
+            Some(left_src_operand) => *left_src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process left source operand of icmp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let left_src_operand = match self.get_operand(left_src_operand) {
+            Ok(left_src_operand) => left_src_operand.clone(),
+            Err(error) => {
+                log::error!("Unable to process left source operand of icmp: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse right_src_operand */
+        let right_src_operand = match record.operands.get(1) {
+            Some(right_src_operand) => *right_src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process right source operand of icmp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let right_src_operand = match self.get_operand(right_src_operand) {
+            Ok(right_src_operand) => right_src_operand.clone(),
+            Err(error) => {
+                log::error!("Unable to process right source operand of icmp: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Sanity type check */
+        if left_src_operand.typed() != right_src_operand.typed() {
+            let error = error::JitError::NonCompatibleType;
+            log::error!(
+                "Unable to process source operands of icmp: {} ({} and {})",
+                error,
+                left_src_operand.typed(),
+                right_src_operand.typed()
+            );
+            return Err(error);
+        }
+        match &*left_src_operand.typed().as_ref() {
+            ty::Type::Integer { width: _ } => { /* Nothing to do here. */ }
+            ty::Type::Pointer {
+                ty: _,
+                addr_space: _,
+            } => { /* Nothing to do here. */ }
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.typed());
+                return Err(error);
+            }
+        }
+
+        /* Parse kind */
+        let kind = match record.operands.get(2) {
+            Some(kind) => *kind,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process right source operand of icmp: {}", error);
+                return Err(error);
+            }
+        };
+        let kind = match codes::opcode::CmpPredicateCodes::try_from(kind) {
+            Ok(kind) => kind,
+            Err(error) => {
+                log::error!("Unable to process predicate kind of icmp: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Sanity check of kind */
+        match kind {
+            codes::opcode::CmpPredicateCodes::ICmpEq => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpNe => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpUgt => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpUge => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpUlt => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpUle => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpSgt => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpSge => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpSlt => { /* Nothing to do here. */ }
+            codes::opcode::CmpPredicateCodes::ICmpSle => { /* Nothing to do here. */ }
+            _ => {
+                let error = error::JitError::InvalidOpcode {
+                    code: kind as usize,
+                };
+                log::error!("Unable to process predicate kind of icmp: {}", error);
+                return Err(error);
+            }
+        }
+
+        /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of load: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_operand = match function
+            .as_mut()
+            .alloc_local_variable(ty::TypeRef::new(ty::Type::Integer { width: 1 }))
+        {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of icmp: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        self.operands.push_front(dst_operand.clone());
+
+        let icmp = instruction::Instruction::ICmp(ICmp {
+            pc: self.allocate_pc(),
+            dst_operand,
+            left_src_operand,
+            right_src_operand,
+            kind,
+        });
+        log::info!("{}", icmp);
+        let icmp = instruction::InstructionRef::new(icmp);
+
+        function.as_mut().instructions.push(icmp.clone());
+        self.instructions.push(icmp);
+
+        return Ok(PhantomData::default());
+    }
+}

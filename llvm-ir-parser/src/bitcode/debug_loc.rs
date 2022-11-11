@@ -1,4 +1,8 @@
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
 use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::codes;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -31,6 +35,30 @@ pub struct DebugLoc {
 impl ProgramCounter for DebugLoc {
     fn get_pc(&self) -> usize {
         self.pc
+    }
+}
+
+impl AtomicInstructionCheck for DebugLoc {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for DebugLoc {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for DebugLoc {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for DebugLoc {
+    fn is_unary(&self) -> bool {
+        false
     }
 }
 
@@ -79,14 +107,21 @@ impl ProcessRecord<DebugLoc> for bitcode::Bitcode {
 
         /* Check for DebugLocAgain: Repeating last instruction */
         if record.code == codes::opcode::FunctionCode::DebugLocAgain as usize {
-            let last_debug_loc = function.as_ref().instructions.iter().rev().find(|e| {
-                match &*e.as_ref() {
+            let last_debug_loc = function
+                .as_ref()
+                .instructions
+                .iter()
+                .rev()
+                .find(|e| match &*e.as_ref() {
                     instruction::Instruction::DebugLoc(_) => true,
                     _ => false,
-                }
-            }).map_or_else(|| {
-                todo!("TODO: Add suitable error abstraction!");
-            }, |e| e.clone());
+                })
+                .map_or_else(
+                    || {
+                        todo!("TODO: Add suitable error abstraction!");
+                    },
+                    |e| e.clone(),
+                );
 
             function.as_mut().instructions.push(last_debug_loc.clone());
             self.instructions.push(last_debug_loc);

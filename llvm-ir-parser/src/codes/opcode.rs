@@ -735,3 +735,159 @@ impl TryFrom<usize> for CallMarkersFlag {
         }
     }
 }
+
+/// Compare Instruction Predicates.
+///
+/// See [`Preicate`](https://github.com/llvm/llvm-project/blob/2e999b7dd1934a44d38c3a753460f1e5a217e9a5/llvm/include/llvm/IR/InstrTypes.h#L719).
+#[derive(Debug, PartialEq, Eq)]
+pub enum CmpPredicateCodes {
+    /// Always false (always folded).
+    FCmpFalse = 0,
+    /// True if ordered and equal.
+    FCmpOeq = 1,
+    /// True if ordered and greater than.
+    FCmpOgt = 2,
+    /// True if ordered and greater than or equal.
+    FCmpOge = 3,
+    /// True if ordered and less than.
+    FCmpOlt = 4,
+    /// True if ordered and less than or equal.
+    FCmpOle = 5,
+    /// True if ordered and operands are unequal.
+    FCmpOne = 6,
+    /// True if ordered (no nans).
+    FCmpOrd = 7,
+    /// True if unordered: isnan(x) | isnan(y).
+    FCmpUno = 8,
+    /// True if unordered or equal.
+    FCmpUeq = 9,
+    /// True if unordered or greater than.
+    FCmpUgt = 10,
+    /// True if unordered, greater than, or equal.
+    FCmpUge = 11,
+    /// True if unordered or less than.
+    FCmpUlt = 12,
+    /// True if unordered, less than, or equal.
+    FCmpUle = 13,
+    /// True if unordered or not equal.
+    FCmpUne = 14,
+    /// Always true (always folded).
+    FCmpTrue = 15,
+    /// Equal.
+    ICmpEq = 32,
+    /// Not equal.
+    ICmpNe = 33,
+    /// Unsigned greater than.
+    ICmpUgt = 34,
+    /// Unsigned greater or equal.
+    ICmpUge = 35,
+    /// Unsigned less than.
+    ICmpUlt = 36,
+    /// Unsigned less or equal.
+    ICmpUle = 37,
+    /// Signed greater than.
+    ICmpSgt = 38,
+    /// Signed greater or equal.
+    ICmpSge = 39,
+    /// Signed less than.
+    ICmpSlt = 40,
+    /// Signed less or equal.
+    ICmpSle = 41,
+}
+
+impl Display for CmpPredicateCodes {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            CmpPredicateCodes::FCmpFalse => write!(f, "false"),
+            CmpPredicateCodes::FCmpOeq => write!(f, "oeq"),
+            CmpPredicateCodes::FCmpOgt => write!(f, "ogt"),
+            CmpPredicateCodes::FCmpOge => write!(f, "oge"),
+            CmpPredicateCodes::FCmpOlt => write!(f, "olt"),
+            CmpPredicateCodes::FCmpOle => write!(f, "ole"),
+            CmpPredicateCodes::FCmpOne => write!(f, "one"),
+            CmpPredicateCodes::FCmpOrd => write!(f, "ord"),
+            CmpPredicateCodes::FCmpUno => write!(f, "uno"),
+            CmpPredicateCodes::FCmpUeq => write!(f, "ueq"),
+            CmpPredicateCodes::FCmpUgt => write!(f, "ugt"),
+            CmpPredicateCodes::FCmpUge => write!(f, "uge"),
+            CmpPredicateCodes::FCmpUlt => write!(f, "ult"),
+            CmpPredicateCodes::FCmpUle => write!(f, "ule"),
+            CmpPredicateCodes::FCmpUne => write!(f, "une"),
+            CmpPredicateCodes::FCmpTrue => write!(f, "true"),
+            CmpPredicateCodes::ICmpEq => write!(f, "eq"),
+            CmpPredicateCodes::ICmpNe => write!(f, "ne"),
+            CmpPredicateCodes::ICmpUgt => write!(f, "ugt"),
+            CmpPredicateCodes::ICmpUge => write!(f, "uge"),
+            CmpPredicateCodes::ICmpUlt => write!(f, "ult"),
+            CmpPredicateCodes::ICmpUle => write!(f, "ule"),
+            CmpPredicateCodes::ICmpSgt => write!(f, "sgt"),
+            CmpPredicateCodes::ICmpSge => write!(f, "sge"),
+            CmpPredicateCodes::ICmpSlt => write!(f, "slt"),
+            CmpPredicateCodes::ICmpSle => write!(f, "sle"),
+        }
+    }
+}
+
+impl TryFrom<usize> for CmpPredicateCodes {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::FCmpFalse as usize {
+            return Ok(Self::FCmpFalse);
+        } else if value == Self::FCmpOeq as usize {
+            return Ok(Self::FCmpOeq);
+        } else if value == Self::FCmpOgt as usize {
+            return Ok(Self::FCmpOgt);
+        } else if value == Self::FCmpOge as usize {
+            return Ok(Self::FCmpOge);
+        } else if value == Self::FCmpOlt as usize {
+            return Ok(Self::FCmpOlt);
+        } else if value == Self::FCmpOle as usize {
+            return Ok(Self::FCmpOle);
+        } else if value == Self::FCmpOne as usize {
+            return Ok(Self::FCmpOne);
+        } else if value == Self::FCmpOrd as usize {
+            return Ok(Self::FCmpOrd);
+        } else if value == Self::FCmpUno as usize {
+            return Ok(Self::FCmpUno);
+        } else if value == Self::FCmpUeq as usize {
+            return Ok(Self::FCmpUeq);
+        } else if value == Self::FCmpUgt as usize {
+            return Ok(Self::FCmpUgt);
+        } else if value == Self::FCmpUge as usize {
+            return Ok(Self::FCmpUge);
+        } else if value == Self::FCmpUlt as usize {
+            return Ok(Self::FCmpUlt);
+        } else if value == Self::FCmpUle as usize {
+            return Ok(Self::FCmpUle);
+        } else if value == Self::FCmpUne as usize {
+            return Ok(Self::FCmpUne);
+        } else if value == Self::FCmpTrue as usize {
+            return Ok(Self::FCmpTrue);
+        } else if value == Self::ICmpEq as usize {
+            return Ok(Self::ICmpEq);
+        } else if value == Self::ICmpNe as usize {
+            return Ok(Self::ICmpNe);
+        } else if value == Self::ICmpUgt as usize {
+            return Ok(Self::ICmpUgt);
+        } else if value == Self::ICmpUge as usize {
+            return Ok(Self::ICmpUge);
+        } else if value == Self::ICmpUlt as usize {
+            return Ok(Self::ICmpUlt);
+        } else if value == Self::ICmpUle as usize {
+            return Ok(Self::ICmpUle);
+        } else if value == Self::ICmpSgt as usize {
+            return Ok(Self::ICmpSgt);
+        } else if value == Self::ICmpSge as usize {
+            return Ok(Self::ICmpSge);
+        } else if value == Self::ICmpSlt as usize {
+            return Ok(Self::ICmpSlt);
+        } else if value == Self::ICmpSle as usize {
+            return Ok(Self::ICmpSle);
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
