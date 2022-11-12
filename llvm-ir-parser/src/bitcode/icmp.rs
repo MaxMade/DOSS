@@ -230,10 +230,10 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             kind,
         });
         log::info!("{}", icmp);
-        let icmp = instruction::InstructionRef::new(icmp);
 
-        function.as_mut().instructions.push(icmp.clone());
-        self.instructions.push(icmp);
+        let icmp = instruction::InstructionRef::new(icmp);
+        self.instructions.push(icmp.clone());
+        function.as_mut().add_instruction(icmp);
 
         return Ok(PhantomData::default());
     }

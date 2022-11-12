@@ -236,10 +236,10 @@ impl ProcessRecord<DebugLoc> for bitcode::Bitcode {
             directory,
         });
         log::info!("{}", debug_loc);
-        let debug_loc = instruction::InstructionRef::new(debug_loc);
 
-        function.as_mut().instructions.push(debug_loc.clone());
-        self.instructions.push(debug_loc);
+        let debug_loc = instruction::InstructionRef::new(debug_loc);
+        self.instructions.push(debug_loc.clone());
+        function.as_mut().add_instruction(debug_loc);
 
         return Ok(PhantomData::default());
     }

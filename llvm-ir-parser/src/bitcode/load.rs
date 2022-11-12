@@ -267,9 +267,10 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             volatile,
         });
         log::info!("{}", load);
+
         let load = instruction::InstructionRef::new(load);
-        function.as_mut().instructions.push(load.clone());
-        self.instructions.push(load);
+        self.instructions.push(load.clone());
+        function.as_mut().add_instruction(load);
 
         return Ok(PhantomData::default());
     }

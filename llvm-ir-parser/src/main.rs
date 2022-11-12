@@ -138,10 +138,17 @@ fn main() -> Result<process::ExitCode, error::JitError> {
             );
 
             /* Dump IR Code */
-            for instruction in function.instructions.iter().map(|e| e.as_ref()) {
-                println!("  {}", instruction);
+            for basic_block in function.basic_blocks.iter() {
+                match basic_block.as_ref().id {
+                    0 => { /* Nothing to do here */ }
+                    x => {
+                        println!("  {}:", x);
+                    }
+                }
+                for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref()) {
+                    println!("    {}", instruction);
+                }
             }
-
             println!("}}");
         }
     }
