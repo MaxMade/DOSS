@@ -2,7 +2,7 @@ use crate::bitcode::bitcode;
 use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
-use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type as ty;
 use crate::error;
 use crate::interpreter::array_value;

@@ -1,4 +1,4 @@
-use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::r#type::Typed;
 use crate::bitcode::ret;

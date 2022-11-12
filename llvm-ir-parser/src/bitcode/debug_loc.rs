@@ -1,6 +1,5 @@
 use crate::bitcode::instruction::AtomicInstructionCheck;
 use crate::bitcode::instruction::BinaryInstructionCheck;
-use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::codes;
@@ -13,6 +12,9 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
 
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
 /// Debug location instruction instruction
 ///
 /// The `debugLoc` instruction is used to indicate a debugging location.
@@ -21,7 +23,7 @@ use crate::error;
 #[derive(Debug, PartialEq, Eq)]
 pub struct DebugLoc {
     /// *Internal* program counter.
-    pc: usize,
+    pc: program_counter::PC,
     /// Source code line.
     pub line: usize,
     /// Source code column.
@@ -33,7 +35,7 @@ pub struct DebugLoc {
 }
 
 impl ProgramCounter for DebugLoc {
-    fn get_pc(&self) -> usize {
+    fn get_pc(&self) -> program_counter::PC {
         self.pc
     }
 }

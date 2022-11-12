@@ -62,7 +62,7 @@ impl Display for Operand {
 }
 
 impl Typed for Operand {
-    fn typed(&self) -> super::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
         match self {
             Operand::Constant(entry) => entry.typed(),
             Operand::Function(entry) => entry.typed(),

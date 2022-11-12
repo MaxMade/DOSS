@@ -1,4 +1,4 @@
-use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::store;
 use crate::error;
@@ -36,7 +36,7 @@ impl interpreter::Interpreter {
 
         /* Value must be pointer value */
         let dst_value = match dst_value {
-            super::value::Value::PointerValue(ptr_value) => ptr_value,
+            value::Value::PointerValue(ptr_value) => ptr_value,
             _ => panic!("Destination value of store instruction is pointer value!"),
         };
 

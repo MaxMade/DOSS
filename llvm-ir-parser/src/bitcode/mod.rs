@@ -19,6 +19,7 @@ pub mod local_variable;
 pub mod metadata;
 pub mod module;
 pub mod operand;
+pub mod program_counter;
 pub mod record;
 pub mod reference;
 pub mod ret;

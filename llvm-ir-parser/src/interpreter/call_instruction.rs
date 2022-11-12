@@ -1,6 +1,6 @@
 use std::mem::size_of;
 
-use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::value::AsPtr;
 
 use crate::bitcode::call;
