@@ -1,6 +1,5 @@
 use crate::bitcode::instruction::AtomicInstructionCheck;
 use crate::bitcode::instruction::BinaryInstructionCheck;
-use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
@@ -17,6 +16,9 @@ use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
 
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
 /// Alloca instruction.
 ///
 /// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically freed upon exiting.
@@ -30,7 +32,7 @@ use crate::error;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Alloca {
     /// *Internal* program counter.
-    pc: usize,
+    pc: program_counter::PC,
     /// Destination operand.
     pub dst_operand: operand::Operand,
     /// Source operand.
@@ -40,7 +42,7 @@ pub struct Alloca {
 }
 
 impl ProgramCounter for Alloca {
-    fn get_pc(&self) -> usize {
+    fn get_pc(&self) -> program_counter::PC {
         self.pc
     }
 }

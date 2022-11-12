@@ -1,4 +1,4 @@
-use crate::bitcode::instruction::ProgramCounter;
+use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::value::AsPtr;
 
 use crate::bitcode::load;
@@ -37,7 +37,7 @@ impl interpreter::Interpreter {
 
         /* Value must be pointer value */
         let src_value = match src_value {
-            super::value::Value::PointerValue(ptr_value) => ptr_value,
+            value::Value::PointerValue(ptr_value) => ptr_value,
             _ => panic!("Source value of store instruction is pointer value!"),
         };
 

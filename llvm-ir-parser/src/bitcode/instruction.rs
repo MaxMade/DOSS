@@ -11,6 +11,8 @@ use crate::bitcode::declare_blocks;
 use crate::bitcode::icmp;
 use crate::bitcode::load;
 use crate::bitcode::operand;
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
@@ -509,11 +511,6 @@ impl bitcode::Bitcode {
     }
 }
 
-pub trait ProgramCounter {
-    /// Get program counter of instruction.
-    fn get_pc(&self) -> usize;
-}
-
 pub trait TerminatorInstructionCheck {
     /// Check if instruction is terminator instruction.
     fn is_terminator(&self) -> bool;
@@ -535,7 +532,7 @@ pub trait UnaryInstructionCheck {
 }
 
 impl ProgramCounter for Instruction {
-    fn get_pc(&self) -> usize {
+    fn get_pc(&self) -> program_counter::PC {
         match self {
             Instruction::Alloca(instr) => instr.get_pc(),
             Instruction::Store(instr) => instr.get_pc(),

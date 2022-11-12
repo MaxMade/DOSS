@@ -1,6 +1,5 @@
 use crate::bitcode::instruction::AtomicInstructionCheck;
 use crate::bitcode::instruction::BinaryInstructionCheck;
-use crate::bitcode::instruction::ProgramCounter;
 use crate::bitcode::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instruction::UnaryInstructionCheck;
 use crate::bitcode::r#type::Typed;
@@ -17,6 +16,9 @@ use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
 
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
 /// Call instruction.
 ///
 /// The `call` instruction represents a simple function call.
@@ -30,7 +32,7 @@ use crate::error;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Call {
     /// *Internal* program counter.
-    pc: usize,
+    pc: program_counter::PC,
     /// Invoked function
     pub func: operand::Operand,
     /// Destination operand.
@@ -46,7 +48,7 @@ pub struct Call {
 }
 
 impl ProgramCounter for Call {
-    fn get_pc(&self) -> usize {
+    fn get_pc(&self) -> program_counter::PC {
         self.pc
     }
 }
