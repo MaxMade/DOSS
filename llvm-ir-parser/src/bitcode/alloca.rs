@@ -242,10 +242,11 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             alignment,
         });
         log::info!("{}", alloca);
-        let alloca = instruction::InstructionRef::new(alloca);
 
-        function.as_mut().instructions.push(alloca.clone());
-        self.instructions.push(alloca);
+        let alloca = instruction::InstructionRef::new(alloca);
+        self.instructions.push(alloca.clone());
+        function.as_mut().add_instruction(alloca);
+
         return Ok(PhantomData::default());
     }
 }

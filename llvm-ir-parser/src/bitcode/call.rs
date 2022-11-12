@@ -329,9 +329,10 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             call_marker,
         });
         log::info!("{}", call);
+
         let call = instruction::InstructionRef::new(call);
-        function.as_mut().instructions.push(call.clone());
-        self.instructions.push(call);
+        self.instructions.push(call.clone());
+        function.as_mut().add_instruction(call);
 
         return Ok(PhantomData::default());
     }

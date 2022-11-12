@@ -188,21 +188,22 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
             volatile,
         });
         log::info!("{}", store);
-        let store = instruction::InstructionRef::new(store);
 
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function,
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
-                    "Unable to identify surrounding function of alloca: {}",
+                    "Unable to identify surrounding function of store: {}",
                     error
                 );
                 return Err(error);
             }
         };
-        function.as_mut().instructions.push(store.clone());
-        self.instructions.push(store);
+
+        let store = instruction::InstructionRef::new(store);
+        self.instructions.push(store.clone());
+        function.as_mut().add_instruction(store);
 
         return Ok(PhantomData::default());
     }

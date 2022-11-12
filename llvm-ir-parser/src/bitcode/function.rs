@@ -7,6 +7,7 @@ use std::hash::Hash;
 use std::marker::PhantomData;
 
 use crate::bitcode::attribute;
+use crate::bitcode::basic_block;
 use crate::bitcode::bitcode;
 use crate::bitcode::instruction;
 use crate::bitcode::local_variable;
@@ -16,6 +17,8 @@ use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
+
+use crate::bitcode::instruction::TerminatorInstructionCheck;
 
 /// Module Function
 ///
@@ -67,6 +70,8 @@ pub struct Function {
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
     /// Instruction list.
     pub instructions: Vec<instruction::InstructionRef>,
+    /// List of basic blocks.
+    pub basic_blocks: Vec<basic_block::BasicBlockRef>,
 
     /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
@@ -78,7 +83,7 @@ impl Function {
     /// Set identifier of `Function`.
     ///
     /// * `identifier`: Target identifier
-    pub fn set_identifier(&mut self, identifier: String) {
+    pub(in crate::bitcode) fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
 
@@ -98,6 +103,75 @@ impl Function {
 
         self.local_variables.push_front(local_variable.clone());
         Ok(local_variable)
+    }
+
+    pub(in crate::bitcode) fn add_instruction(&mut self, instruction: instruction::InstructionRef) {
+        self.instructions.push(instruction.clone());
+
+        /* Add initial basic block if necessary */
+        if self.basic_blocks.len() == 0 {
+            let basic_block = basic_block::BasicBlockRef::new(basic_block::BasicBlock::new(0));
+            self.basic_blocks.push(basic_block);
+        }
+
+        let basic_block = self.basic_blocks.last().unwrap().clone();
+
+        /* Add new basic block if last was one was ended by terminator instruction) */
+        match &*instruction.as_ref() {
+            instruction::Instruction::DebugLoc(_) => {
+                /* Ignore terminator instruction for debugLoc */
+            }
+            _ => {
+                if let Some(last_instruction) = basic_block.as_ref().instructions.last() {
+                    if last_instruction.as_ref().is_terminator() {
+                        let basic_block = basic_block::BasicBlockRef::new(
+                            basic_block::BasicBlock::new(self.basic_blocks.len()),
+                        );
+                        self.basic_blocks.push(basic_block);
+                    }
+                }
+            }
+        }
+
+        /* Add instruction to latest basic block */
+        self.basic_blocks
+            .last_mut()
+            .unwrap()
+            .as_mut()
+            .instructions
+            .push(instruction);
+    }
+
+    /// Get predecessors of provided basic block.
+    ///
+    /// * `basic_block`: Basic block.
+    pub fn get_predecessors(
+        &self,
+        basic_block: basic_block::BasicBlockRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+        assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
+        let ret = self
+            .basic_blocks
+            .iter()
+            .cloned()
+            .filter(move |bb| basic_block.as_ref().predecessors.contains(&bb.as_ref().id));
+        ret
+    }
+
+    /// Get predecessors of provided basic block.
+    ///
+    /// * `basic_block`: Basic block.
+    pub fn get_successors(
+        &self,
+        basic_block: basic_block::BasicBlockRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+        assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
+        let ret = self
+            .basic_blocks
+            .iter()
+            .cloned()
+            .filter(move |bb| basic_block.as_ref().successors.contains(&bb.as_ref().id));
+        ret
     }
 }
 
@@ -524,7 +598,8 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             attributes,
             ret_attributes,
 
-            instructions: vec![],
+            instructions: Vec::new(),
+            basic_blocks: Vec::new(),
         };
 
         let function = FunctionRef::new(function);
