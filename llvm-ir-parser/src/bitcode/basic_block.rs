@@ -4,6 +4,9 @@ use std::fmt::Display;
 use crate::bitcode::instruction;
 use crate::bitcode::reference;
 
+/// Basic block ID.
+pub type BasicBlockID = usize;
+
 /// Basic Block.
 ///
 /// Each basic block consists of a series of instruction which will be ended with an terminator
@@ -11,7 +14,7 @@ use crate::bitcode::reference;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasicBlock {
     /// Basic Block ID.
-    pub id: usize,
+    pub(in crate::bitcode) id: BasicBlockID,
     /// List of instructions.
     pub instructions: Vec<instruction::InstructionRef>,
     /// List of (direct) preceding basic blocks.
@@ -34,7 +37,7 @@ impl BasicBlock {
     /// Create a new basic block.
     ///
     /// * `id`: Basic Block ID.
-    pub fn new(id: usize) -> Self {
+    pub(in crate::bitcode) fn new(id: BasicBlockID) -> Self {
         BasicBlock {
             id,
             instructions: Vec::new(),
@@ -46,15 +49,19 @@ impl BasicBlock {
     /// Add a new predecessors.
     ///
     /// * `basic_block`: Predecessor.
-    pub fn add_predecessor(&mut self, basic_block: &BasicBlock) {
+    pub(in crate::bitcode) fn add_predecessor(&mut self, basic_block: &BasicBlock) {
         self.predecessors.insert(basic_block.id);
     }
 
     /// Add a new successors.
     ///
     /// * `basic_block`: Successor.
-    pub fn add_successor(&mut self, basic_block: &BasicBlock) {
+    pub(in crate::bitcode) fn add_successor(&mut self, basic_block: &BasicBlock) {
         self.successors.insert(basic_block.id);
+    }
+
+    pub fn get_id(&self) -> BasicBlockID {
+        self.id
     }
 }
 

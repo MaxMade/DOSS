@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 
 use crate::bitcode::alloca;
 use crate::bitcode::bitcode;
+use crate::bitcode::br;
 use crate::bitcode::call;
 use crate::bitcode::constant;
 use crate::bitcode::debug_loc;
@@ -89,6 +90,21 @@ pub enum Instruction {
     ///
     /// See [`icmp` Instruction](https://llvm.org/docs/LangRef.html#icmp-instruction).
     ICmp(icmp::ICmp),
+    /// Br instruction.
+    ///
+    /// The `br` instruction is used to cause control flow to transfer to a different basic block in
+    /// the current function. There are two forms of this instruction, corresponding to a conditional
+    /// branch and an unconditional branch.
+    ///
+    /// # Syntax
+    ///
+    /// ```llvm
+    /// br i1 <cond>, label <iftrue>, label <iffalse>
+    /// br label <dest>
+    /// ```
+    ///
+    /// See [`br` Instruction](https://llvm.org/docs/LangRef.html#br-instruction).
+    Br(br::Br),
 }
 
 impl Display for Instruction {
@@ -101,6 +117,7 @@ impl Display for Instruction {
             Instruction::Call(entry) => write!(f, "{}", entry),
             Instruction::DebugLoc(entry) => write!(f, "{}", entry),
             Instruction::ICmp(entry) => write!(f, "{}", entry),
+            Instruction::Br(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -308,7 +325,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             }
             codes::opcode::FunctionCode::InstCmp => todo!("Implement InstCmp for {}", record),
             codes::opcode::FunctionCode::InstRet => todo!("Implement InstRet for {}", record),
-            codes::opcode::FunctionCode::InstBr => todo!("Implement InstBr for {}", record),
+            codes::opcode::FunctionCode::InstBr => {
+                let _: PhantomData<br::Br> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process br instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstSwitch => todo!("Implement InstSwitch for {}", record),
             codes::opcode::FunctionCode::InstInvoke => todo!("Implement InstInvoke for {}", record),
             codes::opcode::FunctionCode::InstUnreachable => {
@@ -541,6 +568,7 @@ impl ProgramCounter for Instruction {
             Instruction::Call(instr) => instr.get_pc(),
             Instruction::DebugLoc(instr) => instr.get_pc(),
             Instruction::ICmp(instr) => instr.get_pc(),
+            Instruction::Br(instr) => instr.get_pc(),
         }
     }
 }
@@ -555,6 +583,7 @@ impl TerminatorInstructionCheck for Instruction {
             Instruction::Call(instr) => instr.is_terminator(),
             Instruction::DebugLoc(instr) => instr.is_terminator(),
             Instruction::ICmp(instr) => instr.is_terminator(),
+            Instruction::Br(instr) => instr.is_terminator(),
         }
     }
 }
@@ -569,6 +598,7 @@ impl AtomicInstructionCheck for Instruction {
             Instruction::Call(instr) => instr.is_atomic(),
             Instruction::DebugLoc(instr) => instr.is_atomic(),
             Instruction::ICmp(instr) => instr.is_atomic(),
+            Instruction::Br(instr) => instr.is_atomic(),
         }
     }
 }
@@ -583,6 +613,7 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::Call(instr) => instr.is_unary(),
             Instruction::DebugLoc(instr) => instr.is_unary(),
             Instruction::ICmp(instr) => instr.is_unary(),
+            Instruction::Br(instr) => instr.is_unary(),
         }
     }
 }
@@ -597,6 +628,7 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::Call(instr) => instr.is_binary(),
             Instruction::DebugLoc(instr) => instr.is_binary(),
             Instruction::ICmp(instr) => instr.is_binary(),
+            Instruction::Br(instr) => instr.is_binary(),
         }
     }
 }
