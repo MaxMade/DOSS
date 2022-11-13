@@ -139,7 +139,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
 
             /* Dump IR Code */
             for basic_block in function.basic_blocks.iter() {
-                match basic_block.as_ref().id {
+                match basic_block.as_ref().get_id() {
                     0 => { /* Nothing to do here */ }
                     x => {
                         println!("  {}:", x);

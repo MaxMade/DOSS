@@ -5,6 +5,7 @@ pub mod basic_block;
 pub mod bitcode;
 pub mod bitreader;
 pub mod block_info;
+pub mod br;
 pub mod call;
 pub mod constant;
 pub mod debug_loc;

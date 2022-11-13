@@ -1,0 +1,234 @@
+use crate::bitcode::instruction::AtomicInstructionCheck;
+use crate::bitcode::instruction::BinaryInstructionCheck;
+use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instruction::UnaryInstructionCheck;
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::basic_block;
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// Br instruction
+///
+/// The `br` instruction is used to cause control flow to transfer to a different basic block in
+/// the current function. There are two forms of this instruction, corresponding to a conditional
+/// branch and an unconditional branch.
+///
+/// # Syntax
+///
+/// ```llvm
+/// br i1 <cond>, label <iftrue>, label <iffalse>
+/// br label <dest>
+/// ```
+///
+/// See [`br` Instruction](https://llvm.org/docs/LangRef.html#br-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Br {
+    /// *Internal* program counter.
+    pc: program_counter::PC,
+    /// (Optional) Condition variable.
+    pub condition: Option<operand::Operand>,
+
+    /// Unconditional destination target using BasicBlockID.
+    pub dst_label: Option<basic_block::BasicBlockID>,
+    /// Conditional destination target (if true) using BasicBlockID.
+    pub if_true_dst_label: Option<basic_block::BasicBlockID>,
+    /// Conditional destination target (if false) using BasicBlockID.
+    pub if_false_dst_label: Option<basic_block::BasicBlockID>,
+
+    /// Unconditional destination target using ProgramCounter.
+    pub dst: Option<program_counter::PC>,
+    /// Conditional destination target (if true) using ProgramCounter.
+    pub if_true_dst: Option<program_counter::PC>,
+    /// Conditional destination target (if false) using ProgramCounter.
+    pub if_false_dst: Option<program_counter::PC>,
+}
+
+impl ProgramCounter for Br {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstructionCheck for Br {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Br {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Br {
+    fn is_terminator(&self) -> bool {
+        true
+    }
+}
+
+impl UnaryInstructionCheck for Br {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
+impl Display for Br {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "br ")?;
+        if let Some(dst_label) = &self.dst_label {
+            return write!(f, "label %{}", dst_label);
+        }
+
+        if let (Some(condition), Some(if_true_dst_label), Some(if_false_dst_label)) = (
+            &self.condition,
+            &self.if_true_dst_label,
+            &self.if_false_dst_label,
+        ) {
+            write!(f, "i1 %{}", condition)?;
+            write!(f, ", label %{}", if_true_dst_label)?;
+            write!(f, ", label %{}", if_false_dst_label)?;
+            return Ok(());
+        }
+
+        panic!();
+    }
+}
+
+impl ProcessRecord<Br> for bitcode::Bitcode {
+    /// Process unabbreviated `br` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<std::marker::PhantomData<Br>, error::JitError> {
+        /* Check for conditional/unconditional br instruction. */
+        if record.operands.len() == 1 {
+            let dst = match record.operands.get(0) {
+                Some(dst) => *dst,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!(
+                        "Unable to process destination basic block ID of br instruction: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let br = instruction::Instruction::Br(Br {
+                pc: self.allocate_pc(),
+                condition: None,
+
+                dst_label: Some(dst),
+                if_true_dst_label: None,
+                if_false_dst_label: None,
+
+                dst: None,
+                if_true_dst: None,
+                if_false_dst: None,
+            });
+            log::info!("{}", br);
+
+            /* Get function */
+            let function = match self.functions.get(self.current_function_idx) {
+                Some(function) => function,
+                None => {
+                    let error = error::JitError::UnknownFunction;
+                    log::error!("Unable to identify surrounding function of br: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let br = instruction::InstructionRef::new(br);
+            self.instructions.push(br.clone());
+            function.as_mut().add_instruction(br);
+
+            return Ok(PhantomData::default());
+        } else if record.operands.len() == 3 {
+            let if_true_dst = match record.operands.get(0) {
+                Some(if_true_dst) => *if_true_dst,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!("Unable to process destination basic block ID (true branch) of br instruction: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let if_false_dst = match record.operands.get(1) {
+                Some(if_false_dst) => *if_false_dst,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!("Unable to process destination basic block ID (false branch) of br instruction: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let condition = match record.operands.get(2) {
+                Some(condition) => *condition,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!("Unable to process condition operand of br: {}", error);
+                    return Err(error);
+                }
+            };
+            let condition = match self.get_operand(condition) {
+                Ok(condition) => condition.clone(),
+                Err(error) => {
+                    log::error!("Unable to process condition operand type of br: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let br = instruction::Instruction::Br(Br {
+                pc: self.allocate_pc(),
+                condition: Some(condition),
+
+                dst_label: None,
+                if_true_dst_label: Some(if_true_dst),
+                if_false_dst_label: Some(if_false_dst),
+
+                dst: None,
+                if_true_dst: None,
+                if_false_dst: None,
+            });
+            log::info!("{}", br);
+
+            /* Get function */
+            let function = match self.functions.get(self.current_function_idx) {
+                Some(function) => function,
+                None => {
+                    let error = error::JitError::UnknownFunction;
+                    log::error!("Unable to identify surrounding function of br: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let br = instruction::InstructionRef::new(br);
+            self.instructions.push(br.clone());
+            function.as_mut().add_instruction(br);
+
+            return Ok(PhantomData::default());
+        }
+
+        let error = error::JitError::InvalidRecordOperandNumber;
+        log::error!("Unable to process br instruction: {}", error);
+        return Err(error);
+    }
+}
