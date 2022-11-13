@@ -94,7 +94,7 @@ impl Display for Br {
             &self.if_true_dst_label,
             &self.if_false_dst_label,
         ) {
-            write!(f, "i1 %{}", condition)?;
+            write!(f, "i1 {}", condition)?;
             write!(f, ", label %{}", if_true_dst_label)?;
             write!(f, ", label %{}", if_false_dst_label)?;
             return Ok(());
