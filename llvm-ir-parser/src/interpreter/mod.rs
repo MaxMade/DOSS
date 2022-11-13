@@ -4,6 +4,7 @@ pub mod call_instruction;
 pub mod debug_loc_instruction;
 pub mod double_value;
 pub mod float_value;
+pub mod icmp_instruction;
 pub mod integer_value;
 pub mod interpreter;
 pub mod load_instruction;
