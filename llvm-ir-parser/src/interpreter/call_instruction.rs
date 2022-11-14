@@ -30,13 +30,8 @@ impl interpreter::Interpreter {
             return Ok(());
         }
 
-        /* XXX:
-         * The Interpreter::get_value(...) function depends on the precise location of the stack
-         * pointer. However, pushing values (such as the return value) will inevitable lead to an
-         * invalid state. Therefore, the following will use a second pseudo-stack pointer (similiar
-         * to red-zones).
-         */
-        let mut red_zone = self.sp;
+        /* Keep track of old stack pointer for referencing local variables. */
+        let saved_sp = self.sp;
 
         /* Push pointer to return value (if necessary) */
         if let Some(dst_operand) = &call.dst_operand {
@@ -49,16 +44,16 @@ impl interpreter::Interpreter {
                     panic!("Destination operand of call instruction must not be a function!")
                 }
                 crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me"),
-                crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                    self.get_value(local_var.clone(), &stack_frame).unwrap()
-                }
+                crate::bitcode::operand::Operand::LocalVariable(local_var) => self
+                    .get_value_explicit_sp(local_var.clone(), &stack_frame, saved_sp)
+                    .unwrap(),
             };
 
             /* Write pointer to memory */
-            red_zone = unsafe { red_zone.sub(size_of::<*mut u8>()) };
-            let reminder = (red_zone as usize) % interpreter::STACK_ALIGNMENT;
-            red_zone = unsafe { red_zone.sub(reminder) };
-            self.write_raw_value(value.as_ptr(), red_zone.cast());
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+            let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+            self.sp = unsafe { self.sp.sub(reminder) };
+            self.write_raw_value(value.as_ptr(), self.sp.cast());
         }
 
         /* Push pointer to parameters */
@@ -68,37 +63,34 @@ impl interpreter::Interpreter {
                 crate::bitcode::operand::Operand::Constant(_) => todo!("TODO: Implement me"),
                 crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me"),
                 crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me"),
-                crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                    self.get_value(local_var.clone(), &stack_frame).unwrap()
-                }
+                crate::bitcode::operand::Operand::LocalVariable(local_var) => self
+                    .get_value_explicit_sp(local_var.clone(), &stack_frame, saved_sp)
+                    .unwrap(),
             };
 
             /* Read value of parameter */
             self.read_value(&mut value);
 
             /* Create copy of parameter on stack */
-            red_zone = unsafe { red_zone.sub(param.size()) };
-            let reminder = (red_zone as usize) % interpreter::STACK_ALIGNMENT;
-            red_zone = unsafe { red_zone.sub(reminder) };
+            self.sp = unsafe { self.sp.sub(param.size()) };
+            let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+            self.sp = unsafe { self.sp.sub(reminder) };
 
             /* Write value to allocated memory */
             match &mut value {
-                value::Value::FloatValue(value) => value.ptr = red_zone.cast(),
-                value::Value::DoubleValue(value) => value.ptr = red_zone.cast(),
-                value::Value::BoolValue(value) => value.ptr = red_zone.cast(),
-                value::Value::Int8Value(value) => value.ptr = red_zone.cast(),
-                value::Value::Int16Value(value) => value.ptr = red_zone.cast(),
-                value::Value::Int32Value(value) => value.ptr = red_zone.cast(),
-                value::Value::Int64Value(value) => value.ptr = red_zone.cast(),
-                value::Value::PointerValue(value) => value.ptr = red_zone.cast(),
-                value::Value::ArrayValue(value) => value.ptr = red_zone.cast(),
-                value::Value::StructValue(value) => value.ptr = red_zone.cast(),
+                value::Value::FloatValue(value) => value.ptr = self.sp.cast(),
+                value::Value::DoubleValue(value) => value.ptr = self.sp.cast(),
+                value::Value::BoolValue(value) => value.ptr = self.sp.cast(),
+                value::Value::Int8Value(value) => value.ptr = self.sp.cast(),
+                value::Value::Int16Value(value) => value.ptr = self.sp.cast(),
+                value::Value::Int32Value(value) => value.ptr = self.sp.cast(),
+                value::Value::Int64Value(value) => value.ptr = self.sp.cast(),
+                value::Value::PointerValue(value) => value.ptr = self.sp.cast(),
+                value::Value::ArrayValue(value) => value.ptr = self.sp.cast(),
+                value::Value::StructValue(value) => value.ptr = self.sp.cast(),
             }
             self.write_value(&value);
         }
-
-        /* Merge stack pointer and red zone */
-        self.sp = red_zone;
 
         /* Push return address */
         self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
