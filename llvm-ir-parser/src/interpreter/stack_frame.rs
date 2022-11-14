@@ -257,7 +257,7 @@ impl StackFrame {
 }
 
 impl interpreter::Interpreter {
-    /// Get value for parameter/local variable.
+    /// Get value for parameter/local variable for current stack pointer.
     ///
     /// * `local_var`: Target local variable.
     /// * `stack_frame`: Stack frame of the current function scope.
@@ -266,12 +266,26 @@ impl interpreter::Interpreter {
         local_var: local_variable::LocalVariableRef,
         stack_frame: &StackFrame,
     ) -> Option<value::Value> {
+        return self.get_value_explicit_sp(local_var, stack_frame, self.sp);
+    }
+
+    /// Get value for parameter/local variable.
+    ///
+    /// * `local_var`: Target local variable.
+    /// * `stack_frame`: Stack frame of the current function scope.
+    /// * `sp`: Expected stack pointer value
+    pub fn get_value_explicit_sp(
+        &self,
+        local_var: local_variable::LocalVariableRef,
+        stack_frame: &StackFrame,
+        sp: *mut u8,
+    ) -> Option<value::Value> {
         /* Lookup offset within stack frame (relative to stack pointer */
         if let Some(offset) = stack_frame
             .offset_local_variables
             .get(&local_var.as_ref().get_identifier())
         {
-            let ptr = unsafe { self.sp.add(*offset) };
+            let ptr = unsafe { sp.add(*offset) };
             let mut value = value::Value::new(ptr, local_var.as_ref().ty.clone());
 
             /* If the local variable is the target of an `alloca` instruction, this value must be
@@ -282,7 +296,7 @@ impl interpreter::Interpreter {
             {
                 match &mut value {
                     value::Value::PointerValue(ptr_value) => {
-                        ptr_value.val = unsafe { self.sp.add(*offset) }
+                        ptr_value.val = unsafe { sp.add(*offset) }
                     }
                     _ => panic!("Destintation of alloca instruction must be pointer value!"),
                 }
@@ -305,15 +319,25 @@ impl interpreter::Interpreter {
         return None;
     }
 
-    /// Get (optional) value
+    /// Get (optional) return value for current frame pointer.
     pub fn get_ret_value(
         &self,
         function: function::FunctionRef,
         stack_frame: &StackFrame,
     ) -> Option<value::Value> {
+        return self.get_ret_value_explicit_fp(function, stack_frame, self.fp);
+    }
+
+    /// Get (optional) return value for current frame pointer.
+    pub fn get_ret_value_explicit_fp(
+        &self,
+        function: function::FunctionRef,
+        stack_frame: &StackFrame,
+        fp: *mut u8,
+    ) -> Option<value::Value> {
         /* Lookup offset (relative to frame pointer) */
         if let Some(offset) = stack_frame.offset_ret_value {
-            let ptr: *mut *mut u8 = unsafe { self.fp.add(offset).cast() };
+            let ptr: *mut *mut u8 = unsafe { fp.add(offset).cast() };
 
             /*  Follow pointer to actual return value */
             let ptr = self.read_raw_value(ptr);
