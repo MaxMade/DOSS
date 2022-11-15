@@ -4,6 +4,6 @@ static int identity(int a) {
 
 int main (int argc, char *argv[])
 {
-	int a = 0;
+	int a = 42;
 	return identity(a);
 }

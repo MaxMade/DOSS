@@ -134,7 +134,7 @@ fn main_return_fn() {
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
+    assert_eq!(exit_value, 42);
 }
 
 // #[test]
