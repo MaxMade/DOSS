@@ -31,6 +31,7 @@ impl interpreter::Interpreter {
                 self.get_value(local_var.clone(), stack_frame).unwrap()
             }
         };
+        log::debug!("Value of '{}': {}", src_operand, src_value);
 
         /* Read val of src_value */
         self.read_value(&mut src_value);
@@ -58,6 +59,7 @@ impl interpreter::Interpreter {
                 let stack_frame = self.stack_frames.get(&function).unwrap();
                 let mut dst_value = self.get_value(local_var.clone(), stack_frame).unwrap();
                 let saved_ptr = dst_value.as_ptr() as *mut u8;
+                log::debug!("Value of '{}': {}", dst_operand, dst_value);
 
                 /* Update pointer to load from source */
                 match &mut dst_value {

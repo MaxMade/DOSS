@@ -33,6 +33,7 @@ impl interpreter::Interpreter {
 
         /* Read val of dst_value */
         self.read_value(&mut dst_value);
+        log::debug!("Value of '{}': {}", dst_operand, dst_value);
 
         /* Value must be pointer value */
         let dst_value = match dst_value {
@@ -78,6 +79,7 @@ impl interpreter::Interpreter {
 
                 /* Read source value */
                 self.read_value(&mut src_value);
+                log::debug!("Value of '{}': {}", src_operand, src_value);
 
                 /* Update pointer to store to destination */
                 match &mut src_value {

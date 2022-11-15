@@ -38,6 +38,8 @@ impl interpreter::Interpreter {
             }
         };
 
+        log::debug!("Value of '{}': {}", left_src_operand, left_src_value);
+
         /* Get left source operand */
         let right_src_operand = &icmp.right_src_operand;
 
@@ -63,6 +65,8 @@ impl interpreter::Interpreter {
                 right_src_value
             }
         };
+
+        log::debug!("Value of '{}': {}", right_src_operand, right_src_value);
 
         /* Perform actual comparision */
         let result = Self::compare(&icmp.kind, &left_src_value, &right_src_value);
@@ -92,6 +96,8 @@ impl interpreter::Interpreter {
 
                 /* Write value to memory */
                 self.write_value(&dst_value);
+
+                log::debug!("Value of '{}': {}", dst_operand, dst_value);
             }
         };
 

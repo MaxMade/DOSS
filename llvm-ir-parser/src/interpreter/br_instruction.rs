@@ -1,7 +1,4 @@
-use std::mem::size_of;
-
 use crate::bitcode::program_counter::ProgramCounter;
-use crate::interpreter::value::AsPtr;
 
 use crate::bitcode::br;
 use crate::error;
@@ -29,6 +26,8 @@ impl interpreter::Interpreter {
                     let mut condition_value =
                         self.get_value(local_var.clone(), stack_frame).unwrap();
                     self.read_value(&mut condition_value);
+
+                    log::debug!("Value of '{}': {}", condition, condition_value);
 
                     /* Update pointer to load from source */
                     match &mut condition_value {
