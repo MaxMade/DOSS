@@ -3,6 +3,7 @@ use std::fmt::Display;
 use crate::bitcode::r#type::{self as ty, Typed};
 use crate::interpreter::value::AsPtr;
 use crate::interpreter::value::Value;
+use crate::stringify_address;
 
 /// Struct value.
 #[derive(Debug, Clone)]
@@ -52,13 +53,13 @@ impl Display for StructValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "array [{}](@{:#18x}",
+            "array [{}](@{}",
             self.vals
                 .iter()
                 .map(|e| e.to_string())
                 .collect::<Vec<String>>()
                 .join(", "),
-            self.ptr as u64
+            stringify_address!(self.ptr)
         )
     }
 }

@@ -2,6 +2,7 @@ use std::fmt::Display;
 
 use crate::bitcode::r#type::{self as ty, Typed};
 use crate::interpreter::value::AsPtr;
+use crate::stringify_address;
 
 /// Boolean value.
 #[derive(Debug, Clone)]
@@ -36,7 +37,7 @@ impl BoolValue {
 
 impl Display for BoolValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
+        write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 
@@ -85,7 +86,7 @@ impl Int8Value {
 
 impl Display for Int8Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
+        write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 
@@ -134,7 +135,7 @@ impl Int16Value {
 
 impl Display for Int16Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
+        write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 
@@ -183,7 +184,7 @@ impl Int32Value {
 
 impl Display for Int32Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
+        write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 
@@ -232,7 +233,7 @@ impl Int64Value {
 
 impl Display for Int64Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
+        write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 

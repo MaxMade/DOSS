@@ -2,6 +2,7 @@ use std::fmt::Display;
 
 use crate::bitcode::r#type::{self as ty, Typed};
 use crate::interpreter::value::AsPtr;
+use crate::stringify_address;
 
 /// Double value.
 #[derive(Debug, Clone)]
@@ -36,7 +37,7 @@ impl DoubleValue {
 
 impl Display for DoubleValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{:#18x}", self.val, self.ptr as u64)
+        write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 
