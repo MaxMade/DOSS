@@ -602,6 +602,8 @@ impl Interpreter {
             }
         };
 
+        log::info!("Executing: {}", instruction);
+
         /* Step 2: Execute instruction */
         let result = match &*instruction.as_ref() {
             crate::bitcode::instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
@@ -713,6 +715,7 @@ impl Interpreter {
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
     pub(in crate::interpreter) fn read_value(&self, value: &mut value::Value) {
+        log::trace!("Reading {}", stringify_address!(value.as_ptr()));
         match value {
             value::Value::FloatValue(value) => value.val = self.read_raw_value(value.ptr.cast()),
             value::Value::DoubleValue(value) => value.val = self.read_raw_value(value.ptr.cast()),
@@ -791,6 +794,7 @@ impl Interpreter {
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
     pub(in crate::interpreter) fn write_value(&self, value: &value::Value) {
+        log::trace!("Writing {}", value);
         match value {
             value::Value::FloatValue(value) => self.write_raw_value(value.val, value.ptr.cast()),
             value::Value::DoubleValue(value) => self.write_raw_value(value.val, value.ptr.cast()),

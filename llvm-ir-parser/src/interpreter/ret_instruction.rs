@@ -41,6 +41,7 @@ impl interpreter::Interpreter {
                     src_value
                 }
             };
+            log::info!("Value of '{}': {}", operand, src_value);
 
             /* Assign src to dst */
             value::Value::assign_val(&mut dst_value, &mut src_value);
