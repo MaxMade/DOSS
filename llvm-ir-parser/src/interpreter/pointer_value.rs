@@ -2,6 +2,7 @@ use std::fmt::Display;
 
 use crate::bitcode::r#type::{self as ty, Typed};
 use crate::interpreter::value::AsPtr;
+use crate::stringify_address;
 
 /// Pointer value.
 #[derive(Debug, Clone)]
@@ -37,7 +38,7 @@ impl PointerValue {
 
 impl Display for PointerValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:#18x}(@{:#18x}", self.val as u64, self.ptr as u64)
+        write!(f, "{}(@{})", stringify_address!(self.val), stringify_address!(self.ptr))
     }
 }
 

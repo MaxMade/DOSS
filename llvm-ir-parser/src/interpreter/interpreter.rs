@@ -42,18 +42,19 @@ pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
     16
 };
 
+#[macro_export]
 macro_rules! stringify_address {
     ($value:expr) => {
-        if size_of::<*mut u8>() == 2 {
+        if std::mem::size_of::<*mut u8>() == 2 {
             format!("{:#06x}", $value as usize)
-        } else if size_of::<*mut u8>() == 4 {
+        } else if std::mem::size_of::<*mut u8>() == 4 {
             format!("{:#010x}", $value as usize)
-        } else if size_of::<*mut u8>() == 8 {
+        } else if std::mem::size_of::<*mut u8>() == 8 {
             format!("{:#018x}", $value as usize)
-        } else if size_of::<*mut u8>() == 16 {
+        } else if std::mem::size_of::<*mut u8>() == 16 {
             format!("{:#034x}", $value as usize)
         } else {
-            panic!("Unsupported pointer width: {} bits", size_of::<*mut u8>());
+            panic!("Unsupported pointer width: {} bits", std::mem::size_of::<*mut u8>());
         }
     };
 }
