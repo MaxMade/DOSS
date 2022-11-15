@@ -240,40 +240,41 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             }
         };
 
-        /* Allocate destination variable (if necessary) */
-        let dst_operand = match &*ret_ty.as_ref() {
-            ty::Type::Void => None,
-            ty::Type::Float
-            | ty::Type::Double
-            | ty::Type::Integer { .. }
-            | ty::Type::Pointer { .. }
-            | ty::Type::Array { .. }
-            | ty::Type::Struct { .. } => {
-                let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {
-                    Ok(local_variable) => local_variable,
-                    Err(error) => {
-                        log::error!(
-                            "Unable to allocate (destination) local variable of call: {}",
-                            error
-                        );
-                        return Err(error);
-                    }
-                };
-
-                let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
-                self.operands.push_front(dst_operand.clone());
-                Some(dst_operand)
-            }
-            _ => {
-                let error = error::JitError::NonCompatibleType;
-                log::error!("Unable to process destination type of call: {}", error);
-                return Err(error);
-            }
-        };
-
         /* XXX: Currently functions involving metadata are *not* supported. Skipping... */
         if param_tys.iter().any(|p| p.as_ref().eq(&ty::Type::Metadata)) {
             log::error!("Skipping LLVM internal function!");
+
+            /* Allocate destination variable (if necessary) */
+            let dst_operand = match &*ret_ty.as_ref() {
+                ty::Type::Void => None,
+                ty::Type::Float
+                | ty::Type::Double
+                | ty::Type::Integer { .. }
+                | ty::Type::Pointer { .. }
+                | ty::Type::Array { .. }
+                | ty::Type::Struct { .. } => {
+                    let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {
+                        Ok(local_variable) => local_variable,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to allocate (destination) local variable of call: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
+                    self.operands.push_front(dst_operand.clone());
+                    Some(dst_operand)
+                }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!("Unable to process destination type of call: {}", error);
+                    return Err(error);
+                }
+            };
+
             let call = instruction::Instruction::Call(Call {
                 pc: self.allocate_pc(),
                 func: func_operand,
@@ -321,6 +322,37 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 return Err(error);
             }
         }
+
+        /* Allocate destination variable (if necessary) */
+        let dst_operand = match &*ret_ty.as_ref() {
+            ty::Type::Void => None,
+            ty::Type::Float
+            | ty::Type::Double
+            | ty::Type::Integer { .. }
+            | ty::Type::Pointer { .. }
+            | ty::Type::Array { .. }
+            | ty::Type::Struct { .. } => {
+                let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {
+                    Ok(local_variable) => local_variable,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to allocate (destination) local variable of call: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
+                self.operands.push_front(dst_operand.clone());
+                Some(dst_operand)
+            }
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Unable to process destination type of call: {}", error);
+                return Err(error);
+            }
+        };
 
         let call = instruction::Instruction::Call(Call {
             pc: self.allocate_pc(),
