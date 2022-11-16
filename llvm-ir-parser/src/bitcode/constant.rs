@@ -253,14 +253,14 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                 if value & 0b1 == 0 {
                     Constant::Integer {
                         ty,
-                        value: isize::try_from(value >> 1).unwrap(),
+                        value: (value >> 1) as isize,
                     }
 
                     /* value is negative value */
                 } else {
                     Constant::Integer {
                         ty,
-                        value: -isize::try_from((!value) >> 1).unwrap(),
+                        value: ((!(value >> 1)) + 1) as isize,
                     }
                 }
             }
