@@ -233,16 +233,16 @@ impl interpreter::Interpreter {
                     return (left.val as u32) <= (right.val as u32)
                 }
                 codes::opcode::CmpPredicateCodes::ICmpSgt => {
-                    return (left.val as i16) > (right.val as i16)
+                    return (left.val as i32) > (right.val as i32)
                 }
                 codes::opcode::CmpPredicateCodes::ICmpSge => {
-                    return (left.val as i16) >= (right.val as i16)
+                    return (left.val as i32) >= (right.val as i32)
                 }
                 codes::opcode::CmpPredicateCodes::ICmpSlt => {
-                    return (left.val as i16) < (right.val as i16)
+                    return (left.val as i32) < (right.val as i32)
                 }
                 codes::opcode::CmpPredicateCodes::ICmpSle => {
-                    return (left.val as i16) <= (right.val as i16)
+                    return (left.val as i32) <= (right.val as i32)
                 }
                 _ => panic!("Unexpected comparision predicate for icmp instruction!"),
             }
