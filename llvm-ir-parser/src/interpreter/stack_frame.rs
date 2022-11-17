@@ -6,7 +6,7 @@ use crate::bitcode::instructions::instruction as bitcode_instruction;
 use crate::bitcode::local_variable;
 use crate::interpreter::interpreter;
 
-use crate::interpreter::value;
+use crate::interpreter::values::value;
 
 /// Stack frame of a function.
 ///

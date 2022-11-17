@@ -1,10 +1,10 @@
 use crate::bitcode::program_counter::ProgramCounter;
-use crate::interpreter::value::AsPtr;
+use crate::interpreter::values::value::AsPtr;
 
 use crate::bitcode::instructions::load;
 use crate::error;
 use crate::interpreter::interpreter;
-use crate::interpreter::value;
+use crate::interpreter::values::value;
 
 impl interpreter::Interpreter {
     /// Interpret `load` instruction

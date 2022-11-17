@@ -3,12 +3,12 @@ use crate::bitcode::blocks::r#type::Typed;
 use std::fmt::Display;
 
 use crate::bitcode::blocks::r#type as ty;
-use crate::interpreter::array_value;
-use crate::interpreter::double_value;
-use crate::interpreter::float_value;
-use crate::interpreter::integer_value;
-use crate::interpreter::pointer_value;
-use crate::interpreter::struct_value;
+use crate::interpreter::values::array_value;
+use crate::interpreter::values::double_value;
+use crate::interpreter::values::float_value;
+use crate::interpreter::values::integer_value;
+use crate::interpreter::values::pointer_value;
+use crate::interpreter::values::struct_value;
 
 /// Value abstraction.
 #[derive(Debug, Clone)]

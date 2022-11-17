@@ -1,8 +1,8 @@
 use std::fmt::Display;
 
 use crate::bitcode::blocks::r#type::{self as ty, Typed};
-use crate::interpreter::value::AsPtr;
-use crate::interpreter::value::Value;
+use crate::interpreter::values::value::AsPtr;
+use crate::interpreter::values::value::Value;
 use crate::stringify_address;
 
 /// Struct value.

@@ -4,7 +4,7 @@ use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::ret;
 use crate::error;
 use crate::interpreter::interpreter;
-use crate::interpreter::value;
+use crate::interpreter::values::value;
 
 impl interpreter::Interpreter {
     /// Interpret `ret` instruction

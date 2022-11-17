@@ -1,24 +1,24 @@
 use std::fmt::Display;
 
 use crate::bitcode::blocks::r#type::{self as ty, Typed};
-use crate::interpreter::value::AsPtr;
+use crate::interpreter::values::value::AsPtr;
 use crate::stringify_address;
 
-/// Double value.
+/// Float value.
 #[derive(Debug, Clone)]
-pub struct DoubleValue {
+pub struct FloatValue {
     /// Pointer to value.
-    pub ptr: *mut f64,
+    pub ptr: *mut f32,
 
     /// Value type.
     pub ty: ty::TypeRef,
 
     /// Last read value.
-    pub val: f64,
+    pub val: f32,
 }
 
-impl DoubleValue {
-    /// Create a new `DoubleValue`.
+impl FloatValue {
+    /// Create a new `FloatValue`
     ///
     /// * `ptr`: Pointer to beginning of allocated memory.
     /// * `ty`: Type associated with value.
@@ -26,28 +26,28 @@ impl DoubleValue {
     /// # Caution
     /// This functions assumes that the allocated memory region is large for writing the associated
     /// value.
-    pub fn new(ptr: *mut f64, ty: ty::TypeRef) -> Self {
+    pub fn new(ptr: *mut f32, ty: ty::TypeRef) -> Self {
         Self {
             ptr,
             ty,
-            val: f64::default(),
+            val: f32::default(),
         }
     }
 }
 
-impl Display for DoubleValue {
+impl Display for FloatValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}(@{})", self.val, stringify_address!(self.ptr))
     }
 }
 
-impl Typed for DoubleValue {
+impl Typed for FloatValue {
     fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }
 
-impl AsPtr for DoubleValue {
+impl AsPtr for FloatValue {
     fn as_ptr(&self) -> *const u8 {
         self.ptr.cast()
     }
