@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use crate::bitcode::r#type::{self as ty, Typed};
+use crate::bitcode::blocks::r#type::{self as ty, Typed};
 use crate::interpreter::value::AsPtr;
 use crate::interpreter::value::Value;
 use crate::stringify_address;
@@ -61,7 +61,7 @@ impl Display for ArrayValue {
 }
 
 impl Typed for ArrayValue {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::mem::size_of;
 
-use crate::bitcode::function;
+use crate::bitcode::blocks::function;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::local_variable;
 use crate::interpreter::interpreter;
@@ -84,7 +84,9 @@ impl StackFrame {
 
                     /* Process dst_operand even further */
                     let ty = match &*dst_operand.as_ref().ty.as_ref() {
-                        crate::bitcode::r#type::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                        crate::bitcode::blocks::r#type::Type::Pointer { ty, addr_space: _ } => {
+                            ty.clone()
+                        }
                         _ => panic!("Destination operand must be pointer type!"),
                     };
 
@@ -96,7 +98,9 @@ impl StackFrame {
 
                     /* Process src_operand even further */
                     let src_operand = match &*src_operand.as_ref() {
-                        crate::bitcode::constant::Constant::Integer { ty: _, value } => *value,
+                        crate::bitcode::blocks::constant::Constant::Integer { ty: _, value } => {
+                            *value
+                        }
                         _ => panic!(
                             "Source operand of alloca instruction should be integer constant!"
                         ),
@@ -209,7 +213,7 @@ impl StackFrame {
 
         /* Optional: Offset of the return value */
         let ret_ty = match &*function.as_ref().ty.as_ref() {
-            crate::bitcode::r#type::Type::Function {
+            crate::bitcode::blocks::r#type::Type::Function {
                 variadic: _,
                 ret_ty,
                 param_tys: _,
@@ -218,7 +222,7 @@ impl StackFrame {
         };
 
         let offset_ret_value = match &*ret_ty.as_ref() {
-            crate::bitcode::r#type::Type::Void => None,
+            crate::bitcode::blocks::r#type::Type::Void => None,
             _ => {
                 let alignment = interpreter::STACK_ALIGNMENT;
 

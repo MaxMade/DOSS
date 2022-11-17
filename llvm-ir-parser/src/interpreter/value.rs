@@ -1,8 +1,8 @@
-use crate::bitcode::constant;
-use crate::bitcode::r#type::Typed;
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::r#type::Typed;
 use std::fmt::Display;
 
-use crate::bitcode::r#type as ty;
+use crate::bitcode::blocks::r#type as ty;
 use crate::interpreter::array_value;
 use crate::interpreter::double_value;
 use crate::interpreter::float_value;
@@ -221,7 +221,7 @@ impl From<constant::ConstantRef> for Value {
 }
 
 impl Typed for Value {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         match self {
             Value::FloatValue(value) => value.typed(),
             Value::DoubleValue(value) => value.typed(),

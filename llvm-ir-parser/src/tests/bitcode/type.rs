@@ -3,7 +3,7 @@
 use std::mem::align_of;
 use std::mem::size_of;
 
-use crate::bitcode::r#type as ty;
+use crate::bitcode::blocks::r#type as ty;
 use crate::tests::common;
 
 #[test]

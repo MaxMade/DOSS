@@ -3,7 +3,7 @@ use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::constant;
+use crate::bitcode::blocks::constant;
 use crate::bitcode::instructions::alloca;
 use crate::bitcode::instructions::br;
 use crate::bitcode::instructions::call;
@@ -462,10 +462,10 @@ impl bitcode::Bitcode {
     /// Returns entry from operand stack depending on the specified `idx`.
     ///
     /// The LLVM IR bitcode format organizes its instruction operands in form of a stack which
-    /// consists of the [`Constant`](crate::bitcode::constant::Constant),
+    /// consists of the [`Constant`](crate::bitcode::blocks::constant::Constant),
     /// [`LocalVariable`s](crate::bitcode::local_variable::LocalVariable),
-    /// [`GlobalVariable`s](crate::bitcode::global_variable::GlobalVariable)
-    /// and [`Function`s](crate::bitcode::function::Function). This helper will return the
+    /// [`GlobalVariable`s](crate::bitcode::blocks::global_variable::GlobalVariable)
+    /// and [`Function`s](crate::bitcode::blocks::function::Function). This helper will return the
     /// appropriate operand entry or signal an error.
     ///
     /// * `idx`: Index
@@ -493,10 +493,10 @@ impl bitcode::Bitcode {
     /// Returns constant from operand stack depending on the specified `idx`.
     ///
     /// The LLVM IR bitcode format organizes its instruction operands in form of a stack which
-    /// consists of the [`Constant`](crate::bitcode::constant::Constant),
+    /// consists of the [`Constant`](crate::bitcode::blocks::constant::Constant),
     /// [`LocalVariable`s](crate::bitcode::local_variable::LocalVariable),
-    /// [`GlobalVariable`s](crate::bitcode::global_variable::GlobalVariable)
-    /// and [`Function`s](crate::bitcode::function::Function). This helper will return the
+    /// [`GlobalVariable`s](crate::bitcode::blocks::global_variable::GlobalVariable)
+    /// and [`Function`s](crate::bitcode::blocks::function::Function). This helper will return the
     /// appropriate constant operand entry or signal an error.
     ///
     /// * `idx`: Index

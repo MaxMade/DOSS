@@ -3,21 +3,21 @@ use std::collections::VecDeque;
 use std::marker::PhantomData;
 
 use crate::bitcode::abbreviation_definition;
-use crate::bitcode::attribute;
 use crate::bitcode::bitreader;
-use crate::bitcode::block_info;
-use crate::bitcode::constant;
-use crate::bitcode::function;
-use crate::bitcode::global_variable;
-use crate::bitcode::identification;
+use crate::bitcode::blocks::attribute;
+use crate::bitcode::blocks::block_info;
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::function;
+use crate::bitcode::blocks::global_variable;
+use crate::bitcode::blocks::identification;
+use crate::bitcode::blocks::metadata;
+use crate::bitcode::blocks::module;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::blocks::strtab;
 use crate::bitcode::instructions::instruction;
-use crate::bitcode::metadata;
-use crate::bitcode::module;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
-use crate::bitcode::strtab;
 use crate::codes::abbreviation_id;
 use crate::{codes, error};
 
@@ -66,19 +66,19 @@ pub struct Bitcode {
     pub types: Vec<ty::TypeRef>,
     /// List of global variables.
     ///
-    /// See [GlobalVariable](crate::bitcode::global_variable::GlobalVariable) and
+    /// See [GlobalVariable](crate::bitcode::blocks::global_variable::GlobalVariable) and
     /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
     /// List of functions.
     ///
-    /// See [Function](crate::bitcode::function::Function) and
+    /// See [Function](crate::bitcode::blocks::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
     pub functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
     /// Constant Table.
     ///
-    /// See [Constant](crate::bitcode::constant::Constant).
+    /// See [Constant](crate::bitcode::blocks::constant::Constant).
     pub constants: Vec<constant::ConstantRef>,
     /// Operands Stack.
     ///
@@ -86,20 +86,20 @@ pub struct Bitcode {
     pub operands: VecDeque<operand::Operand>,
     /// String Table.
     ///
-    /// See [Strtab](crate::bitcode::strtab::Strtab) and [STRTAB_BLOCK
+    /// See [Strtab](crate::bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
     /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#strtab-block-contents).
     pub strtab: Vec<String>,
     /// Symbol Table.
     ///
-    /// See [Symtab](crate::bitcode::symtab::Symtab).
+    /// See [Symtab](crate::bitcode::blocks::symtab::Symtab).
     pub symtab: Vec<String>,
     /// Metadata Table.
     ///
-    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub metadata: Vec<metadata::MetadataRef>,
     /// Named Metadata Table.
     ///
-    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub named_metadata: HashMap<String, metadata::MetadataRef>,
 
     /// **Internal** instruction count.
@@ -154,7 +154,7 @@ pub struct Bitcode {
     /// referenced within the `PARAMATTR_CODE_ENTRY` record.
     /// Therefore, the `Bitcode` parser has to keep track of them.
     ///
-    /// See [AttributeGroup](crate::bitcode::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
+    /// See [AttributeGroup](crate::bitcode::blocks::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
     pub(in crate::bitcode) attribute_group_table: HashMap<usize, attribute::AttributeGroup>,
     /// **Internal** list of attributes.
     ///
@@ -162,7 +162,7 @@ pub struct Bitcode {
     /// the examined module.
     ///
     /// See:
-    /// * [Attribute](crate::bitcode::attribute::Attribute)
+    /// * [Attribute](crate::bitcode::blocks::attribute::Attribute)
     /// * [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
     /// * [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes)
     /// * [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
@@ -172,7 +172,7 @@ pub struct Bitcode {
     /// The `CONSTANTS` block has to explicit state the type of its constant definition by emitting the `SETTYPE` record.
     /// While parsing the constants table, the `Bitcode` parser must keep of the current targeted type.
     ///
-    /// See [Constant](crate::bitcode::constant::Constant).
+    /// See [Constant](crate::bitcode::blocks::constant::Constant).
     pub(in crate::bitcode) current_settype: Option<ty::TypeRef>,
     /// **Internal** target function index.
     ///
@@ -181,7 +181,7 @@ pub struct Bitcode {
     /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents)), the
     /// `Bitcode` parser keeps track of the current function index.
     ///
-    /// See [Function](crate::bitcode::function::Function).
+    /// See [Function](crate::bitcode::blocks::function::Function).
     pub(in crate::bitcode) current_function_idx: usize,
     /// **Internal** metadata counter.
     ///
@@ -190,11 +190,11 @@ pub struct Bitcode {
     /// definition. Therefore, it must keep track of the next valid index within the actual
     /// metadata table.
     ///
-    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub(in crate::bitcode) current_metadata_idx: usize,
-    /// Name of next [Metadata::NamedNode](crate::bitcode::metadata::Metadata::NamedNode).
+    /// Name of next [Metadata::NamedNode](crate::bitcode::blocks::metadata::Metadata::NamedNode).
     ///
-    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub(in crate::bitcode) current_metadata_name: Option<String>,
 }
 

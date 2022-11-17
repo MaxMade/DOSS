@@ -1,10 +1,10 @@
-use crate::bitcode::r#type::Typed;
+use crate::bitcode::blocks::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
+use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;

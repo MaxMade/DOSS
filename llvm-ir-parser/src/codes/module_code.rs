@@ -24,10 +24,10 @@ pub enum ModuleCode {
     /// This record contains a variable number of values representing the bytes of a single dependent library name string, one of the libraries mentioned in a deplibs declaration.
     Deplib = 6,
     /// The `GLOBALVAR` record marks the declaration or definition of a global variable. See
-    /// [GlobalVariable](crate::bitcode::global_variable::GlobalVariable).
+    /// [GlobalVariable](crate::bitcode::blocks::global_variable::GlobalVariable).
     GlobalVar = 7,
     /// The `GLOBALVAR` record marks the declaration or definition of a function. See
-    /// [Function](crate::bitcode::function::Function).
+    /// [Function](crate::bitcode::blocks::function::Function).
     Function = 8,
     /// This record contains a variable number of values representing the bytes of a single garbage collector name string.
     GCName = 11,

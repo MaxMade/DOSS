@@ -1,9 +1,9 @@
-use crate::bitcode::r#type::Typed;
+use crate::bitcode::blocks::r#type::Typed;
 use std::fmt::Display;
 
-use crate::bitcode::constant;
-use crate::bitcode::function;
-use crate::bitcode::global_variable;
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::function;
+use crate::bitcode::blocks::global_variable;
 use crate::bitcode::local_variable;
 
 /// Instruction Operand
@@ -14,15 +14,15 @@ use crate::bitcode::local_variable;
 pub enum Operand {
     /// Constant.
     ///
-    /// See [Constant](crate::bitcode::constant::Constant).
+    /// See [Constant](crate::bitcode::blocks::constant::Constant).
     Constant(constant::ConstantRef),
     /// Function.
     ///
-    /// See [Function](crate::bitcode::function::Function).
+    /// See [Function](crate::bitcode::blocks::function::Function).
     Function(function::FunctionRef),
     /// Global Variable.
     ///
-    /// See [Constant](crate::bitcode::global_variable::GlobalVariable).
+    /// See [Constant](crate::bitcode::blocks::global_variable::GlobalVariable).
     GlobalVariable(global_variable::GlobalVariableRef),
     /// Local Variable.
     ///
@@ -62,7 +62,7 @@ impl Display for Operand {
 }
 
 impl Typed for Operand {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         match self {
             Operand::Constant(entry) => entry.typed(),
             Operand::Function(entry) => entry.typed(),
