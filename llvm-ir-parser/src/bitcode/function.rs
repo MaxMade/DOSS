@@ -9,7 +9,7 @@ use std::marker::PhantomData;
 use crate::bitcode::attribute;
 use crate::bitcode::basic_block;
 use crate::bitcode::bitcode;
-use crate::bitcode::instruction;
+use crate::bitcode::instructions::instruction;
 use crate::bitcode::local_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
@@ -18,7 +18,7 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
-use crate::bitcode::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 
 /// Module Function
 ///

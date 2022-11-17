@@ -3,7 +3,7 @@ use std::mem::size_of;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::value::AsPtr;
 
-use crate::bitcode::call;
+use crate::bitcode::instructions::call;
 use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::value;

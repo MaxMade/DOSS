@@ -1,6 +1,6 @@
 use crate::bitcode::program_counter::ProgramCounter;
 
-use crate::bitcode::store;
+use crate::bitcode::instructions::store;
 use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::value;

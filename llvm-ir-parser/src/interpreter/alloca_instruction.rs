@@ -1,4 +1,4 @@
-use crate::bitcode::alloca;
+use crate::bitcode::instructions::alloca;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::error;
 use crate::interpreter::interpreter;

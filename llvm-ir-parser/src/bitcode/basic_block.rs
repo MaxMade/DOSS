@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::fmt::Display;
 
-use crate::bitcode::instruction;
+use crate::bitcode::instructions::instruction;
 use crate::bitcode::reference;
 
 /// Basic block ID.
