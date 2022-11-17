@@ -1,6 +1,6 @@
 use std::fmt::Display;
 
-use crate::bitcode::r#type::{self as ty, Typed};
+use crate::bitcode::blocks::r#type::{self as ty, Typed};
 use crate::interpreter::value::AsPtr;
 use crate::stringify_address;
 
@@ -42,7 +42,7 @@ impl Display for BoolValue {
 }
 
 impl Typed for BoolValue {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }
@@ -91,7 +91,7 @@ impl Display for Int8Value {
 }
 
 impl Typed for Int8Value {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }
@@ -140,7 +140,7 @@ impl Display for Int16Value {
 }
 
 impl Typed for Int16Value {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }
@@ -189,7 +189,7 @@ impl Display for Int32Value {
 }
 
 impl Typed for Int32Value {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }
@@ -238,7 +238,7 @@ impl Display for Int64Value {
 }
 
 impl Typed for Int64Value {
-    fn typed(&self) -> crate::bitcode::r#type::TypeRef {
+    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         self.ty.clone()
     }
 }

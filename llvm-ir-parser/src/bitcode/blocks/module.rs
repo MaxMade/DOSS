@@ -2,8 +2,8 @@ use std::convert::TryFrom;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::function;
-use crate::bitcode::global_variable;
+use crate::bitcode::blocks::function;
+use crate::bitcode::blocks::global_variable;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::codes;

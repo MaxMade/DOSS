@@ -4,8 +4,8 @@ use crate::bitcode;
 use crate::interpreter;
 use crate::tests::common;
 
-use bitcode::r#type as ty;
-use interpreter::interpreter::STACK_ALIGNMENT;
+use crate::bitcode::blocks::r#type as ty;
+use crate::interpreter::interpreter::STACK_ALIGNMENT;
 
 #[test]
 fn main_return_0() {

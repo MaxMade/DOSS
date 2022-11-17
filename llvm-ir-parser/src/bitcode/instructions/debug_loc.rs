@@ -173,7 +173,7 @@ impl ProcessRecord<DebugLoc> for bitcode::Bitcode {
             }
         };
         let scope = match &*scope.as_ref() {
-            crate::bitcode::metadata::Metadata::Subprogram {
+            crate::bitcode::blocks::metadata::Metadata::Subprogram {
                 distinct: _,
                 scope,
                 name: _,
@@ -193,7 +193,7 @@ impl ProcessRecord<DebugLoc> for bitcode::Bitcode {
         };
 
         let (file, directory) = match &*scope.as_ref() {
-            crate::bitcode::metadata::Metadata::File {
+            crate::bitcode::blocks::metadata::Metadata::File {
                 distinct: _,
                 file,
                 directory,
@@ -212,12 +212,12 @@ impl ProcessRecord<DebugLoc> for bitcode::Bitcode {
         };
 
         let file = match &*file.as_ref() {
-            crate::bitcode::metadata::Metadata::String { string } => string.clone(),
+            crate::bitcode::blocks::metadata::Metadata::String { string } => string.clone(),
             _ => todo!(),
         };
 
         let directory = match &*directory.as_ref() {
-            crate::bitcode::metadata::Metadata::String { string } => string.clone(),
+            crate::bitcode::blocks::metadata::Metadata::String { string } => string.clone(),
             _ => todo!(),
         };
 

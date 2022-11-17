@@ -1,8 +1,8 @@
 use std::fmt::Display;
 
-use crate::bitcode::attribute;
-use crate::bitcode::r#type as ty;
-use crate::bitcode::r#type::Typed;
+use crate::bitcode::blocks::attribute;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::reference;
 use crate::error;
 

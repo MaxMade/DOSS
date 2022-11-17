@@ -1,16 +1,16 @@
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
-use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::constant;
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
@@ -22,7 +22,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 /// Alloca instruction.
 ///
 /// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically freed upon exiting.
-/// If the address space is not explicitly specified, the object is allocated in the address space described by the module-global [datalayout](crate::bitcode::module::Module) string.
+/// If the address space is not explicitly specified, the object is allocated in the address space described by the module-global [datalayout](crate::bitcode::blocks::module::Module) string.
 ///
 /// # Syntax
 /// ```llvm

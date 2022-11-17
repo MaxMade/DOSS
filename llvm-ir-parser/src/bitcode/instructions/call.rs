@@ -1,16 +1,16 @@
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
-use crate::bitcode::r#type::Typed;
 use crate::codes::opcode;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
+use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
-use crate::bitcode::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;

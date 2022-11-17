@@ -1,5 +1,5 @@
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::program_counter::ProgramCounter;
-use crate::bitcode::r#type::Typed;
 use crate::codes;
 
 use crate::bitcode::instructions::icmp;

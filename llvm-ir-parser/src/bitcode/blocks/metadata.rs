@@ -3,8 +3,8 @@ use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::bitreader;
-use crate::bitcode::constant;
-use crate::bitcode::r#type::Typed;
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;

@@ -1,11 +1,11 @@
 use crate::bitcode::bitcode;
-use crate::bitcode::constant;
-use crate::bitcode::function;
-use crate::bitcode::global_variable;
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::function;
+use crate::bitcode::blocks::global_variable;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::program_counter::ProgramCounter;
-use crate::bitcode::r#type as ty;
-use crate::bitcode::r#type::Typed;
 use crate::error;
 use crate::interpreter::array_value;
 use crate::interpreter::pointer_value;

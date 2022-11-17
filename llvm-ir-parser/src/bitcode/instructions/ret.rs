@@ -1,8 +1,8 @@
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
-use crate::bitcode::r#type::Typed;
 use std::fmt::Display;
 use std::marker::PhantomData;
 
@@ -115,7 +115,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
 
                 /* Type compatibility check: Return type must be void */
                 match *function.as_ref().ret_ty.as_ref() {
-                    crate::bitcode::r#type::Type::Void => { /* Nothing to do here */ }
+                    crate::bitcode::blocks::r#type::Type::Void => { /* Nothing to do here */ }
                     _ => {
                         let error = error::JitError::NonCompatibleType;
                         log::error!(
