@@ -5,7 +5,7 @@ use crate::codes;
 use crate::bitcode::instructions::icmp;
 use crate::error;
 use crate::interpreter::interpreter;
-use crate::interpreter::value;
+use crate::interpreter::values::value;
 
 impl interpreter::Interpreter {
     /// Interpret `icmp` instruction

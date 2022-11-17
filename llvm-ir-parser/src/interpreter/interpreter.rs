@@ -7,11 +7,11 @@ use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction as bitcode_instruction;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::error;
-use crate::interpreter::array_value;
-use crate::interpreter::pointer_value;
 use crate::interpreter::stack_frame;
-use crate::interpreter::value;
-use crate::interpreter::value::AsPtr;
+use crate::interpreter::values::array_value;
+use crate::interpreter::values::pointer_value;
+use crate::interpreter::values::value;
+use crate::interpreter::values::value::AsPtr;
 
 use std::alloc::alloc;
 use std::alloc::dealloc;
