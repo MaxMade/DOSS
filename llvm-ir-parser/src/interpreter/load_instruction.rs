@@ -1,7 +1,7 @@
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::value::AsPtr;
 
-use crate::bitcode::load;
+use crate::bitcode::instructions::load;
 use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::value;

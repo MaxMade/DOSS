@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::mem::size_of;
 
 use crate::bitcode::function;
+use crate::bitcode::instructions::instruction;
 use crate::bitcode::local_variable;
 use crate::interpreter::interpreter;
 
@@ -66,7 +67,7 @@ impl StackFrame {
         /* Process memory associated with alloca instructions */
         for instr in &function.as_ref().instructions {
             match &*instr.as_ref() {
-                crate::bitcode::instruction::Instruction::Alloca(alloca) => {
+                instruction::Instruction::Alloca(alloca) => {
                     let dst_operand = &alloca.dst_operand;
                     let src_operand = &alloca.src_operand;
                     let alignment = alloca.alignment;

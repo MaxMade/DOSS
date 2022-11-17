@@ -1,7 +1,7 @@
 use crate::bitcode::program_counter::ProgramCounter;
 
+use crate::bitcode::instructions::ret;
 use crate::bitcode::r#type::Typed;
-use crate::bitcode::ret;
 use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::value;

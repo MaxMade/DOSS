@@ -2,6 +2,7 @@ use crate::bitcode::bitcode;
 use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
+use crate::bitcode::instructions::instruction;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
@@ -648,16 +649,14 @@ impl Interpreter {
 
         /* Step 2: Execute instruction */
         let result = match &*instruction.as_ref() {
-            crate::bitcode::instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
-            crate::bitcode::instruction::Instruction::Store(instr) => self.interpret_store(instr),
-            crate::bitcode::instruction::Instruction::Load(instr) => self.interpret_load(instr),
-            crate::bitcode::instruction::Instruction::Ret(instr) => self.interpret_ret(instr),
-            crate::bitcode::instruction::Instruction::Call(instr) => self.interpret_call(instr),
-            crate::bitcode::instruction::Instruction::DebugLoc(instr) => {
-                self.interpret_debug_loc(instr)
-            }
-            crate::bitcode::instruction::Instruction::ICmp(instr) => self.interpret_icmp(instr),
-            crate::bitcode::instruction::Instruction::Br(instr) => self.interpret_br(instr),
+            instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
+            instruction::Instruction::Store(instr) => self.interpret_store(instr),
+            instruction::Instruction::Load(instr) => self.interpret_load(instr),
+            instruction::Instruction::Ret(instr) => self.interpret_ret(instr),
+            instruction::Instruction::Call(instr) => self.interpret_call(instr),
+            instruction::Instruction::DebugLoc(instr) => self.interpret_debug_loc(instr),
+            instruction::Instruction::ICmp(instr) => self.interpret_icmp(instr),
+            instruction::Instruction::Br(instr) => self.interpret_br(instr),
         };
 
         return result;

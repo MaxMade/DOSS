@@ -10,7 +10,7 @@ use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::identification;
-use crate::bitcode::instruction;
+use crate::bitcode::instructions::instruction;
 use crate::bitcode::metadata;
 use crate::bitcode::module;
 use crate::bitcode::operand;

@@ -1,4 +1,4 @@
-use crate::bitcode::debug_loc;
+use crate::bitcode::instructions::debug_loc;
 use crate::error;
 use crate::interpreter::interpreter;
 

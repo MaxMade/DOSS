@@ -2,7 +2,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 use crate::codes;
 
-use crate::bitcode::icmp;
+use crate::bitcode::instructions::icmp;
 use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::value;
