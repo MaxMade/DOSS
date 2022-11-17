@@ -71,7 +71,7 @@ impl Constant {
     /// * `Constant::SetType`
     /// * `Constant::CeCast`
     /// Besides, the underlying call to Type::size() may panic as well.
-    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
+    /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
     pub fn size(&self) -> usize {
         match self {
             Constant::SetType { ty: _ } => panic!("Unable to determine size of {}", self),
@@ -95,7 +95,7 @@ impl Constant {
     /// * `Constant::SetType`
     /// * `Constant::CeCast`
     /// Besides, the underlying call to Type::alignment() may panic as well.
-    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
+    /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
     pub fn alignment(&self) -> usize {
         match self {
             Constant::SetType { ty: _ } => panic!("Unable to determine alignment of {}", self),
