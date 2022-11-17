@@ -74,7 +74,7 @@ impl Value {
         }
     }
 
-    pub(in crate::interpreter) fn assign_val(dst: &mut Self, src: &mut Self) {
+    pub(in crate::interpreter) fn assign_val(dst: &mut Self, src: &Self) {
         match dst {
             Value::FloatValue(dst) => match src {
                 Value::FloatValue(src) => dst.val = src.val,

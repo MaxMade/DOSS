@@ -4,6 +4,7 @@ use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type as ty;
+use crate::bitcode::r#type::Typed;
 use crate::error;
 use crate::interpreter::array_value;
 use crate::interpreter::pointer_value;
@@ -16,6 +17,8 @@ use std::alloc::dealloc;
 use std::alloc::Layout;
 use std::any::type_name;
 use std::collections::HashMap;
+use std::collections::HashSet;
+use std::collections::VecDeque;
 use std::mem::size_of;
 
 /// Poison pill programm counter.
@@ -54,7 +57,10 @@ macro_rules! stringify_address {
         } else if std::mem::size_of::<*mut u8>() == 16 {
             format!("{:#034x}", $value as usize)
         } else {
-            panic!("Unsupported pointer width: {} bits", std::mem::size_of::<*mut u8>());
+            panic!(
+                "Unsupported pointer width: {} bits",
+                std::mem::size_of::<*mut u8>()
+            );
         }
     };
 }
@@ -195,11 +201,6 @@ impl Interpreter {
         }
         assert_eq!(drag_data_ptr, unsafe { data.add(data_size) });
 
-        /* Initialize global variable */
-        for global_var in &bitcode.global_variables {
-            todo!("TODO: Initialize global variable: {}!", global_var);
-        }
-
         /* Create lookup table for functions */
         let mut functions = Vec::new();
         for function in &bitcode.functions {
@@ -246,6 +247,47 @@ impl Interpreter {
                 return Err(error);
             }
         };
+
+        /*
+         * Step 0: Initialize global variable
+         */
+        let mut global_var_work_list =
+            VecDeque::from_iter(self.bitcode.global_variables.iter().cloned());
+        let mut processed_global_vars = HashSet::new();
+        while !global_var_work_list.is_empty() {
+            let global_var = global_var_work_list.pop_front().unwrap();
+            let mut dst_value = self.global_var_values.get(&global_var).unwrap().clone();
+
+            assert!(global_var.as_ref().initializer.is_some());
+            let initializer = match &global_var.as_ref().initializer {
+                Some(initializer) => initializer.clone(),
+                None => todo!("TODO: Add suitiable error abstraction (Every global variable must have an initializer value)"),
+            };
+
+            match initializer {
+                crate::bitcode::operand::Operand::Constant(dst) => {
+                    /* Check type */
+                    if global_var.as_ref().typed() != dst.as_ref().typed() {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!("Unable to initialize global variable: {}", error);
+                        return Err(error);
+                    }
+
+                    /* Update value */
+                    let src_value = value::Value::from(dst.clone());
+                    value::Value::assign_val(&mut dst_value, &src_value);
+                    self.write_value(&dst_value);
+
+                    /* Update processed list */
+                    processed_global_vars.insert(global_var);
+                }
+                crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me!"),
+                crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me!"),
+                crate::bitcode::operand::Operand::LocalVariable(_) => {
+                    panic!("Unable to initialize global variable from local variable!")
+                }
+            }
+        }
 
         /*
          * Step 1: Check entry function
