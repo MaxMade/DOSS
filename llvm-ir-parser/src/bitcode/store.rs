@@ -154,12 +154,18 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
                 return Err(error);
             }
         } else {
-            let error = error::JitError::NonCompatibleType;
-            log::error!(
-                "Unable to store source operand to destination operand: {}",
-                error
-            );
-            return Err(error);
+            match dst_operand {
+                operand::Operand::GlobalVariable(_) => { /* Stores to global variables are fine! */
+                }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!(
+                        "Unable to store source operand to destination operand: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
         }
 
         /* Parse alignment */
