@@ -38,7 +38,12 @@ impl PointerValue {
 
 impl Display for PointerValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}(@{})", stringify_address!(self.val), stringify_address!(self.ptr))
+        write!(
+            f,
+            "{}(@{})",
+            stringify_address!(self.val),
+            stringify_address!(self.ptr)
+        )
     }
 }
 

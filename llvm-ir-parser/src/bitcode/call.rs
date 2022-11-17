@@ -253,16 +253,17 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 | ty::Type::Pointer { .. }
                 | ty::Type::Array { .. }
                 | ty::Type::Struct { .. } => {
-                    let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {
-                        Ok(local_variable) => local_variable,
-                        Err(error) => {
-                            log::error!(
-                                "Unable to allocate (destination) local variable of call: {}",
-                                error
-                            );
-                            return Err(error);
-                        }
-                    };
+                    let local_variable =
+                        match function.as_mut().alloc_local_variable(ret_ty.clone()) {
+                            Ok(local_variable) => local_variable,
+                            Err(error) => {
+                                log::error!(
+                                    "Unable to allocate (destination) local variable of call: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        };
 
                     let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
                     self.operands.push_front(dst_operand.clone());

@@ -26,11 +26,7 @@ impl interpreter::Interpreter {
             };
 
             let dst_operand_value = self.get_value(dst_operand.clone(), stack_frame).unwrap();
-            log::debug!(
-                "value of '{}': {}",
-                dst_operand,
-                dst_operand_value
-            );
+            log::debug!("value of '{}': {}", dst_operand, dst_operand_value);
         }
 
         Ok(())
