@@ -8,7 +8,6 @@ use std::fmt::Display;
 use std::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -36,11 +35,11 @@ pub struct BinOp {
     pub right_src_operand: operand::Operand,
     /// Opcode.
     pub opcode: codes::opcode::BinaryOpcode,
-    /// Return [Poison](crate::bitcode::blocks::constant::Constant::Poison) upon signed overflow.
+    /// Signal error upon signed overflow.
     pub poison_signed_overflow: bool,
-    /// Return [Poison](crate::bitcode::blocks::constant::Constant::Poison) upon unsigned overflow.
+    /// Signal error upon unsigned overflow.
     pub poison_unsigned_overflow: bool,
-    /// Return [Poison](crate::bitcode::blocks::constant::Constant::Poison) upon non-exect match.
+    /// Signal error upon non-exect match.
     pub poison_non_exact: bool,
 }
 
