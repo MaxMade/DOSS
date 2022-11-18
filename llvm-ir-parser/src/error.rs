@@ -1,6 +1,6 @@
 use std::{error::Error, fmt::Display};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum JitError {
     InvalidAttributeKindCode { code: usize },
     InvalidModuleCode { code: usize },
