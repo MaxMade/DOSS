@@ -55,6 +55,7 @@ pub enum JitError {
     InvalidEntryFunction,
     InvalidPC,
     OutOfMemory,
+    PoisonValue,
 }
 
 impl Display for JitError {
@@ -208,6 +209,9 @@ impl Display for JitError {
             }
             JitError::OutOfMemory => {
                 write!(f, "Out of memory")
+            }
+            JitError::PoisonValue => {
+                write!(f, "Generate poison value due to undefined behaviour")
             }
         }
     }
