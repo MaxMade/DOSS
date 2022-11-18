@@ -386,19 +386,19 @@ pub enum BinaryOpcode {
 impl Display for BinaryOpcode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Add => write!(f, "Add"),
-            Self::Sub => write!(f, "Sub"),
-            Self::Mul => write!(f, "Mul"),
-            Self::Udiv => write!(f, "Udiv"),
-            Self::Sdiv => write!(f, "Sdiv"),
-            Self::Urem => write!(f, "Urem"),
-            Self::Srem => write!(f, "Srem"),
-            Self::Shl => write!(f, "Shl"),
-            Self::Lshr => write!(f, "Lshr"),
-            Self::Ashr => write!(f, "Ashr"),
-            Self::And => write!(f, "And"),
-            Self::Or => write!(f, "Or"),
-            Self::Xor => write!(f, "Xor"),
+            Self::Add => write!(f, "add"),
+            Self::Sub => write!(f, "sub"),
+            Self::Mul => write!(f, "mul"),
+            Self::Udiv => write!(f, "udiv"),
+            Self::Sdiv => write!(f, "sdiv"),
+            Self::Urem => write!(f, "urem"),
+            Self::Srem => write!(f, "srem"),
+            Self::Shl => write!(f, "shl"),
+            Self::Lshr => write!(f, "lshr"),
+            Self::Ashr => write!(f, "ashr"),
+            Self::And => write!(f, "and"),
+            Self::Or => write!(f, "or"),
+            Self::Xor => write!(f, "xor"),
         }
     }
 }
@@ -525,12 +525,12 @@ impl TryFrom<usize> for RMWOperation {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum OverflowingBinaryOperatorOptionalFlag {
+pub enum BinOpOverflowFlag {
     NoUnsignedWrap = 0,
     NoSignedWrap = 1,
 }
 
-impl Display for OverflowingBinaryOperatorOptionalFlag {
+impl Display for BinOpOverflowFlag {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NoUnsignedWrap => write!(f, "NoUnsignedWrap"),
@@ -539,7 +539,7 @@ impl Display for OverflowingBinaryOperatorOptionalFlag {
     }
 }
 
-impl TryFrom<usize> for OverflowingBinaryOperatorOptionalFlag {
+impl TryFrom<usize> for BinOpOverflowFlag {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
@@ -611,17 +611,17 @@ impl TryFrom<usize> for FastMathMap {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum PossiblyExactOperatorOptionalFlag {
+pub enum BinOpExactFlag {
     Exact = 0,
 }
 
-impl Display for PossiblyExactOperatorOptionalFlag {
+impl Display for BinOpExactFlag {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Exact")
     }
 }
 
-impl TryFrom<usize> for PossiblyExactOperatorOptionalFlag {
+impl TryFrom<usize> for BinOpExactFlag {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {

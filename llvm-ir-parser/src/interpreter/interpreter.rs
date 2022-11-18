@@ -657,6 +657,7 @@ impl Interpreter {
             bitcode_instruction::Instruction::DebugLoc(instr) => self.interpret_debug_loc(instr),
             bitcode_instruction::Instruction::ICmp(instr) => self.interpret_icmp(instr),
             bitcode_instruction::Instruction::Br(instr) => self.interpret_br(instr),
+            bitcode_instruction::Instruction::BinOp(_instr) => todo!(),
         };
 
         return result;

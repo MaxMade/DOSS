@@ -1,0 +1,303 @@
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
+use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
+use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::codes;
+use std::fmt::Display;
+use std::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// BinOp instruction.
+///
+/// Binary operators are used to do most of the computation in a program.
+/// They require two operands of the same type, execute an operation on them, and produce a single value.
+///
+/// See [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations).
+#[derive(Debug, PartialEq, Eq)]
+pub struct BinOp {
+    /// *Internal* program counter.
+    pc: program_counter::PC,
+    /// Destination operand.
+    pub dst_operand: operand::Operand,
+    /// Left source operand.
+    pub left_src_operand: operand::Operand,
+    /// Right source operand.
+    pub right_src_operand: operand::Operand,
+    /// Opcode.
+    pub opcode: codes::opcode::BinaryOpcode,
+    /// Return [Poison](crate::bitcode::blocks::constant::Constant::Poison) upon signed overflow.
+    pub poison_signed_overflow: bool,
+    /// Return [Poison](crate::bitcode::blocks::constant::Constant::Poison) upon unsigned overflow.
+    pub poison_unsigned_overflow: bool,
+    /// Return [Poison](crate::bitcode::blocks::constant::Constant::Poison) upon non-exect match.
+    pub poison_non_exact: bool,
+}
+
+impl ProgramCounter for BinOp {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstructionCheck for BinOp {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for BinOp {
+    fn is_binary(&self) -> bool {
+        true
+    }
+}
+
+impl TerminatorInstructionCheck for BinOp {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for BinOp {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
+impl Display for BinOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.dst_operand)?;
+        write!(f, " = {}", self.opcode)?;
+        if self.poison_unsigned_overflow {
+            write!(f, " nuw")?;
+        }
+        if self.poison_signed_overflow {
+            write!(f, " nsw")?;
+        }
+        if self.poison_non_exact {
+            write!(f, " exact")?;
+        }
+        write!(f, " {}", self.dst_operand.typed())?;
+        write!(f, " {}", self.left_src_operand)?;
+        write!(f, ", {}", self.right_src_operand)
+    }
+}
+
+impl ProcessRecord<BinOp> for bitcode::Bitcode {
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<PhantomData<BinOp>, error::JitError> {
+        /* Parse left_src_operand */
+        let left_src_operand = match record.values.get(1) {
+            Some(left_src_operand) => left_src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process left source operand of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let left_src_operand = match left_src_operand {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process left source operand of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let left_src_operand = match self.get_operand(left_src_operand) {
+            Ok(left_src_operand) => left_src_operand.clone(),
+            Err(error) => {
+                log::error!("Unable to process left source operand of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse right_src_operand */
+        let right_src_operand = match record.values.get(2) {
+            Some(right_src_operand) => right_src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process right source operand of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let right_src_operand = match right_src_operand {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process right source operand of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let right_src_operand = match self.get_operand(right_src_operand) {
+            Ok(right_src_operand) => right_src_operand.clone(),
+            Err(error) => {
+                log::error!("Unable to process right source operand of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Check types */
+        if left_src_operand.typed() != right_src_operand.typed() {
+            let error = error::JitError::NonCompatibleType;
+            log::error!(
+                "Unable to process source operands of binOp: {} ({} and {})",
+                error,
+                left_src_operand.typed(),
+                right_src_operand.typed()
+            );
+            return Err(error);
+        }
+
+        /* Parse opcode */
+        let opcode = match record.values.get(3) {
+            Some(opcode) => opcode,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process opcode of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let opcode = match opcode {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to process opcode of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        let opcode = match codes::opcode::BinaryOpcode::try_from(opcode) {
+            Ok(opcode) => opcode,
+            Err(error) => {
+                log::error!("Unable to process opcode of binOp: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse (optional) flags */
+        let mut poison_signed_overflow = false;
+        let mut poison_unsigned_overflow = false;
+        let mut poison_non_exact = false;
+        match opcode {
+            codes::opcode::BinaryOpcode::Add
+            | codes::opcode::BinaryOpcode::Sub
+            | codes::opcode::BinaryOpcode::Mul
+            | codes::opcode::BinaryOpcode::Shl => {
+                if let Some(flag) = record.values.get(4) {
+                    let flag = match flag {
+                        record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                        record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to process opcode of binOp: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    if (flag & (1 << codes::opcode::BinOpOverflowFlag::NoSignedWrap as usize)) != 0
+                    {
+                        poison_signed_overflow = true;
+                    } else if (flag
+                        & (1 << codes::opcode::BinOpOverflowFlag::NoUnsignedWrap as usize))
+                        != 0
+                    {
+                        poison_unsigned_overflow = true;
+                    }
+                }
+            }
+            codes::opcode::BinaryOpcode::Udiv
+            | codes::opcode::BinaryOpcode::Sdiv
+            | codes::opcode::BinaryOpcode::Lshr
+            | codes::opcode::BinaryOpcode::Ashr => {
+                if let Some(flag) = record.values.get(3) {
+                    let flag = match flag {
+                        record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                        record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to process opcode of binOp: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    if (flag & (1 << codes::opcode::BinOpExactFlag::Exact as usize)) != 0 {
+                        poison_non_exact = true;
+                    }
+                }
+            }
+            _ => { /* Nothing to do here */ }
+        };
+
+        /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of load: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_operand = match function
+            .as_mut()
+            .alloc_local_variable(left_src_operand.typed())
+        {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of icmp: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        self.operands.push_front(dst_operand.clone());
+
+        let bin_op = instruction::Instruction::BinOp(BinOp {
+            pc: self.allocate_pc(),
+            dst_operand,
+            left_src_operand,
+            right_src_operand,
+            opcode,
+            poison_signed_overflow,
+            poison_unsigned_overflow,
+            poison_non_exact,
+        });
+        log::info!("{}", bin_op);
+
+        let bin_op = instruction::InstructionRef::new(bin_op);
+        self.instructions.push(bin_op.clone());
+        function.as_mut().add_instruction(bin_op);
+
+        return Ok(PhantomData::default());
+    }
+}
