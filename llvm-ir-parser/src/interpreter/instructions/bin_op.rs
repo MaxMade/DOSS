@@ -256,14 +256,14 @@ impl interpreter::Interpreter {
         if poison_signed_overflow && left < &T::from(0) && right < &T::from(0) {
             match left.checked_add(right) {
                 Some(result) => return Ok(result),
-                None => todo!(),
+                None => return Err(error::JitError::PoisonValue),
             };
         }
 
         if poison_unsigned_overflow && left > &T::from(0) && right > &T::from(0) {
             match left.checked_add(right) {
                 Some(result) => return Ok(result),
-                None => todo!(),
+                None => return Err(error::JitError::PoisonValue),
             };
         }
 
