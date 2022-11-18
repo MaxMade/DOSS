@@ -5,6 +5,7 @@ use std::marker::PhantomData;
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::constant;
 use crate::bitcode::instructions::alloca;
+use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
 use crate::bitcode::instructions::call;
 use crate::bitcode::instructions::debug_loc;
@@ -105,6 +106,13 @@ pub enum Instruction {
     ///
     /// See [`br` Instruction](https://llvm.org/docs/LangRef.html#br-instruction).
     Br(br::Br),
+    /// BinOp instruction.
+    ///
+    /// Binary operators are used to do most of the computation in a program.
+    /// They require two operands of the same type, execute an operation on them, and produce a single value.
+    ///
+    /// See [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations).
+    BinOp(bin_op::BinOp),
 }
 
 impl Display for Instruction {
@@ -118,6 +126,7 @@ impl Display for Instruction {
             Instruction::DebugLoc(entry) => write!(f, "{}", entry),
             Instruction::ICmp(entry) => write!(f, "{}", entry),
             Instruction::Br(entry) => write!(f, "{}", entry),
+            Instruction::BinOp(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -172,7 +181,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
 
                 return Ok(PhantomData::default());
             }
-            codes::opcode::FunctionCode::InstBinop => todo!("Implement InstBinop for {}", record),
+            codes::opcode::FunctionCode::InstBinop => {
+                let _: PhantomData<bin_op::BinOp> = match self.process_abbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process load instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstCast => todo!("Implement InstCast for {}", record),
             codes::opcode::FunctionCode::InstSelect => todo!("Implement InstSelect for {}", record),
             codes::opcode::FunctionCode::InstExtractElt => {
@@ -569,6 +588,7 @@ impl ProgramCounter for Instruction {
             Instruction::DebugLoc(instr) => instr.get_pc(),
             Instruction::ICmp(instr) => instr.get_pc(),
             Instruction::Br(instr) => instr.get_pc(),
+            Instruction::BinOp(instr) => instr.get_pc(),
         }
     }
 }
@@ -584,6 +604,7 @@ impl TerminatorInstructionCheck for Instruction {
             Instruction::DebugLoc(instr) => instr.is_terminator(),
             Instruction::ICmp(instr) => instr.is_terminator(),
             Instruction::Br(instr) => instr.is_terminator(),
+            Instruction::BinOp(instr) => instr.is_terminator(),
         }
     }
 }
@@ -599,6 +620,7 @@ impl AtomicInstructionCheck for Instruction {
             Instruction::DebugLoc(instr) => instr.is_atomic(),
             Instruction::ICmp(instr) => instr.is_atomic(),
             Instruction::Br(instr) => instr.is_atomic(),
+            Instruction::BinOp(instr) => instr.is_atomic(),
         }
     }
 }
@@ -614,6 +636,7 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::DebugLoc(instr) => instr.is_unary(),
             Instruction::ICmp(instr) => instr.is_unary(),
             Instruction::Br(instr) => instr.is_unary(),
+            Instruction::BinOp(instr) => instr.is_unary(),
         }
     }
 }
@@ -629,6 +652,7 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::DebugLoc(instr) => instr.is_binary(),
             Instruction::ICmp(instr) => instr.is_binary(),
             Instruction::Br(instr) => instr.is_binary(),
+            Instruction::BinOp(instr) => instr.is_binary(),
         }
     }
 }
