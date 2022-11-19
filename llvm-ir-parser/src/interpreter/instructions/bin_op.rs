@@ -5,7 +5,9 @@ use crate::interpreter::interpreter;
 use crate::interpreter::values::value;
 use crate::{codes, error};
 
-use num::traits::{CheckedAdd, CheckedMul, CheckedSub, WrappingAdd, WrappingMul, WrappingSub};
+use num::traits::{
+    CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, WrappingAdd, WrappingMul, WrappingSub,
+};
 
 impl interpreter::Interpreter {
     /// Interpret `binOp` instruction
@@ -89,37 +91,60 @@ impl interpreter::Interpreter {
 
         /* Perform arithmetic-logical operation */
         if let (
-            value::Value::BoolValue(left_src_value),
-            value::Value::BoolValue(right_src_value),
-            value::Value::BoolValue(dst_value),
+            value::Value::BoolValue(_left_src_value),
+            value::Value::BoolValue(_right_src_value),
+            value::Value::BoolValue(_dst_value),
         ) = (&left_src_value, &right_src_value, &mut dst_value)
         {
-            let result = match &bin_op.opcode {
-                codes::opcode::BinaryOpcode::And => left_src_value.val && right_src_value.val,
-                codes::opcode::BinaryOpcode::Or => left_src_value.val || right_src_value.val,
-                codes::opcode::BinaryOpcode::Xor => left_src_value.val ^ right_src_value.val,
-                _ => panic!(
-                    "Unable to perform {} binary operation between two boolean values!",
-                    bin_op.opcode
-                ),
-            };
-
-            dst_value.val = result;
-            self.write_value(&value::Value::BoolValue(dst_value.clone()));
+            todo!("TODO: Implement me!");
         } else if let (
             value::Value::Int8Value(left_src_value),
             value::Value::Int8Value(right_src_value),
             value::Value::Int8Value(dst_value),
         ) = (&left_src_value, &right_src_value, &mut dst_value)
         {
-            let result = match Self::interpreter_bin_op_opcode(
-                &left_src_value.val,
-                &right_src_value.val,
-                &bin_op.opcode,
-                bin_op.poison_signed_overflow,
-                bin_op.poison_unsigned_overflow,
-                bin_op.poison_non_exact,
-            ) {
+            let result = match &bin_op.opcode {
+                codes::opcode::BinaryOpcode::Add => Self::interpreter_bin_op_add(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Sub => Self::interpreter_bin_op_sub(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Mul => Self::interpreter_bin_op_mul(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Udiv => Self::interpreter_bin_op_udiv(
+                    &(left_src_value.val as u8),
+                    &(right_src_value.val as u8),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i8),
+                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Lshr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::And => todo!(),
+                codes::opcode::BinaryOpcode::Or => todo!(),
+                codes::opcode::BinaryOpcode::Xor => todo!(),
+            };
+
+            let result = match result {
                 Ok(result) => result,
                 Err(error) => {
                     log::error!("Unable to compute result of binary operation: {}", error);
@@ -135,14 +160,48 @@ impl interpreter::Interpreter {
             value::Value::Int16Value(dst_value),
         ) = (&left_src_value, &right_src_value, &mut dst_value)
         {
-            let result = match Self::interpreter_bin_op_opcode(
-                &left_src_value.val,
-                &right_src_value.val,
-                &bin_op.opcode,
-                bin_op.poison_signed_overflow,
-                bin_op.poison_unsigned_overflow,
-                bin_op.poison_non_exact,
-            ) {
+            let result = match &bin_op.opcode {
+                codes::opcode::BinaryOpcode::Add => Self::interpreter_bin_op_add(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Sub => Self::interpreter_bin_op_sub(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Mul => Self::interpreter_bin_op_mul(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Udiv => Self::interpreter_bin_op_udiv(
+                    &(left_src_value.val as u16),
+                    &(right_src_value.val as u16),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i16),
+                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Lshr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::And => todo!(),
+                codes::opcode::BinaryOpcode::Or => todo!(),
+                codes::opcode::BinaryOpcode::Xor => todo!(),
+            };
+
+            let result = match result {
                 Ok(result) => result,
                 Err(error) => {
                     log::error!("Unable to compute result of binary operation: {}", error);
@@ -158,14 +217,48 @@ impl interpreter::Interpreter {
             value::Value::Int32Value(dst_value),
         ) = (&left_src_value, &right_src_value, &mut dst_value)
         {
-            let result = match Self::interpreter_bin_op_opcode(
-                &left_src_value.val,
-                &right_src_value.val,
-                &bin_op.opcode,
-                bin_op.poison_signed_overflow,
-                bin_op.poison_unsigned_overflow,
-                bin_op.poison_non_exact,
-            ) {
+            let result = match &bin_op.opcode {
+                codes::opcode::BinaryOpcode::Add => Self::interpreter_bin_op_add(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Sub => Self::interpreter_bin_op_sub(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Mul => Self::interpreter_bin_op_mul(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Udiv => Self::interpreter_bin_op_udiv(
+                    &(left_src_value.val as u32),
+                    &(right_src_value.val as u32),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i32),
+                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Lshr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::And => todo!(),
+                codes::opcode::BinaryOpcode::Or => todo!(),
+                codes::opcode::BinaryOpcode::Xor => todo!(),
+            };
+
+            let result = match result {
                 Ok(result) => result,
                 Err(error) => {
                     log::error!("Unable to compute result of binary operation: {}", error);
@@ -181,14 +274,48 @@ impl interpreter::Interpreter {
             value::Value::Int64Value(dst_value),
         ) = (&left_src_value, &right_src_value, &mut dst_value)
         {
-            let result = match Self::interpreter_bin_op_opcode(
-                &left_src_value.val,
-                &right_src_value.val,
-                &bin_op.opcode,
-                bin_op.poison_signed_overflow,
-                bin_op.poison_unsigned_overflow,
-                bin_op.poison_non_exact,
-            ) {
+            let result = match &bin_op.opcode {
+                codes::opcode::BinaryOpcode::Add => Self::interpreter_bin_op_add(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Sub => Self::interpreter_bin_op_sub(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Mul => Self::interpreter_bin_op_mul(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
+                codes::opcode::BinaryOpcode::Udiv => Self::interpreter_bin_op_udiv(
+                    &(left_src_value.val as u64),
+                    &(right_src_value.val as u64),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i64),
+                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Lshr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::And => todo!(),
+                codes::opcode::BinaryOpcode::Or => todo!(),
+                codes::opcode::BinaryOpcode::Xor => todo!(),
+            };
+
+            let result = match result {
                 Ok(result) => result,
                 Err(error) => {
                     log::error!("Unable to compute result of binary operation: {}", error);
@@ -212,65 +339,6 @@ impl interpreter::Interpreter {
 
         Ok(())
     }
-
-    fn interpreter_bin_op_opcode<
-        T: Ord
-            + From<i8>
-            + WrappingAdd
-            + CheckedAdd
-            + WrappingSub
-            + CheckedSub
-            + WrappingMul
-            + CheckedMul,
-    >(
-        left: &T,
-        right: &T,
-        opcode: &codes::opcode::BinaryOpcode,
-        poison_signed_overflow: bool,
-        poison_unsigned_overflow: bool,
-        poison_non_exact: bool,
-    ) -> Result<T, error::JitError> {
-        match opcode {
-            codes::opcode::BinaryOpcode::Add => {
-                return Self::interpreter_bin_op_add(
-                    left,
-                    right,
-                    poison_signed_overflow,
-                    poison_unsigned_overflow,
-                    poison_non_exact,
-                )
-            }
-            codes::opcode::BinaryOpcode::Sub => {
-                return Self::interpreter_bin_op_sub(
-                    left,
-                    right,
-                    poison_signed_overflow,
-                    poison_unsigned_overflow,
-                    poison_non_exact,
-                )
-            }
-            codes::opcode::BinaryOpcode::Mul => {
-                return Self::interpreter_bin_op_mul(
-                    left,
-                    right,
-                    poison_signed_overflow,
-                    poison_unsigned_overflow,
-                    poison_non_exact,
-                )
-            }
-            codes::opcode::BinaryOpcode::Udiv => todo!(),
-            codes::opcode::BinaryOpcode::Sdiv => todo!(),
-            codes::opcode::BinaryOpcode::Urem => todo!(),
-            codes::opcode::BinaryOpcode::Srem => todo!(),
-            codes::opcode::BinaryOpcode::Shl => todo!(),
-            codes::opcode::BinaryOpcode::Lshr => todo!(),
-            codes::opcode::BinaryOpcode::Ashr => todo!(),
-            codes::opcode::BinaryOpcode::And => todo!(),
-            codes::opcode::BinaryOpcode::Or => todo!(),
-            codes::opcode::BinaryOpcode::Xor => todo!(),
-        }
-    }
-
     fn interpreter_bin_op_add<T: Ord + From<i8> + WrappingAdd + CheckedAdd>(
         left: &T,
         right: &T,
@@ -344,5 +412,31 @@ impl interpreter::Interpreter {
         }
 
         return Ok(left.wrapping_mul(right));
+    }
+
+    fn interpreter_bin_op_udiv<T: Ord + From<u8> + CheckedDiv + CheckedMul>(
+        left: &T,
+        right: &T,
+        _poison_signed_overflow: bool,
+        _poison_unsigned_overflow: bool,
+        poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        let result = match left.checked_div(right) {
+            Some(result) => result,
+            None => return Err(error::JitError::PoisonValue),
+        };
+
+        if poison_non_exact {
+            let expected_left = match result.checked_mul(right) {
+                Some(expected_left) => expected_left,
+                None => return Err(error::JitError::PoisonValue),
+            };
+
+            if left != &expected_left {
+                return Err(error::JitError::PoisonValue);
+            }
+        }
+
+        return Ok(result);
     }
 }
