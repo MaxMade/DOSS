@@ -6,7 +6,8 @@ use crate::interpreter::values::value;
 use crate::{codes, error};
 
 use num::traits::{
-    CheckedAdd, CheckedDiv, CheckedMul, CheckedSub, WrappingAdd, WrappingMul, WrappingSub,
+    CheckedAdd, CheckedDiv, CheckedMul, CheckedRem, CheckedSub, WrappingAdd, WrappingMul,
+    WrappingSub,
 };
 
 impl interpreter::Interpreter {
@@ -140,7 +141,14 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Urem => Self::interpreter_bin_op_urem(
+                    &(left_src_value.val as u8),
+                    &(right_src_value.val as u8),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i8),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
@@ -203,7 +211,14 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Urem => Self::interpreter_bin_op_urem(
+                    &(left_src_value.val as u16),
+                    &(right_src_value.val as u16),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i16),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
@@ -266,7 +281,14 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Urem => Self::interpreter_bin_op_urem(
+                    &(left_src_value.val as u32),
+                    &(right_src_value.val as u32),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i32),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
@@ -329,7 +351,14 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Urem => todo!(),
+                codes::opcode::BinaryOpcode::Urem => Self::interpreter_bin_op_urem(
+                    &(left_src_value.val as u64),
+                    &(right_src_value.val as u64),
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                )
+                .map(|e| e as i64),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
@@ -488,5 +517,18 @@ impl interpreter::Interpreter {
         }
 
         return Ok(result);
+    }
+
+    fn interpreter_bin_op_urem<T: CheckedRem>(
+        left: &T,
+        right: &T,
+        _poison_signed_overflow: bool,
+        _poison_unsigned_overflow: bool,
+        _poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        match left.checked_rem(right) {
+            Some(result) => return Ok(result),
+            None => return Err(error::JitError::PoisonValue),
+        };
     }
 }
