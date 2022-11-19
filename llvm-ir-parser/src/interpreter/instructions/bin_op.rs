@@ -5,7 +5,7 @@ use crate::interpreter::interpreter;
 use crate::interpreter::values::value;
 use crate::{codes, error};
 
-use num::traits::{CheckedAdd, WrappingAdd};
+use num::traits::{CheckedAdd, CheckedSub, WrappingAdd, WrappingSub};
 
 impl interpreter::Interpreter {
     /// Interpret `binOp` instruction
@@ -213,7 +213,9 @@ impl interpreter::Interpreter {
         Ok(())
     }
 
-    fn interpreter_bin_op_opcode<T: Ord + From<i8> + WrappingAdd + CheckedAdd>(
+    fn interpreter_bin_op_opcode<
+        T: Ord + From<i8> + WrappingAdd + CheckedAdd + WrappingSub + CheckedSub,
+    >(
         left: &T,
         right: &T,
         opcode: &codes::opcode::BinaryOpcode,
@@ -231,7 +233,15 @@ impl interpreter::Interpreter {
                     poison_non_exact,
                 )
             }
-            codes::opcode::BinaryOpcode::Sub => todo!(),
+            codes::opcode::BinaryOpcode::Sub => {
+                return Self::interpreter_bin_op_sub(
+                    left,
+                    right,
+                    poison_signed_overflow,
+                    poison_unsigned_overflow,
+                    poison_non_exact,
+                )
+            }
             codes::opcode::BinaryOpcode::Mul => todo!(),
             codes::opcode::BinaryOpcode::Udiv => todo!(),
             codes::opcode::BinaryOpcode::Sdiv => todo!(),
@@ -274,5 +284,33 @@ impl interpreter::Interpreter {
         }
 
         return Ok(left.wrapping_add(right));
+    }
+
+    fn interpreter_bin_op_sub<T: Ord + From<i8> + WrappingSub + CheckedSub>(
+        left: &T,
+        right: &T,
+        poison_signed_overflow: bool,
+        poison_unsigned_overflow: bool,
+        _poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        if poison_signed_overflow {
+            if left < &T::from(0) && right > &T::from(0)
+                || left > &T::from(0) && right < &T::from(0)
+            {
+                match left.checked_sub(right) {
+                    Some(result) => return Ok(result),
+                    None => return Err(error::JitError::PoisonValue),
+                };
+            }
+        }
+
+        if poison_unsigned_overflow {
+            match left.checked_sub(right) {
+                Some(result) => return Ok(result),
+                None => return Err(error::JitError::PoisonValue),
+            };
+        }
+
+        return Ok(left.wrapping_sub(right));
     }
 }
