@@ -133,7 +133,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i8),
-                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Sdiv => Self::interpreter_bin_op_sdiv(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Urem => todo!(),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
@@ -190,7 +196,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i16),
-                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Sdiv => Self::interpreter_bin_op_sdiv(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Urem => todo!(),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
@@ -247,7 +259,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i32),
-                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Sdiv => Self::interpreter_bin_op_sdiv(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Urem => todo!(),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
@@ -304,7 +322,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i64),
-                codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                codes::opcode::BinaryOpcode::Sdiv => Self::interpreter_bin_op_sdiv(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Urem => todo!(),
                 codes::opcode::BinaryOpcode::Srem => todo!(),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
@@ -415,6 +439,32 @@ impl interpreter::Interpreter {
     }
 
     fn interpreter_bin_op_udiv<T: Ord + From<u8> + CheckedDiv + CheckedMul>(
+        left: &T,
+        right: &T,
+        _poison_signed_overflow: bool,
+        _poison_unsigned_overflow: bool,
+        poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        let result = match left.checked_div(right) {
+            Some(result) => result,
+            None => return Err(error::JitError::PoisonValue),
+        };
+
+        if poison_non_exact {
+            let expected_left = match result.checked_mul(right) {
+                Some(expected_left) => expected_left,
+                None => return Err(error::JitError::PoisonValue),
+            };
+
+            if left != &expected_left {
+                return Err(error::JitError::PoisonValue);
+            }
+        }
+
+        return Ok(result);
+    }
+
+    fn interpreter_bin_op_sdiv<T: Ord + From<i8> + CheckedDiv + CheckedMul>(
         left: &T,
         right: &T,
         _poison_signed_overflow: bool,
