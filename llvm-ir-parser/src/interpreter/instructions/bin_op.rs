@@ -5,7 +5,7 @@ use crate::interpreter::interpreter;
 use crate::interpreter::values::value;
 use crate::{codes, error};
 
-use num::traits::{CheckedAdd, CheckedSub, WrappingAdd, WrappingSub};
+use num::traits::{CheckedAdd, CheckedMul, CheckedSub, WrappingAdd, WrappingMul, WrappingSub};
 
 impl interpreter::Interpreter {
     /// Interpret `binOp` instruction
@@ -214,7 +214,14 @@ impl interpreter::Interpreter {
     }
 
     fn interpreter_bin_op_opcode<
-        T: Ord + From<i8> + WrappingAdd + CheckedAdd + WrappingSub + CheckedSub,
+        T: Ord
+            + From<i8>
+            + WrappingAdd
+            + CheckedAdd
+            + WrappingSub
+            + CheckedSub
+            + WrappingMul
+            + CheckedMul,
     >(
         left: &T,
         right: &T,
@@ -242,7 +249,15 @@ impl interpreter::Interpreter {
                     poison_non_exact,
                 )
             }
-            codes::opcode::BinaryOpcode::Mul => todo!(),
+            codes::opcode::BinaryOpcode::Mul => {
+                return Self::interpreter_bin_op_mul(
+                    left,
+                    right,
+                    poison_signed_overflow,
+                    poison_unsigned_overflow,
+                    poison_non_exact,
+                )
+            }
             codes::opcode::BinaryOpcode::Udiv => todo!(),
             codes::opcode::BinaryOpcode::Sdiv => todo!(),
             codes::opcode::BinaryOpcode::Urem => todo!(),
@@ -312,5 +327,22 @@ impl interpreter::Interpreter {
         }
 
         return Ok(left.wrapping_sub(right));
+    }
+
+    fn interpreter_bin_op_mul<T: Ord + From<i8> + WrappingMul + CheckedMul>(
+        left: &T,
+        right: &T,
+        poison_signed_overflow: bool,
+        poison_unsigned_overflow: bool,
+        _poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        if poison_signed_overflow || poison_unsigned_overflow {
+            match left.checked_mul(right) {
+                Some(result) => return Ok(result),
+                None => return Err(error::JitError::PoisonValue),
+            };
+        }
+
+        return Ok(left.wrapping_mul(right));
     }
 }
