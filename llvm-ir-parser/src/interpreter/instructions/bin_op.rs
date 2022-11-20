@@ -94,12 +94,20 @@ impl interpreter::Interpreter {
 
         /* Perform arithmetic-logical operation */
         if let (
-            value::Value::BoolValue(_left_src_value),
-            value::Value::BoolValue(_right_src_value),
-            value::Value::BoolValue(_dst_value),
+            value::Value::BoolValue(left_src_value),
+            value::Value::BoolValue(right_src_value),
+            value::Value::BoolValue(dst_value),
         ) = (&left_src_value, &right_src_value, &mut dst_value)
         {
-            todo!("TODO: Implement me!");
+            let result = match &bin_op.opcode {
+                codes::opcode::BinaryOpcode::And => left_src_value.val & right_src_value.val,
+                codes::opcode::BinaryOpcode::Or => left_src_value.val | right_src_value.val,
+                codes::opcode::BinaryOpcode::Xor => left_src_value.val ^ right_src_value.val,
+                _ => panic!("Unable to compute result of binary operation '{}' for boolean values!", bin_op.opcode),
+            };
+
+            dst_value.val = result;
+            self.write_value(&value::Value::BoolValue(dst_value.clone()));
         } else if let (
             value::Value::Int8Value(left_src_value),
             value::Value::Int8Value(right_src_value),
@@ -179,9 +187,9 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::And => todo!(),
-                codes::opcode::BinaryOpcode::Or => todo!(),
-                codes::opcode::BinaryOpcode::Xor => todo!(),
+                codes::opcode::BinaryOpcode::And => Ok(left_src_value.val & right_src_value.val),
+                codes::opcode::BinaryOpcode::Or => Ok(left_src_value.val | right_src_value.val),
+                codes::opcode::BinaryOpcode::Xor => Ok(left_src_value.val ^ right_src_value.val),
             };
 
             let result = match result {
@@ -273,9 +281,9 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::And => todo!(),
-                codes::opcode::BinaryOpcode::Or => todo!(),
-                codes::opcode::BinaryOpcode::Xor => todo!(),
+                codes::opcode::BinaryOpcode::And => Ok(left_src_value.val & right_src_value.val),
+                codes::opcode::BinaryOpcode::Or => Ok(left_src_value.val | right_src_value.val),
+                codes::opcode::BinaryOpcode::Xor => Ok(left_src_value.val ^ right_src_value.val),
             };
 
             let result = match result {
@@ -367,9 +375,9 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::And => todo!(),
-                codes::opcode::BinaryOpcode::Or => todo!(),
-                codes::opcode::BinaryOpcode::Xor => todo!(),
+                codes::opcode::BinaryOpcode::And => Ok(left_src_value.val & right_src_value.val),
+                codes::opcode::BinaryOpcode::Or => Ok(left_src_value.val | right_src_value.val),
+                codes::opcode::BinaryOpcode::Xor => Ok(left_src_value.val ^ right_src_value.val),
             };
 
             let result = match result {
@@ -461,9 +469,9 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::And => todo!(),
-                codes::opcode::BinaryOpcode::Or => todo!(),
-                codes::opcode::BinaryOpcode::Xor => todo!(),
+                codes::opcode::BinaryOpcode::And => Ok(left_src_value.val & right_src_value.val),
+                codes::opcode::BinaryOpcode::Or => Ok(left_src_value.val | right_src_value.val),
+                codes::opcode::BinaryOpcode::Xor => Ok(left_src_value.val ^ right_src_value.val),
             };
 
             let result = match result {
