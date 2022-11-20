@@ -149,7 +149,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i8),
-                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => Self::interpreter_bin_op_srem(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
@@ -219,7 +225,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i16),
-                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => Self::interpreter_bin_op_srem(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
@@ -289,7 +301,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i32),
-                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => Self::interpreter_bin_op_srem(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
@@ -359,7 +377,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_non_exact,
                 )
                 .map(|e| e as i64),
-                codes::opcode::BinaryOpcode::Srem => todo!(),
+                codes::opcode::BinaryOpcode::Srem => Self::interpreter_bin_op_srem(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Shl => todo!(),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
@@ -520,6 +544,19 @@ impl interpreter::Interpreter {
     }
 
     fn interpreter_bin_op_urem<T: CheckedRem>(
+        left: &T,
+        right: &T,
+        _poison_signed_overflow: bool,
+        _poison_unsigned_overflow: bool,
+        _poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        match left.checked_rem(right) {
+            Some(result) => return Ok(result),
+            None => return Err(error::JitError::PoisonValue),
+        };
+    }
+
+    fn interpreter_bin_op_srem<T: CheckedRem>(
         left: &T,
         right: &T,
         _poison_signed_overflow: bool,
