@@ -3,8 +3,8 @@ use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
@@ -104,7 +104,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Load>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Load>, error::JitError> {
         /* Parse source operand */
         let src_operand = match record.values.get(1) {
             Some(src_operand) => src_operand,

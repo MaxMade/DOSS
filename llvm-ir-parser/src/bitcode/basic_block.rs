@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::fmt::Display;
+use core::fmt::Display;
 
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::reference;

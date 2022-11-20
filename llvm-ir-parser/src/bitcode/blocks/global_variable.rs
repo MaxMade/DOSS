@@ -1,9 +1,9 @@
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::operand;
-use std::convert::TryFrom;
-use std::fmt::Display;
-use std::hash::Hash;
-use std::marker::PhantomData;
+use core::convert::TryFrom;
+use core::fmt::Display;
+use core::hash::Hash;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
@@ -76,7 +76,7 @@ impl GlobalVariable {
 }
 
 impl Hash for GlobalVariable {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state)
     }
 }
@@ -102,7 +102,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<GlobalVariable>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<GlobalVariable>, error::JitError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
@@ -317,7 +317,7 @@ impl Typed for GlobalVariableRef {
 }
 
 impl Hash for GlobalVariableRef {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.as_ref().hash(state)
     }
 }

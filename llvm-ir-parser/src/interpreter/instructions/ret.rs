@@ -78,7 +78,7 @@ impl interpreter::Interpreter {
     fn pop_ptr(&mut self) -> *mut u8 {
         let ret = self.read_raw_value(self.sp.cast());
 
-        self.sp = unsafe { self.sp.add(std::mem::size_of::<*mut u8>()) };
+        self.sp = unsafe { self.sp.add(core::mem::size_of::<*mut u8>()) };
         let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
         if reminder != 0 {
             self.sp = unsafe { self.sp.add(interpreter::STACK_ALIGNMENT - reminder) };

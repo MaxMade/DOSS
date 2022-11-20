@@ -4,8 +4,8 @@ use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
 use crate::codes;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::instructions::instruction;

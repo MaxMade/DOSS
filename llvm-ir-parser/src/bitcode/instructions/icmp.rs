@@ -4,8 +4,8 @@ use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
 use crate::codes;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
@@ -96,7 +96,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<ICmp>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<ICmp>, error::JitError> {
         /* Parse left_src_operand */
         let left_src_operand = match record.operands.get(0) {
             Some(left_src_operand) => *left_src_operand,

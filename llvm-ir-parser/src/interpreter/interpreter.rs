@@ -16,11 +16,11 @@ use crate::interpreter::values::value::AsPtr;
 use std::alloc::alloc;
 use std::alloc::dealloc;
 use std::alloc::Layout;
-use std::any::type_name;
+use core::any::type_name;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
-use std::mem::size_of;
+use core::mem::size_of;
 
 /// Poison pill programm counter.
 ///
@@ -49,18 +49,18 @@ pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
 #[macro_export]
 macro_rules! stringify_address {
     ($value:expr) => {
-        if std::mem::size_of::<*mut u8>() == 2 {
+        if core::mem::size_of::<*mut u8>() == 2 {
             format!("{:#06x}", $value as usize)
-        } else if std::mem::size_of::<*mut u8>() == 4 {
+        } else if core::mem::size_of::<*mut u8>() == 4 {
             format!("{:#010x}", $value as usize)
-        } else if std::mem::size_of::<*mut u8>() == 8 {
+        } else if core::mem::size_of::<*mut u8>() == 8 {
             format!("{:#018x}", $value as usize)
-        } else if std::mem::size_of::<*mut u8>() == 16 {
+        } else if core::mem::size_of::<*mut u8>() == 16 {
             format!("{:#034x}", $value as usize)
         } else {
             panic!(
                 "Unsupported pointer width: {} bits",
-                std::mem::size_of::<*mut u8>()
+                core::mem::size_of::<*mut u8>()
             );
         }
     };

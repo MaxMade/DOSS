@@ -1,7 +1,7 @@
 #![cfg(test)]
 
-use std::mem::align_of;
-use std::mem::size_of;
+use core::mem::align_of;
+use core::mem::size_of;
 
 use crate::bitcode::blocks::r#type as ty;
 use crate::tests::common;

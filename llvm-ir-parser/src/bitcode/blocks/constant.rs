@@ -1,6 +1,6 @@
 use crate::bitcode::blocks::r#type::Typed;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
@@ -156,7 +156,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Constant>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Constant>, error::JitError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
@@ -511,7 +511,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Constant>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Constant>, error::JitError> {
         let code = match codes::constant_code::ConstantCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {

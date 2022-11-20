@@ -1,7 +1,7 @@
-use std::convert::TryFrom;
-use std::fmt::Display;
-use std::iter::Peekable;
-use std::marker::PhantomData;
+use core::convert::TryFrom;
+use core::fmt::Display;
+use core::iter::Peekable;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::record;
@@ -805,7 +805,7 @@ impl ProcessRecord<AttributeGroup> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<AttributeGroup>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<AttributeGroup>, error::JitError> {
         /* Read group id */
         let group_id = match record.operands.get(0) {
             Some(group_id) => *group_id,

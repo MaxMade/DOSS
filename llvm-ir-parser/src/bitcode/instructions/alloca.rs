@@ -3,8 +3,8 @@ use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::constant;
@@ -121,7 +121,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Alloca>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Alloca>, error::JitError> {
         /* Parse destination type */
         let dst_type = match record.operands.get(0) {
             Some(dst_type) => *dst_type,

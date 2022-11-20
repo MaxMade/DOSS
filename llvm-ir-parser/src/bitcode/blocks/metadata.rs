@@ -1,5 +1,5 @@
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::bitreader;
@@ -469,7 +469,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Metadata>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Metadata>, error::JitError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
@@ -701,7 +701,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Metadata>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Metadata>, error::JitError> {
         let code = match codes::metadata_code::MetadataCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {

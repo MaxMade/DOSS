@@ -1,5 +1,5 @@
-use std::convert::TryFrom;
-use std::marker::PhantomData;
+use core::convert::TryFrom;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::function;
@@ -41,7 +41,7 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Module>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Module>, error::JitError> {
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
@@ -181,7 +181,7 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Module>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Module>, error::JitError> {
         /* Parse record code */
         let code = match codes::module_code::ModuleCode::try_from(record.code) {
             Ok(code) => code,

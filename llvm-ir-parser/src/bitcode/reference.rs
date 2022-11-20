@@ -1,8 +1,8 @@
-use std::cell::Ref;
-use std::cell::RefCell;
-use std::cell::RefMut;
-use std::fmt::Debug;
-use std::fmt::Display;
+use core::cell::Ref;
+use core::cell::RefCell;
+use core::cell::RefMut;
+use core::fmt::Debug;
+use core::fmt::Display;
 use std::rc::Rc;
 
 /// Mutable (shared) reference wrapper.
