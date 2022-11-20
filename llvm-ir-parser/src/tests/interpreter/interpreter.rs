@@ -1623,3 +1623,78 @@ fn main_ashr_signed() {
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 2);
 }
+
+#[test]
+fn main_and() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Read input file */
+    let input = std::fs::read("./tests_inputs/main_and/test.bc").unwrap();
+    /* Create bitstream reader */
+    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+
+    /* Parse bitcode file */
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    assert!(bitcode.is_ok());
+    let bitcode = bitcode.unwrap();
+
+    /* Create interpreter */
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
+    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
+    assert!(exit_value.is_ok());
+    let exit_value = exit_value.unwrap();
+    assert_eq!(exit_value, 2);
+}
+
+#[test]
+fn main_or() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Read input file */
+    let input = std::fs::read("./tests_inputs/main_or/test.bc").unwrap();
+    /* Create bitstream reader */
+    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+
+    /* Parse bitcode file */
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    assert!(bitcode.is_ok());
+    let bitcode = bitcode.unwrap();
+
+    /* Create interpreter */
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
+    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
+    assert!(exit_value.is_ok());
+    let exit_value = exit_value.unwrap();
+    assert_eq!(exit_value, 3);
+}
+
+#[test]
+fn main_xor() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Read input file */
+    let input = std::fs::read("./tests_inputs/main_xor/test.bc").unwrap();
+    /* Create bitstream reader */
+    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+
+    /* Parse bitcode file */
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    assert!(bitcode.is_ok());
+    let bitcode = bitcode.unwrap();
+
+    /* Create interpreter */
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
+    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
+    assert!(exit_value.is_ok());
+    let exit_value = exit_value.unwrap();
+    assert_eq!(exit_value, 3);
+}
