@@ -1,3 +1,5 @@
+use std::mem::size_of;
+
 use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::instructions::bin_op;
@@ -7,7 +9,7 @@ use crate::{codes, error};
 
 use num::traits::{
     CheckedAdd, CheckedDiv, CheckedMul, CheckedRem, CheckedShl, CheckedShr, CheckedSub, PrimInt,
-    ToPrimitive, WrappingAdd, WrappingMul, WrappingSub, Zero,
+    ToPrimitive, WrappingAdd, WrappingMul, WrappingSub, Zero, One
 };
 
 impl interpreter::Interpreter {
@@ -170,7 +172,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => Self::interpreter_bin_op_ashr(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::And => todo!(),
                 codes::opcode::BinaryOpcode::Or => todo!(),
                 codes::opcode::BinaryOpcode::Xor => todo!(),
@@ -258,7 +266,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => Self::interpreter_bin_op_ashr(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::And => todo!(),
                 codes::opcode::BinaryOpcode::Or => todo!(),
                 codes::opcode::BinaryOpcode::Xor => todo!(),
@@ -346,7 +360,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => Self::interpreter_bin_op_ashr(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::And => todo!(),
                 codes::opcode::BinaryOpcode::Or => todo!(),
                 codes::opcode::BinaryOpcode::Xor => todo!(),
@@ -434,7 +454,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Ashr => todo!(),
+                codes::opcode::BinaryOpcode::Ashr => Self::interpreter_bin_op_ashr(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::And => todo!(),
                 codes::opcode::BinaryOpcode::Or => todo!(),
                 codes::opcode::BinaryOpcode::Xor => todo!(),
@@ -655,6 +681,33 @@ impl interpreter::Interpreter {
             Some(result) => result,
             None => return Err(error::JitError::PoisonValue),
         };
+
+        /* Produces a poison value if any of the bits shifted out are non-zero */
+        if poison_non_exact {
+            if result.count_zeros() != left.count_zeros() {
+                return Err(error::JitError::PoisonValue);
+            }
+        }
+
+        return Ok(result);
+    }
+
+    fn interpreter_bin_op_ashr<T: PartialOrd + ToPrimitive + CheckedShr + CheckedShl + PrimInt + Zero + One>(
+        left: &T,
+        right: &T,
+        _poison_signed_overflow: bool,
+        _poison_unsigned_overflow: bool,
+        poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        let mut result = match left.checked_shr(right.to_u32().unwrap()) {
+            Some(result) => result,
+            None => return Err(error::JitError::PoisonValue),
+        };
+
+        /* XXX: Turn logical shift into arithmetic one */
+        let bit = T::one().checked_shl((size_of::<T>() * 8) as u32 - 1).unwrap();
+        let bit = *left & bit;
+        result = result | bit;
 
         /* Produces a poison value if any of the bits shifted out are non-zero */
         if poison_non_exact {
