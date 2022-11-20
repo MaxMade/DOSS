@@ -6,8 +6,8 @@ use crate::interpreter::values::value;
 use crate::{codes, error};
 
 use num::traits::{
-    CheckedAdd, CheckedDiv, CheckedMul, CheckedRem, CheckedSub, WrappingAdd, WrappingMul,
-    WrappingSub,
+    CheckedAdd, CheckedDiv, CheckedMul, CheckedRem, CheckedShl, CheckedSub, PrimInt, ToPrimitive,
+    WrappingAdd, WrappingMul, WrappingSub, Zero,
 };
 
 impl interpreter::Interpreter {
@@ -156,7 +156,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Shl => Self::interpreter_bin_op_shl(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
                 codes::opcode::BinaryOpcode::And => todo!(),
@@ -232,7 +238,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Shl => Self::interpreter_bin_op_shl(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
                 codes::opcode::BinaryOpcode::And => todo!(),
@@ -308,7 +320,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Shl => Self::interpreter_bin_op_shl(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
                 codes::opcode::BinaryOpcode::And => todo!(),
@@ -384,7 +402,13 @@ impl interpreter::Interpreter {
                     bin_op.poison_unsigned_overflow,
                     bin_op.poison_non_exact,
                 ),
-                codes::opcode::BinaryOpcode::Shl => todo!(),
+                codes::opcode::BinaryOpcode::Shl => Self::interpreter_bin_op_shl(
+                    &left_src_value.val,
+                    &right_src_value.val,
+                    bin_op.poison_signed_overflow,
+                    bin_op.poison_unsigned_overflow,
+                    bin_op.poison_non_exact,
+                ),
                 codes::opcode::BinaryOpcode::Lshr => todo!(),
                 codes::opcode::BinaryOpcode::Ashr => todo!(),
                 codes::opcode::BinaryOpcode::And => todo!(),
@@ -416,7 +440,7 @@ impl interpreter::Interpreter {
 
         Ok(())
     }
-    fn interpreter_bin_op_add<T: Ord + From<i8> + WrappingAdd + CheckedAdd>(
+    fn interpreter_bin_op_add<T: Ord + Zero + WrappingAdd + CheckedAdd>(
         left: &T,
         right: &T,
         poison_signed_overflow: bool,
@@ -424,9 +448,7 @@ impl interpreter::Interpreter {
         _poison_non_exact: bool,
     ) -> Result<T, error::JitError> {
         if poison_signed_overflow {
-            if left < &T::from(0) && right < &T::from(0)
-                || left > &T::from(0) && right > &T::from(0)
-            {
+            if left < &T::zero() && right < &T::zero() || left > &T::zero() && right > &T::zero() {
                 match left.checked_add(right) {
                     Some(result) => return Ok(result),
                     None => return Err(error::JitError::PoisonValue),
@@ -435,7 +457,7 @@ impl interpreter::Interpreter {
         }
 
         if poison_unsigned_overflow {
-            if left > &T::from(0) && right > &T::from(0) {
+            if left > &T::zero() && right > &T::zero() {
                 match left.checked_add(right) {
                     Some(result) => return Ok(result),
                     None => return Err(error::JitError::PoisonValue),
@@ -446,7 +468,7 @@ impl interpreter::Interpreter {
         return Ok(left.wrapping_add(right));
     }
 
-    fn interpreter_bin_op_sub<T: Ord + From<i8> + WrappingSub + CheckedSub>(
+    fn interpreter_bin_op_sub<T: Ord + Zero + WrappingSub + CheckedSub>(
         left: &T,
         right: &T,
         poison_signed_overflow: bool,
@@ -454,9 +476,7 @@ impl interpreter::Interpreter {
         _poison_non_exact: bool,
     ) -> Result<T, error::JitError> {
         if poison_signed_overflow {
-            if left < &T::from(0) && right > &T::from(0)
-                || left > &T::from(0) && right < &T::from(0)
-            {
+            if left < &T::zero() && right > &T::zero() || left > &T::zero() && right < &T::zero() {
                 match left.checked_sub(right) {
                     Some(result) => return Ok(result),
                     None => return Err(error::JitError::PoisonValue),
@@ -474,7 +494,7 @@ impl interpreter::Interpreter {
         return Ok(left.wrapping_sub(right));
     }
 
-    fn interpreter_bin_op_mul<T: Ord + From<i8> + WrappingMul + CheckedMul>(
+    fn interpreter_bin_op_mul<T: Ord + Zero + WrappingMul + CheckedMul>(
         left: &T,
         right: &T,
         poison_signed_overflow: bool,
@@ -491,7 +511,7 @@ impl interpreter::Interpreter {
         return Ok(left.wrapping_mul(right));
     }
 
-    fn interpreter_bin_op_udiv<T: Ord + From<u8> + CheckedDiv + CheckedMul>(
+    fn interpreter_bin_op_udiv<T: Ord + Zero + CheckedDiv + CheckedMul>(
         left: &T,
         right: &T,
         _poison_signed_overflow: bool,
@@ -517,7 +537,7 @@ impl interpreter::Interpreter {
         return Ok(result);
     }
 
-    fn interpreter_bin_op_sdiv<T: Ord + From<i8> + CheckedDiv + CheckedMul>(
+    fn interpreter_bin_op_sdiv<T: Ord + Zero + CheckedDiv + CheckedMul>(
         left: &T,
         right: &T,
         _poison_signed_overflow: bool,
@@ -567,5 +587,36 @@ impl interpreter::Interpreter {
             Some(result) => return Ok(result),
             None => return Err(error::JitError::PoisonValue),
         };
+    }
+
+    fn interpreter_bin_op_shl<T: PartialOrd + ToPrimitive + CheckedShl + PrimInt + Zero>(
+        left: &T,
+        right: &T,
+        poison_signed_overflow: bool,
+        poison_unsigned_overflow: bool,
+        _poison_non_exact: bool,
+    ) -> Result<T, error::JitError> {
+        let result = match left.checked_shl(right.to_u32().unwrap()) {
+            Some(result) => result,
+            None => return Err(error::JitError::PoisonValue),
+        };
+
+        /* Produces a poison value if it shifts out any non-zero bits */
+        if poison_unsigned_overflow {
+            if result.count_zeros() != left.count_zeros() {
+                return Err(error::JitError::PoisonValue);
+            }
+        }
+
+        /* Produces a poison value if it shifts out any bits that disagree with the resultant sign bit */
+        if poison_signed_overflow {
+            if (left >= &T::zero() && &result < &T::zero())
+                || (left < &T::zero() && &result >= &T::zero())
+            {
+                return Err(error::JitError::PoisonValue);
+            }
+        }
+
+        return Ok(result);
     }
 }
