@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::mem::size_of;
+use core::mem::size_of;
 
 use crate::bitcode::blocks::function;
 use crate::bitcode::instructions::instruction as bitcode_instruction;

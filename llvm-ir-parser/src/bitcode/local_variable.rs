@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use core::fmt::Display;
 
 use crate::bitcode::blocks::attribute;
 use crate::bitcode::blocks::r#type as ty;

@@ -1,6 +1,6 @@
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
-use std::fmt::Display;
+use core::fmt::Display;
 
 use crate::bitcode::blocks::r#type as ty;
 use crate::interpreter::values::array_value;

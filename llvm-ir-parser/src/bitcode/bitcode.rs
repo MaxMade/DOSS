@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::collections::VecDeque;
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::bitreader;

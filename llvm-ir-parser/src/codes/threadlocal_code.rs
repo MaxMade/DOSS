@@ -1,6 +1,6 @@
 use crate::error;
-use std::convert::TryFrom;
-use std::fmt::Display;
+use core::convert::TryFrom;
+use core::fmt::Display;
 
 /// Theadlocal Codes
 ///

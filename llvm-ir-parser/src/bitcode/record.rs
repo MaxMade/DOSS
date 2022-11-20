@@ -1,6 +1,6 @@
-use std::any::type_name;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::any::type_name;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode;
 use crate::error;

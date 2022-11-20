@@ -1,5 +1,5 @@
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::operand;
@@ -38,7 +38,7 @@ impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<DeclareBlocks>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<DeclareBlocks>, error::JitError> {
         let n = match record.operands.get(0) {
             Some(n) => *n,
             None => {

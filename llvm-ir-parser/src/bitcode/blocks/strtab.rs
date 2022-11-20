@@ -1,4 +1,4 @@
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::record;
@@ -89,7 +89,7 @@ impl ProcessRecord<Strtab> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Strtab>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Strtab>, error::JitError> {
         let mut entry = String::new();
         for character in record.operands.iter() {
             let chararcter = char::from_u32(*character as u32).unwrap_or('�');

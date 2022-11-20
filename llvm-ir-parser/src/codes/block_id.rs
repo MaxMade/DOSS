@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use core::fmt::Display;
 
 /// Block IDs (used by `enter_subblock`)
 ///

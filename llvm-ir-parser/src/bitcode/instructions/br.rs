@@ -2,8 +2,8 @@ use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
 use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
-use std::fmt::Display;
-use std::marker::PhantomData;
+use core::fmt::Display;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::instructions::instruction;
@@ -117,7 +117,7 @@ impl ProcessRecord<Br> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Br>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Br>, error::JitError> {
         /* Check for conditional/unconditional br instruction. */
         if record.operands.len() == 1 {
             let dst = match record.operands.get(0) {

@@ -1,5 +1,5 @@
-use std::convert::TryFrom;
-use std::marker::PhantomData;
+use core::convert::TryFrom;
+use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::record;
@@ -27,7 +27,7 @@ impl ProcessRecord<Identification> for bitcode::Bitcode {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Identification>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Identification>, error::JitError> {
         /* Sanity check: Abbreviated record must have two operands */
         if record.values.len() != 2 {
             let error = error::JitError::InvalidRecordOperandNumber;

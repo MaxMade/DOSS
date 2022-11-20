@@ -1,10 +1,10 @@
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::operand;
 use std::collections::VecDeque;
-use std::convert::TryFrom;
-use std::fmt::Display;
-use std::hash::Hash;
-use std::marker::PhantomData;
+use core::convert::TryFrom;
+use core::fmt::Display;
+use core::hash::Hash;
+use core::marker::PhantomData;
 
 use crate::bitcode::basic_block;
 use crate::bitcode::bitcode;
@@ -182,7 +182,7 @@ impl Display for Function {
 }
 
 impl Hash for Function {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state);
     }
 }
@@ -207,7 +207,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<std::marker::PhantomData<Function>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Function>, error::JitError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
@@ -625,7 +625,7 @@ impl Typed for Function {
 pub type FunctionRef = reference::Reference<Function>;
 
 impl Hash for FunctionRef {
-    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.as_ref().hash(state);
     }
 }
