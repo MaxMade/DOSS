@@ -1,6 +1,10 @@
 # LLVM IR JIT
 
+An interpreter/just-in-time compiler<sup>1</sup> targeting LLVM IR with minimal dependencies written in Rust.
+
 TODO.
+
+<sup>1</sup> Currently, the project is working on the LLVM IR interpreter. The JIT compiler will be part of future development.
 
 ## Workflow
 
