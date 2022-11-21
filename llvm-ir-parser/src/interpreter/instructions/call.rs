@@ -24,8 +24,8 @@ impl interpreter::Interpreter {
             "Currently variadic functions are not supported!"
         );
 
-        /* Skip internal functions */
-        if callee_function.as_ref().identifier.starts_with("llvm.") {
+        /* Skip internal debugging functions */
+        if callee_function.as_ref().identifier.starts_with("llvm.dbg") {
             self.pc += 1;
             return Ok(());
         }
