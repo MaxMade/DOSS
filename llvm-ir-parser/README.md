@@ -35,7 +35,11 @@ cargo run -- -v --dump-ir tests_inputs/main_return_argc/test.bc
 
 ### Running the Tests
 
-TODO.
+The *LLVM IR JIT* projects uses automated tests to ensure functionality and code quality.
+The test input files are located at `tests_inputs/` and structured according to the tested crate (or file).
+Addtionaly, test cases may be directly embedded within the documentation comments to directly provide an example use case.
+Those test cases are checked if the `--doc` flag is passed to `cargo test`.
+For more details on testing in Rust, see the chapter [Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html) of *The Rust Programming Language* book and/or [Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html).
 
 ```sh
 # Running test suite
