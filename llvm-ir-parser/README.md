@@ -25,8 +25,8 @@ cargo build --release
 
 ### Running `llvm-ir-jit`
 
-There exists primarily two methods for executing the built binary:
-Either the output file (in e.g. `target/debug/llvm-ir-jit`) may be invoked directly, or the binary is started using `cargo run` as a convenient wrapper script.
+There exist primarily two methods for executing the built binary:
+Either the output file (e.g. `target/debug/llvm-ir-jit`) may be invoked directly, or the binary is started using `cargo run` as a convenient wrapper script.
 The second approach has the major advantage that any change to the sources will automatically trigger a new build process.
 
 ```sh
@@ -35,26 +35,26 @@ cargo run -- -v --dump-ir tests_inputs/main_return_argc/test.bc
 
 ### Running the Tests
 
-The *LLVM IR JIT* projects uses automated tests to ensure functionality and code quality.
+The *LLVM IR JIT* project uses automated tests to ensure functionality and code quality.
 The test input files are located at `tests_inputs/` and structured according to the tested crate (or file).
-Addtionaly, test cases may be directly embedded within the documentation comments to directly provide an example use case.
+Additionally, test cases may be directly embedded within the documentation comments to directly provide an example use case.
 Those test cases are checked if the `--doc` flag is passed to `cargo test`.
 For more details on testing in Rust, see the chapter [Writing Automated Tests](https://doc.rust-lang.org/book/ch11-00-testing.html) of *The Rust Programming Language* book and/or [Documentation tests](https://doc.rust-lang.org/rustdoc/write-documentation/documentation-tests.html).
 
 ```sh
-# Running test suite
+# Running the test suite
 cargo test
-# Running tests embedded in documentation
+# Running tests embedded in the documentation
 cargo test --doc
 ```
 
 ### Building the Documentation
 
-As nearly every modern programming language, Rust provides a standardized way of writing documentation in the form of specialized comment strings which are parsed by the `cargo doc` command.
+As with nearly every modern programming language, Rust provides a standardized way of writing documentation in the form of specialized comment strings which are parsed by the `cargo doc` command.
 For more details on writing documentation in Rust, see the chapter [How to write documentation](https://doc.rust-lang.org/rustdoc/how-to-write-documentation.html) of *The rustdoc book*.
 
 **Note**: `cargo doc` will generate warnings for invalid input.
-These issue should be immediately addressed!
+These issues should be immediately addressed!
 
 ```sh
 cargo doc
