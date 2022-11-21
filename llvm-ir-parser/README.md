@@ -50,11 +50,17 @@ cargo test --doc
 
 ### Building the Documentation
 
-TODO.
+As nearly every modern programming language, Rust provides a standardized way of writing documentation in the form of specialized comment strings which are parsed by the `cargo doc` command.
+For more details on writing documentation in Rust, see the chapter [How to write documentation](https://doc.rust-lang.org/rustdoc/how-to-write-documentation.html) of *The rustdoc book*.
+
+**Note**: `cargo doc` will generate warnings for invalid input.
+These issue should be immediately addressed!
 
 ```sh
 cargo doc
 ```
+
+The `--open` flag will open the docs in the default browser.
 
 ```sh
 cargo doc --open
