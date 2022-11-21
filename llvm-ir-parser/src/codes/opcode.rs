@@ -284,19 +284,19 @@ pub enum CastOpcode {
 impl Display for CastOpcode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Trunc => write!(f, "Trunc"),
-            Self::ZExt => write!(f, "ZExt"),
-            Self::SExt => write!(f, "SExt"),
-            Self::FpToUi => write!(f, "FpToUi"),
-            Self::FpToSi => write!(f, "FpToSi"),
-            Self::UiToFp => write!(f, "UiToFp"),
-            Self::SiToFp => write!(f, "SiToFp"),
-            Self::FpTrunc => write!(f, "FpTrunc"),
-            Self::FpExt => write!(f, "FpExt"),
-            Self::PtrToInt => write!(f, "PtrToInt"),
-            Self::IntToPtr => write!(f, "IntToPtr"),
-            Self::BitCast => write!(f, "BitCast"),
-            Self::AddrspaceCast => write!(f, "AddrspaceCast"),
+            Self::Trunc => write!(f, "trunc"),
+            Self::ZExt => write!(f, "zext"),
+            Self::SExt => write!(f, "sext"),
+            Self::FpToUi => write!(f, "fptoui"),
+            Self::FpToSi => write!(f, "fptosi"),
+            Self::UiToFp => write!(f, "uitofp"),
+            Self::SiToFp => write!(f, "sitofp"),
+            Self::FpTrunc => write!(f, "fptrunc"),
+            Self::FpExt => write!(f, "fpext"),
+            Self::PtrToInt => write!(f, "ptrtoint"),
+            Self::IntToPtr => write!(f, "inttoptr"),
+            Self::BitCast => write!(f, "bitcast"),
+            Self::AddrspaceCast => write!(f, "addrspacecast"),
         }
     }
 }

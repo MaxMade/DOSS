@@ -1,0 +1,291 @@
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
+use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
+use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::codes;
+use core::fmt::Display;
+use core::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// Cast instruction.
+///
+/// # `trunc` instruction.
+///
+/// The `trunc` instruction truncates its operand to the type ty2.
+///
+/// ## Syntax
+/// ```llvm
+/// <result> = trunc <ty> <value> to <ty2>
+/// ```
+///
+/// # `zext` instruction.
+///
+/// The `zext` instruction zero extends its operand to type ty2.
+///
+/// ## Syntax
+/// ```llvm
+/// <result> = zext <ty> <value> to <ty2>
+/// ```
+///
+/// # `sext` instruction.
+///
+/// The `sext` instruction sign extends its operand to type ty2.
+///
+/// ## Syntax
+/// ```llvm
+/// <result> = sext <ty> <value> to <ty2>
+///
+/// # `ptrtoint` instruction.
+///
+/// The `ptrtoint` instruction converts the pointer or a vector of pointers value to the integer (or vector of integers) type ty2.
+///
+/// ## Syntax
+/// ```llvm
+/// <result> = ptrtoint <ty> <value> to <ty2>
+///
+/// # `inttoptr` instruction.
+///
+/// The `inttoptr` instruction converts an integer value to a pointer type, ty2.
+///
+/// ## Syntax
+/// ```llvm
+/// <result> = inttoptr <ty> <value> to <ty2>
+///
+/// # `bitcast` instruction.
+///
+/// The `bitcast` instruction converts value to type ty2 without changing any bits.
+///
+/// ## Syntax
+/// ```llvm
+/// <result> = bitcast <ty> <value> to <ty2>
+/// ```
+///
+/// See [`trunc .. to` Instruction](https://llvm.org/docs/LangRef.html#trunc-to-instruction).
+/// See [`zext .. to` Instruction](https://llvm.org/docs/LangRef.html#zext-to-instruction).
+/// See [`sext .. to` Instruction](https://llvm.org/docs/LangRef.html#sext-to-instruction).
+/// See [`ptrtoint .. to` Instruction](https://llvm.org/docs/LangRef.html#ptrtoint-to-instruction).
+/// See [`inttoptr .. to` Instruction](https://llvm.org/docs/LangRef.html#inttoptr-to-instruction).
+/// See [`bitcast .. to` Instruction](https://llvm.org/docs/LangRef.html#bitcast-to-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct CastOp {
+    /// *Internal* program counter.
+    pc: program_counter::PC,
+    /// Destination type.
+    pub dst_ty: ty::TypeRef,
+    /// Source type.
+    pub src_ty: ty::TypeRef,
+    /// Destination operand.
+    pub dst_operand: operand::Operand,
+    /// Source operand.
+    pub src_operand: operand::Operand,
+    // Cast opcode
+    pub opcode: codes::opcode::CastOpcode,
+}
+
+impl ProgramCounter for CastOp {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstructionCheck for CastOp {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for CastOp {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for CastOp {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for CastOp {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
+impl Display for CastOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} = {} {} {} to {}",
+            self.dst_operand, self.opcode, self.src_ty, self.src_operand, self.dst_ty
+        )
+    }
+}
+
+impl ProcessRecord<CastOp> for bitcode::Bitcode {
+    /// Process abbreviated `cast` record within `FUNCTION` block
+    ///
+    /// * `record`: Abbreviated record.
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<CastOp>, error::JitError> {
+        /* Parse source operand */
+        let src_operand = match record.values.get(1) {
+            Some(src_operand) => src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to parse source operand of cast instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let src_operand = match src_operand {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to parse source operand of cast instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let src_operand = match self.get_operand(src_operand) {
+            Ok(src_operand) => src_operand.clone(),
+            Err(error) => {
+                log::error!(
+                    "Unable to parse source operand of cast instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let src_ty = src_operand.typed();
+
+        /* Parse destination type */
+        let dst_ty = match record.values.get(2) {
+            Some(dst_ty) => dst_ty,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to parse destination type of cast instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_ty = match dst_ty {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to parse destination type of cast instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_ty = match self.types.get(dst_ty) {
+            Some(dst_ty) => dst_ty.clone(),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!(
+                    "Unable to parse destination type of cast instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Parse opcode */
+        let opcode = match record.values.get(3) {
+            Some(opcode) => opcode,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to parse opcode of cast instruction: {}", error);
+                return Err(error);
+            }
+        };
+
+        let opcode = match opcode {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to parse opcode of cast instruction: {}", error);
+                return Err(error);
+            }
+        };
+
+        let opcode = match codes::opcode::CastOpcode::try_from(opcode) {
+            Ok(opcode) => opcode,
+            Err(error) => {
+                log::error!("Unable to parse opcode of cast instruction: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of cast: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of cast: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        self.operands.push_front(dst_operand.clone());
+
+        let cast_op = instruction::Instruction::CastOp(CastOp {
+            pc: self.allocate_pc(),
+            dst_operand,
+            src_operand,
+            dst_ty,
+            src_ty,
+            opcode,
+        });
+        log::info!("{}", cast_op);
+
+        let cast = instruction::InstructionRef::new(cast_op);
+        self.instructions.push(cast.clone());
+        function.as_mut().add_instruction(cast);
+
+        return Ok(PhantomData::default());
+    }
+}
