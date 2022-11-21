@@ -80,7 +80,11 @@ rust-gdb target/debug/llvm-ir-jit
 
 ## Resources
 
-* [LLVM Bitcode File Format](https://www.llvm.org/docs/BitCodeFormat.html)
-* [LLVM Language Reference Manual](https://llvm.org/docs/LangRef.html)
-* [LLVM: include/llvm/Bitcode/LLVMBitCodes.h Source File](https://llvm.org/doxygen/LLVMBitCodes_8h_source.html)
-* [GitHub - llvm/llvm-project](https://github.com/llvm/llvm-project)
+* LLVM
+	* [LLVM Bitcode File Format](https://www.llvm.org/docs/BitCodeFormat.html)
+	* [LLVM Language Reference Manual](https://llvm.org/docs/LangRef.html)
+	* [LLVM: include/llvm/Bitcode/LLVMBitCodes.h Source File](https://llvm.org/doxygen/LLVMBitCodes_8h_source.html)
+	* [GitHub - llvm/llvm-project](https://github.com/llvm/llvm-project)
+* Rust
+	* [The Rust Programming Language](https://doc.rust-lang.org/stable/book/)
+	* [The rustdoc book](https://doc.rust-lang.org/rustdoc/)
