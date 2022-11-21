@@ -68,7 +68,11 @@ cargo doc --open
 
 ### Debugging
 
-TODO.
+Most distributions will ship the `rust-gdb` wrapper script as part of their Rust package.
+It enables language-specific extensions (e.g. types) for `gdb` by adding the required python scripts (typically located at `/lib/rustlib/etc/`) to its auto-load path.
+To start the debugging session, the debug-build should be used.
+
+**Caution**: Unlike `cargo`, `rust-gdb` will **not** recompile the package upon change.
 
 ```sh
 rust-gdb target/debug/llvm-ir-jit
