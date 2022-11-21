@@ -1,10 +1,10 @@
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::operand;
-use std::collections::VecDeque;
 use core::convert::TryFrom;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
+use std::collections::VecDeque;
 
 use crate::bitcode::basic_block;
 use crate::bitcode::bitcode;

@@ -13,14 +13,14 @@ use crate::interpreter::values::pointer_value;
 use crate::interpreter::values::value;
 use crate::interpreter::values::value::AsPtr;
 
+use core::any::type_name;
+use core::mem::size_of;
 use std::alloc::alloc;
 use std::alloc::dealloc;
 use std::alloc::Layout;
-use core::any::type_name;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
-use core::mem::size_of;
 
 /// Poison pill programm counter.
 ///

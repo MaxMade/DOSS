@@ -10,6 +10,8 @@ use crate::interpreter::values::integer_value;
 use crate::interpreter::values::pointer_value;
 use crate::interpreter::values::struct_value;
 
+use core::iter;
+
 /// Value abstraction.
 #[derive(Debug, Clone)]
 pub enum Value {
@@ -216,6 +218,38 @@ impl From<constant::ConstantRef> for Value {
                 ty: _,
                 operand: _,
             } => panic!("Unable to convert Constant::CeCast to Value!"),
+            constant::Constant::Data { ty, values } => {
+                match &*ty.as_ref() {
+                    ty::Type::Array { len: _, ty } => {
+                        /* Create empty array value */
+                        let mut array_value = array_value::ArrayValue::new(
+                            std::ptr::null::<u8>() as *mut u8,
+                            ty.clone(),
+                        );
+
+                        /* Create values from (constant) data */
+                        let data_values: Vec<Value> = values.iter().map(|e| {
+                            let e = match e {
+                                crate::bitcode::operand::Operand::Constant(constant) => constant.clone(),
+                                _ => todo!("TODO: Handle constant array consisting of non-constant members correctly!"),
+                            };
+
+                            Self::from(e)
+                        }).collect();
+
+                        /* Assign data values to array-member values */
+                        for (array_member_value, data_value) in
+                            iter::zip(array_value.vals.iter_mut(), data_values.iter())
+                        {
+                            Self::assign_val(array_member_value, data_value);
+                        }
+
+                        /* Return final value */
+                        Self::ArrayValue(array_value)
+                    }
+                    _ => todo!("TODO: Implement From<{}> for Value!", constant),
+                }
+            }
         }
     }
 }

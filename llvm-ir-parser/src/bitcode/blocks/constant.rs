@@ -54,13 +54,15 @@ pub enum Constant {
     // CeShufVecEx,
     // CeInboundsGep,
     // Blockaddress,
-    // Data,
-    // CeGepWithInrangeIndex,
-    // CeUnop,
-    // Poison,
-    // DSOLocalEquivalent,
-    // NoCfiValue,
-    // Inlineasm,
+    Data {
+        ty: ty::TypeRef,
+        values: Vec<operand::Operand>,
+    }, // CeGepWithInrangeIndex,
+       // CeUnop,
+       // Poison,
+       // DSOLocalEquivalent,
+       // NoCfiValue,
+       // Inlineasm,
 }
 
 impl Constant {
@@ -85,6 +87,7 @@ impl Constant {
                 ty: _,
                 operand: _,
             } => panic!("Unable to determine size of {}", self),
+            Constant::Data { ty, values: _ } => ty.as_ref().size(),
         }
     }
 
@@ -109,6 +112,7 @@ impl Constant {
                 ty: _,
                 operand: _,
             } => panic!("Unable to determine alignment of {}", self),
+            Constant::Data { ty, values: _ } => ty.as_ref().alignment(),
         }
     }
 }
@@ -139,6 +143,18 @@ impl Display for Constant {
                 operand,
             } => write!(f, "{} {} {}", opcode, ty, operand),
             Constant::SetType { ty } => write!(f, "SetType({})", ty),
+            Constant::Data { ty, values } => {
+                write!(
+                    f,
+                    "{} [{}]",
+                    ty,
+                    values
+                        .iter()
+                        .map(|e| e.to_string())
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                )
+            }
         }
     }
 }
@@ -576,7 +592,64 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
             codes::constant_code::ConstantCode::CeShufVecEx => todo!(),
             codes::constant_code::ConstantCode::CeInboundsGep => todo!(),
             codes::constant_code::ConstantCode::Blockaddress => todo!(),
-            codes::constant_code::ConstantCode::Data => todo!(),
+            codes::constant_code::ConstantCode::Data => {
+                /* Get current type (from Settype entry) */
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Data of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let mut values = Vec::new();
+                let constant = match &*ty.as_ref() {
+                    /* Parse as array */
+                    ty::Type::Array {
+                        len,
+                        ty: element_ty,
+                    } => {
+                        match &*element_ty.as_ref() {
+                            /* Parse as array of intergers */
+                            ty::Type::Integer { width: _ } => {
+                                for i in 0..*len {
+                                    let value = match record.operands.get(i) {
+                                        Some(value) => value,
+                                        None => {
+                                            let error = error::JitError::InvalidRecordOperandNumber;
+                                            log::error!("Unable to parse Data as Array of constant entry: {}", error);
+                                            return Err(error);
+                                        }
+                                    };
+
+                                    let value = Constant::Integer {
+                                        ty: element_ty.clone(),
+                                        value: *value as isize,
+                                    };
+                                    let value = ConstantRef::new(value);
+                                    values.push(operand::Operand::Constant(value));
+                                }
+
+                                Constant::Data {
+                                    ty: ty.clone(),
+                                    values,
+                                }
+                            }
+                            _ => todo!(
+                                "TODO: Implement parsing of array members for constant entry!"
+                            ),
+                        }
+                    }
+                    _ => {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!("Unable to parse Data as Array of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                constant
+            }
             codes::constant_code::ConstantCode::CeGepWithInrangeIndex => todo!(),
             codes::constant_code::ConstantCode::CeUnop => todo!(),
             codes::constant_code::ConstantCode::Poison => todo!(),
@@ -609,6 +682,7 @@ impl Typed for Constant {
             Constant::Aggregate { ty, .. } => ty.clone(),
             Constant::CString { ty, .. } => ty.clone(),
             Constant::CeCast { ty, .. } => ty.clone(),
+            Constant::Data { ty, .. } => ty.clone(),
         }
     }
 }

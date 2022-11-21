@@ -295,7 +295,7 @@ impl Display for Type {
             Self::Integer { width } => write!(f, "i{}", width),
             Self::Pointer { ty, .. } => write!(f, "{}*", ty),
             // Self::Half => write!(f, "half"),
-            Self::Array { len, ty } => write!(f, "{}[{}]", ty, len),
+            Self::Array { len, ty } => write!(f, "[{} x {}]", len, ty),
             // Self::Vector { len, ty } => write!(f, "{}[{}]", ty, len),
             // Self::X86FP80 => write!(f, "x86_fp80"),
             // Self::FP128 => write!(f, "fp128"),

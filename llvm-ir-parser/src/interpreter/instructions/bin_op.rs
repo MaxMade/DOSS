@@ -8,8 +8,8 @@ use crate::interpreter::values::value;
 use crate::{codes, error};
 
 use num::traits::{
-    CheckedAdd, CheckedDiv, CheckedMul, CheckedRem, CheckedShl, CheckedShr, CheckedSub, PrimInt,
-    ToPrimitive, WrappingAdd, WrappingMul, WrappingSub, Zero, One
+    CheckedAdd, CheckedDiv, CheckedMul, CheckedRem, CheckedShl, CheckedShr, CheckedSub, One,
+    PrimInt, ToPrimitive, WrappingAdd, WrappingMul, WrappingSub, Zero,
 };
 
 impl interpreter::Interpreter {
@@ -103,7 +103,10 @@ impl interpreter::Interpreter {
                 codes::opcode::BinaryOpcode::And => left_src_value.val & right_src_value.val,
                 codes::opcode::BinaryOpcode::Or => left_src_value.val | right_src_value.val,
                 codes::opcode::BinaryOpcode::Xor => left_src_value.val ^ right_src_value.val,
-                _ => panic!("Unable to compute result of binary operation '{}' for boolean values!", bin_op.opcode),
+                _ => panic!(
+                    "Unable to compute result of binary operation '{}' for boolean values!",
+                    bin_op.opcode
+                ),
             };
 
             dst_value.val = result;
@@ -700,7 +703,9 @@ impl interpreter::Interpreter {
         return Ok(result);
     }
 
-    fn interpreter_bin_op_ashr<T: PartialOrd + ToPrimitive + CheckedShr + CheckedShl + PrimInt + Zero + One>(
+    fn interpreter_bin_op_ashr<
+        T: PartialOrd + ToPrimitive + CheckedShr + CheckedShl + PrimInt + Zero + One,
+    >(
         left: &T,
         right: &T,
         _poison_signed_overflow: bool,
@@ -713,7 +718,9 @@ impl interpreter::Interpreter {
         };
 
         /* XXX: Turn logical shift into arithmetic one */
-        let bit = T::one().checked_shl((size_of::<T>() * 8) as u32 - 1).unwrap();
+        let bit = T::one()
+            .checked_shl((size_of::<T>() * 8) as u32 - 1)
+            .unwrap();
         let bit = *left & bit;
         result = result | bit;
 
