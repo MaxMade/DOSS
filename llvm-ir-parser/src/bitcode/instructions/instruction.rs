@@ -8,6 +8,7 @@ use crate::bitcode::instructions::alloca;
 use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
 use crate::bitcode::instructions::call;
+use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::debug_loc;
 use crate::bitcode::instructions::declare_blocks;
 use crate::bitcode::instructions::icmp;
@@ -113,6 +114,66 @@ pub enum Instruction {
     ///
     /// See [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations).
     BinOp(bin_op::BinOp),
+    /// Cast instruction.
+    ///
+    /// # `trunc` instruction.
+    ///
+    /// The `trunc` instruction truncates its operand to the type ty2.
+    ///
+    /// ## Syntax
+    /// ```llvm
+    /// <result> = trunc <ty> <value> to <ty2>
+    /// ```
+    ///
+    /// # `zext` instruction.
+    ///
+    /// The `zext` instruction zero extends its operand to type ty2.
+    ///
+    /// ## Syntax
+    /// ```llvm
+    /// <result> = zext <ty> <value> to <ty2>
+    /// ```
+    ///
+    /// # `sext` instruction.
+    ///
+    /// The `sext` instruction sign extends its operand to type ty2.
+    ///
+    /// ## Syntax
+    /// ```llvm
+    /// <result> = sext <ty> <value> to <ty2>
+    ///
+    /// # `ptrtoint` instruction.
+    ///
+    /// The `ptrtoint` instruction converts the pointer or a vector of pointers value to the integer (or vector of integers) type ty2.
+    ///
+    /// ## Syntax
+    /// ```llvm
+    /// <result> = ptrtoint <ty> <value> to <ty2>
+    ///
+    /// # `inttoptr` instruction.
+    ///
+    /// The `inttoptr` instruction converts an integer value to a pointer type, ty2.
+    ///
+    /// ## Syntax
+    /// ```llvm
+    /// <result> = inttoptr <ty> <value> to <ty2>
+    ///
+    /// # `bitcast` instruction.
+    ///
+    /// The `bitcast` instruction converts value to type ty2 without changing any bits.
+    ///
+    /// ## Syntax
+    /// ```llvm
+    /// <result> = bitcast <ty> <value> to <ty2>
+    /// ```
+    ///
+    /// See [`trunc .. to` Instruction](https://llvm.org/docs/LangRef.html#trunc-to-instruction).
+    /// See [`zext .. to` Instruction](https://llvm.org/docs/LangRef.html#zext-to-instruction).
+    /// See [`sext .. to` Instruction](https://llvm.org/docs/LangRef.html#sext-to-instruction).
+    /// See [`ptrtoint .. to` Instruction](https://llvm.org/docs/LangRef.html#ptrtoint-to-instruction).
+    /// See [`inttoptr .. to` Instruction](https://llvm.org/docs/LangRef.html#inttoptr-to-instruction).
+    /// See [`bitcast .. to` Instruction](https://llvm.org/docs/LangRef.html#bitcast-to-instruction).
+    CastOp(cast_op::CastOp),
 }
 
 impl Display for Instruction {
@@ -127,6 +188,7 @@ impl Display for Instruction {
             Instruction::ICmp(entry) => write!(f, "{}", entry),
             Instruction::Br(entry) => write!(f, "{}", entry),
             Instruction::BinOp(entry) => write!(f, "{}", entry),
+            Instruction::CastOp(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -192,7 +254,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
 
                 return Ok(PhantomData::default());
             }
-            codes::opcode::FunctionCode::InstCast => todo!("Implement InstCast for {}", record),
+            codes::opcode::FunctionCode::InstCast => {
+                let _: PhantomData<cast_op::CastOp> = match self.process_abbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process cast instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstSelect => todo!("Implement InstSelect for {}", record),
             codes::opcode::FunctionCode::InstExtractElt => {
                 todo!("Implement InstExtractElt for {}", record)
@@ -589,6 +661,7 @@ impl ProgramCounter for Instruction {
             Instruction::ICmp(instr) => instr.get_pc(),
             Instruction::Br(instr) => instr.get_pc(),
             Instruction::BinOp(instr) => instr.get_pc(),
+            Instruction::CastOp(instr) => instr.get_pc(),
         }
     }
 }
@@ -605,6 +678,7 @@ impl TerminatorInstructionCheck for Instruction {
             Instruction::ICmp(instr) => instr.is_terminator(),
             Instruction::Br(instr) => instr.is_terminator(),
             Instruction::BinOp(instr) => instr.is_terminator(),
+            Instruction::CastOp(instr) => instr.is_terminator(),
         }
     }
 }
@@ -621,6 +695,7 @@ impl AtomicInstructionCheck for Instruction {
             Instruction::ICmp(instr) => instr.is_atomic(),
             Instruction::Br(instr) => instr.is_atomic(),
             Instruction::BinOp(instr) => instr.is_atomic(),
+            Instruction::CastOp(instr) => instr.is_atomic(),
         }
     }
 }
@@ -637,6 +712,7 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::ICmp(instr) => instr.is_unary(),
             Instruction::Br(instr) => instr.is_unary(),
             Instruction::BinOp(instr) => instr.is_unary(),
+            Instruction::CastOp(instr) => instr.is_unary(),
         }
     }
 }
@@ -653,6 +729,7 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::ICmp(instr) => instr.is_binary(),
             Instruction::Br(instr) => instr.is_binary(),
             Instruction::BinOp(instr) => instr.is_binary(),
+            Instruction::CastOp(instr) => instr.is_binary(),
         }
     }
 }
