@@ -1,5 +1,5 @@
-use std::error::Error;
 use core::fmt::Display;
+use std::error::Error;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum JitError {
