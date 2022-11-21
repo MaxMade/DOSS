@@ -25,7 +25,9 @@ cargo build --release
 
 ### Running `llvm-ir-jit`
 
-TODO.
+There exists primarily two methods for executing the built binary:
+Either the output file (in e.g. `target/debug/llvm-ir-jit`) may be invoked directly, or the binary is started using `cargo run` as a convenient wrapper script.
+The second approach has the major advantage that any change to the sources will automatically trigger a new build process.
 
 ```sh
 cargo run -- -v --dump-ir tests_inputs/main_return_argc/test.bc
