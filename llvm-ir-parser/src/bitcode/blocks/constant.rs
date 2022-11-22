@@ -84,9 +84,9 @@ impl Constant {
             Constant::CString { ty, value: _ } => ty.as_ref().size(),
             Constant::CeCast {
                 opcode: _,
-                ty: _,
+                ty,
                 operand: _,
-            } => panic!("Unable to determine size of {}", self),
+            } => ty.as_ref().alignment(),
             Constant::Data { ty, values: _ } => ty.as_ref().size(),
         }
     }
@@ -109,9 +109,9 @@ impl Constant {
             Constant::CString { ty, value: _ } => ty.as_ref().alignment(),
             Constant::CeCast {
                 opcode: _,
-                ty: _,
+                ty,
                 operand: _,
-            } => panic!("Unable to determine alignment of {}", self),
+            } => ty.as_ref().alignment(),
             Constant::Data { ty, values: _ } => ty.as_ref().alignment(),
         }
     }
@@ -141,7 +141,7 @@ impl Display for Constant {
                 opcode,
                 ty,
                 operand,
-            } => write!(f, "{} {} {}", opcode, ty, operand),
+            } => write!(f, "{} {} ({})", opcode, operand, ty),
             Constant::SetType { ty } => write!(f, "SetType({})", ty),
             Constant::Data { ty, values } => {
                 write!(

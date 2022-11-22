@@ -315,6 +315,25 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
 
         for (parameter_operand, parameter_ty) in parameter_operands.iter().zip(param_tys.iter()) {
             if parameter_operand.typed() != *parameter_ty {
+                /* XXX: LLVM might generate function calls with explicit type casts as part of its
+                 * parameter list, such as:
+                 * `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %7, i8* align 16 bitcast ([7 x i32]* @__const.main.a to i8*), i64 28, i1 false)`
+                 * For more details, see tests_inputs/main_return_array_0/test.ll.
+                 *
+                 * Therefore, the sanity check will ignore any type casts!
+                 */
+                match parameter_operand {
+                    operand::Operand::Constant(constant) => {
+                        match &*constant.as_ref() {
+                            crate::bitcode::blocks::constant::Constant::CeCast { .. } => {
+                                continue;
+                            }
+                            _ => { /* Nothing to do here */ }
+                        }
+                    }
+                    _ => { /* Nothing to do here */ }
+                }
+
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
                     "Declared and provided parameter type do not match: {}",
