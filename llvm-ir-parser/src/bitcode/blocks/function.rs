@@ -613,12 +613,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
 
 impl Typed for Function {
     fn typed(&self) -> ty::TypeRef {
-        let ret_ty = match &*self.ty.as_ref() {
-            ty::Type::Function { ret_ty, .. } => ret_ty.clone(),
-            _ => panic!("Function type be must be an actual function"),
-        };
-
-        ret_ty
+        self.ty.clone()
     }
 }
 
