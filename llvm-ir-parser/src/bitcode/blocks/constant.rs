@@ -477,8 +477,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-
-                let operand = match self.operands.get(operand) {
+                let operand = match self.operands.get(self.operands.len() - 1 - operand) {
                     Some(operand) => operand.clone(),
                     None => {
                         let error = error::JitError::UnknownOperand;
