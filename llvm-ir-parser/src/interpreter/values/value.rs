@@ -111,11 +111,19 @@ impl Value {
                 _ => panic!("Unable to assign non-matching value types!"),
             },
             Value::ArrayValue(dst) => match src {
-                Value::ArrayValue(src) => dst.vals = src.vals.clone(),
+                Value::ArrayValue(src) => {
+                    for (dst_val, src_val) in dst.vals.iter_mut().zip(src.vals.iter()) {
+                        Self::assign_val(dst_val, src_val);
+                    }
+                }
                 _ => panic!("Unable to assign non-matching value types!"),
             },
             Value::StructValue(dst) => match src {
-                Value::StructValue(src) => dst.vals = src.vals.clone(),
+                Value::StructValue(src) => {
+                    for (dst_val, src_val) in dst.vals.iter_mut().zip(src.vals.iter()) {
+                        Self::assign_val(dst_val, src_val);
+                    }
+                }
                 _ => panic!("Unable to assign non-matching value types!"),
             },
         }
