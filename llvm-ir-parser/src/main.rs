@@ -112,7 +112,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
         println!();
 
         /* Dump Functions */
-        for function in bitcode.functions.iter().map(|e| e.as_ref()) {
+        for function in bitcode.declared_functions.iter().map(|e| e.as_ref()) {
             /* Dump Function Attributes */
             let attributes: Vec<String> =
                 function.attributes.iter().map(|e| e.to_string()).collect();
@@ -129,27 +129,35 @@ fn main() -> Result<process::ExitCode, error::JitError> {
                     format!("{} {} {}", e.ty, parameter_attributes.join(", "), e)
                 })
                 .collect();
-            println!(
-                "define {} {} {}({}) {{",
+            print!(
+                "define {} {} {}({})",
                 function.preemption_specifier,
                 function.ret_ty,
                 function,
                 parameters.join(", ")
             );
 
-            /* Dump IR Code */
-            for basic_block in function.basic_blocks.iter() {
-                match basic_block.as_ref().get_id() {
-                    0 => { /* Nothing to do here */ }
-                    x => {
-                        println!("  {}:", x);
+            /* Dump IR Code (if possible) */
+            if function.prototype {
+                println!(";");
+            } else {
+                println!(" {{");
+                for basic_block in function.basic_blocks.iter() {
+                    match basic_block.as_ref().get_id() {
+                        0 => { /* Nothing to do here */ }
+                        x => {
+                            println!("  {}:", x);
+                        }
+                    }
+                    for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref())
+                    {
+                        println!("    {}", instruction);
                     }
                 }
-                for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref()) {
-                    println!("    {}", instruction);
-                }
+                println!("}}");
             }
-            println!("}}");
+
+            println!();
         }
     }
 

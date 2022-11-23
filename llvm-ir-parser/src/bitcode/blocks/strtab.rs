@@ -48,7 +48,7 @@ impl ProcessRecord<Strtab> for bitcode::Bitcode {
         log::info!("\"{}\"", entry);
 
         /* Update names */
-        for mut function in self.functions.iter().map(|e| e.as_mut()) {
+        for mut function in self.declared_functions.iter().map(|e| e.as_mut()) {
             let identifier = match entry
                 .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
             {
