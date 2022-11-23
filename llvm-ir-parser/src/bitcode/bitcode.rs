@@ -133,6 +133,11 @@ pub struct Bitcode {
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(in crate::bitcode) abbreviation_definition_stack:
         Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
+    /// **Internal** stack of operand lengths.
+    ///
+    /// Each function block may add new operands such as constants or local variables to the global
+    /// operands stack. Upon exit, the operand stack must be cleaned up.
+    pub(in crate::bitcode) operands_len_stack: Vec<usize>,
     /// **Internal** map of abbreviation definition within `BLOCKINFO`.
     ///
     /// While application-specific abbreviation definition are normally only visible in its
@@ -248,6 +253,7 @@ impl Bitcode {
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
+            operands_len_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
             block_info_target: None,
             attribute_group_table: HashMap::new(),
@@ -570,6 +576,9 @@ impl Bitcode {
         assert!(
             self.abbreviation_id_width_stack.len() == self.abbreviation_definition_stack.len() + 1
         );
+        if codes::block_id::BlockID::Function == block_id {
+            self.operands_len_stack.push(self.operands.len());
+        }
 
         /* Update abbreviation abbreviation definitions */
         if let Some(global_abbreviation_definitions) =
@@ -723,6 +732,11 @@ impl Bitcode {
         /* Update function index (if necessary) */
         if block_id == codes::block_id::BlockID::Function {
             self.current_function_idx += 1;
+
+            let old_operands_len = self.operands_len_stack.pop().unwrap();
+            while self.operands.len() > old_operands_len {
+                self.operands.pop_front();
+            }
         }
 
         /* Update constant initializer value of global variables */
