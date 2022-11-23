@@ -220,7 +220,7 @@ impl From<constant::ConstantRef> for Value {
             } => panic!("Unable to convert Constant::CeCast to Value!"),
             constant::Constant::Data { ty, values } => {
                 match &*ty.as_ref() {
-                    ty::Type::Array { len: _, ty } => {
+                    ty::Type::Array { len: _, ty: _element_ty } => {
                         /* Create empty array value */
                         let mut array_value = array_value::ArrayValue::new(
                             std::ptr::null::<u8>() as *mut u8,
