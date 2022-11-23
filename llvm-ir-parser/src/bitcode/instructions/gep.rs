@@ -1,0 +1,365 @@
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
+use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
+use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use core::fmt::Display;
+use core::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// Gep instruction.
+///
+/// The `getelementptr` instruction is used to get the address of a subelement of an aggregate data structure.
+/// It performs address calculation only and does not access memory.
+/// The instruction can also be used to calculate a vector of such addresses.
+///
+/// # Syntax
+/// ```llvm
+/// <result> = getelementptr <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
+/// <result> = getelementptr inbounds <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
+/// <result> = getelementptr <ty>, <N x ptr> <ptrval>, [inrange] <vector index type> <idx>
+/// ```
+///
+/// See [`getelementptr` Instruction](https://llvm.org/docs/LangRef.html#getelementptr-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Gep {
+    /// *Internal* program counter.
+    pc: program_counter::PC,
+    /// Inbounds flag.
+    pub in_bounds: bool,
+    /// Type of source operand.
+    pub src_ty: ty::TypeRef,
+    // Source operand.
+    pub src_operand: operand::Operand,
+    // Destination operand.
+    pub dst_operand: operand::Operand,
+    // Offsets.
+    pub offsets: Vec<usize>,
+}
+
+impl ProgramCounter for Gep {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstructionCheck for Gep {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Gep {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Gep {
+    fn is_terminator(&self) -> bool {
+        true
+    }
+}
+
+impl UnaryInstructionCheck for Gep {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
+impl Display for Gep {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} = getelementptr", self.dst_operand)?;
+        if self.in_bounds {
+            write!(f, " inbounds")?;
+        }
+        write!(f, " {}", self.src_ty)?;
+        write!(f, ", {} {}", self.src_operand.typed(), self.src_operand)?;
+
+        write!(
+            f,
+            ", {}",
+            self.offsets
+                .iter()
+                .map(|e| e.to_string())
+                .collect::<Vec<String>>()
+                .join(", ")
+        )
+    }
+}
+
+impl ProcessRecord<Gep> for bitcode::Bitcode {
+    /// Process abbreviated `gep` record within `FUNCTION` block
+    ///
+    /// * `record`: Abbreviated record.
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<Gep>, error::JitError> {
+        /* Get surrounding function */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Parse in_bounds flag */
+        let in_bounds = match record.values.get(1) {
+            Some(in_bounds) => in_bounds,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to process inbounds flag of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let in_bounds = match in_bounds {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value != 0,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value != 0,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to process inbounds flag of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Parse source type */
+        let src_ty = match record.values.get(2) {
+            Some(src_ty) => src_ty,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to process target type of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let src_ty = match src_ty {
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to process target type of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let src_ty = match self.types.get(src_ty) {
+            Some(src_ty) => src_ty.clone(),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!(
+                    "Unable to process target type of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Parse operands */
+        let operands = match record.values.get(3) {
+            Some(operands) => operands,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to process n x operands of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let (src_operand, offsets) = match operands {
+            record::AbbreviatedRecordOperand::ArrayOperand { values } => {
+                /* First entry is source operand */
+                let src_operand = match values.get(0) {
+                    Some(src_operand) => src_operand,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to process source operand of getelementptr instruction: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let src_operand = match src_operand {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to process source operand of getelementptr instruction: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let src_operand = match self.get_operand(src_operand) {
+                    Ok(src_operand) => src_operand,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to process source operand of getelementptr instruction: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Remaining entries are the offsets */
+                let mut offsets = Vec::new();
+                for i in 1..values.len() {
+                    let offset = match values.get(i) {
+                        Some(offset) => offset,
+                        None => {
+                            let error = error::JitError::InvalidRecordOperandNumber;
+                            log::error!(
+                                "Unable to process offset of getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    let offset = match offset {
+                        record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                        record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!(
+                                "Unable to process offset of getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    offsets.push(offset);
+                }
+
+                (src_operand, offsets)
+            }
+
+            _ => todo!(
+                "TODO: Implement processing of n x operands for {}!",
+                operands
+            ),
+        };
+
+        /* Calculate destination type */
+        let mut dst_ty = src_operand.typed();
+        for offset in &offsets {
+            match &*dst_ty.clone().as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => {
+                    dst_ty = ty.clone();
+                }
+                ty::Type::Array { len, ty } => {
+                    if offset >= len {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!(
+                            "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
+                            offset,
+                            dst_ty,
+                            error
+                        );
+                        return Err(error);
+                    }
+
+                    dst_ty = ty.clone();
+                }
+                ty::Type::Struct {
+                    name: _,
+                    packed: _,
+                    tys,
+                } => {
+                    if offset >= &tys.len() {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!(
+                            "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
+                            offset,
+                            dst_ty,
+                            error
+                        );
+                        return Err(error);
+                    }
+
+                    dst_ty = tys[*offset].clone();
+                }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!(
+                        "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
+                        offset,
+                        dst_ty,
+                        error
+                    );
+                    return Err(error);
+                }
+            }
+        }
+        let dst_ty = ty::Type::Pointer {
+            ty: dst_ty,
+            addr_space: 0,
+        };
+        let dst_ty = ty::TypeRef::new(dst_ty);
+
+        /* Allocate destination operand */
+        let dst_operand = match function.as_mut().alloc_local_variable(dst_ty) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of getelementptr instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        self.operands.push_front(dst_operand.clone());
+
+        let gep = instruction::Instruction::Gep(Gep {
+            pc: self.allocate_pc(),
+            in_bounds,
+            src_ty,
+            src_operand,
+            dst_operand,
+            offsets,
+        });
+        log::info!("{}", gep);
+
+        let gep = instruction::InstructionRef::new(gep);
+        self.instructions.push(gep.clone());
+        function.as_mut().add_instruction(gep);
+
+        return Ok(PhantomData::default());
+    }
+}

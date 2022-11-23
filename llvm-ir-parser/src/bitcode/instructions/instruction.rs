@@ -11,6 +11,7 @@ use crate::bitcode::instructions::call;
 use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::debug_loc;
 use crate::bitcode::instructions::declare_blocks;
+use crate::bitcode::instructions::gep;
 use crate::bitcode::instructions::icmp;
 use crate::bitcode::instructions::load;
 use crate::bitcode::instructions::ret;
@@ -174,6 +175,21 @@ pub enum Instruction {
     /// See [`inttoptr .. to` Instruction](https://llvm.org/docs/LangRef.html#inttoptr-to-instruction).
     /// See [`bitcast .. to` Instruction](https://llvm.org/docs/LangRef.html#bitcast-to-instruction).
     CastOp(cast_op::CastOp),
+    /// Gep instruction.
+    ///
+    /// The `getelementptr` instruction is used to get the address of a subelement of an aggregate data structure.
+    /// It performs address calculation only and does not access memory.
+    /// The instruction can also be used to calculate a vector of such addresses.
+    ///
+    /// # Syntax
+    /// ```llvm
+    /// <result> = getelementptr <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
+    /// <result> = getelementptr inbounds <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
+    /// <result> = getelementptr <ty>, <N x ptr> <ptrval>, [inrange] <vector index type> <idx>
+    /// ```
+    ///
+    /// See [`getelementptr` Instruction](https://llvm.org/docs/LangRef.html#getelementptr-instruction).
+    Gep(gep::Gep),
 }
 
 impl Display for Instruction {
@@ -189,6 +205,7 @@ impl Display for Instruction {
             Instruction::Br(entry) => write!(f, "{}", entry),
             Instruction::BinOp(entry) => write!(f, "{}", entry),
             Instruction::CastOp(entry) => write!(f, "{}", entry),
+            Instruction::Gep(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -329,7 +346,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstLoadAtomic => {
                 todo!("Implement InstLoadAtomic for {}", record)
             }
-            codes::opcode::FunctionCode::InstGep => todo!("Implement InstGep for {}", record),
+            codes::opcode::FunctionCode::InstGep => {
+                let _: PhantomData<gep::Gep> = match self.process_abbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process getelementptr instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstStore => todo!("Implement InstStore for {}", record),
             codes::opcode::FunctionCode::InstStoreAtomic => {
                 todo!("Implement InstStoreAtomic for {}", record)
@@ -662,6 +689,7 @@ impl ProgramCounter for Instruction {
             Instruction::Br(instr) => instr.get_pc(),
             Instruction::BinOp(instr) => instr.get_pc(),
             Instruction::CastOp(instr) => instr.get_pc(),
+            Instruction::Gep(instr) => instr.get_pc(),
         }
     }
 }
@@ -679,6 +707,7 @@ impl TerminatorInstructionCheck for Instruction {
             Instruction::Br(instr) => instr.is_terminator(),
             Instruction::BinOp(instr) => instr.is_terminator(),
             Instruction::CastOp(instr) => instr.is_terminator(),
+            Instruction::Gep(instr) => instr.is_terminator(),
         }
     }
 }
@@ -696,6 +725,7 @@ impl AtomicInstructionCheck for Instruction {
             Instruction::Br(instr) => instr.is_atomic(),
             Instruction::BinOp(instr) => instr.is_atomic(),
             Instruction::CastOp(instr) => instr.is_atomic(),
+            Instruction::Gep(instr) => instr.is_atomic(),
         }
     }
 }
@@ -713,6 +743,7 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::Br(instr) => instr.is_unary(),
             Instruction::BinOp(instr) => instr.is_unary(),
             Instruction::CastOp(instr) => instr.is_unary(),
+            Instruction::Gep(instr) => instr.is_unary(),
         }
     }
 }
@@ -730,6 +761,7 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::Br(instr) => instr.is_binary(),
             Instruction::BinOp(instr) => instr.is_binary(),
             Instruction::CastOp(instr) => instr.is_binary(),
+            Instruction::Gep(instr) => instr.is_binary(),
         }
     }
 }
