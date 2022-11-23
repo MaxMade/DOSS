@@ -138,6 +138,11 @@ pub struct Bitcode {
     /// Each function block may add new operands such as constants or local variables to the global
     /// operands stack. Upon exit, the operand stack must be cleaned up.
     pub(in crate::bitcode) operands_len_stack: Vec<usize>,
+    /// **Internal** stack of metadata lengths.
+    ///
+    /// Each function block may add new metadatato to the global metadata stack. Upon exit, the
+    /// metadata stack must be cleaned up.
+    pub(in crate::bitcode) metadata_len_stack: Vec<usize>,
     /// **Internal** map of abbreviation definition within `BLOCKINFO`.
     ///
     /// While application-specific abbreviation definition are normally only visible in its
@@ -254,6 +259,7 @@ impl Bitcode {
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
             operands_len_stack: vec![],
+            metadata_len_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
             block_info_target: None,
             attribute_group_table: HashMap::new(),
@@ -578,6 +584,7 @@ impl Bitcode {
         );
         if codes::block_id::BlockID::Function == block_id {
             self.operands_len_stack.push(self.operands.len());
+            self.metadata_len_stack.push(self.metadata.len());
         }
 
         /* Update abbreviation abbreviation definitions */
@@ -729,7 +736,7 @@ impl Bitcode {
             return Err(error);
         }
 
-        /* Update function index (if necessary) */
+        /* Update function index and perform cleanup (if necessary) */
         if block_id == codes::block_id::BlockID::Function {
             self.current_function_idx += 1;
 
@@ -737,6 +744,13 @@ impl Bitcode {
             while self.operands.len() > old_operands_len {
                 self.operands.pop_front();
             }
+
+            let old_metadata_len = self.metadata_len_stack.pop().unwrap();
+            while self.metadata.len() > old_metadata_len {
+                self.metadata.pop();
+            }
+
+            self.current_metadata_idx = self.metadata.len();
         }
 
         /* Update constant initializer value of global variables */
