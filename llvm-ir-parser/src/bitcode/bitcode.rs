@@ -74,6 +74,10 @@ pub struct Bitcode {
     /// See [Function](crate::bitcode::blocks::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
     pub functions: Vec<function::FunctionRef>,
+    /// List of functions including plain declarations.
+    ///
+    /// See [Function](crate::bitcode::blocks::function::Function) and
+    pub declared_functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
     /// Constant Table.
@@ -232,6 +236,7 @@ impl Bitcode {
             types: vec![],
             global_variables: vec![],
             functions: vec![],
+            declared_functions: vec![],
             instructions: vec![],
             constants: vec![],
             strtab: vec![],
@@ -384,40 +389,6 @@ impl Bitcode {
                         return Err(error);
                     }
                 }
-            }
-        }
-
-        /* Update names of functions/global variables */
-        if let Some(strings) = module.symtab.last() {
-            for mut function in module.functions.iter().map(|e| e.as_mut()) {
-                let identifier = match strings
-                    .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
-                {
-                    Some(identifier) => identifier,
-                    None => {
-                        let error = error::JitError::UnknownSymbol;
-                        log::error!("Unable to set function name: {}", error);
-                        return Err(error);
-                    }
-                };
-
-                function.set_identifier(identifier.to_string());
-            }
-
-            for mut global_variable in module.global_variables.iter().map(|e| e.as_mut()) {
-                let identifier = match strings.get(
-                    global_variable.strtab_offset
-                        ..global_variable.strtab_offset + global_variable.strtab_size,
-                ) {
-                    Some(identifier) => identifier,
-                    None => {
-                        let error = error::JitError::UnknownSymbol;
-                        log::error!("Unable to set global_variable name: {}", error);
-                        return Err(error);
-                    }
-                };
-
-                global_variable.set_identifier(identifier.to_string());
             }
         }
 

@@ -36,38 +36,6 @@ impl ProcessRecord<Symtab> for bitcode::Bitcode {
         }
         log::info!("\"{}\"", entry);
 
-        /* Update names */
-        for mut function in self.functions.iter().map(|e| e.as_mut()) {
-            let identifier = match entry
-                .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
-            {
-                Some(identifier) => identifier,
-                None => {
-                    let error = error::JitError::UnknownSymbol;
-                    log::error!("Unable to set function name: {}", error);
-                    return Err(error);
-                }
-            };
-
-            function.set_identifier(identifier.to_string());
-        }
-
-        for mut global_variable in self.global_variables.iter().map(|e| e.as_mut()) {
-            let identifier = match entry.get(
-                global_variable.strtab_offset
-                    ..global_variable.strtab_offset + global_variable.strtab_size,
-            ) {
-                Some(identifier) => identifier,
-                None => {
-                    let error = error::JitError::UnknownSymbol;
-                    log::error!("Unable to set global_variable name: {}", error);
-                    return Err(error);
-                }
-            };
-
-            global_variable.set_identifier(identifier.to_string());
-        }
-
         self.symtab.push(entry);
         return Ok(PhantomData::default());
     }

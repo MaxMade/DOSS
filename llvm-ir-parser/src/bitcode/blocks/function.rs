@@ -603,7 +603,10 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         };
 
         let function = FunctionRef::new(function);
-        self.functions.push(function.clone());
+        if !prototype {
+            self.functions.push(function.clone());
+        }
+        self.declared_functions.push(function.clone());
         self.operands
             .push_front(operand::Operand::Function(function));
 
