@@ -663,6 +663,9 @@ impl Interpreter {
             bitcode_instruction::Instruction::CastOp(instr) => {
                 todo!("TODO: interpret_cast_op({})", instr)
             }
+            bitcode_instruction::Instruction::Gep(instr) => {
+                todo!("TODO: interpret_gep({})", instr)
+            }
         };
 
         return result;

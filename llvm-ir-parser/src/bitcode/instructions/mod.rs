@@ -5,6 +5,7 @@ pub mod call;
 pub mod cast_op;
 pub mod debug_loc;
 pub mod declare_blocks;
+pub mod gep;
 pub mod icmp;
 pub mod instruction;
 pub mod load;
