@@ -67,7 +67,7 @@ impl BinaryInstructionCheck for Gep {
 
 impl TerminatorInstructionCheck for Gep {
     fn is_terminator(&self) -> bool {
-        true
+        false
     }
 }
 
