@@ -2,6 +2,7 @@ pub mod alloca;
 pub mod bin_op;
 pub mod br;
 pub mod call;
+pub mod cast_op;
 pub mod debug_loc;
 pub mod icmp;
 pub mod load;

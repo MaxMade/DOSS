@@ -660,9 +660,7 @@ impl Interpreter {
             bitcode_instruction::Instruction::ICmp(instr) => self.interpret_icmp(instr),
             bitcode_instruction::Instruction::Br(instr) => self.interpret_br(instr),
             bitcode_instruction::Instruction::BinOp(instr) => self.interpret_bin_op(instr),
-            bitcode_instruction::Instruction::CastOp(instr) => {
-                todo!("TODO: interpret_cast_op({})", instr)
-            }
+            bitcode_instruction::Instruction::CastOp(instr) => self.interpret_cast_op(instr),
             bitcode_instruction::Instruction::Gep(instr) => {
                 todo!("TODO: interpret_gep({})", instr)
             }
