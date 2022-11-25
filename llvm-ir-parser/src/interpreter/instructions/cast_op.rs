@@ -1,5 +1,3 @@
-use core::mem::size_of;
-
 use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::instructions::cast_op;
@@ -16,10 +14,10 @@ impl interpreter::Interpreter {
         let src_operand = &cast_op.src_operand;
 
         /* Get value for source operand */
-        let src_value = match src_operand {
+        let (src_value, src_is_global) = match src_operand {
             crate::bitcode::operand::Operand::Constant(constant) => {
                 let src_value = value::Value::from(constant.clone());
-                src_value
+                (src_value, false)
             }
             crate::bitcode::operand::Operand::Function(_) => {
                 panic!("source operand of store instruction is function!")
@@ -27,14 +25,14 @@ impl interpreter::Interpreter {
             crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
                 let mut src_value = self.global_var_values.get(global_var).unwrap().clone();
                 self.read_value(&mut src_value);
-                src_value
+                (src_value, true)
             }
             crate::bitcode::operand::Operand::LocalVariable(local_var) => {
                 let function = self.lookup_function(cast_op.get_pc()).unwrap();
                 let stack_frame = self.stack_frames.get(&function).unwrap();
                 let mut src_value = self.get_value(local_var.clone(), stack_frame).unwrap();
                 self.read_value(&mut src_value);
-                src_value
+                (src_value, false)
             }
         };
 
@@ -72,7 +70,9 @@ impl interpreter::Interpreter {
             codes::opcode::CastOpcode::FpExt => todo!(),
             codes::opcode::CastOpcode::PtrToInt => todo!(),
             codes::opcode::CastOpcode::IntToPtr => todo!(),
-            codes::opcode::CastOpcode::BitCast => self.perform_bitcast(&mut dst_value, &src_value),
+            codes::opcode::CastOpcode::BitCast => {
+                self.perform_bitcast(&mut dst_value, &src_value, src_is_global)
+            }
             codes::opcode::CastOpcode::AddrspaceCast => todo!(),
         };
 
@@ -97,6 +97,7 @@ impl interpreter::Interpreter {
         &mut self,
         dst_value: &mut value::Value,
         src_value: &value::Value,
+        src_is_global: bool,
     ) -> Result<(), error::JitError> {
         match dst_value {
             value::Value::FloatValue(dst_value) => match src_value {
@@ -310,33 +311,69 @@ impl interpreter::Interpreter {
                 }
             },
             value::Value::PointerValue(dst_value) => match src_value {
-                value::Value::FloatValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::FloatValue(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::DoubleValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::DoubleValue(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::BoolValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::BoolValue(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::Int8Value(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::Int8Value(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::Int16Value(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::Int16Value(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::Int32Value(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::Int32Value(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::Int64Value(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::Int64Value(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
                 value::Value::PointerValue(src_value) => dst_value.val = src_value.val,
-                value::Value::ArrayValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::ArrayValue(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
-                value::Value::StructValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
+                value::Value::StructValue(src_value) => {
+                    if !src_is_global {
+                        return Err(error::JitError::NonCompatibleType);
+                    }
+
+                    dst_value.val = src_value.ptr.cast();
                 }
             },
             value::Value::ArrayValue(_dst_value) => match src_value {
