@@ -1,4 +1,6 @@
+use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
@@ -313,27 +315,76 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             return Err(error);
         }
 
-        for (parameter_operand, parameter_ty) in parameter_operands.iter().zip(param_tys.iter()) {
-            if parameter_operand.typed() != *parameter_ty {
-                /* XXX: LLVM might generate function calls with explicit type casts as part of its
-                 * parameter list, such as:
-                 * `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %7, i8* align 16 bitcast ([7 x i32]* @__const.main.a to i8*), i64 28, i1 false)`
-                 * For more details, see tests_inputs/main_return_array_0/test.ll.
-                 *
-                 * Therefore, the sanity check will ignore any type casts!
-                 */
-                match parameter_operand {
-                    operand::Operand::Constant(constant) => {
-                        match &*constant.as_ref() {
-                            crate::bitcode::blocks::constant::Constant::CeCast { .. } => {
-                                continue;
-                            }
-                            _ => { /* Nothing to do here */ }
+        for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
+        {
+            /* XXX: LLVM might generate function calls with explicit type casts as part of its
+             * parameter list, such as:
+             * `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 ..., i8* align 16 bitcast ..., i64 ..., i1 ...)`
+             * For more details, see tests_inputs/main_return_array_0/test.ll.
+             *
+             * For convenience, the bitcode parser will introduce an fresh local variable for this
+             * expression.
+             */
+            if let operand::Operand::Constant(constant) = parameter_operand.clone() {
+                if let constant::Constant::CeCast {
+                    opcode, operand, ..
+                } = &*constant.as_ref()
+                {
+                    /* Allocate new (destination) local variable */
+                    let dst_ty = parameter_ty.clone();
+                    let function = match self.functions.get(self.current_function_idx) {
+                        Some(function) => function.clone(),
+                        None => {
+                            let error = error::JitError::UnknownFunction;
+                            log::error!(
+                                "Unable to allocate local variable for result of cast: {}",
+                                error
+                            );
+                            return Err(error);
                         }
-                    }
-                    _ => { /* Nothing to do here */ }
-                }
+                    };
 
+                    let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
+                        Ok(operand) => operand,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to allocate local variable for result of cast: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+                    let dst_operand = operand::Operand::LocalVariable(dst_operand);
+
+                    /* Prepare source operand */
+                    let src_ty = operand.typed();
+                    let src_operand = operand.clone();
+
+                    /* Add fresh CastOp */
+                    let cast_op = instruction::Instruction::CastOp(cast_op::CastOp {
+                        pc: self.allocate_pc(),
+                        dst_operand: dst_operand.clone(),
+                        src_operand,
+                        dst_ty,
+                        src_ty,
+                        opcode: opcode.clone(),
+                    });
+                    log::info!("{}", cast_op);
+
+                    let cast = instruction::InstructionRef::new(cast_op);
+                    self.instructions.push(cast.clone());
+                    function.as_mut().add_instruction(cast);
+
+                    /* Update parameter */
+                    *parameter_operand = dst_operand;
+
+                    /* Skip sanity check */
+                    continue;
+                }
+            }
+
+            /* Perform sanity check */
+            if parameter_operand.typed() != *parameter_ty {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
                     "Declared and provided parameter type do not match: {}",
