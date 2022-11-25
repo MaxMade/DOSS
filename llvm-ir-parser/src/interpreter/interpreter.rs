@@ -21,6 +21,7 @@ use std::alloc::Layout;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+use std::ptr::copy;
 
 /// Poison pill programm counter.
 ///
@@ -863,6 +864,75 @@ impl Interpreter {
                 }
             }
         }
+    }
+
+    /// Write raw value to data/stack memory.
+    ///
+    /// * `t`: Source value.
+    /// * `ptr`: Destination pointer.
+    ///
+    /// # Panics
+    /// If the access is performed out-of-bounds (outside stack/data memory), this function will
+    /// panic!
+    pub(in crate::interpreter) fn memcpy(&self, dst: *mut u8, src: *const u8, size: usize) {
+        /* Check bounds */
+        let dst_start = dst;
+        let dst_end = unsafe { dst_start.add(size) };
+
+        let src_start: *mut u8 = src.cast_mut();
+        let src_end = unsafe { src_start.add(size) };
+
+        let stack_start = self.stack_mem.0;
+        let stack_end = unsafe { stack_start.add(self.stack_mem.1.size()) };
+
+        let data_start = self.data_mem.0;
+        let data_end = unsafe { data_start.add(self.data_mem.1.size()).cast::<u8>() };
+
+        let mut dst_valid = false;
+        dst_valid |= stack_start <= dst_start
+            && dst_start < stack_end
+            && stack_start < dst_end
+            && dst_end <= stack_end;
+        dst_valid |= data_start <= dst_start
+            && dst_start < data_end
+            && data_start < dst_end
+            && dst_end <= data_end;
+
+        let mut src_valid = false;
+        src_valid |= stack_start <= src_start
+            && src_start < stack_end
+            && stack_start < src_end
+            && src_end <= stack_end;
+        src_valid |= data_start <= src_start
+            && src_start < data_end
+            && data_start < src_end
+            && src_end <= data_end;
+
+        if !dst_valid {
+            panic!(
+                "Potential out-of-bounds read:\nptr-range: {} - {},\nstack: {} - {},\ndata: {} - {}",
+                stringify_address!(src_start),
+                stringify_address!(src_end),
+                stringify_address!(stack_start),
+                stringify_address!(stack_end),
+                stringify_address!(data_start),
+                stringify_address!(data_end)
+            );
+        }
+
+        if !src_valid {
+            panic!(
+                "Potential out-of-bounds read:\nptr-range: {} - {},\nstack: {} - {},\ndata: {} - {}",
+                stringify_address!(src_start),
+                stringify_address!(src_end),
+                stringify_address!(stack_start),
+                stringify_address!(stack_end),
+                stringify_address!(data_start),
+                stringify_address!(data_end)
+            );
+        }
+
+        unsafe { copy(src, dst, size) };
     }
 }
 
