@@ -263,6 +263,44 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                         }
                     };
 
+                    let offset = match self.get_operand(offset) {
+                        Ok(offset) => offset,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to process offset of getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    let offset = match offset {
+                        operand::Operand::Constant(constant) => constant,
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!(
+                                "Unable to process offset of getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    let offset = match &*offset.as_ref() {
+                        crate::bitcode::blocks::constant::Constant::Null { ty: _ } => 0,
+                        crate::bitcode::blocks::constant::Constant::Integer { ty: _, value } => {
+                            *value as usize
+                        }
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!(
+                                "Unable to process offset of getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
                     offsets.push(offset);
                 }
 
