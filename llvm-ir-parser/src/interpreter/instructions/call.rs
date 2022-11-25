@@ -30,6 +30,75 @@ impl interpreter::Interpreter {
             return Ok(());
         }
 
+        /* Efficient implementaiton of llvm.memcpy */
+        if callee_function
+            .as_ref()
+            .identifier
+            .starts_with("llvm.memcpy")
+        {
+            /* Get source value */
+            let dst_operand = match call.parameters.get(0) {
+                Some(dst_operand) => dst_operand,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!(
+                        "Unable to fetch destination operand of llvm.memcpy: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let dst_value = self.get_value_from_operand(dst_operand);
+
+            let dst_value = match dst_value {
+                value::Value::PointerValue(dst_value) => dst_value,
+                _ => panic!("Destination operand of llvm.memcpy must be a pointer!"),
+            };
+
+            /* Get source value */
+            let src_operand = match call.parameters.get(1) {
+                Some(src_operand) => src_operand,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!("Unable to fetch source operand of llvm.memcpy: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let src_value = self.get_value_from_operand(src_operand);
+
+            let src_value = match src_value {
+                value::Value::PointerValue(src_value) => src_value,
+                _ => panic!("Source operand of llvm.memcpy must be a pointer!"),
+            };
+
+            /* Get size */
+            let size_operand = match call.parameters.get(2) {
+                Some(size_operand) => size_operand,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!("Unable to fetch size operand of llvm.memcpy: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let size_value = self.get_value_from_operand(size_operand);
+
+            let size_value = match size_value {
+                value::Value::Int8Value(size_value) => size_value.val as isize,
+                value::Value::Int16Value(size_value) => size_value.val as isize,
+                value::Value::Int32Value(size_value) => size_value.val as isize,
+                value::Value::Int64Value(size_value) => size_value.val as isize,
+                _ => panic!("Invalid type for operand of llvm.memcpy: {}", size_value),
+            };
+
+            self.memcpy(dst_value.val, src_value.val, size_value as usize);
+
+            self.pc += 1;
+            return Ok(());
+        }
+
         /* Keep track of old stack pointer for referencing local variables. */
         let saved_sp = self.sp;
 

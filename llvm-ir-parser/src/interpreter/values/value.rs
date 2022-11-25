@@ -1,5 +1,7 @@
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::operand;
+use crate::interpreter::interpreter;
 use core::fmt::Display;
 
 use crate::bitcode::blocks::r#type as ty;
@@ -296,5 +298,56 @@ impl AsPtr for Value {
             Value::ArrayValue(value) => value.as_ptr(),
             Value::StructValue(value) => value.as_ptr(),
         }
+    }
+}
+
+impl interpreter::Interpreter {
+    pub fn get_value_from_operand(&self, operand: &operand::Operand) -> Value {
+        let value = match operand {
+            operand::Operand::Constant(constant) => {
+                let value = match &*constant.as_ref() {
+                    constant::Constant::CeCast {
+                        opcode,
+                        ty: _,
+                        operand,
+                    } => match opcode {
+                        crate::codes::opcode::CastOpcode::Trunc => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::ZExt => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::SExt => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::FpToUi => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::FpToSi => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::UiToFp => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::SiToFp => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::FpTrunc => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::FpExt => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::PtrToInt => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::IntToPtr => todo!("TODO: Implement me!"),
+                        crate::codes::opcode::CastOpcode::BitCast => {
+                            self.get_value_from_operand(operand)
+                        }
+                        crate::codes::opcode::CastOpcode::AddrspaceCast => {
+                            todo!("TODO: Implement me!")
+                        }
+                    },
+                    _ => Value::from(constant.clone()),
+                };
+                value
+            }
+            operand::Operand::Function(_) => todo!(),
+            operand::Operand::GlobalVariable(global_var) => {
+                let mut value = self.global_var_values.get(&global_var).unwrap().clone();
+                self.read_value(&mut value);
+                value
+            }
+            operand::Operand::LocalVariable(local_var) => {
+                let function = self.lookup_function(self.pc).unwrap();
+                let stack_frame = self.stack_frames.get(&function).unwrap();
+                let mut value = self.get_value(local_var.clone(), stack_frame).unwrap();
+                self.read_value(&mut value);
+                value
+            }
+        };
+
+        return value;
     }
 }
