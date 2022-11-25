@@ -228,10 +228,9 @@ impl Type {
             Type::Double => None,
             Type::Label => None,
             Type::Integer { width: _ } => None,
-            Type::Pointer {
-                ty: _,
-                addr_space: _,
-            } => None,
+            Type::Pointer { ty, addr_space: _ } => {
+                return Some(ty.as_ref().size() * mem_idx);
+            }
             Type::Array { len, ty } => {
                 if mem_idx >= *len {
                     return None;

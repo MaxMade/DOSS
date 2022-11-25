@@ -240,10 +240,10 @@ fn offset_of_pointer() {
     let pointee_ty = ty::Type::Integer { width: 64 };
     let pointee_ty = ty::TypeRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
-        ty: pointee_ty,
+        ty: pointee_ty.clone(),
         addr_space: 0,
     };
-    assert_eq!(ty.offset_of(0), None);
+    assert_eq!(ty.offset_of(2), Some(2 * pointee_ty.as_ref().size()));
 }
 
 #[test]
