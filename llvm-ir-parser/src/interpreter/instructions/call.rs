@@ -129,16 +129,19 @@ impl interpreter::Interpreter {
         for param in call.parameters.iter().rev() {
             /* Get value for parameter */
             let mut value = match param {
-                crate::bitcode::operand::Operand::Constant(_) => todo!("TODO: Implement me"),
+                crate::bitcode::operand::Operand::Constant(_) => self.get_value_from_operand(param),
                 crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me"),
-                crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me"),
-                crate::bitcode::operand::Operand::LocalVariable(local_var) => self
-                    .get_value_explicit_sp(local_var.clone(), &stack_frame, saved_sp)
-                    .unwrap(),
+                crate::bitcode::operand::Operand::GlobalVariable(_) => {
+                    self.get_value_from_operand(param)
+                }
+                crate::bitcode::operand::Operand::LocalVariable(local_var) => {
+                    let mut value = self
+                        .get_value_explicit_sp(local_var.clone(), &stack_frame, saved_sp)
+                        .unwrap();
+                    self.read_value(&mut value);
+                    value
+                }
             };
-
-            /* Read value of parameter */
-            self.read_value(&mut value);
 
             /* Create copy of parameter on stack */
             self.sp = unsafe { self.sp.sub(param.size()) };
