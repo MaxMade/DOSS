@@ -44,7 +44,7 @@ pub struct Gep {
     // Destination operand.
     pub dst_operand: operand::Operand,
     // Offsets.
-    pub offsets: Vec<usize>,
+    pub offsets: Vec<operand::Operand>,
 }
 
 impl ProgramCounter for Gep {
@@ -274,6 +274,34 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                         }
                     };
 
+                    offsets.push(offset);
+                }
+
+                (src_operand, offsets)
+            }
+
+            _ => todo!(
+                "TODO: Implement processing of n x operands for {}!",
+                operands
+            ),
+        };
+
+        /* Calculate destination type */
+        let mut dst_ty = src_operand.typed();
+        for offset in &offsets {
+            match &*dst_ty.clone().as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => {
+                    dst_ty = ty.clone();
+                }
+                ty::Type::Array { len, ty } => {
+                    dst_ty = ty.clone();
+                }
+                ty::Type::Struct {
+                    name: _,
+                    packed: _,
+                    tys,
+                } => {
+                    /* XXX: Offset of struct members must be known at compile-time! */
                     let offset = match offset {
                         operand::Operand::Constant(constant) => constant,
                         _ => {
@@ -301,27 +329,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                         }
                     };
 
-                    offsets.push(offset);
-                }
-
-                (src_operand, offsets)
-            }
-
-            _ => todo!(
-                "TODO: Implement processing of n x operands for {}!",
-                operands
-            ),
-        };
-
-        /* Calculate destination type */
-        let mut dst_ty = src_operand.typed();
-        for offset in &offsets {
-            match &*dst_ty.clone().as_ref() {
-                ty::Type::Pointer { ty, addr_space: _ } => {
-                    dst_ty = ty.clone();
-                }
-                ty::Type::Array { len, ty } => {
-                    if offset >= len {
+                    if offset >= tys.len() {
                         let error = error::JitError::NonCompatibleType;
                         log::error!(
                             "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
@@ -332,25 +340,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                         return Err(error);
                     }
 
-                    dst_ty = ty.clone();
-                }
-                ty::Type::Struct {
-                    name: _,
-                    packed: _,
-                    tys,
-                } => {
-                    if offset >= &tys.len() {
-                        let error = error::JitError::NonCompatibleType;
-                        log::error!(
-                            "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
-                            offset,
-                            dst_ty,
-                            error
-                        );
-                        return Err(error);
-                    }
-
-                    dst_ty = tys[*offset].clone();
+                    dst_ty = tys[offset].clone();
                 }
                 _ => {
                     let error = error::JitError::NonCompatibleType;
