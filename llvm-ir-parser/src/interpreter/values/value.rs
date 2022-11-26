@@ -302,6 +302,11 @@ impl AsPtr for Value {
 }
 
 impl interpreter::Interpreter {
+    /// Convert [Operand](crate::bitcode::operand::Operand) to [Value](crate::interpreter::values::value::Value).
+    ///
+    /// Convert [Operand](crate::bitcode::operand::Operand) to [Value](crate::interpreter::values::value::Value) and initialize the underlying value (if necessary by invoking [Interpreter::get_value](crate::interpreter::interpreter::Interpreter::read_value)).
+    ///
+    /// * `operand`: Input operand.
     pub fn get_value_from_operand(&self, operand: &operand::Operand) -> Value {
         let value = match operand {
             operand::Operand::Constant(constant) => {

@@ -31,7 +31,23 @@ impl interpreter::Interpreter {
         };
         let mut dst_ty = src_operand.typed();
         for offset in &gep.offsets {
-            let relative_offset = match dst_ty.as_ref().offset_of(*offset) {
+            let offset_value = self.get_value_from_operand(offset);
+            let offset = match offset_value {
+                value::Value::Int8Value(value) => value.val as usize,
+                value::Value::Int16Value(value) => value.val as usize,
+                value::Value::Int32Value(value) => value.val as usize,
+                value::Value::Int64Value(value) => value.val as usize,
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!(
+                        "Unable to determine offset for getelementptr instruction: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let relative_offset = match dst_ty.as_ref().offset_of(offset) {
                 Some(relative_offset) => relative_offset,
                 None => todo!(),
             };
@@ -45,7 +61,7 @@ impl interpreter::Interpreter {
                     dst_ty = ty.clone();
                 }
                 ty::Type::Array { len, ty } => {
-                    if offset >= len {
+                    if offset >= *len {
                         let error = error::JitError::NonCompatibleType;
                         log::error!(
                             "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
@@ -63,7 +79,7 @@ impl interpreter::Interpreter {
                     packed: _,
                     tys,
                 } => {
-                    if offset >= &tys.len() {
+                    if offset >= tys.len() {
                         let error = error::JitError::NonCompatibleType;
                         log::error!(
                             "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
@@ -74,7 +90,7 @@ impl interpreter::Interpreter {
                         return Err(error);
                     }
 
-                    dst_ty = tys[*offset].clone();
+                    dst_ty = tys[offset].clone();
                 }
                 _ => {
                     let error = error::JitError::NonCompatibleType;
