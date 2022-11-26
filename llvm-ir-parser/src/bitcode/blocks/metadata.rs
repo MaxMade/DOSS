@@ -75,6 +75,7 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
     Node {
+        distinct: bool,
         values: Vec<MetadataRef>,
     },
 
@@ -247,15 +248,20 @@ impl Display for Metadata {
                 };
                 write!(f, ")")
             }
-            Metadata::Node { values } => write!(
-                f,
-                "!{{{}}}",
-                values
-                    .iter()
-                    .map(|e| e.to_string())
-                    .collect::<Vec<String>>()
-                    .join(", ")
-            ),
+            Metadata::Node { distinct, values } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(
+                    f,
+                    "!{{{}}}",
+                    values
+                        .iter()
+                        .map(|e| e.to_string())
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                )
+            }
             Metadata::Name { name } => write!(f, "{}", name),
             Metadata::NamedNode { values } => write!(
                 f,
@@ -776,12 +782,39 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     values.push(metadata);
                 }
 
-                let metadata = Metadata::Node { values };
+                let metadata = Metadata::Node {
+                    distinct: false,
+                    values,
+                };
                 log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Name => todo!(),
-            codes::metadata_code::MetadataCode::DistinctNode => todo!(),
+            codes::metadata_code::MetadataCode::DistinctNode => {
+                let mut values = Vec::new();
+                for operand in &record.operands {
+                    let metadata = match self.get_or_create_metadata(*operand) {
+                        Some(metadata) => metadata,
+                        None => {
+                            let error = error::JitError::UnknownMetadata;
+                            log::error!(
+                                "Unable to parse value of distinct metadata node: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    values.push(metadata);
+                }
+
+                let metadata = Metadata::Node {
+                    distinct: true,
+                    values,
+                };
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::Kind => todo!(),
             codes::metadata_code::MetadataCode::Location => todo!(),
             codes::metadata_code::MetadataCode::NamedNode => {
