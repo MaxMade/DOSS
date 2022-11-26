@@ -404,6 +404,13 @@ impl Bitcode {
             }
         }
 
+        /* Preprocess all basic blocks: Remove empty basic blocks */
+        for mut function in module.functions.iter().map(|e| e.as_mut()) {
+            function
+                .basic_blocks
+                .retain(|e| e.as_ref().instructions.len() != 0);
+        }
+
         /* Update program counter of branching label */
         for function in module.functions.iter().map(|e| e.as_mut()) {
             for basic_block in function.basic_blocks.iter().map(|e| e.as_mut()) {
@@ -448,13 +455,13 @@ impl Bitcode {
                                 }
                             }
 
-                            if let Some(if_false_dst_labe) = br.if_false_dst_label {
+                            if let Some(if_false_dst_label) = br.if_false_dst_label {
                                 /* XXX: Prevent multiple mutable references at runtime! */
-                                if if_false_dst_labe == cur_basic_block_id {
+                                if if_false_dst_label == cur_basic_block_id {
                                     br.if_false_dst = Some(cur_basic_block_pc);
                                 } else {
                                     br.if_false_dst = Some(
-                                        function.basic_blocks[if_false_dst_labe]
+                                        function.basic_blocks[if_false_dst_label]
                                             .as_ref()
                                             .instructions
                                             .first()

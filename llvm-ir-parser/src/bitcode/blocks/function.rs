@@ -116,30 +116,36 @@ impl Function {
 
         let basic_block = self.basic_blocks.last().unwrap().clone();
 
-        /* Add new basic block if last was one was ended by terminator instruction) */
-        match &*instruction.as_ref() {
-            instruction::Instruction::DebugLoc(_) => {
-                /* Ignore terminator instruction for debugLoc */
-            }
-            _ => {
-                if let Some(last_instruction) = basic_block.as_ref().instructions.last() {
-                    if last_instruction.as_ref().is_terminator() {
+        /* Get last instruction (if possible) */
+        let last_instruction = basic_block.as_ref().instructions.last().map(|e| e.clone());
+
+        /* Append new basic block (if necessary) */
+        if let Some(last_instruction) = last_instruction {
+            if last_instruction.as_ref().is_terminator() {
+                /* XXX: The debugLoc instruction *always* belongs to the previous basic block. */
+                match &*instruction.as_ref() {
+                    instruction::Instruction::DebugLoc(_) => {
+                        basic_block.as_mut().instructions.push(instruction.clone());
+
                         let basic_block = basic_block::BasicBlockRef::new(
                             basic_block::BasicBlock::new(self.basic_blocks.len()),
                         );
                         self.basic_blocks.push(basic_block);
+
+                        return;
                     }
-                }
+                    _ => {
+                        let basic_block = basic_block::BasicBlockRef::new(
+                            basic_block::BasicBlock::new(self.basic_blocks.len()),
+                        );
+                        self.basic_blocks.push(basic_block.clone());
+                    }
+                };
             }
         }
 
-        /* Add instruction to latest basic block */
-        self.basic_blocks
-            .last_mut()
-            .unwrap()
-            .as_mut()
-            .instructions
-            .push(instruction);
+        let basic_block = self.basic_blocks.last().unwrap().clone();
+        basic_block.as_mut().instructions.push(instruction);
     }
 
     /// Get predecessors of provided basic block.
