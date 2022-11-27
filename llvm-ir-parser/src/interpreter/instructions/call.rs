@@ -217,18 +217,29 @@ impl interpreter::Interpreter {
         log::debug!("Old Stack Pointer: {}", stringify_address!(saved_sp));
         log::debug!("New Stack Pointer: {}", stringify_address!(self.sp));
 
-
         /* Dump location of local variablies */
         if log::log_enabled!(log::Level::Debug) {
             let callee_stack_frame = self.stack_frames.get(callee_function).unwrap();
             for param in callee_function.as_ref().parameters.iter() {
                 let value = self.get_value(param.clone(), callee_stack_frame).unwrap();
-                log::debug!("Callee value of {}: {} (Type: {})", param, value, param.as_ref().ty);
+                log::debug!(
+                    "Callee value of {}: {} (Type: {})",
+                    param,
+                    value,
+                    param.as_ref().ty
+                );
             }
 
             for local_var in callee_function.as_ref().local_variables.iter() {
-                let value = self.get_value(local_var.clone(), callee_stack_frame).unwrap();
-                log::debug!("Callee value of {}: {} (Type: {})", local_var, value, local_var.as_ref().ty);
+                let value = self
+                    .get_value(local_var.clone(), callee_stack_frame)
+                    .unwrap();
+                log::debug!(
+                    "Callee value of {}: {} (Type: {})",
+                    local_var,
+                    value,
+                    local_var.as_ref().ty
+                );
             }
         }
 
