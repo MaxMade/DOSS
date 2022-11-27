@@ -2,9 +2,9 @@ use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::ret;
-use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::values::value;
+use crate::{error, stringify_address};
 
 impl interpreter::Interpreter {
     /// Interpret `ret` instruction
@@ -51,13 +51,22 @@ impl interpreter::Interpreter {
         }
 
         /* Pop stack frame */
+        let old_sp = self.sp;
         self.sp = self.fp;
 
         /* Pop frame pointer */
+        log::debug!("Old Frame Pointer: {}", stringify_address!(self.fp));
         self.fp = self.pop_ptr();
+        log::debug!("New Frame Pointer: {}", stringify_address!(self.fp));
 
         /* Pop return address */
+        let ptr_ret_addr = self.sp;
         let pc = self.pop_ptr() as usize;
+        log::info!(
+            "Return address: {} (@{})",
+            pc,
+            stringify_address!(ptr_ret_addr)
+        );
 
         /* Cleanup of pointers to parameters */
         for _param in &function.as_ref().parameters {
@@ -68,6 +77,9 @@ impl interpreter::Interpreter {
         if let Some(_operand) = &ret.operand {
             self.pop_ptr();
         }
+
+        log::debug!("Old Stack Pointer: {}", stringify_address!(old_sp));
+        log::debug!("New Stack Pointer: {}", stringify_address!(self.sp));
 
         /* Perform ret */
         self.pc = pc;
