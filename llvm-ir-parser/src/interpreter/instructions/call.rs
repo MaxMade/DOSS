@@ -4,9 +4,9 @@ use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::values::value::AsPtr;
 
 use crate::bitcode::instructions::call;
-use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::values::value;
+use crate::{error, stringify_address};
 
 impl interpreter::Interpreter {
     /// Interpret `call` instruction
@@ -105,7 +105,7 @@ impl interpreter::Interpreter {
         /* Push pointer to return value (if necessary) */
         if let Some(dst_operand) = &call.dst_operand {
             /* Get value for destination operand */
-            let value = match dst_operand {
+            let dst_value = match dst_operand {
                 crate::bitcode::operand::Operand::Constant(_) => {
                     panic!("Destination operand of call instruction must not be constant!")
                 }
@@ -122,10 +122,17 @@ impl interpreter::Interpreter {
             self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
             let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
             self.sp = unsafe { self.sp.sub(reminder) };
-            self.write_raw_value(value.as_ptr(), self.sp.cast());
+            self.write_raw_value(dst_value.as_ptr(), self.sp.cast());
+
+            log::debug!(
+                "Value of {}: {} (Accessible via pointer: {})",
+                dst_operand,
+                dst_value,
+                stringify_address!(self.sp)
+            );
         }
 
-        /* Push pointer to parameters */
+        /* Push copy of parameters */
         for param in call.parameters.iter().rev() {
             /* Get value for parameter */
             let mut value = match param {
@@ -162,6 +169,8 @@ impl interpreter::Interpreter {
                 value::Value::StructValue(value) => value.ptr = self.sp.cast(),
             }
             self.write_value(&value);
+
+            log::debug!("Copied value of {}: {}", param, value);
         }
 
         /* Push return address */
@@ -169,6 +178,11 @@ impl interpreter::Interpreter {
         let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
         self.sp = unsafe { self.sp.sub(reminder) };
         self.write_raw_value((self.pc + 1) as *mut u8, self.sp.cast());
+        log::debug!(
+            "Return address: {} (Accessible via pointer: {})",
+            self.pc + 1,
+            stringify_address!(self.sp)
+        );
 
         /* Update program counter */
         self.pc = callee_function
@@ -185,7 +199,13 @@ impl interpreter::Interpreter {
         self.write_raw_value(self.fp, self.sp.cast());
 
         /* Update frame pointer */
+        log::debug!("Old Frame Pointer: {}", stringify_address!(self.fp));
         self.fp = self.sp;
+        log::debug!(
+            "New Frame Pointer: {} (Accessible via pointer: {})",
+            stringify_address!(self.fp),
+            stringify_address!(self.sp)
+        );
 
         /* Align stack pointer */
         let alignment = stack_frame.alignment();
@@ -194,6 +214,23 @@ impl interpreter::Interpreter {
 
         /* Allocate stack frame */
         self.sp = unsafe { self.sp.sub(stack_frame.size()) };
+        log::debug!("Old Stack Pointer: {}", stringify_address!(saved_sp));
+        log::debug!("New Stack Pointer: {}", stringify_address!(self.sp));
+
+
+        /* Dump location of local variablies */
+        if log::log_enabled!(log::Level::Debug) {
+            let callee_stack_frame = self.stack_frames.get(callee_function).unwrap();
+            for param in callee_function.as_ref().parameters.iter() {
+                let value = self.get_value(param.clone(), callee_stack_frame).unwrap();
+                log::debug!("Callee value of {}: {} (Type: {})", param, value, param.as_ref().ty);
+            }
+
+            for local_var in callee_function.as_ref().local_variables.iter() {
+                let value = self.get_value(local_var.clone(), callee_stack_frame).unwrap();
+                log::debug!("Callee value of {}: {} (Type: {})", local_var, value, local_var.as_ref().ty);
+            }
+        }
 
         Ok(())
     }
