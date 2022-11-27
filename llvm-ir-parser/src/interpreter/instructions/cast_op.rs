@@ -104,45 +104,31 @@ impl interpreter::Interpreter {
         match dst_value {
             value::Value::FloatValue(dst_value) => match src_value {
                 value::Value::FloatValue(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::DoubleValue(dst_value) => match src_value {
                 value::Value::DoubleValue(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::BoolValue(dst_value) => match src_value {
                 value::Value::BoolValue(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::Int8Value(dst_value) => match src_value {
                 value::Value::Int8Value(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::Int16Value(dst_value) => match src_value {
                 value::Value::Int16Value(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::Int32Value(dst_value) => match src_value {
                 value::Value::Int32Value(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::Int64Value(dst_value) => match src_value {
                 value::Value::Int64Value(src_value) => dst_value.val = src_value.val,
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
             value::Value::PointerValue(dst_value) => match src_value {
                 value::Value::FloatValue(src_value) => {
@@ -210,12 +196,10 @@ impl interpreter::Interpreter {
                     dst_value.val = src_value.ptr.cast();
                 }
             },
-            value::Value::ArrayValue(_dst_value) => {
-                return Err(error::JitError::NonCompatibleType)
-            },
+            value::Value::ArrayValue(_dst_value) => return Err(error::JitError::NonCompatibleType),
             value::Value::StructValue(_dst_value) => {
                 return Err(error::JitError::NonCompatibleType)
-            },
+            }
         }
 
         self.write_value(dst_value);
@@ -230,27 +214,15 @@ impl interpreter::Interpreter {
         _src_is_global: bool,
     ) -> Result<(), error::JitError> {
         match dst_value {
-            value::Value::FloatValue(_dst_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-            },
+            value::Value::FloatValue(_dst_value) => return Err(error::JitError::NonCompatibleType),
             value::Value::DoubleValue(__dst_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-            },
-            value::Value::BoolValue(_dst_value) => {
                 return Err(error::JitError::NonCompatibleType)
-            },
-            value::Value::Int8Value(_dst_value) => {
-                return Err(error::JitError::NonCompatibleType)
-            },
-            value::Value::Int16Value(_dst_value) => {
-                return Err(error::JitError::NonCompatibleType)
-            },
-            value::Value::Int32Value(_dst_value) => {
-                return Err(error::JitError::NonCompatibleType)
-            },
-            value::Value::Int64Value(_dst_value) => {
-                return Err(error::JitError::NonCompatibleType)
-            },
+            }
+            value::Value::BoolValue(_dst_value) => return Err(error::JitError::NonCompatibleType),
+            value::Value::Int8Value(_dst_value) => return Err(error::JitError::NonCompatibleType),
+            value::Value::Int16Value(_dst_value) => return Err(error::JitError::NonCompatibleType),
+            value::Value::Int32Value(_dst_value) => return Err(error::JitError::NonCompatibleType),
+            value::Value::Int64Value(_dst_value) => return Err(error::JitError::NonCompatibleType),
             value::Value::PointerValue(dst_value) => match src_value {
                 value::Value::Int8Value(src_value) => {
                     dst_value.val = src_value.val as *mut u8;
@@ -264,16 +236,12 @@ impl interpreter::Interpreter {
                 value::Value::Int64Value(src_value) => {
                     dst_value.val = src_value.val as *mut u8;
                 }
-                _ => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+                _ => return Err(error::JitError::NonCompatibleType),
             },
-            value::Value::ArrayValue(_dst_value) => {
-                return Err(error::JitError::NonCompatibleType)
-            },
+            value::Value::ArrayValue(_dst_value) => return Err(error::JitError::NonCompatibleType),
             value::Value::StructValue(_dst_value) => {
                 return Err(error::JitError::NonCompatibleType)
-            },
+            }
         }
 
         self.write_value(dst_value);
