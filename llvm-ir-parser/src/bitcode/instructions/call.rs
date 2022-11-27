@@ -1,6 +1,5 @@
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
-use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
 use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
@@ -326,57 +325,27 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
              * expression.
              */
             if let operand::Operand::Constant(constant) = parameter_operand.clone() {
-                if let constant::Constant::CeCast {
-                    opcode, operand, ..
-                } = &*constant.as_ref()
-                {
-                    /* Allocate new (destination) local variable */
-                    let dst_ty = parameter_ty.clone();
-                    let function = match self.functions.get(self.current_function_idx) {
-                        Some(function) => function.clone(),
-                        None => {
-                            let error = error::JitError::UnknownFunction;
-                            log::error!(
-                                "Unable to allocate local variable for result of cast: {}",
-                                error
-                            );
-                            return Err(error);
-                        }
-                    };
-
-                    let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
-                        Ok(operand) => operand,
+                if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
+                    let cast_instruction = match self
+                        .convert_implicit_cast(constant, parameter_ty.clone())
+                    {
+                        Ok(cast_instruction) => cast_instruction,
                         Err(error) => {
                             log::error!(
-                                "Unable to allocate local variable for result of cast: {}",
+                                "Unable to convert constant cast to explicit cast instruction: {}",
                                 error
                             );
                             return Err(error);
                         }
                     };
-                    let dst_operand = operand::Operand::LocalVariable(dst_operand);
 
-                    /* Prepare source operand */
-                    let src_ty = operand.typed();
-                    let src_operand = operand.clone();
-
-                    /* Add fresh CastOp */
-                    let cast_op = instruction::Instruction::CastOp(cast_op::CastOp {
-                        pc: self.allocate_pc(),
-                        dst_operand: dst_operand.clone(),
-                        src_operand,
-                        dst_ty,
-                        src_ty,
-                        opcode: opcode.clone(),
-                    });
-                    log::info!("{}", cast_op);
-
-                    let cast = instruction::InstructionRef::new(cast_op);
-                    self.instructions.push(cast.clone());
-                    function.as_mut().add_instruction(cast);
-
-                    /* Update parameter */
-                    *parameter_operand = dst_operand;
+                    match &*cast_instruction.as_ref() {
+                        instruction::Instruction::CastOp(cast_instruction) => {
+                            /* Update parameter */
+                            *parameter_operand = cast_instruction.dst_operand.clone();
+                        }
+                        _ => panic!("Result of Bitcode::convert_implicit_cast must be CastOp"),
+                    }
 
                     /* Skip sanity check */
                     continue;

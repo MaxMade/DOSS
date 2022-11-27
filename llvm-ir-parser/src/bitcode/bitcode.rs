@@ -13,7 +13,9 @@ use crate::bitcode::blocks::identification;
 use crate::bitcode::blocks::metadata;
 use crate::bitcode::blocks::module;
 use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::blocks::strtab;
+use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -987,5 +989,79 @@ impl Bitcode {
         let ret = self.instruction_count;
         self.instruction_count += 1;
         return ret;
+    }
+
+    /// Generate explicit cast from implicit cast passed as an argument.
+    ///
+    /// Convert an implicit cast, which may be directly passed to an LLVM IR instruction (such as `call
+    /// void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 ..., i8* align 16 bitcast ..., i64 ..., i1
+    /// ...)`), to an explicit `cast` instruction in the scope of the current function (described by
+    /// `self.current_function_idx`). The generated instruction will automatically be appended to
+    /// the local/global instruction list.
+    ///
+    /// * `implicit_cast`: Constant describing implicit cast.
+    /// * `dst_ty`: Destination type of cast
+    ///
+    /// # Panics
+    /// The `implicit_cast` paramater must describe a
+    /// [Constant::CeCast](crate::bitcode::blocks::constant::Constant::CeCast).
+    pub(in crate::bitcode) fn convert_implicit_cast(
+        &mut self,
+        implicit_cast: constant::ConstantRef,
+        dst_ty: ty::TypeRef,
+    ) -> Result<instruction::InstructionRef, error::JitError> {
+        if let constant::Constant::CeCast {
+            opcode,
+            ty: _,
+            operand,
+        } = &*implicit_cast.as_ref()
+        {
+            /* Allocate new (destination) local variable */
+            let function = match self.functions.get(self.current_function_idx) {
+                Some(function) => function.clone(),
+                None => {
+                    let error = error::JitError::UnknownFunction;
+                    log::error!(
+                        "Unable to allocate local variable for result of cast: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
+                Ok(operand) => operand,
+                Err(error) => {
+                    log::error!(
+                        "Unable to allocate local variable for result of cast: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+            let dst_operand = operand::Operand::LocalVariable(dst_operand);
+
+            /* Prepare source operand */
+            let src_ty = operand.typed();
+            let src_operand = operand.clone();
+
+            /* Add fresh CastOp */
+            let cast_op = instruction::Instruction::CastOp(cast_op::CastOp {
+                pc: self.allocate_pc(),
+                dst_operand: dst_operand.clone(),
+                src_operand,
+                dst_ty,
+                src_ty,
+                opcode: opcode.clone(),
+            });
+            log::info!("{}", cast_op);
+
+            let cast = instruction::InstructionRef::new(cast_op);
+            self.instructions.push(cast.clone());
+            function.as_mut().add_instruction(cast.clone());
+            return Ok(cast);
+        }
+
+        panic!("Expected Constant::CeCast as input!");
     }
 }
