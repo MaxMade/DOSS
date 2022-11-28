@@ -33,7 +33,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Call {
     /// *Internal* program counter.
-    pc: program_counter::PC,
+    pub(crate) pc: program_counter::PC,
     /// Invoked function
     pub func: operand::Operand,
     /// Destination operand.

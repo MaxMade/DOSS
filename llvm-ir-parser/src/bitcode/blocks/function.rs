@@ -80,6 +80,59 @@ pub struct Function {
 }
 
 impl Function {
+    pub fn new(
+        identifier: String,
+        parameters: Vec<local_variable::LocalVariableRef>,
+        ty: ty::TypeRef,
+        calling_convention: codes::calling_convention::CallingCollectionCode,
+        prototype: bool,
+        linkage: codes::linkage_code::LinkageCode,
+        visibility: codes::visibility_code::VisibilityCode,
+        unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
+        dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
+        compat: usize,
+        preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
+        attributes: Vec<attribute::Attribute>,
+        ret_attributes: Vec<attribute::Attribute>,
+    ) -> Self {
+        let (variadic, ret_ty) = match &*ty.as_ref() {
+            ty::Type::Function {
+                variadic,
+                ret_ty,
+                param_tys: _,
+            } => (*variadic, ret_ty.clone()),
+            _ => panic!("Unable to create function from non-function type!"),
+        };
+
+        Self {
+            strtab_offset: 0,
+            strtab_size: 0,
+            section: 0,
+            gc_idx: 0,
+            prologue_data_idx: 0,
+            prefix_data_idx: 0,
+            personality_fn_idx: 0,
+            identifier,
+            parameters,
+            variadic,
+            local_variables: VecDeque::new(),
+            ty,
+            ret_ty,
+            calling_convention,
+            prototype,
+            linkage,
+            visibility,
+            unnamed_addr,
+            dll_storage_class,
+            compat,
+            preemption_specifier,
+            instructions: Vec::new(),
+            basic_blocks: Vec::new(),
+            attributes,
+            ret_attributes,
+        }
+    }
+
     /// Set identifier of `Function`.
     ///
     /// * `identifier`: Target identifier
@@ -105,7 +158,7 @@ impl Function {
         Ok(local_variable)
     }
 
-    pub(in crate::bitcode) fn add_instruction(&mut self, instruction: instruction::InstructionRef) {
+    pub(crate) fn add_instruction(&mut self, instruction: instruction::InstructionRef) {
         self.instructions.push(instruction.clone());
 
         /* Add initial basic block if necessary */

@@ -52,6 +52,42 @@ pub struct GlobalVariable {
 }
 
 impl GlobalVariable {
+    /// Generate new global variable.
+    ///
+    /// * `identifier`: Variable identifier.
+    /// * `initializer`: Initializer value.
+    /// * `ty`: Variable type.
+    /// * `alignment`: Required alignment of variable.
+    /// * `linkage`: Linkage.
+    /// * `constant`: Constant flag.
+    /// * `visibility`: Visibility.
+    /// * `threadlocal`: Locality regarding multi-threading.
+    pub fn new(
+        identifier: String,
+        initializer: Option<operand::Operand>,
+        ty: ty::TypeRef,
+        alignment: usize,
+        linkage: codes::linkage_code::LinkageCode,
+        constant: bool,
+        visibility: codes::visibility_code::VisibilityCode,
+        threadlocal: codes::threadlocal_code::ThreadlocalCode,
+    ) -> Self {
+        Self {
+            strtab_offset: 0,
+            strtab_size: 0,
+            init_val_idx: 0,
+            section: 0,
+            identifier,
+            initializer,
+            ty,
+            alignment,
+            linkage,
+            constant,
+            visibility,
+            threadlocal,
+        }
+    }
+
     /// Set identifier of `GlobalVariable`.
     ///
     /// * `identifier`: Target identifier
