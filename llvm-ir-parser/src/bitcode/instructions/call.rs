@@ -326,18 +326,17 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
              */
             if let operand::Operand::Constant(constant) = parameter_operand.clone() {
                 if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
-                    let cast_instruction = match self
-                        .convert_implicit_cast(constant, parameter_ty.clone())
-                    {
-                        Ok(cast_instruction) => cast_instruction,
-                        Err(error) => {
-                            log::error!(
+                    let cast_instruction =
+                        match self.convert_implicit_cast(constant, parameter_ty.clone()) {
+                            Ok(cast_instruction) => cast_instruction,
+                            Err(error) => {
+                                log::error!(
                                 "Unable to convert constant cast to explicit cast instruction: {}",
                                 error
                             );
-                            return Err(error);
-                        }
-                    };
+                                return Err(error);
+                            }
+                        };
 
                     match &*cast_instruction.as_ref() {
                         instruction::Instruction::CastOp(cast_instruction) => {

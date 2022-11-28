@@ -1,3 +1,4 @@
+use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
 use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
@@ -135,7 +136,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
             }
         };
 
-        let src_operand = match self.get_operand(src_operand) {
+        let mut src_operand = match self.get_operand(src_operand) {
             Ok(src_operand) => src_operand.clone(),
             Err(error) => {
                 log::error!("Unable to process source operand of store: {}", error);
@@ -145,6 +146,38 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
 
         /* Compatibility Check: Pointee type of destination operand must match type of source operand */
         if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.typed().as_ref() {
+            /* XXX: LLVM might generate instructions with implicit type casts as part of its
+             * operands, such as:
+             * `store i8* inttoptr (i64 42 to i8*), i8** %9, align 8`
+             * For more details, see tests_inputs/main_fake_init/test.ll.
+             *
+             * For convenience, the bitcode parser will introduce an fresh local variable for this
+             * expression.
+             */
+            if let operand::Operand::Constant(constant) = &src_operand.clone() {
+                if let constant::Constant::CeCast { .. } = &*constant.as_ref() {
+                    let cast_instruction =
+                        match self.convert_implicit_cast(constant.clone(), ty.clone()) {
+                            Ok(cast_instruction) => cast_instruction,
+                            Err(error) => {
+                                log::error!(
+                                "Unable to convert constant cast to explicit cast instruction: {}",
+                                error
+                            );
+                                return Err(error);
+                            }
+                        };
+
+                    match &*cast_instruction.as_ref() {
+                        instruction::Instruction::CastOp(cast_instruction) => {
+                            /* Update parameter */
+                            src_operand = cast_instruction.dst_operand.clone();
+                        }
+                        _ => panic!("Result of Bitcode::convert_implicit_cast must be CastOp"),
+                    };
+                };
+            }
+
             if *ty != src_operand.typed() {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
