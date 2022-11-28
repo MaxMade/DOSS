@@ -32,7 +32,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Alloca {
     /// *Internal* program counter.
-    pc: program_counter::PC,
+    pub(crate) pc: program_counter::PC,
     /// Destination operand.
     pub dst_operand: operand::Operand,
     /// Source operand.

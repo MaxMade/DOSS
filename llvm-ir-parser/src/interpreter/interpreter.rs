@@ -4,12 +4,22 @@ use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::alloca;
+use crate::bitcode::instructions::call;
+use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::instruction as bitcode_instruction;
+use crate::bitcode::instructions::load;
+use crate::bitcode::instructions::ret;
+use crate::bitcode::instructions::store;
+use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
+use crate::codes;
+use crate::codes::linkage_code;
+use crate::codes::threadlocal_code;
+use crate::codes::visibility_code;
 use crate::error;
 use crate::interpreter::stack_frame;
 use crate::interpreter::values::array_value;
-use crate::interpreter::values::pointer_value;
 use crate::interpreter::values::value;
 use crate::interpreter::values::value::AsPtr;
 
@@ -103,7 +113,7 @@ impl Interpreter {
     /// Create a new LLVM IR interpreter.
     ///
     /// * `bitcode`: Parsed LLVM bitcode
-    pub fn new(bitcode: bitcode::Bitcode, stack_size: usize) -> Result<Self, error::JitError> {
+    pub fn new(mut bitcode: bitcode::Bitcode, stack_size: usize) -> Result<Self, error::JitError> {
         /* Get required memory layout for stack */
         let stack_layout = Layout::from_size_align(stack_size, STACK_ALIGNMENT).unwrap();
 
@@ -133,6 +143,34 @@ impl Interpreter {
             let stack_frame = stack_frame::StackFrame::new(function.clone());
             stack_frames.insert(function.clone(), stack_frame);
         }
+
+        /* Target type u8 */
+        let global_var_ret_val_ty = ty::TypeRef::new(ty::Type::Integer { width: 8 });
+
+        /* Add fresh global variable */
+        let global_var_ret_val = global_variable::GlobalVariable::new(
+            "__llvm_ir_jit_result".to_string(),
+            Some(crate::bitcode::operand::Operand::Constant(
+                constant::ConstantRef::new(constant::Constant::Null {
+                    ty: global_var_ret_val_ty.clone(),
+                }),
+            )),
+            global_var_ret_val_ty.clone(),
+            STACK_ALIGNMENT,
+            linkage_code::LinkageCode::Internal,
+            false,
+            visibility_code::VisibilityCode::Default,
+            threadlocal_code::ThreadlocalCode::NotThreadLocal,
+        );
+        let global_var_ret_val = global_variable::GlobalVariableRef::new(global_var_ret_val);
+
+        /* Check if global variable already exists */
+        if bitcode.global_variables.contains(&global_var_ret_val) {
+            todo!("TODO: Add suitable error abstraction");
+        }
+
+        /* Add to global list */
+        bitcode.global_variables.push(global_var_ret_val.clone());
 
         /* Get required alignment of data memory */
         let data_alignment = bitcode
@@ -232,19 +270,20 @@ impl Interpreter {
     ///
     /// * `entry_fn`: Name of entry function
     /// * `args`: Command line arguments
+
     pub fn interpret(
         &mut self,
         entry_fn: String,
         args: Vec<String>,
     ) -> Result<u8, error::JitError> {
-        /* Search associated function definition */
+        /* Step 0: Search associated function definition */
         let function = match self
             .bitcode
             .functions
             .iter()
             .find(|e| e.as_ref().identifier == entry_fn)
         {
-            Some(function) => function,
+            Some(function) => function.clone(),
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!("Unable to find entry function: {}", error);
@@ -252,56 +291,22 @@ impl Interpreter {
             }
         };
 
-        /*
-         * Step 0: Initialize global variable
-         */
-        let mut global_var_work_list =
-            VecDeque::from_iter(self.bitcode.global_variables.iter().cloned());
-        let mut processed_global_vars = HashSet::new();
-        while !global_var_work_list.is_empty() {
-            let global_var = global_var_work_list.pop_front().unwrap();
-            let mut dst_value = self.global_var_values.get(&global_var).unwrap().clone();
-
-            assert!(global_var.as_ref().initializer.is_some());
-            let initializer = match &global_var.as_ref().initializer {
-                Some(initializer) => initializer.clone(),
-                None => todo!("TODO: Add suitiable error abstraction (Every global variable must have an initializer value)"),
-            };
-
-            match initializer {
-                crate::bitcode::operand::Operand::Constant(dst) => {
-                    /* Check type */
-                    if global_var.as_ref().typed() != dst.as_ref().typed() {
-                        let error = error::JitError::NonCompatibleType;
-                        log::error!("Unable to initialize global variable: {}", error);
-                        return Err(error);
-                    }
-
-                    /* Update value */
-                    let src_value = value::Value::from(dst.clone());
-                    value::Value::assign_val(&mut dst_value, &src_value);
-                    self.write_value(&dst_value);
-
-                    /* Update processed list */
-                    processed_global_vars.insert(global_var);
-                }
-                crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me!"),
-                crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me!"),
-                crate::bitcode::operand::Operand::LocalVariable(_) => {
-                    panic!("Unable to initialize global variable from local variable!")
-                }
-            }
+        /* Step 1: Initialize global variables */
+        log::info!("Initialize global variables");
+        if let Err(error) = self.initialize_global_variables() {
+            log::error!("Unable to initialize global variable: {}", error);
+            return Err(error);
         }
 
-        /*
-         * Step 1: Check entry function
-         */
+        /* Step 2: Check entry function */
+        log::info!("Prepare function \"{}\"", entry_fn);
         if entry_fn.eq("main") {
             /*
-             * Step 2: Check type of argc/argv/return value
+             * Step 3: Check type of argc/argv/return value
              */
+            log::info!("Check type of argc/argv/return value");
 
-            /* Step 2.1: Get type of argc */
+            /* Step 3.1: Get type of argc */
             let argc_operand = match function.as_ref().parameters.get(0) {
                 Some(argc) => argc.clone(),
                 None => {
@@ -312,21 +317,18 @@ impl Interpreter {
             };
             let argc_ty = argc_operand.as_ref().ty.clone();
 
-            /* Step 2.2: Check type of argc */
+            /* Step 3.2: Check type of argc */
             match *argc_ty.as_ref() {
-                ty::Type::Integer { width } => {
-                    if width != 32 {
-                        todo!("TODO: Currently the argv must be i32!");
-                    }
-                }
+                ty::Type::Integer { width: _ } => { /* Nothing to do here! */ }
                 _ => {
                     let error = error::JitError::NonCompatibleType;
                     log::warn!("Unable to prepare argc for main function: {}", error);
                     return Err(error);
                 }
             }
+            log::debug!("  Found type of argc: {}", argc_ty);
 
-            /* Step 2.3: Get type of argv */
+            /* Step 3.3: Get type of argv */
             let argv_operand = match function.as_ref().parameters.get(1) {
                 Some(argv) => argv.clone(),
                 None => {
@@ -337,7 +339,7 @@ impl Interpreter {
             };
             let argv_ty = argv_operand.as_ref().ty.clone();
 
-            /* Step 2.4: Check type argv */
+            /* Step 3.4: Check type argv */
             match &*argv_ty.as_ref() {
                 ty::Type::Pointer { ty, addr_space: _ } => match &*ty.as_ref() {
                     ty::Type::Pointer { ty, addr_space: _ } => match *ty.as_ref() {
@@ -364,26 +366,32 @@ impl Interpreter {
                     return Err(error);
                 }
             };
+            log::debug!("  Found type of argv: {}", argv_ty);
 
-            /* Step 2.5: Get type of return value */
+            /* Step 3.5: Get type of return value */
             let ret_ty = function.as_ref().ret_ty.clone();
 
-            /* Step 2.6: Check type of return value */
+            /* Step 3.6: Check type of return value */
             match &*ret_ty.as_ref() {
                 ty::Type::Integer { width: _ } => { /* Nothing to do here */ }
                 _ => {
                     let error = error::JitError::NonCompatibleType;
-                    log::warn!("Unable to prepare argc for main function: {}", error);
+                    log::warn!(
+                        "Unable to prepare return value for main function: {}",
+                        error
+                    );
                     return Err(error);
                 }
             }
+            log::debug!("  Found type of return_value: {}", ret_ty);
 
             /*
-             * Step 3: Push args onto stack
+             * Step 4: Push args onto stack
              */
+            log::info!("Push (command-line) arguments onto stack");
             let mut args_pointer = Vec::new();
-            for arg in &args {
-                /* Step 3.1: Prepare type */
+            for arg in args.iter().rev() {
+                /* Step 4.1: Prepare type */
                 let ty = ty::Type::Integer { width: 8 };
                 let ty = ty::TypeRef::new(ty);
                 let ty = ty::Type::Array {
@@ -392,7 +400,7 @@ impl Interpreter {
                 };
                 let ty = ty::TypeRef::new(ty);
 
-                /* Step 3.2: Allocate stack memory */
+                /* Step 4.2: Allocate stack memory */
                 self.sp = unsafe { self.sp.sub(ty.as_ref().size()) };
 
                 /* Align stack pointer */
@@ -403,7 +411,7 @@ impl Interpreter {
                 /* Save pointer */
                 args_pointer.push(self.sp);
 
-                /* Step 3.3 Create value */
+                /* Step 4.3 Create value */
                 let mut array_value = array_value::ArrayValue::new(self.sp, ty);
 
                 for (i, char) in arg.chars().enumerate() {
@@ -413,18 +421,20 @@ impl Interpreter {
                         _ => panic!("Unexpected value type!"),
                     };
                 }
-                let value = value::Value::ArrayValue(array_value);
+                log::debug!("  {}: \"{}\"", stringify_address!(self.sp), arg);
 
-                /* Step 3.4: Write value to memory */
+                /* Step 4.4: Write value to memory */
+                let value = value::Value::ArrayValue(array_value);
                 self.write_value(&value);
             }
 
             /*
-             * Step 4: Push array of pointers onto stack
+             * Step 5: Push array of pointers to args onto stack
              */
+            log::info!("Push array of pointers to (command-line) arguments onto stack");
             args_pointer.push(std::ptr::null_mut());
 
-            /* Step 4.1: Prepare type of array of pointers */
+            /* Step 5.1: Prepare type of array of pointers */
             let args_ptr_array_ty = ty::Type::Integer { width: 8 };
             let args_ptr_array_ty = ty::TypeRef::new(args_ptr_array_ty);
             let args_ptr_array_ty = ty::Type::Pointer {
@@ -438,7 +448,7 @@ impl Interpreter {
             };
             let args_ptr_array_ty = ty::TypeRef::new(args_ptr_array_ty);
 
-            /* Step 4.2: Allocate stack memory */
+            /* Step 5.2: Allocate stack memory */
             self.sp = unsafe { self.sp.sub(args_ptr_array_ty.as_ref().size()) };
 
             /* Align stack pointer */
@@ -446,163 +456,92 @@ impl Interpreter {
             let reminder = (self.sp as usize) % alignment;
             self.sp = unsafe { self.sp.sub(reminder) };
 
-            /* Step 4.3 Create value */
+            /* Step 5.3 Create value */
             let mut array_value = array_value::ArrayValue::new(self.sp, args_ptr_array_ty);
 
             for (i, ptr) in args_pointer.iter().enumerate() {
                 let element_value = &mut array_value.vals[i];
                 match element_value {
-                    value::Value::PointerValue(pointer_value) => pointer_value.val = *ptr,
+                    value::Value::PointerValue(pointer_value) => {
+                        pointer_value.val = *ptr;
+                        log::debug!(
+                            "  {}: {}",
+                            stringify_address!(pointer_value.ptr),
+                            stringify_address!(pointer_value.val)
+                        );
+                    }
                     _ => panic!("Unexpected value type!"),
                 };
             }
+
+            /* Step 5.4: Write value to memory */
             let array_value = value::Value::ArrayValue(array_value);
-
-            /* Step 4.4: Write value to memory */
             self.write_value(&array_value);
+            let argv_pointer = self.sp;
 
-            /*
-             * Step 5: Allocate placeholder for return value
-             */
-
-            /* Step 5.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(ret_ty.as_ref().size()) };
-
-            /* Step 5.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!(
-                "Address of return value of main: {}",
-                stringify_address!(self.sp)
-            );
-
-            /* Step 5.3: Save return value */
-            let mut ret_value = value::Value::new(self.sp, ret_ty);
-
-            /*
-             * Step 6: Push pointer to placeholder of return value
-             */
-
-            /* Step 6.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
-
-            /* Step 6.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-
-            /* Step 6.3: Push pointer to placeholder for return value */
-            self.write_raw_value(ret_value.as_ptr(), self.sp.cast());
-
-            /*
-             * Step 7: Push argv onto stack
-             */
-
-            /* Step 7.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(argv_ty.as_ref().size()) };
-
-            /* Step 7.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argv of main: {}", stringify_address!(self.sp));
-
-            /* Step 7.3: Write argv pointer */
-            let mut argv_value = pointer_value::PointerValue::new(self.sp, argv_ty.clone());
-            argv_value.val = array_value.as_ptr() as *mut u8;
-            self.write_value(&value::Value::PointerValue(argv_value));
-
-            /*
-             * Step 8: Push argc onto stack
-             */
-
-            /* Step 8.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(argc_ty.as_ref().size()) };
-
-            /* Step 8.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            log::trace!("Address of argc of main: {}", stringify_address!(self.sp));
-
-            /* Step 8.3: Save pointer to argc */
-            let argc_ptr = self.sp;
-
-            /* Step 8.4: Write argc */
-            let argc_constant = constant::Constant::Integer {
+            /* Step 6: Generate initialization function */
+            log::info!("Generate initialization function");
+            let argc_variable = constant::Constant::Integer {
                 ty: argc_ty.clone(),
                 value: args.len() as isize,
             };
-            let argc_constant = constant::ConstantRef::new(argc_constant);
-            let mut argc_value = value::Value::from(argc_constant);
-            match &mut argc_value {
-                value::Value::Int8Value(value) => value.ptr = argc_ptr.cast(),
-                value::Value::Int16Value(value) => value.ptr = argc_ptr.cast(),
-                value::Value::Int32Value(value) => value.ptr = argc_ptr.cast(),
-                value::Value::Int64Value(value) => value.ptr = argc_ptr.cast(),
-                _ => panic!("Unexpected non-integer value for argc!"),
+            let argc_variable = constant::ConstantRef::new(argc_variable);
+
+            let argv_variable = constant::Constant::Integer {
+                ty: ty::TypeRef::new(ty::Type::Integer {
+                    width: (size_of::<*const u8>() as usize),
+                }),
+                value: argv_pointer as isize,
             };
-            self.write_value(&argc_value);
+            let argv_variable = constant::ConstantRef::new(argv_variable);
 
-            /*
-             * Step 9: Push return address
+            let return_value_variable = self.bitcode.global_variables.last().unwrap().clone();
+            assert!(return_value_variable.as_ref().identifier == "__llvm_ir_jit_result");
+
+            let init_function = match self.generate_initalization_function(
+                return_value_variable.clone(),
+                argc_variable,
+                argv_variable,
+                function,
+            ) {
+                Ok(init_function) => init_function,
+                Err(error) => {
+                    log::error!("Unable to generate initialization function: {}", error);
+                    return Err(error);
+                }
+            };
+            for instruction in init_function.as_ref().instructions.iter() {
+                log::debug!("  {}", instruction);
+            }
+
+            /* Step 7: Generate call void @__llvm_ir_jit_init() */
+            log::info!("Generate kickoff function call");
+            let kickoff_call = call::Call {
+                pc: self.bitcode.allocate_pc(),
+                func: operand::Operand::Function(init_function),
+                dst_operand: None,
+                parameters: Vec::new(),
+                variadic: false,
+                call_marker: codes::opcode::CallMarkersFlag::CConv,
+            };
+            log::debug!("  {}", kickoff_call);
+
+            /* XXX: `interpret_call` will increment `self.pc` before pushing the result as its
+             * return value. Therefore, the current `pc` must be set to `POISON_PILL_PC - 1`
              */
+            self.pc -= 1;
 
-            /* Step 9.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+            /* Step 8: Start interpreting */
+            log::info!("Start interpreting");
+            if let Err(error) = self.interpret_call(&kickoff_call) {
+                log::error!(
+                    "Unable to interpret kickoff call ({}): {}",
+                    kickoff_call,
+                    error
+                );
+                return Err(error);
+            }
 
-            /* Step 9.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-
-            /* Step 9.3: Write return address */
-            self.write_raw_value(self.pc as *mut u8, self.sp.cast());
-            log::trace!(
-                "Return address of main function: {}",
-                stringify_address!(self.sp)
-            );
-
-            /*
-             * Step 10: Push and update frame pointer address
-             */
-
-            /* Step 10.1: Allocate stack memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
-
-            /* Step 10.2: Align stack pointer */
-            let alignment = STACK_ALIGNMENT;
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-
-            /* Step 10.3: Write frame pointer */
-            self.write_raw_value(self.fp as *mut u8, self.sp.cast());
-
-            /* Step 10.4: Update frame pointer */
-            self.fp = self.sp;
-            log::trace!(
-                "Frame pointer of main function: {}",
-                stringify_address!(self.fp)
-            );
-
-            /*
-             * Step 11: Align current stack pointer
-             */
-            let stack_frame = self.stack_frames.get(&function).unwrap();
-            let alignment = stack_frame.alignment();
-            let reminder = (self.sp as usize) % alignment;
-            self.sp = unsafe { self.sp.sub(reminder) };
-
-            /*
-             * Step 12: Allocate new stack frame
-             */
-            self.sp = unsafe { self.sp.sub(stack_frame.size()) };
-
-            /*
-             * Step 13: Jump to main function
-             */
-            self.pc = function.as_ref().instructions.first().unwrap().get_pc();
             while self.pc != POISON_PILL_PC {
                 if let Err(error) = self.interpret_next_instruction() {
                     log::error!(
@@ -614,20 +553,318 @@ impl Interpreter {
                 };
             }
 
-            /*
-             * Step 14: Get return value
-             */
-            self.read_value(&mut ret_value);
-            match ret_value {
-                value::Value::Int8Value(value) => return Ok(value.val as u8),
-                value::Value::Int16Value(value) => return Ok(value.val as u8),
-                value::Value::Int32Value(value) => return Ok(value.val as u8),
-                value::Value::Int64Value(value) => return Ok(value.val as u8),
-                _ => panic!("Return type of main must be a integer value!"),
-            }
+            /* Step 9: Return exit status */
+            let mut return_value = self.global_var_values.get(&return_value_variable).unwrap().clone();
+            self.read_value(&mut return_value);
+            let exit_status = match return_value {
+                value::Value::Int8Value(value) => value.val as u8,
+                _ => panic!("Exit status must be i8 variable!"),
+            };
+
+            return Ok(exit_status);
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
         }
+    }
+
+    fn initialize_global_variables(&mut self) -> Result<(), error::JitError> {
+        let mut global_var_work_list =
+            VecDeque::from_iter(self.bitcode.global_variables.iter().cloned());
+        let mut processed_global_vars = HashSet::new();
+        while !global_var_work_list.is_empty() {
+            let global_var = global_var_work_list.pop_front().unwrap();
+            let mut dst_value = self.global_var_values.get(&global_var).unwrap().clone();
+
+            assert!(global_var.as_ref().initializer.is_some());
+            let initializer = match &global_var.as_ref().initializer {
+                Some(initializer) => initializer.clone(),
+                None => todo!("TODO: Add suitiable error abstraction (Every global variable must have an initializer value)"),
+            };
+
+            match initializer {
+                crate::bitcode::operand::Operand::Constant(dst) => {
+                    /* Check type */
+                    if global_var.as_ref().typed() != dst.as_ref().typed() {
+                        let error = error::JitError::NonCompatibleType;
+                        return Err(error);
+                    }
+
+                    /* Update value */
+                    let src_value = value::Value::from(dst.clone());
+                    value::Value::assign_val(&mut dst_value, &src_value);
+                    self.write_value(&dst_value);
+
+                    /* Update processed list */
+                    processed_global_vars.insert(global_var);
+                }
+                crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me!"),
+                crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me!"),
+                crate::bitcode::operand::Operand::LocalVariable(_) => {
+                    panic!("Unable to initialize global variable from local variable!")
+                }
+            }
+        }
+
+        return Ok(());
+    }
+
+    /// Generate initialization function.
+    ///
+    /// ```llvm
+    /// define dso_local void @__llvm_ir_jit_init() #0 {
+    ///   %1 = alloca iXX, align 4
+    ///   %2 = alloca i8**, align 8
+    ///   store iXX <argc>, iXX* %1, align 4
+    ///   %3 = inttoptr iYY <argv> to i8**
+    ///   store i8** %3, i8*** %2, align 8
+    ///   %4 = load iXX, iXX* %1, align 4
+    ///   %5 = load i8**, i8*** %2, align 8
+    ///   %6 = call iXX @main(iXX noundef %4, i8** noundef %5)
+    ///   %7 = trunc iXX %6 to i8
+    ///   store i8 %7, i8* @__llvm_ir_jit_result, align 1
+    ///   ret void
+    /// }
+    /// ```
+    ///
+    /// * `return_value_variable`: Global return value variable.
+    /// * `argc_variable`: `argc` variable.
+    /// * `argv_variable`: `argv` variable.
+    fn generate_initalization_function(
+        &mut self,
+        return_value_variable: global_variable::GlobalVariableRef,
+        argc_variable: constant::ConstantRef,
+        argv_variable: constant::ConstantRef,
+        main: function::FunctionRef,
+    ) -> Result<function::FunctionRef, error::JitError> {
+        /* Genreate empty function */
+        let mut function = function::Function::new(
+            "__llvm_ir_jit_init".to_string(),
+            Vec::new(),
+            ty::TypeRef::new(ty::Type::Function {
+                variadic: false,
+                ret_ty: ty::TypeRef::new(ty::Type::Void),
+                param_tys: Vec::new(),
+            }),
+            codes::calling_convention::CallingCollectionCode::CCC,
+            false,
+            codes::linkage_code::LinkageCode::External,
+            codes::visibility_code::VisibilityCode::Default,
+            codes::unnamed_addr_code::UnnamedAddrCode::UnnamedAddr,
+            codes::dll_storage_class_clode::DLLStorageClassCode::Default,
+            0,
+            codes::preemption_specifier_code::PreemptionSpecifierCode::DSOLocal,
+            Vec::new(),
+            Vec::new(),
+        );
+
+        /* Prepare `int` type (used as `iXX`) */
+        let int_ty = argc_variable.as_ref().typed();
+        /* Prepare `int*` type (used as `iXX*`) */
+        let int_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: int_ty.clone(),
+            addr_space: 0,
+        });
+        /* Prepare `int**` type (used as `iXX**`) */
+        let int_ptr_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: int_ptr_ty.clone(),
+            addr_space: 0,
+        });
+        /* Prepare `u8` */
+        let char_ty = ty::TypeRef::new(ty::Type::Integer { width: 8 });
+        /* Prepare `u8*` */
+        let char_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: char_ty.clone(),
+            addr_space: 0,
+        });
+        /* Prepare `u8**` */
+        let char_ptr_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: char_ptr_ty,
+            addr_space: 0,
+        });
+        /* Prepare `u8***` */
+        let char_ptr_ptr_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: char_ptr_ptr_ty.clone(),
+            addr_space: 0,
+        });
+
+        /* Generate `%1 = alloca iXX, align 4` */
+        let dst_operand = function.alloc_local_variable(int_ptr_ty.clone()).unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let src_operand = constant::ConstantRef::new(constant::Constant::Integer {
+            ty: int_ty.clone(),
+            value: 1,
+        });
+        let src_operand = operand::Operand::Constant(src_operand);
+        let instruction = alloca::Alloca {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: dst_operand.clone(),
+            src_operand,
+            alignment: 4,
+        };
+        let instruction = bitcode_instruction::Instruction::Alloca(instruction);
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_1 = dst_operand;
+
+        /* Generate `%2 = alloca i8**, align 8` */
+        let dst_operand = function
+            .alloc_local_variable(char_ptr_ptr_ptr_ty.clone())
+            .unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let src_operand = constant::ConstantRef::new(constant::Constant::Integer {
+            ty: int_ty.clone(),
+            value: 1,
+        });
+        let src_operand = operand::Operand::Constant(src_operand);
+        let instruction = alloca::Alloca {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: dst_operand.clone(),
+            src_operand,
+            alignment: 8,
+        };
+        let instruction = bitcode_instruction::Instruction::Alloca(instruction);
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_2 = dst_operand;
+
+        /* store iXX <argc>, iXX* %1, align 4 */
+        let instruction = bitcode_instruction::Instruction::Store(store::Store {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: local_var_1.clone(),
+            src_operand: operand::Operand::Constant(argc_variable),
+            alignment: 4,
+            volatile: false,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+
+        /* %3 = inttoptr iYY <argv> to i8** */
+        let dst_operand = function
+            .alloc_local_variable(char_ptr_ptr_ty.clone())
+            .unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let instruction = bitcode_instruction::Instruction::CastOp(cast_op::CastOp {
+            pc: self.bitcode.allocate_pc(),
+            dst_ty: dst_operand.typed(),
+            src_ty: argv_variable.typed(),
+            dst_operand: dst_operand.clone(),
+            src_operand: operand::Operand::Constant(argv_variable.clone()),
+            opcode: codes::opcode::CastOpcode::IntToPtr,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_3 = dst_operand;
+
+        /* store i8** %3, i8*** %2, align 8 */
+        let instruction = bitcode_instruction::Instruction::Store(store::Store {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: local_var_2.clone(),
+            src_operand: local_var_3.clone(),
+            alignment: 8,
+            volatile: false,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+
+        /* %4 = load iXX, iXX* %1, align 4 */
+        let dst_operand = function.alloc_local_variable(int_ty.clone()).unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let instruction = bitcode_instruction::Instruction::Load(load::Load {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: dst_operand.clone(),
+            src_operand: local_var_1.clone(),
+            alignment: 4,
+            volatile: false,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_4 = dst_operand;
+
+        /* %5 = load i8**, i8*** %2, align 8 */
+        let dst_operand = function
+            .alloc_local_variable(int_ptr_ptr_ty.clone())
+            .unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let instruction = bitcode_instruction::Instruction::Load(load::Load {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: dst_operand.clone(),
+            src_operand: local_var_2.clone(),
+            alignment: 4,
+            volatile: false,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_5 = dst_operand;
+
+        /* %6 = call iXX @main(iXX noundef %4, i8** noundef %5) */
+        let dst_operand = function.alloc_local_variable(int_ty.clone()).unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let instruction = bitcode_instruction::Instruction::Call(call::Call {
+            pc: self.bitcode.allocate_pc(),
+            func: operand::Operand::Function(main),
+            dst_operand: Some(dst_operand.clone()),
+            parameters: vec![local_var_4.clone(), local_var_5.clone()],
+            variadic: false,
+            call_marker: codes::opcode::CallMarkersFlag::CConv,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_6 = dst_operand;
+
+        /* %7 = trunc iXX %6 to i8 */
+        let dst_operand = function.alloc_local_variable(char_ty.clone()).unwrap();
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let instruction = bitcode_instruction::Instruction::CastOp(cast_op::CastOp {
+            pc: self.bitcode.allocate_pc(),
+            dst_ty: char_ty.clone(),
+            src_ty: int_ty.clone(),
+            dst_operand: dst_operand.clone(),
+            src_operand: local_var_6.clone(),
+            opcode: codes::opcode::CastOpcode::Trunc,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+        let local_var_7 = dst_operand;
+
+        /* store i8 %7, i8* @__llvm_ir_jit_result, align 1 */
+        let instruction = bitcode_instruction::Instruction::Store(store::Store {
+            pc: self.bitcode.allocate_pc(),
+            dst_operand: operand::Operand::GlobalVariable(return_value_variable),
+            src_operand: local_var_7.clone(),
+            alignment: 1,
+            volatile: false,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+
+        /* ret void */
+        let instruction = bitcode_instruction::Instruction::Ret(ret::Ret {
+            pc: self.bitcode.allocate_pc(),
+            operand: None,
+        });
+        let instruction = bitcode_instruction::InstructionRef::new(instruction);
+        self.bitcode.instructions.push(instruction.clone());
+        function.add_instruction(instruction);
+
+        /* Finish function definition */
+        let function = function::FunctionRef::new(function);
+        self.functions.push(function.clone());
+
+        /* Calculate stack frame */
+        let stack_frame = stack_frame::StackFrame::new(function.clone());
+        self.stack_frames.insert(function.clone(), stack_frame);
+
+        return Ok(function);
     }
 
     /// Interpret next instruction.
