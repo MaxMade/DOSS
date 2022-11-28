@@ -69,7 +69,9 @@ impl interpreter::Interpreter {
             codes::opcode::CastOpcode::FpTrunc => todo!(),
             codes::opcode::CastOpcode::FpExt => todo!(),
             codes::opcode::CastOpcode::PtrToInt => todo!(),
-            codes::opcode::CastOpcode::IntToPtr => todo!(),
+            codes::opcode::CastOpcode::IntToPtr => {
+                self.perform_inttoptr(&mut dst_value, &src_value, src_is_global)
+            }
             codes::opcode::CastOpcode::BitCast => {
                 self.perform_bitcast(&mut dst_value, &src_value, src_is_global)
             }
@@ -422,23 +424,57 @@ impl interpreter::Interpreter {
                     return Err(error::JitError::NonCompatibleType)
                 }
                 value::Value::Int16Value(_src_value) => {
+
+    fn perform_inttoptr(
+        &mut self,
+        dst_value: &mut value::Value,
+        src_value: &value::Value,
+        _src_is_global: bool,
+    ) -> Result<(), error::JitError> {
+        match dst_value {
+            value::Value::FloatValue(_dst_value) => {
+                    return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::DoubleValue(__dst_value) => {
+                    return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::BoolValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::Int8Value(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::Int16Value(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::Int32Value(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::Int64Value(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::PointerValue(dst_value) => match src_value {
+                value::Value::Int8Value(src_value) => {
+                    dst_value.val = src_value.val as *mut u8;
+                }
+                value::Value::Int16Value(src_value) => {
+                    dst_value.val = src_value.val as *mut u8;
+                }
+                value::Value::Int32Value(src_value) => {
+                    dst_value.val = src_value.val as *mut u8;
+                }
+                value::Value::Int64Value(src_value) => {
+                    dst_value.val = src_value.val as *mut u8;
+                }
+                _ => {
                     return Err(error::JitError::NonCompatibleType)
                 }
-                value::Value::Int32Value(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
-                value::Value::Int64Value(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
-                value::Value::PointerValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
-                value::Value::ArrayValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
-                value::Value::StructValue(_src_value) => {
-                    return Err(error::JitError::NonCompatibleType)
-                }
+            },
+            value::Value::ArrayValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
+            },
+            value::Value::StructValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType)
             },
         }
 
