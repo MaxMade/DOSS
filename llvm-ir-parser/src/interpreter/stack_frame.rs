@@ -40,17 +40,17 @@ use crate::interpreter::values::value;
 /// ```
 pub struct StackFrame {
     /// Alignment of the stack frame.
-    alignment: usize,
+    pub(crate) alignment: usize,
     /// Total Stack frame size.
-    size: usize,
+    pub(crate) size: usize,
     /// Offset stack-allocated memory (using `alloca`).
-    offset_alloca: HashMap<usize, usize>,
+    pub(crate) offset_alloca: HashMap<usize, usize>,
     /// Offset of the return value (relative to the saved frame pointer).
-    offset_ret_value: Option<usize>,
+    pub(crate) offset_ret_value: Option<usize>,
     /// Offset of the parameters (relative to the frame pointer).
-    offset_parameters: HashMap<usize, usize>,
+    pub(crate) offset_parameters: HashMap<usize, usize>,
     /// Offset of the parameters (relative to the stack pointer).
-    offset_local_variables: HashMap<usize, usize>,
+    pub(crate) offset_local_variables: HashMap<usize, usize>,
 }
 
 impl StackFrame {
@@ -291,24 +291,7 @@ impl interpreter::Interpreter {
             .get(&local_var.as_ref().get_identifier())
         {
             let ptr = unsafe { sp.add(*offset) };
-            let mut value = value::Value::new(ptr, local_var.as_ref().ty.clone());
-
-            /* If the local variable is the target of an `alloca` instruction, this value must be
-             * immediately written! */
-            if let Some(offset) = stack_frame
-                .offset_alloca
-                .get(&local_var.as_ref().get_identifier())
-            {
-                match &mut value {
-                    value::Value::PointerValue(ptr_value) => {
-                        ptr_value.val = unsafe { sp.add(*offset) }
-                    }
-                    _ => panic!("Destintation of alloca instruction must be pointer value!"),
-                }
-
-                self.write_value(&value);
-            };
-
+            let value = value::Value::new(ptr, local_var.as_ref().ty.clone());
             return Some(value);
         }
 
