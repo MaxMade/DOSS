@@ -14,12 +14,10 @@ impl interpreter::Interpreter {
     /// * `call`: Instruction
     pub fn interpret_call(&mut self, call: &call::Call) -> Result<(), error::JitError> {
         let caller_function = self.lookup_function(call.get_pc()).unwrap();
-        let caller_stack_frame = self.stack_frames.get(&caller_function).unwrap();
         let callee_function = match &call.func {
             crate::bitcode::operand::Operand::Function(function) => function,
             _ => panic!("Operand of call instruction must be a function!"),
         };
-        let callee_stack_frame = self.stack_frames.get(&callee_function).unwrap();
 
         assert!(
             !callee_function.as_ref().variadic,
@@ -100,6 +98,10 @@ impl interpreter::Interpreter {
             self.pc += 1;
             return Ok(());
         }
+
+        /* Get associated stack frames */
+        let caller_stack_frame = self.stack_frames.get(&caller_function).unwrap();
+        let callee_stack_frame = self.stack_frames.get(&callee_function).unwrap();
 
         /* Keep track of old stack pointer for referencing local variables. */
         let saved_sp = self.sp;
