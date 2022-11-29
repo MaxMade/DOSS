@@ -293,7 +293,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                 ty::Type::Pointer { ty, addr_space: _ } => {
                     dst_ty = ty.clone();
                 }
-                ty::Type::Array { len, ty } => {
+                ty::Type::Array { len: _, ty } => {
                     dst_ty = ty.clone();
                 }
                 ty::Type::Struct {
