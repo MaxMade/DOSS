@@ -182,21 +182,18 @@ impl Interpreter {
 
         /* Get required memory layout for data */
         let mut data_size = 0usize;
-        for i in 0..bitcode.global_variables.len() {
-            let global_var = &bitcode.global_variables[i];
+        for global_var in bitcode.global_variables.iter() {
             let global_var_size = global_var.as_ref().size();
+            let global_var_alignment = global_var.as_ref().alignment();
+
+            /* Align offset */
+            let reminder = data_size % global_var_alignment;
+            if reminder != 0 {
+                data_size += global_var_alignment - reminder;
+            }
 
             /* Allocate actual size */
             data_size += global_var_size;
-
-            /* Consider alignment of next global variable */
-            if let Some(next_global_var) = bitcode.global_variables.get(i + 1) {
-                let next_global_var_alignment = next_global_var.as_ref().alignment();
-                let reminder = data_size % next_global_var_alignment;
-                if reminder != 0 {
-                    data_size += next_global_var_alignment - reminder;
-                }
-            }
         }
         let data_layout = Layout::from_size_align(data_size, data_alignment).unwrap();
 
@@ -216,12 +213,23 @@ impl Interpreter {
         /* Allocate global variables */
         let mut drag_data_ptr = data;
         let mut global_var_values = HashMap::new();
-        for i in 0..bitcode.global_variables.len() {
+        for global_var in bitcode.global_variables.iter() {
             assert!(drag_data_ptr >= data_mem.0);
-            assert!(drag_data_ptr < unsafe { data_mem.0.add(data_mem.1.size()) });
+            assert!(
+                drag_data_ptr < unsafe { data_mem.0.add(data_mem.1.size()) },
+                "{} < {}",
+                stringify_address!(drag_data_ptr),
+                stringify_address!(unsafe { data_mem.0.add(data_mem.1.size()) })
+            );
 
-            let global_var = &bitcode.global_variables[i];
             let global_var_size = global_var.as_ref().size();
+            let global_var_alignment = global_var.as_ref().alignment();
+
+            /* Align offset */
+            let reminder = (drag_data_ptr as usize) % global_var_alignment;
+            if reminder != 0 {
+                drag_data_ptr = unsafe { drag_data_ptr.add(global_var_alignment - reminder) };
+            }
 
             /* Create value */
             let value = value::Value::new(drag_data_ptr, global_var.as_ref().ty.clone());
@@ -229,16 +237,6 @@ impl Interpreter {
 
             /* Allocate size of global variables */
             drag_data_ptr = unsafe { drag_data_ptr.add(global_var_size) };
-
-            /* Consider alignment of next global variable */
-            if let Some(next_global_var) = bitcode.global_variables.get(i + 1) {
-                let next_global_var_alignment = next_global_var.as_ref().alignment();
-                let reminder = (drag_data_ptr as usize) % next_global_var_alignment;
-                if reminder != 0 {
-                    drag_data_ptr =
-                        unsafe { drag_data_ptr.add((drag_data_ptr as usize) - reminder) };
-                }
-            }
         }
         assert_eq!(drag_data_ptr, unsafe { data.add(data_size) });
 
@@ -554,7 +552,11 @@ impl Interpreter {
             }
 
             /* Step 9: Return exit status */
-            let mut return_value = self.global_var_values.get(&return_value_variable).unwrap().clone();
+            let mut return_value = self
+                .global_var_values
+                .get(&return_value_variable)
+                .unwrap()
+                .clone();
             self.read_value(&mut return_value);
             let exit_status = match return_value {
                 value::Value::Int8Value(value) => value.val as u8,
