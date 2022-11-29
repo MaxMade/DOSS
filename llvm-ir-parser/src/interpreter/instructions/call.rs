@@ -14,11 +14,13 @@ impl interpreter::Interpreter {
     /// * `call`: Instruction
     pub fn interpret_call(&mut self, call: &call::Call) -> Result<(), error::JitError> {
         let caller_function = self.lookup_function(call.get_pc()).unwrap();
-        let stack_frame = self.stack_frames.get(&caller_function).unwrap();
+        let caller_stack_frame = self.stack_frames.get(&caller_function).unwrap();
         let callee_function = match &call.func {
             crate::bitcode::operand::Operand::Function(function) => function,
             _ => panic!("Operand of call instruction must be a function!"),
         };
+        let callee_stack_frame = self.stack_frames.get(&callee_function).unwrap();
+
         assert!(
             !callee_function.as_ref().variadic,
             "Currently variadic functions are not supported!"
@@ -114,7 +116,7 @@ impl interpreter::Interpreter {
                 }
                 crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me"),
                 crate::bitcode::operand::Operand::LocalVariable(local_var) => self
-                    .get_value_explicit_sp(local_var.clone(), &stack_frame, saved_sp)
+                    .get_value_explicit_sp(local_var.clone(), &caller_stack_frame, saved_sp)
                     .unwrap(),
             };
 
@@ -143,7 +145,7 @@ impl interpreter::Interpreter {
                 }
                 crate::bitcode::operand::Operand::LocalVariable(local_var) => {
                     let mut value = self
-                        .get_value_explicit_sp(local_var.clone(), &stack_frame, saved_sp)
+                        .get_value_explicit_sp(local_var.clone(), &caller_stack_frame, saved_sp)
                         .unwrap();
                     self.read_value(&mut value);
                     value
@@ -208,18 +210,18 @@ impl interpreter::Interpreter {
         );
 
         /* Align stack pointer */
-        let alignment = stack_frame.alignment();
+        let alignment = callee_stack_frame.alignment();
         let reminder = (self.sp as usize) % alignment;
         self.sp = unsafe { self.sp.sub(reminder) };
 
         /* Allocate stack frame */
-        self.sp = unsafe { self.sp.sub(stack_frame.size()) };
+        self.sp = unsafe { self.sp.sub(callee_stack_frame.size()) };
         log::debug!("Old Stack Pointer: {}", stringify_address!(saved_sp));
         log::debug!("New Stack Pointer: {}", stringify_address!(self.sp));
+        log::debug!("Stack Frame Size: {}", callee_stack_frame.size());
 
         /* Dump location of local variablies */
         if log::log_enabled!(log::Level::Debug) {
-            let callee_stack_frame = self.stack_frames.get(callee_function).unwrap();
             for param in callee_function.as_ref().parameters.iter() {
                 let value = self.get_value(param.clone(), callee_stack_frame).unwrap();
                 log::debug!(
