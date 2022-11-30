@@ -1,7 +1,9 @@
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::instructions::cast_op;
 use crate::interpreter::interpreter;
+use crate::interpreter::values::pointer_value;
 use crate::interpreter::values::value;
 use crate::{codes, error};
 
@@ -19,8 +21,15 @@ impl interpreter::Interpreter {
                 let src_value = value::Value::from(constant.clone());
                 (src_value, false)
             }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("source operand of store instruction is function!")
+            crate::bitcode::operand::Operand::Function(function) => {
+                /* Interpret function as PC */
+                let pc = function.as_ref().instructions.first().unwrap().get_pc();
+                let src_value = value::Value::PointerValue(pointer_value::PointerValue {
+                    ptr: core::ptr::null_mut(),
+                    ty: function.as_ref().typed(),
+                    val: pc as *mut u8,
+                });
+                (src_value, false)
             }
             crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
                 let mut src_value = self.global_var_values.get(global_var).unwrap().clone();
