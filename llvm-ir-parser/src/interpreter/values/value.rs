@@ -231,9 +231,8 @@ impl From<constant::ConstantRef> for Value {
                         );
 
                         /* Create values from (constant) data */
-                        let data_values: Vec<Value> = values.iter().map(|e| {
-                            Self::from(e.clone())
-                        }).collect();
+                        let data_values: Vec<Value> =
+                            values.iter().map(|e| Self::from(e.clone())).collect();
 
                         /* Assign data values to struct-member values */
                         for (struct_member_value, data_value) in

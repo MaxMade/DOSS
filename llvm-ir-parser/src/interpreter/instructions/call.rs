@@ -13,10 +13,34 @@ impl interpreter::Interpreter {
     ///
     /// * `call`: Instruction
     pub fn interpret_call(&mut self, call: &call::Call) -> Result<(), error::JitError> {
+        /* Get information about caller */
         let caller_function = self.lookup_function(call.get_pc()).unwrap();
+        let caller_stack_frame = self.stack_frames.get(&caller_function).unwrap();
+
         let callee_function = match &call.func {
-            crate::bitcode::operand::Operand::Function(function) => function,
-            _ => panic!("Operand of call instruction must be a function!"),
+            crate::bitcode::operand::Operand::Function(function) => function.clone(),
+            crate::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
+            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
+                match &*local_var.as_ref().ty.as_ref() {
+                    crate::bitcode::blocks::r#type::Type::Pointer { ty, addr_space: _ } => {
+                        match &*ty.as_ref() {
+                            crate::bitcode::blocks::r#type::Type::Function { variadic: _, ret_ty: _, param_tys: _ } => {
+                                let mut value = self.get_value(local_var.clone(), &caller_stack_frame).unwrap();
+                                self.read_value(&mut value);
+                                let pc = match value {
+                                    value::Value::PointerValue(value) => value.val as usize,
+                                    _ => panic!("Operand of call instruction must be a function or function pointer!"),
+                                };
+
+                                self.lookup_function(pc).unwrap().clone()
+                            }
+                            _ => panic!("Operand of call instruction must be a function or function pointer!"),
+                        }
+                    }
+                    _ => panic!("Operand of call instruction must be a function or function pointer!"),
+                }
+            }
+            _ => panic!("Operand of call instruction must be a function or function pointer!"),
         };
 
         assert!(
@@ -100,7 +124,6 @@ impl interpreter::Interpreter {
         }
 
         /* Get associated stack frames */
-        let caller_stack_frame = self.stack_frames.get(&caller_function).unwrap();
         let callee_stack_frame = self.stack_frames.get(&callee_function).unwrap();
 
         /* Keep track of old stack pointer for referencing local variables. */
