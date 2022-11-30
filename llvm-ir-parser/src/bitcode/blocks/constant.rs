@@ -33,7 +33,7 @@ pub enum Constant {
     /// An `AGGREGATE` constant describes either an array or struct constant.
     Aggregate {
         ty: ty::TypeRef,
-        values: Vec<operand::Operand>,
+        values: Vec<ConstantRef>,
     },
     // String,
     /// A C-style string value.
@@ -316,21 +316,15 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         }
                     };
 
-                    let operand = match self.operands.get(idx) {
-                        Some(operand) => operand,
-                        None => {
-                            let error = error::JitError::UnknownOperand;
+                    let constant = match self.get_constant(idx) {
+                        Ok(constant) => constant,
+                        Err(error) => {
                             log::error!("Unable to read Aggregate of constant entry: {}", error);
                             return Err(error);
                         }
                     };
 
-                    match operand {
-                        operand::Operand::Constant(_) => {
-                            constants.push(operand.clone());
-                        }
-                        _ => {}
-                    }
+                    constants.push(constant.clone());
                 }
 
                 /* Get current type (from Settype entry) */
