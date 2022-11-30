@@ -217,8 +217,36 @@ impl From<constant::ConstantRef> for Value {
                 ret
             }
             constant::Constant::Float { ty: _, value: _ } => todo!(),
-            constant::Constant::Aggregate { ty: _, values: _ } => {
-                todo!("TODO: Implement From<Constant::CString> for Value!")
+            constant::Constant::Aggregate { ty, values } => {
+                match &*ty.as_ref() {
+                    ty::Type::Struct {
+                        name: _,
+                        packed: _,
+                        tys: _,
+                    } => {
+                        /* Create empty struct value */
+                        let mut struct_value = struct_value::StructValue::new(
+                            std::ptr::null::<u8>() as *mut u8,
+                            ty.clone(),
+                        );
+
+                        /* Create values from (constant) data */
+                        let data_values: Vec<Value> = values.iter().map(|e| {
+                            Self::from(e.clone())
+                        }).collect();
+
+                        /* Assign data values to struct-member values */
+                        for (struct_member_value, data_value) in
+                            iter::zip(struct_value.vals.iter_mut(), data_values.iter())
+                        {
+                            Self::assign_val(struct_member_value, data_value);
+                        }
+
+                        /* Return final value */
+                        Self::StructValue(struct_value)
+                    }
+                    _ => todo!("TODO: Implement From<{}> for Value!", constant),
+                }
             }
             constant::Constant::CString { ty: _, value: _ } => {
                 todo!("TODO: Implement From<Constant::CString> for Value!")
