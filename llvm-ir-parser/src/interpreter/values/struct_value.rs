@@ -53,7 +53,7 @@ impl Display for StructValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "array [{}](@{}",
+            "{{{}}}(@{}",
             self.vals
                 .iter()
                 .map(|e| e.to_string())
