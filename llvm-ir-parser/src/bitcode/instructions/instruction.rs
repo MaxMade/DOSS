@@ -14,6 +14,7 @@ use crate::bitcode::instructions::declare_blocks;
 use crate::bitcode::instructions::gep;
 use crate::bitcode::instructions::icmp;
 use crate::bitcode::instructions::load;
+use crate::bitcode::instructions::phi;
 use crate::bitcode::instructions::ret;
 use crate::bitcode::instructions::store;
 use crate::bitcode::operand;
@@ -190,6 +191,17 @@ pub enum Instruction {
     ///
     /// See [`getelementptr` Instruction](https://llvm.org/docs/LangRef.html#getelementptr-instruction).
     Gep(gep::Gep),
+    /// Phi instruction
+    ///
+    /// The `phi` instruction is used to implement the φ node in the SSA graph representing the function.
+    ///
+    /// # Syntax
+    /// ```llvm
+    /// <result> = phi [fast-math-flags] <ty> [ <val0>, <label0>], ...
+    /// ```
+    ///
+    /// See [`phi` Instruction](https://llvm.org/docs/LangRef.html#phi-instruction).
+    Phi(phi::Phi),
 }
 
 impl Display for Instruction {
@@ -206,6 +218,7 @@ impl Display for Instruction {
             Instruction::BinOp(entry) => write!(f, "{}", entry),
             Instruction::CastOp(entry) => write!(f, "{}", entry),
             Instruction::Gep(entry) => write!(f, "{}", entry),
+            Instruction::Phi(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -459,7 +472,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstUnreachable => {
                 todo!("Implement InstUnreachable for {}", record)
             }
-            codes::opcode::FunctionCode::InstPhi => todo!("Implement InstPhi for {}", record),
+            codes::opcode::FunctionCode::InstPhi => {
+                let _: PhantomData<phi::Phi> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process phi instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstAlloca => {
                 let _: PhantomData<alloca::Alloca> = match self.process_unabbrev_record(record) {
                     Ok(marker) => marker,
@@ -690,6 +713,7 @@ impl ProgramCounter for Instruction {
             Instruction::BinOp(instr) => instr.get_pc(),
             Instruction::CastOp(instr) => instr.get_pc(),
             Instruction::Gep(instr) => instr.get_pc(),
+            Instruction::Phi(instr) => instr.get_pc(),
         }
     }
 }
@@ -708,6 +732,7 @@ impl TerminatorInstructionCheck for Instruction {
             Instruction::BinOp(instr) => instr.is_terminator(),
             Instruction::CastOp(instr) => instr.is_terminator(),
             Instruction::Gep(instr) => instr.is_terminator(),
+            Instruction::Phi(instr) => instr.is_terminator(),
         }
     }
 }
@@ -726,6 +751,7 @@ impl AtomicInstructionCheck for Instruction {
             Instruction::BinOp(instr) => instr.is_atomic(),
             Instruction::CastOp(instr) => instr.is_atomic(),
             Instruction::Gep(instr) => instr.is_atomic(),
+            Instruction::Phi(instr) => instr.is_atomic(),
         }
     }
 }
@@ -744,6 +770,7 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::BinOp(instr) => instr.is_unary(),
             Instruction::CastOp(instr) => instr.is_unary(),
             Instruction::Gep(instr) => instr.is_unary(),
+            Instruction::Phi(instr) => instr.is_unary(),
         }
     }
 }
@@ -762,6 +789,7 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::BinOp(instr) => instr.is_binary(),
             Instruction::CastOp(instr) => instr.is_binary(),
             Instruction::Gep(instr) => instr.is_binary(),
+            Instruction::Phi(instr) => instr.is_binary(),
         }
     }
 }
