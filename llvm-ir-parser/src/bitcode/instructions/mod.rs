@@ -9,5 +9,6 @@ pub mod gep;
 pub mod icmp;
 pub mod instruction;
 pub mod load;
+pub mod phi;
 pub mod ret;
 pub mod store;

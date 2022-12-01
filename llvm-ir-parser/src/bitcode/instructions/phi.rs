@@ -1,0 +1,223 @@
+use crate::bitcode::basic_block;
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
+use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
+use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::bitcode::operand;
+
+use core::fmt::Display;
+use core::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// Phi instruction
+///
+/// The `phi` instruction is used to implement the φ node in the SSA graph representing the function.
+///
+/// # Syntax
+/// ```llvm
+/// <result> = phi [fast-math-flags] <ty> [ <val0>, <label0>], ...
+/// ```
+///
+/// See [`phi` Instruction](https://llvm.org/docs/LangRef.html#phi-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Phi {
+    /// *Internal* program counter.
+    pub(crate) pc: program_counter::PC,
+
+    /// *Internal* pairs of basic blocks ids and associated operands offset.
+    pub(crate) pairs: Vec<(usize, isize)>,
+
+    /// *Internal* operand index used by operand offset.
+    pub(crate) cur_operand_idx: usize,
+
+    /// Destination operand.
+    pub dst_operand: operand::Operand,
+
+    /// Source operands.
+    pub src_operands: Vec<(basic_block::BasicBlockID, operand::Operand)>,
+}
+
+impl ProgramCounter for Phi {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstructionCheck for Phi {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstructionCheck for Phi {
+    fn is_binary(&self) -> bool {
+        false
+    }
+}
+
+impl TerminatorInstructionCheck for Phi {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstructionCheck for Phi {
+    fn is_unary(&self) -> bool {
+        false
+    }
+}
+
+impl Display for Phi {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} = phi {} {}",
+            self.dst_operand,
+            self.dst_operand.typed(),
+            self.src_operands
+                .iter()
+                .map(|(basic_block_id, src_operand)| format!(
+                    "[{}, {}]",
+                    src_operand, basic_block_id
+                ))
+                .collect::<Vec<String>>()
+                .join(", ")
+        )
+    }
+}
+
+impl ProcessRecord<Phi> for bitcode::Bitcode {
+    /// Process unabbreviated `phi` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    ///
+    /// # Errors
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<Phi>, error::JitError> {
+        /* Parse destintation type */
+        let dst_type = match record.operands.get(0) {
+            Some(dst_type) => *dst_type,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!("Unable to process destination type of phi: {}", error);
+                return Err(error);
+            }
+        };
+        let dst_type = match self.types.get(dst_type) {
+            Some(dst_type) => ty::TypeRef::new(ty::Type::Pointer {
+                ty: dst_type.clone(),
+                addr_space: 0,
+            }),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to process destination type of phi: {}", error);
+                return Err(error);
+            }
+        };
+
+        let dst_type = match &*dst_type.as_ref() {
+            ty::Type::Pointer { ty, .. } => ty.clone(),
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Unable to process destination type of phi: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Parse source operand/basic block pair */
+        let mut src_operands = Vec::new();
+        let mut basic_block_ids = Vec::new();
+        for (i, entry) in record.operands.iter().enumerate().skip(1) {
+            /* Next entry is operand */
+            if i % 2 == 1 {
+                /* XXX: The operand is encoded as a signed offset. Hereby, a negative value refers
+                 * to an forward reference. */
+                let entry = match (entry & 1) == 0 {
+                    true => (entry >> 1) as isize,
+                    false => ((!(entry >> 1)) + 1) as isize,
+                };
+
+                src_operands.push(entry);
+
+            /* Next entry is basic block */
+            } else {
+                let basic_block_id = *entry;
+                basic_block_ids.push(basic_block_id);
+            }
+        }
+
+        /* Sanity check */
+        if src_operands.len() != basic_block_ids.len() {
+            let error = error::JitError::InvalidRecordOperandNumber;
+            log::error!(
+                "Unable to process source operand/basic blocks of phi pairwise: {}",
+                error
+            );
+            return Err(error);
+        }
+
+        /* Allocate new program counter */
+        let pc = self.allocate_pc();
+
+        /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of phi: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_operand = match function.as_mut().alloc_local_variable(dst_type.clone()) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of phi: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        self.operands.push_front(dst_operand.clone());
+
+        let phi = instruction::Instruction::Phi(Phi {
+            pc,
+            pairs: basic_block_ids
+                .iter()
+                .cloned()
+                .zip(src_operands.iter().cloned())
+                .collect(),
+            dst_operand,
+            cur_operand_idx: self.operands.len() - 1,
+            src_operands: Vec::new(),
+        });
+        log::info!("{} (XXX: source operands will be resolved later)", phi);
+
+        let phi = instruction::InstructionRef::new(phi);
+        self.instructions.push(phi.clone());
+        function.as_mut().add_instruction(phi);
+
+        return Ok(PhantomData::default());
+    }
+}

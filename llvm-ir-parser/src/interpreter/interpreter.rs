@@ -902,6 +902,7 @@ impl Interpreter {
             bitcode_instruction::Instruction::BinOp(instr) => self.interpret_bin_op(instr),
             bitcode_instruction::Instruction::CastOp(instr) => self.interpret_cast_op(instr),
             bitcode_instruction::Instruction::Gep(instr) => self.interpret_gep(instr),
+            bitcode_instruction::Instruction::Phi(instr) => todo!("TODO: Implement me!"),
         };
 
         return result;
