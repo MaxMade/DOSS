@@ -308,13 +308,13 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
         }
 
         /* Sanity check of parameters */
-        if parameter_operands.len() != param_tys.len() {
+        if !variadic && parameter_operands.len() != param_tys.len() {
             let error = error::JitError::InvalidRecordOperandNumber;
             log::error!("Unable to parse all function parameter of call: {}", error);
             return Err(error);
         }
 
-        for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
+        for (parameter_ty, parameter_operand) in param_tys.iter().zip(parameter_operands.iter_mut())
         {
             /* XXX: LLVM might generate function calls with explicit type casts as part of its
              * parameter list, such as:
