@@ -1,3 +1,4 @@
+use crate::bitcode::basic_block::BasicBlockID;
 use crate::bitcode::bitcode;
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::function;
@@ -37,6 +38,9 @@ use std::ptr::copy;
 ///
 /// The `POISON_PILL_PC` will mark the returning from the entry function.
 const POISON_PILL_PC: usize = usize::MAX;
+
+/// The `POISON_PILL_BASIC_BLOCK_ID` will mark the returning from the entry function.
+const POISON_PILL_BASIC_BLOCK_ID: usize = usize::MAX;
 
 /// Required minimum stack alignment.
 pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
@@ -90,6 +94,12 @@ pub struct Interpreter {
 
     /// Frame pointer.
     pub(in crate::interpreter) fp: *mut u8,
+
+    /// Previously executed basic block.
+    pub(in crate::interpreter) prev_basic_block: BasicBlockID,
+
+    /// Currently executed basic block.
+    pub(in crate::interpreter) curr_basic_block: BasicBlockID,
 
     /// Stack memory.
     stack_mem: (*mut u8, Layout),
@@ -256,6 +266,8 @@ impl Interpreter {
             pc: POISON_PILL_PC,
             sp,
             fp: sp,
+            prev_basic_block: POISON_PILL_BASIC_BLOCK_ID,
+            curr_basic_block: POISON_PILL_BASIC_BLOCK_ID,
             stack_mem,
             data_mem,
             stack_frames,
@@ -889,7 +901,26 @@ impl Interpreter {
 
         log::info!("Executing: {}", instruction);
 
-        /* Step 2: Execute instruction */
+        /* Step 2: Update previously/currently executed basic block */
+        let basic_block = match self.lookup_basic_block(self.pc) {
+            Some(basic_block) => basic_block,
+            None => {
+                let error = error::JitError::InvalidPC;
+                log::error!(
+                    "Unable to fetch next instruction (PC: {}): {}",
+                    stringify_address!(self.pc),
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        if basic_block != self.curr_basic_block {
+            self.prev_basic_block = self.curr_basic_block;
+            self.curr_basic_block = basic_block;
+        }
+
+        /* Step 3: Execute instruction */
         let result = match &*instruction.as_ref() {
             bitcode_instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
             bitcode_instruction::Instruction::Store(instr) => self.interpret_store(instr),
@@ -902,7 +933,7 @@ impl Interpreter {
             bitcode_instruction::Instruction::BinOp(instr) => self.interpret_bin_op(instr),
             bitcode_instruction::Instruction::CastOp(instr) => self.interpret_cast_op(instr),
             bitcode_instruction::Instruction::Gep(instr) => self.interpret_gep(instr),
-            bitcode_instruction::Instruction::Phi(instr) => todo!("TODO: Implement me!"),
+            bitcode_instruction::Instruction::Phi(instr) => self.interpret_phi(instr),
         };
 
         return result;
@@ -944,6 +975,31 @@ impl Interpreter {
                 return None;
             }
         }
+    }
+
+    /// Lookup basic block for given program counter
+    ///
+    /// * `pc`: Program counter
+    pub(in crate::interpreter) fn lookup_basic_block(&self, pc: usize) -> Option<BasicBlockID> {
+        let function = self.lookup_function(pc)?;
+
+        for basic_block in function.as_ref().basic_blocks.iter() {
+            let first_instruction = match basic_block.as_ref().instructions.first() {
+                Some(first_instruction) => first_instruction.clone(),
+                None => continue,
+            };
+
+            let last_instruction = match basic_block.as_ref().instructions.last() {
+                Some(last_instruction) => last_instruction.clone(),
+                None => continue,
+            };
+
+            if first_instruction.get_pc() <= pc && pc <= last_instruction.get_pc() {
+                return Some(basic_block.as_ref().get_id());
+            }
+        }
+
+        None
     }
 
     /// Read raw value from data/stack memory.
