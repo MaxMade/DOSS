@@ -907,7 +907,7 @@ impl Interpreter {
             None => {
                 let error = error::JitError::InvalidPC;
                 log::error!(
-                    "Unable to fetch next instruction (PC: {}): {}",
+                    "Unable to lookup current basic block (PC: {}): {}",
                     stringify_address!(self.pc),
                     error
                 );
@@ -935,6 +935,31 @@ impl Interpreter {
             bitcode_instruction::Instruction::Gep(instr) => self.interpret_gep(instr),
             bitcode_instruction::Instruction::Phi(instr) => self.interpret_phi(instr),
         };
+
+        /* Step 4: Recalculate currently executed basic block in case of previous call */
+        if self.pc > 0 {
+            if let Some(prev_instruction) = self.bitcode.instructions.get(self.pc - 1) {
+                if let bitcode_instruction::Instruction::Call(_) = &*prev_instruction.as_ref() {
+                    let basic_block = match self.lookup_basic_block(self.pc) {
+                        Some(basic_block) => basic_block,
+                        None => {
+                            let error = error::JitError::InvalidPC;
+                            log::error!(
+                                "Unable to lookup current basic block (PC: {}): {}",
+                                stringify_address!(self.pc),
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    if basic_block != self.curr_basic_block {
+                        self.prev_basic_block = self.curr_basic_block;
+                        self.curr_basic_block = basic_block;
+                    }
+                }
+            };
+        }
 
         return result;
     }
