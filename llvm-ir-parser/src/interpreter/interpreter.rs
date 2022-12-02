@@ -521,7 +521,7 @@ impl Interpreter {
                 }
             };
             for instruction in init_function.as_ref().instructions.iter() {
-                log::debug!("  {}", instruction);
+                log::debug!("  {}: {}", instruction.get_pc(), instruction);
             }
 
             /* Step 7: Generate call void @__llvm_ir_jit_init() */
@@ -898,17 +898,40 @@ impl Interpreter {
                 return Err(error);
             }
         };
+        let pc = instruction.get_pc();
 
         log::info!("Executing: {}", instruction);
 
-        /* Step 2: Update previously/currently executed basic block */
-        let basic_block = match self.lookup_basic_block(self.pc) {
+        /* Step 2: Recalculate currently executed basic block in case of previous call */
+        if pc > 0 {
+            if let Some(prev_instruction) = self.bitcode.instructions.get(pc - 1) {
+                if let bitcode_instruction::Instruction::Call(_) = &*prev_instruction.as_ref() {
+                    let basic_block = match self.lookup_basic_block(pc) {
+                        Some(basic_block) => basic_block,
+                        None => {
+                            let error = error::JitError::InvalidPC;
+                            log::error!(
+                                "Unable to lookup current basic block (PC: {}): {}",
+                                stringify_address!(pc),
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    self.curr_basic_block = basic_block;
+                }
+            };
+        }
+
+        /* Step 3: Update previously/currently executed basic block */
+        let basic_block = match self.lookup_basic_block(pc) {
             Some(basic_block) => basic_block,
             None => {
                 let error = error::JitError::InvalidPC;
                 log::error!(
                     "Unable to lookup current basic block (PC: {}): {}",
-                    stringify_address!(self.pc),
+                    stringify_address!(pc),
                     error
                 );
                 return Err(error);
@@ -920,7 +943,7 @@ impl Interpreter {
             self.curr_basic_block = basic_block;
         }
 
-        /* Step 3: Execute instruction */
+        /* Step 4: Execute instruction */
         let result = match &*instruction.as_ref() {
             bitcode_instruction::Instruction::Alloca(instr) => self.interpret_alloca(instr),
             bitcode_instruction::Instruction::Store(instr) => self.interpret_store(instr),
@@ -935,31 +958,6 @@ impl Interpreter {
             bitcode_instruction::Instruction::Gep(instr) => self.interpret_gep(instr),
             bitcode_instruction::Instruction::Phi(instr) => self.interpret_phi(instr),
         };
-
-        /* Step 4: Recalculate currently executed basic block in case of previous call */
-        if self.pc > 0 {
-            if let Some(prev_instruction) = self.bitcode.instructions.get(self.pc - 1) {
-                if let bitcode_instruction::Instruction::Call(_) = &*prev_instruction.as_ref() {
-                    let basic_block = match self.lookup_basic_block(self.pc) {
-                        Some(basic_block) => basic_block,
-                        None => {
-                            let error = error::JitError::InvalidPC;
-                            log::error!(
-                                "Unable to lookup current basic block (PC: {}): {}",
-                                stringify_address!(self.pc),
-                                error
-                            );
-                            return Err(error);
-                        }
-                    };
-
-                    if basic_block != self.curr_basic_block {
-                        self.prev_basic_block = self.curr_basic_block;
-                        self.curr_basic_block = basic_block;
-                    }
-                }
-            };
-        }
 
         return result;
     }
