@@ -74,11 +74,41 @@ impl interpreter::Interpreter {
         }
 
         /* Cleanup of pointers to parameters */
-        for param in &function.as_ref().parameters {
-            self.sp = unsafe { self.sp.add(param.as_ref().size()) };
-            let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
-            if reminder != 0 {
-                self.sp = unsafe { self.sp.add(interpreter::STACK_ALIGNMENT - reminder) };
+        if !function.as_ref().variadic {
+            for param in &function.as_ref().parameters {
+                self.sp = unsafe { self.sp.add(param.as_ref().size()) };
+                let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+                if reminder != 0 {
+                    self.sp = unsafe { self.sp.add(interpreter::STACK_ALIGNMENT - reminder) };
+                }
+            }
+        } else {
+            let prev_call_instr = match self.bitcode.instructions.get(pc - 1) {
+                Some(prev_call_instr) => prev_call_instr,
+                None => {
+                    let error = error::JitError::InvalidPC;
+                    log::error!(
+                        "Unable to process parameters of variadic call in ret instruction: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            match &*prev_call_instr.as_ref() {
+                crate::bitcode::instructions::instruction::Instruction::Call(call) => {
+                    for param in &call.parameters {
+                        self.sp = unsafe { self.sp.add(param.size()) };
+                        let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+                        if reminder != 0 {
+                            self.sp =
+                                unsafe { self.sp.add(interpreter::STACK_ALIGNMENT - reminder) };
+                        }
+                    }
+                }
+                _ => panic!(
+                    "Preceeding instruction relative to return address must be call instruction"
+                ),
             }
         }
 
