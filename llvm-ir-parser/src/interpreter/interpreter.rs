@@ -84,7 +84,7 @@ macro_rules! stringify_address {
 /// LLVM IR Interpreter
 pub struct Interpreter {
     /// Parsed LLVM bitcode.
-    bitcode: bitcode::Bitcode,
+    pub(in crate::interpreter) bitcode: bitcode::Bitcode,
 
     /// Program counter.
     pub(in crate::interpreter) pc: usize,

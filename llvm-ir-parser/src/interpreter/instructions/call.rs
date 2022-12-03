@@ -43,11 +43,6 @@ impl interpreter::Interpreter {
             _ => panic!("Operand of call instruction must be a function or function pointer!"),
         };
 
-        assert!(
-            !callee_function.as_ref().variadic,
-            "Currently variadic functions are not supported!"
-        );
-
         /* Skip internal debugging functions */
         if callee_function.as_ref().identifier.starts_with("llvm.dbg") {
             self.pc += 1;
