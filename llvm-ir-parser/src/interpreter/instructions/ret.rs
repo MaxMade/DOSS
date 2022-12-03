@@ -74,8 +74,12 @@ impl interpreter::Interpreter {
         }
 
         /* Cleanup of pointers to parameters */
-        for _param in &function.as_ref().parameters {
-            self.pop_ptr();
+        for param in &function.as_ref().parameters {
+            self.sp = unsafe { self.sp.add(param.as_ref().size()) };
+            let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+            if reminder != 0 {
+                self.sp = unsafe { self.sp.add(interpreter::STACK_ALIGNMENT - reminder) };
+            }
         }
 
         log::debug!("Old Stack Pointer: {}", stringify_address!(old_sp));
