@@ -68,13 +68,13 @@ impl interpreter::Interpreter {
             stringify_address!(ptr_ret_addr)
         );
 
-        /* Cleanup of pointers to parameters */
-        for _param in &function.as_ref().parameters {
+        /* Optionally: Cleanup of pointer to return value */
+        if let Some(_operand) = &ret.operand {
             self.pop_ptr();
         }
 
-        /* Optionally: Cleanup of pointer to return value */
-        if let Some(_operand) = &ret.operand {
+        /* Cleanup of pointers to parameters */
+        for _param in &function.as_ref().parameters {
             self.pop_ptr();
         }
 

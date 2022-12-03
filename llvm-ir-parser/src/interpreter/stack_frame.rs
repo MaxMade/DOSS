@@ -14,14 +14,14 @@ use crate::interpreter::values::value;
 /// ```
 /// | ...                    |
 /// +------------------------+
-/// | Ptr to Return Value    |
-/// +------------------------+
 /// | Parameter <n-1> (copy) |
 /// +------------------------+
 /// | ...                    |
 /// +------------------------+
 /// | Parameter 0 (copy)     |
 /// + -----------------------+
+/// | Ptr to Return Value    |
+/// +------------------------+
 /// | Return Addr.           |
 /// + -----------------------+ <- Frame Pointer
 /// | Frame Pointer          |
@@ -194,6 +194,34 @@ impl StackFrame {
             offset += interpreter::STACK_ALIGNMENT - reminder;
         }
 
+        /* Optional: Offset of the return value */
+        let ret_ty = match &*function.as_ref().ty.as_ref() {
+            crate::bitcode::blocks::r#type::Type::Function {
+                variadic: _,
+                ret_ty,
+                param_tys: _,
+            } => ret_ty.clone(),
+            _ => panic!("Type of function is non function type!"),
+        };
+
+        let offset_ret_value = match &*ret_ty.as_ref() {
+            crate::bitcode::blocks::r#type::Type::Void => None,
+            _ => {
+                let offset_ret_value = offset;
+
+                offset += size_of::<*mut u8>();
+
+                let alignment = interpreter::STACK_ALIGNMENT;
+
+                let reminder = offset % alignment;
+                if reminder != 0 {
+                    offset += alignment - reminder;
+                }
+
+                Some(offset_ret_value)
+            }
+        };
+
         /* Allocated memory for parameters  */
         let mut offset_parameters = HashMap::new();
         for param in function.as_ref().parameters.iter() {
@@ -210,30 +238,6 @@ impl StackFrame {
                 offset += alignment - reminder;
             }
         }
-
-        /* Optional: Offset of the return value */
-        let ret_ty = match &*function.as_ref().ty.as_ref() {
-            crate::bitcode::blocks::r#type::Type::Function {
-                variadic: _,
-                ret_ty,
-                param_tys: _,
-            } => ret_ty.clone(),
-            _ => panic!("Type of function is non function type!"),
-        };
-
-        let offset_ret_value = match &*ret_ty.as_ref() {
-            crate::bitcode::blocks::r#type::Type::Void => None,
-            _ => {
-                let alignment = interpreter::STACK_ALIGNMENT;
-
-                let reminder = offset % alignment;
-                if reminder != 0 {
-                    offset += alignment - reminder;
-                }
-
-                Some(offset)
-            }
-        };
 
         Self {
             alignment: maximum_alignment,

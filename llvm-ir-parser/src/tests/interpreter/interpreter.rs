@@ -1993,7 +1993,15 @@ fn main_phi_multiple_arguments() {
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test"), String::from("1"), String::from("2"), String::from("3")]);
+    let exit_value = interpreter.interpret(
+        String::from("main"),
+        vec![
+            String::from("test"),
+            String::from("1"),
+            String::from("2"),
+            String::from("3"),
+        ],
+    );
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 2);
