@@ -129,36 +129,6 @@ impl interpreter::Interpreter {
         /* Keep track of old stack pointer for referencing local variables. */
         let saved_sp = self.sp;
 
-        /* Push pointer to return value (if necessary) */
-        if let Some(dst_operand) = &call.dst_operand {
-            /* Get value for destination operand */
-            let dst_value = match dst_operand {
-                crate::bitcode::operand::Operand::Constant(_) => {
-                    panic!("Destination operand of call instruction must not be constant!")
-                }
-                crate::bitcode::operand::Operand::Function(_) => {
-                    panic!("Destination operand of call instruction must not be a function!")
-                }
-                crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me"),
-                crate::bitcode::operand::Operand::LocalVariable(local_var) => self
-                    .get_value_explicit_sp(local_var.clone(), &caller_stack_frame, saved_sp)
-                    .unwrap(),
-            };
-
-            /* Write pointer to memory */
-            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
-            let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
-            self.sp = unsafe { self.sp.sub(reminder) };
-            self.write_raw_value(dst_value.as_ptr(), self.sp.cast());
-
-            log::debug!(
-                "Value of {}: {} (Accessible via pointer: {})",
-                dst_operand,
-                dst_value,
-                stringify_address!(self.sp)
-            );
-        }
-
         /* Push copy of parameters */
         for param in call.parameters.iter().rev() {
             /* Get value for parameter */
@@ -198,6 +168,36 @@ impl interpreter::Interpreter {
             self.write_value(&value);
 
             log::debug!("Copied value of {}: {}", param, value);
+        }
+
+        /* Push pointer to return value (if necessary) */
+        if let Some(dst_operand) = &call.dst_operand {
+            /* Get value for destination operand */
+            let dst_value = match dst_operand {
+                crate::bitcode::operand::Operand::Constant(_) => {
+                    panic!("Destination operand of call instruction must not be constant!")
+                }
+                crate::bitcode::operand::Operand::Function(_) => {
+                    panic!("Destination operand of call instruction must not be a function!")
+                }
+                crate::bitcode::operand::Operand::GlobalVariable(_) => todo!("TODO: Implement me"),
+                crate::bitcode::operand::Operand::LocalVariable(local_var) => self
+                    .get_value_explicit_sp(local_var.clone(), &caller_stack_frame, saved_sp)
+                    .unwrap(),
+            };
+
+            /* Write pointer to memory */
+            self.sp = unsafe { self.sp.sub(size_of::<*mut u8>()) };
+            let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
+            self.sp = unsafe { self.sp.sub(reminder) };
+            self.write_raw_value(dst_value.as_ptr(), self.sp.cast());
+
+            log::debug!(
+                "Value of {}: {} (Accessible via pointer: {})",
+                dst_operand,
+                dst_value,
+                stringify_address!(self.sp)
+            );
         }
 
         /* Push return address */
