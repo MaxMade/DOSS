@@ -30,6 +30,10 @@ struct Cli {
     )]
     entry_fn: String,
 
+    /// Ignore metadata.
+    #[clap(long, value_parser, value_name = "ignore-metadata")]
+    ignore_metadata: bool,
+
     /// Bitcode name to operate on.
     #[clap(value_parser)]
     file: String,
@@ -73,7 +77,8 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     let mut bitreader = bitcode::bitreader::BitReader::new(bitcode);
 
     /* Create bitcode abstraction */
-    let bitcode = match bitcode::bitcode::Bitcode::new(&mut bitreader) {
+    let ignore_metadata = cli.ignore_metadata;
+    let bitcode = match bitcode::bitcode::Bitcode::new(&mut bitreader, ignore_metadata) {
         Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to create module from bitcode reader: {}", error);

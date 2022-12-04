@@ -18,7 +18,7 @@ fn main_return_0() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
