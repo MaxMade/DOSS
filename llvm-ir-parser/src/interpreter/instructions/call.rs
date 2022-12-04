@@ -1,11 +1,12 @@
 use core::mem::size_of;
 
+use crate::bitcode::blocks::{constant, r#type as ty};
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::values::value::AsPtr;
 
 use crate::bitcode::instructions::call;
 use crate::interpreter::interpreter;
-use crate::interpreter::values::value;
+use crate::interpreter::values::{struct_value, value};
 use crate::{error, stringify_address};
 
 impl interpreter::Interpreter {
@@ -116,6 +117,160 @@ impl interpreter::Interpreter {
 
             self.pc += 1;
             return Ok(());
+        } else if callee_function
+            .as_ref()
+            .identifier
+            .starts_with("llvm.va_start")
+        {
+            /* Get source value */
+            let src_operand = match call.parameters.get(0) {
+                Some(src_operand) => src_operand,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!("Unable to fetch source operand of llvm.va_start: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let src_value = self.get_value_from_operand(src_operand);
+            let src_value = match src_value {
+                value::Value::PointerValue(src_value) => src_value,
+                _ => panic!("Source operand of llvm.memcpy must be a pointer!"),
+            };
+
+            /* Search for definition of `struct __va_list_tag` */
+            let list_tag_ty = self.bitcode.types.iter().find(|e| {
+                if let ty::Type::Struct {
+                    name,
+                    packed: _,
+                    tys: _,
+                } = &*e.as_ref()
+                {
+                    if let Some(name) = name {
+                        if name == "struct __va_list_tag" {
+                            return true;
+                        }
+                    }
+                }
+                return false;
+            });
+
+            let list_tag_ty = match list_tag_ty {
+                Some(list_tag_ty) => list_tag_ty,
+                None => {
+                    let error = error::JitError::UnknownType;
+                    log::error!(
+                        "Unable to find __va_list_tag definition for call void @llvm.va_start: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            /* Get base pointer to variable arguments */
+            let base = match caller_function.as_ref().parameters.last() {
+                Some(non_variadic_parameter) => {
+                    /* Get pointer to last non-variadic parameter */
+                    let non_variadic_parameter_value = self
+                        .get_value(non_variadic_parameter.clone(), &caller_stack_frame)
+                        .unwrap();
+                    let mut ptr = non_variadic_parameter_value.as_ptr();
+
+                    /* Skip parameter */
+                    ptr = unsafe { ptr.add(non_variadic_parameter.as_ref().size()) };
+
+                    /* Align pointer */
+                    let reminder = (ptr as usize) % interpreter::STACK_ALIGNMENT;
+                    if reminder != 0 {
+                        ptr = unsafe { ptr.add(interpreter::STACK_ALIGNMENT - reminder) };
+                    }
+
+                    ptr
+                }
+                None => {
+                    /* Get current frame pointer */
+                    let mut ptr = self.fp;
+
+                    /* Skip frame poitner and pointer to return value */
+                    for _i in 0..2 {
+                        /* Skip pointer */
+                        ptr = unsafe { ptr.add(size_of::<*mut u8>()) };
+
+                        /* Align pointer */
+                        let reminder = (ptr as usize) % interpreter::STACK_ALIGNMENT;
+                        if reminder != 0 {
+                            ptr = unsafe { ptr.add(interpreter::STACK_ALIGNMENT - reminder) };
+                        }
+                    }
+
+                    ptr
+                }
+            };
+
+            /* Get types of members
+             * TODO: Sanity check!
+             */
+            let (gp_offset_ty, fp_offset_ty, overflow_arg_area_ty, reg_save_area_ty) =
+                match &*list_tag_ty.as_ref() {
+                    ty::Type::Struct {
+                        name: _,
+                        packed: _,
+                        tys,
+                    } => (
+                        tys.get(0).unwrap().clone(),
+                        tys.get(1).unwrap().clone(),
+                        tys.get(2).unwrap().clone(),
+                        tys.get(3).unwrap().clone(),
+                    ),
+                    _ => panic!("Type of __va_list_tag must be a structure!"),
+                };
+
+            /* Prepare gp_offset (integer value) */
+            let gp_offset_constant = constant::Constant::Null { ty: gp_offset_ty };
+            let gp_offset_constant = constant::ConstantRef::new(gp_offset_constant);
+
+            /* Prepare fp_offset (integer value) */
+            let fp_offset_constant = constant::Constant::Null { ty: fp_offset_ty };
+            let fp_offset_constant = constant::ConstantRef::new(fp_offset_constant);
+
+            /* Prepare overflow_arg_area (pointer value) */
+            let overflow_arg_area_constant = constant::Constant::Integer {
+                ty: overflow_arg_area_ty,
+                value: unsafe { base.add(40) } as isize,
+            };
+            let overflow_arg_area_constant = constant::ConstantRef::new(overflow_arg_area_constant);
+
+            /* Prepare reg_save_area (pointer value) */
+            let reg_save_area_constant = constant::Constant::Integer {
+                ty: reg_save_area_ty,
+                value: base as isize,
+            };
+            let reg_save_area_constant = constant::ConstantRef::new(reg_save_area_constant);
+
+            /* Prepare struct __va_list_tag */
+            let list_tag_constant = constant::Constant::Aggregate {
+                ty: list_tag_ty.clone(),
+                values: vec![
+                    gp_offset_constant,
+                    fp_offset_constant,
+                    overflow_arg_area_constant,
+                    reg_save_area_constant,
+                ],
+            };
+            let list_tag_constant = constant::ConstantRef::new(list_tag_constant);
+
+            /* Perform actual write */
+            let mut list_tag_value = value::Value::StructValue(struct_value::StructValue::new(
+                src_value.val,
+                list_tag_ty.clone(),
+            ));
+            let tmp_list_tag_value = value::Value::from(list_tag_constant);
+            value::Value::assign_val(&mut list_tag_value, &tmp_list_tag_value);
+            log::debug!("Value of {}: {}", src_operand, list_tag_value);
+            self.write_value(&list_tag_value);
+
+            self.pc += 1;
+            return Ok(());
         }
 
         /* Get associated stack frames */
@@ -126,7 +281,6 @@ impl interpreter::Interpreter {
 
         /* Push copy of parameters */
         for param in call.parameters.iter().rev() {
-            /* Get value for parameter */
             let mut value = match param {
                 crate::bitcode::operand::Operand::Constant(_) => self.get_value_from_operand(param),
                 crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me"),
