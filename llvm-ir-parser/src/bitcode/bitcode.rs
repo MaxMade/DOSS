@@ -108,6 +108,9 @@ pub struct Bitcode {
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub named_metadata: HashMap<String, metadata::MetadataRef>,
 
+    /// **Internal** flag to ignore metadata.
+    pub(in crate::bitcode) ignore_metadata: bool,
+
     /// **Internal** instruction count.
     pub(in crate::bitcode) instruction_count: usize,
     /// **Internal** stack of abbreviation ID widths.
@@ -218,6 +221,7 @@ impl Bitcode {
     /// Parse bitcode module.
     ///
     /// * `bitreader`: Bitstream reader
+    /// * `ignore_metadata`: Ignore metadata
     ///
     /// # Examples
     ///
@@ -227,9 +231,12 @@ impl Bitcode {
     /// // Prepare new bitstream reader
     /// let mut bitreader = crate::bitcode::bitreader::BitReader::new(bitcode);
     /// // Parse bitcode file
-    /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader).unwrap();
+    /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
     /// ```
-    pub fn new(bitreader: &mut bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn new(
+        bitreader: &mut bitreader::BitReader,
+        ignore_metadata: bool,
+    ) -> Result<Self, error::JitError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(bitreader) {
             log::error!("Unable to verify magic string: {}", error);
@@ -255,6 +262,8 @@ impl Bitcode {
             symtab: vec![],
             metadata: vec![],
             named_metadata: HashMap::new(),
+
+            ignore_metadata,
 
             instruction_count: 0,
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
@@ -947,16 +956,20 @@ impl Bitcode {
                 log::warn!("TODO: Skipping value symtab: {}", record);
             }
             codes::block_id::BlockID::Metadata => {
-                let _: PhantomData<metadata::Metadata> = match self.process_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process identification entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                if !self.ignore_metadata {
+                    let _: PhantomData<metadata::Metadata> = match self.process_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process identification entry: {}", error);
+                            return Err(error);
+                        }
+                    };
+                }
             }
             codes::block_id::BlockID::MetadataAttachment => {
-                log::warn!("TODO: Skipping metadata attachment ID record: {}", record);
+                if !self.ignore_metadata {
+                    log::warn!("TODO: Skipping metadata attachment ID record: {}", record);
+                }
             }
 
             codes::block_id::BlockID::Type => {
@@ -982,7 +995,9 @@ impl Bitcode {
                 log::warn!("TODO: Skipping operand bundle tags record: {}", record)
             }
             codes::block_id::BlockID::MetadataKind => {
-                log::warn!("TODO: Skipping metadata kind record: {}", record);
+                if !self.ignore_metadata {
+                    log::warn!("TODO: Skipping metadata kind record: {}", record);
+                }
             }
 
             codes::block_id::BlockID::Strtab => {

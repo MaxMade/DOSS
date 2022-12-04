@@ -17,7 +17,7 @@ fn main_return_0() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -42,7 +42,7 @@ fn main_return_0_debug() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -67,7 +67,7 @@ fn main_return_argc() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -95,7 +95,7 @@ fn main_return_argc_debug() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -123,7 +123,7 @@ fn main_return_fn() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -148,7 +148,7 @@ fn main_return_fn_debug() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -173,7 +173,7 @@ fn main_return_if_argc_with_one_arg() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -198,7 +198,7 @@ fn main_return_if_argc_with_one_arg() {
 //     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
 //     /* Parse bitcode file */
-//     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+//     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
 //     assert!(bitcode.is_ok());
 //     let bitcode = bitcode.unwrap();
 
@@ -223,7 +223,7 @@ fn main_return_if_argc_with_two_args() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -251,7 +251,7 @@ fn main_return_if_argc_with_two_args() {
 //     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
 //     /* Parse bitcode file */
-//     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+//     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
 //     assert!(bitcode.is_ok());
 //     let bitcode = bitcode.unwrap();
 
@@ -276,7 +276,7 @@ fn main_return_if_argc_with_three_args() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -309,7 +309,7 @@ fn main_return_if_argc_with_three_args() {
 //     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
 //     /* Parse bitcode file */
-//     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+//     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
 //     assert!(bitcode.is_ok());
 //     let bitcode = bitcode.unwrap();
 
@@ -334,7 +334,7 @@ fn main_cmp_signed_eq_zero_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -359,7 +359,7 @@ fn main_cmp_signed_eq_one_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -384,7 +384,7 @@ fn main_cmp_signed_eq_neg_one_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -409,7 +409,7 @@ fn main_cmp_unsigned_eq_zero_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -434,7 +434,7 @@ fn main_cmp_unsigned_eq_one_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -460,7 +460,7 @@ fn main_cmp_unsigned_eq_neg_one_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -485,7 +485,7 @@ fn main_cmp_signed_ne_zero_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -510,7 +510,7 @@ fn main_cmp_signed_ne_zero_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -535,7 +535,7 @@ fn main_cmp_signed_ne_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -560,7 +560,7 @@ fn main_cmp_signed_ne_one_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -585,7 +585,7 @@ fn main_cmp_signed_ne_neg_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -610,7 +610,7 @@ fn main_cmp_signed_ne_neg_one_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -635,7 +635,7 @@ fn main_cmp_unsigned_ne_zero_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -660,7 +660,7 @@ fn main_cmp_unsigned_ne_zero_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -685,7 +685,7 @@ fn main_cmp_unsigned_ne_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -710,7 +710,7 @@ fn main_cmp_unsigned_ne_one_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -735,7 +735,7 @@ fn main_cmp_unsigned_ne_neg_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -760,7 +760,7 @@ fn main_cmp_unsigned_ne_neg_one_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -785,7 +785,7 @@ fn main_cmp_signed_gt_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -810,7 +810,7 @@ fn main_cmp_unsigned_gt_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -835,7 +835,7 @@ fn main_cmp_unsigned_gt_neg_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -860,7 +860,7 @@ fn main_cmp_unsigned_gt_neg_one_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -885,7 +885,7 @@ fn main_cmp_signed_lt_zero_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -910,7 +910,7 @@ fn main_cmp_signed_lt_neg_one_zero() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -935,7 +935,7 @@ fn main_cmp_signed_lt_neg_one_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -960,7 +960,7 @@ fn main_cmp_unsigned_lt_zero_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -985,7 +985,7 @@ fn main_cmp_unsigned_lt_zero_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1010,7 +1010,7 @@ fn main_cmp_unsigned_lt_one_neg_one() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1035,7 +1035,7 @@ fn main_return_global_var() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1060,7 +1060,7 @@ fn main_add_signed() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1085,7 +1085,7 @@ fn main_add_unsigned() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1110,7 +1110,7 @@ fn main_add_signed_overflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1135,7 +1135,7 @@ fn main_add_signed_underflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1160,7 +1160,7 @@ fn main_add_unsigned_overflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1185,7 +1185,7 @@ fn main_sub_signed() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1210,7 +1210,7 @@ fn main_sub_signed_overflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1235,7 +1235,7 @@ fn main_sub_signed_underflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1260,7 +1260,7 @@ fn main_sub_unsigned() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1285,7 +1285,7 @@ fn main_sub_unsigned_underflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1310,7 +1310,7 @@ fn main_mul_signed() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1335,7 +1335,7 @@ fn main_mul_signed_overflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1360,7 +1360,7 @@ fn main_mul_signed_underflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1385,7 +1385,7 @@ fn main_mul_unsigned() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1410,7 +1410,7 @@ fn main_mul_unsigned_overflow() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1435,7 +1435,7 @@ fn main_udiv() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1460,7 +1460,7 @@ fn main_sdiv() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1485,7 +1485,7 @@ fn main_urem() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1510,7 +1510,7 @@ fn main_srem() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1535,7 +1535,7 @@ fn main_shl_unsigned() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1560,7 +1560,7 @@ fn main_shl_signed() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1585,7 +1585,7 @@ fn main_lshr_unsigned() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1610,7 +1610,7 @@ fn main_ashr_signed() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1635,7 +1635,7 @@ fn main_and() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1660,7 +1660,7 @@ fn main_or() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1685,7 +1685,7 @@ fn main_xor() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1710,7 +1710,7 @@ fn main_return_array_3() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1735,7 +1735,7 @@ fn main_for_loop() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1760,7 +1760,7 @@ fn main_nested_for_loop() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1785,7 +1785,7 @@ fn main_array_sum() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1810,7 +1810,7 @@ fn main_bubble_sort() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1835,7 +1835,7 @@ fn main_fake_init() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1860,7 +1860,7 @@ fn main_recursive_add() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1885,7 +1885,7 @@ fn main_fibonacci() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1910,7 +1910,7 @@ fn main_struct_sum() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1935,7 +1935,7 @@ fn main_fn_ptr() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1960,7 +1960,7 @@ fn main_phi_single_argument() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -1985,7 +1985,7 @@ fn main_phi_multiple_arguments() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
@@ -2018,7 +2018,7 @@ fn main_variadic_fn() {
     let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
     /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader);
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 

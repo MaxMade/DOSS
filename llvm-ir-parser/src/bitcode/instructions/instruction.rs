@@ -352,7 +352,11 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             }
             codes::opcode::FunctionCode::InstCall => todo!("Implement InstCall for {}", record),
             codes::opcode::FunctionCode::DebugLocAgain | codes::opcode::FunctionCode::DebugLoc => {
-                todo!("Implement DebugLoc for {}", record)
+                if !self.ignore_metadata {
+                    todo!("Implement DebugLoc for {}", record)
+                }
+
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstFence => todo!("Implement InstFence for {}", record),
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
@@ -531,14 +535,16 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
                 return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::DebugLocAgain | codes::opcode::FunctionCode::DebugLoc => {
-                let _: PhantomData<debug_loc::DebugLoc> = match self.process_unabbrev_record(record)
-                {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process debugLoc instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                if !self.ignore_metadata {
+                    let _: PhantomData<debug_loc::DebugLoc> =
+                        match self.process_unabbrev_record(record) {
+                            Ok(marker) => marker,
+                            Err(error) => {
+                                log::error!("Unable to process debugLoc instruction: {}", error);
+                                return Err(error);
+                            }
+                        };
+                }
 
                 return Ok(PhantomData::default());
             }
