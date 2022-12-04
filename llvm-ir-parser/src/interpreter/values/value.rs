@@ -12,8 +12,6 @@ use crate::interpreter::values::integer_value;
 use crate::interpreter::values::pointer_value;
 use crate::interpreter::values::struct_value;
 
-use core::iter;
-
 /// Value abstraction.
 #[derive(Debug, Clone)]
 pub enum Value {
@@ -196,99 +194,137 @@ impl Display for Value {
 
 impl From<constant::ConstantRef> for Value {
     fn from(constant: constant::ConstantRef) -> Self {
-        match &*constant.as_ref() {
-            constant::Constant::SetType { ty: _ } => {
-                panic!("Unable to convert Constant::SetType to Value!")
+        let mut ret = Self::new(std::ptr::null::<u8>() as *mut u8, constant.as_ref().typed());
+
+        match &*constant.as_ref().typed().as_ref() {
+            ty::Type::Numentry { .. } => {
+                panic!("Unable to convert Constant of type Numentry to Value!")
             }
-            constant::Constant::Null { ty } => {
-                Self::new(std::ptr::null::<u8>() as *mut u8, ty.clone())
+            ty::Type::Void => panic!("Unable to convert Constant of type Void to Value!"),
+            ty::Type::Float => todo!("TODO: Implement converting Constant of Type Float to Value!"),
+            ty::Type::Double => {
+                todo!("TODO: Implement converting Constant of Type Double to Double!")
             }
-            constant::Constant::Integer { ty, value } => {
-                let mut ret = Self::new(std::ptr::null::<u8>() as *mut u8, ty.clone());
-                match &mut ret {
-                    Value::BoolValue(ret) => ret.val = *value != 0,
-                    Value::Int8Value(ret) => ret.val = *value as i8,
-                    Value::Int16Value(ret) => ret.val = *value as i16,
-                    Value::Int32Value(ret) => ret.val = *value as i32,
-                    Value::Int64Value(ret) => ret.val = *value as i64,
-                    _ => panic!("Expected integer (or boolean) value for integer constant!"),
+            ty::Type::Label => panic!("Unable to convert Constant of type Label to Value!"),
+            ty::Type::Integer { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Integer { ty: _, value } => match &mut ret {
+                        Value::BoolValue(ret) => ret.val = *value != 0,
+                        Value::Int8Value(ret) => ret.val = *value as i8,
+                        Value::Int16Value(ret) => ret.val = *value as i16,
+                        Value::Int32Value(ret) => ret.val = *value as i32,
+                        Value::Int64Value(ret) => ret.val = *value as i64,
+                        _ => panic!("Expected integer (or boolean) value for integer constant!"),
+                    },
+                    constant::Constant::Null { ty: _ } => match &mut ret {
+                        Value::BoolValue(ret) => ret.val = false,
+                        Value::Int8Value(ret) => ret.val = 0,
+                        Value::Int16Value(ret) => ret.val = 0,
+                        Value::Int32Value(ret) => ret.val = 0,
+                        Value::Int64Value(ret) => ret.val = 0,
+                        _ => panic!("Expected integer (or boolean) value for integer constant!"),
+                    },
+                    _ => panic!("Expected integer (or boolean) constant for integer type!"),
                 }
 
-                ret
+                return ret;
             }
-            constant::Constant::Float { ty: _, value: _ } => todo!(),
-            constant::Constant::Aggregate { ty, values } => {
-                match &*ty.as_ref() {
-                    ty::Type::Struct {
-                        name: _,
-                        packed: _,
-                        tys: _,
-                    } => {
-                        /* Create empty struct value */
-                        let mut struct_value = struct_value::StructValue::new(
-                            std::ptr::null::<u8>() as *mut u8,
-                            ty.clone(),
-                        );
+            ty::Type::Pointer { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Integer { ty: _, value } => match &mut ret {
+                        Value::PointerValue(ret) => ret.val = *value as *mut u8,
+                        _ => panic!("Expected pointer value for pointer constant!"),
+                    },
+                    _ => panic!("Expected pointer constant for pointer type!"),
+                }
 
-                        /* Create values from (constant) data */
-                        let data_values: Vec<Value> =
-                            values.iter().map(|e| Self::from(e.clone())).collect();
+                return ret;
+            }
+            ty::Type::Array { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Data { ty: _, values } => {
+                        match &mut ret {
+                            Value::ArrayValue(ret) => {
+                                /* Create values from constant values */
+                                let constant_values = values
+                                    .iter()
+                                    .map(|e| {
+                                        let e = match e {
+                                            operand::Operand::Constant(constant) => constant,
+                                            _ => panic!(
+                                                "Expected data of constants for constant values!"
+                                            ),
+                                        };
+                                        Self::from(e.clone())
+                                    })
+                                    .collect::<Vec<Self>>();
 
-                        /* Assign data values to struct-member values */
-                        for (struct_member_value, data_value) in
-                            iter::zip(struct_value.vals.iter_mut(), data_values.iter())
-                        {
-                            Self::assign_val(struct_member_value, data_value);
+                                /* Assign constant values to array values */
+                                for (array_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Self::assign_val(array_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected array value for array constant!"),
                         }
-
-                        /* Return final value */
-                        Self::StructValue(struct_value)
                     }
-                    _ => todo!("TODO: Implement From<{}> for Value!", constant),
-                }
-            }
-            constant::Constant::CString { ty: _, value: _ } => {
-                todo!("TODO: Implement From<Constant::CString> for Value!")
-            }
-            constant::Constant::CeCast {
-                opcode: _,
-                ty: _,
-                operand: _,
-            } => panic!("Unable to convert Constant::CeCast to Value!"),
-            constant::Constant::Data { ty, values } => {
-                match &*ty.as_ref() {
-                    ty::Type::Array {
-                        len: _,
-                        ty: _element_ty,
-                    } => {
-                        /* Create empty array value */
-                        let mut array_value = array_value::ArrayValue::new(
-                            std::ptr::null::<u8>() as *mut u8,
-                            ty.clone(),
-                        );
+                    constant::Constant::Aggregate { ty: _, values } => {
+                        match &mut ret {
+                            Value::ArrayValue(ret) => {
+                                /* Create values from constant values */
+                                let constant_values = values
+                                    .iter()
+                                    .map(|e| Self::from(e.clone()))
+                                    .collect::<Vec<Self>>();
 
-                        /* Create values from (constant) data */
-                        let data_values: Vec<Value> = values.iter().map(|e| {
-                            let e = match e {
-                                crate::bitcode::operand::Operand::Constant(constant) => constant.clone(),
-                                _ => todo!("TODO: Handle constant array consisting of non-constant members correctly!"),
-                            };
-
-                            Self::from(e)
-                        }).collect();
-
-                        /* Assign data values to array-member values */
-                        for (array_member_value, data_value) in
-                            iter::zip(array_value.vals.iter_mut(), data_values.iter())
-                        {
-                            Self::assign_val(array_member_value, data_value);
+                                /* Assign constant values to array values */
+                                for (array_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Self::assign_val(array_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected array value for array constant!"),
                         }
-
-                        /* Return final value */
-                        Self::ArrayValue(array_value)
                     }
-                    _ => todo!("TODO: Implement From<{}> for Value!", constant),
+                    _ => panic!("Expected data/Aggregate constant for array type!"),
                 }
+
+                return ret;
+            }
+            ty::Type::Metadata => panic!("Unable to convert Constant of type Metadata to Value!"),
+            ty::Type::Struct { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Aggregate { ty: _, values } => {
+                        match &mut ret {
+                            Value::StructValue(ret) => {
+                                /* Create values from constant values */
+                                let constant_values = values
+                                    .iter()
+                                    .map(|e| Self::from(e.clone()))
+                                    .collect::<Vec<Self>>();
+
+                                /* Assign constant values to array values */
+                                for (struct_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Self::assign_val(struct_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected struct value for struct constant!"),
+                        }
+                    }
+                    _ => panic!("Expected struct constant for struct type!"),
+                }
+
+                return ret;
+            }
+            ty::Type::Function { .. } => {
+                panic!("Unable to convert Constant of type Function to Value!")
+            }
+            ty::Type::StructName { .. } => {
+                panic!("Unable to convert Constant of type StructName to Value!")
             }
         }
     }
