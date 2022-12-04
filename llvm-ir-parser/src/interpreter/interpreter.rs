@@ -43,23 +43,7 @@ const POISON_PILL_PC: usize = usize::MAX;
 const POISON_PILL_BASIC_BLOCK_ID: usize = usize::MAX;
 
 /// Required minimum stack alignment.
-pub const STACK_ALIGNMENT: usize = if cfg!(target_arch = "x86") {
-    16
-} else if cfg!(target_arch = "x86_64") {
-    16
-} else if cfg!(target_arch = "mips") {
-    8
-} else if cfg!(target_arch = "powerpc") {
-    8
-} else if cfg!(target_arch = "powerpc64") {
-    16
-} else if cfg!(target_arch = "arm") {
-    8
-} else if cfg!(target_arch = "aarch64") {
-    16
-} else {
-    16
-};
+pub const STACK_ALIGNMENT: usize = size_of::<*mut u8>();
 
 #[macro_export]
 macro_rules! stringify_address {
