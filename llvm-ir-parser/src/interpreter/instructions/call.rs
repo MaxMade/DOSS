@@ -271,6 +271,14 @@ impl interpreter::Interpreter {
 
             self.pc += 1;
             return Ok(());
+        } else if callee_function
+            .as_ref()
+            .identifier
+            .starts_with("llvm.va_end")
+        {
+            /* Nothing to do here! */
+            self.pc += 1;
+            return Ok(());
         }
 
         /* Get associated stack frames */
