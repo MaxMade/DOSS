@@ -643,7 +643,7 @@ impl Interpreter {
                 ret_ty: ty::TypeRef::new(ty::Type::Void),
                 param_tys: Vec::new(),
             }),
-            codes::calling_convention::CallingCollectionCode::CCC,
+            codes::calling_convention::CallingConventionCode::CCC,
             false,
             codes::linkage_code::LinkageCode::External,
             codes::visibility_code::VisibilityCode::Default,
