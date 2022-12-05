@@ -14,5 +14,5 @@ int sum(int num_args, ...) {
 
 int main (int argc, char *argv[])
 {
-	return sum(4, 1, 2, 3, 4);
+	return sum(8, 1, 2, 3, 4, 5, 6, 7, 8);
 }
