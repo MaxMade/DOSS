@@ -2037,5 +2037,5 @@ fn main_variadic_fn() {
     );
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 10);
+    assert_eq!(exit_value, 36);
 }
