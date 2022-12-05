@@ -236,7 +236,7 @@ impl interpreter::Interpreter {
             /* Prepare overflow_arg_area (pointer value) */
             let overflow_arg_area_constant = constant::Constant::Integer {
                 ty: overflow_arg_area_ty,
-                value: unsafe { base.add(40) } as isize,
+                value: unsafe { base.add(48) } as isize,
             };
             let overflow_arg_area_constant = constant::ConstantRef::new(overflow_arg_area_constant);
 
