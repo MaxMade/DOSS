@@ -374,7 +374,7 @@ impl Bitcode {
                     {
                         Some(abbreviation_definitions) => abbreviation_definitions,
                         None => {
-                            let error = error::JitError::UnkownAbbrevationDefinitionID;
+                            let error = error::JitError::UnknownAbbrevationDefinitionID;
                             log::error!("Unable to find abbreviation definition: {}", error);
                             return Err(error);
                         }
@@ -386,7 +386,7 @@ impl Bitcode {
                     {
                         Some(abbreviation_definition) => abbreviation_definition,
                         None => {
-                            let error = error::JitError::UnkownAbbrevationDefinitionID;
+                            let error = error::JitError::UnknownAbbrevationDefinitionID;
                             log::error!("Unable to find abbreviation definition: {}", error);
                             return Err(error);
                         }
