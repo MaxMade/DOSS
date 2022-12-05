@@ -8,7 +8,7 @@ use core::fmt::Display;
 ///
 /// See [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record) and [Calling Conventions](https://llvm.org/docs/LangRef.html#calling-conventions).
 #[derive(Debug, PartialEq, Eq, Clone)]
-pub enum CallingCollectionCode {
+pub enum CallingConventionCode {
     /// C-Style calling convention.
     CCC = 0,
     /// Fast calling convention.
@@ -45,33 +45,33 @@ pub enum CallingCollectionCode {
     ArmAapcsVfpCC = 68,
 }
 
-impl Display for CallingCollectionCode {
+impl Display for CallingConventionCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            CallingCollectionCode::CCC => write!(f, "C Calling Convention"),
-            CallingCollectionCode::FastCC => write!(f, "Fast Calling Convention"),
-            CallingCollectionCode::ColdCC => write!(f, "Cold Calling Convention"),
-            CallingCollectionCode::WebkitJsCC => write!(f, "Webkit JavaScript Calling Convention"),
-            CallingCollectionCode::AnyRegCC => write!(f, "AnyReg Calling Convention"),
-            CallingCollectionCode::PreserveMostCC => write!(f, "PreserveMost Calling Convention"),
-            CallingCollectionCode::PreserveAllCC => write!(f, "PreserveAll Calling Convention"),
-            CallingCollectionCode::SwiftCC => write!(f, "Swift Calling Convention"),
-            CallingCollectionCode::CxxFastTlsCC => write!(f, "Cxx Fast Tls Calling Convention"),
-            CallingCollectionCode::TailCC => write!(f, "Tail Calling Convention"),
-            CallingCollectionCode::CfGuardCheckCC => write!(f, "CF Guard Check Calling Convention"),
-            CallingCollectionCode::SwiftTailCC => write!(f, "Swift Tail Calling Convention"),
-            CallingCollectionCode::X86StdCallCC => {
+            CallingConventionCode::CCC => write!(f, "C Calling Convention"),
+            CallingConventionCode::FastCC => write!(f, "Fast Calling Convention"),
+            CallingConventionCode::ColdCC => write!(f, "Cold Calling Convention"),
+            CallingConventionCode::WebkitJsCC => write!(f, "Webkit JavaScript Calling Convention"),
+            CallingConventionCode::AnyRegCC => write!(f, "AnyReg Calling Convention"),
+            CallingConventionCode::PreserveMostCC => write!(f, "PreserveMost Calling Convention"),
+            CallingConventionCode::PreserveAllCC => write!(f, "PreserveAll Calling Convention"),
+            CallingConventionCode::SwiftCC => write!(f, "Swift Calling Convention"),
+            CallingConventionCode::CxxFastTlsCC => write!(f, "Cxx Fast Tls Calling Convention"),
+            CallingConventionCode::TailCC => write!(f, "Tail Calling Convention"),
+            CallingConventionCode::CfGuardCheckCC => write!(f, "CF Guard Check Calling Convention"),
+            CallingConventionCode::SwiftTailCC => write!(f, "Swift Tail Calling Convention"),
+            CallingConventionCode::X86StdCallCC => {
                 write!(f, "X86 Standard Call Calling Convention")
             }
-            CallingCollectionCode::X86FastCallCC => write!(f, "X86 Fast Call Calling Convention"),
-            CallingCollectionCode::ArmApcsCC => write!(f, "Arm APCS Calling Convention"),
-            CallingCollectionCode::ArmAapcsCC => write!(f, "Arm AAPCS Calling Convention"),
-            CallingCollectionCode::ArmAapcsVfpCC => write!(f, "Arm AAPCS Vfp Calling Convention"),
+            CallingConventionCode::X86FastCallCC => write!(f, "X86 Fast Call Calling Convention"),
+            CallingConventionCode::ArmApcsCC => write!(f, "Arm APCS Calling Convention"),
+            CallingConventionCode::ArmAapcsCC => write!(f, "Arm AAPCS Calling Convention"),
+            CallingConventionCode::ArmAapcsVfpCC => write!(f, "Arm AAPCS Vfp Calling Convention"),
         }
     }
 }
 
-impl TryFrom<usize> for CallingCollectionCode {
+impl TryFrom<usize> for CallingConventionCode {
     type Error = error::JitError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {

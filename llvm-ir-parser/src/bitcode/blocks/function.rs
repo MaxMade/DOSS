@@ -53,7 +53,7 @@ pub struct Function {
     /// Return type.
     pub ret_ty: ty::TypeRef,
     /// Calling convention.
-    pub calling_convention: codes::calling_convention::CallingCollectionCode,
+    pub calling_convention: codes::calling_convention::CallingConventionCode,
     /// Function prototype flag.
     pub prototype: bool,
     /// Linkage.
@@ -84,7 +84,7 @@ impl Function {
         identifier: String,
         parameters: Vec<local_variable::LocalVariableRef>,
         ty: ty::TypeRef,
-        calling_convention: codes::calling_convention::CallingCollectionCode,
+        calling_convention: codes::calling_convention::CallingConventionCode,
         prototype: bool,
         linkage: codes::linkage_code::LinkageCode,
         visibility: codes::visibility_code::VisibilityCode,
@@ -339,7 +339,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
         };
 
         let calling_convention =
-            match codes::calling_convention::CallingCollectionCode::try_from(calling_convention) {
+            match codes::calling_convention::CallingConventionCode::try_from(calling_convention) {
                 Ok(calling_convention) => calling_convention,
                 Err(error) => {
                     log::error!(
