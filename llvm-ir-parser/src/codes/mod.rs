@@ -7,7 +7,7 @@ pub mod calling_convention;
 pub mod checksum_kind;
 pub mod comdat_selection_kind_code;
 pub mod constant_code;
-pub mod debug_emissone_kind;
+pub mod debug_emisson_kind;
 pub mod debug_info_code;
 pub mod dll_storage_class_clode;
 pub mod dwarf_code;
