@@ -51,7 +51,7 @@ pub enum Metadata {
         flags: Option<MetadataRef>,
         runtime_version: usize,
         split_debug_filename: Option<MetadataRef>,
-        emission_kind: codes::debug_emissone_kind::DebugEmissionKind,
+        emission_kind: codes::debug_emisson_kind::DebugEmissionKind,
         enum_types: Option<MetadataRef>,
         retained_types: Option<MetadataRef>,
         list_subprograms: Option<MetadataRef>,
@@ -1560,7 +1560,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
                 let emission_kind =
-                    match codes::debug_emissone_kind::DebugEmissionKind::try_from(emission_kind) {
+                    match codes::debug_emisson_kind::DebugEmissionKind::try_from(emission_kind) {
                         Ok(emission_kind) => emission_kind,
                         Err(error) => {
                             log::error!(
