@@ -685,24 +685,53 @@ impl bitcode::Bitcode {
     }
 }
 
-pub trait TerminatorInstructionCheck {
+pub trait TerminatorInstruction {
     /// Check if instruction is terminator instruction.
     fn is_terminator(&self) -> bool;
 }
 
-pub trait AtomicInstructionCheck {
+pub trait AtomicInstruction {
     /// Check if instruction is atomic instruction.
     fn is_atomic(&self) -> bool;
 }
 
-pub trait BinaryInstructionCheck {
+pub trait BinaryInstruction {
     /// Check if instruction is binary instruction.
     fn is_binary(&self) -> bool;
+
+    /// Get left source operand.
+    ///
+    /// # Panics
+    /// If the provided instruction is a non-binary operation, `get_left_operand` will panic.
+    fn get_left_operand(&self) -> operand::Operand;
+
+    /// Get right source operand.
+    ///
+    /// # Panics
+    /// If the provided instruction is a non-binary operation, `get_right_operand` will panic.
+    fn get_right_operand(&self) -> operand::Operand;
 }
 
-pub trait UnaryInstructionCheck {
+pub trait UnaryInstruction {
     /// Check if instruction is unary instruction.
     fn is_unary(&self) -> bool;
+
+    /// Get source operand.
+    ///
+    /// # Panics
+    /// If the provided instruction is a non-unary operation, `get_src_operand` will panic.
+    fn get_src_operand(&self) -> operand::Operand;
+}
+
+pub trait HasDestinationOperand {
+    /// Check if instruction has a destination operand.
+    fn has_result(&self) -> bool;
+
+    /// Get destination operand.
+    ///
+    /// # Panics
+    /// If the provided instruction has no result, `get_destination_operand` will panic.
+    fn get_destination_operand(&self) -> operand::Operand;
 }
 
 impl ProgramCounter for Instruction {
@@ -724,7 +753,7 @@ impl ProgramCounter for Instruction {
     }
 }
 
-impl TerminatorInstructionCheck for Instruction {
+impl TerminatorInstruction for Instruction {
     fn is_terminator(&self) -> bool {
         match self {
             Instruction::Alloca(instr) => instr.is_terminator(),
@@ -743,7 +772,7 @@ impl TerminatorInstructionCheck for Instruction {
     }
 }
 
-impl AtomicInstructionCheck for Instruction {
+impl AtomicInstruction for Instruction {
     fn is_atomic(&self) -> bool {
         match self {
             Instruction::Alloca(instr) => instr.is_atomic(),
@@ -762,7 +791,7 @@ impl AtomicInstructionCheck for Instruction {
     }
 }
 
-impl UnaryInstructionCheck for Instruction {
+impl UnaryInstruction for Instruction {
     fn is_unary(&self) -> bool {
         match self {
             Instruction::Alloca(instr) => instr.is_unary(),
@@ -779,9 +808,26 @@ impl UnaryInstructionCheck for Instruction {
             Instruction::Phi(instr) => instr.is_unary(),
         }
     }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        match self {
+            Instruction::Alloca(instr) => instr.get_src_operand(),
+            Instruction::Store(instr) => instr.get_src_operand(),
+            Instruction::Load(instr) => instr.get_src_operand(),
+            Instruction::Ret(instr) => instr.get_src_operand(),
+            Instruction::Call(instr) => instr.get_src_operand(),
+            Instruction::DebugLoc(instr) => instr.get_src_operand(),
+            Instruction::ICmp(instr) => instr.get_src_operand(),
+            Instruction::Br(instr) => instr.get_src_operand(),
+            Instruction::BinOp(instr) => instr.get_src_operand(),
+            Instruction::CastOp(instr) => instr.get_src_operand(),
+            Instruction::Gep(instr) => instr.get_src_operand(),
+            Instruction::Phi(instr) => instr.get_src_operand(),
+        }
+    }
 }
 
-impl BinaryInstructionCheck for Instruction {
+impl BinaryInstruction for Instruction {
     fn is_binary(&self) -> bool {
         match self {
             Instruction::Alloca(instr) => instr.is_binary(),
@@ -796,6 +842,76 @@ impl BinaryInstructionCheck for Instruction {
             Instruction::CastOp(instr) => instr.is_binary(),
             Instruction::Gep(instr) => instr.is_binary(),
             Instruction::Phi(instr) => instr.is_binary(),
+        }
+    }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        match self {
+            Instruction::Alloca(instr) => instr.get_left_operand(),
+            Instruction::Store(instr) => instr.get_left_operand(),
+            Instruction::Load(instr) => instr.get_left_operand(),
+            Instruction::Ret(instr) => instr.get_left_operand(),
+            Instruction::Call(instr) => instr.get_left_operand(),
+            Instruction::DebugLoc(instr) => instr.get_left_operand(),
+            Instruction::ICmp(instr) => instr.get_left_operand(),
+            Instruction::Br(instr) => instr.get_left_operand(),
+            Instruction::BinOp(instr) => instr.get_left_operand(),
+            Instruction::CastOp(instr) => instr.get_left_operand(),
+            Instruction::Gep(instr) => instr.get_left_operand(),
+            Instruction::Phi(instr) => instr.get_left_operand(),
+        }
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        match self {
+            Instruction::Alloca(instr) => instr.get_right_operand(),
+            Instruction::Store(instr) => instr.get_right_operand(),
+            Instruction::Load(instr) => instr.get_right_operand(),
+            Instruction::Ret(instr) => instr.get_right_operand(),
+            Instruction::Call(instr) => instr.get_right_operand(),
+            Instruction::DebugLoc(instr) => instr.get_right_operand(),
+            Instruction::ICmp(instr) => instr.get_right_operand(),
+            Instruction::Br(instr) => instr.get_right_operand(),
+            Instruction::BinOp(instr) => instr.get_right_operand(),
+            Instruction::CastOp(instr) => instr.get_right_operand(),
+            Instruction::Gep(instr) => instr.get_right_operand(),
+            Instruction::Phi(instr) => instr.get_right_operand(),
+        }
+    }
+}
+
+impl HasDestinationOperand for Instruction {
+    fn has_result(&self) -> bool {
+        match self {
+            Instruction::Alloca(instr) => instr.has_result(),
+            Instruction::Store(instr) => instr.has_result(),
+            Instruction::Load(instr) => instr.has_result(),
+            Instruction::Ret(instr) => instr.has_result(),
+            Instruction::Call(instr) => instr.has_result(),
+            Instruction::DebugLoc(instr) => instr.has_result(),
+            Instruction::ICmp(instr) => instr.has_result(),
+            Instruction::Br(instr) => instr.has_result(),
+            Instruction::BinOp(instr) => instr.has_result(),
+            Instruction::CastOp(instr) => instr.has_result(),
+            Instruction::Gep(instr) => instr.has_result(),
+            Instruction::Phi(instr) => instr.has_result(),
+        }
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        match self {
+            Instruction::Alloca(instr) => instr.get_destination_operand(),
+            Instruction::Store(instr) => instr.get_destination_operand(),
+            Instruction::Load(instr) => instr.get_destination_operand(),
+            Instruction::Ret(instr) => instr.get_destination_operand(),
+            Instruction::Call(instr) => instr.get_destination_operand(),
+            Instruction::DebugLoc(instr) => instr.get_destination_operand(),
+            Instruction::ICmp(instr) => instr.get_destination_operand(),
+            Instruction::Br(instr) => instr.get_destination_operand(),
+            Instruction::BinOp(instr) => instr.get_destination_operand(),
+            Instruction::CastOp(instr) => instr.get_destination_operand(),
+            Instruction::Gep(instr) => instr.get_destination_operand(),
+            Instruction::Phi(instr) => instr.get_destination_operand(),
         }
     }
 }

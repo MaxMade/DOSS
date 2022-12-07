@@ -21,7 +21,7 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
-use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
 
 /// Module Function
 ///

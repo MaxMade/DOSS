@@ -1,7 +1,8 @@
-use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
-use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
-use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
-use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::codes;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -40,27 +41,49 @@ impl ProgramCounter for DebugLoc {
     }
 }
 
-impl AtomicInstructionCheck for DebugLoc {
+impl AtomicInstruction for DebugLoc {
     fn is_atomic(&self) -> bool {
         false
     }
 }
 
-impl BinaryInstructionCheck for DebugLoc {
+impl BinaryInstruction for DebugLoc {
     fn is_binary(&self) -> bool {
         false
     }
+
+    fn get_left_operand(&self) -> crate::bitcode::operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> crate::bitcode::operand::Operand {
+        panic!()
+    }
 }
 
-impl TerminatorInstructionCheck for DebugLoc {
+impl TerminatorInstruction for DebugLoc {
     fn is_terminator(&self) -> bool {
         false
     }
 }
 
-impl UnaryInstructionCheck for DebugLoc {
+impl UnaryInstruction for DebugLoc {
     fn is_unary(&self) -> bool {
         false
+    }
+
+    fn get_src_operand(&self) -> crate::bitcode::operand::Operand {
+        panic!()
+    }
+}
+
+impl HasDestinationOperand for DebugLoc {
+    fn has_result(&self) -> bool {
+        false
+    }
+
+    fn get_destination_operand(&self) -> crate::bitcode::operand::Operand {
+        panic!()
     }
 }
 

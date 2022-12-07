@@ -1,8 +1,9 @@
 use crate::bitcode::blocks::r#type::Typed;
-use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
-use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
-use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
-use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
@@ -53,27 +54,49 @@ impl ProgramCounter for Gep {
     }
 }
 
-impl AtomicInstructionCheck for Gep {
+impl AtomicInstruction for Gep {
     fn is_atomic(&self) -> bool {
         false
     }
 }
 
-impl BinaryInstructionCheck for Gep {
+impl BinaryInstruction for Gep {
     fn is_binary(&self) -> bool {
         false
     }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        panic!()
+    }
 }
 
-impl TerminatorInstructionCheck for Gep {
+impl TerminatorInstruction for Gep {
     fn is_terminator(&self) -> bool {
         false
     }
 }
 
-impl UnaryInstructionCheck for Gep {
+impl UnaryInstruction for Gep {
     fn is_unary(&self) -> bool {
-        false
+        true
+    }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        self.src_operand.clone()
+    }
+}
+
+impl HasDestinationOperand for Gep {
+    fn has_result(&self) -> bool {
+        true
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        self.dst_operand.clone()
     }
 }
 
