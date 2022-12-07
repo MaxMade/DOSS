@@ -25,6 +25,7 @@ use crate::codes::abbreviation_id;
 use crate::{codes, error};
 
 use crate::bitcode::health_check::CheckHealth;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::program_counter::ProgramCounter;
 
 /// Initial abbreviation definition width.
@@ -478,6 +479,64 @@ impl Bitcode {
                         }
                     }
                     _ => { /* Nothing to do here */ }
+                }
+            }
+        }
+
+        /* Allocate unique local identifier for lables */
+        for function in module.functions.iter().map(|e| e.as_ref()) {
+            let mut local_identifier_cnt = function.parameters.len();
+
+            /* Update local variables and create map for old to new basic block ID */
+            let mut basic_block_id_map = HashMap::new();
+            for basic_block in function.basic_blocks.iter().map(|e| e.as_ref()) {
+                /* Save new basic block ID */
+                basic_block_id_map.insert(basic_block.get_id(), local_identifier_cnt);
+
+                /* Increment local identifier count */
+                local_identifier_cnt += 1;
+
+                /* Patch identifier of local variables */
+                for instruction in basic_block.instructions.iter().map(|e| e.as_ref()) {
+                    if instruction.has_result() {
+                        let dst_operand = instruction.get_destination_operand();
+                        if let operand::Operand::LocalVariable(local_var) = dst_operand {
+                            local_var.as_mut().identifier = local_identifier_cnt;
+                            local_identifier_cnt += 1;
+                        }
+                    }
+                }
+            }
+
+            /* Update basic block IDs */
+            for mut basic_block in function.basic_blocks.iter().map(|e| e.as_mut()) {
+                let new_id = basic_block_id_map.get(&basic_block.get_id()).unwrap();
+                basic_block.id = *new_id;
+
+                for mut instruction in basic_block.instructions.iter().map(|e| e.as_mut()) {
+                    match &mut *instruction {
+                        instruction::Instruction::Br(br) => {
+                            if let Some(dst_label) = br.dst_label {
+                                br.dst_label = Some(*basic_block_id_map.get(&dst_label).unwrap());
+                            }
+
+                            if let Some(if_true_dst_label) = br.if_true_dst_label {
+                                br.if_true_dst_label =
+                                    Some(*basic_block_id_map.get(&if_true_dst_label).unwrap());
+                            }
+
+                            if let Some(if_false_dst_label) = br.if_false_dst_label {
+                                br.if_false_dst_label =
+                                    Some(*basic_block_id_map.get(&if_false_dst_label).unwrap());
+                            }
+                        }
+                        instruction::Instruction::Phi(phi) => {
+                            for (old_id, _) in phi.src_operands.iter_mut() {
+                                *old_id = *basic_block_id_map.get(old_id).unwrap();
+                            }
+                        }
+                        _ => { /* Nothing to do here! */ }
+                    }
                 }
             }
         }

@@ -151,7 +151,7 @@ impl Function {
         ty: ty::TypeRef,
     ) -> Result<local_variable::LocalVariableRef, error::JitError> {
         let local_variable = local_variable::LocalVariable {
-            identifier: self.parameters.len() + self.local_variables.len() + 1,
+            identifier: self.parameters.len() + self.local_variables.len(),
             ty,
             attributes: vec![],
         };
