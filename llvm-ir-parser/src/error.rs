@@ -158,6 +158,11 @@ pub enum JitError {
     /// A LLVM IR bitcode file may contain a version number indicating the current format revision.
     /// If an unexpected number is found, this error will be returned.
     InvalidBitcodeVersion,
+    /// Invalid Bitcode Triple.
+    ///
+    /// A LLVM IR bitcode file may contain a triple describing the target host.
+    /// If an unexpected sequence is found, this error will be returned.
+    InvalidBitcodeTriple,
     /// Unexpected Abbreviation Definition.
     ///
     /// The bitcode parser may return this error if it identifies an out-of-scope abbreviation
@@ -354,6 +359,9 @@ impl Display for JitError {
             }
             JitError::InvalidBitcodeVersion => {
                 write!(f, "Invalid bitcode file version")
+            }
+            JitError::InvalidBitcodeTriple => {
+                write!(f, "Invalid target triple")
             }
             JitError::UnexpectedAbbreviationDefinition => {
                 write!(f, "Unexpected abbreviation definition")

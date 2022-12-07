@@ -23,6 +23,7 @@ use crate::bitcode::record::ProcessRecord;
 use crate::codes::abbreviation_id;
 use crate::{codes, error};
 
+use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::program_counter::ProgramCounter;
 
 /// Initial abbreviation definition width.
@@ -1115,5 +1116,107 @@ impl Bitcode {
         }
 
         panic!("Expected Constant::CeCast as input!");
+    }
+}
+
+impl CheckHealth for Bitcode {
+    fn check_health(&self) -> Result<(), error::JitError> {
+        /* Check version */
+        if let Some(version) = self.version {
+            match version {
+                0 | 1 | 2 => { /* Nothing to do here! */ },
+                _ => {
+                    let error = error::JitError::InvalidBitcodeVersion;
+                    log::error!("Health check of version failed: {}", error);
+                    return Err(error);
+                }
+            }
+        }
+
+        /* Check triple */
+        if let Some(triple) = &self.triple {
+            let mut identifiers = triple.split_terminator('-');
+
+            /* Check architecture */
+            match identifiers.next() {
+                Some(architecture) => {
+                    match architecture {
+                        "x86_64" => { /* Nothing to do here */ }
+                        _ => {
+                            let error = error::JitError::InvalidBitcodeVersion;
+                            log::error!("Health check of architecture (target triple) failed: {}", error);
+                            return Err(error);
+                        }
+                    }
+
+                }
+
+                None => {
+                    let error = error::JitError::InvalidBitcodeVersion;
+                    log::error!("Health check of architecture (target triple) failed: {}", error);
+                    return Err(error);
+
+                }
+            };
+
+            /* Check vendor */
+            match identifiers.next() {
+                Some(vendor) => {
+                    match vendor {
+                        "pc" => { /* Nothing to do here */ }
+                        _ => {
+                            let error = error::JitError::InvalidBitcodeVersion;
+                            log::error!("Health check of vendor (target triple) failed: {}", error);
+                            return Err(error);
+                        }
+                    }
+
+                }
+
+                None => {
+                    let error = error::JitError::InvalidBitcodeVersion;
+                    log::error!("Health check of vendor (target triple) failed: {}", error);
+                    return Err(error);
+
+                }
+            };
+
+            /* Check system */
+            match identifiers.next() {
+                Some(system) => {
+                    match system {
+                        "linux" => { /* Nothing to do here */ }
+                        _ => {
+                            let error = error::JitError::InvalidBitcodeVersion;
+                            log::error!("Health check of system (target triple) failed: {}", error);
+                            return Err(error);
+                        }
+                    }
+
+                }
+
+                None => {
+                    let error = error::JitError::InvalidBitcodeVersion;
+                    log::error!("Health check of system (target triple) failed: {}", error);
+                    return Err(error);
+
+                }
+            };
+
+
+            /* Check (optional) enviroment */
+            if let Some(system) =  identifiers.next() {
+                match system {
+                    "gnu" => { /* Nothing to do here */ }
+                    _ => {
+                        let error = error::JitError::InvalidBitcodeVersion;
+                        log::error!("Health check of system (target triple) failed: {}", error);
+                        return Err(error);
+                    }
+                }
+            };
+        }
+
+        Ok(())
     }
 }
