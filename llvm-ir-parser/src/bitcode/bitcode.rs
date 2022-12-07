@@ -1,5 +1,6 @@
 use core::marker::PhantomData;
 use std::collections::HashMap;
+use std::collections::HashSet;
 use std::collections::VecDeque;
 
 use crate::bitcode::abbreviation_definition;
@@ -1124,7 +1125,7 @@ impl CheckHealth for Bitcode {
         /* Check version */
         if let Some(version) = self.version {
             match version {
-                0 | 1 | 2 => { /* Nothing to do here! */ },
+                0 | 1 | 2 => { /* Nothing to do here! */ }
                 _ => {
                     let error = error::JitError::InvalidBitcodeVersion;
                     log::error!("Health check of version failed: {}", error);
@@ -1144,18 +1145,22 @@ impl CheckHealth for Bitcode {
                         "x86_64" => { /* Nothing to do here */ }
                         _ => {
                             let error = error::JitError::InvalidBitcodeVersion;
-                            log::error!("Health check of architecture (target triple) failed: {}", error);
+                            log::error!(
+                                "Health check of architecture (target triple) failed: {}",
+                                error
+                            );
                             return Err(error);
                         }
                     }
-
                 }
 
                 None => {
                     let error = error::JitError::InvalidBitcodeVersion;
-                    log::error!("Health check of architecture (target triple) failed: {}", error);
+                    log::error!(
+                        "Health check of architecture (target triple) failed: {}",
+                        error
+                    );
                     return Err(error);
-
                 }
             };
 
@@ -1170,14 +1175,12 @@ impl CheckHealth for Bitcode {
                             return Err(error);
                         }
                     }
-
                 }
 
                 None => {
                     let error = error::JitError::InvalidBitcodeVersion;
                     log::error!("Health check of vendor (target triple) failed: {}", error);
                     return Err(error);
-
                 }
             };
 
@@ -1192,29 +1195,50 @@ impl CheckHealth for Bitcode {
                             return Err(error);
                         }
                     }
-
                 }
 
                 None => {
                     let error = error::JitError::InvalidBitcodeVersion;
                     log::error!("Health check of system (target triple) failed: {}", error);
                     return Err(error);
-
                 }
             };
 
-
-            /* Check (optional) enviroment */
-            if let Some(system) =  identifiers.next() {
-                match system {
+            /* Check (optional) environment */
+            if let Some(environment) = identifiers.next() {
+                match environment {
                     "gnu" => { /* Nothing to do here */ }
                     _ => {
                         let error = error::JitError::InvalidBitcodeVersion;
-                        log::error!("Health check of system (target triple) failed: {}", error);
+                        log::error!(
+                            "Health check of environment (target triple) failed: {}",
+                            error
+                        );
                         return Err(error);
                     }
                 }
             };
+
+            /* Check each global variable individually */
+            for global_variable in self.global_variables.iter() {
+                if let Err(error) = global_variable.as_ref().check_health() {
+                    log::error!("Health check of global variable failed: {}", error);
+                    return Err(error);
+                }
+            }
+
+            /* Check uniqueness of each global variable identifier */
+            let mut global_variable_name_set = HashSet::new();
+            for global_variable in self.global_variables.iter() {
+                if !global_variable_name_set.insert(global_variable.as_ref().identifier.clone()) {
+                    let error = error::JitError::InvalidIdentifier;
+                    log::error!(
+                        "Health check of unique global-variable identifier failed: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            }
         }
 
         Ok(())

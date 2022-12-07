@@ -22,8 +22,8 @@ fn main_return_0() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -50,8 +50,8 @@ fn main_return_0_debug() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -78,8 +78,8 @@ fn main_return_argc() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -109,8 +109,8 @@ fn main_return_argc_debug() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -140,8 +140,8 @@ fn main_return_fn() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -168,8 +168,8 @@ fn main_return_fn_debug() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -196,8 +196,8 @@ fn main_return_if_argc_with_one_arg() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -249,8 +249,8 @@ fn main_return_if_argc_with_two_args() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -304,8 +304,8 @@ fn main_return_if_argc_with_three_args() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -364,8 +364,8 @@ fn main_cmp_signed_eq_zero_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -392,8 +392,8 @@ fn main_cmp_signed_eq_one_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -420,8 +420,8 @@ fn main_cmp_signed_eq_neg_one_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -448,8 +448,8 @@ fn main_cmp_unsigned_eq_zero_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -476,8 +476,8 @@ fn main_cmp_unsigned_eq_one_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -505,8 +505,8 @@ fn main_cmp_unsigned_eq_neg_one_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -533,8 +533,8 @@ fn main_cmp_signed_ne_zero_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -561,8 +561,8 @@ fn main_cmp_signed_ne_zero_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -589,8 +589,8 @@ fn main_cmp_signed_ne_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -617,8 +617,8 @@ fn main_cmp_signed_ne_one_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -645,8 +645,8 @@ fn main_cmp_signed_ne_neg_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -673,8 +673,8 @@ fn main_cmp_signed_ne_neg_one_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -701,8 +701,8 @@ fn main_cmp_unsigned_ne_zero_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -729,8 +729,8 @@ fn main_cmp_unsigned_ne_zero_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -757,8 +757,8 @@ fn main_cmp_unsigned_ne_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -785,8 +785,8 @@ fn main_cmp_unsigned_ne_one_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -813,8 +813,8 @@ fn main_cmp_unsigned_ne_neg_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -841,8 +841,8 @@ fn main_cmp_unsigned_ne_neg_one_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -869,8 +869,8 @@ fn main_cmp_signed_gt_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -897,8 +897,8 @@ fn main_cmp_unsigned_gt_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -925,8 +925,8 @@ fn main_cmp_unsigned_gt_neg_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -953,8 +953,8 @@ fn main_cmp_unsigned_gt_neg_one_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -981,8 +981,8 @@ fn main_cmp_signed_lt_zero_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1009,8 +1009,8 @@ fn main_cmp_signed_lt_neg_one_zero() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1037,8 +1037,8 @@ fn main_cmp_signed_lt_neg_one_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1065,8 +1065,8 @@ fn main_cmp_unsigned_lt_zero_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1093,8 +1093,8 @@ fn main_cmp_unsigned_lt_zero_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1121,8 +1121,8 @@ fn main_cmp_unsigned_lt_one_neg_one() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1149,8 +1149,8 @@ fn main_return_global_var() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1177,8 +1177,8 @@ fn main_add_signed() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1205,8 +1205,8 @@ fn main_add_unsigned() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1233,8 +1233,8 @@ fn main_add_signed_overflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1261,8 +1261,8 @@ fn main_add_signed_underflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1289,8 +1289,8 @@ fn main_add_unsigned_overflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1317,8 +1317,8 @@ fn main_sub_signed() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1345,8 +1345,8 @@ fn main_sub_signed_overflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1373,8 +1373,8 @@ fn main_sub_signed_underflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1401,8 +1401,8 @@ fn main_sub_unsigned() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1429,8 +1429,8 @@ fn main_sub_unsigned_underflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1457,8 +1457,8 @@ fn main_mul_signed() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1485,8 +1485,8 @@ fn main_mul_signed_overflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1513,8 +1513,8 @@ fn main_mul_signed_underflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1541,8 +1541,8 @@ fn main_mul_unsigned() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1569,8 +1569,8 @@ fn main_mul_unsigned_overflow() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1597,8 +1597,8 @@ fn main_udiv() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1625,8 +1625,8 @@ fn main_sdiv() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1653,8 +1653,8 @@ fn main_urem() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1681,8 +1681,8 @@ fn main_srem() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1709,8 +1709,8 @@ fn main_shl_unsigned() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1737,8 +1737,8 @@ fn main_shl_signed() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1765,8 +1765,8 @@ fn main_lshr_unsigned() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1793,8 +1793,8 @@ fn main_ashr_signed() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1821,8 +1821,8 @@ fn main_and() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1849,8 +1849,8 @@ fn main_or() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1877,8 +1877,8 @@ fn main_xor() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1905,8 +1905,8 @@ fn main_return_array_3() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1933,8 +1933,8 @@ fn main_for_loop() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1961,8 +1961,8 @@ fn main_nested_for_loop() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -1989,8 +1989,8 @@ fn main_array_sum() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2017,8 +2017,8 @@ fn main_bubble_sort() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2045,8 +2045,8 @@ fn main_fake_init() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2073,8 +2073,8 @@ fn main_recursive_add() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2101,8 +2101,8 @@ fn main_fibonacci() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2129,8 +2129,8 @@ fn main_struct_sum() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2157,8 +2157,8 @@ fn main_fn_ptr() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2185,8 +2185,8 @@ fn main_phi_single_argument() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2213,8 +2213,8 @@ fn main_phi_multiple_arguments() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
@@ -2249,8 +2249,8 @@ fn main_variadic_fn() {
     assert!(bitcode.is_ok());
     let bitcode = bitcode.unwrap();
 
-	/* Check health */
-	assert!(bitcode.check_health().is_ok());
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
