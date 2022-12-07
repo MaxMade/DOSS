@@ -426,67 +426,58 @@ impl Bitcode {
 
         /* Update program counter of branching label */
         for function in module.functions.iter().map(|e| e.as_mut()) {
-            for basic_block in function.basic_blocks.iter().map(|e| e.as_mut()) {
-                let cur_basic_block_id = basic_block.id;
-                let cur_basic_block_pc =
-                    basic_block.instructions.first().unwrap().as_ref().get_pc();
-
-                for mut instruction in basic_block.instructions.iter().map(|e| e.as_mut()) {
-                    match &mut *instruction {
-                        instruction::Instruction::Br(br) => {
-                            if let Some(dst_label) = br.dst_label {
-                                /* XXX: Prevent multiple mutable references at runtime! */
-                                if dst_label == cur_basic_block_id {
-                                    br.dst = Some(cur_basic_block_pc);
-                                } else {
-                                    br.dst = Some(
-                                        function.basic_blocks[dst_label]
-                                            .as_ref()
-                                            .instructions
-                                            .first()
-                                            .unwrap()
-                                            .as_ref()
-                                            .get_pc(),
-                                    );
-                                }
-                            }
-
-                            if let Some(if_true_dst_labe) = br.if_true_dst_label {
-                                /* XXX: Prevent multiple mutable references at runtime! */
-                                if if_true_dst_labe == cur_basic_block_id {
-                                    br.if_true_dst = Some(cur_basic_block_pc);
-                                } else {
-                                    br.if_true_dst = Some(
-                                        function.basic_blocks[if_true_dst_labe]
-                                            .as_ref()
-                                            .instructions
-                                            .first()
-                                            .unwrap()
-                                            .as_ref()
-                                            .get_pc(),
-                                    );
-                                }
-                            }
-
-                            if let Some(if_false_dst_label) = br.if_false_dst_label {
-                                /* XXX: Prevent multiple mutable references at runtime! */
-                                if if_false_dst_label == cur_basic_block_id {
-                                    br.if_false_dst = Some(cur_basic_block_pc);
-                                } else {
-                                    br.if_false_dst = Some(
-                                        function.basic_blocks[if_false_dst_label]
-                                            .as_ref()
-                                            .instructions
-                                            .first()
-                                            .unwrap()
-                                            .as_ref()
-                                            .get_pc(),
-                                    );
-                                }
-                            }
+            for mut instruction in function.instructions.iter().map(|e| e.as_mut()) {
+                match &mut *instruction {
+                    instruction::Instruction::Br(br) => {
+                        if let Some(dst_label) = br.dst_label {
+                            br.dst = Some(
+                                function
+                                    .basic_blocks
+                                    .iter()
+                                    .find(|bb| bb.as_ref().get_id() == dst_label)
+                                    .unwrap()
+                                    .as_ref()
+                                    .instructions
+                                    .first()
+                                    .unwrap()
+                                    .as_ref()
+                                    .get_pc(),
+                            );
                         }
-                        _ => { /* Nothing to do here */ }
+
+                        if let Some(if_true_dst_labe) = br.if_true_dst_label {
+                            br.if_true_dst = Some(
+                                function
+                                    .basic_blocks
+                                    .iter()
+                                    .find(|bb| bb.as_ref().get_id() == if_true_dst_labe)
+                                    .unwrap()
+                                    .as_ref()
+                                    .instructions
+                                    .first()
+                                    .unwrap()
+                                    .as_ref()
+                                    .get_pc(),
+                            );
+                        }
+
+                        if let Some(if_false_dst_label) = br.if_false_dst_label {
+                            br.if_false_dst = Some(
+                                function
+                                    .basic_blocks
+                                    .iter()
+                                    .find(|bb| bb.as_ref().get_id() == if_false_dst_label)
+                                    .unwrap()
+                                    .as_ref()
+                                    .instructions
+                                    .first()
+                                    .unwrap()
+                                    .as_ref()
+                                    .get_pc(),
+                            );
+                        }
                     }
+                    _ => { /* Nothing to do here */ }
                 }
             }
         }
