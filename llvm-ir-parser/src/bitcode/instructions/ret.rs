@@ -1,8 +1,9 @@
 use crate::bitcode::blocks::r#type::Typed;
-use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
-use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
-use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
-use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
@@ -41,27 +42,49 @@ impl ProgramCounter for Ret {
     }
 }
 
-impl AtomicInstructionCheck for Ret {
+impl AtomicInstruction for Ret {
     fn is_atomic(&self) -> bool {
         false
     }
 }
 
-impl BinaryInstructionCheck for Ret {
+impl BinaryInstruction for Ret {
     fn is_binary(&self) -> bool {
         false
     }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        panic!()
+    }
 }
 
-impl TerminatorInstructionCheck for Ret {
+impl TerminatorInstruction for Ret {
     fn is_terminator(&self) -> bool {
         true
     }
 }
 
-impl UnaryInstructionCheck for Ret {
+impl UnaryInstruction for Ret {
     fn is_unary(&self) -> bool {
         false
+    }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl HasDestinationOperand for Ret {
+    fn has_result(&self) -> bool {
+        false
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        panic!()
     }
 }
 

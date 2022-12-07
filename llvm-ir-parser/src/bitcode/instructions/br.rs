@@ -1,7 +1,8 @@
-use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
-use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
-use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
-use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
@@ -58,27 +59,49 @@ impl ProgramCounter for Br {
     }
 }
 
-impl AtomicInstructionCheck for Br {
+impl AtomicInstruction for Br {
     fn is_atomic(&self) -> bool {
         false
     }
 }
 
-impl BinaryInstructionCheck for Br {
+impl BinaryInstruction for Br {
     fn is_binary(&self) -> bool {
         false
     }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        panic!()
+    }
 }
 
-impl TerminatorInstructionCheck for Br {
+impl TerminatorInstruction for Br {
     fn is_terminator(&self) -> bool {
         true
     }
 }
 
-impl UnaryInstructionCheck for Br {
+impl UnaryInstruction for Br {
     fn is_unary(&self) -> bool {
         false
+    }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl HasDestinationOperand for Br {
+    fn has_result(&self) -> bool {
+        false
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        panic!();
     }
 }
 

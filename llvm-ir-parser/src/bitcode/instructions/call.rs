@@ -1,9 +1,10 @@
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
-use crate::bitcode::instructions::instruction::AtomicInstructionCheck;
-use crate::bitcode::instructions::instruction::BinaryInstructionCheck;
-use crate::bitcode::instructions::instruction::TerminatorInstructionCheck;
-use crate::bitcode::instructions::instruction::UnaryInstructionCheck;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::codes::opcode;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -54,27 +55,49 @@ impl ProgramCounter for Call {
     }
 }
 
-impl AtomicInstructionCheck for Call {
+impl AtomicInstruction for Call {
     fn is_atomic(&self) -> bool {
         false
     }
 }
 
-impl BinaryInstructionCheck for Call {
+impl BinaryInstruction for Call {
     fn is_binary(&self) -> bool {
         false
     }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        panic!()
+    }
 }
 
-impl TerminatorInstructionCheck for Call {
+impl TerminatorInstruction for Call {
     fn is_terminator(&self) -> bool {
         false
     }
 }
 
-impl UnaryInstructionCheck for Call {
+impl UnaryInstruction for Call {
     fn is_unary(&self) -> bool {
         false
+    }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl HasDestinationOperand for Call {
+    fn has_result(&self) -> bool {
+        self.dst_operand.is_some()
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        self.dst_operand.as_ref().unwrap().clone()
     }
 }
 
