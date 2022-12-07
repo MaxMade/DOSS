@@ -1,9 +1,12 @@
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
+use crate::bitcode::program_counter::ProgramCounter;
 use core::convert::TryFrom;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
+use std::collections::HashSet;
 use std::collections::VecDeque;
 
 use crate::bitcode::basic_block;
@@ -676,6 +679,160 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
 impl Typed for Function {
     fn typed(&self) -> ty::TypeRef {
         self.ty.clone()
+    }
+}
+
+impl CheckHealth for Function {
+    fn check_health(&self) -> Result<(), error::JitError> {
+        /* Step 0: Check identifier */
+        if self.identifier.is_empty() {
+            let error = error::JitError::InvalidIdentifier;
+            log::error!("Health check of function identifier failed: {}", error);
+            return Err(error);
+        }
+
+        /* Parse type */
+        let (variadic, ret_ty, param_tys) = match &*self.ty.as_ref() {
+            ty::Type::Function {
+                variadic,
+                ret_ty,
+                param_tys,
+            } => (
+                *variadic,
+                ret_ty.clone(),
+                param_tys.iter().cloned().collect::<Vec<ty::TypeRef>>(),
+            ),
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Health check of function type failed: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Step 1: Check parameters */
+        log::warn!("TODO: Run CheckHealth for parameters of function!");
+        for (i, param_ty) in param_tys.iter().enumerate() {
+            let param = match self.parameters.get(i) {
+                Some(param) => param,
+                None => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!("Health check of function parameters failed: {}", error);
+                    return Err(error);
+                }
+            };
+
+            if &param.typed() != param_ty {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Health check of function parameters failed: {}", error);
+                return Err(error);
+            }
+        }
+
+        /* Check if number of parameters match */
+        if self.parameters.len() > param_tys.len() {
+            if !self.variadic {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Health check of function parameters failed: {}", error);
+                return Err(error);
+            }
+        }
+
+        /* Step 2: Check variadic */
+        if self.variadic != variadic {
+            let error = error::JitError::NonCompatibleType;
+            log::error!("Health check of function variadic flag failed: {}", error);
+            return Err(error);
+        }
+
+        /* Step 3: Check local_variables */
+        log::warn!("TODO: Run CheckHealth for local variables of function!");
+        let mut local_variable_name_set = HashSet::new();
+        for local_variable in self.local_variables.iter().chain(self.parameters.iter()) {
+            if !local_variable_name_set.insert(local_variable.as_ref().identifier.clone()) {
+                let error = error::JitError::InvalidIdentifier;
+                log::error!(
+                    "Health check of unique local-variable identifier failed: {}",
+                    error
+                );
+                return Err(error);
+            }
+        }
+
+        /* Step 4: Check ret_ty */
+        if self.ret_ty != ret_ty {
+            let error = error::JitError::NonCompatibleType;
+            log::error!("Health check of function return type failed: {}", error);
+            return Err(error);
+        }
+        match &*self.ret_ty.as_ref() {
+            ty::Type::Void => { /* Nothing to do here! */ }
+            ty::Type::Float => { /* Nothing to do here! */ }
+            ty::Type::Double => { /* Nothing to do here! */ }
+            ty::Type::Integer { .. } => { /* Nothing to do here! */ }
+            ty::Type::Pointer { .. } => { /* Nothing to do here! */ }
+            ty::Type::Array { .. } => { /* Nothing to do here! */ }
+            ty::Type::Struct { .. } => { /* Nothing to do here! */ }
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Health check of function return type failed: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Step 5: Check prototype */
+        if !self.prototype {
+            if self.instructions.len() == 0 {
+                let error = error::JitError::UnknownFunction;
+                log::error!("Health check of of function prototype failed: {}", error);
+                return Err(error);
+            }
+        }
+
+        /* TODO: Step 6: Check instructions */
+        log::warn!("TODO: Run CheckHealth for instructons of function!");
+
+        /* TODO: Check referenced operands
+         * This check requires an abstraction to conveniently access source/destination operands */
+        log::warn!("TODO: Check referenced operands of instructions within function!");
+
+        /* Check program counter */
+        let mut pc = None;
+        for instruction in &self.instructions {
+            if let Some(prev_pc) = pc {
+                if prev_pc >= instruction.get_pc() {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!(
+                        "Health check of program counter in function failed: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            }
+
+            pc = Some(instruction.as_ref().get_pc());
+        }
+
+        /* TODO: Step 7: Check basic blocks */
+        log::warn!("TODO: Run CheckHealth for basic blocks of function!");
+
+        /* Step 8: Check compatibility of instructions and basic blocks */
+        let mut instruction_iter = self.instructions.iter();
+        for basic_block in self.basic_blocks.iter() {
+            for bb_instruction in basic_block.as_ref().instructions.iter() {
+                let in_instruction = match instruction_iter.next() {
+                    Some(in_instruction) => in_instruction,
+                    None => {
+                        todo!("TODO: Add suitable error abstracton!");
+                    }
+                };
+
+                if bb_instruction != in_instruction {
+                    todo!("TODO: Add suitable error abstracton!");
+                }
+            }
+        }
+
+        Ok(())
     }
 }
 
