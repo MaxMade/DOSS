@@ -1,4 +1,5 @@
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 use core::convert::TryFrom;
 use core::fmt::Display;
@@ -120,6 +121,49 @@ impl Hash for GlobalVariable {
 impl Display for GlobalVariable {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "@{}", self.identifier)
+    }
+}
+
+impl CheckHealth for GlobalVariable {
+    fn check_health(&self) -> Result<(), error::JitError> {
+        /* Check identifier */
+        if self.identifier.is_empty() {
+            let error = error::JitError::InvalidIdentifier;
+            log::error!(
+                "Health check of global variable identifier failed: {}",
+                error
+            );
+            return Err(error);
+        }
+
+        /* Check compatibility of ty and intializer */
+        if let Some(initializer) = &self.initializer {
+            if self.typed() != initializer.typed() {
+                let error = error::JitError::NonCompatibleType;
+                log::error!(
+                    "Health check of global variable initializer failed: {}",
+                    error
+                );
+                return Err(error);
+            }
+        }
+
+        /* Check ty */
+        match &*self.ty.as_ref() {
+            ty::Type::Float
+            | ty::Type::Double
+            | ty::Type::Integer { .. }
+            | ty::Type::Pointer { .. }
+            | ty::Type::Array { .. }
+            | ty::Type::Struct { .. } => { /* Nothing to do here! */ }
+            _ => {
+                let error = error::JitError::NonCompatibleType;
+                log::error!("Health check of global variable type failed: {}", error);
+                return Err(error);
+            }
+        }
+
+        Ok(())
     }
 }
 
