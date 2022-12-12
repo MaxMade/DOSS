@@ -378,8 +378,10 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             if parameter_operand.typed() != *parameter_ty {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
-                    "Declared and provided parameter type do not match: {}",
-                    error
+                    "Declared and provided parameter type do not match: {} ({} and {})",
+                    error,
+                    parameter_operand.typed(),
+                    parameter_ty
                 );
                 return Err(error);
             }
