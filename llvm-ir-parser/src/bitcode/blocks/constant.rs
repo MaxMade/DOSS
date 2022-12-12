@@ -27,7 +27,7 @@ pub enum Constant {
     // Undef,
     /// A integer integer value.
     Integer { ty: ty::TypeRef, value: isize },
-    // WideInteger,
+    // WideInteger.
     /// A floating point value.
     Float { ty: ty::TypeRef, value: f64 },
     /// An `AGGREGATE` constant describes either an array or struct constant.
@@ -35,10 +35,10 @@ pub enum Constant {
         ty: ty::TypeRef,
         values: Vec<ConstantRef>,
     },
-    // String,
+    // String.
     /// A C-style string value.
     CString { ty: ty::TypeRef, value: String },
-    // CeBinop,
+    // CeBinop.
     /// The result of an `*cast` operation.
     CeCast {
         opcode: codes::opcode::CastOpcode,
@@ -52,7 +52,12 @@ pub enum Constant {
     // CeShuffleVec,
     // CeCmp,
     // CeShufVecEx,
-    // CeInboundsGep,
+    CeInboundsGep {
+        in_bounds: bool,
+        ty: ty::TypeRef,
+        src_operand: operand::Operand,
+        offsets: Vec<operand::Operand>,
+    },
     // Blockaddress,
     Data {
         ty: ty::TypeRef,
@@ -86,8 +91,14 @@ impl Constant {
                 opcode: _,
                 ty,
                 operand: _,
-            } => ty.as_ref().alignment(),
+            } => ty.as_ref().size(),
             Constant::Data { ty, values: _ } => ty.as_ref().size(),
+            Constant::CeInboundsGep {
+                in_bounds: _,
+                ty,
+                src_operand: _,
+                offsets: _,
+            } => ty.as_ref().size(),
         }
     }
 
@@ -113,6 +124,12 @@ impl Constant {
                 operand: _,
             } => ty.as_ref().alignment(),
             Constant::Data { ty, values: _ } => ty.as_ref().alignment(),
+            Constant::CeInboundsGep {
+                in_bounds: _,
+                ty,
+                src_operand: _,
+                offsets: _,
+            } => ty.as_ref().alignment(),
         }
     }
 }
@@ -149,6 +166,28 @@ impl Display for Constant {
                     "{} [{}]",
                     ty,
                     values
+                        .iter()
+                        .map(|e| e.to_string())
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                )
+            }
+            Constant::CeInboundsGep {
+                in_bounds,
+                ty,
+                src_operand,
+                offsets,
+            } => {
+                write!(f, "getelementptr")?;
+                if *in_bounds {
+                    write!(f, " inbounds")?;
+                }
+                write!(f, " ({}, {} {},", ty, src_operand.typed(), src_operand)?;
+
+                write!(
+                    f,
+                    "{})",
+                    offsets
                         .iter()
                         .map(|e| e.to_string())
                         .collect::<Vec<String>>()
@@ -583,7 +622,163 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
             codes::constant_code::ConstantCode::CeShuffleVec => todo!(),
             codes::constant_code::ConstantCode::CeCmp => todo!(),
             codes::constant_code::ConstantCode::CeShufVecEx => todo!(),
-            codes::constant_code::ConstantCode::CeInboundsGep => todo!(),
+            codes::constant_code::ConstantCode::CeInboundsGep => {
+                /* Parse in_bounds flag */
+                let in_bounds = match record.operands.get(0) {
+                    Some(in_bounds) => *in_bounds != 0,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to process inbounds flag of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                eprintln!("inbounds: {}", in_bounds);
+
+                /* Parse source type */
+                let src_ty = match record.operands.get(1) {
+                    Some(src_ty) => *src_ty,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to process target type of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let _src_ty = match self.types.get(src_ty) {
+                    Some(src_ty) => src_ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to process target type of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let src_operand = match record.operands.get(2) {
+                    Some(src_operand) => *src_operand,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to process source operand of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let src_operand = match self.operands.get(self.operands.len() - 1 - src_operand) {
+                    Some(src_operand) => src_operand.clone(),
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!(
+                            "Unable to process source operand of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Parse offsets */
+                let mut offsets = Vec::new();
+                for (i, operand) in record.operands[3..].iter().enumerate() {
+                    /* XXX: Even entries are associated types */
+                    if i % 2 == 0 {
+                        continue;
+                    }
+
+                    let offset = match self.get_constant(*operand) {
+                        Ok(offset) => offset.clone(),
+                        Err(error) => {
+                            log::error!(
+                                "Unable to process offset of getelementptr constant: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+                    offsets.push(offset);
+                }
+
+                /* Calculate destination type */
+                let mut dst_ty = src_operand.typed();
+                for offset in &offsets {
+                    match &*dst_ty.clone().as_ref() {
+                        ty::Type::Pointer { ty, addr_space: _ } => {
+                            dst_ty = ty.clone();
+                        }
+                        ty::Type::Array { len: _, ty } => {
+                            dst_ty = ty.clone();
+                        }
+                        ty::Type::Struct {
+                            name: _,
+                            packed: _,
+                            tys,
+                        } => {
+                            let offset = match &*offset.as_ref() {
+                                crate::bitcode::blocks::constant::Constant::Null { ty: _ } => 0,
+                                crate::bitcode::blocks::constant::Constant::Integer {
+                                    ty: _,
+                                    value,
+                                } => *value as usize,
+                                _ => {
+                                    let error = error::JitError::InvalidRecordOperandType;
+                                    log::error!(
+                                        "Unable to process offset of getelementptr instruction: {}",
+                                        error
+                                    );
+                                    return Err(error);
+                                }
+                            };
+
+                            if offset >= tys.len() {
+                                let error = error::JitError::NonCompatibleType;
+                                log::error!(
+                                    "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
+                                    offset,
+                                    dst_ty,
+                                    error
+                                );
+                                return Err(error);
+                            }
+
+                            dst_ty = tys[offset].clone();
+                        }
+                        _ => {
+                            let error = error::JitError::NonCompatibleType;
+                            log::error!(
+                                "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
+                                offset,
+                                dst_ty,
+                                error
+                            );
+                            return Err(error);
+                        }
+                    }
+                }
+                let dst_ty = ty::Type::Pointer {
+                    ty: dst_ty,
+                    addr_space: 0,
+                };
+                let dst_ty = ty::TypeRef::new(dst_ty);
+
+                Constant::CeInboundsGep {
+                    in_bounds,
+                    ty: dst_ty,
+                    src_operand,
+                    offsets: offsets
+                        .iter()
+                        .map(|e| operand::Operand::Constant(e.clone()))
+                        .collect(),
+                }
+            }
             codes::constant_code::ConstantCode::Blockaddress => todo!(),
             codes::constant_code::ConstantCode::Data => {
                 /* Get current type (from Settype entry) */
@@ -663,6 +858,16 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
 
         return Ok(PhantomData::default());
     }
+
+    fn process_record(
+        &mut self,
+        record: record::Record,
+    ) -> Result<PhantomData<Constant>, error::JitError> {
+        match record {
+            record::Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
+            record::Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
+        }
+    }
 }
 
 impl Typed for Constant {
@@ -676,6 +881,7 @@ impl Typed for Constant {
             Constant::CString { ty, .. } => ty.clone(),
             Constant::CeCast { ty, .. } => ty.clone(),
             Constant::Data { ty, .. } => ty.clone(),
+            Constant::CeInboundsGep { ty, .. } => ty.clone(),
         }
     }
 }
