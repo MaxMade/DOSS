@@ -16,7 +16,10 @@ use crate::error;
 
 /// (Global) Variable Definition.
 ///
-/// The `GLOBALVAR` allows the declaration or definition of a global variable.
+/// The `GLOBALVAR` allows the declaration or definition of a global variable.  Regarding LLVM,
+/// global variables are (almost) always treated as pointer to the associated value. Therefore, the
+/// bitcode parser will declare them as such. Only during the `--dump-ir` pass, the 'real' type is
+/// printed.
 ///
 /// Encoding: `[GLOBALVAR, strtab offset, strtab size, pointer type, isconst, initid, linkage,
 /// alignment, section, visibility, threadlocal, unnamed_addr, externally_initialized,
@@ -138,7 +141,12 @@ impl CheckHealth for GlobalVariable {
 
         /* Check compatibility of ty and intializer */
         if let Some(initializer) = &self.initializer {
-            if self.typed() != initializer.typed() {
+            let pointee_ty = match &*self.ty.as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                _ => panic!("Global Variable must be a pointer!"),
+            };
+
+            if pointee_ty != initializer.typed() {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
                     "Health check of global variable initializer failed: {}",
@@ -230,6 +238,9 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+
+        /* Convert ty to a pointer type */
+        let ty = ty::TypeRef::new(ty::Type::Pointer { ty, addr_space: 0 });
 
         /* Try to parse constant flag */
         let constant = match record.operands.get(3) {

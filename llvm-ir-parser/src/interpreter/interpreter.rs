@@ -21,6 +21,7 @@ use crate::codes::visibility_code;
 use crate::error;
 use crate::interpreter::stack_frame;
 use crate::interpreter::values::array_value;
+use crate::interpreter::values::integer_value;
 use crate::interpreter::values::value;
 use crate::interpreter::values::value::AsPtr;
 
@@ -141,6 +142,12 @@ impl Interpreter {
         /* Target type u8 */
         let global_var_ret_val_ty = ty::TypeRef::new(ty::Type::Integer { width: 8 });
 
+        /* XXX: All global variables are treated as pointer! */
+        let global_var_ret_val_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: global_var_ret_val_ty.clone(),
+            addr_space: 0,
+        });
+
         /* Add fresh global variable */
         let global_var_ret_val = global_variable::GlobalVariable::new(
             "__llvm_ir_jit_result".to_string(),
@@ -149,7 +156,7 @@ impl Interpreter {
                     ty: global_var_ret_val_ty.clone(),
                 }),
             )),
-            global_var_ret_val_ty.clone(),
+            global_var_ret_val_ptr_ty.clone(),
             STACK_ALIGNMENT,
             linkage_code::LinkageCode::Internal,
             false,
@@ -177,17 +184,41 @@ impl Interpreter {
         /* Get required memory layout for data */
         let mut data_size = 0usize;
         for global_var in bitcode.global_variables.iter() {
-            let global_var_size = global_var.as_ref().size();
-            let global_var_alignment = global_var.as_ref().alignment();
+            /*
+             * Step 0: Allocate pointer to memory.
+             */
+
+            let ptr_ty = global_var.as_ref().typed();
+            let size = ptr_ty.as_ref().size();
+            let alignment = ptr_ty.as_ref().alignment();
 
             /* Align offset */
-            let reminder = data_size % global_var_alignment;
+            let reminder = data_size % alignment;
             if reminder != 0 {
-                data_size += global_var_alignment - reminder;
+                data_size += alignment - reminder;
             }
 
             /* Allocate actual size */
-            data_size += global_var_size;
+            data_size += size;
+
+            /*
+             * Step 1: Allocate actual data.
+             */
+            let ty = match &*global_var.as_ref().typed().as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                _ => panic!("Global Variable must be a pointer!"),
+            };
+            let size = ty.as_ref().size();
+            let alignment = ty.as_ref().alignment();
+
+            /* Align offset */
+            let reminder = data_size % alignment;
+            if reminder != 0 {
+                data_size += alignment - reminder;
+            }
+
+            /* Allocate actual size */
+            data_size += size;
         }
         let data_layout = Layout::from_size_align(data_size, data_alignment).unwrap();
 
@@ -216,21 +247,58 @@ impl Interpreter {
                 stringify_address!(unsafe { data_mem.0.add(data_mem.1.size()) })
             );
 
-            let global_var_size = global_var.as_ref().size();
-            let global_var_alignment = global_var.as_ref().alignment();
+            /*
+             * Step 1: Allocate pointer.
+             */
+            let ptr_ty = global_var.as_ref().typed();
+            let ptr_ty_size = ptr_ty.as_ref().size();
+            let ptr_ty_alignment = ptr_ty.as_ref().alignment();
 
             /* Align offset */
-            let reminder = (drag_data_ptr as usize) % global_var_alignment;
+            let reminder = (drag_data_ptr as usize) % ptr_ty_alignment;
             if reminder != 0 {
-                drag_data_ptr = unsafe { drag_data_ptr.add(global_var_alignment - reminder) };
+                drag_data_ptr = unsafe { drag_data_ptr.add(ptr_ty_alignment - reminder) };
             }
 
-            /* Create value */
-            let value = value::Value::new(drag_data_ptr, global_var.as_ref().ty.clone());
-            global_var_values.insert(global_var.clone(), value);
+            /* Save address for pointer */
+            let address_ptr = drag_data_ptr;
 
-            /* Allocate size of global variables */
-            drag_data_ptr = unsafe { drag_data_ptr.add(global_var_size) };
+            /* Allocate size for pointer */
+            drag_data_ptr = unsafe { drag_data_ptr.add(ptr_ty_size) };
+
+            /*
+             * Step 2: Allocate actual data.
+             */
+            let ty = match &*ptr_ty.as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                _ => panic!("Global Variable must be a pointer!"),
+            };
+            let ty_size = ty.as_ref().size();
+            let ty_alignment = ty.as_ref().alignment();
+
+            /* Align offset */
+            let reminder = (drag_data_ptr as usize) % ty_alignment;
+            if reminder != 0 {
+                drag_data_ptr = unsafe { drag_data_ptr.add(ty_alignment - reminder) };
+            }
+
+            /* Save address for pointer */
+            let address_data = drag_data_ptr;
+
+            /* Allocate size for pointer */
+            drag_data_ptr = unsafe { drag_data_ptr.add(ty_size) };
+
+            /* Create value */
+            let mut value = value::Value::new(address_ptr, ptr_ty.clone());
+
+            /* Initialize val */
+            match &mut value {
+                value::Value::PointerValue(value) => value.val = address_data,
+                _ => panic!("Value of global Variable must be a pointer value!"),
+            };
+
+            /* Add to list of global variable values */
+            global_var_values.insert(global_var.clone(), value);
         }
         assert_eq!(drag_data_ptr, unsafe { data.add(data_size) });
 
@@ -554,10 +622,11 @@ impl Interpreter {
                 .unwrap()
                 .clone();
             self.read_value(&mut return_value);
-            let exit_status = match return_value {
-                value::Value::Int8Value(value) => value.val as u8,
-                _ => panic!("Exit status must be i8 variable!"),
+            let ptr_exit_status = match return_value {
+                value::Value::PointerValue(value) => value.val,
+                _ => panic!("Exit status must be i8* variable!"),
             };
+            let exit_status = self.read_raw_value(ptr_exit_status);
 
             return Ok(exit_status);
         } else {
@@ -566,12 +635,22 @@ impl Interpreter {
     }
 
     fn initialize_global_variables(&mut self) -> Result<(), error::JitError> {
+        /*
+         * Step 1: Initialize pointer.
+         */
+        for (_, value) in &self.global_var_values {
+            self.write_value(&value);
+        }
+
+        /*
+         * Step 2: Initialize actual data.
+         */
         let mut global_var_work_list =
             VecDeque::from_iter(self.bitcode.global_variables.iter().cloned());
         let mut processed_global_vars = HashSet::new();
         while !global_var_work_list.is_empty() {
             let global_var = global_var_work_list.pop_front().unwrap();
-            let mut dst_value = self.global_var_values.get(&global_var).unwrap().clone();
+            let dst_var_value = self.global_var_values.get(&global_var).unwrap().clone();
 
             assert!(global_var.as_ref().initializer.is_some());
             let initializer = match &global_var.as_ref().initializer {
@@ -581,11 +660,31 @@ impl Interpreter {
 
             match initializer {
                 crate::bitcode::operand::Operand::Constant(dst) => {
+                    /* Get pointee-type of global variable */
+                    let pointee_ty = match &*global_var.typed().as_ref() {
+                        ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                        _ => panic!("Global Variable must be a pointer!"),
+                    };
+
+                    /* Get val of global variable (pointer) */
+                    let address_data = match dst_var_value {
+                        value::Value::PointerValue(value) => value.val,
+                        _ => panic!("Value of global Variable must be a pointer value!"),
+                    };
+
                     /* Check type */
-                    if global_var.as_ref().typed() != dst.as_ref().typed() {
+                    if pointee_ty != dst.as_ref().typed() {
                         let error = error::JitError::NonCompatibleType;
-                        return Err(error);
+                        panic!(
+                            "{}: Expected: {}, Got: {}",
+                            global_var,
+                            dst.as_ref().typed(),
+                            pointee_ty
+                        );
                     }
+
+                    /* Create temporary dst_value */
+                    let mut dst_value = value::Value::new(address_data, pointee_ty);
 
                     /* Update value */
                     let src_value = value::Value::from(dst.clone());
