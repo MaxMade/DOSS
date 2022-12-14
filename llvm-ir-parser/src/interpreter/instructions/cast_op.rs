@@ -72,7 +72,9 @@ impl interpreter::Interpreter {
                 self.perform_trunc(&mut dst_value, &src_value, src_is_global)
             }
             codes::opcode::CastOpcode::ZExt => todo!(),
-            codes::opcode::CastOpcode::SExt => todo!(),
+            codes::opcode::CastOpcode::SExt => {
+                self.perform_sext(&mut dst_value, &src_value, src_is_global)
+            }
             codes::opcode::CastOpcode::FpToUi => todo!(),
             codes::opcode::CastOpcode::FpToSi => todo!(),
             codes::opcode::CastOpcode::UiToFp => todo!(),
@@ -384,6 +386,166 @@ impl interpreter::Interpreter {
             value::Value::Int64Value(_dst_value) => {
                 return Err(error::JitError::NonCompatibleType);
             }
+            value::Value::PointerValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType);
+            }
+            value::Value::ArrayValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType);
+            }
+            value::Value::StructValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType);
+            }
+        }
+
+        self.write_value(dst_value);
+
+        return Ok(());
+    }
+
+    fn perform_sext(
+        &mut self,
+        dst_value: &mut value::Value,
+        src_value: &value::Value,
+        _src_is_global: bool,
+    ) -> Result<(), error::JitError> {
+        match dst_value {
+            value::Value::FloatValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType);
+            }
+            value::Value::DoubleValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType);
+            }
+            value::Value::BoolValue(_dst_value) => {
+                return Err(error::JitError::NonCompatibleType);
+            }
+            value::Value::Int8Value(dst_value) => match src_value {
+                value::Value::FloatValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::DoubleValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::BoolValue(src_value) => {
+                    dst_value.val = match src_value.val {
+                        true => -1,
+                        false => 0,
+                    }
+                }
+                value::Value::Int8Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::Int16Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::Int32Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::Int64Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::PointerValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::ArrayValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::StructValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+            },
+            value::Value::Int16Value(dst_value) => match src_value {
+                value::Value::FloatValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::DoubleValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::BoolValue(src_value) => {
+                    dst_value.val = match src_value.val {
+                        true => -1,
+                        false => 0,
+                    }
+                }
+                value::Value::Int8Value(src_value) => dst_value.val = src_value.val as i16,
+                value::Value::Int16Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::Int32Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::Int64Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::PointerValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::ArrayValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::StructValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+            },
+            value::Value::Int32Value(dst_value) => match src_value {
+                value::Value::FloatValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::DoubleValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::BoolValue(src_value) => {
+                    dst_value.val = match src_value.val {
+                        true => -1,
+                        false => 0,
+                    }
+                }
+                value::Value::Int8Value(src_value) => dst_value.val = src_value.val as i32,
+                value::Value::Int16Value(src_value) => dst_value.val = src_value.val as i32,
+                value::Value::Int32Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::Int64Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::PointerValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::ArrayValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::StructValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+            },
+            value::Value::Int64Value(dst_value) => match src_value {
+                value::Value::FloatValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::DoubleValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::BoolValue(src_value) => {
+                    dst_value.val = match src_value.val {
+                        true => -1,
+                        false => 0,
+                    }
+                }
+                value::Value::Int8Value(src_value) => dst_value.val = src_value.val as i64,
+                value::Value::Int16Value(src_value) => dst_value.val = src_value.val as i64,
+                value::Value::Int32Value(src_value) => dst_value.val = src_value.val as i64,
+                value::Value::Int64Value(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::PointerValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::ArrayValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+                value::Value::StructValue(_) => {
+                    return Err(error::JitError::NonCompatibleType);
+                }
+            },
             value::Value::PointerValue(_dst_value) => {
                 return Err(error::JitError::NonCompatibleType);
             }
