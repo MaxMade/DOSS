@@ -17,6 +17,7 @@ use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::blocks::strtab;
 use crate::bitcode::instructions::cast_op;
+use crate::bitcode::instructions::gep;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -1164,6 +1165,75 @@ impl Bitcode {
             self.instructions.push(cast.clone());
             function.as_mut().add_instruction(cast.clone());
             return Ok(cast);
+        }
+
+        panic!("Expected Constant::CeCast as input!");
+    }
+
+    /// Generate explicit getelementptr from implicit CeInboundsGep passed as an argument.
+    ///
+    /// Convert an implicit getelementptr, which may be directly passed to an LLVM IR instruction
+    /// (such as `call i64 @strlen(i8* noundef getelementptr inbounds ([13 x i8], [13 x i8]* @.str,
+    /// i64 0, i64 0))`), to an explicit `gep` instruction in the scope of the current function
+    /// (described by `self.current_function_idx`). The generated instruction will automatically be
+    /// appended to the local/global instruction list.
+    ///
+    /// * `implicit_gep`: Constant describing implicit cast.
+    ///
+    /// # Panics
+    /// The `implicit_gep` paramater must describe a
+    /// [Constant::CeInboundsGep](crate::bitcode::blocks::constant::Constant::CeInboundsGep).
+    pub(in crate::bitcode) fn convert_implicit_gep(
+        &mut self,
+        implicit_gep: constant::ConstantRef,
+    ) -> Result<instruction::InstructionRef, error::JitError> {
+        if let constant::Constant::CeInboundsGep {
+            in_bounds,
+            ty,
+            src_operand,
+            offsets,
+        } = &*implicit_gep.as_ref()
+        {
+            /* Allocate new (destination) local variable */
+            let function = match self.functions.get(self.current_function_idx) {
+                Some(function) => function.clone(),
+                None => {
+                    let error = error::JitError::UnknownFunction;
+                    log::error!(
+                        "Unable to allocate local variable for result of cast: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let dst_operand = match function.as_mut().alloc_local_variable(ty.clone()) {
+                Ok(operand) => operand,
+                Err(error) => {
+                    log::error!(
+                        "Unable to allocate local variable for result of cast: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+            let dst_operand = operand::Operand::LocalVariable(dst_operand);
+
+            /* Add fresh CastOp */
+            let gep = instruction::Instruction::Gep(gep::Gep {
+                pc: self.allocate_pc(),
+                in_bounds: *in_bounds,
+                src_ty: src_operand.typed(),
+                src_operand: src_operand.clone(),
+                dst_operand,
+                offsets: offsets.clone(),
+            });
+            log::info!("{}", gep);
+
+            let gep = instruction::InstructionRef::new(gep);
+            self.instructions.push(gep.clone());
+            function.as_mut().add_instruction(gep.clone());
+            return Ok(gep);
         }
 
         panic!("Expected Constant::CeCast as input!");

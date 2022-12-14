@@ -371,6 +371,31 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
 
                     /* Skip sanity check */
                     continue;
+                } else if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref()
+                {
+                    let gep_instruction = match self.convert_implicit_gep(constant) {
+                        Ok(gep_instruction) => gep_instruction,
+                        Err(error) => {
+                            log::error!(
+                                "Unable to convert constant inbounds getelementptr to explicit getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
+
+                    match &*gep_instruction.as_ref() {
+                        instruction::Instruction::Gep(gep_instruction) => {
+                            /* Update parameter */
+                            *parameter_operand = gep_instruction.dst_operand.clone();
+                        }
+                        _ => {
+                            panic!("Result of Bitcode::convert_implicit_gep must be getelementptr")
+                        }
+                    }
+
+                    /* Skip sanity check */
+                    continue;
                 }
             }
 
