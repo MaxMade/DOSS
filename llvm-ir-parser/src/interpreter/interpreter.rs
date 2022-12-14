@@ -21,7 +21,6 @@ use crate::codes::visibility_code;
 use crate::error;
 use crate::interpreter::stack_frame;
 use crate::interpreter::values::array_value;
-use crate::interpreter::values::integer_value;
 use crate::interpreter::values::value;
 use crate::interpreter::values::value::AsPtr;
 
@@ -673,15 +672,7 @@ impl Interpreter {
                     };
 
                     /* Check type */
-                    if pointee_ty != dst.as_ref().typed() {
-                        let error = error::JitError::NonCompatibleType;
-                        panic!(
-                            "{}: Expected: {}, Got: {}",
-                            global_var,
-                            dst.as_ref().typed(),
-                            pointee_ty
-                        );
-                    }
+                    assert!(pointee_ty == dst.as_ref().typed());
 
                     /* Create temporary dst_value */
                     let mut dst_value = value::Value::new(address_data, pointee_ty);

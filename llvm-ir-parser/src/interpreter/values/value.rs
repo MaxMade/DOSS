@@ -288,6 +288,40 @@ impl From<constant::ConstantRef> for Value {
                             _ => panic!("Expected array value for array constant!"),
                         }
                     }
+                    constant::Constant::CString { ty, value } => {
+                        match &mut ret {
+                            Value::ArrayValue(ret) => {
+                                /* Get character type */
+                                let ty = match &*ty.as_ref() {
+                                    ty::Type::Array { len: _, ty } => ty.clone(),
+                                    _ => {
+                                        panic!("Expected array of characters for CString constant!")
+                                    }
+                                };
+
+                                /* Create values from constant values */
+                                let constant_values = value
+                                    .chars()
+                                    .map(|e| {
+                                        let constant = constant::Constant::Integer {
+                                            ty: ty.clone(),
+                                            value: e as isize,
+                                        };
+                                        let constant = constant::ConstantRef::new(constant);
+                                        Self::from(constant)
+                                    })
+                                    .collect::<Vec<Self>>();
+
+                                /* Assign constant values to array values */
+                                for (array_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Self::assign_val(array_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected array value for array constant!"),
+                        }
+                    }
                     _ => panic!("Expected data/Aggregate constant for array type!"),
                 }
 
