@@ -35,7 +35,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Gep {
     /// *Internal* program counter.
-    pc: program_counter::PC,
+    pub(crate) pc: program_counter::PC,
     /// Inbounds flag.
     pub in_bounds: bool,
     /// Type of source operand.
