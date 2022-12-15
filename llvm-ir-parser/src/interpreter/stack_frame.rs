@@ -195,14 +195,7 @@ impl StackFrame {
         }
 
         /* Optional: Offset of the return value */
-        let ret_ty = match &*function.as_ref().ty.as_ref() {
-            crate::bitcode::blocks::r#type::Type::Function {
-                variadic: _,
-                ret_ty,
-                param_tys: _,
-            } => ret_ty.clone(),
-            _ => panic!("Type of function is non function type!"),
-        };
+        let ret_ty = function.as_ref().ret_ty.clone();
 
         let offset_ret_value = match &*ret_ty.as_ref() {
             crate::bitcode::blocks::r#type::Type::Void => None,
