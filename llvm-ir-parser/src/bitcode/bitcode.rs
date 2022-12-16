@@ -587,6 +587,41 @@ impl Bitcode {
             }
         }
 
+        /* Update names */
+        for mut function in module.declared_functions.iter().map(|e| e.as_mut()) {
+            let identifier = match module
+                .strtab
+                .last()
+                .unwrap()
+                .get(function.strtab_offset..function.strtab_offset + function.strtab_size)
+            {
+                Some(identifier) => identifier,
+                None => {
+                    let error = error::JitError::UnknownSymbol;
+                    log::error!("Unable to set function name: {}", error);
+                    return Err(error);
+                }
+            };
+
+            function.set_identifier(identifier.to_string());
+        }
+
+        for mut global_variable in module.global_variables.iter().map(|e| e.as_mut()) {
+            let identifier = match module.strtab.last().unwrap().get(
+                global_variable.strtab_offset
+                    ..global_variable.strtab_offset + global_variable.strtab_size,
+            ) {
+                Some(identifier) => identifier,
+                None => {
+                    let error = error::JitError::UnknownSymbol;
+                    log::error!("Unable to set global_variable name: {}", error);
+                    return Err(error);
+                }
+            };
+
+            global_variable.set_identifier(identifier.to_string());
+        }
+
         Ok(module)
     }
 
