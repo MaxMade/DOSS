@@ -94,10 +94,10 @@ fn main() -> Result<process::ExitCode, error::JitError> {
             println!("source_filename = \"{}\"", source_file)
         }
         if let Some(target_datalayout) = &bitcode.data_layout {
-            println!("target datalayoput = \"{}\"", target_datalayout)
+            println!("target datalayout = \"{}\"", target_datalayout)
         }
         if let Some(target_triple) = &bitcode.triple {
-            println!("taget triple = \"{}\"", target_triple)
+            println!("target triple = \"{}\"", target_triple)
         }
 
         println!();
