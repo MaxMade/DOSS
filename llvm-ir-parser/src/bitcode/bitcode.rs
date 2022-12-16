@@ -29,6 +29,8 @@ use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::program_counter::ProgramCounter;
 
+use super::instructions::instruction::TerminatorInstruction;
+
 /// Initial abbreviation definition width.
 ///
 /// See [Blocks](https://www.llvm.org/docs/BitCodeFormat.html#blocks).
@@ -479,7 +481,40 @@ impl Bitcode {
                             );
                         }
                     }
-                    _ => { /* Nothing to do here */ }
+                    instruction::Instruction::Switch(switch) => {
+                        switch.default_label_dst = function
+                            .basic_blocks
+                            .iter()
+                            .find(|bb| bb.as_ref().get_id() == switch.default_label)
+                            .unwrap()
+                            .as_ref()
+                            .instructions
+                            .first()
+                            .unwrap()
+                            .as_ref()
+                            .get_pc();
+
+                        for (label_dst, label) in
+                            switch.labels_dst.iter_mut().zip(switch.labels.iter())
+                        {
+                            *label_dst = function
+                                .basic_blocks
+                                .iter()
+                                .find(|bb| bb.as_ref().get_id() == *label)
+                                .unwrap()
+                                .as_ref()
+                                .instructions
+                                .first()
+                                .unwrap()
+                                .as_ref()
+                                .get_pc();
+                        }
+                    }
+                    instruction::Instruction::Phi(_) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Ret(_) => { /* Nothing to do here! */ }
+                    _ => {
+                        assert!(!instruction.is_terminator())
+                    }
                 }
             }
         }
@@ -531,12 +566,22 @@ impl Bitcode {
                                     Some(*basic_block_id_map.get(&if_false_dst_label).unwrap());
                             }
                         }
+                        instruction::Instruction::Switch(switch) => {
+                            switch.default_label =
+                                *basic_block_id_map.get(&switch.default_label).unwrap();
+                            for label in switch.labels.iter_mut() {
+                                *label = *basic_block_id_map.get(label).unwrap();
+                            }
+                        }
                         instruction::Instruction::Phi(phi) => {
                             for (old_id, _) in phi.src_operands.iter_mut() {
                                 *old_id = *basic_block_id_map.get(old_id).unwrap();
                             }
                         }
-                        _ => { /* Nothing to do here! */ }
+                        instruction::Instruction::Ret(_) => { /* Nothing to do here! */ }
+                        _ => {
+                            assert!(!instruction.is_terminator())
+                        }
                     }
                 }
             }

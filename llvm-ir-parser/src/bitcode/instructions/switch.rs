@@ -1,0 +1,238 @@
+use crate::bitcode::blocks::constant;
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
+use core::fmt::Display;
+use core::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::basic_block;
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// Switch instruction
+///
+/// The 'switch' instruction uses three parameters: an integer comparison value 'value', a default
+/// 'label' destination, and an array of pairs of comparison value constants and 'label's. The
+/// table is not allowed to contain duplicate constant entries.
+///
+/// # Syntax
+///
+/// ```llvm
+/// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
+/// ```
+///
+/// See [`switch` Instruction](https://llvm.org/docs/LangRef.html#switch-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Switch {
+    /// *Internal* program counter.
+    pc: program_counter::PC,
+    /// Condition variable.
+    pub condition: operand::Operand,
+
+    /// Compare values.
+    pub values: Vec<constant::ConstantRef>,
+
+    /// Default label addressed as BasicBlockID.
+    pub default_label: basic_block::BasicBlockID,
+
+    /// Non-default labels addressed as BasicBlockID.
+    pub labels: Vec<basic_block::BasicBlockID>,
+
+    /// Default destination target using ProgramCounter.
+    pub default_label_dst: program_counter::PC,
+    /// Non-default destination targets using ProgramCounter.
+    pub labels_dst: Vec<program_counter::PC>,
+}
+
+impl ProgramCounter for Switch {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstruction for Switch {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstruction for Switch {
+    fn is_binary(&self) -> bool {
+        false
+    }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl TerminatorInstruction for Switch {
+    fn is_terminator(&self) -> bool {
+        true
+    }
+}
+
+impl UnaryInstruction for Switch {
+    fn is_unary(&self) -> bool {
+        false
+    }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl HasDestinationOperand for Switch {
+    fn has_result(&self) -> bool {
+        false
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        panic!();
+    }
+}
+
+impl Display for Switch {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(
+            f,
+            "switch {} {}, label {} [",
+            self.condition.typed(),
+            self.condition,
+            self.default_label
+        )?;
+        for (value, label) in self.values.iter().zip(self.labels.iter()) {
+            writeln!(f, "      {} {}, label {}", value.typed(), value, label)?;
+        }
+        write!(f, "    ]")
+    }
+}
+
+impl ProcessRecord<Switch> for bitcode::Bitcode {
+    /// Process unabbreviated `switch` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<Switch>, error::JitError> {
+        /* Operand 0: Operand type */
+        let operand_ty = match record.operands.get(0) {
+            Some(operand_ty) => *operand_ty,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!(
+                    "Unable to parse operand type of switch instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let operand_ty = match self.types.get(operand_ty) {
+            Some(operand_ty) => operand_ty,
+            None => {
+                let error = error::JitError::UnknownType;
+                log::warn!(
+                    "Unable to parse operand type of switch instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Operand 1: Condition operand */
+        let condition = match record.operands.get(1) {
+            Some(condition) => *condition,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!("Unable to parse condition of switch instruction: {}", error);
+                return Err(error);
+            }
+        };
+
+        let condition = match self.get_operand(condition) {
+            Ok(condition) => condition,
+            Err(error) => {
+                log::error!("Unable to parse condition of switch instruction: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Operand 2: Default label */
+        let default_label = match record.operands.get(2) {
+            Some(default_label) => *default_label,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to parse default label of switch instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Remaining Operands: Pair of value and label */
+        let mut values = Vec::new();
+        let mut labels = Vec::new();
+        let mut operands = record.operands[3..].iter();
+        while let (Some(value), Some(label)) = (operands.next(), operands.next()) {
+            let value = match self.get_constant(*value) {
+                Ok(value) => value,
+                Err(error) => {
+                    log::error!("Unable to parse value of switch instruction: {}", error);
+                    return Err(error);
+                }
+            };
+            values.push(value);
+            labels.push(*label);
+        }
+
+        let default_label_dst = 0usize;
+        let labels_dst = [0..values.len()].iter().map(|_e| 0usize).collect();
+
+        let switch = instruction::Instruction::Switch(Switch {
+            pc: self.allocate_pc(),
+            condition,
+            values,
+            default_label,
+            labels,
+            default_label_dst,
+            labels_dst,
+        });
+        log::info!("{}", switch);
+
+        /* Get function */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function,
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to identify surrounding function of switch: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let switch = instruction::InstructionRef::new(switch);
+        self.instructions.push(switch.clone());
+        function.as_mut().add_instruction(switch);
+
+        return Ok(PhantomData::default());
+    }
+}
