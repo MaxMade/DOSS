@@ -34,7 +34,7 @@ impl Operand {
     pub fn size(&self) -> usize {
         match self {
             Operand::Constant(operand) => operand.as_ref().size(),
-            Operand::Function(_) => panic!("Unable to determine size of Function"),
+            Operand::Function(operand) => operand.typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
             Operand::LocalVariable(operand) => operand.as_ref().size(),
         }
