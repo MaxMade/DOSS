@@ -115,6 +115,7 @@ impl Display for Switch {
             self.condition,
             self.default_label
         )?;
+        assert!(self.values.len() == self.labels.len());
         for (value, label) in self.values.iter().zip(self.labels.iter()) {
             writeln!(f, "      {} {}, label {}", value.typed(), value, label)?;
         }

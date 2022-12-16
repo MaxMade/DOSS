@@ -494,6 +494,7 @@ impl Bitcode {
                             .as_ref()
                             .get_pc();
 
+                        assert!(switch.labels_dst.len() == switch.labels.len());
                         for (label_dst, label) in
                             switch.labels_dst.iter_mut().zip(switch.labels.iter())
                         {

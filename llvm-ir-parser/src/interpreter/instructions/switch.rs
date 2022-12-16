@@ -16,6 +16,7 @@ impl interpreter::Interpreter {
         log::debug!("Value of {}: {}", condition_operand, condition_value);
 
         /* Find matching case */
+        assert!(switch.values.len() == switch.labels_dst.len());
         for (value, label) in switch.values.iter().zip(switch.labels_dst.iter()) {
             let matching = match &condition_value {
                 value::Value::FloatValue(float_value) => match &*value.as_ref() {
