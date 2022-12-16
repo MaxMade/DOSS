@@ -140,7 +140,7 @@ impl Display for Constant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
-            Constant::CString { ty, value } => write!(f, "{} \"{}\"", ty, value),
+            Constant::CString { ty, value } => write!(f, "{} c\"{}\\00\"", ty, value),
             Constant::Float { ty, value } => write!(f, "{} {}", ty, value),
             Constant::Aggregate { ty, values } => {
                 let list: Vec<String> = values.iter().map(|e| e.to_string()).collect();
