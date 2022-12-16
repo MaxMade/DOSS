@@ -148,10 +148,10 @@ impl Display for Constant {
             }
             Constant::Null { ty } => match *ty.as_ref() {
                 ty::Type::Integer { .. } => {
-                    write!(f, "{} 0", ty)
+                    write!(f, "0")
                 }
                 _ => {
-                    write!(f, "{} NULL", ty)
+                    write!(f, "NULL")
                 }
             },
             Constant::CeCast {
