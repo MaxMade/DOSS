@@ -635,7 +635,6 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                eprintln!("inbounds: {}", in_bounds);
 
                 /* Parse source type */
                 let src_ty = match record.operands.get(1) {
