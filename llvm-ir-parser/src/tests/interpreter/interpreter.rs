@@ -2361,3 +2361,75 @@ fn main_switch_default() {
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 64);
 }
+
+#[test]
+fn strcmp_eq() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Read input file */
+    let input = std::fs::read("./tests_inputs/strcmp_eq/test.bc").unwrap();
+    /* Create bitstream reader */
+    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+
+    /* Parse bitcode file */
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
+    assert!(bitcode.is_ok());
+    let bitcode = bitcode.unwrap();
+
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
+
+    /* Create interpreter */
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
+    let exit_value = interpreter.interpret(
+        String::from("main"),
+        vec![
+            String::from("test"),
+            String::from("1"),
+            String::from("2"),
+            String::from("3"),
+        ],
+    );
+    assert!(exit_value.is_ok());
+    let exit_value = exit_value.unwrap();
+    assert_eq!(exit_value, 0);
+}
+
+#[test]
+fn strcmp_ne() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Read input file */
+    let input = std::fs::read("./tests_inputs/strcmp_ne/test.bc").unwrap();
+    /* Create bitstream reader */
+    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+
+    /* Parse bitcode file */
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
+    assert!(bitcode.is_ok());
+    let bitcode = bitcode.unwrap();
+
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
+
+    /* Create interpreter */
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
+    let exit_value = interpreter.interpret(
+        String::from("main"),
+        vec![
+            String::from("test"),
+            String::from("1"),
+            String::from("2"),
+            String::from("3"),
+        ],
+    );
+    assert!(exit_value.is_ok());
+    let exit_value = exit_value.unwrap();
+    assert_eq!(exit_value, 1);
+}
