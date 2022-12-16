@@ -121,7 +121,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
             /* Dump Function Attributes */
             let attributes: Vec<String> =
                 function.attributes.iter().map(|e| e.to_string()).collect();
-            println!("Function Attrs: {}", attributes.join(", "));
+            println!("; Function Attrs: {}", attributes.join(", "));
 
             /* Dump Function Signature */
             let parameters: Vec<String> = function
