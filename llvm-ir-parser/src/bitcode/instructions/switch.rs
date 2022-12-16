@@ -203,7 +203,7 @@ impl ProcessRecord<Switch> for bitcode::Bitcode {
         }
 
         let default_label_dst = 0usize;
-        let labels_dst = [0..values.len()].iter().map(|_e| 0usize).collect();
+        let labels_dst = (0..labels.len()).collect();
 
         let switch = instruction::Instruction::Switch(Switch {
             pc: self.allocate_pc(),
