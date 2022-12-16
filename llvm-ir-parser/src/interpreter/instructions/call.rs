@@ -1,12 +1,13 @@
 use core::mem::size_of;
 
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::blocks::{constant, r#type as ty};
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::values::value::AsPtr;
 
 use crate::bitcode::instructions::call;
 use crate::interpreter::interpreter;
-use crate::interpreter::values::{struct_value, value};
+use crate::interpreter::values::{pointer_value, struct_value, value};
 use crate::{error, stringify_address};
 
 impl interpreter::Interpreter {
@@ -291,7 +292,15 @@ impl interpreter::Interpreter {
         for param in call.parameters.iter().rev() {
             let mut value = match param {
                 crate::bitcode::operand::Operand::Constant(_) => self.get_value_from_operand(param),
-                crate::bitcode::operand::Operand::Function(_) => todo!("TODO: Implement me"),
+                crate::bitcode::operand::Operand::Function(function) => {
+                    /* Interpret function as PC */
+                    let pc = function.as_ref().instructions.first().unwrap().get_pc();
+                    value::Value::PointerValue(pointer_value::PointerValue {
+                        ptr: core::ptr::null_mut(),
+                        ty: function.as_ref().typed(),
+                        val: pc as *mut u8,
+                    })
+                }
                 crate::bitcode::operand::Operand::GlobalVariable(_) => {
                     self.get_value_from_operand(param)
                 }
