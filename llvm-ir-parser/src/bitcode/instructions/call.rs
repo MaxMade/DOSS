@@ -337,16 +337,16 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             return Err(error);
         }
 
-        for (parameter_ty, parameter_operand) in param_tys.iter().zip(parameter_operands.iter_mut())
+        /* XXX: LLVM might generate function calls with explicit type casts as part of its
+         * parameter list, such as:
+         * `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 ..., i8* align 16 bitcast ..., i64 ..., i1 ...)`
+         * For more details, see tests_inputs/main_return_array_0/test.ll.
+         *
+         * For convenience, the bitcode parser will introduce an fresh local variable for this
+         * expression.
+         */
+        for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
         {
-            /* XXX: LLVM might generate function calls with explicit type casts as part of its
-             * parameter list, such as:
-             * `call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 ..., i8* align 16 bitcast ..., i64 ..., i1 ...)`
-             * For more details, see tests_inputs/main_return_array_0/test.ll.
-             *
-             * For convenience, the bitcode parser will introduce an fresh local variable for this
-             * expression.
-             */
             if let operand::Operand::Constant(constant) = parameter_operand.clone() {
                 if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
                     let cast_instruction =
@@ -367,19 +367,27 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                             *parameter_operand = cast_instruction.dst_operand.clone();
                         }
                         _ => panic!("Result of Bitcode::convert_implicit_cast must be CastOp"),
-                    }
+                    };
+                }
+            }
+        }
 
-                    /* Skip sanity check */
-                    continue;
-                } else if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref()
-                {
+        /* XXX: LLVM might generate function calls with explicit getelementptr operantions as part
+         * of its parameter list.
+         *
+         * For convenience, the bitcode parser will introduce an fresh local variable for this
+         * expression.
+         */
+        for parameter_operand in parameter_operands.iter_mut() {
+            if let operand::Operand::Constant(constant) = parameter_operand.clone() {
+                if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref() {
                     let gep_instruction = match self.convert_implicit_gep(constant) {
                         Ok(gep_instruction) => gep_instruction,
                         Err(error) => {
                             log::error!(
-                                "Unable to convert constant inbounds getelementptr to explicit getelementptr instruction: {}",
-                                error
-                            );
+                                    "Unable to convert constant inbounds getelementptr to explicit getelementptr instruction: {}",
+                                    error
+                                );
                             return Err(error);
                         }
                     };
@@ -392,13 +400,13 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                         _ => {
                             panic!("Result of Bitcode::convert_implicit_gep must be getelementptr")
                         }
-                    }
-
-                    /* Skip sanity check */
-                    continue;
+                    };
                 }
             }
+        }
 
+        for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
+        {
             /* Perform sanity check */
             if parameter_operand.typed() != *parameter_ty {
                 let error = error::JitError::NonCompatibleType;
