@@ -224,6 +224,7 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
         self.operands.push_front(dst_operand.clone());
 
+        assert!(basic_block_ids.len() == src_operands.len());
         let phi = instruction::Instruction::Phi(Phi {
             pc,
             pairs: basic_block_ids
