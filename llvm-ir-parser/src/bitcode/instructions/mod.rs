@@ -12,3 +12,4 @@ pub mod load;
 pub mod phi;
 pub mod ret;
 pub mod store;
+pub mod switch;

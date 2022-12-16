@@ -26,6 +26,8 @@ use crate::bitcode::reference;
 use crate::codes;
 use crate::error;
 
+use super::switch;
+
 /// Instruction abstraction.
 ///
 /// The `Instruction` enum contains an entry for each LLVM IR instruction.
@@ -202,6 +204,20 @@ pub enum Instruction {
     ///
     /// See [`phi` Instruction](https://llvm.org/docs/LangRef.html#phi-instruction).
     Phi(phi::Phi),
+    /// Switch instruction
+    ///
+    /// The 'switch' instruction uses three parameters: an integer comparison value 'value', a default
+    /// 'label' destination, and an array of pairs of comparison value constants and 'label's. The
+    /// table is not allowed to contain duplicate constant entries.
+    ///
+    /// # Syntax
+    ///
+    /// ```llvm
+    /// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
+    /// ```
+    ///
+    /// See [`switch` Instruction](https://llvm.org/docs/LangRef.html#switch-instruction).
+    Switch(switch::Switch),
 }
 
 impl Display for Instruction {
@@ -219,6 +235,7 @@ impl Display for Instruction {
             Instruction::CastOp(entry) => write!(f, "{}", entry),
             Instruction::Gep(entry) => write!(f, "{}", entry),
             Instruction::Phi(entry) => write!(f, "{}", entry),
+            Instruction::Switch(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -471,7 +488,17 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
 
                 return Ok(PhantomData::default());
             }
-            codes::opcode::FunctionCode::InstSwitch => todo!("Implement InstSwitch for {}", record),
+            codes::opcode::FunctionCode::InstSwitch => {
+                let _: PhantomData<switch::Switch> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process ret instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::opcode::FunctionCode::InstInvoke => todo!("Implement InstInvoke for {}", record),
             codes::opcode::FunctionCode::InstUnreachable => {
                 todo!("Implement InstUnreachable for {}", record)
@@ -749,6 +776,7 @@ impl ProgramCounter for Instruction {
             Instruction::CastOp(instr) => instr.get_pc(),
             Instruction::Gep(instr) => instr.get_pc(),
             Instruction::Phi(instr) => instr.get_pc(),
+            Instruction::Switch(instr) => instr.get_pc(),
         }
     }
 }
@@ -768,6 +796,7 @@ impl TerminatorInstruction for Instruction {
             Instruction::CastOp(instr) => instr.is_terminator(),
             Instruction::Gep(instr) => instr.is_terminator(),
             Instruction::Phi(instr) => instr.is_terminator(),
+            Instruction::Switch(instr) => instr.is_terminator(),
         }
     }
 }
@@ -787,6 +816,7 @@ impl AtomicInstruction for Instruction {
             Instruction::CastOp(instr) => instr.is_atomic(),
             Instruction::Gep(instr) => instr.is_atomic(),
             Instruction::Phi(instr) => instr.is_atomic(),
+            Instruction::Switch(instr) => instr.is_atomic(),
         }
     }
 }
@@ -806,6 +836,7 @@ impl UnaryInstruction for Instruction {
             Instruction::CastOp(instr) => instr.is_unary(),
             Instruction::Gep(instr) => instr.is_unary(),
             Instruction::Phi(instr) => instr.is_unary(),
+            Instruction::Switch(instr) => instr.is_unary(),
         }
     }
 
@@ -823,6 +854,7 @@ impl UnaryInstruction for Instruction {
             Instruction::CastOp(instr) => instr.get_src_operand(),
             Instruction::Gep(instr) => instr.get_src_operand(),
             Instruction::Phi(instr) => instr.get_src_operand(),
+            Instruction::Switch(instr) => instr.get_src_operand(),
         }
     }
 }
@@ -842,6 +874,7 @@ impl BinaryInstruction for Instruction {
             Instruction::CastOp(instr) => instr.is_binary(),
             Instruction::Gep(instr) => instr.is_binary(),
             Instruction::Phi(instr) => instr.is_binary(),
+            Instruction::Switch(instr) => instr.is_binary(),
         }
     }
 
@@ -859,6 +892,7 @@ impl BinaryInstruction for Instruction {
             Instruction::CastOp(instr) => instr.get_left_operand(),
             Instruction::Gep(instr) => instr.get_left_operand(),
             Instruction::Phi(instr) => instr.get_left_operand(),
+            Instruction::Switch(instr) => instr.get_left_operand(),
         }
     }
 
@@ -876,6 +910,7 @@ impl BinaryInstruction for Instruction {
             Instruction::CastOp(instr) => instr.get_right_operand(),
             Instruction::Gep(instr) => instr.get_right_operand(),
             Instruction::Phi(instr) => instr.get_right_operand(),
+            Instruction::Switch(instr) => instr.get_right_operand(),
         }
     }
 }
@@ -895,6 +930,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::CastOp(instr) => instr.has_result(),
             Instruction::Gep(instr) => instr.has_result(),
             Instruction::Phi(instr) => instr.has_result(),
+            Instruction::Switch(instr) => instr.has_result(),
         }
     }
 
@@ -912,6 +948,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::CastOp(instr) => instr.get_destination_operand(),
             Instruction::Gep(instr) => instr.get_destination_operand(),
             Instruction::Phi(instr) => instr.get_destination_operand(),
+            Instruction::Switch(instr) => instr.get_destination_operand(),
         }
     }
 }
