@@ -5,8 +5,33 @@
  * the License, or (at your option) any later version. See COPYING.
  */
 
-#include <string.h>
+#include <stddef.h>
 #include <stdarg.h>
+
+static size_t strlen(const char *s) {
+	size_t len;
+
+	len = 0;
+	while (*s != '\0') {
+		s++;
+		len++;
+	}
+
+	return len;
+}
+
+static char *strcpy(char *restrict dst, const char *restrict src) {
+	char *ret = dst;
+
+	do {
+		*dst = *src;
+		dst++;
+		src++;
+
+	} while (*src != '\0');
+
+	return ret;
+}
 
 static char *print_integer(char *buf, unsigned long long val, unsigned int base, int uppercasedigits) {
 	static const char DIGIT[] = "0123456789abcdef";
