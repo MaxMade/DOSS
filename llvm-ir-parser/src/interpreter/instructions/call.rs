@@ -282,6 +282,109 @@ impl interpreter::Interpreter {
             return Ok(());
         }
 
+        /* XXX: Check if function call to shared libary */
+        if callee_function.as_ref().identifier.eq("write") {
+            /* Get fd */
+            let fd = match call.parameters.get(0) {
+                Some(fd) => fd,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!(
+                        "Unable to fetch file descriptor operand of write: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let fd = self.get_value_from_operand(fd);
+
+            let fd = match fd {
+                value::Value::Int8Value(fd) => fd.val as i32,
+                value::Value::Int16Value(fd) => fd.val as i32,
+                value::Value::Int32Value(fd) => fd.val as i32,
+                value::Value::Int64Value(fd) => fd.val as i32,
+                _ => panic!("file descriptor operand of write must be a integer value"),
+            };
+
+            /* Get buf value */
+            let buf = match call.parameters.get(1) {
+                Some(buf) => buf,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!("Unable to fetch buffer operand of llvm.memcpy: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let buf = self.get_value_from_operand(buf);
+
+            let buf = match buf {
+                value::Value::PointerValue(buf) => buf.val,
+                _ => panic!("Buffer operand of write must be a pointer!"),
+            };
+
+            /* Get len */
+            let len = match call.parameters.get(2) {
+                Some(len) => len,
+                None => {
+                    let error = error::JitError::UnknownParameter;
+                    log::error!("Unable to fetch length operand of write: {}", error);
+                    return Err(error);
+                }
+            };
+
+            let len = self.get_value_from_operand(len);
+
+            let len = match len {
+                value::Value::Int8Value(len) => len.val as usize,
+                value::Value::Int16Value(len) => len.val as usize,
+                value::Value::Int32Value(len) => len.val as usize,
+                value::Value::Int64Value(len) => len.val as usize,
+                _ => panic!("length operand of write must be a integer value"),
+            };
+
+            if let Some(write_callback) = self.write_callback {
+                /* Perform write */
+                let result = write_callback(fd, buf, len);
+
+                /* Get destination operand */
+                let destination_operand = match &call.dst_operand {
+                    Some(dst_operand) => dst_operand,
+                    None => {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!(
+                            "Unable to write result of `write` back to destination operand: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Get destination value for destination operand */
+                let mut destination_value = self.get_value_from_operand(&destination_operand);
+
+                /* Update destination value */
+                match &mut destination_value {
+                    value::Value::Int8Value(value) => value.val = result as i8,
+                    value::Value::Int16Value(value) => value.val = result as i16,
+                    value::Value::Int32Value(value) => value.val = result as i32,
+                    value::Value::Int64Value(value) => value.val = result as i64,
+                    _ => panic!(
+                        "Expected type of destination operand for `write` to be an integer value"
+                    ),
+                };
+
+                /* Write back value */
+                self.write_value(&destination_value);
+
+                /* Update PC */
+                self.pc += 1;
+
+                return Ok(());
+            }
+        }
+
         /* Get associated stack frames */
         let callee_stack_frame = self.stack_frames.get(&callee_function).unwrap();
 

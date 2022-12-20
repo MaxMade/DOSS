@@ -112,7 +112,7 @@ impl Value {
             },
             Value::ArrayValue(dst) => match src {
                 Value::ArrayValue(src) => {
-                    assert!(dst.vals.len() ==  src.vals.len());
+                    assert!(dst.vals.len() == src.vals.len());
                     for (dst_val, src_val) in dst.vals.iter_mut().zip(src.vals.iter()) {
                         Self::assign_val(dst_val, src_val);
                     }
@@ -121,7 +121,7 @@ impl Value {
             },
             Value::StructValue(dst) => match src {
                 Value::StructValue(src) => {
-                    assert!(dst.vals.len() ==  src.vals.len());
+                    assert!(dst.vals.len() == src.vals.len());
                     for (dst_val, src_val) in dst.vals.iter_mut().zip(src.vals.iter()) {
                         Self::assign_val(dst_val, src_val);
                     }
@@ -262,7 +262,7 @@ impl From<constant::ConstantRef> for Value {
                                     .collect::<Vec<Self>>();
 
                                 /* Assign constant values to array values */
-                                assert!(ret.vals.len() ==  constant_values.len());
+                                assert!(ret.vals.len() == constant_values.len());
                                 for (array_value, constant_value) in
                                     ret.vals.iter_mut().zip(constant_values.iter())
                                 {
@@ -282,7 +282,7 @@ impl From<constant::ConstantRef> for Value {
                                     .collect::<Vec<Self>>();
 
                                 /* Assign constant values to array values */
-                                assert!(ret.vals.len() ==  constant_values.len());
+                                assert!(ret.vals.len() == constant_values.len());
                                 for (array_value, constant_value) in
                                     ret.vals.iter_mut().zip(constant_values.iter())
                                 {
@@ -344,7 +344,7 @@ impl From<constant::ConstantRef> for Value {
                                     .collect::<Vec<Self>>();
 
                                 /* Assign constant values to array values */
-                                assert!(ret.vals.len() ==  constant_values.len());
+                                assert!(ret.vals.len() == constant_values.len());
                                 for (struct_value, constant_value) in
                                     ret.vals.iter_mut().zip(constant_values.iter())
                                 {
