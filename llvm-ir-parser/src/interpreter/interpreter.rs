@@ -24,6 +24,9 @@ use crate::interpreter::values::array_value;
 use crate::interpreter::values::value;
 use crate::interpreter::values::value::AsPtr;
 
+use elf;
+use libc;
+
 use core::any::type_name;
 use core::mem::size_of;
 use std::alloc::alloc;
@@ -32,6 +35,7 @@ use std::alloc::Layout;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+use std::ffi::c_void;
 use std::ptr::copy;
 
 /// Poison pill programm counter.
@@ -41,6 +45,12 @@ const POISON_PILL_PC: usize = usize::MAX;
 
 /// The `POISON_PILL_BASIC_BLOCK_ID` will mark the returning from the entry function.
 const POISON_PILL_BASIC_BLOCK_ID: usize = usize::MAX;
+
+/// Base offset for mapping of an optional shared libary.
+const VIRTUAL_ADDRESS_OFFSET: u64 = 0x80000000;
+
+/// Target page size for `mmap`.
+const PAGE_SIZE: u64 = 0x1000;
 
 /// Required minimum stack alignment.
 pub const STACK_ALIGNMENT: usize = size_of::<*mut u8>();
@@ -101,13 +111,22 @@ pub struct Interpreter {
 
     /// Lookup table: Logical address to function reference.
     functions: Vec<function::FunctionRef>,
+
+    /// Write-Callback from shared libary.
+    pub(in crate::interpreter) write_callback: Option<fn(i32, *const u8, usize) -> i32>,
 }
 
 impl Interpreter {
     /// Create a new LLVM IR interpreter.
     ///
     /// * `bitcode`: Parsed LLVM bitcode
-    pub fn new(mut bitcode: bitcode::Bitcode, stack_size: usize) -> Result<Self, error::JitError> {
+    /// * `stack_size`: Stack size in bytes
+    /// * `lib_data`: (Optionally) Data of shared libary
+    pub fn new(
+        mut bitcode: bitcode::Bitcode,
+        stack_size: usize,
+        lib_data: Option<Vec<u8>>,
+    ) -> Result<Self, error::JitError> {
         /* Get required memory layout for stack */
         let stack_layout = Layout::from_size_align(stack_size, STACK_ALIGNMENT).unwrap();
 
@@ -312,7 +331,7 @@ impl Interpreter {
         }
         functions.sort_by_key(|f| f.as_ref().instructions.first().unwrap().as_ref().get_pc());
 
-        Ok(Self {
+        let mut interpreter = Self {
             bitcode,
             pc: POISON_PILL_PC,
             sp,
@@ -324,7 +343,18 @@ impl Interpreter {
             stack_frames,
             global_var_values,
             functions,
-        })
+            write_callback: None,
+        };
+
+        /* Process shared libary (if necessary) */
+        if let Some(lib_data) = lib_data {
+            if let Err(error) = interpreter.process_shared_libary(lib_data) {
+                log::error!("Unable to processs shared libary: {}", error);
+                return Err(error);
+            }
+        }
+
+        Ok(interpreter)
     }
 
     /// Interpret LLVM IR code.
@@ -631,6 +661,150 @@ impl Interpreter {
         } else {
             todo!("TODO: Implement handeling of non-standard main entry-function!");
         }
+    }
+
+    fn process_shared_libary(&mut self, lib_data: Vec<u8>) -> Result<(), error::JitError> {
+        let slice = lib_data.as_slice();
+
+        /* Parse ELF */
+        let file = match elf::ElfBytes::<elf::endian::AnyEndian>::minimal_parse(slice) {
+            Ok(file) => file,
+            Err(_error) => todo!("TODO: Add suitable error abstraction!"),
+        };
+
+        /* Iterate over program header and map those */
+        let segments = file.segments().unwrap();
+
+        for (i, segment) in segments.iter().enumerate() {
+            log::debug!("Segment {}:", i);
+
+            match segment.p_type {
+                elf::abi::PT_LOAD => log::debug!("  Type: LOAD"),
+                _ => {
+                    log::debug!("... Skipping non-load segment ...");
+                    continue;
+                }
+            }
+
+            log::debug!("  File Offset: {:#x}", segment.p_offset);
+
+            log::debug!("  Virt. Address: {:#x}", segment.p_vaddr);
+
+            log::debug!("  Phys. Address: {:#x}", segment.p_paddr);
+
+            log::debug!("  Size in File: {:#x}", segment.p_filesz);
+
+            log::debug!("  Size in Memory: {:#x}", segment.p_memsz);
+
+            if segment.p_memsz == 0 {
+                log::debug!("... Skipping zero-sized segment ...");
+                continue;
+            }
+
+            let mut prot = libc::PROT_NONE;
+            log::debug!("  Flags: ");
+            if segment.p_flags & elf::abi::PF_R != 0 {
+                log::debug!("    R");
+                prot |= libc::PROT_READ;
+            }
+            if segment.p_flags & elf::abi::PF_W != 0 {
+                log::debug!("    W");
+                prot |= libc::PROT_WRITE;
+            }
+            if segment.p_flags & elf::abi::PF_X != 0 {
+                log::debug!("    X");
+                prot |= libc::PROT_EXEC;
+            }
+
+            log::debug!("  Alignment: {:#x}", segment.p_align);
+
+            /* Create mapping */
+            let mut address = segment.p_vaddr;
+            address -= segment.p_vaddr % PAGE_SIZE;
+
+            /* Calculate actual size */
+            let mut len = segment.p_memsz;
+            len += segment.p_vaddr - address;
+            if len % PAGE_SIZE != 0 {
+                len += PAGE_SIZE - (len % PAGE_SIZE);
+            }
+
+            /* Use offest */
+            address += VIRTUAL_ADDRESS_OFFSET;
+
+            log::debug!(
+                "Create mapping: {:#x} - {:#x} (PROT: {:#b})",
+                address,
+                address + len,
+                prot
+            );
+
+            /* Create mapping */
+            let ret = unsafe {
+                libc::mmap(
+                    address as *mut c_void,
+                    len as usize,
+                    libc::PROT_WRITE,
+                    libc::MAP_ANON | libc::MAP_FIXED | libc::MAP_PRIVATE,
+                    -1,
+                    0,
+                )
+            };
+            if ret == libc::MAP_FAILED {
+                panic!("mmap failed!");
+            }
+
+            /* Zero memory */
+            unsafe {
+                libc::memset(ret, 0, len as usize);
+            }
+
+            /* Copy data */
+            if segment.p_offset >= slice.len() as u64
+                || segment.p_offset + segment.p_filesz >= slice.len() as u64
+            {
+                panic!("memcpy failed!");
+            }
+            unsafe {
+                libc::memcpy(
+                    ret,
+                    slice.as_ptr().add(segment.p_offset as usize).cast(),
+                    segment.p_filesz as usize,
+                )
+            };
+
+            /* Update permissions */
+            let ret = unsafe { libc::mprotect(address as *mut c_void, len as usize, prot) };
+            if ret != 0 {
+                panic!("mprotect failed!");
+            }
+        }
+
+        /* Lookup required functions */
+        let (symbol_table, string_table) = match file.symbol_table() {
+            Ok(symbol_table) => match symbol_table {
+                Some((symbol_table, string_table)) => (symbol_table, string_table),
+                None => todo!("TODO: Add suitable error abstraction!"),
+            },
+            Err(error) => todo!("TODO: Add suitable error abstraction: {}", error),
+        };
+
+        for symbol in symbol_table.iter() {
+            let identifier = match string_table.get_raw(symbol.st_name as usize) {
+                Ok(identifier) => identifier,
+                Err(error) => todo!("TODO: Add suitable error abstraction: {}", error),
+            };
+
+            if identifier == b"write" {
+                let address = symbol.st_value + VIRTUAL_ADDRESS_OFFSET;
+                let write = address as *const fn(i32, *const u8, usize) -> i32;
+                let write: fn(i32, *const u8, usize) -> i32 =
+                    unsafe { core::mem::transmute(write) };
+                self.write_callback = Some(write);
+            }
+        }
+
+        return Ok(());
     }
 
     fn initialize_global_variables(&mut self) -> Result<(), error::JitError> {

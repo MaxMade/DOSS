@@ -38,6 +38,10 @@ struct Cli {
     #[clap(value_parser)]
     file: String,
 
+    /// Load (optional) libary
+    #[clap(long, value_parser, value_name = "libary-name")]
+    lib: Option<String>,
+
     args: Vec<String>,
 }
 
@@ -166,9 +170,22 @@ fn main() -> Result<process::ExitCode, error::JitError> {
         }
     }
 
+    /* Prepare libary */
+    let lib_name = cli.lib.clone();
+    let lib_data = match lib_name {
+        Some(lib_name) => match std::fs::read(lib_name) {
+            Ok(file_data) => Some(file_data),
+            Err(error) => {
+                log::error!("Unable to read shared libary: {}", error);
+                return Ok(process::ExitCode::from(1));
+            }
+        },
+        None => None,
+    };
+
     /* Prepare interpreter */
     let mut interpreter =
-        match interpreter::interpreter::Interpreter::new(bitcode, 10 * 1024 * 1024) {
+        match interpreter::interpreter::Interpreter::new(bitcode, 10 * 1024 * 1024, lib_data) {
             Ok(interpreter) => interpreter,
             Err(error) => {
                 eprintln!("Unable to create interpreter: {}", error);
