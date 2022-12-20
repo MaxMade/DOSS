@@ -26,7 +26,7 @@ fn main_return_0() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -54,7 +54,7 @@ fn main_return_0_debug() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -82,7 +82,7 @@ fn main_return_argc() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -113,7 +113,7 @@ fn main_return_argc_debug() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -144,7 +144,7 @@ fn main_return_fn() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -172,7 +172,7 @@ fn main_return_fn_debug() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -200,7 +200,7 @@ fn main_return_if_argc_with_one_arg() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("1")]);
@@ -225,7 +225,7 @@ fn main_return_if_argc_with_one_arg() {
 //     let bitcode = bitcode.unwrap();
 //
 //     /* Create interpreter */
-//     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+//     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
 //     assert!(interpreter.is_ok());
 //     let mut interpreter = interpreter.unwrap();
 //     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test"), String::from("1")]);
@@ -253,7 +253,7 @@ fn main_return_if_argc_with_two_args() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -280,7 +280,7 @@ fn main_return_if_argc_with_two_args() {
 //     assert!(bitcode.is_ok());
 //     let bitcode = bitcode.unwrap();
 //     /* Create interpreter */
-//     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+//     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
 //     assert!(interpreter.is_ok());
 //     let mut interpreter = interpreter.unwrap();
 //     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test"), String::from("1"), String::from("2")]);
@@ -308,7 +308,7 @@ fn main_return_if_argc_with_three_args() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -340,7 +340,7 @@ fn main_return_if_argc_with_three_args() {
 //     assert!(bitcode.is_ok());
 //     let bitcode = bitcode.unwrap();
 //     /* Create interpreter */
-//     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+//     let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
 //     assert!(interpreter.is_ok());
 //     let mut interpreter = interpreter.unwrap();
 //     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test"), String::from("1"), String::from("2"), String::from("3")]);
@@ -368,7 +368,7 @@ fn main_cmp_signed_eq_zero_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -396,7 +396,7 @@ fn main_cmp_signed_eq_one_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -424,7 +424,7 @@ fn main_cmp_signed_eq_neg_one_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -452,7 +452,7 @@ fn main_cmp_unsigned_eq_zero_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -480,7 +480,7 @@ fn main_cmp_unsigned_eq_one_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -509,7 +509,7 @@ fn main_cmp_unsigned_eq_neg_one_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -537,7 +537,7 @@ fn main_cmp_signed_ne_zero_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -565,7 +565,7 @@ fn main_cmp_signed_ne_zero_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -593,7 +593,7 @@ fn main_cmp_signed_ne_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -621,7 +621,7 @@ fn main_cmp_signed_ne_one_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -649,7 +649,7 @@ fn main_cmp_signed_ne_neg_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -677,7 +677,7 @@ fn main_cmp_signed_ne_neg_one_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -705,7 +705,7 @@ fn main_cmp_unsigned_ne_zero_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -733,7 +733,7 @@ fn main_cmp_unsigned_ne_zero_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -761,7 +761,7 @@ fn main_cmp_unsigned_ne_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -789,7 +789,7 @@ fn main_cmp_unsigned_ne_one_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -817,7 +817,7 @@ fn main_cmp_unsigned_ne_neg_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -845,7 +845,7 @@ fn main_cmp_unsigned_ne_neg_one_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -873,7 +873,7 @@ fn main_cmp_signed_gt_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -901,7 +901,7 @@ fn main_cmp_unsigned_gt_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -929,7 +929,7 @@ fn main_cmp_unsigned_gt_neg_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -957,7 +957,7 @@ fn main_cmp_unsigned_gt_neg_one_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -985,7 +985,7 @@ fn main_cmp_signed_lt_zero_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1013,7 +1013,7 @@ fn main_cmp_signed_lt_neg_one_zero() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1041,7 +1041,7 @@ fn main_cmp_signed_lt_neg_one_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1069,7 +1069,7 @@ fn main_cmp_unsigned_lt_zero_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1097,7 +1097,7 @@ fn main_cmp_unsigned_lt_zero_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1125,7 +1125,7 @@ fn main_cmp_unsigned_lt_one_neg_one() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1153,7 +1153,7 @@ fn main_return_global_var() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1181,7 +1181,7 @@ fn main_add_signed() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1209,7 +1209,7 @@ fn main_add_unsigned() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1237,7 +1237,7 @@ fn main_add_signed_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1265,7 +1265,7 @@ fn main_add_signed_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1293,7 +1293,7 @@ fn main_add_unsigned_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1321,7 +1321,7 @@ fn main_sub_signed() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1349,7 +1349,7 @@ fn main_sub_signed_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1377,7 +1377,7 @@ fn main_sub_signed_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1405,7 +1405,7 @@ fn main_sub_unsigned() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1433,7 +1433,7 @@ fn main_sub_unsigned_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1461,7 +1461,7 @@ fn main_mul_signed() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1489,7 +1489,7 @@ fn main_mul_signed_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1517,7 +1517,7 @@ fn main_mul_signed_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1545,7 +1545,7 @@ fn main_mul_unsigned() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1573,7 +1573,7 @@ fn main_mul_unsigned_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1601,7 +1601,7 @@ fn main_udiv() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1629,7 +1629,7 @@ fn main_sdiv() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1657,7 +1657,7 @@ fn main_urem() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1685,7 +1685,7 @@ fn main_srem() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1713,7 +1713,7 @@ fn main_shl_unsigned() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1741,7 +1741,7 @@ fn main_shl_signed() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1769,7 +1769,7 @@ fn main_lshr_unsigned() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1797,7 +1797,7 @@ fn main_ashr_signed() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1825,7 +1825,7 @@ fn main_and() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1853,7 +1853,7 @@ fn main_or() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1881,7 +1881,7 @@ fn main_xor() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1909,7 +1909,7 @@ fn main_return_array_3() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1937,7 +1937,7 @@ fn main_for_loop() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1965,7 +1965,7 @@ fn main_nested_for_loop() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1993,7 +1993,7 @@ fn main_array_sum() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2021,7 +2021,7 @@ fn main_bubble_sort() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2049,7 +2049,7 @@ fn main_fake_init() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2077,7 +2077,7 @@ fn main_recursive_add() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2105,7 +2105,7 @@ fn main_fibonacci() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2133,7 +2133,7 @@ fn main_struct_sum() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2161,7 +2161,7 @@ fn main_fn_ptr() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2189,7 +2189,7 @@ fn main_phi_single_argument() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2217,7 +2217,7 @@ fn main_phi_multiple_arguments() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2253,7 +2253,7 @@ fn main_variadic_fn() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2289,7 +2289,7 @@ fn strlen() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![]);
@@ -2317,7 +2317,7 @@ fn main_switch() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -2345,7 +2345,7 @@ fn main_switch_default() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2381,7 +2381,7 @@ fn strcmp_eq() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2417,7 +2417,7 @@ fn strcmp_ne() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2453,7 +2453,7 @@ fn main_variadic_add_mul() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2489,7 +2489,7 @@ fn sprintf_hello_world() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -2504,4 +2504,36 @@ fn sprintf_hello_world() {
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 0);
+}
+
+#[test]
+fn write_shared_library() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Read input file */
+    let input = std::fs::read("./tests_inputs/write_shared_library/test.bc").unwrap();
+    /* Create bitstream reader */
+    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+
+    /* Parse bitcode file */
+    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
+    assert!(bitcode.is_ok());
+    let bitcode = bitcode.unwrap();
+
+    /* Check health */
+    assert!(bitcode.check_health().is_ok());
+
+    /* Read shared library */
+    let lib_data = std::fs::read("./shared_library/jit.so").unwrap();
+
+    /* Create interpreter */
+    let interpreter =
+        interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
+    assert!(interpreter.is_ok());
+    let mut interpreter = interpreter.unwrap();
+    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
+    assert!(exit_value.is_ok());
+    let exit_value = exit_value.unwrap();
+    assert_eq!(exit_value, 13);
 }
