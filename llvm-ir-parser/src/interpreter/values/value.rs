@@ -237,6 +237,11 @@ impl From<constant::ConstantRef> for Value {
                         Value::PointerValue(ret) => ret.val = *value as *mut u8,
                         _ => panic!("Expected pointer value for pointer constant!"),
                     },
+
+                    constant::Constant::Null { ty: _ } => match &mut ret {
+                        Value::PointerValue(ret) => ret.val = core::ptr::null_mut(),
+                        _ => panic!("Expected pointer value for pointer constant!"),
+                    },
                     _ => panic!("Expected pointer constant for pointer type!"),
                 }
 
