@@ -255,7 +255,7 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             | codes::opcode::BinaryOpcode::Sdiv
             | codes::opcode::BinaryOpcode::Lshr
             | codes::opcode::BinaryOpcode::Ashr => {
-                if let Some(flag) = record.values.get(3) {
+                if let Some(flag) = record.values.get(4) {
                     let flag = match flag {
                         record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
                         record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
