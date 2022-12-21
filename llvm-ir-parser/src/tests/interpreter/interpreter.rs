@@ -1,21 +1,52 @@
 #![cfg(test)]
 
+use std::io::Write;
+
 use crate::bitcode;
 use crate::bitcode::health_check::CheckHealth;
 use crate::interpreter;
 use crate::tests::common;
 
+use libc;
+
 const STACK_SIZE: usize = 16 * 1024 * 1024;
 
-fn overloaded_write(fd: i32, buf: *const u8, len: usize) -> i32 {
-    if fd == 1 {
-        let mut buffer = String::new();
+fn redirected_stdout_write(fd: i32, buf: *const u8, len: usize) -> i32 {
+    if fd == libc::STDOUT_FILENO {
         for i in 0..len {
-            buffer.push(unsafe { (*buf.add(i)).into() });
+            let character = unsafe { *buf.add(i) };
+            print!("{}", char::from(character));
         }
-        print!("{}", buffer);
+        return len as i32;
     }
-    return len as i32;
+
+    return unsafe { libc::write(fd, buf.cast(), len) } as i32;
+}
+
+macro_rules! generate_redirected_write {
+    ($fn_name:ident, $output_file:ident) => {
+        fn $fn_name(fd: i32, buf: *const u8, len: usize) -> i32 {
+            if fd == libc::STDOUT_FILENO {
+                let path = format!("tests_outputs/{}.txt", stringify!($output_file));
+                let path = std::path::Path::new(&path);
+
+                let _ = std::fs::create_dir(path.parent().unwrap());
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .unwrap();
+                for i in 0..len {
+                    let character = unsafe { *buf.add(i) };
+                    let character = char::from(character);
+                    write!(file, "{}", character).unwrap();
+                }
+                return len as i32;
+            }
+
+            return unsafe { libc::write(fd, buf.cast(), len) } as i32;
+        }
+    };
 }
 
 #[test]
@@ -2543,13 +2574,17 @@ fn write_shared_library() {
         interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
-    interpreter.write_callback = Some(overloaded_write);
+    interpreter.write_callback = Some(redirected_stdout_write);
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 13);
 }
 
+generate_redirected_write!(
+    generate_redirected_write_printf_hello_world,
+    printf_hello_world
+);
 #[test]
 fn printf_hello_world() {
     /* Prepare (optional) logging */
@@ -2571,18 +2606,22 @@ fn printf_hello_world() {
     /* Read shared library */
     let lib_data = std::fs::read("./shared_library/jit.so").unwrap();
 
+    /* Delete output of old test-runs */
+    let _ = std::fs::remove_file("tests_outputs/printf_hello_world.txt");
+
     /* Create interpreter */
     let interpreter =
         interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
-    interpreter.write_callback = Some(overloaded_write);
+    interpreter.write_callback = Some(generate_redirected_write_printf_hello_world);
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 0);
 }
 
+generate_redirected_write!(generate_redirected_write_printf_integer, printf_integer);
 #[test]
 fn printf_integer() {
     /* Prepare (optional) logging */
@@ -2604,12 +2643,15 @@ fn printf_integer() {
     /* Read shared library */
     let lib_data = std::fs::read("./shared_library/jit.so").unwrap();
 
+    /* Delete output of old test-runs */
+    let _ = std::fs::remove_file("tests_outputs/printf_integer.txt");
+
     /* Create interpreter */
     let interpreter =
         interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
-    interpreter.write_callback = Some(overloaded_write);
+    interpreter.write_callback = Some(generate_redirected_write_printf_integer);
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
