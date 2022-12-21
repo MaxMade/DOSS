@@ -21,6 +21,10 @@ struct Cli {
     #[clap(long, value_parser, value_name = "dump-ir")]
     dump_ir: bool,
 
+    /// Only parse input file. Do not try to execute LLVM IR.
+    #[clap(long, value_parser, value_name = "only-parse")]
+    only_parse: bool,
+
     /// Bitcode name to operate on.
     #[clap(
         long,
@@ -184,21 +188,26 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     };
 
     /* Prepare interpreter */
-    let mut interpreter =
-        match interpreter::interpreter::Interpreter::new(bitcode, 10 * 1024 * 1024, lib_data) {
-            Ok(interpreter) => interpreter,
+    let only_parse = cli.only_parse;
+    if !only_parse {
+        let mut interpreter =
+            match interpreter::interpreter::Interpreter::new(bitcode, 10 * 1024 * 1024, lib_data) {
+                Ok(interpreter) => interpreter,
+                Err(error) => {
+                    eprintln!("Unable to create interpreter: {}", error);
+                    return Err(error);
+                }
+            };
+        let exit_status = match interpreter.interpret(entry_fn, args) {
+            Ok(exit_status) => exit_status,
             Err(error) => {
-                eprintln!("Unable to create interpreter: {}", error);
+                eprintln!("Unable to interpret LLVM IR: {}", error);
                 return Err(error);
             }
         };
-    let exit_status = match interpreter.interpret(entry_fn, args) {
-        Ok(exit_status) => exit_status,
-        Err(error) => {
-            eprintln!("Unable to interpret LLVM IR: {}", error);
-            return Err(error);
-        }
-    };
 
-    Ok(process::ExitCode::from(exit_status))
+        return Ok(process::ExitCode::from(exit_status));
+    }
+
+    Ok(process::ExitCode::from(0))
 }
