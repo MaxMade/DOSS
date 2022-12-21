@@ -301,23 +301,12 @@ impl Display for Type {
             // Self::PPCFP128 => write!(f, "ppc_fp128"),
             Self::Metadata => write!(f, "metadata"),
             // Self::X86MMX => write!(f, "x86_mmx"),
-            Self::Struct { name, packed, tys } => {
-                let tys: Vec<String> = tys.iter().map(|e| e.to_string()).collect();
-                if *packed {
-                    write!(
-                        f,
-                        "{}{{{}}} __attribute__((__packed__))",
-                        name.as_ref().unwrap_or(&String::new()),
-                        tys.join("; ")
-                    )
-                } else {
-                    write!(
-                        f,
-                        "{}{{{}}}",
-                        name.as_ref().unwrap_or(&String::new()),
-                        tys.join("; ")
-                    )
-                }
+            Self::Struct {
+                name,
+                packed: _,
+                tys: _,
+            } => {
+                write!(f, "%{}", name.as_ref().unwrap_or(&String::new()))
             }
             Self::Function {
                 variadic,
@@ -535,11 +524,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 for ty in tys.iter() {
                     match ty {
                         record::AbbreviatedRecordOperand::Char6Operand { value } => {
-                            if *value != '.' {
-                                name.push(*value);
-                            } else {
-                                name.push(' ');
-                            }
+                            name.push(*value);
                         }
 
                         _ => {

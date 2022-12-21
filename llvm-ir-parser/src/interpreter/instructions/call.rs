@@ -148,7 +148,7 @@ impl interpreter::Interpreter {
                 } = &*e.as_ref()
                 {
                     if let Some(name) = name {
-                        if name == "struct __va_list_tag" {
+                        if name == "struct.__va_list_tag" {
                             return true;
                         }
                     }
