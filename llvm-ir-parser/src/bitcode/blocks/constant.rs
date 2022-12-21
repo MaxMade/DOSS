@@ -139,7 +139,7 @@ impl Eq for Constant {}
 impl Display for Constant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Constant::Integer { ty, value } => write!(f, "{} {}", ty, value),
+            Constant::Integer { ty: _, value } => write!(f, "{}", value),
             Constant::CString { ty, value } => write!(f, "{} c\"{}\\00\"", ty, value),
             Constant::Float { ty, value } => write!(f, "{} {}", ty, value),
             Constant::Aggregate { ty, values } => {

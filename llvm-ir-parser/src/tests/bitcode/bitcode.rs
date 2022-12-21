@@ -40,7 +40,11 @@ fn validate_ir_main_return_0() {
     assert!(output.is_ok());
 
     let output = output.unwrap();
-    assert!(output.status.success(), "Compiling failed:\n{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "Compiling failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -106,7 +110,11 @@ fn validate_ir_main_add_signed_overflow() {
     assert!(output.is_ok());
 
     let output = output.unwrap();
-    assert!(output.status.success(), "Compiling failed:\n{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "Compiling failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -141,7 +149,11 @@ fn validate_ir_main_add_signed_underflow() {
     assert!(output.is_ok());
 
     let output = output.unwrap();
-    assert!(output.status.success(), "Compiling failed:\n{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "Compiling failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -176,7 +188,11 @@ fn validate_ir_main_add_unsigned() {
     assert!(output.is_ok());
 
     let output = output.unwrap();
-    assert!(output.status.success(), "Compiling failed:\n{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "Compiling failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]
@@ -211,5 +227,9 @@ fn validate_ir_main_add_unsigned_overflow() {
     assert!(output.is_ok());
 
     let output = output.unwrap();
-    assert!(output.status.success(), "Compiling failed:\n{}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "Compiling failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
