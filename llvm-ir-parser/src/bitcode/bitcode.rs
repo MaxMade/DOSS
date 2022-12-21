@@ -627,10 +627,10 @@ impl Bitcode {
         Ok(module)
     }
 
-    /// Parse bitcode module.
+    /// Dump parsed LLVM IR
     ///
     /// * `bitreader`: Bitstream reader
-    /// * `ignore_metadata`: Ignore metadata
+    /// * `writer`: Output Writer
     ///
     /// # Examples
     ///
