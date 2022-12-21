@@ -113,7 +113,7 @@ pub struct Interpreter {
     functions: Vec<function::FunctionRef>,
 
     /// Write-Callback from shared libary.
-    pub(in crate::interpreter) write_callback: Option<fn(i32, *const u8, usize) -> i32>,
+    pub(crate) write_callback: Option<fn(i32, *const u8, usize) -> i32>,
 }
 
 impl Interpreter {

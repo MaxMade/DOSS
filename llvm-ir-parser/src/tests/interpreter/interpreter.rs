@@ -7,6 +7,17 @@ use crate::tests::common;
 
 const STACK_SIZE: usize = 16 * 1024 * 1024;
 
+fn overloaded_write(fd: i32, buf: *const u8, len: usize) -> i32 {
+    if fd == 1 {
+        let mut buffer = String::new();
+        for i in 0..len {
+            buffer.push(unsafe { (*buf.add(i)).into() });
+        }
+        print!("{}", buffer);
+    }
+    return len as i32;
+}
+
 #[test]
 fn main_return_0() {
     /* Prepare (optional) logging */
@@ -2532,6 +2543,7 @@ fn write_shared_library() {
         interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
+    interpreter.write_callback = Some(overloaded_write);
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
@@ -2564,6 +2576,7 @@ fn printf_hello_world() {
         interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
+    interpreter.write_callback = Some(overloaded_write);
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
@@ -2596,6 +2609,7 @@ fn printf_integer() {
         interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
+    interpreter.write_callback = Some(overloaded_write);
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
