@@ -1,6 +1,11 @@
 #![cfg(test)]
 
+use std::io;
+use std::io::BufRead;
 use std::io::Write;
+
+use std::fs;
+use std::path;
 
 use crate::bitcode;
 use crate::bitcode::health_check::CheckHealth;
@@ -21,6 +26,33 @@ fn redirected_stdout_write(fd: i32, buf: *const u8, len: usize) -> i32 {
     }
 
     return unsafe { libc::write(fd, buf.cast(), len) } as i32;
+}
+
+fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Path) {
+    let expected_output_file = fs::File::open(expected_output_file).unwrap();
+    let expected_output_file_reader = io::BufReader::new(expected_output_file);
+    let mut expected_output = expected_output_file_reader.lines().map(|l| l.unwrap());
+
+    let got_output_file = fs::File::open(got_output_file).unwrap();
+    let got_output_file_reader = io::BufReader::new(got_output_file);
+    let mut got_output = got_output_file_reader.lines().map(|l| l.unwrap());
+
+    loop {
+        match (expected_output.next(), got_output.next()) {
+            (None, None) => break,
+            (None, Some(got_output)) => {
+                panic!("Output was too long! (Did not expecte \"{}\")", got_output)
+            }
+            (Some(expected_output), None) => {
+                panic!("Output was too short! (Expected \"{}\")", expected_output)
+            }
+            (Some(expected_output), Some(got_output)) => assert_eq!(
+                expected_output, got_output,
+                "Output did not match: Expected \"{}\", Got \"{}\"!",
+                expected_output, got_output
+            ),
+        }
+    }
 }
 
 macro_rules! generate_redirected_write {
@@ -2619,6 +2651,12 @@ fn printf_hello_world() {
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 0);
+
+    /* Compare output */
+    compare_output(
+        &path::Path::new("tests_outputs/printf_hello_world.txt"),
+        &path::Path::new("tests_inputs/printf_hello_world/stdout.txt"),
+    );
 }
 
 generate_redirected_write!(generate_redirected_write_printf_integer, printf_integer);
@@ -2656,4 +2694,10 @@ fn printf_integer() {
     assert!(exit_value.is_ok());
     let exit_value = exit_value.unwrap();
     assert_eq!(exit_value, 0);
+
+    /* Compare output */
+    compare_output(
+        &path::Path::new("tests_outputs/printf_integer.txt"),
+        &path::Path::new("tests_inputs/printf_integer/stdout.txt"),
+    );
 }
