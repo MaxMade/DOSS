@@ -97,81 +97,8 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     /* Dump LLVM IR code */
     let dump = cli.dump_ir;
     if dump {
-        /* Dump Module Information */
-        if let Some(source_file) = &bitcode.source_filename {
-            println!("source_filename = \"{}\"", source_file)
-        }
-        if let Some(target_datalayout) = &bitcode.data_layout {
-            println!("target datalayout = \"{}\"", target_datalayout)
-        }
-        if let Some(target_triple) = &bitcode.triple {
-            println!("target triple = \"{}\"", target_triple)
-        }
-
-        println!();
-
-        /* Dump Global Variables */
-        for global_variable in bitcode.global_variables.iter().map(|e| e.as_ref()) {
-            println!(
-                "{} = {} {} {}, align {}",
-                global_variable,
-                global_variable.linkage,
-                global_variable.visibility,
-                global_variable.initializer.as_ref().unwrap(),
-                global_variable.alignment
-            );
-        }
-
-        println!();
-
-        /* Dump Functions */
-        for function in bitcode.declared_functions.iter().map(|e| e.as_ref()) {
-            /* Dump Function Attributes */
-            let attributes: Vec<String> =
-                function.attributes.iter().map(|e| e.to_string()).collect();
-            println!("; Function Attrs: {}", attributes.join(", "));
-
-            /* Dump Function Signature */
-            let parameters: Vec<String> = function
-                .parameters
-                .iter()
-                .map(|e| {
-                    let e = e.as_ref();
-                    let parameter_attributes: Vec<String> =
-                        e.attributes.iter().map(|e| e.clone().to_string()).collect();
-                    format!("{} {} {}", e.ty, parameter_attributes.join(", "), e)
-                })
-                .collect();
-            print!(
-                "define {} {} {}({})",
-                function.preemption_specifier,
-                function.ret_ty,
-                function,
-                parameters.join(", ")
-            );
-
-            /* Dump IR Code (if possible) */
-            if function.prototype {
-                println!(";");
-            } else {
-                println!(" {{");
-                for basic_block in function.basic_blocks.iter() {
-                    match basic_block.as_ref().get_id() {
-                        0 => { /* Nothing to do here */ }
-                        x => {
-                            println!("  {}:", x);
-                        }
-                    }
-                    for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref())
-                    {
-                        println!("    {}", instruction);
-                    }
-                }
-                println!("}}");
-            }
-
-            println!();
-        }
+        let mut stdout = std::io::stdout();
+        bitcode.dump_ir(&mut stdout);
     }
 
     /* Prepare libary */

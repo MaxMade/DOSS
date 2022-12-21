@@ -2,6 +2,7 @@ use core::marker::PhantomData;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
+use std::io;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::bitreader;
@@ -624,6 +625,122 @@ impl Bitcode {
         }
 
         Ok(module)
+    }
+
+    /// Parse bitcode module.
+    ///
+    /// * `bitreader`: Bitstream reader
+    /// * `ignore_metadata`: Ignore metadata
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// // Read the entire contents of a bitcode file into a bytes vector
+    /// let bitcode = std::fs::read("test.bc").unwrap();
+    /// // Prepare new bitstream reader
+    /// let mut bitreader = crate::bitcode::bitreader::BitReader::new(bitcode);
+    /// // Parse bitcode file
+    /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
+    /// // Dump LLVM IR
+    /// let mut stdout = std::io::stdout();
+    /// bitcode.dump_ir(&mut stdout);
+    /// ```
+    pub fn dump_ir(&self, writer: &mut dyn io::Write) {
+        /* Dump Module Information */
+        if let Some(source_file) = &self.source_filename {
+            writer
+                .write_fmt(format_args!("source_filename = \"{}\"\n", source_file))
+                .unwrap();
+        }
+        if let Some(target_datalayout) = &self.data_layout {
+            writer
+                .write_fmt(format_args!(
+                    "target datalayout = \"{}\"\n",
+                    target_datalayout
+                ))
+                .unwrap();
+        }
+        if let Some(target_triple) = &self.triple {
+            writer
+                .write_fmt(format_args!("target triple = \"{}\"\n", target_triple))
+                .unwrap();
+        }
+
+        writer.write(b"\n").unwrap();
+
+        /* Dump Global Variables */
+        for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
+            writer
+                .write_fmt(format_args!(
+                    "{} = {} {} {}, align {}\n",
+                    global_variable,
+                    global_variable.linkage,
+                    global_variable.visibility,
+                    global_variable.initializer.as_ref().unwrap(),
+                    global_variable.alignment
+                ))
+                .unwrap();
+        }
+
+        writer.write(b"\n").unwrap();
+
+        /* Dump Functions */
+        for function in self.declared_functions.iter().map(|e| e.as_ref()) {
+            /* Dump Function Attributes */
+            let attributes: Vec<String> =
+                function.attributes.iter().map(|e| e.to_string()).collect();
+            writer
+                .write_fmt(format_args!(
+                    "; Function Attrs: {}\n",
+                    attributes.join(", ")
+                ))
+                .unwrap();
+
+            /* Dump Function Signature */
+            let parameters: Vec<String> = function
+                .parameters
+                .iter()
+                .map(|e| {
+                    let e = e.as_ref();
+                    let parameter_attributes: Vec<String> =
+                        e.attributes.iter().map(|e| e.clone().to_string()).collect();
+                    format!("{} {} {}", e.ty, parameter_attributes.join(", "), e)
+                })
+                .collect();
+            writer
+                .write_fmt(format_args!(
+                    "define {} {} {}({})",
+                    function.preemption_specifier,
+                    function.ret_ty,
+                    function,
+                    parameters.join(", ")
+                ))
+                .unwrap();
+
+            /* Dump IR Code (if possible) */
+            if function.prototype {
+                writer.write(b";\n").unwrap();
+            } else {
+                writer.write(b" {\n").unwrap();
+                for basic_block in function.basic_blocks.iter() {
+                    match basic_block.as_ref().get_id() {
+                        0 => { /* Nothing to do here */ }
+                        x => {
+                            writer.write_fmt(format_args!("  {}:\n", x)).unwrap();
+                        }
+                    }
+                    for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref())
+                    {
+                        writer
+                            .write_fmt(format_args!("    {}\n", instruction))
+                            .unwrap();
+                    }
+                }
+                writer.write(b"}\n").unwrap();
+            }
+
+            writer.write(b"\n").unwrap();
+        }
     }
 
     /// Verify magic string of bitcode file.
