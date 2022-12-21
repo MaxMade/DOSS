@@ -662,7 +662,9 @@ impl interpreter::Interpreter {
                     }
                 }
                 value::Value::Int8Value(src_value) => dst_value.val = (src_value.val as u8) as i32,
-                value::Value::Int16Value(src_value) => dst_value.val = (src_value.val as u16) as i32,
+                value::Value::Int16Value(src_value) => {
+                    dst_value.val = (src_value.val as u16) as i32
+                }
                 value::Value::Int32Value(_) => {
                     return Err(error::JitError::NonCompatibleType);
                 }
@@ -693,8 +695,12 @@ impl interpreter::Interpreter {
                     }
                 }
                 value::Value::Int8Value(src_value) => dst_value.val = (src_value.val as u8) as i64,
-                value::Value::Int16Value(src_value) => dst_value.val = (src_value.val as u16) as i64,
-                value::Value::Int32Value(src_value) => dst_value.val = (src_value.val as u32) as i64,
+                value::Value::Int16Value(src_value) => {
+                    dst_value.val = (src_value.val as u16) as i64
+                }
+                value::Value::Int32Value(src_value) => {
+                    dst_value.val = (src_value.val as u32) as i64
+                }
                 value::Value::Int64Value(_) => {
                     return Err(error::JitError::NonCompatibleType);
                 }
