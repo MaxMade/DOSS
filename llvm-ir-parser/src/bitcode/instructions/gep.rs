@@ -114,7 +114,7 @@ impl Display for Gep {
             ", {}",
             self.offsets
                 .iter()
-                .map(|e| e.to_string())
+                .map(|e| format!("{} {}", e.typed(), e))
                 .collect::<Vec<String>>()
                 .join(", ")
         )
