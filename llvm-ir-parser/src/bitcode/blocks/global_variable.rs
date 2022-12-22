@@ -360,6 +360,18 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             }
         };
 
+        /* XXX: Ignore unamed_addr */
+
+        /* XXX: Ignore externally_initialized */
+
+        /* XXX: Ignore dllstorageclass */
+
+        /* XXX: Ignore comdat */
+
+        /* XXX: Ignore attributes */
+
+        /* XXX: Ignore preemptionspecifier */
+
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
