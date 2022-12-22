@@ -151,7 +151,7 @@ impl Display for Constant {
                     write!(f, "0")
                 }
                 _ => {
-                    write!(f, "NULL")
+                    write!(f, "null")
                 }
             },
             Constant::CeCast {
