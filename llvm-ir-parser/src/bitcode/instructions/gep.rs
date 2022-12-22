@@ -113,6 +113,8 @@ impl Display for Gep {
             operand::Operand::GlobalVariable(_) => {
                 if let ty::Type::Pointer { ty, addr_space: _ } = &*self.src_ty.as_ref() {
                     write!(f, " {}", ty)?;
+                } else {
+                    write!(f, " {}", self.src_ty)?;
                 }
             }
             _ => {
