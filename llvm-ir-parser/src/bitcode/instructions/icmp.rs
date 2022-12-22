@@ -100,8 +100,12 @@ impl Display for ICmp {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{} = imcp {} {}, {}",
-            self.dst_operand, self.kind, self.left_src_operand, self.right_src_operand
+            "{} = icmp {} {} {}, {}",
+            self.dst_operand,
+            self.kind,
+            self.left_src_operand.typed(),
+            self.left_src_operand,
+            self.right_src_operand
         )
     }
 }
