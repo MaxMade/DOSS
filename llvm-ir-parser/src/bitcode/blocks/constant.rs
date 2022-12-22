@@ -143,8 +143,11 @@ impl Display for Constant {
             Constant::Float { ty: _, value } => write!(f, "{}", value),
             Constant::CString { ty: _, value } => write!(f, "c\"{}\\00\"", value),
             Constant::Aggregate { ty: _, values } => {
-                let list: Vec<String> = values.iter().map(|e| e.to_string()).collect();
-                write!(f, "{{{}}}", list.join("; "))
+                let list: Vec<String> = values
+                    .iter()
+                    .map(|e| format!("{} {}", e.typed(), e.to_string()))
+                    .collect();
+                write!(f, "{{{}}}", list.join(", "))
             }
             Constant::Null { ty } => match *ty.as_ref() {
                 ty::Type::Integer { .. } => {
