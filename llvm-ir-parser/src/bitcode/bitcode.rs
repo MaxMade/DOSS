@@ -707,9 +707,15 @@ impl Bitcode {
                     format!("{} {} {}", e.ty, parameter_attributes.join(" "), e)
                 })
                 .collect();
+
+            if function.prototype {
+                writer.write(b"declare ").unwrap();
+            } else {
+                writer.write(b"define ").unwrap();
+            }
             writer
                 .write_fmt(format_args!(
-                    "define {} {} {}({})",
+                    "{} {} {}({})",
                     function.preemption_specifier,
                     function.ret_ty,
                     function,
