@@ -672,10 +672,11 @@ impl Bitcode {
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
             writer
                 .write_fmt(format_args!(
-                    "{} = {} {} {}, align {}\n",
+                    "{} = {} {} {} {}, align {}\n",
                     global_variable,
                     global_variable.linkage,
                     global_variable.visibility,
+                    global_variable.initializer.as_ref().unwrap().typed(),
                     global_variable.initializer.as_ref().unwrap(),
                     global_variable.alignment
                 ))
