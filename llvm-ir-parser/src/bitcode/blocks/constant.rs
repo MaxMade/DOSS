@@ -167,7 +167,7 @@ impl Display for Constant {
                     ty,
                     values
                         .iter()
-                        .map(|e| e.to_string())
+                        .map(|e| format!("{} {}", e.typed(), e.to_string()))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
