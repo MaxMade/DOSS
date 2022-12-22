@@ -106,7 +106,19 @@ impl Display for Gep {
         if self.in_bounds {
             write!(f, " inbounds")?;
         }
-        write!(f, " {}", self.src_ty)?;
+
+        /* XXX: Most of the time, the type of a global variable is interpreted as a pointer,
+         * however here the actual type must be used. */
+        match self.src_operand {
+            operand::Operand::GlobalVariable(_) => {
+                if let ty::Type::Pointer { ty, addr_space: _ } = &*self.src_ty.as_ref() {
+                    write!(f, " {}", ty)?;
+                }
+            }
+            _ => {
+                write!(f, " {}", self.src_ty)?;
+            }
+        }
         write!(f, ", {} {}", self.src_operand.typed(), self.src_operand)?;
 
         write!(
