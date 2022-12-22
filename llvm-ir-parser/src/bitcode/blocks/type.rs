@@ -314,10 +314,12 @@ impl Display for Type {
                 param_tys,
             } => {
                 let param_tys: Vec<String> = param_tys.iter().map(|e| e.to_string()).collect();
-                if *variadic {
-                    write!(f, "{} (*)({}, ...)", ret_ty, param_tys.join(", "))
+                if *variadic && param_tys.len() == 0 {
+                    write!(f, "{} (...)", ret_ty)
+                } else if *variadic && param_tys.len() != 0 {
+                    write!(f, "{} ({}, ...)", ret_ty, param_tys.join(", "))
                 } else {
-                    write!(f, "{} (*)({})", ret_ty, param_tys.join(", "))
+                    write!(f, "{} ({})", ret_ty, param_tys.join(", "))
                 }
             }
             // Self::Token => write!(f, "token"),
