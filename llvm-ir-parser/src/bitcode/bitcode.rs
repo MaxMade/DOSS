@@ -704,7 +704,7 @@ impl Bitcode {
                     let e = e.as_ref();
                     let parameter_attributes: Vec<String> =
                         e.attributes.iter().map(|e| e.clone().to_string()).collect();
-                    format!("{} {} {}", e.ty, parameter_attributes.join(", "), e)
+                    format!("{} {} {}", e.ty, parameter_attributes.join(" "), e)
                 })
                 .collect();
             writer
