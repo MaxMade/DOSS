@@ -276,7 +276,7 @@ impl Display for Attribute {
             Attribute::ReadOnly => write!(f, "readonly"),
             Attribute::Returned => write!(f, "returned"),
             Attribute::ReturnsTwice => write!(f, "returnstwice"),
-            Attribute::SExt => write!(f, "sext"),
+            Attribute::SExt => write!(f, "signext"),
             Attribute::StackAlignment { alignment } => write!(f, "stackalignment({})", alignment),
             Attribute::StackProtect => write!(f, "ssp"),
             Attribute::StackProtectReq => write!(f, "sspreq"),
