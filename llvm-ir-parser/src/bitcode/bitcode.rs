@@ -691,17 +691,20 @@ impl Bitcode {
 
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
-            writer
-                .write_fmt(format_args!(
-                    "{} = {} {} {} {}, align {}\n",
-                    global_variable,
-                    global_variable.linkage,
-                    global_variable.visibility,
-                    global_variable.initializer.as_ref().unwrap().typed(),
-                    global_variable.initializer.as_ref().unwrap(),
-                    global_variable.alignment
-                ))
-                .unwrap();
+            write!(writer, "{} = dso_local", global_variable).unwrap();
+            if !global_variable.constant {
+                write!(writer, " global").unwrap();
+            } else {
+                write!(writer, " constant").unwrap();
+            }
+            write!(
+                writer,
+                " {} {}, align {}\n",
+                global_variable.initializer.as_ref().unwrap().typed(),
+                global_variable.initializer.as_ref().unwrap(),
+                global_variable.alignment
+            )
+            .unwrap();
         }
 
         writer.write(b"\n").unwrap();
