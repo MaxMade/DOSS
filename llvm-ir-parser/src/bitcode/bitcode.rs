@@ -676,7 +676,7 @@ impl Bitcode {
                 tys,
             } = &*struct_ty.as_ref()
             {
-                writeln!(
+                write!(
                     writer,
                     "%{} = type {{ {} }}",
                     name.as_ref().unwrap(),
@@ -737,13 +737,22 @@ impl Bitcode {
             }
             writer
                 .write_fmt(format_args!(
-                    "{} {} {}({})",
+                    "{} {} {}({}",
                     function.preemption_specifier,
                     function.ret_ty,
                     function,
                     parameters.join(", ")
                 ))
                 .unwrap();
+
+            if function.variadic {
+                if function.parameters.len() > 0 {
+                    writer.write(b", ").unwrap();
+                }
+                writer.write(b"...").unwrap();
+            }
+
+            writer.write(b")").unwrap();
 
             /* Dump IR Code (if possible) */
             if function.prototype {
