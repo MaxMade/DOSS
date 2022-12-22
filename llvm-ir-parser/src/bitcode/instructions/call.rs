@@ -104,9 +104,38 @@ impl HasDestinationOperand for Call {
 impl Display for Call {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let Some(dst_operand) = &self.dst_operand {
-            write!(f, "{} = call {}", dst_operand, dst_operand.typed())?;
+            write!(f, "{} = call", dst_operand)?;
         } else {
-            write!(f, "call void")?;
+            write!(f, "call")?;
+        }
+
+        match &*self.func.typed().as_ref() {
+            ty::Type::Function {
+                variadic,
+                ret_ty,
+                param_tys: _,
+            } => {
+                if !variadic {
+                    write!(f, " {}", ret_ty)?;
+                } else {
+                    write!(f, " {}", self.func.typed())?;
+                }
+            }
+            ty::Type::Pointer { ty, addr_space: _ } => match &*ty.as_ref() {
+                ty::Type::Function {
+                    variadic,
+                    ret_ty,
+                    param_tys: _,
+                } => {
+                    if !variadic {
+                        write!(f, " {}", ret_ty)?;
+                    } else {
+                        write!(f, " {}", ty)?;
+                    }
+                }
+                _ => panic!(),
+            },
+            _ => panic!(),
         }
 
         write!(f, " {}", self.func)?;
