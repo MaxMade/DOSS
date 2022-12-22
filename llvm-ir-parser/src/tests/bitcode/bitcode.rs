@@ -3,7 +3,7 @@
 use crate::tests::common;
 
 use std::io::Write;
-use std::{fs, process};
+use std::{fs, process, path};
 
 use crate::bitcode;
 use crate::bitcode::health_check::CheckHealth;
@@ -28,6 +28,7 @@ fn validate_ir_main_return_0() {
 
     /* Dump parsed IR */
     let output_path = "tests_outputs/main_return_0.ll";
+    let _ = std::fs::create_dir(path::Path::new(output_path).parent().unwrap());
     let mut output_writer = fs::File::create(output_path).unwrap();
     bitcode.dump_ir(&mut output_writer);
     output_writer.flush().unwrap();
@@ -67,6 +68,7 @@ fn validate_ir_main_add_signed() {
 
     /* Dump parsed IR */
     let output_path = "tests_outputs/main_add_signed.ll";
+    let _ = std::fs::create_dir(path::Path::new(output_path).parent().unwrap());
     let mut output_writer = fs::File::create(output_path).unwrap();
     bitcode.dump_ir(&mut output_writer);
     output_writer.flush().unwrap();
@@ -98,6 +100,7 @@ fn validate_ir_main_add_signed_overflow() {
 
     /* Dump parsed IR */
     let output_path = "tests_outputs/main_add_signed_overflow.ll";
+    let _ = std::fs::create_dir(path::Path::new(output_path).parent().unwrap());
     let mut output_writer = fs::File::create(output_path).unwrap();
     bitcode.dump_ir(&mut output_writer);
     output_writer.flush().unwrap();
@@ -137,6 +140,7 @@ fn validate_ir_main_add_signed_underflow() {
 
     /* Dump parsed IR */
     let output_path = "tests_outputs/main_add_signed_underflow.ll";
+    let _ = std::fs::create_dir(path::Path::new(output_path).parent().unwrap());
     let mut output_writer = fs::File::create(output_path).unwrap();
     bitcode.dump_ir(&mut output_writer);
     output_writer.flush().unwrap();
@@ -176,6 +180,7 @@ fn validate_ir_main_add_unsigned() {
 
     /* Dump parsed IR */
     let output_path = "tests_outputs/main_add_unsigned.ll";
+    let _ = std::fs::create_dir(path::Path::new(output_path).parent().unwrap());
     let mut output_writer = fs::File::create(output_path).unwrap();
     bitcode.dump_ir(&mut output_writer);
     output_writer.flush().unwrap();
@@ -215,6 +220,7 @@ fn validate_ir_main_add_unsigned_overflow() {
 
     /* Dump parsed IR */
     let output_path = "tests_outputs/main_add_unsigned_overflow.ll";
+    let _ = std::fs::create_dir(path::Path::new(output_path).parent().unwrap());
     let mut output_writer = fs::File::create(output_path).unwrap();
     bitcode.dump_ir(&mut output_writer);
     output_writer.flush().unwrap();
