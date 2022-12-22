@@ -110,7 +110,7 @@ impl Display for Phi {
             self.src_operands
                 .iter()
                 .map(|(basic_block_id, src_operand)| format!(
-                    "[{}, {}]",
+                    "[{}, %{}]",
                     src_operand, basic_block_id
                 ))
                 .collect::<Vec<String>>()
