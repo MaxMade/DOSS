@@ -668,6 +668,27 @@ impl Bitcode {
 
         writer.write(b"\n").unwrap();
 
+        /* Dump Struct Definitions */
+        for struct_ty in self.types.iter() {
+            if let ty::Type::Struct {
+                name,
+                packed: _,
+                tys,
+            } = &*struct_ty.as_ref()
+            {
+                writeln!(
+                    writer,
+                    "%{} = type {{ {} }}",
+                    name.as_ref().unwrap(),
+                    tys.iter()
+                        .map(|e| e.to_string())
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                )
+                .unwrap();
+            };
+        }
+
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
             writer
