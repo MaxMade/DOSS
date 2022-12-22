@@ -110,14 +110,14 @@ impl Display for Switch {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(
             f,
-            "switch {} {}, label {} [",
+            "switch {} {}, label %{} [",
             self.condition.typed(),
             self.condition,
             self.default_label
         )?;
         assert!(self.values.len() == self.labels.len());
         for (value, label) in self.values.iter().zip(self.labels.iter()) {
-            writeln!(f, "      {} {}, label {}", value.typed(), value, label)?;
+            writeln!(f, "      {} {}, label %{}", value.typed(), value, label)?;
         }
         write!(f, "    ]")
     }
