@@ -145,6 +145,15 @@ pub struct Bitcode {
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(in crate::bitcode) abbreviation_definition_stack:
         Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
+    /// **Internal** type idx.
+    ///
+    /// The LLVM bitcode format allows forward references to metadata entries. Hereby, the
+    /// `Bitcode` parser may create uninitialized entries which will be replaced at the time of
+    /// definition. Therefore, it must keep track of the next valid index within the actual
+    /// metadata table.
+    ///
+    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    pub(in crate::bitcode) type_idx: usize,
     /// **Internal** stack of operand lengths.
     ///
     /// Each function block may add new operands such as constants or local variables to the global
@@ -276,6 +285,7 @@ impl Bitcode {
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
+            type_idx: 0,
             operands_len_stack: vec![],
             metadata_len_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
@@ -1576,6 +1586,18 @@ impl CheckHealth for Bitcode {
                     }
                 }
             };
+
+            /* Check types */
+            for ty in self.types.iter() {
+                match &*ty.as_ref() {
+                    ty::Type::__UNINITIALIZED => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Health check of global variable failed: {}", error);
+                        return Err(error);
+                    }
+                    _ => { /* Nothing to do here! */ }
+                }
+            }
 
             /* Check each global variable individually */
             for global_variable in self.global_variables.iter() {

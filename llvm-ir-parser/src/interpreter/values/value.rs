@@ -38,6 +38,7 @@ impl Value {
     /// value.
     pub fn new(ptr: *mut u8, ty: ty::TypeRef) -> Value {
         match &*ty.as_ref() {
+            ty::Type::__UNINITIALIZED => panic!("Unable to create Value for Type::__UNINITIALIZED"),
             ty::Type::Numentry { len: _ } => panic!("Unable to create Value for Type::Numentry"),
             ty::Type::Void => panic!("Unable to create Value for Type::Numentry"),
             ty::Type::Float => {
@@ -199,6 +200,9 @@ impl From<constant::ConstantRef> for Value {
         let mut ret = Self::new(std::ptr::null::<u8>() as *mut u8, constant.as_ref().typed());
 
         match &*constant.as_ref().typed().as_ref() {
+            ty::Type::__UNINITIALIZED => {
+                panic!("Unable to convert Constant of type __UNINITIALIZED to Value!")
+            }
             ty::Type::Numentry { .. } => {
                 panic!("Unable to convert Constant of type Numentry to Value!")
             }

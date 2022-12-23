@@ -21,9 +21,13 @@ use crate::error;
 /// See [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Type {
+    __UNINITIALIZED,
+
     /// The `NUMENTRY` record contains a single value which indicates the total number of type code entries in the type table of the module.
     /// Encoding: `[NUMENTRY, numentries]`.
-    Numentry { len: usize },
+    Numentry {
+        len: usize,
+    },
     /// The `VOID` record adds a void type to the type table.
     /// Encoding: `[VOID]`.
     Void,
@@ -41,14 +45,22 @@ pub enum Type {
     // },
     /// The `INTEGER` record adds an integer type to the type table.
     /// Encoding: `[INTEGER, width]`.
-    Integer { width: usize },
+    Integer {
+        width: usize,
+    },
     /// The `POINTER` record adds a pointer type to the type table.
     /// Encoding: `[POINTER, pointee type, address space]`.
-    Pointer { ty: TypeRef, addr_space: usize },
+    Pointer {
+        ty: TypeRef,
+        addr_space: usize,
+    },
     // Half,
     /// The `ARRAY` record adds an array type to the type table.
     /// Encoding: `[ARRAY, numelts, eltty]`.
-    Array { len: usize, ty: TypeRef },
+    Array {
+        len: usize,
+        ty: TypeRef,
+    },
     // Vector {
     //     len: usize,
     //     ty: TypeRef,
@@ -85,7 +97,9 @@ pub enum Type {
     // },
     /// The `STRUCT_NAME` record contains a variable number of values representing the bytes of a struct name.
     /// Encoding: `[STRUCT_NAME, ...string...]`.
-    StructName { name: String },
+    StructName {
+        name: String,
+    },
 }
 
 impl Type {
@@ -93,6 +107,7 @@ impl Type {
     ///
     /// # Panics
     /// The `size()` function will panic, if one of the following types is used:
+    /// * `Type::__UNINITIALIZED`
     /// * `Type::Numentry`
     /// * `Type::Void`
     /// * `Type::Label`
@@ -101,6 +116,7 @@ impl Type {
     /// * `Type::Function`
     pub fn size(&self) -> usize {
         match self {
+            Type::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
             Type::Numentry { len: _ } => panic!("Unable to determine size of 'NUMENTRY'!"),
             Type::Void => panic!("Unable to determine size of 'void' type"),
             Type::Float => size_of::<f32>(),
@@ -161,6 +177,7 @@ impl Type {
     ///
     /// # Panics
     /// The `alignment()` function will panic, if one of the following types is used:
+    /// * `Type::__UNINITIALIZED`
     /// * `Type::Numentry`
     /// * `Type::Void`
     /// * `Type::Label`
@@ -169,6 +186,7 @@ impl Type {
     /// * `Type::Function`
     pub fn alignment(&self) -> usize {
         match self {
+            Type::__UNINITIALIZED => panic!("Unable to determine alignment of '__UNINITIALIZED'!"),
             Type::Numentry { len: _ } => panic!("Unable to determine alignment of 'NUMENTRY'!"),
             Type::Void => panic!("Unable to determine alignment of 'void' type"),
             Type::Float => align_of::<f32>(),
@@ -222,6 +240,7 @@ impl Type {
     /// * `mem_idx`: 0-based member index.
     pub fn offset_of(&self, mem_idx: usize) -> Option<usize> {
         match self {
+            Type::__UNINITIALIZED => None,
             Type::Numentry { len: _ } => None,
             Type::Void => None,
             Type::Float => None,
@@ -285,6 +304,7 @@ impl Type {
 impl Display for Type {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::__UNINITIALIZED => write!(f, "UNINITIALIZED_TYPE"),
             Self::Numentry { len } => write!(f, "Numentry({})", len),
             Self::Void => write!(f, "void"),
             Self::Float => write!(f, "float"),
@@ -395,14 +415,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = match self.types.get(ty) {
-                    Some(ty) => ty.clone(),
-                    None => {
-                        let error = error::JitError::UnknownType;
-                        log::error!("Unable to read pointer type of type entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                let ty = self.get_type(ty);
 
                 /* Parse address space */
                 let addr_space = match record.values.get(2) {
@@ -427,7 +440,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", pointer);
 
                 let pointer = TypeRef::new(pointer);
-                self.types.push(pointer);
+                self.push_type(pointer);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
@@ -472,20 +485,13 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = match self.types.get(ty_idx) {
-                    Some(ty) => ty.clone(),
-                    None => {
-                        let error = error::JitError::UnknownType;
-                        log::error!("Unable to read array type of type entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                let ty = self.get_type(ty_idx);
 
                 let array = Type::Array { len, ty };
                 log::info!("{}", array);
 
                 let array = TypeRef::new(array);
-                self.types.push(array);
+                self.push_type(array);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
@@ -497,7 +503,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", metadata);
 
                 let metadata = TypeRef::new(metadata);
-                self.types.push(metadata);
+                self.push_type(metadata);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
@@ -541,7 +547,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", struct_name);
 
                 let struct_name = TypeRef::new(struct_name);
-                self.types.push(struct_name);
+                self.push_type(struct_name);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructNamed => {
@@ -595,17 +601,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = match self.types.get(*value) {
-                                Some(ty) => ty.clone(),
-                                None => {
-                                    let error = error::JitError::UnknownType;
-                                    log::error!(
-                                        "Unable to read member type of type entry: {}",
-                                        error
-                                    );
-                                    return Err(error);
-                                }
-                            };
+                            let ty = self.get_type(*value);
 
                             member_types.push(ty);
                         }
@@ -629,6 +625,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     Type::StructName { .. } => true,
                     _ => false,
                 }) {
+                    self.type_idx -= 1;
                     self.types.pop()
                 } else {
                     None
@@ -642,7 +639,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", structure);
 
                 let structure = TypeRef::new(structure);
-                self.types.push(structure);
+                self.push_type(structure);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Function => {
@@ -706,18 +703,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = match self.types.get(*value) {
-                                Some(ty) => ty.clone(),
-                                None => {
-                                    let error = error::JitError::UnknownType;
-                                    log::error!(
-                                        "Unable to read pointer type of type entry: {}",
-                                        error
-                                    );
-                                    return Err(error);
-                                }
-                            };
-
+                            let ty = self.get_type(*value);
                             ret_param_types.push(ty);
                         }
 
@@ -740,7 +726,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", function);
 
                 let function = TypeRef::new(function);
-                self.types.push(function);
+                self.push_type(function);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
@@ -789,7 +775,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", void);
 
                 let void = TypeRef::new(void);
-                self.types.push(void);
+                self.push_type(void);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Float => {
@@ -797,7 +783,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", float);
 
                 let float = TypeRef::new(float);
-                self.types.push(float);
+                self.push_type(float);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Double => {
@@ -805,7 +791,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", double);
 
                 let double = TypeRef::new(double);
-                self.types.push(double);
+                self.push_type(double);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Label => {
@@ -813,7 +799,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", label);
 
                 let label = TypeRef::new(label);
-                self.types.push(label);
+                self.push_type(label);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
@@ -831,7 +817,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", integer);
 
                 let integer = TypeRef::new(integer);
-                self.types.push(integer);
+                self.push_type(integer);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Pointer => todo!("TODO: Implement Pointer"),
@@ -846,7 +832,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", metadata);
 
                 let metadata = TypeRef::new(metadata);
-                self.types.push(metadata);
+                self.push_type(metadata);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
@@ -869,4 +855,32 @@ pub type TypeRef = reference::Reference<Type>;
 pub trait Typed {
     /// Return the type of a LLVM IR object.
     fn typed(&self) -> TypeRef;
+}
+
+impl bitcode::Bitcode {
+    fn get_type(&mut self, idx: usize) -> TypeRef {
+        if idx >= self.types.len() {
+            self.types
+                .resize(idx + 1, TypeRef::new(Type::__UNINITIALIZED));
+        }
+
+        return self.types[idx].clone();
+    }
+
+    fn push_type(&mut self, ty: TypeRef) {
+        match self.type_idx.cmp(&self.types.len()) {
+            std::cmp::Ordering::Less => {
+                self.types[self.type_idx] = ty;
+            }
+            std::cmp::Ordering::Equal => {
+                self.types.push(ty);
+            }
+            std::cmp::Ordering::Greater => {
+                self.types
+                    .resize(self.type_idx + 1, TypeRef::new(Type::__UNINITIALIZED));
+                self.types[self.type_idx] = ty;
+            }
+        }
+        self.type_idx += 1;
+    }
 }
