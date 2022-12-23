@@ -507,7 +507,81 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
-            codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
+            codes::type_code::TypeCode::StructAnon => {
+                /* Parse packed flag */
+                let packed = match record.values.get(1) {
+                    Some(packed) => packed,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!("Unable to read packed flag of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let packed = match packed {
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value == 1,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!("Unable to read packed flag of type entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Prase member types */
+                let tys = match record.values.get(2) {
+                    Some(tys) => tys,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read struct member types of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let tys = match tys {
+                    record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read struct member types of type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let mut member_types = Vec::new();
+                for ty in tys.iter() {
+                    match ty {
+                        record::AbbreviatedRecordOperand::LiteralOperand { value }
+                        | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
+                        | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
+                            let ty = self.get_type(*value);
+
+                            member_types.push(ty);
+                        }
+
+                        _ => {
+                            let error = error::JitError::InvalidRecordOperandType;
+                            log::error!("Unable to read member type of type entry: {}", error);
+                            return Err(error);
+                        }
+                    }
+                }
+
+                let structure = Type::Struct {
+                    name: Some("struct.anon".to_string()),
+                    packed,
+                    tys: member_types,
+                };
+                log::info!("{}", structure);
+
+                let structure = TypeRef::new(structure);
+                self.push_type(structure);
+                return Ok(PhantomData::default());
+            }
             codes::type_code::TypeCode::StructName => {
                 /* Prase name */
                 let tys = match record.values.get(1) {
