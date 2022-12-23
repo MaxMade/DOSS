@@ -702,9 +702,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
 
                 /* Remove StructName */
                 if name.is_some() {
-                    assert!(self.type_idx == self.types.len());
                     self.type_idx -= 1;
-                    self.types.pop();
                 }
 
                 let structure = Type::Struct {
@@ -898,9 +896,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                assert!(self.type_idx == self.types.len());
                 self.type_idx -= 1;
-                self.types.pop();
 
                 let opaque = Type::Opaque { name };
                 log::info!("{}", opaque);
