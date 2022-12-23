@@ -48,6 +48,7 @@ impl Value {
                 Self::DoubleValue(double_value::DoubleValue::new(ptr.cast(), ty.clone()))
             }
             ty::Type::Label => panic!("Unable to create Value for Type::Label"),
+            ty::Type::Opaque { name: _ } => panic!("Unable to create Value for Type::Opaque"),
             ty::Type::Integer { width } => match width {
                 1 => Self::BoolValue(integer_value::BoolValue::new(ptr.cast(), ty.clone())),
                 8 => Self::Int8Value(integer_value::Int8Value::new(ptr.cast(), ty.clone())),
@@ -212,6 +213,9 @@ impl From<constant::ConstantRef> for Value {
                 todo!("TODO: Implement converting Constant of Type Double to Double!")
             }
             ty::Type::Label => panic!("Unable to convert Constant of type Label to Value!"),
+            ty::Type::Opaque { name: _ } => {
+                panic!("Unable to convert Constant of type Opaque to Value!")
+            }
             ty::Type::Integer { .. } => {
                 match &*constant.as_ref() {
                     constant::Constant::Integer { ty: _, value } => match &mut ret {

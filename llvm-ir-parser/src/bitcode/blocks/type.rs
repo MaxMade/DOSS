@@ -40,9 +40,9 @@ pub enum Type {
     /// The LABEL record adds a label type to the type table.
     /// Encoding: `[LABEL]`.
     Label,
-    // Opaque {
-    //     name: String,
-    // },
+    Opaque {
+        name: String,
+    },
     /// The `INTEGER` record adds an integer type to the type table.
     /// Encoding: `[INTEGER, width]`.
     Integer {
@@ -111,6 +111,7 @@ impl Type {
     /// * `Type::Numentry`
     /// * `Type::Void`
     /// * `Type::Label`
+    /// * `Type::Opaque`
     /// * `Type::Integer`, if its `width` is not `1`, `8`, `16`, `32` or `64`
     /// * `Type::Metadata`
     /// * `Type::Function`
@@ -122,6 +123,7 @@ impl Type {
             Type::Float => size_of::<f32>(),
             Type::Double => size_of::<f64>(),
             Type::Label => panic!("Unable to determine size of 'LABEL'"),
+            Type::Opaque { name: _ } => panic!("Unable to determine size of 'OPAQUE'"),
             Type::Integer { width } => match width {
                 1 => size_of::<bool>(),
                 8 => size_of::<i8>(),
@@ -181,6 +183,7 @@ impl Type {
     /// * `Type::Numentry`
     /// * `Type::Void`
     /// * `Type::Label`
+    /// * `Type::Opaque`
     /// * `Type::Integer`, if its `width` is not `1`, `8`, `16`, `32` or `64`
     /// * `Type::Metadata`
     /// * `Type::Function`
@@ -192,6 +195,7 @@ impl Type {
             Type::Float => align_of::<f32>(),
             Type::Double => align_of::<f64>(),
             Type::Label => panic!("Unable to determine alignment of 'LABEL'"),
+            Type::Opaque { name: _ } => panic!("Unable to determine alignment of 'OPAQUE'"),
             Type::Integer { width } => match width {
                 1 => align_of::<bool>(),
                 8 => align_of::<i8>(),
@@ -246,6 +250,7 @@ impl Type {
             Type::Float => None,
             Type::Double => None,
             Type::Label => None,
+            Type::Opaque { name: _ } => None,
             Type::Integer { width: _ } => None,
             Type::Pointer { ty, addr_space: _ } => {
                 return Some(ty.as_ref().size() * mem_idx);
@@ -310,6 +315,7 @@ impl Display for Type {
             Self::Float => write!(f, "float"),
             Self::Double => write!(f, "double"),
             Self::Label => write!(f, "label"),
+            Self::Opaque { name } => write!(f, "%{}", name),
             // Self::Opaque { name } => write!(f, "{}", name),
             Self::Integer { width } => write!(f, "i{}", width),
             Self::Pointer { ty, .. } => write!(f, "{}*", ty),
@@ -415,7 +421,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = self.get_type(ty);
+                let ty = self.get_or_create_type(ty);
 
                 /* Parse address space */
                 let addr_space = match record.values.get(2) {
@@ -485,7 +491,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = self.get_type(ty_idx);
+                let ty = self.get_or_create_type(ty_idx);
 
                 let array = Type::Array { len, ty };
                 log::info!("{}", array);
@@ -558,7 +564,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = self.get_type(*value);
+                            let ty = self.get_or_create_type(*value);
 
                             member_types.push(ty);
                         }
@@ -675,7 +681,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = self.get_type(*value);
+                            let ty = self.get_or_create_type(*value);
 
                             member_types.push(ty);
                         }
@@ -689,21 +695,17 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 }
 
                 /* Try to get struct name */
-                let name = self.types.last().map_or(None, |ty| match &*ty.as_ref() {
+                let name = match &*self.types[self.type_idx - 1].as_ref() {
                     Type::StructName { name } => Some(name.clone()),
                     _ => None,
-                });
-
-                /* XXX: May remove StructName afterwards */
-                if self.types.get(self.type_idx - 1).map_or(false, |e| match *e.as_ref() {
-                    Type::StructName { .. } => true,
-                    _ => false,
-                }) {
-                    self.type_idx -= 1;
-                    self.types.pop()
-                } else {
-                    None
                 };
+
+                /* Remove StructName */
+                if name.is_some() {
+                    assert!(self.type_idx == self.types.len());
+                    self.type_idx -= 1;
+                    self.types.pop();
+                }
 
                 let structure = Type::Struct {
                     name,
@@ -777,7 +779,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                         record::AbbreviatedRecordOperand::LiteralOperand { value }
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            let ty = self.get_type(*value);
+                            let ty = self.get_or_create_type(*value);
                             ret_param_types.push(ty);
                         }
 
@@ -876,7 +878,37 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 self.push_type(label);
                 return Ok(PhantomData::default());
             }
-            codes::type_code::TypeCode::Opaque => todo!("TODO: Implement Opaque"),
+            codes::type_code::TypeCode::Opaque => {
+                /* Get StructName */
+                let name = match self.types.get(self.type_idx - 1) {
+                    Some(name) => name,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse name of opaque type: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let name = match &*name.as_ref() {
+                    Type::StructName { name } => name.clone(),
+                    _ => {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!("Unable to parse name of opaque type: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                assert!(self.type_idx == self.types.len());
+                self.type_idx -= 1;
+                self.types.pop();
+
+                let opaque = Type::Opaque { name };
+                log::info!("{}", opaque);
+
+                let opaque = TypeRef::new(opaque);
+                self.push_type(opaque);
+                return Ok(PhantomData::default());
+            }
             codes::type_code::TypeCode::Integer => {
                 let width = match record.operands.get(0) {
                     Some(width) => *width,
@@ -932,7 +964,7 @@ pub trait Typed {
 }
 
 impl bitcode::Bitcode {
-    fn get_type(&mut self, idx: usize) -> TypeRef {
+    fn get_or_create_type(&mut self, idx: usize) -> TypeRef {
         if idx >= self.types.len() {
             self.types
                 .resize(idx + 1, TypeRef::new(Type::__UNINITIALIZED));
