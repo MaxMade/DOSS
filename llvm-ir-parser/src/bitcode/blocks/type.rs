@@ -695,7 +695,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 });
 
                 /* XXX: May remove StructName afterwards */
-                if self.types.last().map_or(false, |e| match *e.as_ref() {
+                if self.types.get(self.type_idx - 1).map_or(false, |e| match *e.as_ref() {
                     Type::StructName { .. } => true,
                     _ => false,
                 }) {
