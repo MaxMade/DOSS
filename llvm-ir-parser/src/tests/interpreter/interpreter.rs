@@ -81,33 +81,71 @@ macro_rules! generate_redirected_write {
     };
 }
 
-#[test]
-fn main_return_0() {
-    /* Prepare (optional) logging */
-    common::init();
+macro_rules! run_interpreter {
+    ($fn_name:ident, $test_name:ident, $args:expr, $exit_value:expr, $write_callback:expr) => {
+        #[test]
+        fn $fn_name() {
+            /* Prepare (optional) logging */
+            common::init();
 
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_0/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+            /* Read input file */
+            let input = std::fs::read(format!("./tests_inputs/{}/test.bc", stringify!($test_name)))
+                .unwrap();
+            /* Create bitstream reader */
+            let mut bitreader = bitcode::bitreader::BitReader::new(input);
 
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
+            /* Parse bitcode file */
+            let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
+            assert!(bitcode.is_ok());
+            let bitcode = bitcode.unwrap();
 
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
+            /* Check health */
+            assert!(bitcode.check_health().is_ok());
 
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
+            /* Delete output of old test-runs */
+            if $write_callback.is_some() {
+                let _ =
+                    std::fs::remove_file(format!("tests_outputs/{}.txt", stringify!($test_name)));
+                let _ =
+                    std::fs::File::create(format!("tests_outputs/{}.txt", stringify!($test_name)));
+            }
+
+            /* Create interpreter */
+            let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
+            assert!(interpreter.is_ok());
+
+            let mut interpreter = interpreter.unwrap();
+            interpreter.write_callback = $write_callback;
+            let exit_value = interpreter.interpret(
+                String::from("main"),
+                $args.iter().map(|e| e.to_string()).collect(),
+            );
+            assert!(exit_value.is_ok());
+            let exit_value = exit_value.unwrap();
+            assert_eq!(exit_value, $exit_value);
+
+            /* Compare output */
+            if $write_callback.is_some() {
+                compare_output(
+                    &path::Path::new(
+                        format!("tests_outputs/{}.txt", stringify!($test_name)).as_str(),
+                    ),
+                    &path::Path::new(
+                        format!("tests_inputs/{}/stdout.txt", stringify!($test_name)).as_str(),
+                    ),
+                );
+            }
+        }
+    };
 }
+
+run_interpreter!(
+    main_return_0,
+    main_return_0,
+    ["test"],
+    0,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 #[test]
 fn main_return_0_debug() {
@@ -137,36 +175,13 @@ fn main_return_0_debug() {
     assert_eq!(exit_value, 0);
 }
 
-#[test]
-fn main_return_argc() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_argc/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![String::from("test"), "2".to_string(), "3".to_string()],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 3);
-}
+run_interpreter!(
+    main_return_argc,
+    main_return_argc,
+    ["test", "0", "1"],
+    3,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 #[test]
 fn main_return_argc_debug() {
@@ -199,33 +214,13 @@ fn main_return_argc_debug() {
     assert_eq!(exit_value, 3);
 }
 
-#[test]
-fn main_return_fn() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_fn/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
+run_interpreter!(
+    main_return_fn,
+    main_return_fn,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 #[test]
 fn main_return_fn_debug() {
@@ -255,33 +250,13 @@ fn main_return_fn_debug() {
     assert_eq!(exit_value, 42);
 }
 
-#[test]
-fn main_return_if_argc_with_one_arg() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_if_argc/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("1")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
-}
+run_interpreter!(
+    main_return_if_argc_with_one_arg,
+    main_return_if_argc,
+    ["test", "1"],
+    0,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 // #[test]
 // fn main_return_if_argc_with_one_arg_debug() {
@@ -307,37 +282,14 @@ fn main_return_if_argc_with_one_arg() {
 //     let exit_value = exit_value.unwrap();
 //     assert_eq!(exit_value, 0);
 // }
-
-#[test]
-fn main_return_if_argc_with_two_args() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_if_argc/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![String::from("test"), String::from("1"), String::from("2")],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
+//
+run_interpreter!(
+    main_return_if_argc_with_two_args,
+    main_return_if_argc,
+    ["test", "1", "2"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 // #[test]
 // fn main_return_if_argc_with_two_args_debug() {
@@ -363,41 +315,13 @@ fn main_return_if_argc_with_two_args() {
 //     assert_eq!(exit_value, 1);
 // }
 
-#[test]
-fn main_return_if_argc_with_three_args() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_if_argc/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
-}
+run_interpreter!(
+    main_return_if_argc_with_three_args,
+    main_return_if_argc,
+    ["test", "1", "2,", "3"],
+    0,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 // #[test]
 // fn main_return_if_argc_with_three_args_debug() {
@@ -423,874 +347,253 @@ fn main_return_if_argc_with_three_args() {
 //     assert_eq!(exit_value, 0);
 // }
 
-#[test]
-fn main_cmp_signed_eq_zero_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_eq_zero_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_eq_one_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_eq_one_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_eq_neg_one_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_eq_neg_one_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_eq_zero_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_eq_zero_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_eq_one_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_eq_one_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_eq_neg_one_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input =
-        std::fs::read("./tests_inputs/main_cmp_unsigned_eq_neg_one_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_ne_zero_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_ne_zero_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_ne_zero_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_ne_zero_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_ne_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_ne_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_ne_one_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_ne_one_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_ne_neg_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_ne_neg_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_ne_neg_one_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_ne_neg_one_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_ne_zero_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_ne_zero_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_ne_zero_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_ne_zero_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_ne_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_ne_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_ne_one_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_ne_one_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_ne_neg_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_ne_neg_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_ne_neg_one_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_ne_neg_one_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_gt_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_gt_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_gt_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_gt_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_gt_neg_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_gt_neg_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_gt_neg_one_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_gt_neg_one_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_lt_zero_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_lt_zero_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_lt_neg_one_zero() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_lt_neg_one_zero/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_signed_lt_neg_one_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_signed_lt_neg_one_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_lt_zero_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_lt_zero_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_lt_zero_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_lt_zero_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_cmp_unsigned_lt_one_neg_one() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_cmp_unsigned_lt_one_neg_one/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_return_global_var() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_global_var/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 69);
-}
-
-#[test]
-fn main_add_signed() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_add_signed/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 18);
-}
-
-#[test]
-fn main_add_unsigned() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_add_unsigned/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 66);
-}
+run_interpreter!(
+    main_cmp_signed_eq_zero_zero,
+    main_cmp_signed_eq_zero_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_eq_one_one,
+    main_cmp_signed_eq_one_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_eq_neg_one_neg_one,
+    main_cmp_signed_eq_neg_one_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_eq_zero_zero,
+    main_cmp_unsigned_eq_zero_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_eq_one_one,
+    main_cmp_unsigned_eq_one_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_eq_neg_one_neg_one,
+    main_cmp_unsigned_eq_neg_one_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_ne_zero_one,
+    main_cmp_signed_ne_zero_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_ne_zero_neg_one,
+    main_cmp_signed_ne_zero_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_ne_one_zero,
+    main_cmp_signed_ne_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_ne_one_neg_one,
+    main_cmp_signed_ne_one_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_ne_neg_one_zero,
+    main_cmp_signed_ne_neg_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_ne_neg_one_one,
+    main_cmp_signed_ne_neg_one_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_ne_zero_one,
+    main_cmp_unsigned_ne_zero_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_ne_zero_neg_one,
+    main_cmp_unsigned_ne_zero_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_ne_one_zero,
+    main_cmp_unsigned_ne_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_ne_one_neg_one,
+    main_cmp_unsigned_ne_one_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_ne_neg_one_zero,
+    main_cmp_unsigned_ne_neg_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_ne_neg_one_one,
+    main_cmp_unsigned_ne_neg_one_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_gt_one_zero,
+    main_cmp_signed_gt_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_gt_one_zero,
+    main_cmp_unsigned_gt_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_gt_neg_one_zero,
+    main_cmp_unsigned_gt_neg_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_gt_neg_one_one,
+    main_cmp_unsigned_gt_neg_one_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_lt_zero_one,
+    main_cmp_signed_lt_zero_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_lt_neg_one_zero,
+    main_cmp_signed_lt_neg_one_zero,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_signed_lt_neg_one_one,
+    main_cmp_signed_lt_neg_one_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_lt_zero_one,
+    main_cmp_unsigned_lt_zero_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_lt_zero_neg_one,
+    main_cmp_unsigned_lt_zero_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_cmp_unsigned_lt_one_neg_one,
+    main_cmp_unsigned_lt_one_neg_one,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_return_global_var,
+    main_return_global_var,
+    ["test"],
+    69,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_add_signed,
+    main_add_signed,
+    ["test"],
+    18,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_add_unsigned,
+    main_add_unsigned,
+    ["test"],
+    66,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 #[test]
 fn main_add_signed_overflow() {
@@ -1348,61 +651,21 @@ fn main_add_signed_underflow() {
     assert_eq!(exit_value, crate::error::JitError::PoisonValue);
 }
 
-#[test]
-fn main_add_unsigned_overflow() {
-    /* Prepare (optional) logging */
-    common::init();
+run_interpreter!(
+    main_add_unsigned_overflow,
+    main_add_unsigned_overflow,
+    ["test"],
+    254,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_add_unsigned_overflow/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 254);
-}
-
-#[test]
-fn main_sub_signed() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_sub_signed/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 18);
-}
+run_interpreter!(
+    main_sub_signed,
+    main_sub_signed,
+    ["test"],
+    18,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 #[test]
 fn main_sub_signed_overflow() {
@@ -1460,89 +723,29 @@ fn main_sub_signed_underflow() {
     assert_eq!(exit_value, crate::error::JitError::PoisonValue);
 }
 
-#[test]
-fn main_sub_unsigned() {
-    /* Prepare (optional) logging */
-    common::init();
+run_interpreter!(
+    main_sub_unsigned,
+    main_sub_unsigned,
+    ["test"],
+    18,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_sub_unsigned/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+run_interpreter!(
+    main_sub_unsigned_underflow,
+    main_sub_unsigned_underflow,
+    ["test"],
+    255,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 18);
-}
-
-#[test]
-fn main_sub_unsigned_underflow() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_sub_unsigned_underflow/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 255);
-}
-
-#[test]
-fn main_mul_signed() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_mul_signed/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
+run_interpreter!(
+    main_mul_signed,
+    main_mul_signed,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 #[test]
 fn main_mul_signed_overflow() {
@@ -1600,1104 +803,292 @@ fn main_mul_signed_underflow() {
     assert_eq!(exit_value, crate::error::JitError::PoisonValue);
 }
 
-#[test]
-fn main_mul_unsigned() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_mul_unsigned/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
-
-#[test]
-fn main_mul_unsigned_overflow() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_mul_unsigned_overflow/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 254);
-}
-
-#[test]
-fn main_udiv() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_udiv/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
-
-#[test]
-fn main_sdiv() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_sdiv/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
-
-#[test]
-fn main_urem() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_urem/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_srem() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_srem/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_shl_unsigned() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_shl_unsigned/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 32);
-}
-
-#[test]
-fn main_shl_signed() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_shl_signed/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 32);
-}
-
-#[test]
-fn main_lshr_unsigned() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_lshr_unsigned/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_ashr_signed() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_ashr_signed/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_and() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_and/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_or() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_or/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 3);
-}
-
-#[test]
-fn main_xor() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_xor/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 3);
-}
-
-#[test]
-fn main_return_array_3() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_return_array_3/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 3);
-}
-
-#[test]
-fn main_for_loop() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_for_loop/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 8);
-}
-
-#[test]
-fn main_nested_for_loop() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_nested_for_loop/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 64);
-}
-
-#[test]
-fn main_array_sum() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_array_sum/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 10);
-}
-
-#[test]
-fn main_bubble_sort() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_bubble_sort/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 3);
-}
-
-#[test]
-fn main_fake_init() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_fake_init/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_recursive_add() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_recursive_add/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 66);
-}
-
-#[test]
-fn main_fibonacci() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_fibonacci/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 55);
-}
-
-#[test]
-fn main_struct_sum() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_struct_sum/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 10);
-}
-
-#[test]
-fn main_fn_ptr() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_fn_ptr/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
-
-#[test]
-fn main_phi_single_argument() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_phi/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_phi_multiple_arguments() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_phi/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 2);
-}
-
-#[test]
-fn main_variadic_fn() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_variadic_fn/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 36);
-}
-
-#[test]
-fn strlen() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/strlen/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 12);
-}
-
-#[test]
-fn main_switch() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_switch/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 42);
-}
-
-#[test]
-fn main_switch_default() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_switch/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 64);
-}
-
-#[test]
-fn strcmp_eq() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/strcmp_eq/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
-}
-
-#[test]
-fn strcmp_ne() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/strcmp_ne/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 1);
-}
-
-#[test]
-fn main_variadic_add_mul() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/main_variadic_add_mul/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 15);
-}
-
-#[test]
-fn sprintf_hello_world() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/sprintf_hello_world/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    let exit_value = interpreter.interpret(
-        String::from("main"),
-        vec![
-            String::from("test"),
-            String::from("1"),
-            String::from("2"),
-            String::from("3"),
-        ],
-    );
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
-}
-
-#[test]
-fn write_shared_library() {
-    /* Prepare (optional) logging */
-    common::init();
-
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/write_shared_library/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
-
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
-
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
-
-    /* Read shared library */
-    let lib_data = std::fs::read("./shared_library/jit.so").unwrap();
-
-    /* Create interpreter */
-    let interpreter =
-        interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    interpreter.write_callback = Some(redirected_stdout_write);
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 13);
-}
-
-generate_redirected_write!(
-    generate_redirected_write_printf_hello_world,
-    printf_hello_world
+run_interpreter!(
+    main_mul_unsigned,
+    main_mul_unsigned,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
 );
-#[test]
-fn printf_hello_world() {
-    /* Prepare (optional) logging */
-    common::init();
 
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/printf_hello_world/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+run_interpreter!(
+    main_mul_unsigned_overflow,
+    main_mul_unsigned_overflow,
+    ["test"],
+    254,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
+run_interpreter!(
+    main_udiv,
+    main_udiv,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
+run_interpreter!(
+    main_sdiv,
+    main_sdiv,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Read shared library */
-    let lib_data = std::fs::read("./shared_library/jit.so").unwrap();
+run_interpreter!(
+    main_urem,
+    main_urem,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Delete output of old test-runs */
-    let _ = std::fs::remove_file("tests_outputs/printf_hello_world.txt");
+run_interpreter!(
+    main_srem,
+    main_srem,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Create interpreter */
-    let interpreter =
-        interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    interpreter.write_callback = Some(generate_redirected_write_printf_hello_world);
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
+run_interpreter!(
+    main_shl_unsigned,
+    main_shl_unsigned,
+    ["test"],
+    32,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Compare output */
-    compare_output(
-        &path::Path::new("tests_outputs/printf_hello_world.txt"),
-        &path::Path::new("tests_inputs/printf_hello_world/stdout.txt"),
-    );
-}
+run_interpreter!(
+    main_shl_signed,
+    main_shl_signed,
+    ["test"],
+    32,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-generate_redirected_write!(generate_redirected_write_printf_integer, printf_integer);
-#[test]
-fn printf_integer() {
-    /* Prepare (optional) logging */
-    common::init();
+run_interpreter!(
+    main_lshr_unsigned,
+    main_lshr_unsigned,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Read input file */
-    let input = std::fs::read("./tests_inputs/printf_integer/test.bc").unwrap();
-    /* Create bitstream reader */
-    let mut bitreader = bitcode::bitreader::BitReader::new(input);
+run_interpreter!(
+    main_ashr_signed,
+    main_ashr_signed,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Parse bitcode file */
-    let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-    assert!(bitcode.is_ok());
-    let bitcode = bitcode.unwrap();
+run_interpreter!(
+    main_and,
+    main_and,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Check health */
-    assert!(bitcode.check_health().is_ok());
+run_interpreter!(
+    main_or,
+    main_or,
+    ["test"],
+    3,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Read shared library */
-    let lib_data = std::fs::read("./shared_library/jit.so").unwrap();
+run_interpreter!(
+    main_xor,
+    main_xor,
+    ["test"],
+    3,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Delete output of old test-runs */
-    let _ = std::fs::remove_file("tests_outputs/printf_integer.txt");
+run_interpreter!(
+    main_return_array_3,
+    main_return_array_3,
+    ["test"],
+    3,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Create interpreter */
-    let interpreter =
-        interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, Some(lib_data));
-    assert!(interpreter.is_ok());
-    let mut interpreter = interpreter.unwrap();
-    interpreter.write_callback = Some(generate_redirected_write_printf_integer);
-    let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
-    assert!(exit_value.is_ok());
-    let exit_value = exit_value.unwrap();
-    assert_eq!(exit_value, 0);
+run_interpreter!(
+    main_for_loop,
+    main_for_loop,
+    ["test"],
+    8,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
-    /* Compare output */
-    compare_output(
-        &path::Path::new("tests_outputs/printf_integer.txt"),
-        &path::Path::new("tests_inputs/printf_integer/stdout.txt"),
-    );
-}
+run_interpreter!(
+    main_nested_for_loop,
+    main_nested_for_loop,
+    ["test"],
+    64,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_array_sum,
+    main_array_sum,
+    ["test"],
+    10,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_bubble_sort,
+    main_bubble_sort,
+    ["test"],
+    3,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_fake_init,
+    main_fake_init,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_recursive_add,
+    main_recursive_add,
+    ["test"],
+    66,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_fibonacci,
+    main_fibonacci,
+    ["test"],
+    55,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_struct_sum,
+    main_struct_sum,
+    ["test"],
+    10,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_fn_ptr,
+    main_fn_ptr,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_phi_single_argument,
+    main_phi,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_phi_multiple_arguments,
+    main_phi,
+    ["test", "1", "2", "3"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_variadic_fn,
+    main_variadic_fn,
+    ["test", "1", "2", "3"],
+    36,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    strlen,
+    strlen,
+    ["test", "1", "2", "3"],
+    12,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_switch,
+    main_switch,
+    ["test"],
+    42,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_switch_default,
+    main_switch,
+    ["test", "1", "2", "3"],
+    64,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    strcmp_eq,
+    strcmp_eq,
+    ["test", "1", "2", "3"],
+    0,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    strcmp_ne,
+    strcmp_ne,
+    ["test", "1", "2", "3"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_variadic_add_mul,
+    main_variadic_add_mul,
+    ["test", "1", "2", "3"],
+    15,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    sprintf_hello_world,
+    sprintf_hello_world,
+    ["test", "1", "2", "3"],
+    0,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    write_shared_library,
+    write_shared_library,
+    ["test"],
+    13,
+    Some(redirected_stdout_write)
+);
+
+generate_redirected_write!(redirected_write_printf_hello_world, printf_hello_world);
+run_interpreter!(
+    printf_hello_world,
+    printf_hello_world,
+    ["test"],
+    0,
+    Some(redirected_write_printf_hello_world)
+);
+
+generate_redirected_write!(redirected_write_printf_integer, printf_integer);
+run_interpreter!(
+    printf_integer,
+    printf_integer,
+    ["test"],
+    0,
+    Some(redirected_write_printf_integer)
+);
