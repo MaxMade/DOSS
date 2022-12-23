@@ -614,6 +614,9 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
                                 .attributes
                                 .extend(attr.attributes.iter().cloned());
                         }
+                        attribute::AttributeGroupTarget::Type(_ty) => {
+                            log::warn!("Type Attributes are currently unsupported!")
+                        }
                     }
                 }
             }
