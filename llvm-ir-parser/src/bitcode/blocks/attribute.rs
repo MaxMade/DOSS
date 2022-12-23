@@ -18,6 +18,8 @@ pub enum AttributeGroupTarget {
     Function,
     /// Attribute of nth parameter.
     Parameter(usize),
+    /// Attribute of nth type.
+    Type(usize),
 }
 
 impl Display for AttributeGroupTarget {
@@ -26,6 +28,7 @@ impl Display for AttributeGroupTarget {
             AttributeGroupTarget::ReturnValue => write!(f, "Return Value"),
             AttributeGroupTarget::Function => write!(f, "Function"),
             AttributeGroupTarget::Parameter(idx) => write!(f, "{}. Parameter", idx),
+            AttributeGroupTarget::Type(idx) => write!(f, "{}. Type", idx),
         }
     }
 }
@@ -349,6 +352,255 @@ impl Display for Attribute {
     }
 }
 
+impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
+    type Error = error::JitError;
+
+    fn try_from(kind: codes::attribute_kind_code::AttributeKindCode) -> Result<Self, Self::Error> {
+        match kind {
+            codes::attribute_kind_code::AttributeKindCode::AlwaysInline => {
+                return Ok(Self::AlwaysInline)
+            }
+            codes::attribute_kind_code::AttributeKindCode::ByVal => {
+                return Ok(Self::ByVal);
+            }
+            codes::attribute_kind_code::AttributeKindCode::InlineHint => {
+                return Ok(Self::InlineHint);
+            }
+            codes::attribute_kind_code::AttributeKindCode::InReg => {
+                return Ok(Self::InReg);
+            }
+            codes::attribute_kind_code::AttributeKindCode::MinSize => {
+                return Ok(Self::MinSize);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Naked => {
+                return Ok(Self::Naked);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Nest => {
+                return Ok(Self::Nest);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoAlias => {
+                return Ok(Self::NoAlias);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoBuiltin => {
+                return Ok(Self::NoBuiltin);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoCapture => {
+                return Ok(Self::NoCapture);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoDuplicate => {
+                return Ok(Self::NoDuplicate);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoImplicitFloat => {
+                return Ok(Self::NoImplicitFloat);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoInline => {
+                return Ok(Self::NoInline);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NonLazyBind => {
+                return Ok(Self::NonLazyBind);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoRedZone => {
+                return Ok(Self::NoRedZone);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoReturn => {
+                return Ok(Self::NoReturn);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoUnwind => {
+                return Ok(Self::NoUnwind);
+            }
+            codes::attribute_kind_code::AttributeKindCode::OptimizeForSize => {
+                return Ok(Self::OptimizeForSize);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ReadNone => {
+                return Ok(Self::ReadNone);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ReadOnly => {
+                return Ok(Self::ReadOnly);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Returned => {
+                return Ok(Self::Returned);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ReturnsTwice => {
+                return Ok(Self::ReturnsTwice);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SExt => {
+                return Ok(Self::SExt);
+            }
+            codes::attribute_kind_code::AttributeKindCode::StackProtect => {
+                return Ok(Self::StackProtect);
+            }
+            codes::attribute_kind_code::AttributeKindCode::StackProtectReq => {
+                return Ok(Self::StackProtectReq);
+            }
+            codes::attribute_kind_code::AttributeKindCode::StackProtectStrong => {
+                return Ok(Self::StackProtectStrong);
+            }
+            codes::attribute_kind_code::AttributeKindCode::StructRet => {
+                return Ok(Self::StructRet);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SanitizeAddress => {
+                return Ok(Self::SanitizeAddress);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SanitizeThread => {
+                return Ok(Self::SanitizeThread);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SanitizeMemory => {
+                return Ok(Self::SanitizeMemory);
+            }
+            codes::attribute_kind_code::AttributeKindCode::UwTable => {
+                return Ok(Self::UwTable);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ZExt => {
+                return Ok(Self::ZExt);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Builtin => {
+                return Ok(Self::Builtin);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Cold => {
+                return Ok(Self::Cold);
+            }
+            codes::attribute_kind_code::AttributeKindCode::OptimizeNone => {
+                return Ok(Self::OptimizeNone);
+            }
+            codes::attribute_kind_code::AttributeKindCode::InAlloca => {
+                return Ok(Self::InAlloca);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NonNull => {
+                return Ok(Self::NonNull);
+            }
+            codes::attribute_kind_code::AttributeKindCode::JumpTable => {
+                return Ok(Self::JumpTable);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Convergent => {
+                return Ok(Self::Convergent);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SafeStack => {
+                return Ok(Self::SafeStack);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ArgMemOnly => {
+                return Ok(Self::ArgMemOnly);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SwiftSelf => {
+                return Ok(Self::SwiftSelf);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SwiftError => {
+                return Ok(Self::SwiftError);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoRecurse => {
+                return Ok(Self::NoRecurse);
+            }
+            codes::attribute_kind_code::AttributeKindCode::InaccessibleMemOnly => {
+                return Ok(Self::InaccessibleMemOnly);
+            }
+            codes::attribute_kind_code::AttributeKindCode::InaccessibleMemOrArgMemOnly => {
+                return Ok(Self::InaccessibleMemOrArgMemOnly);
+            }
+            codes::attribute_kind_code::AttributeKindCode::WriteOnly => {
+                return Ok(Self::WriteOnly);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Speculatable => {
+                return Ok(Self::Speculatable);
+            }
+            codes::attribute_kind_code::AttributeKindCode::StrictFp => {
+                return Ok(Self::StrictFp);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SanitizeHWAddress => {
+                return Ok(Self::SanitizeHWAddress);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoCfCheck => {
+                return Ok(Self::NoCfCheck);
+            }
+            codes::attribute_kind_code::AttributeKindCode::OptimizeForFuzzing => {
+                return Ok(Self::OptimizeForFuzzing);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ShadowCallStack => {
+                return Ok(Self::ShadowCallStack);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SpeculativeLoadHardening => {
+                return Ok(Self::SpeculativeLoadHardening);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ImmArg => {
+                return Ok(Self::ImmArg);
+            }
+            codes::attribute_kind_code::AttributeKindCode::WillReturn => {
+                return Ok(Self::WillReturn);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoFree => {
+                return Ok(Self::NoFree);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoSync => {
+                return Ok(Self::NoSync);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SanitizeMemtag => {
+                return Ok(Self::SanitizeMemtag);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Preallocated => {
+                return Ok(Self::Preallocated);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoMerge => {
+                return Ok(Self::NoMerge);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NullPointerIsValid => {
+                return Ok(Self::NullPointerIsValid);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoUndef => {
+                return Ok(Self::NoUndef);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ByRef => {
+                return Ok(Self::ByRef);
+            }
+            codes::attribute_kind_code::AttributeKindCode::MustProgress => {
+                return Ok(Self::MustProgress);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoCallback => {
+                return Ok(Self::NoCallback);
+            }
+            codes::attribute_kind_code::AttributeKindCode::Hot => {
+                return Ok(Self::Hot);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoProfile => {
+                return Ok(Self::NoProfile);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SwiftAsync => {
+                return Ok(Self::SwiftAsync);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoSanitizeCoverage => {
+                return Ok(Self::NoSanitizeCoverage);
+            }
+            codes::attribute_kind_code::AttributeKindCode::ElementType => {
+                return Ok(Self::ElementType);
+            }
+            codes::attribute_kind_code::AttributeKindCode::DisableSanitizerInstrumentation => {
+                return Ok(Self::DisableSanitizerInstrumentation);
+            }
+            codes::attribute_kind_code::AttributeKindCode::NoSanitizeBounds => {
+                return Ok(Self::NoSanitizeBounds);
+            }
+            codes::attribute_kind_code::AttributeKindCode::AllocatedPointer => {
+                return Ok(Self::AllocatedPointer);
+            }
+            codes::attribute_kind_code::AttributeKindCode::AllocKind => {
+                return Ok(Self::AllocKind);
+            }
+            codes::attribute_kind_code::AttributeKindCode::PresplitCoroutine => {
+                return Ok(Self::PresplitCoroutine);
+            }
+            codes::attribute_kind_code::AttributeKindCode::FnRetThunkExtern => {
+                return Ok(Self::FnRetThunkExtern);
+            }
+            codes::attribute_kind_code::AttributeKindCode::SkipProfile => {
+                return Ok(Self::SkipProfile);
+            }
+            _ => {
+                let error = error::JitError::InvalidAttributeKindCode {
+                    code: kind as usize,
+                };
+                return Err(error);
+            }
+        }
+    }
+}
+
 impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
     type Error = error::JitError;
 
@@ -391,250 +643,7 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
                 }
             };
 
-            match kind {
-                codes::attribute_kind_code::AttributeKindCode::AlwaysInline => {
-                    return Ok(Self::AlwaysInline)
-                }
-                codes::attribute_kind_code::AttributeKindCode::ByVal => {
-                    return Ok(Self::ByVal);
-                }
-                codes::attribute_kind_code::AttributeKindCode::InlineHint => {
-                    return Ok(Self::InlineHint);
-                }
-                codes::attribute_kind_code::AttributeKindCode::InReg => {
-                    return Ok(Self::InReg);
-                }
-                codes::attribute_kind_code::AttributeKindCode::MinSize => {
-                    return Ok(Self::MinSize);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Naked => {
-                    return Ok(Self::Naked);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Nest => {
-                    return Ok(Self::Nest);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoAlias => {
-                    return Ok(Self::NoAlias);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoBuiltin => {
-                    return Ok(Self::NoBuiltin);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoCapture => {
-                    return Ok(Self::NoCapture);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoDuplicate => {
-                    return Ok(Self::NoDuplicate);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoImplicitFloat => {
-                    return Ok(Self::NoImplicitFloat);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoInline => {
-                    return Ok(Self::NoInline);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NonLazyBind => {
-                    return Ok(Self::NonLazyBind);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoRedZone => {
-                    return Ok(Self::NoRedZone);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoReturn => {
-                    return Ok(Self::NoReturn);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoUnwind => {
-                    return Ok(Self::NoUnwind);
-                }
-                codes::attribute_kind_code::AttributeKindCode::OptimizeForSize => {
-                    return Ok(Self::OptimizeForSize);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ReadNone => {
-                    return Ok(Self::ReadNone);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ReadOnly => {
-                    return Ok(Self::ReadOnly);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Returned => {
-                    return Ok(Self::Returned);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ReturnsTwice => {
-                    return Ok(Self::ReturnsTwice);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SExt => {
-                    return Ok(Self::SExt);
-                }
-                codes::attribute_kind_code::AttributeKindCode::StackProtect => {
-                    return Ok(Self::StackProtect);
-                }
-                codes::attribute_kind_code::AttributeKindCode::StackProtectReq => {
-                    return Ok(Self::StackProtectReq);
-                }
-                codes::attribute_kind_code::AttributeKindCode::StackProtectStrong => {
-                    return Ok(Self::StackProtectStrong);
-                }
-                codes::attribute_kind_code::AttributeKindCode::StructRet => {
-                    return Ok(Self::StructRet);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SanitizeAddress => {
-                    return Ok(Self::SanitizeAddress);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SanitizeThread => {
-                    return Ok(Self::SanitizeThread);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SanitizeMemory => {
-                    return Ok(Self::SanitizeMemory);
-                }
-                codes::attribute_kind_code::AttributeKindCode::UwTable => {
-                    return Ok(Self::UwTable);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ZExt => {
-                    return Ok(Self::ZExt);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Builtin => {
-                    return Ok(Self::Builtin);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Cold => {
-                    return Ok(Self::Cold);
-                }
-                codes::attribute_kind_code::AttributeKindCode::OptimizeNone => {
-                    return Ok(Self::OptimizeNone);
-                }
-                codes::attribute_kind_code::AttributeKindCode::InAlloca => {
-                    return Ok(Self::InAlloca);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NonNull => {
-                    return Ok(Self::NonNull);
-                }
-                codes::attribute_kind_code::AttributeKindCode::JumpTable => {
-                    return Ok(Self::JumpTable);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Convergent => {
-                    return Ok(Self::Convergent);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SafeStack => {
-                    return Ok(Self::SafeStack);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ArgMemOnly => {
-                    return Ok(Self::ArgMemOnly);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SwiftSelf => {
-                    return Ok(Self::SwiftSelf);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SwiftError => {
-                    return Ok(Self::SwiftError);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoRecurse => {
-                    return Ok(Self::NoRecurse);
-                }
-                codes::attribute_kind_code::AttributeKindCode::InaccessibleMemOnly => {
-                    return Ok(Self::InaccessibleMemOnly);
-                }
-                codes::attribute_kind_code::AttributeKindCode::InaccessibleMemOrArgMemOnly => {
-                    return Ok(Self::InaccessibleMemOrArgMemOnly);
-                }
-                codes::attribute_kind_code::AttributeKindCode::WriteOnly => {
-                    return Ok(Self::WriteOnly);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Speculatable => {
-                    return Ok(Self::Speculatable);
-                }
-                codes::attribute_kind_code::AttributeKindCode::StrictFp => {
-                    return Ok(Self::StrictFp);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SanitizeHWAddress => {
-                    return Ok(Self::SanitizeHWAddress);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoCfCheck => {
-                    return Ok(Self::NoCfCheck);
-                }
-                codes::attribute_kind_code::AttributeKindCode::OptimizeForFuzzing => {
-                    return Ok(Self::OptimizeForFuzzing);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ShadowCallStack => {
-                    return Ok(Self::ShadowCallStack);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SpeculativeLoadHardening => {
-                    return Ok(Self::SpeculativeLoadHardening);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ImmArg => {
-                    return Ok(Self::ImmArg);
-                }
-                codes::attribute_kind_code::AttributeKindCode::WillReturn => {
-                    return Ok(Self::WillReturn);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoFree => {
-                    return Ok(Self::NoFree);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoSync => {
-                    return Ok(Self::NoSync);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SanitizeMemtag => {
-                    return Ok(Self::SanitizeMemtag);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Preallocated => {
-                    return Ok(Self::Preallocated);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoMerge => {
-                    return Ok(Self::NoMerge);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NullPointerIsValid => {
-                    return Ok(Self::NullPointerIsValid);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoUndef => {
-                    return Ok(Self::NoUndef);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ByRef => {
-                    return Ok(Self::ByRef);
-                }
-                codes::attribute_kind_code::AttributeKindCode::MustProgress => {
-                    return Ok(Self::MustProgress);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoCallback => {
-                    return Ok(Self::NoCallback);
-                }
-                codes::attribute_kind_code::AttributeKindCode::Hot => {
-                    return Ok(Self::Hot);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoProfile => {
-                    return Ok(Self::NoProfile);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SwiftAsync => {
-                    return Ok(Self::SwiftAsync);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoSanitizeCoverage => {
-                    return Ok(Self::NoSanitizeCoverage);
-                }
-                codes::attribute_kind_code::AttributeKindCode::ElementType => {
-                    return Ok(Self::ElementType);
-                }
-                codes::attribute_kind_code::AttributeKindCode::DisableSanitizerInstrumentation => {
-                    return Ok(Self::DisableSanitizerInstrumentation);
-                }
-                codes::attribute_kind_code::AttributeKindCode::NoSanitizeBounds => {
-                    return Ok(Self::NoSanitizeBounds);
-                }
-                codes::attribute_kind_code::AttributeKindCode::AllocatedPointer => {
-                    return Ok(Self::AllocatedPointer);
-                }
-                codes::attribute_kind_code::AttributeKindCode::AllocKind => {
-                    return Ok(Self::AllocKind);
-                }
-                codes::attribute_kind_code::AttributeKindCode::PresplitCoroutine => {
-                    return Ok(Self::PresplitCoroutine);
-                }
-                codes::attribute_kind_code::AttributeKindCode::FnRetThunkExtern => {
-                    return Ok(Self::FnRetThunkExtern);
-                }
-                codes::attribute_kind_code::AttributeKindCode::SkipProfile => {
-                    return Ok(Self::SkipProfile);
-                }
-                _ => {
-                    let error = error::JitError::InvalidAttributeKindCode { code };
-                    log::error!(
-                        "Unable to well-known attribute code of attribute code entry: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            }
+            Self::try_from(kind)
 
         /* Well-known attribute with an integer value */
         } else if code == 1 {
@@ -748,6 +757,47 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
             let value = pair.pop().unwrap();
             let name = pair.pop().unwrap();
             Ok(Self::StringValueAttribute { name, value })
+
+        /* Type attribute */
+        } else if code == 6 {
+            /* Get attribute kind */
+            let kind = match iter.next() {
+                Some(kind) => *kind,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!(
+                        "Unable to read attribute kind code of attribute group entry: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            let kind = match codes::attribute_kind_code::AttributeKindCode::try_from(kind) {
+                Ok(kind) => kind,
+                Err(error) => {
+                    log::error!(
+                        "Unable to read attribute kind code of attribute group entry: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            /* Get associated type */
+            let _ty = match iter.next() {
+                Some(ty) => *ty,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!(
+                        "Unable to read associated type of attribute group entry: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            Self::try_from(kind)
 
         /* Unknown code */
         } else {
