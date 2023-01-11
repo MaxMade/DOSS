@@ -17,6 +17,7 @@ use crate::bitcode::instructions::load;
 use crate::bitcode::instructions::phi;
 use crate::bitcode::instructions::ret;
 use crate::bitcode::instructions::store;
+use crate::bitcode::instructions::unreachable;
 use crate::bitcode::operand;
 use crate::bitcode::program_counter;
 use crate::bitcode::program_counter::ProgramCounter;
@@ -218,6 +219,20 @@ pub enum Instruction {
     ///
     /// See [`switch` Instruction](https://llvm.org/docs/LangRef.html#switch-instruction).
     Switch(switch::Switch),
+    /// Switch instruction
+    ///
+    /// The 'switch' instruction uses three parameters: an integer comparison value 'value', a default
+    /// 'label' destination, and an array of pairs of comparison value constants and 'label's. The
+    /// table is not allowed to contain duplicate constant entries.
+    ///
+    /// # Syntax
+    ///
+    /// ```llvm
+    /// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
+    /// ```
+    ///
+    /// See [`switch` Instruction](https://llvm.org/docs/LangRef.html#switch-instruction).
+    Unreachable(unreachable::Unreachable),
 }
 
 impl Display for Instruction {
@@ -236,6 +251,7 @@ impl Display for Instruction {
             Instruction::Gep(entry) => write!(f, "{}", entry),
             Instruction::Phi(entry) => write!(f, "{}", entry),
             Instruction::Switch(entry) => write!(f, "{}", entry),
+            Instruction::Unreachable(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -338,7 +354,16 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
             codes::opcode::FunctionCode::InstSwitch => todo!("Implement InstSwitch for {}", record),
             codes::opcode::FunctionCode::InstInvoke => todo!("Implement InstInvoke for {}", record),
             codes::opcode::FunctionCode::InstUnreachable => {
-                todo!("Implement InstUnreachable for {}", record)
+                let _: PhantomData<unreachable::Unreachable> =
+                    match self.process_abbrev_record(record) {
+                        Ok(unreachable) => unreachable,
+                        Err(error) => {
+                            log::error!("Unable to process unreachable instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstPhi => todo!("Implement InstPhi for {}", record),
             codes::opcode::FunctionCode::InstAlloca => todo!("Implement InstAlloca for {}", record),
@@ -777,6 +802,7 @@ impl ProgramCounter for Instruction {
             Instruction::Gep(instr) => instr.get_pc(),
             Instruction::Phi(instr) => instr.get_pc(),
             Instruction::Switch(instr) => instr.get_pc(),
+            Instruction::Unreachable(instr) => instr.get_pc(),
         }
     }
 }
@@ -797,6 +823,7 @@ impl TerminatorInstruction for Instruction {
             Instruction::Gep(instr) => instr.is_terminator(),
             Instruction::Phi(instr) => instr.is_terminator(),
             Instruction::Switch(instr) => instr.is_terminator(),
+            Instruction::Unreachable(instr) => instr.is_terminator(),
         }
     }
 }
@@ -817,6 +844,7 @@ impl AtomicInstruction for Instruction {
             Instruction::Gep(instr) => instr.is_atomic(),
             Instruction::Phi(instr) => instr.is_atomic(),
             Instruction::Switch(instr) => instr.is_atomic(),
+            Instruction::Unreachable(instr) => instr.is_terminator(),
         }
     }
 }
@@ -837,6 +865,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Gep(instr) => instr.is_unary(),
             Instruction::Phi(instr) => instr.is_unary(),
             Instruction::Switch(instr) => instr.is_unary(),
+            Instruction::Unreachable(instr) => instr.is_unary(),
         }
     }
 
@@ -855,6 +884,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Gep(instr) => instr.get_src_operand(),
             Instruction::Phi(instr) => instr.get_src_operand(),
             Instruction::Switch(instr) => instr.get_src_operand(),
+            Instruction::Unreachable(instr) => instr.get_src_operand(),
         }
     }
 }
@@ -875,6 +905,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Gep(instr) => instr.is_binary(),
             Instruction::Phi(instr) => instr.is_binary(),
             Instruction::Switch(instr) => instr.is_binary(),
+            Instruction::Unreachable(instr) => instr.is_binary(),
         }
     }
 
@@ -893,6 +924,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Gep(instr) => instr.get_left_operand(),
             Instruction::Phi(instr) => instr.get_left_operand(),
             Instruction::Switch(instr) => instr.get_left_operand(),
+            Instruction::Unreachable(instr) => instr.get_left_operand(),
         }
     }
 
@@ -911,6 +943,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Gep(instr) => instr.get_right_operand(),
             Instruction::Phi(instr) => instr.get_right_operand(),
             Instruction::Switch(instr) => instr.get_right_operand(),
+            Instruction::Unreachable(instr) => instr.get_right_operand(),
         }
     }
 }
@@ -931,6 +964,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Gep(instr) => instr.has_result(),
             Instruction::Phi(instr) => instr.has_result(),
             Instruction::Switch(instr) => instr.has_result(),
+            Instruction::Unreachable(instr) => instr.has_result(),
         }
     }
 
@@ -949,6 +983,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Gep(instr) => instr.get_destination_operand(),
             Instruction::Phi(instr) => instr.get_destination_operand(),
             Instruction::Switch(instr) => instr.get_destination_operand(),
+            Instruction::Unreachable(instr) => instr.get_destination_operand(),
         }
     }
 }
