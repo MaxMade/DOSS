@@ -524,6 +524,7 @@ impl Bitcode {
                     }
                     instruction::Instruction::Phi(_) => { /* Nothing to do here! */ }
                     instruction::Instruction::Ret(_) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Unreachable(_) => { /* Nothing to do here! */ }
                     _ => {
                         assert!(!instruction.is_terminator())
                     }
@@ -591,6 +592,7 @@ impl Bitcode {
                             }
                         }
                         instruction::Instruction::Ret(_) => { /* Nothing to do here! */ }
+                        instruction::Instruction::Unreachable(_) => { /* Nothing to do here! */ }
                         _ => {
                             assert!(!instruction.is_terminator())
                         }
