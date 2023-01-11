@@ -13,3 +13,4 @@ pub mod phi;
 pub mod ret;
 pub mod store;
 pub mod switch;
+pub mod unreachable;

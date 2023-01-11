@@ -1206,6 +1206,9 @@ impl Interpreter {
             bitcode_instruction::Instruction::Gep(instr) => self.interpret_gep(instr),
             bitcode_instruction::Instruction::Phi(instr) => self.interpret_phi(instr),
             bitcode_instruction::Instruction::Switch(instr) => self.interpret_switch(instr),
+            bitcode_instruction::Instruction::Unreachable(_instr) => {
+                todo!("TODO: Handle 'unreachable' instruction")
+            }
         };
 
         return result;
