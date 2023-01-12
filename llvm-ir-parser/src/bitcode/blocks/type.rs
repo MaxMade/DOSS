@@ -403,8 +403,8 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
             codes::type_code::TypeCode::Integer => todo!("TODO: Implement Integer"),
             codes::type_code::TypeCode::Pointer => {
                 /* Parse pointee type */
-                let ty = match record.values.get(1) {
-                    Some(ty) => ty,
+                let ty_idx = match record.values.get(1) {
+                    Some(ty_idx) => ty_idx,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
                         log::error!("Unable to read pointer type of type entry: {}", error);
@@ -412,7 +412,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = match ty {
+                let ty_idx = match ty_idx {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     _ => {
                         let error = error::JitError::InvalidRecordOperandType;
@@ -421,7 +421,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = self.get_or_create_type(ty);
+                let ty = self.get_or_create_type(ty_idx);
 
                 /* Parse address space */
                 let addr_space = match record.values.get(2) {
@@ -446,7 +446,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", pointer);
 
                 let pointer = TypeRef::new(pointer);
-                self.push_type(pointer);
+                self.add_type_definition(pointer);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Half => todo!("TODO: Implement Half"),
@@ -497,7 +497,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", array);
 
                 let array = TypeRef::new(array);
-                self.push_type(array);
+                self.add_type_definition(array);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Vector => todo!("TODO: Implement Vector"),
@@ -509,7 +509,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", metadata);
 
                 let metadata = TypeRef::new(metadata);
-                self.push_type(metadata);
+                self.add_type_definition(metadata);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
@@ -585,11 +585,11 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", structure);
 
                 let structure = TypeRef::new(structure);
-                self.push_type(structure);
+                self.add_type_definition(structure);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructName => {
-                /* Prase name */
+                /* Parse name */
                 let tys = match record.values.get(1) {
                     Some(tys) => tys,
                     None => {
@@ -623,11 +623,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 }
 
-                let struct_name = Type::StructName { name };
-                log::info!("{}", struct_name);
-
-                let struct_name = TypeRef::new(struct_name);
-                self.push_type(struct_name);
+                self.current_name_struct_type = Some(name);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::StructNamed => {
@@ -695,15 +691,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 }
 
                 /* Try to get struct name */
-                let name = match &*self.types[self.type_idx - 1].as_ref() {
-                    Type::StructName { name } => Some(name.clone()),
-                    _ => None,
-                };
-
-                /* Remove StructName */
-                if name.is_some() {
-                    self.type_idx -= 1;
-                }
+                let name = self.current_name_struct_type.take();
 
                 let structure = Type::Struct {
                     name,
@@ -713,7 +701,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", structure);
 
                 let structure = TypeRef::new(structure);
-                self.push_type(structure);
+                self.add_type_definition(structure);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Function => {
@@ -778,6 +766,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                         | record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
                             let ty = self.get_or_create_type(*value);
+
                             ret_param_types.push(ty);
                         }
 
@@ -800,7 +789,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", function);
 
                 let function = TypeRef::new(function);
-                self.push_type(function);
+                self.add_type_definition(function);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
@@ -849,7 +838,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", void);
 
                 let void = TypeRef::new(void);
-                self.push_type(void);
+                self.add_type_definition(void);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Float => {
@@ -857,7 +846,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", float);
 
                 let float = TypeRef::new(float);
-                self.push_type(float);
+                self.add_type_definition(float);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Double => {
@@ -865,7 +854,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", double);
 
                 let double = TypeRef::new(double);
-                self.push_type(double);
+                self.add_type_definition(double);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Label => {
@@ -873,12 +862,12 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", label);
 
                 let label = TypeRef::new(label);
-                self.push_type(label);
+                self.add_type_definition(label);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Opaque => {
                 /* Get StructName */
-                let name = match self.types.get(self.type_idx - 1) {
+                let name = match self.current_name_struct_type.take() {
                     Some(name) => name,
                     None => {
                         let error = error::JitError::UnknownType;
@@ -887,22 +876,11 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                let name = match &*name.as_ref() {
-                    Type::StructName { name } => name.clone(),
-                    _ => {
-                        let error = error::JitError::NonCompatibleType;
-                        log::error!("Unable to parse name of opaque type: {}", error);
-                        return Err(error);
-                    }
-                };
-
-                self.type_idx -= 1;
-
                 let opaque = Type::Opaque { name };
                 log::info!("{}", opaque);
 
                 let opaque = TypeRef::new(opaque);
-                self.push_type(opaque);
+                self.add_type_definition(opaque);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Integer => {
@@ -919,7 +897,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", integer);
 
                 let integer = TypeRef::new(integer);
-                self.push_type(integer);
+                self.add_type_definition(integer);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Pointer => todo!("TODO: Implement Pointer"),
@@ -934,7 +912,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                 log::info!("{}", metadata);
 
                 let metadata = TypeRef::new(metadata);
-                self.push_type(metadata);
+                self.add_type_definition(metadata);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
@@ -960,29 +938,29 @@ pub trait Typed {
 }
 
 impl bitcode::Bitcode {
-    fn get_or_create_type(&mut self, idx: usize) -> TypeRef {
-        if idx >= self.types.len() {
-            self.types
-                .resize(idx + 1, TypeRef::new(Type::__UNINITIALIZED));
+    pub(crate) fn get_type(&mut self, idx: usize) -> Option<TypeRef> {
+        return self.types.get(idx).cloned();
+    }
+
+    pub(crate) fn get_or_create_type(&mut self, idx: usize) -> TypeRef {
+        // In case of a forward reference, create default value entry
+        while idx >= self.types.len() {
+            self.types.push(TypeRef::new(Type::__UNINITIALIZED));
         }
 
         return self.types[idx].clone();
     }
 
-    fn push_type(&mut self, ty: TypeRef) {
-        match self.type_idx.cmp(&self.types.len()) {
-            std::cmp::Ordering::Less => {
-                self.types[self.type_idx] = ty;
-            }
-            std::cmp::Ordering::Equal => {
-                self.types.push(ty);
-            }
-            std::cmp::Ordering::Greater => {
-                self.types
-                    .resize(self.type_idx + 1, TypeRef::new(Type::__UNINITIALIZED));
-                self.types[self.type_idx] = ty;
-            }
+    pub(crate) fn add_type_definition(&mut self, ty: TypeRef) {
+        // Add new default entry (if necessary)
+        while self.type_idx >= self.types.len() {
+            self.types.push(TypeRef::new(Type::__UNINITIALIZED));
         }
+
+        // Update entry
+        *self.types[self.type_idx].as_mut() = reference::Reference::try_unwrap(ty).unwrap();
+
+        // Increment type index
         self.type_idx += 1;
     }
 }

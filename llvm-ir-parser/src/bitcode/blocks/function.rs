@@ -309,7 +309,7 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             }
         };
 
-        let ty = match self.types.get(type_idx) {
+        let ty = match self.get_type(type_idx) {
             Some(ty) => ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;

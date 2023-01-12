@@ -229,7 +229,7 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
             }
         };
 
-        let dst_ty = match self.types.get(dst_ty) {
+        let dst_ty = match self.get_type(dst_ty) {
             Some(dst_ty) => dst_ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;

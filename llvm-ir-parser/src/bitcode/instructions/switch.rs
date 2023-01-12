@@ -144,7 +144,7 @@ impl ProcessRecord<Switch> for bitcode::Bitcode {
             }
         };
 
-        let operand_ty = match self.types.get(operand_ty) {
+        let _operand_ty = match self.get_type(operand_ty) {
             Some(operand_ty) => operand_ty,
             None => {
                 let error = error::JitError::UnknownType;

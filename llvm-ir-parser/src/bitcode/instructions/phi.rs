@@ -142,7 +142,7 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_type = match self.types.get(dst_type) {
+        let dst_type = match self.get_type(dst_type) {
             Some(dst_type) => ty::TypeRef::new(ty::Type::Pointer {
                 ty: dst_type.clone(),
                 addr_space: 0,

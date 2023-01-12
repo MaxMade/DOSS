@@ -154,6 +154,7 @@ pub struct Bitcode {
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub(in crate::bitcode) type_idx: usize,
+    pub(in crate::bitcode) current_name_struct_type: Option<String>,
     /// **Internal** stack of operand lengths.
     ///
     /// Each function block may add new operands such as constants or local variables to the global
@@ -286,6 +287,7 @@ impl Bitcode {
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
             type_idx: 0,
+            current_name_struct_type: None,
             operands_len_stack: vec![],
             metadata_len_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
@@ -688,7 +690,7 @@ impl Bitcode {
                 tys,
             } = &*struct_ty.as_ref()
             {
-                write!(
+                writeln!(
                     writer,
                     "%{} = type {{ {} }}",
                     name.as_ref().unwrap(),
