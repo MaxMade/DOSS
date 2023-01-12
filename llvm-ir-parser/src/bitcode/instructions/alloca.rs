@@ -157,7 +157,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_type = match self.types.get(dst_type) {
+        let dst_type = match self.get_type(dst_type) {
             Some(dst_type) => reference::Reference::new(ty::Type::Pointer {
                 ty: dst_type.clone(),
                 addr_space: 0,
@@ -181,7 +181,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let src_type = match self.types.get(src_type) {
+        let src_type = match self.get_type(src_type) {
             Some(src_type) => src_type.clone(),
             None => {
                 let error = error::JitError::UnknownType;

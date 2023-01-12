@@ -227,7 +227,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let func_type = match self.types.get(func_type) {
+        let func_type = match self.get_type(func_type) {
             Some(func_type) => reference::Reference::new(ty::Type::Pointer {
                 ty: func_type.clone(),
                 addr_space: 0,

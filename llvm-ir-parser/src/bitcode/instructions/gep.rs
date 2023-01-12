@@ -208,7 +208,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
             }
         };
 
-        let src_ty = match self.types.get(src_ty) {
+        let src_ty = match self.get_type(src_ty) {
             Some(src_ty) => src_ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;

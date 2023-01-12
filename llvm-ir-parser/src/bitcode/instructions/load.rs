@@ -174,7 +174,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_type = match self.types.get(*dst_type) {
+        let dst_type = match self.get_type(*dst_type) {
             Some(dst_type) => dst_type.clone(),
             None => {
                 let error = error::JitError::UnknownOperand;

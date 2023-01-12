@@ -46,6 +46,17 @@ where
     pub fn as_ptr(&self) -> *mut T {
         self.0.as_ptr()
     }
+
+    /// Returns the inner value, if the Rc has exactly one strong reference.
+    ///
+    /// Otherwise, an Err is returned with the same Rc that was passed in.
+    /// This will succeed even if there are outstanding weak references.
+    pub fn try_unwrap(this: Self) -> Result<T, Self> {
+        match Rc::try_unwrap(this.0) {
+            Ok(t) => return Ok(t.into_inner()),
+            Err(t) => return Err(Reference(t)),
+        }
+    }
 }
 
 impl<T> Display for Reference<T>

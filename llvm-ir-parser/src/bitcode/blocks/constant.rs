@@ -261,7 +261,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = match self.types.get(ty_idx) {
+                let ty = match self.get_type(ty_idx) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -484,7 +484,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = match self.types.get(ty) {
+                let ty = match self.get_type(ty) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -651,7 +651,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                let _src_ty = match self.types.get(src_ty) {
+                let _src_ty = match self.get_type(src_ty) {
                     Some(src_ty) => src_ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
