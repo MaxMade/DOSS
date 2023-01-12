@@ -295,7 +295,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
 
         /* XXX: Currently functions involving metadata are *not* supported. Skipping... */
         if param_tys.iter().any(|p| p.as_ref().eq(&ty::Type::Metadata)) {
-            log::error!("Skipping LLVM internal function!");
+            log::warn!("Skipping LLVM internal function!");
 
             /* Allocate destination variable (if necessary) */
             let dst_operand = match &*ret_ty.as_ref() {
