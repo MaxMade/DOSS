@@ -49,6 +49,7 @@ impl BasicBlock {
     /// Add a new predecessors.
     ///
     /// * `basic_block`: Predecessor.
+    #[allow(dead_code)]
     pub(in crate::bitcode) fn add_predecessor(&mut self, basic_block: &BasicBlock) {
         self.predecessors.insert(basic_block.id);
     }
@@ -56,6 +57,7 @@ impl BasicBlock {
     /// Add a new successors.
     ///
     /// * `basic_block`: Successor.
+    #[allow(dead_code)]
     pub(in crate::bitcode) fn add_successor(&mut self, basic_block: &BasicBlock) {
         self.successors.insert(basic_block.id);
     }

@@ -210,6 +210,7 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
+    #[allow(dead_code)]
     pub fn get_predecessors(
         &self,
         basic_block: basic_block::BasicBlockRef,
@@ -226,6 +227,7 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
+    #[allow(dead_code)]
     pub fn get_successors(
         &self,
         basic_block: basic_block::BasicBlockRef,
