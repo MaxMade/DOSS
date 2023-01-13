@@ -710,8 +710,16 @@ impl Bitcode {
                 _ => panic!("All global variables must have a pointer type!"),
             };
 
-            /* TODO: Use actual linkage! */
-            write!(writer, "{} = dso_local", global_variable).unwrap();
+            write!(writer, "{} =", global_variable).unwrap();
+
+            match &global_variable.preemption_specifier {
+                Some(preemption_specifier) => {
+                    write!(writer, " {}", preemption_specifier).unwrap();
+                }
+                None => {
+                    write!(writer, " {}", global_variable.linkage).unwrap();
+                }
+            }
 
             if !global_variable.constant {
                 write!(writer, " global").unwrap();
