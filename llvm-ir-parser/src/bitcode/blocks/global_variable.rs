@@ -361,16 +361,22 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* XXX: Ignore unamed_addr */
+        log::warn!("Potentially ignoring `unamed_addr` field of global variable!");
 
         /* XXX: Ignore externally_initialized */
+        log::warn!("Potentially ignoring `externally_initialized` field of global variable!");
 
         /* XXX: Ignore dllstorageclass */
+        log::warn!("Potentially ignoring `dllstorageclass` field of global variable!");
 
         /* XXX: Ignore comdat */
+        log::warn!("Potentially ignoring `comdat` field of global variable!");
 
         /* XXX: Ignore attributes */
+        log::warn!("Potentially ignoring `attributes` field of global variable!");
 
         /* XXX: Ignore preemptionspecifier */
+        log::warn!("Potentially ignoring `preemptionspecifier` field of global variable!");
 
         let global_variable = GlobalVariable {
             strtab_offset,
@@ -680,16 +686,22 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         let strtab_size = 0;
 
         /* XXX: Ignore unamed_addr */
+        log::warn!("Potentially ignoring `unamed_addr` field of global variable!");
 
         /* XXX: Ignore externally_initialized */
+        log::warn!("Potentially ignoring `externally_initialized` field of global variable!");
 
         /* XXX: Ignore dllstorageclass */
+        log::warn!("Potentially ignoring `dllstorageclass` field of global variable!");
 
         /* XXX: Ignore comdat */
+        log::warn!("Potentially ignoring `comdat` field of global variable!");
 
         /* XXX: Ignore attributes */
+        log::warn!("Potentially ignoring `attributes` field of global variable!");
 
         /* XXX: Ignore preemptionspecifier */
+        log::warn!("Potentially ignoring `preemptionspecifier` field of global variable!");
 
         let global_variable = GlobalVariable {
             strtab_offset,
