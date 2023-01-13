@@ -72,9 +72,6 @@ impl Value {
                 ret_ty: _,
                 param_tys: _,
             } => panic!("Unable to create Value for Type::Function"),
-            ty::Type::StructName { name: _ } => {
-                panic!("Unable to create Value for Type::StructName")
-            }
         }
     }
 
@@ -374,9 +371,6 @@ impl From<constant::ConstantRef> for Value {
             }
             ty::Type::Function { .. } => {
                 panic!("Unable to convert Constant of type Function to Value!")
-            }
-            ty::Type::StructName { .. } => {
-                panic!("Unable to convert Constant of type StructName to Value!")
             }
         }
     }

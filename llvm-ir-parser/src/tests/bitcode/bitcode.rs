@@ -3,7 +3,7 @@
 use crate::tests::common;
 
 use std::io::Write;
-use std::{fs, path, process};
+use std::{fs, process};
 
 use crate::bitcode;
 use crate::bitcode::health_check::CheckHealth;

@@ -43,6 +43,7 @@ where
     }
 
     /// Get pointer to embedded `T`.
+    #[allow(dead_code)]
     pub fn as_ptr(&self) -> *mut T {
         self.0.as_ptr()
     }

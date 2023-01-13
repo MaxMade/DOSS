@@ -95,7 +95,7 @@ impl Display for Unreachable {
 impl ProcessRecord<Unreachable> for bitcode::Bitcode {
     /// Process abbreviated `ret` record within `FUNCTION` block
     ///
-    /// * `record`: Abbreviated record.
+    /// * `_record`: Abbreviated record.
     ///
     /// # Errors
     /// * [UnknownType](crate::error::JitError::UnknownType)
@@ -104,7 +104,7 @@ impl ProcessRecord<Unreachable> for bitcode::Bitcode {
     /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
     fn process_abbrev_record(
         &mut self,
-        record: record::AbbreviatedRecord,
+        _record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Unreachable>, error::JitError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {

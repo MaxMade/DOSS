@@ -40,6 +40,7 @@ impl Operand {
         }
     }
 
+    #[allow(dead_code)]
     pub fn alignment(&self) -> usize {
         match self {
             Operand::Constant(operand) => operand.as_ref().alignment(),

@@ -18,6 +18,10 @@ use crate::error;
 /// global type table. Each of those entries may be referenced by instructions, constants,
 /// metadata, or other records in general.
 ///
+/// # Note
+/// While being specified by the LLVM IR format, the `StructName` Code will be internally handle as
+/// a string instead of its own type abstraction.
+///
 /// See [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
 #[derive(Debug, PartialEq, Eq)]
 pub enum Type {
@@ -95,11 +99,6 @@ pub enum Type {
     //     name: String,
     //     addr_space: usize,
     // },
-    /// The `STRUCT_NAME` record contains a variable number of values representing the bytes of a struct name.
-    /// Encoding: `[STRUCT_NAME, ...string...]`.
-    StructName {
-        name: String,
-    },
 }
 
 impl Type {
@@ -171,7 +170,6 @@ impl Type {
                 ret_ty: _,
                 param_tys: _,
             } => panic!("Unable to determine size of 'FUNCTION'"),
-            Type::StructName { name: _ } => panic!("Unable to determine size of 'STRUCT_NAME'"),
         }
     }
 
@@ -233,9 +231,6 @@ impl Type {
                 ret_ty: _,
                 param_tys: _,
             } => panic!("Unable to determine alignment of 'FUNCTION'"),
-            Type::StructName { name: _ } => {
-                panic!("Unable to determine alignment of 'STRUCT_NAME'")
-            }
         }
     }
 
@@ -301,7 +296,6 @@ impl Type {
                 ret_ty: _,
                 param_tys: _,
             } => None,
-            Type::StructName { name: _ } => None,
         }
     }
 }
@@ -352,7 +346,6 @@ impl Display for Type {
             // Self::Bfloat => write!(f, "bfloat"),
             // Self::X86AMX => write!(f, "x86_amx"),
             // Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
-            Self::StructName { name } => write!(f, "StructName({})", name),
         }
     }
 }
