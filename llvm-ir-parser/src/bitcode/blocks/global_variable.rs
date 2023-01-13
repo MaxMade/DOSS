@@ -53,6 +53,16 @@ pub struct GlobalVariable {
     pub visibility: Option<codes::visibility_code::VisibilityCode>,
     /// Locality regrading multi-threading.
     pub threadlocal: Option<codes::threadlocal_code::ThreadlocalCode>,
+    /// Encoding of the `unnamed_addr` attribute.
+    pub unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
+    /// Externally initialized flag.
+    pub externally_initialized: Option<bool>,
+    /// DLL storage class.
+    pub dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
+    /// Comdat ID.
+    pub comdat_id: Option<usize>,
+    /// Preemption specifier.
+    pub preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
 }
 
 impl GlobalVariable {
@@ -75,6 +85,11 @@ impl GlobalVariable {
         constant: bool,
         visibility: Option<codes::visibility_code::VisibilityCode>,
         threadlocal: Option<codes::threadlocal_code::ThreadlocalCode>,
+        unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
+        externally_initialized: Option<bool>,
+        dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
+        comdat_id: Option<usize>,
+        preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
     ) -> Self {
         Self {
             strtab_offset: 0,
@@ -89,6 +104,11 @@ impl GlobalVariable {
             constant,
             visibility,
             threadlocal,
+            unnamed_addr,
+            externally_initialized,
+            dll_storage_class,
+            comdat_id,
+            preemption_specifier,
         }
     }
 
@@ -348,23 +368,72 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             None => None,
         };
 
-        /* XXX: Ignore unamed_addr */
-        log::warn!("Potentially ignoring `unamed_addr` field of global variable!");
+        /* Try to parse unamed_addr */
+        let unnamed_addr = match record.operands.get(10) {
+            Some(unnamed_addr) => {
+                match codes::unnamed_addr_code::UnnamedAddrCode::try_from(*unnamed_addr) {
+                    Ok(unnamed_addr) => Some(unnamed_addr),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse `unnamed_addr` type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
+            }
+            None => None,
+        };
 
-        /* XXX: Ignore externally_initialized */
-        log::warn!("Potentially ignoring `externally_initialized` field of global variable!");
+        /* Try to parse externally_initialized */
+        let externally_initialized = match record.operands.get(11) {
+            Some(externally_initialized) => Some((externally_initialized & 0b1) != 0),
+            None => None,
+        };
 
-        /* XXX: Ignore dllstorageclass */
-        log::warn!("Potentially ignoring `dllstorageclass` field of global variable!");
+        /* Try to parse dllstorageclass */
+        let dllstorageclass = match record.operands.get(12) {
+            Some(dllstorageclass) => {
+                match codes::dll_storage_class_clode::DLLStorageClassCode::try_from(
+                    *dllstorageclass,
+                ) {
+                    Ok(dllstorageclass) => Some(dllstorageclass),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse DLL storage class type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
+            }
+            None => None,
+        };
 
-        /* XXX: Ignore comdat */
-        log::warn!("Potentially ignoring `comdat` field of global variable!");
+        /* Try to parse comdat_id */
+        let comdat_id = record.operands.get(12).cloned();
 
         /* XXX: Ignore attributes */
         log::warn!("Potentially ignoring `attributes` field of global variable!");
 
-        /* XXX: Ignore preemptionspecifier */
-        log::warn!("Potentially ignoring `preemptionspecifier` field of global variable!");
+        /* Try to parse preemptionspecifier */
+        let preemptionspecifier = match record.operands.get(15) {
+            Some(preemptionspecifier) => {
+                match codes::preemption_specifier_code::PreemptionSpecifierCode::try_from(
+                    *preemptionspecifier,
+                ) {
+                    Ok(preemptionspecifier) => Some(preemptionspecifier),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse preemption specifier type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
+            }
+            None => None,
+        };
 
         let global_variable = GlobalVariable {
             strtab_offset,
@@ -379,6 +448,11 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             constant,
             visibility,
             threadlocal,
+            unnamed_addr,
+            externally_initialized,
+            dll_storage_class: dllstorageclass,
+            comdat_id,
+            preemption_specifier: preemptionspecifier,
         };
 
         log::info!(
@@ -712,23 +786,148 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             None => None,
         };
 
-        /* XXX: Ignore unamed_addr */
-        log::warn!("Potentially ignoring `unamed_addr` field of global variable!");
+        /* Try to parse unamed_addr */
+        let unnamed_addr = match record.values.get(11) {
+            Some(unnamed_addr) => {
+                let unnamed_addr = match unnamed_addr {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read `unnamed_addr` type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
 
-        /* XXX: Ignore externally_initialized */
-        log::warn!("Potentially ignoring `externally_initialized` field of global variable!");
+                match codes::unnamed_addr_code::UnnamedAddrCode::try_from(unnamed_addr) {
+                    Ok(unnamed_addr) => Some(unnamed_addr),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse `unnamed_addr` type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
+            }
+            None => None,
+        };
 
-        /* XXX: Ignore dllstorageclass */
-        log::warn!("Potentially ignoring `dllstorageclass` field of global variable!");
+        /* Try to parse externally_initialized */
+        let externally_initialized = match record.values.get(12) {
+            Some(externally_initialized) => {
+                let externally_initialized = match externally_initialized {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read externally initialized flag of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
 
-        /* XXX: Ignore comdat */
-        log::warn!("Potentially ignoring `comdat` field of global variable!");
+                Some((externally_initialized & 0b1) != 0)
+            }
+            None => None,
+        };
+
+        /* Try to parse dllstorageclass */
+        let dllstorageclass = match record.values.get(13) {
+            Some(dllstorageclass) => {
+                let dllstorageclass = match dllstorageclass {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read DLL storage class type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                match codes::dll_storage_class_clode::DLLStorageClassCode::try_from(dllstorageclass)
+                {
+                    Ok(dllstorageclass) => Some(dllstorageclass),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse DLL storage class type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
+            }
+            None => None,
+        };
+
+        /* Try to parse comdat_id */
+        let comdat_id = match record.values.get(14) {
+            Some(comdat_id) => {
+                let comdat_id = match comdat_id {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read comdat type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                Some(comdat_id)
+            }
+            None => None,
+        };
 
         /* XXX: Ignore attributes */
         log::warn!("Potentially ignoring `attributes` field of global variable!");
 
-        /* XXX: Ignore preemptionspecifier */
-        log::warn!("Potentially ignoring `preemptionspecifier` field of global variable!");
+        /* Try to parse preemptionspecifier */
+        let preemptionspecifier = match record.values.get(16) {
+            Some(preemptionspecifier) => {
+                let preemptionspecifier = match preemptionspecifier {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read preemption specifier type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                match codes::preemption_specifier_code::PreemptionSpecifierCode::try_from(
+                    preemptionspecifier,
+                ) {
+                    Ok(preemptionspecifier) => Some(preemptionspecifier),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse preemption specifier type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
+            }
+            None => None,
+        };
 
         let global_variable = GlobalVariable {
             strtab_offset,
@@ -743,6 +942,11 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             constant,
             visibility,
             threadlocal,
+            unnamed_addr,
+            externally_initialized,
+            dll_storage_class: dllstorageclass,
+            comdat_id,
+            preemption_specifier: preemptionspecifier,
         };
 
         log::info!(
