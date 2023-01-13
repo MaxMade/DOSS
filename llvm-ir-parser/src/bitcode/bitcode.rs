@@ -705,24 +705,30 @@ impl Bitcode {
 
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
+            let ty = match &*global_variable.typed().as_ref() {
+                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                _ => panic!("All global variables must have a pointer type!"),
+            };
+
+            /* TODO: Use actual linkage! */
             write!(writer, "{} = dso_local", global_variable).unwrap();
-            // TODO: Parse actual linkage/visibility flag
+
             if !global_variable.constant {
                 write!(writer, " global").unwrap();
             } else {
                 write!(writer, " constant").unwrap();
             }
+
             if let Some(initializer) = &global_variable.initializer {
-                write!(writer, " {} {}", initializer.typed(), initializer).unwrap();
+                write!(writer, " {} {}", ty, initializer).unwrap();
+            } else {
+                write!(writer, " {}", ty).unwrap();
             }
 
             write!(
                 writer,
                 ", align {}\n",
-                usize::max(
-                    global_variable.alignment,
-                    global_variable.typed().as_ref().alignment()
-                )
+                usize::max(global_variable.alignment, ty.as_ref().alignment())
             )
             .unwrap();
         }
