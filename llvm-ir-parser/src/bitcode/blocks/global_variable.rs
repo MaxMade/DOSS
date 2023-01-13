@@ -244,7 +244,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
 
         /* Try to parse constant flag */
         let constant = match record.operands.get(3) {
-            Some(type_idx) => *type_idx != 0,
+            Some(type_idx) => (*type_idx & 0b1) != 0,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
