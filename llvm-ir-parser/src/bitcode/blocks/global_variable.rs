@@ -50,9 +50,9 @@ pub struct GlobalVariable {
     /// Constant flag.
     pub constant: bool,
     /// Visibility.
-    pub visibility: codes::visibility_code::VisibilityCode,
+    pub visibility: Option<codes::visibility_code::VisibilityCode>,
     /// Locality regrading multi-threading.
-    pub threadlocal: codes::threadlocal_code::ThreadlocalCode,
+    pub threadlocal: Option<codes::threadlocal_code::ThreadlocalCode>,
 }
 
 impl GlobalVariable {
@@ -73,8 +73,8 @@ impl GlobalVariable {
         alignment: usize,
         linkage: codes::linkage_code::LinkageCode,
         constant: bool,
-        visibility: codes::visibility_code::VisibilityCode,
-        threadlocal: codes::threadlocal_code::ThreadlocalCode,
+        visibility: Option<codes::visibility_code::VisibilityCode>,
+        threadlocal: Option<codes::threadlocal_code::ThreadlocalCode>,
     ) -> Self {
         Self {
             strtab_offset: 0,
@@ -316,48 +316,36 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
 
         /* Try to parse visibility */
         let visibility = match record.operands.get(8) {
-            Some(visibility) => *visibility,
-            None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!(
-                    "Unable to read visibility type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
+            Some(visibility) => {
+                match codes::visibility_code::VisibilityCode::try_from(*visibility) {
+                    Ok(visibility) => Some(visibility),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse visibility type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
             }
-        };
-        let visibility = match codes::visibility_code::VisibilityCode::try_from(visibility) {
-            Ok(visibility) => visibility,
-            Err(error) => {
-                log::error!(
-                    "Unable to parse visibility type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
-            }
+            None => None,
         };
 
         /* Try to parse threadlocal */
         let threadlocal = match record.operands.get(9) {
-            Some(threadlocal) => *threadlocal,
-            None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!(
-                    "Unable to read threadlocal type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
+            Some(threadlocal) => {
+                match codes::threadlocal_code::ThreadlocalCode::try_from(*threadlocal) {
+                    Ok(threadlocal) => Some(threadlocal),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse threadlocal type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
             }
-        };
-        let threadlocal = match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
-            Ok(threadlocal) => threadlocal,
-            Err(error) => {
-                log::error!(
-                    "Unable to parse threadlocal type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
-            }
+            None => None,
         };
 
         /* XXX: Ignore unamed_addr */
@@ -424,8 +412,62 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         &mut self,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<GlobalVariable>, error::JitError> {
+        /* Try to parse strtab_offset */
+        let strtab_offset = match record.values.get(1) {
+            Some(strtab_offset) => strtab_offset,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read string table offset of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let strtab_offset = match strtab_offset {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read strtab offset of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse strtab_size */
+        let strtab_size = match record.values.get(2) {
+            Some(strtab_size) => strtab_size,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read string table size of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let strtab_size = match strtab_size {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read strtab size of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
         /* Try to parse type */
-        let type_idx = match record.values.get(1) {
+        let type_idx = match record.values.get(3) {
             Some(type_idx) => type_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -464,7 +506,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         let ty = ty::TypeRef::new(ty::Type::Pointer { ty, addr_space: 0 });
 
         /* Try to parse constant flag */
-        let constant = match record.values.get(2) {
+        let constant = match record.values.get(4) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -491,7 +533,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* Try to parse initial value idx */
-        let init_val_idx = match record.values.get(3) {
+        let init_val_idx = match record.values.get(5) {
             Some(init_val_idx) => init_val_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -518,7 +560,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* Try to parse linkage */
-        let linkage = match record.values.get(4) {
+        let linkage = match record.values.get(6) {
             Some(linkage) => linkage,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -556,7 +598,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* Try to parse alignment */
-        let alignment = match record.values.get(5) {
+        let alignment = match record.values.get(7) {
             Some(alignment) => alignment,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -589,7 +631,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         }
 
         /* Try to parse section */
-        let section = match record.values.get(6) {
+        let section = match record.values.get(8) {
             Some(section) => section,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
@@ -610,80 +652,66 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         };
 
         /* Try to parse visibility */
-        let visibility = match record.values.get(7) {
-            Some(visibility) => visibility,
-            None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!(
-                    "Unable to read visibility type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
+        let visibility = match record.values.get(9) {
+            Some(visibility) => {
+                let visibility = match visibility {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read visibility type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
 
-        let visibility = match visibility {
-            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
-            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
-            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
-            _ => {
-                let error = error::JitError::InvalidRecordOperandType;
-                log::error!(
-                    "Unable to read visibility type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
+                match codes::visibility_code::VisibilityCode::try_from(visibility) {
+                    Ok(visibility) => Some(visibility),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse visibility type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
             }
-        };
-
-        let visibility = match codes::visibility_code::VisibilityCode::try_from(visibility) {
-            Ok(visibility) => visibility,
-            Err(_) => codes::visibility_code::VisibilityCode::Default,
+            None => None,
         };
 
         /* Try to parse threadlocal */
-        let threadlocal = match record.values.get(8) {
-            Some(threadlocal) => threadlocal,
-            None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
-                log::error!(
-                    "Unable to read threadlocal type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
+        let threadlocal = match record.values.get(10) {
+            Some(threadlocal) => {
+                let threadlocal = match threadlocal {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read threadlocal type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
+                    Ok(threadlocal) => Some(threadlocal),
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse threadlocal type of global variable entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                }
             }
+            None => None,
         };
-
-        let threadlocal = match threadlocal {
-            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
-            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
-            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
-            _ => {
-                let error = error::JitError::InvalidRecordOperandType;
-                log::error!(
-                    "Unable to read threadlocal type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
-
-        let threadlocal = match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
-            Ok(threadlocal) => threadlocal,
-            Err(error) => {
-                log::error!(
-                    "Unable to parse threadlocal type of global variable entry: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
-
-        /* XXX: Ignore strtab_offset */
-        let strtab_offset = 0;
-
-        /* XXX: Ignore strtab_size */
-        let strtab_size = 0;
 
         /* XXX: Ignore unamed_addr */
         log::warn!("Potentially ignoring `unamed_addr` field of global variable!");
