@@ -402,6 +402,325 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
 
         return Ok(PhantomData::default());
     }
+
+    /// Process abbreviated `GLOBALVAR` record within `MODULE` block.
+    ///
+    /// * `record`: abbreviated record
+    ///
+    /// # Errors
+    ///
+    /// * [UnknownType](crate::error::JitError::UnknownType)
+    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidThreadlocalCode](crate::error::JitError::InvalidThreadlocalCode)
+    /// * [InvalidLinkageCode](crate::error::JitError::InvalidLinkageCode)
+    /// * [InvalidVisibilityCode](crate::error::JitError::InvalidVisibilityCode)
+    fn process_abbrev_record(
+        &mut self,
+        record: record::AbbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<GlobalVariable>, error::JitError> {
+        /* Try to parse type */
+        let type_idx = match record.values.get(1) {
+            Some(type_idx) => type_idx,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read type index of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let type_idx = match type_idx {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read type index of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let ty = match self.get_type(type_idx) {
+            Some(ty) => ty.clone(),
+            None => {
+                let error = error::JitError::UnknownType;
+                log::error!("Unable to parse type of global variable entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Convert ty to a pointer type */
+        let ty = ty::TypeRef::new(ty::Type::Pointer { ty, addr_space: 0 });
+
+        /* Try to parse constant flag */
+        let constant = match record.values.get(2) {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read constant flag of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let constant = match constant {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => (*value & 0b1) != 0,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => (*value & 0b1) != 0,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => (*value & 0b1) != 0,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read constant flag of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse initial value idx */
+        let init_val_idx = match record.values.get(3) {
+            Some(init_val_idx) => init_val_idx,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read initial value idx of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let init_val_idx = match init_val_idx {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read initial value idx of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse linkage */
+        let linkage = match record.values.get(4) {
+            Some(linkage) => linkage,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read linkage type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let linkage = match linkage {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read linkage type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let linkage = match codes::linkage_code::LinkageCode::try_from(linkage) {
+            Ok(linkage) => linkage,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse linkage type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Try to parse alignment */
+        let alignment = match record.values.get(5) {
+            Some(alignment) => alignment,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!(
+                    "Unable to read alignment of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let mut alignment = match alignment {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read alignment of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* XXX: External variables have no predetermined alignment, use 1 as default.
+         * TODO: Add check for external variables! */
+        if alignment == 0 {
+            alignment = 1;
+        }
+
+        /* Try to parse section */
+        let section = match record.values.get(6) {
+            Some(section) => section,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!("Unable to read section of global variable entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        let section = match section {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!("Unable to read section of global variable entry: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to parse visibility */
+        let visibility = match record.values.get(7) {
+            Some(visibility) => visibility,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read visibility type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let visibility = match visibility {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read visibility type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let visibility = match codes::visibility_code::VisibilityCode::try_from(visibility) {
+            Ok(visibility) => visibility,
+            Err(_) => codes::visibility_code::VisibilityCode::Default,
+        };
+
+        /* Try to parse threadlocal */
+        let threadlocal = match record.values.get(8) {
+            Some(threadlocal) => threadlocal,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to read threadlocal type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let threadlocal = match threadlocal {
+            record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+            record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+            record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+            _ => {
+                let error = error::JitError::InvalidRecordOperandType;
+                log::error!(
+                    "Unable to read threadlocal type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let threadlocal = match codes::threadlocal_code::ThreadlocalCode::try_from(threadlocal) {
+            Ok(threadlocal) => threadlocal,
+            Err(error) => {
+                log::error!(
+                    "Unable to parse threadlocal type of global variable entry: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* XXX: Ignore strtab_offset */
+        let strtab_offset = 0;
+
+        /* XXX: Ignore strtab_size */
+        let strtab_size = 0;
+
+        /* XXX: Ignore unamed_addr */
+
+        /* XXX: Ignore externally_initialized */
+
+        /* XXX: Ignore dllstorageclass */
+
+        /* XXX: Ignore comdat */
+
+        /* XXX: Ignore attributes */
+
+        /* XXX: Ignore preemptionspecifier */
+
+        let global_variable = GlobalVariable {
+            strtab_offset,
+            strtab_size,
+            init_val_idx,
+            section,
+            identifier: "?".to_string(),
+            initializer: None,
+            ty,
+            alignment: 1 << (alignment - 1),
+            linkage,
+            constant,
+            visibility,
+            threadlocal,
+        };
+
+        log::info!(
+            "Global Variable: {} = {} {}, align {}",
+            global_variable,
+            global_variable.linkage,
+            global_variable.ty,
+            global_variable.alignment
+        );
+
+        let global_variable = GlobalVariableRef::new(global_variable);
+        self.global_variables.push(global_variable.clone());
+        self.operands
+            .push_front(operand::Operand::GlobalVariable(global_variable));
+
+        return Ok(PhantomData::default());
+    }
 }
 
 impl Typed for GlobalVariable {

@@ -76,7 +76,18 @@ impl ProcessRecord<Module> for bitcode::Bitcode {
             codes::module_code::ModuleCode::Asm => todo!("TODO: Implement Asm"),
             codes::module_code::ModuleCode::SectionName => todo!("TODO: Implement SectionName"),
             codes::module_code::ModuleCode::Deplib => todo!("TODO: Implement Deplib"),
-            codes::module_code::ModuleCode::GlobalVar => todo!("TODO: Implement GlobalVar"),
+            codes::module_code::ModuleCode::GlobalVar => {
+                let _: PhantomData<global_variable::GlobalVariable> =
+                    match self.process_abbrev_record(record) {
+                        Ok(function) => function,
+                        Err(error) => {
+                            log::error!("Unable to read global variable: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                return Ok(PhantomData::default());
+            }
             codes::module_code::ModuleCode::Function => {
                 let _: PhantomData<function::Function> = match self.process_abbrev_record(record) {
                     Ok(function) => function,
