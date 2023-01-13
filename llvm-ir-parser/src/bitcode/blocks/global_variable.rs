@@ -624,9 +624,8 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             }
         };
 
-        /* XXX: External variables have no predetermined alignment, use 1 as default.
-         * TODO: Add check for external variables! */
-        if alignment == 0 {
+        /* XXX: External variables may no predetermined alignment, use 1 as default. */
+        if linkage == codes::linkage_code::LinkageCode::External && alignment == 0 {
             alignment = 1;
         }
 
