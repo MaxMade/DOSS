@@ -178,8 +178,8 @@ impl Interpreter {
             STACK_ALIGNMENT,
             linkage_code::LinkageCode::Internal,
             false,
-            visibility_code::VisibilityCode::Default,
-            threadlocal_code::ThreadlocalCode::NotThreadLocal,
+            Some(visibility_code::VisibilityCode::Default),
+            Some(threadlocal_code::ThreadlocalCode::NotThreadLocal),
         );
         let global_var_ret_val = global_variable::GlobalVariableRef::new(global_var_ret_val);
 
