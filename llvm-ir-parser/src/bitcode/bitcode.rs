@@ -706,17 +706,23 @@ impl Bitcode {
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
             write!(writer, "{} = dso_local", global_variable).unwrap();
+            // TODO: Parse actual linkage/visibility flag
             if !global_variable.constant {
                 write!(writer, " global").unwrap();
             } else {
                 write!(writer, " constant").unwrap();
             }
+            if let Some(initializer) = &global_variable.initializer {
+                write!(writer, " {} {}", initializer.typed(), initializer).unwrap();
+            }
+
             write!(
                 writer,
-                " {} {}, align {}\n",
-                global_variable.initializer.as_ref().unwrap().typed(),
-                global_variable.initializer.as_ref().unwrap(),
-                global_variable.alignment
+                ", align {}\n",
+                usize::max(
+                    global_variable.alignment,
+                    global_variable.typed().as_ref().alignment()
+                )
             )
             .unwrap();
         }
