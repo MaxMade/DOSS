@@ -180,6 +180,11 @@ impl Interpreter {
             false,
             Some(visibility_code::VisibilityCode::Default),
             Some(threadlocal_code::ThreadlocalCode::NotThreadLocal),
+            None,
+            None,
+            None,
+            None,
+            None,
         );
         let global_var_ret_val = global_variable::GlobalVariableRef::new(global_var_ret_val);
 
