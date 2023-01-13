@@ -61,11 +61,9 @@ impl BitReader {
     }
 
     pub fn get_fixed_width_integer(&mut self, bits: usize) -> Result<usize, error::JitError> {
-        /* Indicate an underflow situation if no bits should be read */
+        /* Zero-width interger are always zero */
         if bits == 0 {
-            let error = error::JitError::IntegerUnderflow;
-            log::error!("Unable to read 0bit fixed width integer: {}", error);
-            return Err(error);
+            return Ok(0);
         }
 
         /* All PrimitiveInteger are built upon the 'usize' type. Therefore, if more than
