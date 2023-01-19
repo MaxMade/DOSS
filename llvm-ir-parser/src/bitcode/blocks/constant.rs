@@ -547,7 +547,6 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         };
         log::info!("{}", constant);
         let constant = ConstantRef::new(constant);
-        self.constants.push(constant.clone());
 
         match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
@@ -849,7 +848,6 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
         };
         log::info!("{}", constant);
         let constant = ConstantRef::new(constant);
-        self.constants.push(constant.clone());
 
         match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
