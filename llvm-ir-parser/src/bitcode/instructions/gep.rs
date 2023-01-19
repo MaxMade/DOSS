@@ -262,8 +262,9 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                 };
 
                 let src_operand = match self.get_operand(src_operand) {
-                    Ok(src_operand) => src_operand,
-                    Err(error) => {
+                    Some(constant) => constant,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
                         log::error!(
                             "Unable to process source operand of getelementptr instruction: {}",
                             error
@@ -301,8 +302,9 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                     };
 
                     let offset = match self.get_operand(offset) {
-                        Ok(offset) => offset,
-                        Err(error) => {
+                        Some(constant) => constant,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
                             log::error!(
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
@@ -409,7 +411,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
-        self.operands.push_front(dst_operand.clone());
+        self.add_operand(dst_operand.clone());
 
         let gep = instruction::Instruction::Gep(Gep {
             pc: self.allocate_pc(),

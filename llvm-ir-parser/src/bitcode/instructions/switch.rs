@@ -167,8 +167,9 @@ impl ProcessRecord<Switch> for bitcode::Bitcode {
         };
 
         let condition = match self.get_operand(condition) {
-            Ok(condition) => condition,
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!("Unable to parse condition of switch instruction: {}", error);
                 return Err(error);
             }
@@ -193,9 +194,9 @@ impl ProcessRecord<Switch> for bitcode::Bitcode {
         let mut operands = record.operands[3..].iter();
         while let (Some(value), Some(label)) = (operands.next(), operands.next()) {
             let value = match self.get_constant(*value) {
-                Ok(value) => value,
-                Err(error) => {
-                    log::error!("Unable to parse value of switch instruction: {}", error);
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
                     return Err(error);
                 }
             };

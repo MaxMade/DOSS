@@ -148,8 +148,9 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             }
         };
         let src_operand = match self.get_operand(*src_operand) {
-            Ok(src_operand) => src_operand.clone(),
-            Err(error) => {
+            Some(constant) => constant.clone(),
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!("Unable to process source operand type of load: {}", error);
                 return Err(error);
             }
@@ -246,7 +247,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
 
         /* Allocate new (destination) local variable */
         let function = match self.functions.get(self.current_function_idx) {
-            Some(function) => function,
+            Some(function) => function.clone(),
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
@@ -268,7 +269,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
-        self.operands.push_front(dst_operand.clone());
+        self.add_operand(dst_operand.clone());
 
         let load = instruction::Instruction::Load(Load {
             pc,

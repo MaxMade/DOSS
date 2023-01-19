@@ -3,7 +3,6 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::blocks::constant;
 use crate::bitcode::instructions::alloca;
 use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
@@ -654,86 +653,6 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
                 todo!("Implement BlockaddrUsers for {}", record)
             }
         }
-    }
-}
-
-impl bitcode::Bitcode {
-    /// Returns entry from operand stack depending on the specified `idx`.
-    ///
-    /// The LLVM IR bitcode format organizes its instruction operands in form of a stack which
-    /// consists of the [`Constant`](crate::bitcode::blocks::constant::Constant),
-    /// [`LocalVariable`s](crate::bitcode::local_variable::LocalVariable),
-    /// [`GlobalVariable`s](crate::bitcode::blocks::global_variable::GlobalVariable)
-    /// and [`Function`s](crate::bitcode::blocks::function::Function). This helper will return the
-    /// appropriate operand entry or signal an error.
-    ///
-    /// * `idx`: Index
-    ///
-    /// # Errors
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
-    pub fn get_operand(&self, idx: usize) -> Result<operand::Operand, error::JitError> {
-        if idx == 0 {
-            let error = error::JitError::UnknownOperand;
-            log::error!("Unable to get operand: {}", error);
-            return Err(error);
-        }
-        let idx = idx - 1;
-
-        match self.operands.get(idx) {
-            Some(operand) => return Ok(operand.clone()),
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to get operand: {}", error);
-                return Err(error);
-            }
-        }
-    }
-
-    /// Returns constant from operand stack depending on the specified `idx`.
-    ///
-    /// The LLVM IR bitcode format organizes its instruction operands in form of a stack which
-    /// consists of the [`Constant`](crate::bitcode::blocks::constant::Constant),
-    /// [`LocalVariable`s](crate::bitcode::local_variable::LocalVariable),
-    /// [`GlobalVariable`s](crate::bitcode::blocks::global_variable::GlobalVariable)
-    /// and [`Function`s](crate::bitcode::blocks::function::Function). This helper will return the
-    /// appropriate constant operand entry or signal an error.
-    ///
-    /// * `idx`: Index
-    ///
-    /// # Errors
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
-    pub fn get_constant(&self, idx: usize) -> Result<constant::ConstantRef, error::JitError> {
-        if idx == 0 {
-            let error = error::JitError::UnknownOperand;
-            log::error!("Unable to get operand: {}", error);
-            return Err(error);
-        }
-
-        if idx >= self.operands.len() {
-            let error = error::JitError::UnknownOperand;
-            log::error!("Unable to get operand: {}", error);
-            return Err(error);
-        }
-
-        let constant = match self.operands.get(self.operands.len() - idx - 1) {
-            Some(operand) => operand.clone(),
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to get operand: {}", error);
-                return Err(error);
-            }
-        };
-
-        let constant = match constant {
-            operand::Operand::Constant(constant) => constant,
-            _ => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to get operand: {}", error);
-                return Err(error);
-            }
-        };
-
-        Ok(constant)
     }
 }
 

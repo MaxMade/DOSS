@@ -212,8 +212,9 @@ impl ProcessRecord<Br> for bitcode::Bitcode {
                 }
             };
             let condition = match self.get_operand(condition) {
-                Ok(condition) => condition.clone(),
-                Err(error) => {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
                     log::error!("Unable to process condition operand type of br: {}", error);
                     return Err(error);
                 }

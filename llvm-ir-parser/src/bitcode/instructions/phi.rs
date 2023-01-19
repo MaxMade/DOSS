@@ -200,7 +200,7 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
 
         /* Allocate new (destination) local variable */
         let function = match self.functions.get(self.current_function_idx) {
-            Some(function) => function,
+            Some(function) => function.clone(),
             None => {
                 let error = error::JitError::UnknownFunction;
                 log::error!(
@@ -222,7 +222,7 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
-        self.operands.push_front(dst_operand.clone());
+        self.add_operand(dst_operand.clone());
 
         assert!(basic_block_ids.len() == src_operands.len());
         let phi = instruction::Instruction::Phi(Phi {

@@ -165,8 +165,9 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
             }
         };
         let operand = match bitcode::Bitcode::get_operand(self, operand) {
-            Ok(operand) => operand,
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!("Unable to read operand of ret: {}", error);
                 return Err(error);
             }

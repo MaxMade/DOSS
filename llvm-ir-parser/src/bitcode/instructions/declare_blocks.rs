@@ -61,8 +61,7 @@ impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
             }
         };
         for parameter in function.as_mut().parameters.iter() {
-            self.operands
-                .push_front(operand::Operand::LocalVariable(parameter.clone()));
+            self.add_operand(operand::Operand::LocalVariable(parameter.clone()));
         }
 
         return Ok(PhantomData::default());

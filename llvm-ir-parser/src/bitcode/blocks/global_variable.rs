@@ -465,8 +465,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
 
         let global_variable = GlobalVariableRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
-        self.operands
-            .push_front(operand::Operand::GlobalVariable(global_variable));
+        self.add_operand(operand::Operand::GlobalVariable(global_variable));
 
         return Ok(PhantomData::default());
     }
