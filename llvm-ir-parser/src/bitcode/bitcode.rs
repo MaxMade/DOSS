@@ -89,10 +89,6 @@ pub struct Bitcode {
     pub declared_functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
-    /// Constant Table.
-    ///
-    /// See [Constant](crate::bitcode::blocks::constant::Constant).
-    pub constants: Vec<constant::ConstantRef>,
     /// Operands Stack.
     ///
     /// See [Operand](crate::bitcode::operand::Operand).
@@ -274,7 +270,6 @@ impl Bitcode {
             functions: vec![],
             declared_functions: vec![],
             instructions: vec![],
-            constants: vec![],
             strtab: vec![],
             symtab: vec![],
             metadata: vec![],
