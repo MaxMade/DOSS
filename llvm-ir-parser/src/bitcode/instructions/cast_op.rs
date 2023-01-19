@@ -191,8 +191,9 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
         };
 
         let src_operand = match self.get_operand(src_operand) {
-            Ok(src_operand) => src_operand.clone(),
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!(
                     "Unable to parse source operand of cast instruction: {}",
                     error
@@ -293,7 +294,7 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        self.operands.push_front(dst_operand.clone());
+        self.add_operand(dst_operand.clone());
 
         let cast_op = instruction::Instruction::CastOp(CastOp {
             pc: self.allocate_pc(),

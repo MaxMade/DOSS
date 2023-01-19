@@ -89,10 +89,6 @@ pub struct Bitcode {
     pub declared_functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
-    /// Operands Stack.
-    ///
-    /// See [Operand](crate::bitcode::operand::Operand).
-    pub operands: VecDeque<operand::Operand>,
     /// String Table.
     ///
     /// See [Strtab](crate::bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
@@ -111,6 +107,10 @@ pub struct Bitcode {
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub named_metadata: HashMap<String, metadata::MetadataRef>,
 
+    /// Operands Stack.
+    ///
+    /// See [Operand](crate::bitcode::operand::Operand).
+    pub(in crate::bitcode) operands: VecDeque<operand::Operand>,
     /// **Internal** flag to ignore metadata.
     pub(in crate::bitcode) ignore_metadata: bool,
 
@@ -1095,8 +1095,9 @@ impl Bitcode {
                             + src_operand_offset;
                         let offset = offset as usize;
                         let src_operand = match self.get_operand(offset) {
-                            Ok(src_operand) => src_operand,
-                            Err(error) => {
+                            Some(src_operand) => src_operand,
+                            None => {
+                                let error = error::JitError::UnknownOperand;
                                 log::error!(
                                     "Unable to resolve referenced source operand of phi instruction: {}",
                                     error

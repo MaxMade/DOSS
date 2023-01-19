@@ -359,8 +359,9 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     };
 
                     let constant = match self.get_constant(idx) {
-                        Ok(constant) => constant,
-                        Err(error) => {
+                        Some(constant) => constant,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
                             log::error!("Unable to read Aggregate of constant entry: {}", error);
                             return Err(error);
                         }
@@ -696,8 +697,9 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
 
                     let offset = match self.get_constant(*operand) {
-                        Ok(offset) => offset.clone(),
-                        Err(error) => {
+                        Some(constant) => constant,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
                             log::error!(
                                 "Unable to process offset of getelementptr constant: {}",
                                 error

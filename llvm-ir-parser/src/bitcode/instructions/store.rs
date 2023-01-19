@@ -139,8 +139,9 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
             }
         };
         let dst_operand = match self.get_operand(dst_operand) {
-            Ok(dst_operand) => dst_operand.clone(),
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!(
                     "Unable to process destination operand type of store: {}",
                     error
@@ -160,8 +161,9 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
         };
 
         let mut src_operand = match self.get_operand(src_operand) {
-            Ok(src_operand) => src_operand.clone(),
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!("Unable to process source operand of store: {}", error);
                 return Err(error);
             }

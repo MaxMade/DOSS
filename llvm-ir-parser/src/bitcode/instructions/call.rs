@@ -286,8 +286,9 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             }
         };
         let func_operand = match self.get_operand(func_operand) {
-            Ok(func_operand) => func_operand,
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!("Unable to process function identifier of call: {}", error);
                 return Err(error);
             }
@@ -319,7 +320,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                         };
 
                     let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
-                    self.operands.push_front(dst_operand.clone());
+                    self.add_operand(dst_operand.clone());
                     Some(dst_operand)
                 }
                 _ => {
@@ -349,8 +350,9 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
         let mut parameter_operands = Vec::new();
         for parameter_operand in &record.operands[4..] {
             let parameter_operand = match self.get_operand(*parameter_operand) {
-                Ok(parameter_operand) => parameter_operand,
-                Err(error) => {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
                     log::error!("Unable to process parameters of call: {}", error);
                     return Err(error);
                 }
@@ -470,7 +472,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 };
 
                 let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
-                self.operands.push_front(dst_operand.clone());
+                self.add_operand(dst_operand.clone());
                 Some(dst_operand)
             }
             _ => {

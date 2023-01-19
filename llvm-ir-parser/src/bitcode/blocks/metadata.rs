@@ -748,7 +748,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                 };
 
                 match self.get_constant(value_idx) {
-                    Ok(value) => {
+                    Some(value) => {
                         if value.as_ref().typed() != ty {
                             let error = error::JitError::NonCompatibleType;
                             log::error!("Detected type error of metadata value entry: {}", error);
@@ -759,7 +759,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                         log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
                         self.update_metadata(metadata);
                     }
-                    Err(_) => {
+                    None => {
                         log::warn!("Found forwarded metadata value!");
                         let metadata = Metadata::ForwardedValue { value_idx };
                         log::info!("{}: {}", self.current_metadata_idx + 1, metadata);

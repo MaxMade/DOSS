@@ -209,8 +209,9 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
         };
 
         let src_operand = match self.get_constant(src_operand) {
-            Ok(src_operand) => src_operand.clone(),
-            Err(error) => {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
                 log::error!("Unable to process source operand of alloca: {}", error);
                 return Err(error);
             }
@@ -258,7 +259,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        self.operands.push_front(dst_operand.clone());
+        self.add_operand(dst_operand.clone());
 
         let alloca = instruction::Instruction::Alloca(Alloca {
             pc: self.allocate_pc(),
