@@ -33,7 +33,7 @@ pub enum Constant {
     /// An `AGGREGATE` constant describes either an array or struct constant.
     Aggregate {
         ty: ty::TypeRef,
-        values: Vec<ConstantRef>,
+        values: Vec<operand::Operand>,
     },
     // String.
     /// A C-style string value.
@@ -358,7 +358,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         }
                     };
 
-                    let constant = match self.get_constant(idx) {
+                    let constant = match self.operands.get(self.operands.len() - 1 - idx) {
                         Some(constant) => constant,
                         None => {
                             let error = error::JitError::UnknownOperand;
@@ -551,9 +551,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
 
         match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
-            _ => self
-                .operands
-                .push_front(operand::Operand::Constant(constant)),
+            _ => self.add_constant(constant),
         }
 
         return Ok(PhantomData::default());
@@ -853,9 +851,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
 
         match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
-            _ => self
-                .operands
-                .push_front(operand::Operand::Constant(constant)),
+            _ => self.add_constant(constant),
         }
 
         return Ok(PhantomData::default());

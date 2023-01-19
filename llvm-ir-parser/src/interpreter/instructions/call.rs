@@ -2,6 +2,7 @@ use core::mem::size_of;
 
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::blocks::{constant, r#type as ty};
+use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::values::value::AsPtr;
 
@@ -252,10 +253,10 @@ impl interpreter::Interpreter {
             let list_tag_constant = constant::Constant::Aggregate {
                 ty: list_tag_ty.clone(),
                 values: vec![
-                    gp_offset_constant,
-                    fp_offset_constant,
-                    overflow_arg_area_constant,
-                    reg_save_area_constant,
+                    operand::Operand::Constant(gp_offset_constant),
+                    operand::Operand::Constant(fp_offset_constant),
+                    operand::Operand::Constant(overflow_arg_area_constant),
+                    operand::Operand::Constant(reg_save_area_constant),
                 ],
             };
             let list_tag_constant = constant::ConstantRef::new(list_tag_constant);

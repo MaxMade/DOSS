@@ -288,7 +288,12 @@ impl From<constant::ConstantRef> for Value {
                                 /* Create values from constant values */
                                 let constant_values = values
                                     .iter()
-                                    .map(|e| Self::from(e.clone()))
+                                    .map(|e| match e {
+                                        operand::Operand::Constant(e) => Self::from(e.clone()),
+                                        _ => panic!(
+                                            "Expected constant entry for aggregate constant!"
+                                        ),
+                                    })
                                     .collect::<Vec<Self>>();
 
                                 /* Assign constant values to array values */
@@ -350,7 +355,12 @@ impl From<constant::ConstantRef> for Value {
                                 /* Create values from constant values */
                                 let constant_values = values
                                     .iter()
-                                    .map(|e| Self::from(e.clone()))
+                                    .map(|e| match e {
+                                        operand::Operand::Constant(e) => Self::from(e.clone()),
+                                        _ => panic!(
+                                            "Expected constant entry for aggregate constant!"
+                                        ),
+                                    })
                                     .collect::<Vec<Self>>();
 
                                 /* Assign constant values to array values */
