@@ -235,4 +235,5 @@ validate_ir!(validate_ir_strcmp_eq, strcmp_eq);
 validate_ir!(validate_ir_strcmp_ne, strcmp_ne);
 validate_ir!(validate_ir_strlen, strlen);
 validate_ir!(validate_ir_write_shared_library, write_shared_library);
-validate_ir!(validate_ir_external_var, write_shared_library);
+validate_ir!(validate_ir_external_var, external_var);
+validate_ir!(validate_ir_main_x86_inline_assembler, main_x86_inline_assembler);
