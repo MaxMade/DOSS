@@ -95,10 +95,9 @@ pub enum Type {
     // Token,
     // Bfloat,
     // X86AMX,
-    // OpaquePointer {
-    //     name: String,
-    //     addr_space: usize,
-    // },
+    OpaquePointer {
+        addr_space: usize,
+    },
 }
 
 impl Type {
@@ -170,6 +169,7 @@ impl Type {
                 ret_ty: _,
                 param_tys: _,
             } => panic!("Unable to determine size of 'FUNCTION'"),
+            Type::OpaquePointer { addr_space: _ } => size_of::<*mut u8>(),
         }
     }
 
@@ -231,6 +231,7 @@ impl Type {
                 ret_ty: _,
                 param_tys: _,
             } => panic!("Unable to determine alignment of 'FUNCTION'"),
+            Type::OpaquePointer { addr_space: _ } => align_of::<*mut u8>(),
         }
     }
 
@@ -296,6 +297,7 @@ impl Type {
                 ret_ty: _,
                 param_tys: _,
             } => None,
+            Type::OpaquePointer { addr_space: _ } => None,
         }
     }
 }
@@ -345,7 +347,7 @@ impl Display for Type {
             // Self::Token => write!(f, "token"),
             // Self::Bfloat => write!(f, "bfloat"),
             // Self::X86AMX => write!(f, "x86_amx"),
-            // Self::OpaquePointer { name, .. } => write!(f, "{}*", name),
+            Type::OpaquePointer { addr_space: _ } => write!(f, "ptr"),
         }
     }
 }
@@ -526,7 +528,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                /* Prase member types */
+                /* Parse member types */
                 let tys = match record.values.get(2) {
                     Some(tys) => tys,
                     None => {
@@ -639,7 +641,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                /* Prase member types */
+                /* Parse member types */
                 let tys = match record.values.get(2) {
                     Some(tys) => tys,
                     None => {
@@ -717,7 +719,7 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
                     }
                 };
 
-                /* Prase return/parameter types */
+                /* Parse return/parameter types */
                 let tys = match record.values.get(2) {
                     Some(tys) => tys,
                     None => {
@@ -788,7 +790,41 @@ impl ProcessRecord<Type> for bitcode::Bitcode {
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
             codes::type_code::TypeCode::Bfloat => todo!("TODO: Implement Bfloat"),
             codes::type_code::TypeCode::X86AMX => todo!("TODO: Implement X86AMX"),
-            codes::type_code::TypeCode::OpaquePointer => todo!("TODO: Implement OpaquePointer"),
+            codes::type_code::TypeCode::OpaquePointer => {
+                /* Parse address space */
+                let addr_space = match record.values.get(1) {
+                    Some(addr_space) => addr_space,
+                    None => {
+                        let error = error::JitError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to read address space field of OpaquePointer for type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let addr_space = match addr_space {
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::JitError::InvalidRecordOperandType;
+                        log::error!(
+                            "Unable to read address space field of OpaquePointer for type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let opaque_ptr = Type::OpaquePointer { addr_space };
+                log::info!("{}", opaque_ptr);
+
+                let opaque_ptr = TypeRef::new(opaque_ptr);
+                self.add_type_definition(opaque_ptr);
+                return Ok(PhantomData::default());
+            }
         }
     }
 
