@@ -62,12 +62,21 @@ pub enum Constant {
     Data {
         ty: ty::TypeRef,
         values: Vec<operand::Operand>,
-    }, // CeGepWithInrangeIndex,
-       // CeUnop,
-       // Poison,
-       // DSOLocalEquivalent,
-       // NoCfiValue,
-       // Inlineasm,
+    },
+    // CeGepWithInrangeIndex,
+    // CeUnop,
+    // Poison,
+    // DSOLocalEquivalent,
+    // NoCfiValue,
+    Inlineasm {
+        ty: ty::TypeRef,
+        has_side_effects: bool,
+        is_align_stack: bool,
+        asm_dialect: &'static str,
+        can_throw: bool,
+        asm_string: String,
+        constraints_string: String,
+    },
 }
 
 impl Constant {
@@ -98,6 +107,15 @@ impl Constant {
                 ty,
                 src_operand: _,
                 offsets: _,
+            } => ty.as_ref().size(),
+            Constant::Inlineasm {
+                ty,
+                has_side_effects: _,
+                is_align_stack: _,
+                asm_dialect: _,
+                can_throw: _,
+                asm_string: _,
+                constraints_string: _,
             } => ty.as_ref().size(),
         }
     }
@@ -131,6 +149,7 @@ impl Constant {
                 src_operand: _,
                 offsets: _,
             } => ty.as_ref().alignment(),
+            Constant::Inlineasm { ty, .. } => ty.as_ref().alignment(),
         }
     }
 }
@@ -196,6 +215,22 @@ impl Display for Constant {
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
+            }
+            Constant::Inlineasm {
+                ty: _,
+                has_side_effects,
+                is_align_stack: _,
+                asm_dialect: _,
+                can_throw: _,
+                asm_string,
+                constraints_string,
+            } => {
+                write!(f, "asm")?;
+                if *has_side_effects {
+                    write!(f, " sideeffect")?;
+                }
+
+                write!(f, " {}, {}", asm_string.trim(), constraints_string.trim())
             }
         }
     }
@@ -844,8 +879,120 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
             codes::constant_code::ConstantCode::Poison => todo!(),
             codes::constant_code::ConstantCode::DSOLocalEquivalent => todo!(),
             codes::constant_code::ConstantCode::NoCfiValue => todo!(),
-            codes::constant_code::ConstantCode::Inlineasm => todo!(),
+            codes::constant_code::ConstantCode::Inlineasm => {
+                /* Operand 0: Parse type */
+                let ty = match record.operands.get(0) {
+                    Some(ty) => *ty,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!("Unable to parse type of Inlineasm: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match self.get_type(ty) {
+                    Some(ty) => ty,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse type of Inlineasm: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse flags */
+                let flags = match record.operands.get(1) {
+                    Some(flags) => *flags,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!("Unable to parse flags of Inlineasm: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let has_side_effects = (flags & 0b0001) != 0;
+                let is_align_stack = (flags & 0b0010) != 0;
+                let asm_dialect = match (flags & 0b0100) == 0 {
+                    true => "AT&T",
+                    false => "Intel",
+                };
+                let can_throw = (flags & 0b1000) != 0;
+
+                /* Operand 2: Size of assembler string */
+                let asm_str_size = match record.operands.get(2) {
+                    Some(asm_str_size) => *asm_str_size,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!(
+                            "Unable to parse assembler string size of Inlineasm: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operands [3, 3 + asm_str_size]: Assembler String */
+                let mut asm_str = String::new();
+                for i in 3..3 + asm_str_size {
+                    let character = match record.operands.get(i) {
+                        Some(character) => *character,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
+                            log::error!("Unable to parse character of assembler string within Inlineasm: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    let character = char::from_u32(character as u32).unwrap_or('�');
+
+                    if character != '\0' {
+                        asm_str.push(character);
+                    }
+                }
+
+                /* Operand 3 + asm_str_size: Size of constraints string */
+                let const_str_size = match record.operands.get(3 + asm_str_size) {
+                    Some(const_str_size) => *const_str_size,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!(
+                            "Unable to parse constraints string size of Inlineasm: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operands [4 + asm_str_size, 4 + asm_str_size + const_str_size]: Constraints String */
+                let mut const_str = String::new();
+                for i in 4 + asm_str_size..4 + asm_str_size + const_str_size {
+                    let character = match record.operands.get(i) {
+                        Some(character) => *character,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
+                            log::error!("Unable to parse character of constraints string within Inlineasm: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                    let character = char::from_u32(character as u32).unwrap_or('�');
+
+                    if character != '\0' {
+                        const_str.push(character);
+                    }
+                }
+
+                Constant::Inlineasm {
+                    ty,
+                    has_side_effects,
+                    is_align_stack,
+                    asm_dialect,
+                    can_throw,
+                    asm_string: asm_str,
+                    constraints_string: const_str,
+                }
+            }
         };
+
         log::info!("{}", constant);
         let constant = ConstantRef::new(constant);
 
@@ -880,6 +1027,7 @@ impl Typed for Constant {
             Constant::CeCast { ty, .. } => ty.clone(),
             Constant::Data { ty, .. } => ty.clone(),
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
+            Constant::Inlineasm { ty, .. } => ty.clone(),
         }
     }
 }
