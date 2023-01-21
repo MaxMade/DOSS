@@ -57,7 +57,7 @@ impl Value {
                 64 => Self::Int64Value(integer_value::Int64Value::new(ptr.cast(), ty.clone())),
                 _ => panic!("Unable to create Value for Type::Integer({})", width),
             },
-            ty::Type::Pointer { .. } => {
+            ty::Type::Pointer { .. } | ty::Type::OpaquePointer { .. } => {
                 Self::PointerValue(pointer_value::PointerValue::new(ptr, ty.clone()))
             }
             ty::Type::Array { .. } => {
@@ -236,7 +236,7 @@ impl From<constant::ConstantRef> for Value {
 
                 return ret;
             }
-            ty::Type::Pointer { .. } => {
+            ty::Type::Pointer { .. } | ty::Type::OpaquePointer { .. } => {
                 match &*constant.as_ref() {
                     constant::Constant::Integer { ty: _, value } => match &mut ret {
                         Value::PointerValue(ret) => ret.val = *value as *mut u8,
