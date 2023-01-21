@@ -230,7 +230,7 @@ impl Display for Constant {
                     write!(f, " sideeffect")?;
                 }
 
-                write!(f, " {}, {}", asm_string.trim(), constraints_string.trim())
+                write!(f, " \"{}\", \"{}\"", asm_string.trim(), constraints_string.trim())
             }
         }
     }
