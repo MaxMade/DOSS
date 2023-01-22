@@ -124,7 +124,9 @@ pub enum Attribute {
     /// Indicate enabled memory sanitizer checks
     SanitizeMemory,
     /// Require an unwind table.
-    UwTable,
+    UwTable {
+        sync: bool,
+    },
     /// Indicate that the parameter should be zero extended.
     ZExt,
     /// Recognize the function as non builtin.
@@ -289,7 +291,7 @@ impl Display for Attribute {
             Attribute::SanitizeAddress => write!(f, "sanitizeaddress"),
             Attribute::SanitizeThread => write!(f, "sanitizethread"),
             Attribute::SanitizeMemory => write!(f, "sanitizememory"),
-            Attribute::UwTable => write!(f, "uwtable"),
+            Attribute::UwTable { sync: _ } => write!(f, "uwtable"),
             Attribute::ZExt => write!(f, "zext"),
             Attribute::Builtin => write!(f, "builtin"),
             Attribute::Cold => write!(f, "cold"),
@@ -449,7 +451,7 @@ impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
                 return Ok(Self::SanitizeMemory);
             }
             codes::attribute_kind_code::AttributeKindCode::UwTable => {
-                return Ok(Self::UwTable);
+                return Ok(Self::UwTable { sync: true });
             }
             codes::attribute_kind_code::AttributeKindCode::ZExt => {
                 return Ok(Self::ZExt);
@@ -709,10 +711,16 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
                 codes::attribute_kind_code::AttributeKindCode::AllocAlign => {
                     todo!("TODO: Implement AllocAlign")
                 }
+                codes::attribute_kind_code::AttributeKindCode::UwTable => {
+                    let sync = (value & 0b1) != 0;
+                    Ok(Self::UwTable { sync })
+                }
                 _ => {
-                    let error = error::JitError::InvalidAttributeKindCode { code };
+                    let error = error::JitError::InvalidAttributeKindCode {
+                        code: kind as usize,
+                    };
                     log::error!(
-                        "Unable to well-known attribute (with integer value) code of attribute code entry: {}",
+                        "Unable to read well-known attribute (with integer value) code of attribute code entry: {}",
                         error
                     );
                     return Err(error);
