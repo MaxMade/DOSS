@@ -429,15 +429,35 @@ impl Bitcode {
             }
         }
 
+        if let Err(error) = module.sanitize() {
+            log::error!("Unable to sanize parsed LLVM IR: {}", error);
+            return Err(error);
+        }
+
+        Ok(module)
+    }
+
+    /// Sanitize the parsed LLVM IR bitcode.
+    ///
+    /// The `Bitcode` parser will iterate over each block exactly once. Therefore, any unresolved
+    /// reference, such as forward references to identifier names, must be adjusted afterwards. To
+    /// encapsulate this process, the `sanitize` function can be used. Hereby, the following problems will
+    /// be addressed:
+    /// * Remove empty basic blocks
+    /// * Update (logical) program counter for each label
+    /// * Allocate an unique (local) identifier for each label
+    /// * Update basic block IDs
+    /// * Resolve identifier names
+    fn sanitize(&mut self) -> Result<(), error::JitError> {
         /* Preprocess all basic blocks: Remove empty basic blocks */
-        for mut function in module.functions.iter().map(|e| e.as_mut()) {
+        for mut function in self.functions.iter().map(|e| e.as_mut()) {
             function
                 .basic_blocks
                 .retain(|e| e.as_ref().instructions.len() != 0);
         }
 
         /* Update program counter of branching label */
-        for function in module.functions.iter().map(|e| e.as_mut()) {
+        for function in self.functions.iter().map(|e| e.as_mut()) {
             for mut instruction in function.instructions.iter().map(|e| e.as_mut()) {
                 match &mut *instruction {
                     instruction::Instruction::Br(br) => {
@@ -530,7 +550,7 @@ impl Bitcode {
         }
 
         /* Allocate unique local identifier for lables */
-        for function in module.functions.iter().map(|e| e.as_ref()) {
+        for function in self.functions.iter().map(|e| e.as_ref()) {
             let mut local_identifier_cnt = function.parameters.len();
 
             /* Update local variables and create map for old to new basic block ID */
@@ -599,8 +619,8 @@ impl Bitcode {
         }
 
         /* Update names */
-        for mut function in module.declared_functions.iter().map(|e| e.as_mut()) {
-            let identifier = match module
+        for mut function in self.declared_functions.iter().map(|e| e.as_mut()) {
+            let identifier = match self
                 .strtab
                 .last()
                 .unwrap()
@@ -617,8 +637,8 @@ impl Bitcode {
             function.set_identifier(identifier.to_string());
         }
 
-        for mut global_variable in module.global_variables.iter().map(|e| e.as_mut()) {
-            let identifier = match module.strtab.last().unwrap().get(
+        for mut global_variable in self.global_variables.iter().map(|e| e.as_mut()) {
+            let identifier = match self.strtab.last().unwrap().get(
                 global_variable.strtab_offset
                     ..global_variable.strtab_offset + global_variable.strtab_size,
             ) {
@@ -633,7 +653,7 @@ impl Bitcode {
             global_variable.set_identifier(identifier.to_string());
         }
 
-        Ok(module)
+        return Ok(());
     }
 
     /// Dump parsed LLVM IR
