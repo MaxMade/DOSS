@@ -3,7 +3,7 @@
 all: $(TARGET).ll $(TARGET)-debug.ll $(TARGET).bc $(TARGET)-debug.bc
 
 CC=clang
-CFLAGS=-Xclang -no-opaque-pointers
+CFLAGS=
 
 
 %.ll: %.c
