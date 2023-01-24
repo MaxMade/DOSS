@@ -194,6 +194,8 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 );
                 return Err(error);
             }
+        } else if let ty::Type::OpaquePointer { addr_space: _ } = &*src_operand.typed().as_ref() {
+            /* Will be fine (hopefully) ... */
         } else {
             let error = error::JitError::NonCompatibleType;
             log::error!(

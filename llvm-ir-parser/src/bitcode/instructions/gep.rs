@@ -326,7 +326,13 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
         };
 
         /* Calculate destination type */
-        let mut dst_ty = src_operand.typed();
+        let mut dst_ty = match &*src_operand.typed().as_ref() {
+            ty::Type::OpaquePointer { addr_space } => ty::TypeRef::new(ty::Type::Pointer {
+                ty: src_ty.clone(),
+                addr_space: *addr_space,
+            }),
+            _ => src_operand.typed(),
+        };
         for offset in &offsets {
             match &*dst_ty.clone().as_ref() {
                 ty::Type::Pointer { ty, addr_space: _ } => {
@@ -393,10 +399,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                 }
             }
         }
-        let dst_ty = ty::Type::Pointer {
-            ty: dst_ty,
-            addr_space: 0,
-        };
+        let dst_ty = ty::Type::OpaquePointer { addr_space: 0 };
         let dst_ty = ty::TypeRef::new(dst_ty);
 
         /* Allocate destination operand */

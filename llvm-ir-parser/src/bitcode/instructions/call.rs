@@ -109,33 +109,10 @@ impl Display for Call {
             write!(f, "call")?;
         }
 
-        match &*self.func.typed().as_ref() {
-            ty::Type::Function {
-                variadic,
-                ret_ty,
-                param_tys: _,
-            } => {
-                if !variadic {
-                    write!(f, " {}", ret_ty)?;
-                } else {
-                    write!(f, " {}", self.func.typed())?;
-                }
-            }
-            ty::Type::Pointer { ty, addr_space: _ } => match &*ty.as_ref() {
-                ty::Type::Function {
-                    variadic,
-                    ret_ty,
-                    param_tys: _,
-                } => {
-                    if !variadic {
-                        write!(f, " {}", ret_ty)?;
-                    } else {
-                        write!(f, " {}", ty)?;
-                    }
-                }
-                _ => panic!(),
-            },
-            _ => panic!(),
+        if let Some(dst_operand) = &self.dst_operand {
+            write!(f, " {}", dst_operand.typed())?;
+        } else {
+            write!(f, " void")?;
         }
 
         write!(f, " {}", self.func)?;
@@ -305,6 +282,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 | ty::Type::Double
                 | ty::Type::Integer { .. }
                 | ty::Type::Pointer { .. }
+                | ty::Type::OpaquePointer { .. }
                 | ty::Type::Array { .. }
                 | ty::Type::Struct { .. } => {
                     let local_variable =
@@ -458,6 +436,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             | ty::Type::Double
             | ty::Type::Integer { .. }
             | ty::Type::Pointer { .. }
+            | ty::Type::OpaquePointer { .. }
             | ty::Type::Array { .. }
             | ty::Type::Struct { .. } => {
                 let local_variable = match function.as_mut().alloc_local_variable(ret_ty.clone()) {

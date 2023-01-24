@@ -14,7 +14,6 @@ use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
-use crate::bitcode::reference;
 use crate::error;
 
 use crate::bitcode::program_counter;
@@ -34,6 +33,8 @@ use crate::bitcode::program_counter::ProgramCounter;
 pub struct Alloca {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+    /// Allocated type.
+    pub ty: ty::TypeRef,
     /// Destination operand.
     pub dst_operand: operand::Operand,
     /// Source operand.
@@ -105,19 +106,13 @@ impl Display for Alloca {
             _ => None,
         };
 
-        /* Get destination pointee type */
-        let dst_pointee_type = match &*self.dst_operand.typed().as_ref() {
-            ty::Type::Pointer { ty, .. } => ty.clone(),
-            _ => panic!("Type of destination operand must be a pointer!"),
-        };
-
         /* Use short format */
         if let Some(value) = src_operand_value {
             if value == 1 {
                 return write!(
                     f,
                     "{} = alloca {}, align {}",
-                    self.dst_operand, dst_pointee_type, self.alignment
+                    self.dst_operand, self.ty, self.alignment
                 );
             }
         }
@@ -126,7 +121,7 @@ impl Display for Alloca {
         write!(
             f,
             "{} = alloca {}, {}, align {}",
-            self.dst_operand, dst_pointee_type, self.src_operand, self.alignment
+            self.dst_operand, self.ty, self.src_operand, self.alignment
         )
     }
 }
@@ -158,10 +153,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
         let dst_type = match self.get_type(dst_type) {
-            Some(dst_type) => reference::Reference::new(ty::Type::Pointer {
-                ty: dst_type.clone(),
-                addr_space: 0,
-            }),
+            Some(dst_type) => dst_type,
             None => {
                 let error = error::JitError::UnknownType;
                 log::error!(
@@ -248,7 +240,10 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
 
-        let dst_operand = match function.as_mut().alloc_local_variable(dst_type.clone()) {
+        let dst_operand = match function
+            .as_mut()
+            .alloc_local_variable(ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }))
+        {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(
@@ -263,6 +258,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
 
         let alloca = instruction::Instruction::Alloca(Alloca {
             pc: self.allocate_pc(),
+            ty: dst_type,
             dst_operand,
             src_operand,
             alignment,

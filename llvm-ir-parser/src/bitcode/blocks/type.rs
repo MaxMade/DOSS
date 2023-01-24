@@ -23,7 +23,7 @@ use crate::error;
 /// a string instead of its own type abstraction.
 ///
 /// See [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Type {
     __UNINITIALIZED,
 
@@ -99,6 +99,129 @@ pub enum Type {
         addr_space: usize,
     },
 }
+
+impl PartialEq for Type {
+    fn eq(&self, other: &Self) -> bool {
+        match self {
+            Type::__UNINITIALIZED => {
+                if let Type::__UNINITIALIZED = other {
+                    return true;
+                }
+            }
+            Type::Numentry { len } => {
+                if let Type::Numentry { len: o_len } = other {
+                    return len == o_len;
+                }
+            }
+            Type::Void => {
+                if let Type::Void = other {
+                    return true;
+                }
+            }
+            Type::Float => {
+                if let Type::Float = other {
+                    return true;
+                }
+            }
+            Type::Double => {
+                if let Type::Double = other {
+                    return true;
+                }
+            }
+            Type::Label => {
+                if let Type::Label = other {
+                    return true;
+                }
+            }
+            Type::Opaque { name } => {
+                if let Type::Opaque { name: o_name } = other {
+                    return name == o_name;
+                }
+            }
+            Type::Integer { width } => {
+                if let Type::Integer { width: o_width } = other {
+                    return width == o_width;
+                }
+            }
+            Type::Pointer { ty, addr_space } => {
+                if let Type::Pointer {
+                    ty: o_ty,
+                    addr_space: o_addr_space,
+                } = other
+                {
+                    return (ty == o_ty) && (addr_space == o_addr_space);
+                }
+
+                if let Type::OpaquePointer {
+                    addr_space: o_addr_space,
+                } = other
+                {
+                    return addr_space == o_addr_space;
+                }
+            }
+            Type::Array { len, ty } => {
+                if let Type::Array {
+                    len: o_len,
+                    ty: o_ty,
+                } = other
+                {
+                    return (len == o_len) && (ty == o_ty);
+                }
+            }
+            Type::Metadata => {
+                if let Type::Metadata = other {
+                    return true;
+                }
+            }
+            Type::Struct { name, packed, tys } => {
+                if let Type::Struct {
+                    name: o_name,
+                    packed: o_packed,
+                    tys: o_tys,
+                } = other
+                {
+                    return (name == o_name) && (packed == o_packed) && (tys == o_tys);
+                }
+            }
+            Type::Function {
+                variadic,
+                ret_ty,
+                param_tys,
+            } => {
+                if let Type::Function {
+                    variadic: o_variadic,
+                    ret_ty: o_ret_ty,
+                    param_tys: o_param_tys,
+                } = other
+                {
+                    return (variadic == o_variadic)
+                        && (ret_ty == o_ret_ty)
+                        && (param_tys == o_param_tys);
+                }
+            }
+            Type::OpaquePointer { addr_space } => {
+                if let Type::Pointer {
+                    ty: _,
+                    addr_space: o_addr_space,
+                } = other
+                {
+                    return addr_space == o_addr_space;
+                }
+
+                if let Type::OpaquePointer {
+                    addr_space: o_addr_space,
+                } = other
+                {
+                    return addr_space == o_addr_space;
+                }
+            }
+        }
+
+        return false;
+    }
+}
+
+impl Eq for Type {}
 
 impl Type {
     /// Determine size of type in memory.
