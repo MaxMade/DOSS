@@ -437,6 +437,7 @@ impl Interpreter {
 
             /* Step 3.4: Check type argv */
             match &*argv_ty.as_ref() {
+                ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here! */ }
                 ty::Type::Pointer { ty, addr_space: _ } => match &*ty.as_ref() {
                     ty::Type::Pointer { ty, addr_space: _ } => match *ty.as_ref() {
                         ty::Type::Integer { width } => {
@@ -614,7 +615,8 @@ impl Interpreter {
             log::info!("Generate kickoff function call");
             let kickoff_call = call::Call {
                 pc: self.bitcode.allocate_pc(),
-                func: operand::Operand::Function(init_function),
+                ty: init_function.as_ref().typed(),
+                func: operand::Operand::Function(init_function.clone()),
                 dst_operand: None,
                 parameters: Vec::new(),
                 variadic: false,
@@ -1079,7 +1081,8 @@ impl Interpreter {
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
         let instruction = bitcode_instruction::Instruction::Call(call::Call {
             pc: self.bitcode.allocate_pc(),
-            func: operand::Operand::Function(main),
+            ty: main.as_ref().typed(),
+            func: operand::Operand::Function(main.clone()),
             dst_operand: Some(dst_operand.clone()),
             parameters: vec![local_var_4.clone(), local_var_5.clone()],
             variadic: false,

@@ -82,13 +82,8 @@ impl StackFrame {
                         ),
                     };
 
-                    /* Process dst_operand even further */
-                    let ty = match &*dst_operand.as_ref().ty.as_ref() {
-                        crate::bitcode::blocks::r#type::Type::Pointer { ty, addr_space: _ } => {
-                            ty.clone()
-                        }
-                        _ => panic!("Destination operand must be pointer type!"),
-                    };
+                    /* Get allocated type */
+                    let ty = alloca.ty.clone();
 
                     /* Process src_operand */
                     let src_operand = match src_operand {

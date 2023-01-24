@@ -35,6 +35,8 @@ use crate::bitcode::program_counter::ProgramCounter;
 pub struct Call {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+    /// Called function type
+    pub ty: ty::TypeRef,
     /// Invoked function
     pub func: operand::Operand,
     /// Destination operand.
@@ -310,6 +312,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
 
             let call = instruction::Instruction::Call(Call {
                 pc: self.allocate_pc(),
+                ty: func_type,
                 func: func_operand,
                 dst_operand,
                 parameters: vec![],
@@ -463,6 +466,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
 
         let call = instruction::Instruction::Call(Call {
             pc: self.allocate_pc(),
+            ty: func_type,
             func: func_operand,
             dst_operand,
             parameters: parameter_operands,

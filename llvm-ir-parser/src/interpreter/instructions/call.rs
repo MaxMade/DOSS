@@ -25,8 +25,9 @@ impl interpreter::Interpreter {
             crate::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
             crate::bitcode::operand::Operand::LocalVariable(local_var) => {
                 match &*local_var.as_ref().ty.as_ref() {
-                    crate::bitcode::blocks::r#type::Type::Pointer { ty, addr_space: _ } => {
-                        match &*ty.as_ref() {
+                    crate::bitcode::blocks::r#type::Type::Pointer { .. }
+                    | crate::bitcode::blocks::r#type::Type::OpaquePointer { .. } => {
+                        match &*call.ty.as_ref() {
                             crate::bitcode::blocks::r#type::Type::Function { variadic: _, ret_ty: _, param_tys: _ } => {
                                 let mut value = self.get_value(local_var.clone(), &caller_stack_frame).unwrap();
                                 self.read_value(&mut value);
@@ -40,7 +41,9 @@ impl interpreter::Interpreter {
                             _ => panic!("Operand of call instruction must be a function or function pointer!"),
                         }
                     }
-                    _ => panic!("Operand of call instruction must be a function or function pointer!"),
+                    _ => panic!(
+                        "Operand of call instruction must be a function or function pointer!"
+                    ),
                 }
             }
             _ => panic!("Operand of call instruction must be a function or function pointer!"),

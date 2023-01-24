@@ -29,7 +29,10 @@ impl interpreter::Interpreter {
                 src_value
             ),
         };
-        let mut dst_ty = src_operand.typed();
+        let mut dst_ty = ty::TypeRef::new(ty::Type::Pointer {
+            ty: gep.src_ty.clone(),
+            addr_space: 0,
+        });
         for offset in &gep.offsets {
             let offset_value = self.get_value_from_operand(offset);
             let offset = match offset_value {
