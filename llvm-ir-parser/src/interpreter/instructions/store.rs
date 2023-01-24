@@ -3,7 +3,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::instructions::store;
 use crate::error;
 use crate::interpreter::interpreter;
-use crate::interpreter::values::value;
+use crate::interpreter::values::{value, pointer_value};
 
 impl interpreter::Interpreter {
     /// Interpret `store` instruction
@@ -66,8 +66,16 @@ impl interpreter::Interpreter {
                 /* Write constant to updated destination */
                 self.write_value(&mut src_value);
             }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Source operand of store instruction is function!")
+            crate::bitcode::operand::Operand::Function(function) => {
+                /* Get logical PC for function */
+                let pc = function.as_ref().instructions.first().unwrap().get_pc();
+
+                /* Update pointer to store to destination */
+                let mut src_value = pointer_value::PointerValue::new(dst_value.val.cast(), function.as_ref().ty.clone());
+                src_value.val = (pc as *mut u8).cast();
+
+                /* Write constant to updated destination */
+                self.write_value(&mut value::Value::PointerValue(src_value));
             }
             crate::bitcode::operand::Operand::GlobalVariable(_) => {
                 todo!("TODO: Implement storing of global variables!")
