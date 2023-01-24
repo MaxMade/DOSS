@@ -2,8 +2,8 @@ source_filename = "test.c"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
 target triple = "x86_64-pc-linux-gnu"
 
-define dso_local i32 @main(i32 %0, i8** %1) {
-  %3 = alloca i32, align 4 ; 
+define dso_local i32 @main(i32 %0, ptr %1) {
+  %3 = alloca i32, align 4
   %4 = alloca i32, align 4
   %5 = alloca i32, align 4
   %6 = alloca i32, align 4
