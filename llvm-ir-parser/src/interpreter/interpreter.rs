@@ -955,7 +955,9 @@ impl Interpreter {
         });
 
         /* Generate `%1 = alloca iXX, align 4` */
-        let dst_operand = function.alloc_local_variable(int_ptr_ty.clone()).unwrap();
+        let dst_operand = function
+            .alloc_local_variable(ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }))
+            .unwrap();
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
         let src_operand = constant::ConstantRef::new(constant::Constant::Integer {
             ty: int_ty.clone(),
@@ -964,6 +966,7 @@ impl Interpreter {
         let src_operand = operand::Operand::Constant(src_operand);
         let instruction = alloca::Alloca {
             pc: self.bitcode.allocate_pc(),
+            ty: int_ptr_ty.clone(),
             dst_operand: dst_operand.clone(),
             src_operand,
             alignment: 4,
@@ -976,7 +979,7 @@ impl Interpreter {
 
         /* Generate `%2 = alloca i8**, align 8` */
         let dst_operand = function
-            .alloc_local_variable(char_ptr_ptr_ptr_ty.clone())
+            .alloc_local_variable(ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }))
             .unwrap();
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
         let src_operand = constant::ConstantRef::new(constant::Constant::Integer {
@@ -986,6 +989,7 @@ impl Interpreter {
         let src_operand = operand::Operand::Constant(src_operand);
         let instruction = alloca::Alloca {
             pc: self.bitcode.allocate_pc(),
+            ty: char_ptr_ptr_ptr_ty.clone(),
             dst_operand: dst_operand.clone(),
             src_operand,
             alignment: 8,
