@@ -1,5 +1,4 @@
 use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::gep;
 use crate::error;
 use crate::interpreter::interpreter;

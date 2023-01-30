@@ -3,7 +3,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::instructions::store;
 use crate::error;
 use crate::interpreter::interpreter;
-use crate::interpreter::values::{value, pointer_value};
+use crate::interpreter::values::{pointer_value, value};
 
 impl interpreter::Interpreter {
     /// Interpret `store` instruction
@@ -71,7 +71,10 @@ impl interpreter::Interpreter {
                 let pc = function.as_ref().instructions.first().unwrap().get_pc();
 
                 /* Update pointer to store to destination */
-                let mut src_value = pointer_value::PointerValue::new(dst_value.val.cast(), function.as_ref().ty.clone());
+                let mut src_value = pointer_value::PointerValue::new(
+                    dst_value.val.cast(),
+                    function.as_ref().ty.clone(),
+                );
                 src_value.val = (pc as *mut u8).cast();
 
                 /* Write constant to updated destination */
