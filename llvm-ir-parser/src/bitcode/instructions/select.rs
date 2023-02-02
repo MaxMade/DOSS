@@ -1,0 +1,241 @@
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
+use core::fmt::Display;
+use core::marker::PhantomData;
+
+use crate::bitcode::bitcode;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// (V)Select instruction
+///
+/// The 'select' instruction is used to choose one value based on a condition, without IR-level branching.
+///
+/// # Syntax
+///
+/// ```llvm
+/// <result> = select [fast-math flags] selty <cond>, <ty> <val1>, <ty> <val2>
+/// ```
+///
+/// See [`select` Instruction](https://llvm.org/docs/LangRef.html#select-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct Select {
+    /// *Internal* program counter.
+    pc: program_counter::PC,
+
+    /// Condition variable.
+    pub condition: operand::Operand,
+
+    /// Destination operand
+    pub dst_operand: operand::Operand,
+
+    /// Source operand (in case of `dest_operand` evaluates to true).
+    pub true_operand: operand::Operand,
+
+    /// Source operand (in case of `dest_operand` evaluates to false).
+    pub false_operand: operand::Operand,
+}
+
+impl ProgramCounter for Select {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstruction for Select {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstruction for Select {
+    fn is_binary(&self) -> bool {
+        false
+    }
+
+    fn get_left_operand(&self) -> operand::Operand {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl TerminatorInstruction for Select {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstruction for Select {
+    fn is_unary(&self) -> bool {
+        false
+    }
+
+    fn get_src_operand(&self) -> operand::Operand {
+        panic!()
+    }
+}
+
+impl HasDestinationOperand for Select {
+    fn has_result(&self) -> bool {
+        true
+    }
+
+    fn get_destination_operand(&self) -> operand::Operand {
+        return self.dst_operand.clone();
+    }
+}
+
+impl Display for Select {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} = select {} {}, {} {}, {} {}",
+            self.dst_operand,
+            self.condition.typed(),
+            self.condition,
+            self.true_operand.typed(),
+            self.true_operand,
+            self.false_operand.typed(),
+            self.false_operand
+        )
+    }
+}
+
+impl ProcessRecord<Select> for bitcode::Bitcode {
+    /// Process unabbreviated `select` record within `FUNCTION` block.
+    ///
+    /// * `record`: Unabbreviated record.
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<Select>, error::JitError> {
+        /* Operand 0: True operand */
+        let true_operand = match record.operands.get(0) {
+            Some(true_operand) => *true_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!(
+                    "Unable to parse true operand of select instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let true_operand = match self.get_operand(true_operand) {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!(
+                    "Unable to parse true oeprand of select instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Operand 1: False operand */
+        let false_operand = match record.operands.get(1) {
+            Some(false_operand) => *false_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!(
+                    "Unable to parse false operand of select instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let false_operand = match self.get_operand(false_operand) {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!(
+                    "Unable to parse false oeprand of select instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Operand 2: Condition operand */
+        let condition_operand = match record.operands.get(2) {
+            Some(condition_operand) => *condition_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::warn!(
+                    "Unable to parse condition operand of select instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let condition_operand = match self.get_operand(condition_operand) {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!(
+                    "Unable to parse condition oeprand of select instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Allocate new (destination) local variable */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of load: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let dst_operand = match function.as_mut().alloc_local_variable(true_operand.typed()) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of icmp: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        self.add_operand(dst_operand.clone());
+
+        let select = instruction::Instruction::Select(Select {
+            pc: self.allocate_pc(),
+            condition: condition_operand,
+            dst_operand,
+            true_operand,
+            false_operand,
+        });
+        log::info!("{}", select);
+
+        let select = instruction::InstructionRef::new(select);
+        self.instructions.push(select.clone());
+        function.as_mut().add_instruction(select);
+
+        return Ok(PhantomData::default());
+    }
+}

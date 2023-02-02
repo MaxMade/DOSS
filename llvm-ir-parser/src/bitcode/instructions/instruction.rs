@@ -15,6 +15,7 @@ use crate::bitcode::instructions::icmp;
 use crate::bitcode::instructions::load;
 use crate::bitcode::instructions::phi;
 use crate::bitcode::instructions::ret;
+use crate::bitcode::instructions::select;
 use crate::bitcode::instructions::store;
 use crate::bitcode::instructions::unreachable;
 use crate::bitcode::operand;
@@ -232,6 +233,18 @@ pub enum Instruction {
     ///
     /// See [`switch` Instruction](https://llvm.org/docs/LangRef.html#switch-instruction).
     Unreachable(unreachable::Unreachable),
+    /// (V)Select instruction
+    ///
+    /// The 'select' instruction is used to choose one value based on a condition, without IR-level branching.
+    ///
+    /// # Syntax
+    ///
+    /// ```llvm
+    /// <result> = select [fast-math flags] selty <cond>, <ty> <val1>, <ty> <val2>
+    /// ```
+    ///
+    /// See [`select` Instruction](https://llvm.org/docs/LangRef.html#select-instruction).
+    Select(select::Select),
 }
 
 impl Display for Instruction {
@@ -251,6 +264,7 @@ impl Display for Instruction {
             Instruction::Phi(entry) => write!(f, "{}", entry),
             Instruction::Switch(entry) => write!(f, "{}", entry),
             Instruction::Unreachable(entry) => write!(f, "{}", entry),
+            Instruction::Select(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -569,7 +583,15 @@ impl ProcessRecord<Instruction> for bitcode::Bitcode {
                 return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstVselect => {
-                todo!("Implement InstVselect for {}", record)
+                let _: PhantomData<select::Select> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to process select instruction: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstIndirectBr => {
                 todo!("Implement InstIndirectBr for {}", record)
@@ -722,6 +744,7 @@ impl ProgramCounter for Instruction {
             Instruction::Phi(instr) => instr.get_pc(),
             Instruction::Switch(instr) => instr.get_pc(),
             Instruction::Unreachable(instr) => instr.get_pc(),
+            Instruction::Select(instr) => instr.get_pc(),
         }
     }
 }
@@ -743,6 +766,7 @@ impl TerminatorInstruction for Instruction {
             Instruction::Phi(instr) => instr.is_terminator(),
             Instruction::Switch(instr) => instr.is_terminator(),
             Instruction::Unreachable(instr) => instr.is_terminator(),
+            Instruction::Select(instr) => instr.is_terminator(),
         }
     }
 }
@@ -764,6 +788,7 @@ impl AtomicInstruction for Instruction {
             Instruction::Phi(instr) => instr.is_atomic(),
             Instruction::Switch(instr) => instr.is_atomic(),
             Instruction::Unreachable(instr) => instr.is_terminator(),
+            Instruction::Select(instr) => instr.is_terminator(),
         }
     }
 }
@@ -785,6 +810,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Phi(instr) => instr.is_unary(),
             Instruction::Switch(instr) => instr.is_unary(),
             Instruction::Unreachable(instr) => instr.is_unary(),
+            Instruction::Select(instr) => instr.is_unary(),
         }
     }
 
@@ -804,6 +830,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Phi(instr) => instr.get_src_operand(),
             Instruction::Switch(instr) => instr.get_src_operand(),
             Instruction::Unreachable(instr) => instr.get_src_operand(),
+            Instruction::Select(instr) => instr.get_src_operand(),
         }
     }
 }
@@ -825,6 +852,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Phi(instr) => instr.is_binary(),
             Instruction::Switch(instr) => instr.is_binary(),
             Instruction::Unreachable(instr) => instr.is_binary(),
+            Instruction::Select(instr) => instr.is_binary(),
         }
     }
 
@@ -844,6 +872,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Phi(instr) => instr.get_left_operand(),
             Instruction::Switch(instr) => instr.get_left_operand(),
             Instruction::Unreachable(instr) => instr.get_left_operand(),
+            Instruction::Select(instr) => instr.get_left_operand(),
         }
     }
 
@@ -863,6 +892,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Phi(instr) => instr.get_right_operand(),
             Instruction::Switch(instr) => instr.get_right_operand(),
             Instruction::Unreachable(instr) => instr.get_right_operand(),
+            Instruction::Select(instr) => instr.get_right_operand(),
         }
     }
 }
@@ -884,6 +914,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Phi(instr) => instr.has_result(),
             Instruction::Switch(instr) => instr.has_result(),
             Instruction::Unreachable(instr) => instr.has_result(),
+            Instruction::Select(instr) => instr.has_result(),
         }
     }
 
@@ -903,6 +934,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Phi(instr) => instr.get_destination_operand(),
             Instruction::Switch(instr) => instr.get_destination_operand(),
             Instruction::Unreachable(instr) => instr.get_destination_operand(),
+            Instruction::Select(instr) => instr.get_destination_operand(),
         }
     }
 }
