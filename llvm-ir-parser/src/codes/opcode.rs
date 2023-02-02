@@ -712,27 +712,41 @@ impl Display for CallMarkersFlag {
     }
 }
 
-impl TryFrom<usize> for CallMarkersFlag {
-    type Error = error::JitError;
+impl CallMarkersFlag {
+    pub fn try_from(value: usize) -> Result<Vec<Self>, error::JitError> {
+        let mut ret = Vec::new();
 
-    fn try_from(value: usize) -> Result<Self, Self::Error> {
-        if value == 1 << Self::Tail as usize {
-            Ok(Self::Tail)
-        } else if value == 1 << Self::CConv as usize {
-            Ok(Self::CConv)
-        } else if value == 1 << Self::MustTail as usize {
-            Ok(Self::MustTail)
-        } else if value == 1 << Self::ExplicitType as usize {
-            Ok(Self::ExplicitType)
-        } else if value == 1 << Self::Notail as usize {
-            Ok(Self::Notail)
-        } else if value == 1 << Self::Fmf as usize {
-            Ok(Self::Fmf)
-        } else {
+        if (value & (1 << Self::Tail as usize)) != 0 {
+            ret.push(Self::Tail);
+        }
+
+		if (value & (1 << Self::CConv as usize)) != 0 {
+            ret.push(Self::CConv);
+        }
+
+		if (value & (1 << Self::MustTail as usize)) != 0 {
+            ret.push(Self::MustTail);
+        }
+
+		if (value & (1 << Self::ExplicitType as usize)) != 0 {
+            ret.push(Self::ExplicitType);
+        }
+
+		if (value & (1 << Self::Notail as usize)) != 0 {
+            ret.push(Self::Notail);
+        }
+
+		if (value & (1 << Self::Fmf as usize)) != 0 {
+            ret.push(Self::Fmf);
+        }
+
+		if ret.is_empty() {
             let error = error::JitError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
+
+        return Ok(ret);
     }
 }
 

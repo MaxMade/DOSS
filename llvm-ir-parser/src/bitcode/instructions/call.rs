@@ -46,7 +46,7 @@ pub struct Call {
     /// Variadic Flag.
     pub variadic: bool,
     /// Call marker.
-    pub call_marker: opcode::CallMarkersFlag,
+    pub call_markers: Vec<opcode::CallMarkersFlag>,
     // Fast-Math marker.
     // fm_marker: opcode::FastMathMap,
 }
@@ -177,9 +177,9 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             value
         );
 
-        /* Parse call_marker */
-        let call_marker = match record.operands.get(1) {
-            Some(call_marker) => *call_marker,
+        /* Parse call_markers */
+        let call_markers = match record.operands.get(1) {
+            Some(call_markers) => *call_markers,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
@@ -189,8 +189,8 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let call_marker = match opcode::CallMarkersFlag::try_from(call_marker) {
-            Ok(call_marker) => call_marker,
+        let call_markers = match opcode::CallMarkersFlag::try_from(call_markers) {
+            Ok(call_markers) => call_markers,
             Err(error) => {
                 log::error!("Unable to process call marker of call: {}", error);
                 return Err(error);
@@ -317,7 +317,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 dst_operand,
                 parameters: vec![],
                 variadic,
-                call_marker,
+                call_markers,
             });
             log::info!("{}", call);
             let call = instruction::InstructionRef::new(call);
@@ -471,7 +471,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
             dst_operand,
             parameters: parameter_operands,
             variadic,
-            call_marker,
+            call_markers,
         });
         log::info!("{}", call);
 
