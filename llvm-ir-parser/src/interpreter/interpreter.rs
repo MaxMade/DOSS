@@ -1221,6 +1221,9 @@ impl Interpreter {
             bitcode_instruction::Instruction::Unreachable(_instr) => {
                 todo!("TODO: Handle 'unreachable' instruction")
             }
+            bitcode_instruction::Instruction::Select(_instr) => {
+                todo!("TODO: Handle 'select' instruction")
+            }
         };
 
         return result;

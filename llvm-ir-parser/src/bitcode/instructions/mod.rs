@@ -11,6 +11,7 @@ pub mod instruction;
 pub mod load;
 pub mod phi;
 pub mod ret;
+pub mod select;
 pub mod store;
 pub mod switch;
 pub mod unreachable;
