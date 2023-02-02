@@ -179,6 +179,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
                 ty: _,
                 addr_space: _,
             } => { /* Nothing to do here. */ }
+            ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here. */ }
             _ => {
                 let error = error::JitError::NonCompatibleType;
                 log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.typed());
