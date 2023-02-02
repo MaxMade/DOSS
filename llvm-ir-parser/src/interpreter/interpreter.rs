@@ -620,7 +620,7 @@ impl Interpreter {
                 dst_operand: None,
                 parameters: Vec::new(),
                 variadic: false,
-                call_marker: codes::opcode::CallMarkersFlag::CConv,
+                call_markers: vec![codes::opcode::CallMarkersFlag::CConv],
             };
             log::debug!("  {}", kickoff_call);
 
@@ -1086,7 +1086,7 @@ impl Interpreter {
             dst_operand: Some(dst_operand.clone()),
             parameters: vec![local_var_4.clone(), local_var_5.clone()],
             variadic: false,
-            call_marker: codes::opcode::CallMarkersFlag::CConv,
+            call_markers: vec![codes::opcode::CallMarkersFlag::CConv],
         });
         let instruction = bitcode_instruction::InstructionRef::new(instruction);
         self.bitcode.instructions.push(instruction.clone());
