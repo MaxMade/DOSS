@@ -720,27 +720,27 @@ impl CallMarkersFlag {
             ret.push(Self::Tail);
         }
 
-		if (value & (1 << Self::CConv as usize)) != 0 {
+        if (value & (1 << Self::CConv as usize)) != 0 {
             ret.push(Self::CConv);
         }
 
-		if (value & (1 << Self::MustTail as usize)) != 0 {
+        if (value & (1 << Self::MustTail as usize)) != 0 {
             ret.push(Self::MustTail);
         }
 
-		if (value & (1 << Self::ExplicitType as usize)) != 0 {
+        if (value & (1 << Self::ExplicitType as usize)) != 0 {
             ret.push(Self::ExplicitType);
         }
 
-		if (value & (1 << Self::Notail as usize)) != 0 {
+        if (value & (1 << Self::Notail as usize)) != 0 {
             ret.push(Self::Notail);
         }
 
-		if (value & (1 << Self::Fmf as usize)) != 0 {
+        if (value & (1 << Self::Fmf as usize)) != 0 {
             ret.push(Self::Fmf);
         }
 
-		if ret.is_empty() {
+        if ret.is_empty() {
             let error = error::JitError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
