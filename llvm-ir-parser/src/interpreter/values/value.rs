@@ -307,7 +307,7 @@ impl From<constant::ConstantRef> for Value {
                             _ => panic!("Expected array value for array constant!"),
                         }
                     }
-                    constant::Constant::CString { ty, value } => {
+                    constant::Constant::String { ty, value } => {
                         match &mut ret {
                             Value::ArrayValue(ret) => {
                                 /* Get character type */
