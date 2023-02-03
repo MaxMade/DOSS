@@ -36,6 +36,7 @@ pub struct GlobalVariable {
     pub(in crate::bitcode) init_val_idx: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     pub(in crate::bitcode) section: usize,
+    pub(in crate) explicit_ty: ty::TypeRef,
 
     /// Variable identifier.
     pub identifier: String,
@@ -79,7 +80,7 @@ impl GlobalVariable {
     pub fn new(
         identifier: String,
         initializer: Option<operand::Operand>,
-        ty: ty::TypeRef,
+        explicit_ty: ty::TypeRef,
         alignment: usize,
         linkage: codes::linkage_code::LinkageCode,
         constant: bool,
@@ -96,9 +97,10 @@ impl GlobalVariable {
             strtab_size: 0,
             init_val_idx: 0,
             section: 0,
+            explicit_ty,
             identifier,
             initializer,
-            ty,
+            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             alignment,
             linkage,
             constant,
@@ -161,23 +163,20 @@ impl CheckHealth for GlobalVariable {
 
         /* Check compatibility of ty and intializer */
         if let Some(initializer) = &self.initializer {
-            let pointee_ty = match &*self.ty.as_ref() {
-                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
-                _ => panic!("Global Variable must be a pointer!"),
-            };
-
-            if pointee_ty != initializer.typed() {
+            if self.explicit_ty != initializer.typed() {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
-                    "Health check of global variable initializer failed: {}",
-                    error
+                    "Health check of global variable initializer failed: {} (Expected: {}, Got: {})",
+                    error,
+                    self.explicit_ty,
+                    initializer.typed()
                 );
                 return Err(error);
             }
         }
 
         /* Check ty */
-        match &*self.ty.as_ref() {
+        match &*self.explicit_ty.as_ref() {
             ty::Type::Float
             | ty::Type::Double
             | ty::Type::Integer { .. }
@@ -250,17 +249,14 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             }
         };
 
-        let ty = match self.get_type(type_idx) {
-            Some(ty) => ty.clone(),
+        let explicit_ty = match self.get_type(type_idx) {
+            Some(explicit_ty) => explicit_ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;
                 log::error!("Unable to parse type of global variable entry: {}", error);
                 return Err(error);
             }
         };
-
-        /* Convert ty to a pointer type */
-        let ty = ty::TypeRef::new(ty::Type::Pointer { ty, addr_space: 0 });
 
         /* Try to parse constant flag */
         let constant = match record.operands.get(3) {
@@ -440,10 +436,11 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             strtab_size,
             init_val_idx,
             section,
+            explicit_ty,
             identifier: "?".to_string(),
             initializer: None,
-            ty,
             alignment: 1 << (alignment - 1),
+            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
             constant,
             visibility,
@@ -566,17 +563,14 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             }
         };
 
-        let ty = match self.get_type(type_idx) {
-            Some(ty) => ty.clone(),
+        let explicit_ty = match self.get_type(type_idx) {
+            Some(explicit_ty) => explicit_ty.clone(),
             None => {
                 let error = error::JitError::UnknownType;
                 log::error!("Unable to parse type of global variable entry: {}", error);
                 return Err(error);
             }
         };
-
-        /* Convert ty to a pointer type */
-        let ty = ty::TypeRef::new(ty::Type::Pointer { ty, addr_space: 0 });
 
         /* Try to parse constant flag */
         let constant = match record.values.get(4) {
@@ -933,10 +927,11 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             strtab_size,
             init_val_idx,
             section,
+            explicit_ty,
             identifier: "?".to_string(),
             initializer: None,
-            ty,
             alignment: 1 << (alignment - 1),
+            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
             constant,
             visibility,

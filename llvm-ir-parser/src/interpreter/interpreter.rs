@@ -160,12 +160,6 @@ impl Interpreter {
         /* Target type u8 */
         let global_var_ret_val_ty = ty::TypeRef::new(ty::Type::Integer { width: 8 });
 
-        /* XXX: All global variables are treated as pointer! */
-        let global_var_ret_val_ptr_ty = ty::TypeRef::new(ty::Type::Pointer {
-            ty: global_var_ret_val_ty.clone(),
-            addr_space: 0,
-        });
-
         /* Add fresh global variable */
         let global_var_ret_val = global_variable::GlobalVariable::new(
             "__llvm_ir_jit_result".to_string(),
@@ -174,7 +168,7 @@ impl Interpreter {
                     ty: global_var_ret_val_ty.clone(),
                 }),
             )),
-            global_var_ret_val_ptr_ty.clone(),
+            global_var_ret_val_ty.clone(),
             STACK_ALIGNMENT,
             linkage_code::LinkageCode::Internal,
             false,
@@ -227,10 +221,7 @@ impl Interpreter {
             /*
              * Step 1: Allocate actual data.
              */
-            let ty = match &*global_var.as_ref().typed().as_ref() {
-                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
-                _ => panic!("Global Variable must be a pointer!"),
-            };
+            let ty = global_var.as_ref().explicit_ty.clone();
             let size = ty.as_ref().size();
             let alignment = ty.as_ref().alignment();
 
@@ -292,10 +283,7 @@ impl Interpreter {
             /*
              * Step 2: Allocate actual data.
              */
-            let ty = match &*ptr_ty.as_ref() {
-                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
-                _ => panic!("Global Variable must be a pointer!"),
-            };
+            let ty = global_var.as_ref().explicit_ty.clone();
             let ty_size = ty.as_ref().size();
             let ty_alignment = ty.as_ref().alignment();
 
@@ -841,10 +829,7 @@ impl Interpreter {
             match initializer {
                 crate::bitcode::operand::Operand::Constant(dst) => {
                     /* Get pointee-type of global variable */
-                    let pointee_ty = match &*global_var.typed().as_ref() {
-                        ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
-                        _ => panic!("Global Variable must be a pointer!"),
-                    };
+                    let pointee_ty = global_var.as_ref().explicit_ty.clone();
 
                     /* Get val of global variable (pointer) */
                     let address_data = match dst_var_value {
@@ -853,7 +838,7 @@ impl Interpreter {
                     };
 
                     /* Check type */
-                    assert!(pointee_ty == dst.as_ref().typed());
+                    assert!(pointee_ty == dst.as_ref().typed(), "Expected: {}, Got: {}", pointee_ty, dst.as_ref().typed());
 
                     /* Create temporary dst_value */
                     let mut dst_value = value::Value::new(address_data, pointee_ty);

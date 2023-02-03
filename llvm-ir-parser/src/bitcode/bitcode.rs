@@ -720,10 +720,7 @@ impl Bitcode {
 
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
-            let ty = match &*global_variable.typed().as_ref() {
-                ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
-                _ => panic!("All global variables must have a pointer type!"),
-            };
+            let ty = global_variable.explicit_ty.clone();
 
             write!(writer, "{} =", global_variable).unwrap();
 
