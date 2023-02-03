@@ -125,8 +125,8 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<ICmp>, error::JitError> {
         /* Parse left_src_operand */
-        let left_src_operand = match record.operands.get(0) {
-            Some(left_src_operand) => *left_src_operand,
+        let left_src_operand_idx = match record.operands.get(0) {
+            Some(left_src_operand_idx) => *left_src_operand_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!("Unable to process left source operand of icmp: {}", error);
@@ -134,7 +134,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
 
-        let left_src_operand = match self.get_operand(left_src_operand) {
+        let left_src_operand = match self.get_operand(left_src_operand_idx) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -144,8 +144,8 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
         };
 
         /* Parse right_src_operand */
-        let right_src_operand = match record.operands.get(1) {
-            Some(right_src_operand) => *right_src_operand,
+        let right_src_operand_idx = match record.operands.get(1) {
+            Some(right_src_operand_idx) => *right_src_operand_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!("Unable to process right source operand of icmp: {}", error);
@@ -153,7 +153,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
 
-        let right_src_operand = match self.get_operand(right_src_operand) {
+        let right_src_operand = match self.get_operand(right_src_operand_idx) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -161,6 +161,16 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
                 return Err(error);
             }
         };
+
+        /* XXX: Try to resolve Ce* constants (if necassary) */
+        let left_operand_type = left_src_operand.typed();
+        let left_src_operand = self
+            .get_plain_operand(left_src_operand_idx, left_operand_type.clone())
+            .unwrap();
+        let right_operand_type = right_src_operand.typed();
+        let right_src_operand = self
+            .get_plain_operand(right_src_operand_idx, right_operand_type.clone())
+            .unwrap();
 
         /* Sanity type check */
         if left_src_operand.typed() != right_src_operand.typed() {
