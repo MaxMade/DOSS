@@ -24,7 +24,8 @@ pub enum Constant {
     SetType { ty: ty::TypeRef },
     /// The `NULL` value.
     Null { ty: ty::TypeRef },
-    // Undef,
+    /// The `UNDEFINED` value.
+    Undef { ty: ty::TypeRef },
     /// A integer integer value.
     Integer { ty: ty::TypeRef, value: isize },
     // WideInteger.
@@ -116,6 +117,7 @@ impl Constant {
                 asm_string: _,
                 constraints_string: _,
             } => ty.as_ref().size(),
+            Constant::Undef { ty } => ty.as_ref().size(),
         }
     }
 
@@ -149,6 +151,7 @@ impl Constant {
                 offsets: _,
             } => ty.as_ref().alignment(),
             Constant::Inlineasm { ty, .. } => ty.as_ref().alignment(),
+            Constant::Undef { ty } => ty.as_ref().alignment(),
         }
     }
 }
@@ -236,6 +239,7 @@ impl Display for Constant {
                     constraints_string.trim()
                 )
             }
+            Constant::Undef { ty: _ } => write!(f, "undef"),
         }
     }
 }
@@ -616,14 +620,26 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
-                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        log::error!("Unable to parse type of constant entry: {}", error);
                         return Err(error);
                     }
                 };
 
                 Constant::Null { ty }
             }
-            codes::constant_code::ConstantCode::Undef => todo!(),
+            codes::constant_code::ConstantCode::Undef => {
+                /* Get current type (from Settype entry) */
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse type of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Constant::Undef { ty }
+            }
             codes::constant_code::ConstantCode::Integer => todo!(),
             codes::constant_code::ConstantCode::WideInteger => todo!(),
             codes::constant_code::ConstantCode::Float => {
@@ -1061,6 +1077,7 @@ impl Typed for Constant {
             Constant::Data { ty, .. } => ty.clone(),
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
             Constant::Inlineasm { ty, .. } => ty.clone(),
+            Constant::Undef { ty } => ty.clone(),
         }
     }
 }
