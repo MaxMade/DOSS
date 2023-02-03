@@ -653,7 +653,24 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
             }
             codes::constant_code::ConstantCode::Aggregate => todo!(),
             codes::constant_code::ConstantCode::String => todo!(),
-            codes::constant_code::ConstantCode::CString => todo!(),
+            codes::constant_code::ConstantCode::CString => {
+                let mut string = String::new();
+                for operand in record.operands.iter() {
+                    string.push(char::from_u32(*operand as u32).unwrap_or('�'));
+                }
+
+                /* Get current type (from Settype entry) */
+                let ty = match &self.current_settype {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to parse Integer of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                Constant::CString { ty, value: string }
+            }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
             codes::constant_code::ConstantCode::CeCast => todo!(),
             codes::constant_code::ConstantCode::CeGep => todo!(),
@@ -753,7 +770,12 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
 
                 /* XXX: Edge-Case for global variables! */
                 let mut dst_ty = match &src_operand {
-                    operand::Operand::GlobalVariable(global_var) => ty::TypeRef::new(ty::Type::Pointer { ty: global_var.as_ref().explicit_ty.clone(), addr_space: 0 }),
+                    operand::Operand::GlobalVariable(global_var) => {
+                        ty::TypeRef::new(ty::Type::Pointer {
+                            ty: global_var.as_ref().explicit_ty.clone(),
+                            addr_space: 0,
+                        })
+                    }
                     _ => dst_ty,
                 };
 
