@@ -690,7 +690,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                let _src_ty = match self.get_type(src_ty) {
+                let src_ty = match self.get_type(src_ty) {
                     Some(src_ty) => src_ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -749,7 +749,14 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                 }
 
                 /* Calculate destination type */
-                let mut dst_ty = src_operand.typed();
+                let dst_ty = src_ty;
+
+                /* XXX: Edge-Case for global variables! */
+                let mut dst_ty = match &src_operand {
+                    operand::Operand::GlobalVariable(global_var) => ty::TypeRef::new(ty::Type::Pointer { ty: global_var.as_ref().explicit_ty.clone(), addr_space: 0 }),
+                    _ => dst_ty,
+                };
+
                 for offset in &offsets {
                     match &*dst_ty.clone().as_ref() {
                         ty::Type::Pointer { ty, addr_space: _ } => {
