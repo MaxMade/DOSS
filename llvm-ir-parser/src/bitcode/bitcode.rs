@@ -1422,6 +1422,14 @@ impl Bitcode {
                 }
             };
 
+            /* XXX: Overwrite dst_ty in case of inttoptr */
+            let dst_ty = match opcode {
+                codes::opcode::CastOpcode::IntToPtr => {
+                    ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 })
+                }
+                _ => dst_ty,
+            };
+
             let dst_operand = match function.as_mut().alloc_local_variable(dst_ty.clone()) {
                 Ok(operand) => operand,
                 Err(error) => {

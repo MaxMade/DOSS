@@ -270,6 +270,14 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
             }
         };
 
+        /* XXX: Overwrite dst_ty in case of inttoptr */
+        let dst_ty = match opcode {
+            codes::opcode::CastOpcode::IntToPtr => {
+                ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 })
+            }
+            _ => dst_ty,
+        };
+
         /* Allocate new (destination) local variable */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
