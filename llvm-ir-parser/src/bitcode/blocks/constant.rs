@@ -35,9 +35,8 @@ pub enum Constant {
         ty: ty::TypeRef,
         values: Vec<operand::Operand>,
     },
-    // String.
-    /// A C-style string value.
-    CString { ty: ty::TypeRef, value: String },
+    /// A (C-style) string value.
+    String { ty: ty::TypeRef, value: String },
     // CeBinop.
     /// The result of an `*cast` operation.
     CeCast {
@@ -95,7 +94,7 @@ impl Constant {
             Constant::Integer { ty, .. } => ty.as_ref().size(),
             Constant::Float { ty, .. } => ty.as_ref().size(),
             Constant::Aggregate { ty, values: _ } => ty.as_ref().size(),
-            Constant::CString { ty, value: _ } => ty.as_ref().size(),
+            Constant::String { ty, value: _ } => ty.as_ref().size(),
             Constant::CeCast {
                 opcode: _,
                 ty,
@@ -136,7 +135,7 @@ impl Constant {
             Constant::Integer { ty, .. } => ty.as_ref().alignment(),
             Constant::Float { ty, .. } => ty.as_ref().alignment(),
             Constant::Aggregate { ty, values: _ } => ty.as_ref().alignment(),
-            Constant::CString { ty, value: _ } => ty.as_ref().alignment(),
+            Constant::String { ty, value: _ } => ty.as_ref().alignment(),
             Constant::CeCast {
                 opcode: _,
                 ty,
@@ -161,7 +160,7 @@ impl Display for Constant {
         match self {
             Constant::Integer { ty: _, value } => write!(f, "{}", value),
             Constant::Float { ty: _, value } => write!(f, "{}", value),
-            Constant::CString { ty: _, value } => write!(f, "c\"{}\\00\"", value),
+            Constant::String { ty: _, value } => write!(f, "c\"{}\\00\"", value),
             Constant::Aggregate { ty: _, values } => {
                 let list: Vec<String> = values
                     .iter()
@@ -425,8 +424,8 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     values: constants,
                 }
             }
-            codes::constant_code::ConstantCode::String => todo!(),
-            codes::constant_code::ConstantCode::CString => {
+            codes::constant_code::ConstantCode::String
+            | codes::constant_code::ConstantCode::CString => {
                 /* Parse string */
                 let array = match record.values.get(1) {
                     Some(array) => array,
@@ -474,7 +473,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                Constant::CString { ty, value: string }
+                Constant::String { ty, value: string }
             }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
             codes::constant_code::ConstantCode::CeCast => {
@@ -669,7 +668,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                Constant::CString { ty, value: string }
+                Constant::String { ty, value: string }
             }
             codes::constant_code::ConstantCode::CeBinop => todo!(),
             codes::constant_code::ConstantCode::CeCast => todo!(),
@@ -1057,7 +1056,7 @@ impl Typed for Constant {
             Constant::Integer { ty, .. } => ty.clone(),
             Constant::Float { ty, .. } => ty.clone(),
             Constant::Aggregate { ty, .. } => ty.clone(),
-            Constant::CString { ty, .. } => ty.clone(),
+            Constant::String { ty, .. } => ty.clone(),
             Constant::CeCast { ty, .. } => ty.clone(),
             Constant::Data { ty, .. } => ty.clone(),
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
