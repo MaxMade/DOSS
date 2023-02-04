@@ -243,26 +243,6 @@ pub enum JitError {
     /// The bitcode parser may return this error if e.g. an instruction references an non-existing
     /// metadata on the global stack.
     UnknownMetadata,
-    /// Invalid Entry Function.
-    ///
-    /// The bitcode interpreter/JIT may return this error if the signature of the entry function does not
-    /// match the expected types.
-    InvalidEntryFunction,
-    /// Invalid Program Counter.
-    ///
-    /// The bitcode interpreter/JIT may return this error if the interpreter/JIT tries to execute
-    /// non-existing code.
-    InvalidPC,
-    /// Out of memory.
-    ///
-    /// The bitcode interpreter/JIT may return this error if an allocation (for example the data segment)
-    /// fails.
-    OutOfMemory,
-    /// Detected Poison Value.
-    ///
-    /// The bitcode parser/interpreter/JIT may return this error as the result of an errnoeous operation. For more
-    /// details, see [Poison Values](https://llvm.org/docs/LangRef.html#poison-values).
-    PoisonValue,
 }
 
 impl Display for JitError {
@@ -411,18 +391,6 @@ impl Display for JitError {
                 write!(f, "Unkown metadata")
             }
 
-            JitError::InvalidEntryFunction => {
-                write!(f, "Invalid signature for entry function")
-            }
-            JitError::InvalidPC => {
-                write!(f, "Invalid program counter")
-            }
-            JitError::OutOfMemory => {
-                write!(f, "Out of memory")
-            }
-            JitError::PoisonValue => {
-                write!(f, "Generate poison value due to undefined behaviour")
-            }
             JitError::InvalidIdentifier => {
                 write!(f, "Invalid identifier")
             }
