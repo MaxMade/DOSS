@@ -135,7 +135,7 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let true_operand = match self.get_operand(true_operand) {
+        let true_operand = match self.get_or_create_operand_rev(true_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -160,7 +160,7 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let false_operand = match self.get_operand(false_operand) {
+        let false_operand = match self.get_or_create_operand_rev(false_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -185,7 +185,7 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let condition_operand = match self.get_operand(condition_operand) {
+        let condition_operand = match self.get_or_create_operand_rev(condition_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -224,8 +224,7 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         let select = instruction::Instruction::Select(Select {
             pc: self.allocate_pc(),

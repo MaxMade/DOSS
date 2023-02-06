@@ -1,7 +1,6 @@
 use core::marker::PhantomData;
 use std::collections::HashMap;
 use std::collections::HashSet;
-use std::collections::VecDeque;
 use std::io;
 
 use crate::bitcode::abbreviation_definition;
@@ -110,7 +109,7 @@ pub struct Bitcode {
     /// Operands Stack.
     ///
     /// See [Operand](crate::bitcode::operand::Operand).
-    pub(in crate::bitcode) operands: VecDeque<operand::OperandRef>,
+    pub(in crate::bitcode) operands: Vec<operand::OperandRef>,
     /// **Internal** flag to ignore metadata.
     pub(in crate::bitcode) ignore_metadata: bool,
 
@@ -143,14 +142,23 @@ pub struct Bitcode {
         Vec<Vec<abbreviation_definition::AbbreviationDefinition>>,
     /// **Internal** type idx.
     ///
-    /// The LLVM bitcode format allows forward references to metadata entries. Hereby, the
+    /// The LLVM bitcode format allows forward references to type entries. Hereby, the
     /// `Bitcode` parser may create uninitialized entries which will be replaced at the time of
     /// definition. Therefore, it must keep track of the next valid index within the actual
-    /// metadata table.
+    /// type table.
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub(in crate::bitcode) type_idx: usize,
+    /// See [type](crate::bitcode::blocks::type::type).
+    pub(in crate::bitcode) current_type_idx: usize,
     pub(in crate::bitcode) current_name_struct_type: Option<String>,
+    /// **Internal** operand idx.
+    ///
+    /// The LLVM bitcode format allows forward references to operand entries. Hereby, the
+    /// `Bitcode` parser may create uninitialized entries which will be replaced at the time of
+    /// definition. Therefore, it must keep track of the next valid index within the actual
+    /// operand table.
+    ///
+    /// See [operand](crate::bitcode::blocks::operand::operand).
+    pub(in crate::bitcode) current_operand_idx: usize,
     /// **Internal** stack of operand lengths.
     ///
     /// Each function block may add new operands such as constants or local variables to the global
@@ -281,8 +289,9 @@ impl Bitcode {
             abbreviation_id_width_stack: vec![INITIAL_ABBREVIATION_ID_WIDTH],
             block_id_stack: vec![],
             abbreviation_definition_stack: vec![],
-            type_idx: 0,
+            current_type_idx: 0,
             current_name_struct_type: None,
+            current_operand_idx: 0,
             operands_len_stack: vec![],
             metadata_len_stack: vec![],
             global_abbreviation_definitions_map: HashMap::new(),
@@ -290,7 +299,7 @@ impl Bitcode {
             attribute_group_table: HashMap::new(),
             attributes: vec![],
             current_settype: None,
-            operands: VecDeque::new(),
+            operands: vec![],
             current_function_idx: 0,
             current_metadata_idx: 0,
             current_metadata_name: None,
@@ -938,7 +947,7 @@ impl Bitcode {
             self.abbreviation_id_width_stack.len() == self.abbreviation_definition_stack.len() + 1
         );
         if codes::block_id::BlockID::Function == block_id {
-            self.operands_len_stack.push(self.operands.len());
+            self.operands_len_stack.push(self.current_operand_idx);
             self.metadata_len_stack.push(self.metadata.len());
         }
 
@@ -1097,7 +1106,7 @@ impl Bitcode {
              * resolved upon exiting.
              */
             let function = match self.functions.get(self.current_function_idx) {
-                Some(function) => function,
+                Some(function) => function.clone(),
                 None => {
                     let error = error::JitError::UnknownFunction;
                     log::error!("Unable to identify finished function: {}", error);
@@ -1111,7 +1120,7 @@ impl Bitcode {
                             - phi.cur_operand_idx as isize
                             + src_operand_offset;
                         let offset = offset as usize;
-                        let src_operand = match self.get_operand(offset) {
+                        let src_operand = match self.get_or_create_operand_rev(offset) {
                             Some(src_operand) => src_operand,
                             None => {
                                 let error = error::JitError::UnknownOperand;
@@ -1134,8 +1143,9 @@ impl Bitcode {
             /* Pop old operands from global operand stack */
             let old_operands_len = self.operands_len_stack.pop().unwrap();
             while self.operands.len() > old_operands_len {
-                self.operands.pop_front();
+                self.operands.pop();
             }
+            self.current_operand_idx = self.operands.len();
 
             /* Pop old metadata from global metadata stack */
             let old_metadata_len = self.metadata_len_stack.pop().unwrap();
@@ -1144,28 +1154,6 @@ impl Bitcode {
             }
 
             self.current_metadata_idx = self.metadata.len();
-        }
-
-        /* Update constant initializer value of global variables */
-        if let codes::block_id::BlockID::Module = block_id {
-            for mut global_variable in self.global_variables.iter().map(|e| e.as_mut()) {
-                if global_variable.init_val_idx == 0 {
-                    continue;
-                }
-
-                let operand = match self
-                    .operands
-                    .get(self.operands.len() - global_variable.init_val_idx)
-                {
-                    Some(operand) => operand,
-                    None => {
-                        let error = error::JitError::UnknownOperand;
-                        log::error!("Unable to read initializer operand of global variable within module description: {}", error);
-                        return Err(error);
-                    }
-                };
-                global_variable.initializer = Some(operand.clone());
-            }
         }
 
         Ok(())
@@ -1521,14 +1509,7 @@ impl Bitcode {
                 src_ty: src_operand.as_ref().typed(),
                 src_operand: src_operand.clone(),
                 dst_operand,
-                offsets: offsets
-                    .iter()
-                    .map(|e| {
-                        let operand = operand::Operand::Constant(e.clone());
-                        let operand = operand::OperandRef::new(operand);
-                        operand
-                    })
-                    .collect(),
+                offsets: offsets.iter().cloned().collect(),
             });
             log::info!("{}", gep);
 

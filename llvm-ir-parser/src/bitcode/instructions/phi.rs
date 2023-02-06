@@ -222,8 +222,7 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         assert!(basic_block_ids.len() == src_operands.len());
         let phi = instruction::Instruction::Phi(Phi {

@@ -147,7 +147,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let src_operand = match self.get_operand(*src_operand) {
+        let src_operand = match self.get_or_create_operand_rev(*src_operand) {
             Some(constant) => constant.clone(),
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -273,8 +273,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         let load = instruction::Instruction::Load(Load {
             pc,

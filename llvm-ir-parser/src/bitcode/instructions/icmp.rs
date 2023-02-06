@@ -134,7 +134,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
 
-        let left_src_operand = match self.get_operand(left_src_operand_idx) {
+        let left_src_operand = match self.get_or_create_operand_rev(left_src_operand_idx) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -153,7 +153,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
 
-        let right_src_operand = match self.get_operand(right_src_operand_idx) {
+        let right_src_operand = match self.get_or_create_operand_rev(right_src_operand_idx) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -262,8 +262,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         let icmp = instruction::Instruction::ICmp(ICmp {
             pc: self.allocate_pc(),

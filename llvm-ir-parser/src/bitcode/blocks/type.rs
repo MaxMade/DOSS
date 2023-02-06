@@ -1105,14 +1105,14 @@ impl bitcode::Bitcode {
 
     pub(crate) fn add_type_definition(&mut self, ty: TypeRef) {
         // Add new default entry (if necessary)
-        while self.type_idx >= self.types.len() {
+        while self.current_type_idx >= self.types.len() {
             self.types.push(TypeRef::new(Type::__UNINITIALIZED));
         }
 
         // Update entry
-        *self.types[self.type_idx].as_mut() = reference::Reference::try_unwrap(ty).unwrap();
+        *self.types[self.current_type_idx].as_mut() = reference::Reference::try_unwrap(ty).unwrap();
 
         // Increment type index
-        self.type_idx += 1;
+        self.current_type_idx += 1;
     }
 }

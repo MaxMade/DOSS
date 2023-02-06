@@ -18,6 +18,7 @@ use super::reference;
 /// Internally, all operands are organizied in form of a stack.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Operand {
+    __UNINITIALIZED,
     /// Constant.
     ///
     /// See [Constant](crate::bitcode::blocks::constant::Constant).
@@ -39,6 +40,7 @@ pub enum Operand {
 impl Operand {
     pub fn size(&self) -> usize {
         match self {
+            Operand::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
             Operand::Constant(operand) => operand.as_ref().size(),
             Operand::Function(operand) => operand.typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
@@ -49,6 +51,9 @@ impl Operand {
     #[allow(dead_code)]
     pub fn alignment(&self) -> usize {
         match self {
+            Operand::__UNINITIALIZED => {
+                panic!("Unable to determine alignment of '__UNINITIALIZED'!")
+            }
             Operand::Constant(operand) => operand.as_ref().alignment(),
             Operand::Function(_) => panic!("Unable to determine alignment of Function"),
             Operand::GlobalVariable(operand) => operand.as_ref().alignment(),
@@ -60,6 +65,7 @@ impl Operand {
 impl Display for Operand {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Operand::__UNINITIALIZED => write!(f, "__UNINITIALIZED",),
             Operand::Constant(operand) => write!(f, "{}", operand),
             Operand::Function(operand) => write!(f, "{}", operand),
             Operand::GlobalVariable(operand) => write!(f, "{}", operand),
@@ -71,6 +77,7 @@ impl Display for Operand {
 impl Typed for Operand {
     fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         match self {
+            Operand::__UNINITIALIZED => ty::TypeRef::new(ty::Type::__UNINITIALIZED),
             Operand::Constant(entry) => entry.typed(),
             Operand::Function(entry) => entry.typed(),
             Operand::GlobalVariable(entry) => entry.typed(),
@@ -85,53 +92,60 @@ pub type OperandRef = reference::Reference<Operand>;
 impl bitcode::bitcode::Bitcode {
     /// Try to get operand from internal operand stack.
     ///
-    /// * `idx`: Index of the referenced operand
-    pub fn get_operand(&self, idx: usize) -> Option<OperandRef> {
+    /// * `idx`: 1-based index of the referenced operand
+    pub fn get_or_create_operand_rev(&mut self, idx: usize) -> Option<OperandRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;
         }
 
-        return self.operands.get(idx - 1).cloned();
+        // In case of a forward reference, create default value entry
+        while idx > self.current_operand_idx {
+            todo!("TODO: Implement forward references to for operands");
+        }
+
+        return Some(self.operands[self.current_operand_idx - idx].clone());
     }
 
     /// Add operand to internal operand stack.
     ///
     /// * `operand`: New operand.
-    pub fn add_operand(&mut self, operand: OperandRef) {
-        self.operands.push_front(operand);
+    pub fn add_operand(&mut self, operand: Operand) -> OperandRef {
+        // Add new default entry (if necessary)
+        while self.current_operand_idx >= self.operands.len() {
+            self.operands
+                .push(OperandRef::new(Operand::__UNINITIALIZED));
+        }
+
+        // Update entry
+        *self.operands[self.current_operand_idx].as_mut() = operand;
+        let ret = self.operands[self.current_operand_idx].clone();
+
+        // Increment operand index
+        self.current_operand_idx += 1;
+
+        return ret;
     }
 
     /// Try to get constant form internal operand stack
     ///
     /// * `idx`: Index of the referenced operand
-    pub fn get_constant(&self, idx: usize) -> Option<constant::ConstantRef> {
-        /* Zero is an invalid index */
-        if idx == 0 {
-            return None;
-        }
-
-        /* Catch out-of-bounds access */
-        if idx >= self.operands.len() {
-            return None;
+    pub fn get_or_create_operand(&mut self, idx: usize) -> OperandRef {
+        // In case of a forward reference, create default value entry
+        while idx >= self.operands.len() {
+            self.operands
+                .push(OperandRef::new(Operand::__UNINITIALIZED));
         }
 
         /* Return shallow copy of constant (if possible) */
-        if let Operand::Constant(constant) = &*self.operands[self.operands.len() - idx - 1].as_ref()
-        {
-            return Some(constant.clone());
-        }
-
-        /* Otherwise, return None */
-        return None;
+        return self.operands[idx].clone();
     }
 
     /// Add constant to internal operand stack.
     ///
     /// * `constant`: New constant
     pub fn add_constant(&mut self, constant: constant::ConstantRef) {
-        self.operands
-            .push_front(OperandRef::new(Operand::Constant(constant)));
+        self.add_operand(Operand::Constant(constant));
     }
 
     /// Get plain operand from internal operand stack.
@@ -146,7 +160,7 @@ impl bitcode::bitcode::Bitcode {
         idx: usize,
         context: ty::TypeRef,
     ) -> Result<OperandRef, error::JitError> {
-        let operand = match self.get_operand(idx) {
+        let operand = match self.get_or_create_operand_rev(idx) {
             Some(operand) => operand,
             None => {
                 let error = error::JitError::UnknownOperand;

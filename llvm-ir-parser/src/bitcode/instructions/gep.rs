@@ -266,7 +266,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                     }
                 };
 
-                let src_operand = match self.get_operand(src_operand) {
+                let src_operand = match self.get_or_create_operand_rev(src_operand) {
                     Some(constant) => constant,
                     None => {
                         let error = error::JitError::UnknownOperand;
@@ -306,7 +306,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                         }
                     };
 
-                    let offset = match self.get_operand(offset) {
+                    let offset = match self.get_or_create_operand_rev(offset) {
                         Some(constant) => constant,
                         None => {
                             let error = error::JitError::UnknownOperand;
@@ -419,8 +419,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         let gep = instruction::Instruction::Gep(Gep {
             pc: self.allocate_pc(),

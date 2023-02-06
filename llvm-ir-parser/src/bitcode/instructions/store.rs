@@ -137,7 +137,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = match self.get_operand(dst_operand) {
+        let dst_operand = match self.get_or_create_operand_rev(dst_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;

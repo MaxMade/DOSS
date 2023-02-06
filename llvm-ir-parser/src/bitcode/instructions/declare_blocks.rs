@@ -62,7 +62,6 @@ impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
         };
         for parameter in function.as_mut().parameters.iter() {
             let operand = operand::Operand::LocalVariable(parameter.clone());
-            let operand = operand::OperandRef::new(operand);
             self.add_operand(operand);
         }
 

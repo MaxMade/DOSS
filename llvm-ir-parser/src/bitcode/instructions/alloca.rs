@@ -1,4 +1,3 @@
-use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -200,23 +199,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
 
-        let src_operand = match self.get_constant(src_operand) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to process source operand of alloca: {}", error);
-                return Err(error);
-            }
-        };
-
-        if src_operand.as_ref().typed() != src_type {
-            let error = error::JitError::InvalidRecordOperandType;
-            log::error!("Unexpected source operand type: {}", error);
-            return Err(error);
-        }
-
-        let src_operand = operand::Operand::Constant(src_operand);
-        let src_operand = operand::OperandRef::new(src_operand);
+        let src_operand = self.get_or_create_operand(src_operand);
 
         /* Parse alignment */
         let alignment = match record.operands.get(3) {
@@ -255,8 +238,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         let alloca = instruction::Instruction::Alloca(Alloca {
             pc: self.allocate_pc(),

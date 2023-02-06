@@ -3,8 +3,7 @@ use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
 use crate::bitcode::bitreader;
-use crate::bitcode::blocks::constant;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
@@ -27,7 +26,7 @@ pub enum Metadata {
     ///
     /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
     Value {
-        value: constant::ConstantRef,
+        value: operand::OperandRef,
     },
 
     /// Metadata value with forward reference to constant.
@@ -728,7 +727,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
 
-                let ty = match self.get_type(type_idx) {
+                let _ty = match self.get_type(type_idx) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -747,25 +746,10 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
                     }
                 };
 
-                match self.get_constant(value_idx) {
-                    Some(value) => {
-                        if value.as_ref().typed() != ty {
-                            let error = error::JitError::NonCompatibleType;
-                            log::error!("Detected type error of metadata value entry: {}", error);
-                            return Err(error);
-                        }
-
-                        let metadata = Metadata::Value { value };
-                        log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
-                        self.update_metadata(metadata);
-                    }
-                    None => {
-                        log::warn!("Found forwarded metadata value!");
-                        let metadata = Metadata::ForwardedValue { value_idx };
-                        log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
-                        self.update_metadata(metadata);
-                    }
-                };
+                let value = self.get_or_create_operand(value_idx);
+                let metadata = Metadata::Value { value };
+                log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
+                self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
                 let mut values = Vec::new();

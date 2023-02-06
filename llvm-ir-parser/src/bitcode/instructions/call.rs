@@ -137,6 +137,9 @@ impl Display for Call {
                 operand::Operand::LocalVariable(entry) => {
                     format!("{} {}", entry.as_ref().typed(), entry)
                 }
+                operand::Operand::__UNINITIALIZED => {
+                    panic!("Unable to display __UNINITIALIZED operand of call instruction!");
+                }
             })
             .collect();
         write!(f, "{}", parameter_list.join(", "))?;
@@ -264,7 +267,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let func_operand = match self.get_operand(func_operand) {
+        let func_operand = match self.get_or_create_operand_rev(func_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -300,8 +303,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                         };
 
                     let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
-                    let dst_operand = operand::OperandRef::new(dst_operand);
-                    self.add_operand(dst_operand.clone());
+                    let dst_operand = self.add_operand(dst_operand);
                     Some(dst_operand)
                 }
                 _ => {
@@ -331,7 +333,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
         /* Parse remaining parameters */
         let mut parameter_operands = Vec::new();
         for parameter_operand in &record.operands[4..] {
-            let parameter_operand = match self.get_operand(*parameter_operand) {
+            let parameter_operand = match self.get_or_create_operand_rev(*parameter_operand) {
                 Some(constant) => constant,
                 None => {
                     let error = error::JitError::UnknownOperand;
@@ -455,8 +457,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 };
 
                 let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
-                let dst_operand = operand::OperandRef::new(dst_operand);
-                self.add_operand(dst_operand.clone());
+                let dst_operand = self.add_operand(dst_operand);
                 Some(dst_operand)
             }
             _ => {
