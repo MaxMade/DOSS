@@ -677,7 +677,9 @@ impl ProcessRecord<Function> for bitcode::Bitcode {
             self.functions.push(function.clone());
         }
         self.declared_functions.push(function.clone());
-        self.add_operand(operand::Operand::Function(function));
+        let operand = operand::Operand::Function(function);
+        let operand = operand::OperandRef::new(operand);
+        self.add_operand(operand);
 
         return Ok(PhantomData::default());
     }

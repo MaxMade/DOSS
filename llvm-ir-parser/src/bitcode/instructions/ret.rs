@@ -33,7 +33,7 @@ pub struct Ret {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Optional return value.
-    pub operand: Option<operand::Operand>,
+    pub operand: Option<operand::OperandRef>,
 }
 
 impl ProgramCounter for Ret {
@@ -53,11 +53,11 @@ impl BinaryInstruction for Ret {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -73,7 +73,7 @@ impl UnaryInstruction for Ret {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -83,7 +83,7 @@ impl HasDestinationOperand for Ret {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -91,7 +91,7 @@ impl HasDestinationOperand for Ret {
 impl Display for Ret {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if let Some(operand) = &self.operand {
-            write!(f, "ret {} {}", operand.typed(), operand)
+            write!(f, "ret {} {}", operand.as_ref().typed(), operand)
         } else {
             write!(f, "ret void")
         }
@@ -174,13 +174,13 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
         };
 
         /* Type compatibility check: Return type must match type of operand */
-        if operand.typed() != function.as_ref().ret_ty {
+        if operand.as_ref().typed() != function.as_ref().ret_ty {
             let error = error::JitError::NonCompatibleType;
             log::error!(
                 "Unable to process ret instruction (with operand): {} (expected: {}, got: {})",
                 error,
                 function.as_ref().typed(),
-                operand.typed()
+                operand.as_ref().typed()
             );
             return Err(error);
         }

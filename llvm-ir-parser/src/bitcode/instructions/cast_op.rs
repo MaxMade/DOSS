@@ -87,9 +87,9 @@ pub struct CastOp {
     /// Source type.
     pub src_ty: ty::TypeRef,
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     /// Source operand.
-    pub src_operand: operand::Operand,
+    pub src_operand: operand::OperandRef,
     // Cast opcode
     pub opcode: codes::opcode::CastOpcode,
 }
@@ -111,11 +111,11 @@ impl BinaryInstruction for CastOp {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -131,7 +131,7 @@ impl UnaryInstruction for CastOp {
         true
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         self.src_operand.clone()
     }
 }
@@ -141,7 +141,7 @@ impl HasDestinationOperand for CastOp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -202,7 +202,7 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
             }
         };
 
-        let src_ty = src_operand.typed();
+        let src_ty = src_operand.as_ref().typed();
 
         /* Parse destination type */
         let dst_ty = match record.values.get(2) {
@@ -302,6 +302,7 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let cast_op = instruction::Instruction::CastOp(CastOp {

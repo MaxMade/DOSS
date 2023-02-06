@@ -3,6 +3,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
+use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -34,7 +35,7 @@ pub enum Constant {
     /// An `AGGREGATE` constant describes either an array or struct constant.
     Aggregate {
         ty: ty::TypeRef,
-        values: Vec<operand::Operand>,
+        values: Vec<operand::OperandRef>,
     },
     /// A (C-style) string value.
     String { ty: ty::TypeRef, value: String },
@@ -43,7 +44,7 @@ pub enum Constant {
     CeCast {
         opcode: codes::opcode::CastOpcode,
         ty: ty::TypeRef,
-        operand: operand::Operand,
+        operand: operand::OperandRef,
     },
     // CeGep,
     // CeSelect,
@@ -55,13 +56,13 @@ pub enum Constant {
     CeInboundsGep {
         in_bounds: bool,
         ty: ty::TypeRef,
-        src_operand: operand::Operand,
-        offsets: Vec<operand::Operand>,
+        src_operand: operand::OperandRef,
+        offsets: Vec<constant::ConstantRef>,
     },
     // Blockaddress,
     Data {
         ty: ty::TypeRef,
-        values: Vec<operand::Operand>,
+        values: Vec<operand::OperandRef>,
     },
     // CeGepWithInrangeIndex,
     // CeUnop,
@@ -167,7 +168,7 @@ impl Display for Constant {
             Constant::Aggregate { ty: _, values } => {
                 let list: Vec<String> = values
                     .iter()
-                    .map(|e| format!("{} {}", e.typed(), e.to_string()))
+                    .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
                     .collect();
                 write!(f, "{{{}}}", list.join(", "))
             }
@@ -191,7 +192,7 @@ impl Display for Constant {
                     "[{}]",
                     values
                         .iter()
-                        .map(|e| format!("{} {}", e.typed(), e.to_string()))
+                        .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
@@ -206,7 +207,13 @@ impl Display for Constant {
                 if *in_bounds {
                     write!(f, " inbounds")?;
                 }
-                write!(f, " ({}, {} {},", ty, src_operand.typed(), src_operand)?;
+                write!(
+                    f,
+                    " ({}, {} {},",
+                    ty,
+                    src_operand.as_ref().typed(),
+                    src_operand
+                )?;
 
                 write!(
                     f,
@@ -784,7 +791,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                 let dst_ty = src_ty;
 
                 /* XXX: Edge-Case for global variables! */
-                let mut dst_ty = match &src_operand {
+                let mut dst_ty = match &*src_operand.as_ref() {
                     operand::Operand::GlobalVariable(global_var) => {
                         ty::TypeRef::new(ty::Type::Pointer {
                             ty: global_var.as_ref().explicit_ty.clone(),
@@ -858,10 +865,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     in_bounds,
                     ty: dst_ty,
                     src_operand,
-                    offsets: offsets
-                        .iter()
-                        .map(|e| operand::Operand::Constant(e.clone()))
-                        .collect(),
+                    offsets,
                 }
             }
             codes::constant_code::ConstantCode::Blockaddress => todo!(),
@@ -901,7 +905,9 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                                         value: *value as isize,
                                     };
                                     let value = ConstantRef::new(value);
-                                    values.push(operand::Operand::Constant(value));
+                                    let value = operand::Operand::Constant(value);
+                                    let value = operand::OperandRef::new(value);
+                                    values.push(value);
                                 }
 
                                 Constant::Data {

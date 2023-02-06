@@ -36,9 +36,9 @@ pub struct Alloca {
     /// Allocated type.
     pub ty: ty::TypeRef,
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     /// Source operand.
-    pub src_operand: operand::Operand,
+    pub src_operand: operand::OperandRef,
     /// Required alignment of destination operand.
     pub alignment: usize,
 }
@@ -60,11 +60,11 @@ impl BinaryInstruction for Alloca {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -80,7 +80,7 @@ impl UnaryInstruction for Alloca {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -90,7 +90,7 @@ impl HasDestinationOperand for Alloca {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -98,7 +98,7 @@ impl HasDestinationOperand for Alloca {
 impl Display for Alloca {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         /* Try to evaluate source operand */
-        let src_operand_value = match &self.src_operand {
+        let src_operand_value = match &*self.src_operand.as_ref() {
             operand::Operand::Constant(constant) => match &*constant.as_ref() {
                 constant::Constant::Integer { value, .. } => Some(*value),
                 _ => panic!("Source operand must be constant integer value!"),
@@ -216,6 +216,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
         }
 
         let src_operand = operand::Operand::Constant(src_operand);
+        let src_operand = operand::OperandRef::new(src_operand);
 
         /* Parse alignment */
         let alignment = match record.operands.get(3) {
@@ -254,6 +255,7 @@ impl ProcessRecord<Alloca> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let alloca = instruction::Instruction::Alloca(Alloca {

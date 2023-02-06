@@ -29,11 +29,11 @@ pub struct BinOp {
     /// *Internal* program counter.
     pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     /// Left source operand.
-    pub left_src_operand: operand::Operand,
+    pub left_src_operand: operand::OperandRef,
     /// Right source operand.
-    pub right_src_operand: operand::Operand,
+    pub right_src_operand: operand::OperandRef,
     /// Opcode.
     pub opcode: codes::opcode::BinaryOpcode,
     /// Signal error upon signed overflow.
@@ -61,11 +61,11 @@ impl BinaryInstruction for BinOp {
         true
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         self.left_src_operand.clone()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         self.right_src_operand.clone()
     }
 }
@@ -75,7 +75,7 @@ impl UnaryInstruction for BinOp {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -91,7 +91,7 @@ impl HasDestinationOperand for BinOp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -109,7 +109,7 @@ impl Display for BinOp {
         if self.poison_non_exact {
             write!(f, " exact")?;
         }
-        write!(f, " {}", self.dst_operand.typed())?;
+        write!(f, " {}", self.dst_operand.as_ref().typed())?;
         write!(f, " {}", self.left_src_operand)?;
         write!(f, ", {}", self.right_src_operand)
     }
@@ -181,13 +181,13 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
         };
 
         /* Check types */
-        if left_src_operand.typed() != right_src_operand.typed() {
+        if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
             let error = error::JitError::NonCompatibleType;
             log::error!(
                 "Unable to process source operands of binOp: {} ({} and {})",
                 error,
-                left_src_operand.typed(),
-                right_src_operand.typed()
+                left_src_operand.as_ref().typed(),
+                right_src_operand.as_ref().typed()
             );
             return Err(error);
         }
@@ -292,7 +292,7 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(left_src_operand.typed())
+            .alloc_local_variable(left_src_operand.as_ref().typed())
         {
             Ok(operand) => operand,
             Err(error) => {
@@ -304,6 +304,7 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let bin_op = instruction::Instruction::BinOp(BinOp {

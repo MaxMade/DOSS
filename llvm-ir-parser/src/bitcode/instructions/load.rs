@@ -35,9 +35,9 @@ pub struct Load {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     /// Source operand.
-    pub src_operand: operand::Operand,
+    pub src_operand: operand::OperandRef,
     /// Required alignment of source operand.
     pub alignment: usize,
     /// Volatile flag.
@@ -61,11 +61,11 @@ impl BinaryInstruction for Load {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -81,7 +81,7 @@ impl UnaryInstruction for Load {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -91,7 +91,7 @@ impl HasDestinationOperand for Load {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -105,8 +105,8 @@ impl Display for Load {
         write!(
             f,
             " {}, {} {}, align {}",
-            self.dst_operand.typed(),
-            self.src_operand.typed(),
+            self.dst_operand.as_ref().typed(),
+            self.src_operand.as_ref().typed(),
             self.src_operand,
             self.alignment
         )
@@ -185,7 +185,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
         };
 
         /* Compatibility Check: Pointee type of source operand must match type of destination operand */
-        if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.typed().as_ref() {
+        if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.as_ref().typed().as_ref() {
             if *ty != dst_type {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
@@ -194,7 +194,9 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 );
                 return Err(error);
             }
-        } else if let ty::Type::OpaquePointer { addr_space: _ } = &*src_operand.typed().as_ref() {
+        } else if let ty::Type::OpaquePointer { addr_space: _ } =
+            &*src_operand.as_ref().typed().as_ref()
+        {
             /* Will be fine (hopefully) ... */
         } else {
             let error = error::JitError::NonCompatibleType;
@@ -270,7 +272,8 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let load = instruction::Instruction::Load(Load {

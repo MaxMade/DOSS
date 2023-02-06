@@ -35,9 +35,9 @@ pub struct Store {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     /// Source operand.
-    pub src_operand: operand::Operand,
+    pub src_operand: operand::OperandRef,
     /// Required alignemnt for destination operand.
     pub alignment: usize,
     /// Volatile flag.
@@ -61,11 +61,11 @@ impl BinaryInstruction for Store {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -81,7 +81,7 @@ impl UnaryInstruction for Store {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -91,7 +91,7 @@ impl HasDestinationOperand for Store {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         panic!();
     }
 }
@@ -105,9 +105,9 @@ impl Display for Store {
         write!(
             f,
             " {} {}, {} {}, align {}",
-            self.src_operand.typed(),
+            self.src_operand.as_ref().typed(),
             self.src_operand,
-            self.dst_operand.typed(),
+            self.dst_operand.as_ref().typed(),
             self.dst_operand,
             self.alignment
         )
@@ -171,8 +171,8 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
         };
 
         /* Compatibility Check: Pointee type of destination operand must match type of source operand */
-        if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.typed().as_ref() {
-            if *ty != src_operand.typed() {
+        if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.as_ref().typed().as_ref() {
+            if *ty != src_operand.as_ref().typed() {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
                     "Unable to store source operand to destination operand: {}",
