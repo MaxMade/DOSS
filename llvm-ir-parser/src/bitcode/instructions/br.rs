@@ -211,7 +211,7 @@ impl ProcessRecord<Br> for bitcode::Bitcode {
                     return Err(error);
                 }
             };
-            let condition = match self.get_operand(condition) {
+            let condition = match self.get_or_create_operand_rev(condition) {
                 Some(constant) => constant,
                 None => {
                     let error = error::JitError::UnknownOperand;

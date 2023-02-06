@@ -1,4 +1,3 @@
-use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
@@ -40,7 +39,7 @@ pub struct Switch {
     pub condition: operand::OperandRef,
 
     /// Compare values.
-    pub values: Vec<constant::ConstantRef>,
+    pub values: Vec<operand::OperandRef>,
 
     /// Default label addressed as BasicBlockID.
     pub default_label: basic_block::BasicBlockID,
@@ -117,7 +116,13 @@ impl Display for Switch {
         )?;
         assert!(self.values.len() == self.labels.len());
         for (value, label) in self.values.iter().zip(self.labels.iter()) {
-            writeln!(f, "      {} {}, label %{}", value.typed(), value, label)?;
+            writeln!(
+                f,
+                "      {} {}, label %{}",
+                value.as_ref().typed(),
+                value,
+                label
+            )?;
         }
         write!(f, "    ]")
     }
@@ -166,7 +171,7 @@ impl ProcessRecord<Switch> for bitcode::Bitcode {
             }
         };
 
-        let condition = match self.get_operand(condition) {
+        let condition = match self.get_or_create_operand_rev(condition) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -193,13 +198,7 @@ impl ProcessRecord<Switch> for bitcode::Bitcode {
         let mut labels = Vec::new();
         let mut operands = record.operands[3..].iter();
         while let (Some(value), Some(label)) = (operands.next(), operands.next()) {
-            let value = match self.get_constant(*value) {
-                Some(constant) => constant,
-                None => {
-                    let error = error::JitError::UnknownOperand;
-                    return Err(error);
-                }
-            };
+            let value = self.get_or_create_operand(*value);
             values.push(value);
             labels.push(*label);
         }

@@ -32,8 +32,6 @@ pub struct GlobalVariable {
     pub(in crate::bitcode) strtab_offset: usize,
     /// **Internal** size within string table.
     pub(in crate::bitcode) strtab_size: usize,
-    /// **Internal** value index of the initializer (if non-zero).
-    pub(in crate::bitcode) init_val_idx: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     pub(in crate::bitcode) section: usize,
     pub(crate) explicit_ty: ty::TypeRef,
@@ -95,7 +93,6 @@ impl GlobalVariable {
         Self {
             strtab_offset: 0,
             strtab_size: 0,
-            init_val_idx: 0,
             section: 0,
             explicit_ty,
             identifier,
@@ -271,17 +268,22 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             }
         };
 
-        /* Try to parse initial value idx */
-        let init_val_idx = match record.operands.get(4) {
-            Some(init_val_idx) => *init_val_idx,
+        /* Try to parse initializer */
+        let initializer = match record.operands.get(4) {
+            Some(initializer) => *initializer,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read initial value idx of global variable entry: {}",
+                    "Unable to read initializer of global variable entry: {}",
                     error
                 );
                 return Err(error);
             }
+        };
+
+        let initializer = match initializer {
+            0 => None,
+            n => Some(self.get_or_create_operand(n - 1)),
         };
 
         /* Try to parse linkage */
@@ -434,11 +436,10 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
-            init_val_idx,
             section,
             explicit_ty,
             identifier: "?".to_string(),
-            initializer: None,
+            initializer,
             alignment: 1 << (alignment - 1),
             ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
@@ -463,7 +464,6 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         let global_variable = GlobalVariableRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
         let global_variable = operand::Operand::GlobalVariable(global_variable);
-        let global_variable = operand::OperandRef::new(global_variable);
         self.add_operand(global_variable);
 
         return Ok(PhantomData::default());
@@ -601,31 +601,36 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
             }
         };
 
-        /* Try to parse initial value idx */
-        let init_val_idx = match record.values.get(5) {
-            Some(init_val_idx) => init_val_idx,
+        /* Try to parse initializer */
+        let initializer = match record.values.get(5) {
+            Some(initializer) => initializer,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!(
-                    "Unable to read initial value idx of global variable entry: {}",
+                    "Unable to read initializer of global variable entry: {}",
                     error
                 );
                 return Err(error);
             }
         };
 
-        let init_val_idx = match init_val_idx {
+        let initializer = match initializer {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
                 let error = error::JitError::InvalidRecordOperandType;
                 log::error!(
-                    "Unable to read initial value idx of global variable entry: {}",
+                    "Unable to read initializer of global variable entry: {}",
                     error
                 );
                 return Err(error);
             }
+        };
+
+        let initializer = match initializer {
+            0 => None,
+            n => Some(self.get_or_create_operand(n - 1)),
         };
 
         /* Try to parse linkage */
@@ -927,11 +932,10 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
-            init_val_idx,
             section,
             explicit_ty,
             identifier: "?".to_string(),
-            initializer: None,
+            initializer,
             alignment: 1 << (alignment - 1),
             ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
@@ -956,8 +960,7 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
         let global_variable = GlobalVariableRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
         let global_variable = operand::Operand::GlobalVariable(global_variable);
-        let global_variable = operand::OperandRef::new(global_variable);
-        self.operands.push_front(global_variable);
+        self.add_operand(global_variable);
 
         return Ok(PhantomData::default());
     }

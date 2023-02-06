@@ -141,7 +141,7 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             }
         };
 
-        let left_src_operand = match self.get_operand(left_src_operand) {
+        let left_src_operand = match self.get_or_create_operand_rev(left_src_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -171,7 +171,7 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             }
         };
 
-        let right_src_operand = match self.get_operand(right_src_operand) {
+        let right_src_operand = match self.get_or_create_operand_rev(right_src_operand) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -304,8 +304,7 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             }
         };
         let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
-        let dst_operand = operand::OperandRef::new(dst_operand);
-        self.add_operand(dst_operand.clone());
+        let dst_operand = self.add_operand(dst_operand);
 
         let bin_op = instruction::Instruction::BinOp(BinOp {
             pc: self.allocate_pc(),

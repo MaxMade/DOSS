@@ -3,7 +3,6 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::operand;
 use crate::bitcode::record;
@@ -57,7 +56,7 @@ pub enum Constant {
         in_bounds: bool,
         ty: ty::TypeRef,
         src_operand: operand::OperandRef,
-        offsets: Vec<constant::ConstantRef>,
+        offsets: Vec<operand::OperandRef>,
     },
     // Blockaddress,
     Data {
@@ -408,15 +407,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         }
                     };
 
-                    let constant = match self.operands.get(self.operands.len() - 1 - idx) {
-                        Some(constant) => constant,
-                        None => {
-                            let error = error::JitError::UnknownOperand;
-                            log::error!("Unable to read Aggregate of constant entry: {}", error);
-                            return Err(error);
-                        }
-                    };
-
+                    let constant = self.get_or_create_operand(idx);
                     constants.push(constant.clone());
                 }
 
@@ -564,14 +555,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         return Err(error);
                     }
                 };
-                let operand = match self.operands.get(self.operands.len() - 1 - operand) {
-                    Some(operand) => operand.clone(),
-                    None => {
-                        let error = error::JitError::UnknownOperand;
-                        log::error!("Unable to read cast operand of constant entry: {}", error);
-                        return Err(error);
-                    }
-                };
+                let operand = self.get_or_create_operand(operand);
 
                 Constant::CeCast {
                     opcode,
@@ -753,17 +737,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     }
                 };
 
-                let src_operand = match self.operands.get(self.operands.len() - 1 - src_operand) {
-                    Some(src_operand) => src_operand.clone(),
-                    None => {
-                        let error = error::JitError::UnknownOperand;
-                        log::error!(
-                            "Unable to process source operand of getelementptr constant: {}",
-                            error
-                        );
-                        return Err(error);
-                    }
-                };
+                let src_operand = self.get_or_create_operand(src_operand);
 
                 /* Parse offsets */
                 let mut offsets = Vec::new();
@@ -773,18 +747,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         continue;
                     }
 
-                    let offset = match self.get_constant(*operand) {
-                        Some(constant) => constant,
-                        None => {
-                            let error = error::JitError::UnknownOperand;
-                            log::error!(
-                                "Unable to process offset of getelementptr constant: {}",
-                                error
-                            );
-                            return Err(error);
-                        }
-                    };
-                    offsets.push(offset);
+                    offsets.push(self.get_or_create_operand(*operand));
                 }
 
                 /* Calculate destination type */
@@ -814,6 +777,18 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                             packed: _,
                             tys,
                         } => {
+                            let offset = match &*offset.as_ref() {
+                                operand::Operand::Constant(constant) => constant.clone(),
+                                _ => {
+                                    let error = error::JitError::UnknownOperand;
+                                    log::error!(
+                                        "Unable to process offset of getelementptr instruction: {}",
+                                        error
+                                    );
+                                    return Err(error);
+                                }
+                            };
+
                             let offset = match &*offset.as_ref() {
                                 crate::bitcode::blocks::constant::Constant::Null { ty: _ } => 0,
                                 crate::bitcode::blocks::constant::Constant::Integer {
