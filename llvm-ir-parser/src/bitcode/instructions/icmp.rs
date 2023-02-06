@@ -35,11 +35,11 @@ pub struct ICmp {
     /// *Internal* program counter.
     pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     /// Left source operand.
-    pub left_src_operand: operand::Operand,
+    pub left_src_operand: operand::OperandRef,
     /// Right source operand.
-    pub right_src_operand: operand::Operand,
+    pub right_src_operand: operand::OperandRef,
     /// Comparision kind.
     pub kind: codes::opcode::CmpPredicateCodes,
 }
@@ -61,11 +61,11 @@ impl BinaryInstruction for ICmp {
         true
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         self.left_src_operand.clone()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         self.right_src_operand.clone()
     }
 }
@@ -81,7 +81,7 @@ impl UnaryInstruction for ICmp {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -91,7 +91,7 @@ impl HasDestinationOperand for ICmp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -103,7 +103,7 @@ impl Display for ICmp {
             "{} = icmp {} {} {}, {}",
             self.dst_operand,
             self.kind,
-            self.left_src_operand.typed(),
+            self.left_src_operand.as_ref().typed(),
             self.left_src_operand,
             self.right_src_operand
         )
@@ -163,27 +163,27 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
         };
 
         /* XXX: Try to resolve Ce* constants (if necassary) */
-        let left_operand_type = left_src_operand.typed();
+        let left_operand_type = left_src_operand.as_ref().typed();
         let left_src_operand = self
             .get_plain_operand(left_src_operand_idx, left_operand_type.clone())
             .unwrap();
-        let right_operand_type = right_src_operand.typed();
+        let right_operand_type = right_src_operand.as_ref().typed();
         let right_src_operand = self
             .get_plain_operand(right_src_operand_idx, right_operand_type.clone())
             .unwrap();
 
         /* Sanity type check */
-        if left_src_operand.typed() != right_src_operand.typed() {
+        if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
             let error = error::JitError::NonCompatibleType;
             log::error!(
                 "Unable to process source operands of icmp: {} ({} and {})",
                 error,
-                left_src_operand.typed(),
-                right_src_operand.typed()
+                left_src_operand.as_ref().typed(),
+                right_src_operand.as_ref().typed()
             );
             return Err(error);
         }
-        match &*left_src_operand.typed().as_ref() {
+        match &*left_src_operand.as_ref().typed().as_ref() {
             ty::Type::Integer { width: _ } => { /* Nothing to do here. */ }
             ty::Type::Pointer {
                 ty: _,
@@ -192,7 +192,7 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here. */ }
             _ => {
                 let error = error::JitError::NonCompatibleType;
-                log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.typed());
+                log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.as_ref().typed());
                 return Err(error);
             }
         }
@@ -261,7 +261,8 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let icmp = instruction::Instruction::ICmp(ICmp {

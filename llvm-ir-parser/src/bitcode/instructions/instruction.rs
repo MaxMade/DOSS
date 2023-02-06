@@ -696,13 +696,13 @@ pub trait BinaryInstruction {
     ///
     /// # Panics
     /// If the provided instruction is a non-binary operation, `get_left_operand` will panic.
-    fn get_left_operand(&self) -> operand::Operand;
+    fn get_left_operand(&self) -> operand::OperandRef;
 
     /// Get right source operand.
     ///
     /// # Panics
     /// If the provided instruction is a non-binary operation, `get_right_operand` will panic.
-    fn get_right_operand(&self) -> operand::Operand;
+    fn get_right_operand(&self) -> operand::OperandRef;
 }
 
 pub trait UnaryInstruction {
@@ -713,7 +713,7 @@ pub trait UnaryInstruction {
     ///
     /// # Panics
     /// If the provided instruction is a non-unary operation, `get_src_operand` will panic.
-    fn get_src_operand(&self) -> operand::Operand;
+    fn get_src_operand(&self) -> operand::OperandRef;
 }
 
 pub trait HasDestinationOperand {
@@ -724,7 +724,7 @@ pub trait HasDestinationOperand {
     ///
     /// # Panics
     /// If the provided instruction has no result, `get_destination_operand` will panic.
-    fn get_destination_operand(&self) -> operand::Operand;
+    fn get_destination_operand(&self) -> operand::OperandRef;
 }
 
 impl ProgramCounter for Instruction {
@@ -814,7 +814,7 @@ impl UnaryInstruction for Instruction {
         }
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         match self {
             Instruction::Alloca(instr) => instr.get_src_operand(),
             Instruction::Store(instr) => instr.get_src_operand(),
@@ -856,7 +856,7 @@ impl BinaryInstruction for Instruction {
         }
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         match self {
             Instruction::Alloca(instr) => instr.get_left_operand(),
             Instruction::Store(instr) => instr.get_left_operand(),
@@ -876,7 +876,7 @@ impl BinaryInstruction for Instruction {
         }
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         match self {
             Instruction::Alloca(instr) => instr.get_right_operand(),
             Instruction::Store(instr) => instr.get_right_operand(),
@@ -918,7 +918,7 @@ impl HasDestinationOperand for Instruction {
         }
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         match self {
             Instruction::Alloca(instr) => instr.get_destination_operand(),
             Instruction::Store(instr) => instr.get_destination_operand(),

@@ -42,10 +42,10 @@ pub struct Phi {
     pub(crate) cur_operand_idx: usize,
 
     /// Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
 
     /// Source operands.
-    pub src_operands: Vec<(basic_block::BasicBlockID, operand::Operand)>,
+    pub src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
 }
 
 impl ProgramCounter for Phi {
@@ -65,11 +65,11 @@ impl BinaryInstruction for Phi {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -85,7 +85,7 @@ impl UnaryInstruction for Phi {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -95,7 +95,7 @@ impl HasDestinationOperand for Phi {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -106,7 +106,7 @@ impl Display for Phi {
             f,
             "{} = phi {} {}",
             self.dst_operand,
-            self.dst_operand.typed(),
+            self.dst_operand.as_ref().typed(),
             self.src_operands
                 .iter()
                 .map(|(basic_block_id, src_operand)| format!(
@@ -221,7 +221,8 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         assert!(basic_block_ids.len() == src_operands.len());

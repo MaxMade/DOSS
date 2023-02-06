@@ -110,7 +110,7 @@ pub struct Bitcode {
     /// Operands Stack.
     ///
     /// See [Operand](crate::bitcode::operand::Operand).
-    pub(in crate::bitcode) operands: VecDeque<operand::Operand>,
+    pub(in crate::bitcode) operands: VecDeque<operand::OperandRef>,
     /// **Internal** flag to ignore metadata.
     pub(in crate::bitcode) ignore_metadata: bool,
 
@@ -566,10 +566,10 @@ impl Bitcode {
                 for instruction in basic_block.instructions.iter().map(|e| e.as_ref()) {
                     if instruction.has_result() {
                         let dst_operand = instruction.get_destination_operand();
-                        if let operand::Operand::LocalVariable(local_var) = dst_operand {
+                        if let operand::Operand::LocalVariable(local_var) = &*dst_operand.as_ref() {
                             local_var.as_mut().identifier = local_identifier_cnt;
                             local_identifier_cnt += 1;
-                        }
+                        };
                     }
                 }
             }
@@ -1438,9 +1438,10 @@ impl Bitcode {
                 }
             };
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
+            let dst_operand = operand::OperandRef::new(dst_operand);
 
             /* Prepare source operand */
-            let src_ty = operand.typed();
+            let src_ty = operand.as_ref().typed();
             let src_operand = operand.clone();
 
             /* Add fresh CastOp */
@@ -1511,15 +1512,23 @@ impl Bitcode {
                 }
             };
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
+            let dst_operand = operand::OperandRef::new(dst_operand);
 
             /* Add fresh CastOp */
             let gep = instruction::Instruction::Gep(gep::Gep {
                 pc: self.allocate_pc(),
                 in_bounds: *in_bounds,
-                src_ty: src_operand.typed(),
+                src_ty: src_operand.as_ref().typed(),
                 src_operand: src_operand.clone(),
                 dst_operand,
-                offsets: offsets.clone(),
+                offsets: offsets
+                    .iter()
+                    .map(|e| {
+                        let operand = operand::Operand::Constant(e.clone());
+                        let operand = operand::OperandRef::new(operand);
+                        operand
+                    })
+                    .collect(),
             });
             log::info!("{}", gep);
 

@@ -34,16 +34,16 @@ pub struct Select {
     pc: program_counter::PC,
 
     /// Condition variable.
-    pub condition: operand::Operand,
+    pub condition: operand::OperandRef,
 
     /// Destination operand
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
 
     /// Source operand (in case of `dest_operand` evaluates to true).
-    pub true_operand: operand::Operand,
+    pub true_operand: operand::OperandRef,
 
     /// Source operand (in case of `dest_operand` evaluates to false).
-    pub false_operand: operand::Operand,
+    pub false_operand: operand::OperandRef,
 }
 
 impl ProgramCounter for Select {
@@ -63,11 +63,11 @@ impl BinaryInstruction for Select {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -83,7 +83,7 @@ impl UnaryInstruction for Select {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -93,7 +93,7 @@ impl HasDestinationOperand for Select {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         return self.dst_operand.clone();
     }
 }
@@ -104,11 +104,11 @@ impl Display for Select {
             f,
             "{} = select {} {}, {} {}, {} {}",
             self.dst_operand,
-            self.condition.typed(),
+            self.condition.as_ref().typed(),
             self.condition,
-            self.true_operand.typed(),
+            self.true_operand.as_ref().typed(),
             self.true_operand,
-            self.false_operand.typed(),
+            self.false_operand.as_ref().typed(),
             self.false_operand
         )
     }
@@ -210,7 +210,10 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let dst_operand = match function.as_mut().alloc_local_variable(true_operand.typed()) {
+        let dst_operand = match function
+            .as_mut()
+            .alloc_local_variable(true_operand.as_ref().typed())
+        {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(
@@ -220,7 +223,8 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let select = instruction::Instruction::Select(Select {

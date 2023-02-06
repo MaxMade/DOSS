@@ -36,12 +36,12 @@ pub struct GlobalVariable {
     pub(in crate::bitcode) init_val_idx: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     pub(in crate::bitcode) section: usize,
-    pub(in crate) explicit_ty: ty::TypeRef,
+    pub(crate) explicit_ty: ty::TypeRef,
 
     /// Variable identifier.
     pub identifier: String,
     /// Initializer value.
-    pub initializer: Option<operand::Operand>,
+    pub initializer: Option<operand::OperandRef>,
     /// Variable type.
     pub ty: ty::TypeRef,
     /// Required alignment of variable.
@@ -79,7 +79,7 @@ impl GlobalVariable {
     /// * `threadlocal`: Locality regarding multi-threading.
     pub fn new(
         identifier: String,
-        initializer: Option<operand::Operand>,
+        initializer: Option<operand::OperandRef>,
         explicit_ty: ty::TypeRef,
         alignment: usize,
         linkage: codes::linkage_code::LinkageCode,
@@ -163,13 +163,13 @@ impl CheckHealth for GlobalVariable {
 
         /* Check compatibility of ty and intializer */
         if let Some(initializer) = &self.initializer {
-            if self.explicit_ty != initializer.typed() {
+            if self.explicit_ty != initializer.as_ref().typed() {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
                     "Health check of global variable initializer failed: {} (Expected: {}, Got: {})",
                     error,
                     self.explicit_ty,
-                    initializer.typed()
+                    initializer.as_ref().typed()
                 );
                 return Err(error);
             }
@@ -462,7 +462,9 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
 
         let global_variable = GlobalVariableRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
-        self.add_operand(operand::Operand::GlobalVariable(global_variable));
+        let global_variable = operand::Operand::GlobalVariable(global_variable);
+        let global_variable = operand::OperandRef::new(global_variable);
+        self.add_operand(global_variable);
 
         return Ok(PhantomData::default());
     }
@@ -953,8 +955,9 @@ impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
 
         let global_variable = GlobalVariableRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
-        self.operands
-            .push_front(operand::Operand::GlobalVariable(global_variable));
+        let global_variable = operand::Operand::GlobalVariable(global_variable);
+        let global_variable = operand::OperandRef::new(global_variable);
+        self.operands.push_front(global_variable);
 
         return Ok(PhantomData::default());
     }

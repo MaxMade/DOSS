@@ -10,6 +10,7 @@ use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::local_variable;
 
 use super::instructions::instruction;
+use super::reference;
 
 /// Instruction Operand
 ///
@@ -78,11 +79,14 @@ impl Typed for Operand {
     }
 }
 
+/// Shared (mutable) local variable reference.
+pub type OperandRef = reference::Reference<Operand>;
+
 impl bitcode::bitcode::Bitcode {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: Index of the referenced operand
-    pub fn get_operand(&self, idx: usize) -> Option<Operand> {
+    pub fn get_operand(&self, idx: usize) -> Option<OperandRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;
@@ -94,7 +98,7 @@ impl bitcode::bitcode::Bitcode {
     /// Add operand to internal operand stack.
     ///
     /// * `operand`: New operand.
-    pub fn add_operand(&mut self, operand: Operand) {
+    pub fn add_operand(&mut self, operand: OperandRef) {
         self.operands.push_front(operand);
     }
 
@@ -113,7 +117,8 @@ impl bitcode::bitcode::Bitcode {
         }
 
         /* Return shallow copy of constant (if possible) */
-        if let Operand::Constant(constant) = &self.operands[self.operands.len() - idx - 1] {
+        if let Operand::Constant(constant) = &*self.operands[self.operands.len() - idx - 1].as_ref()
+        {
             return Some(constant.clone());
         }
 
@@ -125,7 +130,8 @@ impl bitcode::bitcode::Bitcode {
     ///
     /// * `constant`: New constant
     pub fn add_constant(&mut self, constant: constant::ConstantRef) {
-        self.operands.push_front(Operand::Constant(constant));
+        self.operands
+            .push_front(OperandRef::new(Operand::Constant(constant)));
     }
 
     /// Get plain operand from internal operand stack.
@@ -139,7 +145,7 @@ impl bitcode::bitcode::Bitcode {
         &mut self,
         idx: usize,
         context: ty::TypeRef,
-    ) -> Result<Operand, error::JitError> {
+    ) -> Result<OperandRef, error::JitError> {
         let operand = match self.get_operand(idx) {
             Some(operand) => operand,
             None => {
@@ -149,7 +155,7 @@ impl bitcode::bitcode::Bitcode {
             }
         };
 
-        if let Operand::Constant(constant) = &operand {
+        if let Operand::Constant(constant) = &*operand.as_ref() {
             match &*constant.as_ref() {
                 constant::Constant::CeCast { .. } => {
                     /* Convert to explicit cast */

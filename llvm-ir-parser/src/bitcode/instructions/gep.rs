@@ -41,11 +41,11 @@ pub struct Gep {
     /// Type of source operand.
     pub src_ty: ty::TypeRef,
     // Source operand.
-    pub src_operand: operand::Operand,
+    pub src_operand: operand::OperandRef,
     // Destination operand.
-    pub dst_operand: operand::Operand,
+    pub dst_operand: operand::OperandRef,
     // Offsets.
-    pub offsets: Vec<operand::Operand>,
+    pub offsets: Vec<operand::OperandRef>,
 }
 
 impl ProgramCounter for Gep {
@@ -65,11 +65,11 @@ impl BinaryInstruction for Gep {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -85,7 +85,7 @@ impl UnaryInstruction for Gep {
         true
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         self.src_operand.clone()
     }
 }
@@ -95,7 +95,7 @@ impl HasDestinationOperand for Gep {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.clone()
     }
 }
@@ -109,7 +109,7 @@ impl Display for Gep {
 
         /* XXX: Most of the time, the type of a global variable is interpreted as a pointer,
          * however here the actual type must be used. */
-        match self.src_operand {
+        match &*self.src_operand.as_ref() {
             operand::Operand::GlobalVariable(_) => {
                 if let ty::Type::Pointer { ty, addr_space: _ } = &*self.src_ty.as_ref() {
                     write!(f, " {}", ty)?;
@@ -121,14 +121,19 @@ impl Display for Gep {
                 write!(f, " {}", self.src_ty)?;
             }
         }
-        write!(f, ", {} {}", self.src_operand.typed(), self.src_operand)?;
+        write!(
+            f,
+            ", {} {}",
+            self.src_operand.as_ref().typed(),
+            self.src_operand
+        )?;
 
         write!(
             f,
             ", {}",
             self.offsets
                 .iter()
-                .map(|e| format!("{} {}", e.typed(), e))
+                .map(|e| format!("{} {}", e.as_ref().typed(), e))
                 .collect::<Vec<String>>()
                 .join(", ")
         )
@@ -326,12 +331,12 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
         };
 
         /* Calculate destination type */
-        let mut dst_ty = match &*src_operand.typed().as_ref() {
+        let mut dst_ty = match &*src_operand.as_ref().typed().as_ref() {
             ty::Type::OpaquePointer { addr_space } => ty::TypeRef::new(ty::Type::Pointer {
                 ty: src_ty.clone(),
                 addr_space: *addr_space,
             }),
-            _ => src_operand.typed(),
+            _ => src_operand.as_ref().typed(),
         };
         for offset in &offsets {
             match &*dst_ty.clone().as_ref() {
@@ -347,8 +352,8 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                     tys,
                 } => {
                     /* XXX: Offset of struct members must be known at compile-time! */
-                    let offset = match offset {
-                        operand::Operand::Constant(constant) => constant,
+                    let offset = match &*offset.as_ref() {
+                        operand::Operand::Constant(constant) => constant.clone(),
                         _ => {
                             let error = error::JitError::InvalidRecordOperandType;
                             log::error!(
@@ -413,7 +418,8 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = operand::Operand::LocalVariable(dst_operand.clone());
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = operand::OperandRef::new(dst_operand);
         self.add_operand(dst_operand.clone());
 
         let gep = instruction::Instruction::Gep(Gep {

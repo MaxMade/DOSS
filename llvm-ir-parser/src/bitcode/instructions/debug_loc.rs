@@ -52,11 +52,11 @@ impl BinaryInstruction for DebugLoc {
         false
     }
 
-    fn get_left_operand(&self) -> crate::bitcode::operand::Operand {
+    fn get_left_operand(&self) -> crate::bitcode::operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> crate::bitcode::operand::Operand {
+    fn get_right_operand(&self) -> crate::bitcode::operand::OperandRef {
         panic!()
     }
 }
@@ -72,7 +72,7 @@ impl UnaryInstruction for DebugLoc {
         false
     }
 
-    fn get_src_operand(&self) -> crate::bitcode::operand::Operand {
+    fn get_src_operand(&self) -> crate::bitcode::operand::OperandRef {
         panic!()
     }
 }
@@ -82,7 +82,7 @@ impl HasDestinationOperand for DebugLoc {
         false
     }
 
-    fn get_destination_operand(&self) -> crate::bitcode::operand::Operand {
+    fn get_destination_operand(&self) -> crate::bitcode::operand::OperandRef {
         panic!()
     }
 }

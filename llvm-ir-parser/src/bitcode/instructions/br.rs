@@ -36,7 +36,7 @@ pub struct Br {
     /// *Internal* program counter.
     pc: program_counter::PC,
     /// (Optional) Condition variable.
-    pub condition: Option<operand::Operand>,
+    pub condition: Option<operand::OperandRef>,
 
     /// Unconditional destination target using BasicBlockID.
     pub dst_label: Option<basic_block::BasicBlockID>,
@@ -70,11 +70,11 @@ impl BinaryInstruction for Br {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -90,7 +90,7 @@ impl UnaryInstruction for Br {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -100,7 +100,7 @@ impl HasDestinationOperand for Br {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         panic!();
     }
 }

@@ -37,7 +37,7 @@ pub struct Switch {
     /// *Internal* program counter.
     pc: program_counter::PC,
     /// Condition variable.
-    pub condition: operand::Operand,
+    pub condition: operand::OperandRef,
 
     /// Compare values.
     pub values: Vec<constant::ConstantRef>,
@@ -71,11 +71,11 @@ impl BinaryInstruction for Switch {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -91,7 +91,7 @@ impl UnaryInstruction for Switch {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -101,7 +101,7 @@ impl HasDestinationOperand for Switch {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         panic!();
     }
 }
@@ -111,7 +111,7 @@ impl Display for Switch {
         writeln!(
             f,
             "switch {} {}, label %{} [",
-            self.condition.typed(),
+            self.condition.as_ref().typed(),
             self.condition,
             self.default_label
         )?;

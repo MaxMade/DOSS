@@ -38,11 +38,11 @@ pub struct Call {
     /// Called function type
     pub ty: ty::TypeRef,
     /// Invoked function
-    pub func: operand::Operand,
+    pub func: operand::OperandRef,
     /// Destination operand.
-    pub dst_operand: Option<operand::Operand>,
+    pub dst_operand: Option<operand::OperandRef>,
     /// Parameters.
-    pub parameters: Vec<operand::Operand>,
+    pub parameters: Vec<operand::OperandRef>,
     /// Variadic Flag.
     pub variadic: bool,
     /// Call marker.
@@ -68,11 +68,11 @@ impl BinaryInstruction for Call {
         false
     }
 
-    fn get_left_operand(&self) -> operand::Operand {
+    fn get_left_operand(&self) -> operand::OperandRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::Operand {
+    fn get_right_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -88,7 +88,7 @@ impl UnaryInstruction for Call {
         false
     }
 
-    fn get_src_operand(&self) -> operand::Operand {
+    fn get_src_operand(&self) -> operand::OperandRef {
         panic!()
     }
 }
@@ -98,7 +98,7 @@ impl HasDestinationOperand for Call {
         self.dst_operand.is_some()
     }
 
-    fn get_destination_operand(&self) -> operand::Operand {
+    fn get_destination_operand(&self) -> operand::OperandRef {
         self.dst_operand.as_ref().unwrap().clone()
     }
 }
@@ -112,7 +112,7 @@ impl Display for Call {
         }
 
         if let Some(dst_operand) = &self.dst_operand {
-            write!(f, " {}", dst_operand.typed())?;
+            write!(f, " {}", dst_operand.as_ref().typed())?;
         } else {
             write!(f, " void")?;
         }
@@ -124,7 +124,7 @@ impl Display for Call {
         let parameter_list: Vec<String> = self
             .parameters
             .iter()
-            .map(|e| match &*e {
+            .map(|e| match &*e.as_ref() {
                 operand::Operand::Constant(entry) => {
                     format!("{} {}", entry.as_ref().typed(), entry)
                 }
@@ -300,6 +300,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                         };
 
                     let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
+                    let dst_operand = operand::OperandRef::new(dst_operand);
                     self.add_operand(dst_operand.clone());
                     Some(dst_operand)
                 }
@@ -359,10 +360,10 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
          */
         for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
         {
-            if let operand::Operand::Constant(constant) = parameter_operand.clone() {
+            if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
                 if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
                     let cast_instruction =
-                        match self.convert_implicit_cast(constant, parameter_ty.clone()) {
+                        match self.convert_implicit_cast(constant.clone(), parameter_ty.clone()) {
                             Ok(cast_instruction) => cast_instruction,
                             Err(error) => {
                                 log::error!(
@@ -391,9 +392,9 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
          * expression.
          */
         for parameter_operand in parameter_operands.iter_mut() {
-            if let operand::Operand::Constant(constant) = parameter_operand.clone() {
+            if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
                 if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref() {
-                    let gep_instruction = match self.convert_implicit_gep(constant) {
+                    let gep_instruction = match self.convert_implicit_gep(constant.clone()) {
                         Ok(gep_instruction) => gep_instruction,
                         Err(error) => {
                             log::error!(
@@ -420,12 +421,12 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
         for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
         {
             /* Perform sanity check */
-            if parameter_operand.typed() != *parameter_ty {
+            if parameter_operand.as_ref().typed() != *parameter_ty {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
                     "Declared and provided parameter type do not match: {} ({} and {})",
                     error,
-                    parameter_operand.typed(),
+                    parameter_operand.as_ref().typed(),
                     parameter_ty
                 );
                 return Err(error);
@@ -454,6 +455,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 };
 
                 let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
+                let dst_operand = operand::OperandRef::new(dst_operand);
                 self.add_operand(dst_operand.clone());
                 Some(dst_operand)
             }
