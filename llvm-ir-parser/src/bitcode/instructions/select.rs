@@ -135,7 +135,7 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let true_operand = match self.get_or_create_operand_rev(true_operand) {
+        let true_operand = match self.get_or_create_operand_rev(true_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -160,7 +160,8 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let false_operand = match self.get_or_create_operand_rev(false_operand) {
+        let false_operand = match self.get_or_create_operand_rev(false_operand.try_into().unwrap())
+        {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -185,17 +186,18 @@ impl ProcessRecord<Select> for bitcode::Bitcode {
             }
         };
 
-        let condition_operand = match self.get_or_create_operand_rev(condition_operand) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!(
-                    "Unable to parse condition oeprand of select instruction: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
+        let condition_operand =
+            match self.get_or_create_operand_rev(condition_operand.try_into().unwrap()) {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!(
+                        "Unable to parse condition oeprand of select instruction: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
 
         /* Allocate new (destination) local variable */
         let function = match self.functions.get(self.current_function_idx) {

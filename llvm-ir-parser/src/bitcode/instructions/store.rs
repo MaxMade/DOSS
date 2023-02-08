@@ -137,7 +137,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let dst_operand = match self.get_or_create_operand_rev(dst_operand) {
+        let dst_operand = match self.get_or_create_operand_rev(dst_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -160,7 +160,7 @@ impl ProcessRecord<Store> for bitcode::Bitcode {
         };
 
         let src_operand = match self.get_plain_operand(
-            src_operand,
+            src_operand.try_into().unwrap(),
             ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
         ) {
             Ok(operand) => operand,

@@ -35,12 +35,6 @@ pub struct Phi {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
 
-    /// *Internal* pairs of basic blocks ids and associated operands offset.
-    pub(crate) pairs: Vec<(usize, isize)>,
-
-    /// *Internal* operand index used by operand offset.
-    pub(crate) cur_operand_idx: usize,
-
     /// Destination operand.
     pub dst_operand: operand::OperandRef,
 
@@ -176,7 +170,19 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
                     false => ((!(entry >> 1)) + 1) as isize,
                 };
 
-                src_operands.push(entry);
+                let operand = match self.get_or_create_operand_rev(entry) {
+                    Some(operand) => operand,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!(
+                            "Unable to process source operand/basic blocks of phi pairwise: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                src_operands.push(operand);
 
             /* Next entry is basic block */
             } else {
@@ -227,14 +233,12 @@ impl ProcessRecord<Phi> for bitcode::Bitcode {
         assert!(basic_block_ids.len() == src_operands.len());
         let phi = instruction::Instruction::Phi(Phi {
             pc,
-            pairs: basic_block_ids
+            dst_operand,
+            src_operands: basic_block_ids
                 .iter()
                 .cloned()
                 .zip(src_operands.iter().cloned())
                 .collect(),
-            dst_operand,
-            cur_operand_idx: self.operands.len() - 1,
-            src_operands: Vec::new(),
         });
         log::info!("{} (XXX: source operands will be resolved later)", phi);
 

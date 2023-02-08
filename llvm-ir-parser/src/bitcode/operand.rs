@@ -93,18 +93,30 @@ impl bitcode::bitcode::Bitcode {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand
-    pub fn get_or_create_operand_rev(&mut self, idx: usize) -> Option<OperandRef> {
+    pub fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;
         }
 
-        // In case of a forward reference, create default value entry
-        while idx > self.current_operand_idx {
-            todo!("TODO: Implement forward references to for operands");
+        /* Handle normal reference */
+
+        if idx > 0 {
+            let idx = idx as usize;
+            return self.operands.get(self.current_operand_idx - idx).cloned();
         }
 
-        return Some(self.operands[self.current_operand_idx - idx].clone());
+        /* Otherwise, handle forward reference */
+
+        // Add new default entry (if necessary)
+        let idx = (-idx) as usize;
+        while self.current_operand_idx + idx >= self.operands.len() {
+            self.operands
+                .push(OperandRef::new(Operand::__UNINITIALIZED));
+        }
+
+        /* Return forward reference */
+        return self.operands.get(self.current_operand_idx + idx).cloned();
     }
 
     /// Add operand to internal operand stack.
@@ -157,7 +169,7 @@ impl bitcode::bitcode::Bitcode {
     /// * `context`: Type context.
     pub fn get_plain_operand(
         &mut self,
-        idx: usize,
+        idx: isize,
         context: ty::TypeRef,
     ) -> Result<OperandRef, error::JitError> {
         let operand = match self.get_or_create_operand_rev(idx) {

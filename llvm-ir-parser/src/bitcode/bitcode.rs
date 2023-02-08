@@ -1102,41 +1102,6 @@ impl Bitcode {
 
         /* Update function index and perform cleanup (if necessary) */
         if block_id == codes::block_id::BlockID::Function {
-            /* XXX: Every `phi` instruction may include forward references which have to be
-             * resolved upon exiting.
-             */
-            let function = match self.functions.get(self.current_function_idx) {
-                Some(function) => function.clone(),
-                None => {
-                    let error = error::JitError::UnknownFunction;
-                    log::error!("Unable to identify finished function: {}", error);
-                    return Err(error);
-                }
-            };
-            for instruction in function.as_ref().instructions.iter() {
-                if let instruction::Instruction::Phi(phi) = &mut *instruction.as_mut() {
-                    for (basic_block_id, src_operand_offset) in phi.pairs.iter() {
-                        let offset: isize = self.operands.len() as isize
-                            - phi.cur_operand_idx as isize
-                            + src_operand_offset;
-                        let offset = offset as usize;
-                        let src_operand = match self.get_or_create_operand_rev(offset) {
-                            Some(src_operand) => src_operand,
-                            None => {
-                                let error = error::JitError::UnknownOperand;
-                                log::error!(
-                                    "Unable to resolve referenced source operand of phi instruction: {}",
-                                    error
-                                );
-                                return Err(error);
-                            }
-                        };
-
-                        phi.src_operands.push((*basic_block_id, src_operand));
-                    }
-                }
-            }
-
             /* Update internal function counter */
             self.current_function_idx += 1;
 

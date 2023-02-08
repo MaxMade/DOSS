@@ -266,17 +266,18 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                     }
                 };
 
-                let src_operand = match self.get_or_create_operand_rev(src_operand) {
-                    Some(constant) => constant,
-                    None => {
-                        let error = error::JitError::UnknownOperand;
-                        log::error!(
-                            "Unable to process source operand of getelementptr instruction: {}",
-                            error
-                        );
-                        return Err(error);
-                    }
-                };
+                let src_operand =
+                    match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
+                        Some(constant) => constant,
+                        None => {
+                            let error = error::JitError::UnknownOperand;
+                            log::error!(
+                                "Unable to process source operand of getelementptr instruction: {}",
+                                error
+                            );
+                            return Err(error);
+                        }
+                    };
 
                 /* Remaining entries are the offsets */
                 let mut offsets = Vec::new();
@@ -306,7 +307,7 @@ impl ProcessRecord<Gep> for bitcode::Bitcode {
                         }
                     };
 
-                    let offset = match self.get_or_create_operand_rev(offset) {
+                    let offset = match self.get_or_create_operand_rev(offset.try_into().unwrap()) {
                         Some(constant) => constant,
                         None => {
                             let error = error::JitError::UnknownOperand;
