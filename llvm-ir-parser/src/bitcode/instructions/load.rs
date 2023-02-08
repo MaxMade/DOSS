@@ -147,7 +147,7 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let src_operand = match self.get_or_create_operand_rev(*src_operand) {
+        let src_operand = match self.get_or_create_operand_rev((*src_operand).try_into().unwrap()) {
             Some(constant) => constant.clone(),
             None => {
                 let error = error::JitError::UnknownOperand;

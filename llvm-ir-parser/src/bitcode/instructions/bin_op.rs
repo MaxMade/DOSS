@@ -141,14 +141,15 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             }
         };
 
-        let left_src_operand = match self.get_or_create_operand_rev(left_src_operand) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to process left source operand of binOp: {}", error);
-                return Err(error);
-            }
-        };
+        let left_src_operand =
+            match self.get_or_create_operand_rev(left_src_operand.try_into().unwrap()) {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to process left source operand of binOp: {}", error);
+                    return Err(error);
+                }
+            };
 
         /* Parse right_src_operand */
         let right_src_operand = match record.values.get(2) {
@@ -171,14 +172,15 @@ impl ProcessRecord<BinOp> for bitcode::Bitcode {
             }
         };
 
-        let right_src_operand = match self.get_or_create_operand_rev(right_src_operand) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to process right source operand of binOp: {}", error);
-                return Err(error);
-            }
-        };
+        let right_src_operand =
+            match self.get_or_create_operand_rev(right_src_operand.try_into().unwrap()) {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to process right source operand of binOp: {}", error);
+                    return Err(error);
+                }
+            };
 
         /* Check types */
         if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {

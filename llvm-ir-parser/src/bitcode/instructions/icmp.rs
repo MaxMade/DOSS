@@ -134,14 +134,15 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
 
-        let left_src_operand = match self.get_or_create_operand_rev(left_src_operand_idx) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to process left source operand of icmp: {}", error);
-                return Err(error);
-            }
-        };
+        let left_src_operand =
+            match self.get_or_create_operand_rev(left_src_operand_idx.try_into().unwrap()) {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to process left source operand of icmp: {}", error);
+                    return Err(error);
+                }
+            };
 
         /* Parse right_src_operand */
         let right_src_operand_idx = match record.operands.get(1) {
@@ -153,23 +154,30 @@ impl ProcessRecord<ICmp> for bitcode::Bitcode {
             }
         };
 
-        let right_src_operand = match self.get_or_create_operand_rev(right_src_operand_idx) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to process right source operand of icmp: {}", error);
-                return Err(error);
-            }
-        };
+        let right_src_operand =
+            match self.get_or_create_operand_rev(right_src_operand_idx.try_into().unwrap()) {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to process right source operand of icmp: {}", error);
+                    return Err(error);
+                }
+            };
 
         /* XXX: Try to resolve Ce* constants (if necassary) */
         let left_operand_type = left_src_operand.as_ref().typed();
         let left_src_operand = self
-            .get_plain_operand(left_src_operand_idx, left_operand_type.clone())
+            .get_plain_operand(
+                left_src_operand_idx.try_into().unwrap(),
+                left_operand_type.clone(),
+            )
             .unwrap();
         let right_operand_type = right_src_operand.as_ref().typed();
         let right_src_operand = self
-            .get_plain_operand(right_src_operand_idx, right_operand_type.clone())
+            .get_plain_operand(
+                right_src_operand_idx.try_into().unwrap(),
+                right_operand_type.clone(),
+            )
             .unwrap();
 
         /* Sanity type check */

@@ -190,7 +190,7 @@ impl ProcessRecord<CastOp> for bitcode::Bitcode {
             }
         };
 
-        let src_operand = match self.get_or_create_operand_rev(src_operand) {
+        let src_operand = match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;

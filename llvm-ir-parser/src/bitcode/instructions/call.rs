@@ -267,7 +267,7 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let func_operand = match self.get_or_create_operand_rev(func_operand) {
+        let func_operand = match self.get_or_create_operand_rev(func_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
                 let error = error::JitError::UnknownOperand;
@@ -333,14 +333,15 @@ impl ProcessRecord<Call> for bitcode::Bitcode {
         /* Parse remaining parameters */
         let mut parameter_operands = Vec::new();
         for parameter_operand in &record.operands[4..] {
-            let parameter_operand = match self.get_or_create_operand_rev(*parameter_operand) {
-                Some(constant) => constant,
-                None => {
-                    let error = error::JitError::UnknownOperand;
-                    log::error!("Unable to process parameters of call: {}", error);
-                    return Err(error);
-                }
-            };
+            let parameter_operand =
+                match self.get_or_create_operand_rev((*parameter_operand).try_into().unwrap()) {
+                    Some(constant) => constant,
+                    None => {
+                        let error = error::JitError::UnknownOperand;
+                        log::error!("Unable to process parameters of call: {}", error);
+                        return Err(error);
+                    }
+                };
 
             parameter_operands.push(parameter_operand);
         }

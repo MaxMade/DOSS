@@ -164,14 +164,15 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let operand = match bitcode::Bitcode::get_or_create_operand_rev(self, operand) {
-            Some(constant) => constant,
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to read operand of ret: {}", error);
-                return Err(error);
-            }
-        };
+        let operand =
+            match bitcode::Bitcode::get_or_create_operand_rev(self, operand.try_into().unwrap()) {
+                Some(constant) => constant,
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to read operand of ret: {}", error);
+                    return Err(error);
+                }
+            };
 
         /* Type compatibility check: Return type must match type of operand */
         if operand.as_ref().typed() != function.as_ref().ret_ty {
