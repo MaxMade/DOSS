@@ -375,7 +375,7 @@ compile_and_execute_ir!(
     validate_ir_main_mul_signed,
     main_mul_signed,
     Vec::<String>::new(),
-   42
+    42
 );
 compile_and_execute_ir!(
     validate_ir_main_mul_signed_overflow,
