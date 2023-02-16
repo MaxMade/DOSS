@@ -1,11 +1,10 @@
 int main(int argc, char *argv[]) {
 	int a = 0;
-	int b = 1;
-	int c = 2;
+	int b = 42;
 	asm volatile(
-		"addc %[result], %[first], %[second]"
-		: [result] "=r"(a)
-		: [first] "r"(b), [second] "r"(c)
+		"mov %[destination], %[source]"
+		: [destination] "=r"(a)
+		: [source] "r"(b)
 	);
 
 	return a;
