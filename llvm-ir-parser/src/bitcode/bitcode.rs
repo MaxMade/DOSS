@@ -465,87 +465,75 @@ impl Bitcode {
                 .retain(|e| e.as_ref().instructions.len() != 0);
         }
 
-        /* Update program counter of branching label */
-        for function in self.functions.iter().map(|e| e.as_mut()) {
+        for function in self.functions.iter().map(|e| e.as_ref()) {
+            /* Initialize HashMap for lookup */
+            let mut translation_map = HashMap::new();
+            for instruction in function.instructions.iter().map(|e| e.as_ref()) {
+                match &*instruction {
+                    instruction::Instruction::Br(br) => {
+                        if let Some(dst_label) = br.dst_label {
+                            translation_map.insert(dst_label, None);
+                        }
+
+                        if let Some(if_true_dst_label) = br.if_true_dst_label {
+                            translation_map.insert(if_true_dst_label, None);
+                        }
+
+                        if let Some(if_false_dst_label) = br.if_false_dst_label {
+                            translation_map.insert(if_false_dst_label, None);
+                        }
+                    }
+                    instruction::Instruction::Switch(switch) => {
+                        translation_map.insert(switch.default_label, None);
+                        for label in switch.labels.iter() {
+                            translation_map.insert(*label, None);
+                        }
+                    }
+                    instruction::Instruction::Phi(_) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Ret(_) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Unreachable(_) => { /* Nothing to do here! */ }
+                    _ => {
+                        assert!(!instruction.is_terminator())
+                    }
+                }
+            }
+
+            /* Translate basic block ID to PC */
+            for (&basic_block_id, pc) in translation_map.iter_mut() {
+                let basic_block = function
+                    .basic_blocks
+                    .iter()
+                    .find(|bb| bb.as_ref().get_id() == basic_block_id)
+                    .unwrap();
+                *pc = Some(basic_block.as_ref().instructions.first().unwrap().get_pc());
+            }
+
+            /* Update program counter */
             for mut instruction in function.instructions.iter().map(|e| e.as_mut()) {
                 match &mut *instruction {
                     instruction::Instruction::Br(br) => {
                         if let Some(dst_label) = br.dst_label {
-                            br.dst = Some(
-                                function
-                                    .basic_blocks
-                                    .iter()
-                                    .find(|bb| bb.as_ref().get_id() == dst_label)
-                                    .unwrap()
-                                    .as_ref()
-                                    .instructions
-                                    .first()
-                                    .unwrap()
-                                    .as_ref()
-                                    .get_pc(),
-                            );
+                            let pc = translation_map.get(&dst_label).unwrap().unwrap();
+                            br.dst = Some(pc);
                         }
 
-                        if let Some(if_true_dst_labe) = br.if_true_dst_label {
-                            br.if_true_dst = Some(
-                                function
-                                    .basic_blocks
-                                    .iter()
-                                    .find(|bb| bb.as_ref().get_id() == if_true_dst_labe)
-                                    .unwrap()
-                                    .as_ref()
-                                    .instructions
-                                    .first()
-                                    .unwrap()
-                                    .as_ref()
-                                    .get_pc(),
-                            );
+                        if let Some(if_true_dst_label) = br.if_true_dst_label {
+                            let pc = translation_map.get(&if_true_dst_label).unwrap().unwrap();
+                            br.if_true_dst = Some(pc);
                         }
 
                         if let Some(if_false_dst_label) = br.if_false_dst_label {
-                            br.if_false_dst = Some(
-                                function
-                                    .basic_blocks
-                                    .iter()
-                                    .find(|bb| bb.as_ref().get_id() == if_false_dst_label)
-                                    .unwrap()
-                                    .as_ref()
-                                    .instructions
-                                    .first()
-                                    .unwrap()
-                                    .as_ref()
-                                    .get_pc(),
-                            );
+                            let pc = translation_map.get(&if_false_dst_label).unwrap().unwrap();
+                            br.if_false_dst = Some(pc);
                         }
                     }
                     instruction::Instruction::Switch(switch) => {
-                        switch.default_label_dst = function
-                            .basic_blocks
-                            .iter()
-                            .find(|bb| bb.as_ref().get_id() == switch.default_label)
-                            .unwrap()
-                            .as_ref()
-                            .instructions
-                            .first()
-                            .unwrap()
-                            .as_ref()
-                            .get_pc();
+                        switch.default_label_dst =
+                            translation_map.get(&switch.default_label).unwrap().unwrap();
 
                         assert!(switch.labels_dst.len() == switch.labels.len());
-                        for (label_dst, label) in
-                            switch.labels_dst.iter_mut().zip(switch.labels.iter())
-                        {
-                            *label_dst = function
-                                .basic_blocks
-                                .iter()
-                                .find(|bb| bb.as_ref().get_id() == *label)
-                                .unwrap()
-                                .as_ref()
-                                .instructions
-                                .first()
-                                .unwrap()
-                                .as_ref()
-                                .get_pc();
+                        for (pc, label) in switch.labels_dst.iter_mut().zip(switch.labels.iter()) {
+                            *pc = translation_map.get(label).unwrap().unwrap();
                         }
                     }
                     instruction::Instruction::Phi(_) => { /* Nothing to do here! */ }
