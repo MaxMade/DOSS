@@ -147,7 +147,7 @@ pub struct Bitcode {
     /// definition. Therefore, it must keep track of the next valid index within the actual
     /// type table.
     ///
-    /// See [type](crate::bitcode::blocks::type::type).
+    /// See [type](crate::bitcode::blocks::type::Type).
     pub(in crate::bitcode) current_type_idx: usize,
     pub(in crate::bitcode) current_name_struct_type: Option<String>,
     /// **Internal** operand idx.
@@ -157,7 +157,7 @@ pub struct Bitcode {
     /// definition. Therefore, it must keep track of the next valid index within the actual
     /// operand table.
     ///
-    /// See [operand](crate::bitcode::blocks::operand::operand).
+    /// See [operand](crate::bitcode::operand::Operand).
     pub(in crate::bitcode) current_operand_idx: usize,
     /// **Internal** stack of operand lengths.
     ///
