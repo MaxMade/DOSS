@@ -126,8 +126,8 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
         };
 
         /* Get (optional) operand */
-        let operand = match record.values.get(1) {
-            Some(operand) => operand,
+        let operand_idx = match record.values.get(1) {
+            Some(operand_idx) => operand_idx,
             None => {
                 /* Found ret without any operand */
                 let ret = instruction::Instruction::Ret(Ret {
@@ -155,7 +155,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
                 return Ok(PhantomData::default());
             }
         };
-        let operand = match operand {
+        let operand_idx = match operand_idx {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value }
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
@@ -164,27 +164,39 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let operand =
-            match bitcode::Bitcode::get_or_create_operand_rev(self, operand.try_into().unwrap()) {
-                Some(constant) => constant,
-                None => {
-                    let error = error::JitError::UnknownOperand;
-                    log::error!("Unable to read operand of ret: {}", error);
-                    return Err(error);
-                }
-            };
+        let operand = match bitcode::Bitcode::get_or_create_operand_rev(
+            self,
+            operand_idx.try_into().unwrap(),
+        ) {
+            Some(constant) => constant,
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!("Unable to read operand of ret: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Try to resolve */
+        let ret_type = function.as_ref().ret_ty.clone();
+        let operand = match self.get_plain_operand(operand_idx.try_into().unwrap(), ret_type) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!("Unable to read operand of ret: {}", error);
+                return Err(error);
+            }
+        };
 
         /* Type compatibility check: Return type must match type of operand */
-        if operand.as_ref().typed() != function.as_ref().ret_ty {
-            let error = error::JitError::NonCompatibleType;
-            log::error!(
-                "Unable to process ret instruction (with operand): {} (expected: {}, got: {})",
-                error,
-                function.as_ref().typed(),
-                operand.as_ref().typed()
-            );
-            return Err(error);
-        }
+        // if operand.as_ref().typed() != function.as_ref().ret_ty {
+        //     let error = error::JitError::NonCompatibleType;
+        //     log::error!(
+        //         "Unable to process ret instruction (with operand): {} (expected: {}, got: {})",
+        //         error,
+        //         function.as_ref().typed(),
+        //         operand.as_ref().typed()
+        //     );
+        //     return Err(error);
+        // }
 
         let ret = instruction::Instruction::Ret(Ret {
             pc: self.allocate_pc(),
