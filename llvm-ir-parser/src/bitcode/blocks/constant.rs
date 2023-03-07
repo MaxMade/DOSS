@@ -53,8 +53,8 @@ pub enum Constant {
     // CeCmp,
     // CeShufVecEx,
     CeInboundsGep {
-        in_bounds: bool,
         ty: ty::TypeRef,
+        base_ty: ty::TypeRef,
         src_operand: operand::OperandRef,
         offsets: Vec<operand::OperandRef>,
     },
@@ -103,8 +103,8 @@ impl Constant {
             } => ty.as_ref().size(),
             Constant::Data { ty, values: _ } => ty.as_ref().size(),
             Constant::CeInboundsGep {
-                in_bounds: _,
                 ty,
+                base_ty: _,
                 src_operand: _,
                 offsets: _,
             } => ty.as_ref().size(),
@@ -145,8 +145,8 @@ impl Constant {
             } => ty.as_ref().alignment(),
             Constant::Data { ty, values: _ } => ty.as_ref().alignment(),
             Constant::CeInboundsGep {
-                in_bounds: _,
                 ty,
+                base_ty: _,
                 src_operand: _,
                 offsets: _,
             } => ty.as_ref().alignment(),
@@ -197,19 +197,16 @@ impl Display for Constant {
                 )
             }
             Constant::CeInboundsGep {
-                in_bounds,
-                ty,
+                ty: _,
+                base_ty,
                 src_operand,
                 offsets,
             } => {
-                write!(f, "getelementptr")?;
-                if *in_bounds {
-                    write!(f, " inbounds")?;
-                }
+                write!(f, "getelementptr inbounds")?;
                 write!(
                     f,
                     " ({}, {} {},",
-                    ty,
+                    base_ty,
                     src_operand.as_ref().typed(),
                     src_operand
                 )?;
@@ -687,13 +684,25 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
             codes::constant_code::ConstantCode::CeCmp => todo!(),
             codes::constant_code::ConstantCode::CeShufVecEx => todo!(),
             codes::constant_code::ConstantCode::CeInboundsGep => {
-                /* Parse in_bounds flag */
-                let in_bounds = match record.operands.get(0) {
-                    Some(in_bounds) => *in_bounds != 0,
+                /* Parse base type */
+                let base_ty = match record.operands.get(0) {
+                    Some(base_ty) => *base_ty,
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
                         log::error!(
-                            "Unable to process inbounds flag of getelementptr constant: {}",
+                            "Unable to process base type of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let base_ty = match self.get_type(base_ty) {
+                    Some(base_ty) => base_ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to process ase type of getelementptr constant: {}",
                             error
                         );
                         return Err(error);
@@ -706,7 +715,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     None => {
                         let error = error::JitError::InvalidRecordOperandNumber;
                         log::error!(
-                            "Unable to process target type of getelementptr constant: {}",
+                            "Unable to process source type of getelementptr constant: {}",
                             error
                         );
                         return Err(error);
@@ -718,7 +727,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                     None => {
                         let error = error::JitError::UnknownType;
                         log::error!(
-                            "Unable to process target type of getelementptr constant: {}",
+                            "Unable to process source type of getelementptr constant: {}",
                             error
                         );
                         return Err(error);
@@ -751,19 +760,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                 }
 
                 /* Calculate destination type */
-                let dst_ty = src_ty;
-
-                /* XXX: Edge-Case for global variables! */
-                let mut dst_ty = match &*src_operand.as_ref() {
-                    operand::Operand::GlobalVariable(global_var) => {
-                        ty::TypeRef::new(ty::Type::Pointer {
-                            ty: global_var.as_ref().explicit_ty.clone(),
-                            addr_space: 0,
-                        })
-                    }
-                    _ => dst_ty,
-                };
-
+                let mut dst_ty = base_ty.clone();
                 for offset in &offsets {
                     match &*dst_ty.clone().as_ref() {
                         ty::Type::Pointer { ty, addr_space: _ } => {
@@ -830,15 +827,18 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
                         }
                     }
                 }
-                let dst_ty = ty::Type::Pointer {
-                    ty: dst_ty,
-                    addr_space: 0,
+
+                let dst_ty = match &*dst_ty.as_ref() {
+                    ty::Type::OpaquePointer { addr_space: _ } => dst_ty.clone(),
+                    _ => ty::TypeRef::new(ty::Type::Pointer {
+                        ty: dst_ty.clone(),
+                        addr_space: 0,
+                    }),
                 };
-                let dst_ty = ty::TypeRef::new(dst_ty);
 
                 Constant::CeInboundsGep {
-                    in_bounds,
                     ty: dst_ty,
+                    base_ty,
                     src_operand,
                     offsets,
                 }
