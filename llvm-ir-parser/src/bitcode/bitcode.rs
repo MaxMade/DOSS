@@ -1455,11 +1455,11 @@ impl Bitcode {
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
             let dst_operand = operand::OperandRef::new(dst_operand);
 
-            /* Add fresh CastOp */
+            /* Add fresh Gep */
             let gep = instruction::Instruction::Gep(gep::Gep {
                 pc: self.allocate_pc(),
                 in_bounds: true,
-                src_ty: src_operand.as_ref().typed(),
+                src_ty: base_ty.clone(),
                 src_operand: src_operand.clone(),
                 dst_operand,
                 offsets: offsets.iter().cloned().collect(),

@@ -129,15 +129,15 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Load>, error::JitError> {
         /* Parse source operand */
-        let src_operand = match record.values.get(1) {
-            Some(src_operand) => src_operand,
+        let src_operand_idx = match record.values.get(1) {
+            Some(src_operand_idx) => src_operand_idx,
             None => {
                 let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of load: {}", error);
                 return Err(error);
             }
         };
-        let src_operand = match src_operand {
+        let src_operand_idx = match src_operand_idx {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value }
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => value,
 
@@ -147,11 +147,22 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let src_operand = match self.get_or_create_operand_rev((*src_operand).try_into().unwrap()) {
+        let _ = match self.get_or_create_operand_rev((*src_operand_idx).try_into().unwrap()) {
             Some(constant) => constant.clone(),
             None => {
                 let error = error::JitError::UnknownOperand;
                 log::error!("Unable to process source operand type of load: {}", error);
+                return Err(error);
+            }
+        };
+
+        let src_operand = match self.get_plain_operand(
+            (*src_operand_idx).try_into().unwrap(),
+            ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+        ) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!("Unable to process source operand of store: {}", error);
                 return Err(error);
             }
         };
@@ -189,8 +200,10 @@ impl ProcessRecord<Load> for bitcode::Bitcode {
             if *ty != dst_type {
                 let error = error::JitError::NonCompatibleType;
                 log::error!(
-                    "Unable to load destination operand from source operand: {}",
-                    error
+                    "Unable to load destination operand from source operand: {} (Got: {}, Expected: {})",
+                    error,
+                    ty,
+                    dst_type
                 );
                 return Err(error);
             }
