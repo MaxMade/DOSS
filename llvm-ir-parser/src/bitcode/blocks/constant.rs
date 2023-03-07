@@ -761,7 +761,7 @@ impl ProcessRecord<Constant> for bitcode::Bitcode {
 
                 /* Calculate destination type */
                 let mut dst_ty = base_ty.clone();
-                for offset in &offsets {
+                for offset in offsets.iter().skip(1) {
                     match &*dst_ty.clone().as_ref() {
                         ty::Type::Pointer { ty, addr_space: _ } => {
                             dst_ty = ty.clone();
