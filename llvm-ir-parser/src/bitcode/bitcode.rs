@@ -1423,8 +1423,8 @@ impl Bitcode {
         implicit_gep: constant::ConstantRef,
     ) -> Result<instruction::InstructionRef, error::JitError> {
         if let constant::Constant::CeInboundsGep {
-            in_bounds,
             ty,
+            base_ty,
             src_operand,
             offsets,
         } = &*implicit_gep.as_ref()
@@ -1458,7 +1458,7 @@ impl Bitcode {
             /* Add fresh CastOp */
             let gep = instruction::Instruction::Gep(gep::Gep {
                 pc: self.allocate_pc(),
-                in_bounds: *in_bounds,
+                in_bounds: true,
                 src_ty: src_operand.as_ref().typed(),
                 src_operand: src_operand.clone(),
                 dst_operand,
