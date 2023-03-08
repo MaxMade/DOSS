@@ -3,7 +3,7 @@ use core::fmt::Display;
 /// Abstraction of Abbreviation ID Codes
 ///
 /// The container format of the LLVM bitcode is implemented by the generic bitstream format that
-/// consists of [blocks](crate::codes::block_id) and [data records](crate::bitcode::record). Each
+/// consists of [blocks](crate::parser::codes::block_id) and [data records](crate::bitcode::record). Each
 /// of its entries start with an `AbbreviationID`.
 ///
 /// See [Abbreviation IDs](https://www.llvm.org/docs/BitCodeFormat.html#abbreviation-ids).
@@ -20,7 +20,7 @@ pub enum AbbreviationID {
     /// Define new abbreviation.
     ///
     /// Encoding: `[DEFINE_ABBREV, numabbrevops (vbr5), abbrevop0, abbrevop1, ...]`.
-    /// See [AbbreviationOperandCode](crate::codes::abbreviation_operand_code::AbbreviationOperandCode) for encoding of
+    /// See [AbbreviationOperandCode](crate::parser::codes::abbreviation_operand_code::AbbreviationOperandCode) for encoding of
     /// abbrevation operands.
     DefineAbbreviation,
     /// Add new unabbreviated record.

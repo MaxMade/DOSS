@@ -15,33 +15,33 @@ use crate::bitcode::health_check::CheckHealth;
 pub struct Bitcode {
     /// Producer of bitcode file.
     ///
-    /// See [IdentificationCode](crate::codes::identification_code::IdentificationCode).
+    /// See [IdentificationCode](crate::parser::codes::identification_code::IdentificationCode).
     pub producer: String,
     /// Epoch.
     ///
-    /// See [IdentificationCode](crate::codes::identification_code::IdentificationCode).
+    /// See [IdentificationCode](crate::parser::codes::identification_code::IdentificationCode).
     pub epoch: Option<usize>,
     /// Format version.
     ///
-    /// See [ModuleCode](crate::codes::module_code::ModuleCode) and [MODULE_CODE_VERSION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-version-record).
+    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode) and [MODULE_CODE_VERSION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-version-record).
     pub version: Option<usize>,
     /// Target triple specification string.
     ///
-    /// See [ModuleCode](crate::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
+    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
     pub triple: Option<String>,
     /// Target datalayout specification string.
     ///
-    /// See [ModuleCode](crate::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
+    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
     pub data_layout: Option<String>,
     /// Source filename.
     ///
-    /// See [ModuleCode](crate::codes::module_code::ModuleCode).
+    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode).
     pub source_filename: Option<String>,
     // TODO: Add documentation for Bitcode::vstoffset.
     pub vstoffset: Option<usize>,
     /// Type table.
     ///
-    /// See [TypeCode](crate::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
+    /// See [TypeCode](crate::parser::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
     pub types: Vec<ty::TypeRef>,
     /// List of global variables.
     ///
