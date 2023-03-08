@@ -8,8 +8,8 @@ use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
-use crate::codes;
 use crate::error;
+use crate::parser::codes;
 
 /// Constant operand
 ///

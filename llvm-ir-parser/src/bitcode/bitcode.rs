@@ -22,8 +22,9 @@ use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
-use crate::codes::abbreviation_id;
-use crate::{codes, error};
+use crate::error;
+use crate::parser::codes;
+use crate::parser::codes::abbreviation_id;
 
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;

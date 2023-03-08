@@ -6,8 +6,8 @@ use core::marker::PhantomData;
 use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
-use crate::codes;
 use crate::error;
+use crate::parser::codes;
 
 /// Target of attribute group.
 #[allow(dead_code)]
