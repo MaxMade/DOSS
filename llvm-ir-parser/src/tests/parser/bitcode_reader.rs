@@ -10,60 +10,8 @@ use crate::tests::common;
 
 use std::{fs, process};
 
-use crate::bitcode;
 use crate::bitcode::health_check::CheckHealth;
 use crate::parser;
-
-macro_rules! compile_ir {
-    ($fn_name:ident,$test_name:ident) => {
-        #[test]
-        fn $fn_name() {
-            /* Prepare (optional) logging */
-            common::init();
-
-            /* Read input file */
-            let input = std::fs::read(format!("./tests_inputs/{}/test.bc", stringify!($test_name)))
-                .unwrap();
-            /* Create bitstream reader */
-            let mut bitreader = parser::bit_reader::BitReader::new(input);
-
-            /* Parse bitcode file */
-            let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
-            assert!(bitcode.is_ok());
-            let bitcode = bitcode.unwrap();
-
-            /* Check health */
-            assert!(bitcode.check_health().is_ok());
-
-            /* Dump parsed IR */
-            let _ = std::fs::create_dir("./tests_outputs/");
-            let output_path = format!("./tests_outputs/{}.ll", stringify!($test_name));
-            let mut output_writer = fs::File::create(&output_path).unwrap();
-            bitcode.dump_ir(&mut output_writer);
-            output_writer.flush().unwrap();
-
-            /* Try to compile output */
-            let output = process::Command::new("clang")
-                .args(vec![
-                    "-emit-llvm",
-                    "-c",
-                    output_path.as_str(),
-                    "-o",
-                    "/dev/null",
-                ])
-                .stderr(process::Stdio::piped())
-                .output();
-            assert!(output.is_ok());
-
-            let output = output.unwrap();
-            assert!(
-                output.status.success(),
-                "Compiling failed:\n{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-        }
-    };
-}
 
 macro_rules! compile_and_execute_ir {
     ($fn_name:ident,$test_name:ident,$args:expr, $exit_status:expr) => {
@@ -79,7 +27,8 @@ macro_rules! compile_and_execute_ir {
             let mut bitreader = parser::bit_reader::BitReader::new(input);
 
             /* Parse bitcode file */
-            let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
+            let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, false);
+            let bitcode = bitcode_reader.parse();
             assert!(bitcode.is_ok());
             let bitcode = bitcode.unwrap();
 

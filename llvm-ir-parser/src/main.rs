@@ -59,11 +59,12 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     };
 
     /* Create bitcode reader */
-    let mut bitreader = parser::bit_reader::BitReader::new(bitcode);
+    let bitreader = parser::bit_reader::BitReader::new(bitcode);
 
     /* Create bitcode abstraction */
     let ignore_metadata = cli.ignore_metadata;
-    let bitcode = match bitcode::bitcode::Bitcode::new(&mut bitreader, ignore_metadata) {
+    let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, ignore_metadata);
+    let bitcode = match bitcode_reader.parse() {
         Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to create module from bitcode reader: {}", error);

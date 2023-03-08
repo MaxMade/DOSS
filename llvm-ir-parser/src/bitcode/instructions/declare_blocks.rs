@@ -1,11 +1,11 @@
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 /// `DECLARE_BLOCK` pseudo-instruction.
 ///
@@ -24,7 +24,7 @@ impl Display for DeclareBlocks {
     }
 }
 
-impl ProcessRecord<DeclareBlocks> for bitcode::Bitcode {
+impl ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record

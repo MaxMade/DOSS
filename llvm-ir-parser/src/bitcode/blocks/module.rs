@@ -1,11 +1,11 @@
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// `Module` marker
@@ -31,7 +31,7 @@ use crate::parser::codes;
 #[derive(Debug)]
 pub enum Module {}
 
-impl ProcessRecord<Module> for bitcode::Bitcode {
+impl ProcessRecord<Module> for bitcode_reader::BitcodeReader {
     /// Process abbreviated record within `MODULE` block.
     ///
     /// * `record`: Abbreviated record

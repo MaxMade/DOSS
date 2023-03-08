@@ -1,7 +1,6 @@
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::instructions::alloca;
 use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
@@ -24,6 +23,7 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 use super::switch;
@@ -268,7 +268,7 @@ impl Display for Instruction {
     }
 }
 
-impl ProcessRecord<Instruction> for bitcode::Bitcode {
+impl ProcessRecord<Instruction> for bitcode_reader::BitcodeReader {
     /// Process abbreviated record within `FUNCTION` block
     ///
     /// Each record of the `FUNCTION` represents an single instruction. Depending on the found

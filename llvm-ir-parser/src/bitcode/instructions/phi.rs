@@ -10,12 +10,12 @@ use crate::bitcode::operand;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 use crate::bitcode::program_counter;
 use crate::bitcode::program_counter::ProgramCounter;
@@ -113,7 +113,7 @@ impl Display for Phi {
     }
 }
 
-impl ProcessRecord<Phi> for bitcode::Bitcode {
+impl ProcessRecord<Phi> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated `phi` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

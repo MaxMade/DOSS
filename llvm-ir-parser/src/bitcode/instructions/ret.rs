@@ -7,12 +7,12 @@ use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 use crate::bitcode::program_counter;
 use crate::bitcode::program_counter::ProgramCounter;
@@ -98,7 +98,7 @@ impl Display for Ret {
     }
 }
 
-impl ProcessRecord<Ret> for bitcode::Bitcode {
+impl ProcessRecord<Ret> for bitcode_reader::BitcodeReader {
     /// Process abbreviated `ret` record within `FUNCTION` block
     ///
     /// * `record`: Abbreviated record.
@@ -164,7 +164,7 @@ impl ProcessRecord<Ret> for bitcode::Bitcode {
                 return Err(error);
             }
         };
-        let operand = match bitcode::Bitcode::get_or_create_operand_rev(
+        let operand = match bitcode_reader::BitcodeReader::get_or_create_operand_rev(
             self,
             operand_idx.try_into().unwrap(),
         ) {

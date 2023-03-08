@@ -1,14 +1,14 @@
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 #[derive(Debug)]
 pub enum Symtab {}
 
-impl ProcessRecord<Symtab> for bitcode::Bitcode {
+impl ProcessRecord<Symtab> for bitcode_reader::BitcodeReader {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,

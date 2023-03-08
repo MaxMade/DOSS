@@ -2,13 +2,13 @@ use crate::bitcode::blocks::r#type::Typed;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// Constant operand
@@ -247,7 +247,7 @@ impl Display for Constant {
     }
 }
 
-impl ProcessRecord<Constant> for bitcode::Bitcode {
+impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated record within `Constants` block.
     ///
     /// The `Constants` blocks consists of records describing the entries of the constant table.

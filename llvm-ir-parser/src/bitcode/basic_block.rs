@@ -14,13 +14,13 @@ pub type BasicBlockID = usize;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasicBlock {
     /// Basic Block ID.
-    pub(in crate::bitcode) id: BasicBlockID,
+    pub(crate) id: BasicBlockID,
     /// List of instructions.
     pub instructions: Vec<instruction::InstructionRef>,
     /// List of (direct) preceding basic blocks.
-    pub(in crate::bitcode) predecessors: HashSet<usize>,
+    pub(crate) predecessors: HashSet<usize>,
     /// List of (direct) succeeding basic blocks.
-    pub(in crate::bitcode) successors: HashSet<usize>,
+    pub(crate) successors: HashSet<usize>,
 }
 
 impl Display for BasicBlock {
@@ -37,7 +37,7 @@ impl BasicBlock {
     /// Create a new basic block.
     ///
     /// * `id`: Basic Block ID.
-    pub(in crate::bitcode) fn new(id: BasicBlockID) -> Self {
+    pub(crate) fn new(id: BasicBlockID) -> Self {
         BasicBlock {
             id,
             instructions: Vec::new(),
@@ -50,7 +50,7 @@ impl BasicBlock {
     ///
     /// * `basic_block`: Predecessor.
     #[allow(dead_code)]
-    pub(in crate::bitcode) fn add_predecessor(&mut self, basic_block: &BasicBlock) {
+    pub(crate) fn add_predecessor(&mut self, basic_block: &BasicBlock) {
         self.predecessors.insert(basic_block.id);
     }
 
@@ -58,7 +58,7 @@ impl BasicBlock {
     ///
     /// * `basic_block`: Successor.
     #[allow(dead_code)]
-    pub(in crate::bitcode) fn add_successor(&mut self, basic_block: &BasicBlock) {
+    pub(crate) fn add_successor(&mut self, basic_block: &BasicBlock) {
         self.successors.insert(basic_block.id);
     }
 

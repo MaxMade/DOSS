@@ -1,13 +1,13 @@
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
 use crate::parser::bit_reader;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// Metadata value
@@ -457,7 +457,7 @@ impl Display for Metadata {
     }
 }
 
-impl ProcessRecord<Metadata> for bitcode::Bitcode {
+impl ProcessRecord<Metadata> for bitcode_reader::BitcodeReader {
     fn process_record(
         &mut self,
         record: record::Record,
@@ -2005,12 +2005,12 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 /// Mutable (shared) metadata reference.
 pub type MetadataRef = reference::Reference<Metadata>;
 
-impl bitcode::Bitcode {
+impl bitcode_reader::BitcodeReader {
     /// Get raw metadata for provided index. If no entry with the respective index exists, create
     /// an uninitialized one and return it.
     ///
     /// * `idx`: 1-based index to metadata table.
-    pub(in crate::bitcode) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataRef> {
+    pub(crate) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataRef> {
         if idx > 0 {
             // Create additional entries
             if idx > self.metadata.len() {
@@ -2028,7 +2028,7 @@ impl bitcode::Bitcode {
     /// Update entries of metadata tables.
     ///
     /// * `metadata`: Source metadata.
-    pub(in crate::bitcode) fn update_metadata(&mut self, metadata: Metadata) {
+    pub(crate) fn update_metadata(&mut self, metadata: Metadata) {
         match self.current_metadata_idx.cmp(&self.metadata.len()) {
             std::cmp::Ordering::Less => {
                 assert!(*self.metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized, "*self.metadata[{}].as_ref() == Metadata::Uninitialized", self.current_metadata_idx);

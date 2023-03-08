@@ -6,12 +6,12 @@ use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 use crate::bitcode::program_counter;
 use crate::bitcode::program_counter::ProgramCounter;
@@ -92,7 +92,7 @@ impl Display for Unreachable {
     }
 }
 
-impl ProcessRecord<Unreachable> for bitcode::Bitcode {
+impl ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader {
     /// Process abbreviated `ret` record within `FUNCTION` block
     ///
     /// * `_record`: Abbreviated record.

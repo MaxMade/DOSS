@@ -1,17 +1,17 @@
 use core::convert::TryFrom;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// `BLOCKINFO` Marker.
 #[derive(Debug)]
 pub enum BlockInfo {}
 
-impl ProcessRecord<BlockInfo> for bitcode::Bitcode {
+impl ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated record within `BLOCKINFO` block.
     ///
     /// The `BLOCKINFO` allows the description of metadata (such as names of blocks/records) for
