@@ -4,6 +4,7 @@ use core::marker::PhantomData;
 
 use crate::bitcode;
 use crate::error;
+use crate::parser;
 
 /// Abbreviated Record.
 ///
@@ -33,7 +34,7 @@ impl AbbreviatedRecord {
     /// * `bitreader`: Bitstream reader
     pub fn parse(
         defintion: &bitcode::abbreviation_definition::AbbreviationDefinition,
-        bitreader: &mut bitcode::bitreader::BitReader,
+        bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::JitError> {
         let mut values = Vec::new();
 
@@ -224,7 +225,7 @@ impl AbbreviatedRecordOperand {
     /// * `bitreader`: Bitstream reader.
     pub fn parse(
         operand: &bitcode::abbreviation_definition::AbbreviationDefinitionOperand,
-        bitreader: &mut bitcode::bitreader::BitReader,
+        bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::JitError> {
         match operand {
             bitcode::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(value) => {
@@ -364,7 +365,7 @@ impl UnabbreviatedRecord {
     ///
     /// * `defintion`: Abbreviation definition
     /// * `bitreader`: Bitstream reader
-    pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut parser::bit_reader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read code */
         let code = match bitreader.get_variable_width_integer(6) {
             Ok(code) => code,

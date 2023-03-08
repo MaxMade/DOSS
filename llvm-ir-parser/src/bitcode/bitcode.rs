@@ -4,7 +4,6 @@ use std::collections::HashSet;
 use std::io;
 
 use crate::bitcode::abbreviation_definition;
-use crate::bitcode::bitreader;
 use crate::bitcode::blocks::attribute;
 use crate::bitcode::blocks::block_info;
 use crate::bitcode::blocks::constant;
@@ -23,6 +22,7 @@ use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bit_reader;
 use crate::parser::codes;
 use crate::parser::codes::abbreviation_id;
 
@@ -251,12 +251,12 @@ impl Bitcode {
     /// // Read the entire contents of a bitcode file into a bytes vector
     /// let bitcode = std::fs::read("test.bc").unwrap();
     /// // Prepare new bitstream reader
-    /// let mut bitreader = crate::bitcode::bitreader::BitReader::new(bitcode);
+    /// let mut bitreader = crate::parser::bit_reader::BitReader::new(bitcode);
     /// // Parse bitcode file
     /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
     /// ```
     pub fn new(
-        bitreader: &mut bitreader::BitReader,
+        bitreader: &mut bit_reader::BitReader,
         ignore_metadata: bool,
     ) -> Result<Self, error::JitError> {
         /* Verify magic string */
@@ -665,7 +665,7 @@ impl Bitcode {
     /// // Read the entire contents of a bitcode file into a bytes vector
     /// let bitcode = std::fs::read("test.bc").unwrap();
     /// // Prepare new bitstream reader
-    /// let mut bitreader = crate::bitcode::bitreader::BitReader::new(bitcode);
+    /// let mut bitreader = crate::parser::bit_reader::BitReader::new(bitcode);
     /// // Parse bitcode file
     /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
     /// // Dump LLVM IR
@@ -841,7 +841,7 @@ impl Bitcode {
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     ///
     /// See [LLVM IR Magic Number](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-magic-number).
-    fn verify_magic_string(bitreader: &mut bitreader::BitReader) -> Result<(), error::JitError> {
+    fn verify_magic_string(bitreader: &mut bit_reader::BitReader) -> Result<(), error::JitError> {
         /* Check magic string */
         let mut magic_string: [usize; 4] = [0usize; 4];
         for i in 0..magic_string.len() {
@@ -884,7 +884,7 @@ impl Bitcode {
     /// See [ENTER_SUBBLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#enter-subblock-encoding).
     fn process_enter_subblock(
         &mut self,
-        bitreader: &mut bitreader::BitReader,
+        bitreader: &mut bit_reader::BitReader,
     ) -> Result<(), error::JitError> {
         /* Try to read block ID */
         let block_id = match bitreader.get_variable_width_integer(8) {
@@ -972,7 +972,7 @@ impl Bitcode {
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     fn process_define_abbreviation(
         &mut self,
-        bitreader: &mut bitreader::BitReader,
+        bitreader: &mut bit_reader::BitReader,
     ) -> Result<(), error::JitError> {
         /* Try to read abbreviation definition */
         let abbreviation_definition =
@@ -1052,7 +1052,7 @@ impl Bitcode {
     /// See [END_BLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#end-block-encoding).
     fn process_end_block(
         &mut self,
-        bitreader: &mut bitreader::BitReader,
+        bitreader: &mut bit_reader::BitReader,
     ) -> Result<(), error::JitError> {
         /* Update internals */
         if self.abbreviation_id_width_stack.pop().is_none() {

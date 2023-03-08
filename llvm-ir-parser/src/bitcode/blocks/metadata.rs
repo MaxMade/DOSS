@@ -2,12 +2,12 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::bitcode::bitcode;
-use crate::bitcode::bitreader;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
+use crate::parser::bit_reader;
 use crate::parser::codes;
 
 /// Metadata value
@@ -649,7 +649,7 @@ impl ProcessRecord<Metadata> for bitcode::Bitcode {
 
                 /* Parse strings */
                 let mut drag = offset;
-                let mut bitreader = bitreader::BitReader::new(
+                let mut bitreader = bit_reader::BitReader::new(
                     strings[0..offset].iter().map(|e| *e as u8).collect(),
                 );
                 for _i in 0..number {

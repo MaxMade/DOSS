@@ -1,7 +1,6 @@
 pub mod abbreviation_definition;
 pub mod basic_block;
 pub mod bitcode;
-pub mod bitreader;
 pub mod blocks;
 pub mod health_check;
 pub mod instructions;

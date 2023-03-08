@@ -1,8 +1,8 @@
 use core::convert::TryFrom;
 use core::fmt::Display;
 
-use crate::bitcode;
 use crate::error;
+use crate::parser;
 use crate::parser::codes;
 
 /// Application-specific abbreviation definition
@@ -37,7 +37,7 @@ impl AbbreviationDefinition {
     /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
-    pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut parser::bit_reader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read number of operands */
         let num_operands = match bitreader.get_variable_width_integer(5) {
             Ok(value) => value,
@@ -158,7 +158,7 @@ impl AbbreviationDefinitionOperand {
     /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
-    pub fn parse(bitreader: &mut bitcode::bitreader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(bitreader: &mut parser::bit_reader::BitReader) -> Result<Self, error::JitError> {
         /* Try to read operand type (Part 1) */
         let is_literal_operand = match bitreader.get_fixed_width_integer(1) {
             Ok(is_literal_operand) => is_literal_operand,
