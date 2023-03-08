@@ -12,6 +12,7 @@ use std::{fs, process};
 
 use crate::bitcode;
 use crate::bitcode::health_check::CheckHealth;
+use crate::parser;
 
 macro_rules! compile_ir {
     ($fn_name:ident,$test_name:ident) => {
@@ -24,7 +25,7 @@ macro_rules! compile_ir {
             let input = std::fs::read(format!("./tests_inputs/{}/test.bc", stringify!($test_name)))
                 .unwrap();
             /* Create bitstream reader */
-            let mut bitreader = bitcode::bitreader::BitReader::new(input);
+            let mut bitreader = parser::bit_reader::BitReader::new(input);
 
             /* Parse bitcode file */
             let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
@@ -75,7 +76,7 @@ macro_rules! compile_and_execute_ir {
             let input = std::fs::read(format!("./tests_inputs/{}/test.bc", stringify!($test_name)))
                 .unwrap();
             /* Create bitstream reader */
-            let mut bitreader = bitcode::bitreader::BitReader::new(input);
+            let mut bitreader = parser::bit_reader::BitReader::new(input);
 
             /* Parse bitcode file */
             let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
