@@ -172,7 +172,7 @@ impl ProcessRecord<BinOp> for bitcode_reader::BitcodeReader {
             }
         };
 
-        let _right_src_operand =
+        let right_src_operand =
             match self.get_or_create_operand_rev(right_src_operand_idx.try_into().unwrap()) {
                 Some(constant) => constant,
                 None => {
@@ -182,30 +182,17 @@ impl ProcessRecord<BinOp> for bitcode_reader::BitcodeReader {
                 }
             };
 
-        let left_src_operand = self
-            .get_plain_operand(
-                left_src_operand_idx.try_into().unwrap(),
-                left_src_operand.as_ref().typed(),
-            )
-            .unwrap();
-        let right_src_operand = self
-            .get_plain_operand(
-                right_src_operand_idx.try_into().unwrap(),
-                left_src_operand.as_ref().typed(),
-            )
-            .unwrap();
-
-        /* Check types */
-        if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
-            let error = error::JitError::NonCompatibleType;
-            log::error!(
-                "Unable to process source operands of binOp: {} ({} and {})",
-                error,
-                left_src_operand.as_ref().typed(),
-                right_src_operand.as_ref().typed()
-            );
-            return Err(error);
-        }
+        // /* Check types */
+        // if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
+        //     let error = error::JitError::NonCompatibleType;
+        //     log::error!(
+        //         "Unable to process source operands of binOp: {} ({} and {})",
+        //         error,
+        //         left_src_operand.as_ref().typed(),
+        //         right_src_operand.as_ref().typed()
+        //     );
+        //     return Err(error);
+        // }
 
         /* Parse opcode */
         let opcode = match record.values.get(3) {

@@ -159,28 +159,26 @@ impl ProcessRecord<Store> for bitcode_reader::BitcodeReader {
             }
         };
 
-        let src_operand = match self.get_plain_operand(
-            src_operand.try_into().unwrap(),
-            ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
-        ) {
-            Ok(operand) => operand,
-            Err(error) => {
+        let src_operand = match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
+            Some(src_operand) => src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
                 return Err(error);
             }
         };
 
-        /* Compatibility Check: Pointee type of destination operand must match type of source operand */
-        if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.as_ref().typed().as_ref() {
-            if *ty != src_operand.as_ref().typed() {
-                let error = error::JitError::NonCompatibleType;
-                log::error!(
-                    "Unable to store source operand to destination operand: {}",
-                    error
-                );
-                return Err(error);
-            }
-        }
+        // /* Compatibility Check: Pointee type of destination operand must match type of source operand */
+        // if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.as_ref().typed().as_ref() {
+        //     if *ty != src_operand.as_ref().typed() {
+        //         let error = error::JitError::NonCompatibleType;
+        //         log::error!(
+        //             "Unable to store source operand to destination operand: {}",
+        //             error
+        //         );
+        //         return Err(error);
+        //     }
+        // }
 
         /* Parse alignment */
         let alignment = match record.operands.get(2) {

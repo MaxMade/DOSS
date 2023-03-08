@@ -22,6 +22,7 @@ use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser;
 use crate::parser::bit_reader;
 use crate::parser::codes;
 use crate::parser::codes::abbreviation_id;
@@ -293,17 +294,6 @@ impl BitcodeReader {
     ///
     /// * `bitreader`: Bitstream reader
     /// * `ignore_metadata`: Ignore metadata
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// // Read the entire contents of a bitcode file into a bytes vector
-    /// let bitcode = std::fs::read("test.bc").unwrap();
-    /// // Prepare new bitstream reader
-    /// let mut bitreader = crate::parser::bit_reader::BitReader::new(bitcode);
-    /// // Parse bitcode file
-    /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
-    /// ```
     pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::JitError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
@@ -504,6 +494,7 @@ impl BitcodeReader {
     /// * Allocate an unique (local) identifier for each label
     /// * Update basic block IDs
     /// * Resolve identifier names
+    /// * Resolve type of CeCast
     fn sanitize(&mut self) -> Result<(), error::JitError> {
         /* Preprocess all basic blocks: Remove empty basic blocks */
         for mut function in self.functions.iter().map(|e| e.as_mut()) {
@@ -695,6 +686,211 @@ impl BitcodeReader {
             };
 
             global_variable.set_identifier(identifier.to_string());
+        }
+
+        /* Update type of CeCast */
+        for function in self.functions.iter().map(|e| e.as_ref()) {
+            for instruction in function.instructions.iter().map(|e| e.as_ref()) {
+                match &*instruction {
+                    instruction::Instruction::Alloca(instr) => {
+                        if let bitcode::operand::Operand::Constant(constant) =
+                            &*instr.src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast { opcode, ty, .. } =
+                                &mut *constant.as_mut()
+                            {
+                                /* Check for inttoptr */
+                                if opcode == &mut parser::codes::opcode::CastOpcode::IntToPtr {
+                                    *ty =
+                                        ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+                                    continue;
+                                }
+
+                                /* Otherwise, try to derive type */
+                                todo!();
+                            }
+                        }
+                    }
+                    instruction::Instruction::Store(instr) => {
+                        if let bitcode::operand::Operand::Constant(constant) =
+                            &*instr.src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast { opcode, ty, .. } =
+                                &mut *constant.as_mut()
+                            {
+                                /* Check for inttoptr */
+                                if opcode == &mut parser::codes::opcode::CastOpcode::IntToPtr {
+                                    *ty =
+                                        ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+                                    continue;
+                                }
+
+                                /* Otherwise, try to derive type */
+                                let expected_type =
+                                    match &*instr.dst_operand.as_ref().typed().as_ref() {
+                                        ty::Type::Pointer { ty, addr_space: _ } => ty.clone(),
+                                        _ => ty::TypeRef::new(ty::Type::OpaquePointer {
+                                            addr_space: 0,
+                                        }),
+                                    };
+
+                                *ty = expected_type;
+                            }
+                        }
+
+                        if let bitcode::operand::Operand::Constant(constant) =
+                            &*instr.dst_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast { opcode: _, ty, .. } =
+                                &mut *constant.as_mut()
+                            {
+                                /* Type must be a pointer */
+                                *ty = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+                            }
+                        }
+                    }
+                    instruction::Instruction::Load(instr) => {
+                        if let bitcode::operand::Operand::Constant(constant) =
+                            &*instr.src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *constant.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+
+                        if let bitcode::operand::Operand::Constant(constant) =
+                            &*instr.dst_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *constant.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+                    }
+                    instruction::Instruction::Ret(instr) => {
+                        if let Some(operand) = instr.operand.as_ref() {
+                            if let bitcode::operand::Operand::Constant(constant) =
+                                &*operand.as_ref()
+                            {
+                                if let constant::Constant::CeCast { ty, .. } =
+                                    &mut *constant.as_mut()
+                                {
+                                    /* Derive type from function signature */
+                                    *ty = function.ret_ty.clone();
+                                }
+                            }
+                        }
+                    }
+                    instruction::Instruction::Call(instr) => {
+                        for (_i, operand) in instr.parameters.iter().enumerate() {
+                            if let bitcode::operand::Operand::Constant(constant) =
+                                &*operand.as_ref()
+                            {
+                                if let constant::Constant::CeCast {
+                                    opcode: _, ty: _, ..
+                                } = &mut *constant.as_mut()
+                                {
+                                    todo!();
+                                }
+                            }
+                        }
+                    }
+                    instruction::Instruction::DebugLoc(_instr) => { /* Nothing to do here! */ }
+                    instruction::Instruction::ICmp(instr) => {
+                        if let bitcode::operand::Operand::Constant(left_constant) =
+                            &*instr.left_src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast { ty, .. } =
+                                &mut *left_constant.as_mut()
+                            {
+                                /* Derive type based on other operand */
+                                *ty = instr.right_src_operand.as_ref().typed();
+                            }
+                        }
+
+                        if let bitcode::operand::Operand::Constant(right_constant) =
+                            &*instr.right_src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast { ty, .. } =
+                                &mut *right_constant.as_mut()
+                            {
+                                /* Derive type based on other operand */
+                                *ty = instr.left_src_operand.as_ref().typed();
+                            }
+                        }
+                    }
+                    instruction::Instruction::Br(instr) => {
+                        if let Some(operand) = instr.condition.as_ref() {
+                            if let bitcode::operand::Operand::Constant(constant) =
+                                &*operand.as_ref()
+                            {
+                                if let constant::Constant::CeCast {
+                                    opcode: _, ty: _, ..
+                                } = &mut *constant.as_mut()
+                                {
+                                    todo!();
+                                }
+                            }
+                        }
+                    }
+                    instruction::Instruction::BinOp(instr) => {
+                        if let bitcode::operand::Operand::Constant(left_constant) =
+                            &*instr.left_src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *left_constant.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+
+                        if let bitcode::operand::Operand::Constant(right_constant) =
+                            &*instr.right_src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *right_constant.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+                    }
+                    instruction::Instruction::CastOp(_instr) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Gep(_instr) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Phi(_instr) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Switch(instr) => {
+                        if let bitcode::operand::Operand::Constant(operand) =
+                            &*instr.condition.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *operand.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+                    }
+                    instruction::Instruction::Unreachable(_instr) => { /* Nothing to do here! */ }
+                    instruction::Instruction::Select(instr) => {
+                        if let bitcode::operand::Operand::Constant(operand) =
+                            &*instr.condition.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *operand.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         return Ok(());

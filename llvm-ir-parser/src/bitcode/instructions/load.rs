@@ -147,25 +147,15 @@ impl ProcessRecord<Load> for bitcode_reader::BitcodeReader {
                 return Err(error);
             }
         };
-        let _ = match self.get_or_create_operand_rev((*src_operand_idx).try_into().unwrap()) {
-            Some(constant) => constant.clone(),
-            None => {
-                let error = error::JitError::UnknownOperand;
-                log::error!("Unable to process source operand type of load: {}", error);
-                return Err(error);
-            }
-        };
-
-        let src_operand = match self.get_plain_operand(
-            (*src_operand_idx).try_into().unwrap(),
-            ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
-        ) {
-            Ok(operand) => operand,
-            Err(error) => {
-                log::error!("Unable to process source operand of store: {}", error);
-                return Err(error);
-            }
-        };
+        let src_operand =
+            match self.get_or_create_operand_rev((*src_operand_idx).try_into().unwrap()) {
+                Some(constant) => constant.clone(),
+                None => {
+                    let error = error::JitError::UnknownOperand;
+                    log::error!("Unable to process source operand type of load: {}", error);
+                    return Err(error);
+                }
+            };
 
         /* Parse dst_type */
         let dst_type = match record.values.get(2) {
@@ -196,29 +186,29 @@ impl ProcessRecord<Load> for bitcode_reader::BitcodeReader {
         };
 
         /* Compatibility Check: Pointee type of source operand must match type of destination operand */
-        if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.as_ref().typed().as_ref() {
-            if *ty != dst_type {
-                let error = error::JitError::NonCompatibleType;
-                log::error!(
-                    "Unable to load destination operand from source operand: {} (Got: {}, Expected: {})",
-                    error,
-                    ty,
-                    dst_type
-                );
-                return Err(error);
-            }
-        } else if let ty::Type::OpaquePointer { addr_space: _ } =
-            &*src_operand.as_ref().typed().as_ref()
-        {
-            /* Will be fine (hopefully) ... */
-        } else {
-            let error = error::JitError::NonCompatibleType;
-            log::error!(
-                "Unable to load destination operand from source operand: {}",
-                error
-            );
-            return Err(error);
-        }
+        // if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.as_ref().typed().as_ref() {
+        //     if *ty != dst_type {
+        //         let error = error::JitError::NonCompatibleType;
+        //         log::error!(
+        //             "Unable to load destination operand from source operand: {} (Got: {}, Expected: {})",
+        //             error,
+        //             ty,
+        //             dst_type
+        //         );
+        //         return Err(error);
+        //     }
+        // } else if let ty::Type::OpaquePointer { addr_space: _ } =
+        //     &*src_operand.as_ref().typed().as_ref()
+        // {
+        //     /* Will be fine (hopefully) ... */
+        // } else {
+        //     let error = error::JitError::NonCompatibleType;
+        //     log::error!(
+        //         "Unable to load destination operand from source operand: {}",
+        //         error
+        //     );
+        //     return Err(error);
+        // }
 
         /* Parse alignment */
         let alignment = match record.values.get(3) {

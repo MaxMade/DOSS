@@ -183,7 +183,14 @@ impl Display for Constant {
                 opcode,
                 ty,
                 operand,
-            } => write!(f, "{} {} ({})", opcode, operand, ty),
+            } => write!(
+                f,
+                "{} ({} {} to {})",
+                opcode,
+                operand.as_ref().typed(),
+                operand,
+                ty
+            ),
             Constant::SetType { ty } => write!(f, "SetType({})", ty),
             Constant::Data { ty: _, values } => {
                 write!(

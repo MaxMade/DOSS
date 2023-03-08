@@ -164,46 +164,30 @@ impl ProcessRecord<ICmp> for bitcode_reader::BitcodeReader {
                 }
             };
 
-        /* XXX: Try to resolve Ce* constants (if necassary) */
-        let left_operand_type = left_src_operand.as_ref().typed();
-        let left_src_operand = self
-            .get_plain_operand(
-                left_src_operand_idx.try_into().unwrap(),
-                left_operand_type.clone(),
-            )
-            .unwrap();
-        let right_operand_type = right_src_operand.as_ref().typed();
-        let right_src_operand = self
-            .get_plain_operand(
-                right_src_operand_idx.try_into().unwrap(),
-                right_operand_type.clone(),
-            )
-            .unwrap();
-
-        /* Sanity type check */
-        if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
-            let error = error::JitError::NonCompatibleType;
-            log::error!(
-                "Unable to process source operands of icmp: {} ({} and {})",
-                error,
-                left_src_operand.as_ref().typed(),
-                right_src_operand.as_ref().typed()
-            );
-            return Err(error);
-        }
-        match &*left_src_operand.as_ref().typed().as_ref() {
-            ty::Type::Integer { width: _ } => { /* Nothing to do here. */ }
-            ty::Type::Pointer {
-                ty: _,
-                addr_space: _,
-            } => { /* Nothing to do here. */ }
-            ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here. */ }
-            _ => {
-                let error = error::JitError::NonCompatibleType;
-                log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.as_ref().typed());
-                return Err(error);
-            }
-        }
+        // /* Sanity type check */
+        // if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
+        //     let error = error::JitError::NonCompatibleType;
+        //     log::error!(
+        //         "Unable to process source operands of icmp: {} ({} and {})",
+        //         error,
+        //         left_src_operand.as_ref().typed(),
+        //         right_src_operand.as_ref().typed()
+        //     );
+        //     return Err(error);
+        // }
+        // match &*left_src_operand.as_ref().typed().as_ref() {
+        //     ty::Type::Integer { width: _ } => { /* Nothing to do here. */ }
+        //     ty::Type::Pointer {
+        //         ty: _,
+        //         addr_space: _,
+        //     } => { /* Nothing to do here. */ }
+        //     ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here. */ }
+        //     _ => {
+        //         let error = error::JitError::NonCompatibleType;
+        //         log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.as_ref().typed());
+        //         return Err(error);
+        //     }
+        // }
 
         /* Parse kind */
         let kind = match record.operands.get(2) {
