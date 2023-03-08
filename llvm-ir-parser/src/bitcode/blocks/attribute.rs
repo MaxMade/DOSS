@@ -826,7 +826,7 @@ impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
 /// within the `PARAMATTR_CODE_ENTRY`.
 ///
 /// Encoding: `[ENTRY, grpid, paramidx, attr0, attr1, ...]`. For encoding of `attr<n>` see
-/// [AttributeKingCode](crate::codes::attribute_kind_code::AttributeKindCode).
+/// [AttributeKingCode](crate::parser::codes::attribute_kind_code::AttributeKindCode).
 ///
 /// See [PARAMATTR_GRP_CODE_ENTRY Record](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-grp-code-entry-record).
 #[derive(Debug, PartialEq, Eq, Clone)]
