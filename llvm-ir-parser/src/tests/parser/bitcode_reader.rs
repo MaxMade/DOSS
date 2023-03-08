@@ -12,7 +12,6 @@ use std::{fs, process};
 
 use crate::bitcode::health_check::CheckHealth;
 use crate::parser;
-
 macro_rules! compile_and_execute_ir {
     ($fn_name:ident,$test_name:ident,$args:expr, $exit_status:expr) => {
         #[test]
@@ -506,4 +505,18 @@ compile_and_execute_ir!(
     main_x86_inline_assembler,
     Vec::<String>::new(),
     42
+);
+
+compile_and_execute_ir!(
+    validate_ir_main_store_ce_cast,
+    main_store_ce_cast,
+    Vec::<String>::new(),
+    1
+);
+
+compile_and_execute_ir!(
+    validate_ir_main_ret_ce_cast,
+    main_ret_ce_cast,
+    Vec::<String>::new(),
+    1
 );

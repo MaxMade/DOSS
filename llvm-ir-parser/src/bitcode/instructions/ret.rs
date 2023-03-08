@@ -176,16 +176,6 @@ impl ProcessRecord<Ret> for bitcode_reader::BitcodeReader {
             }
         };
 
-        /* Try to resolve */
-        let ret_type = function.as_ref().ret_ty.clone();
-        let operand = match self.get_plain_operand(operand_idx.try_into().unwrap(), ret_type) {
-            Ok(operand) => operand,
-            Err(error) => {
-                log::error!("Unable to read operand of ret: {}", error);
-                return Err(error);
-            }
-        };
-
         /* Type compatibility check: Return type must match type of operand */
         // if operand.as_ref().typed() != function.as_ref().ret_ty {
         //     let error = error::JitError::NonCompatibleType;
