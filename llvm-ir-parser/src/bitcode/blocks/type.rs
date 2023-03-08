@@ -1,4 +1,3 @@
-use core::convert::TryFrom;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
@@ -9,8 +8,8 @@ use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
-use crate::codes;
 use crate::error;
+use crate::parser::codes;
 
 /// LLVM Type
 ///

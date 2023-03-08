@@ -2,7 +2,7 @@ use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
-use core::convert::TryFrom;
+
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
@@ -18,8 +18,8 @@ use crate::bitcode::local_variable;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
-use crate::codes;
 use crate::error;
+use crate::parser::codes;
 
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 

@@ -2,8 +2,8 @@ use core::convert::TryFrom;
 use core::fmt::Display;
 
 use crate::bitcode;
-use crate::codes;
 use crate::error;
+use crate::parser::codes;
 
 /// Application-specific abbreviation definition
 ///

@@ -1,7 +1,7 @@
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
-use core::convert::TryFrom;
+
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
@@ -11,8 +11,8 @@ use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
-use crate::codes;
 use crate::error;
+use crate::parser::codes;
 
 /// (Global) Variable Definition.
 ///

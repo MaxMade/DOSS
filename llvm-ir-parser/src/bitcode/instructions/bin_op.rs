@@ -4,7 +4,7 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
-use crate::codes;
+use crate::parser::codes;
 use core::fmt::Display;
 use core::marker::PhantomData;
 

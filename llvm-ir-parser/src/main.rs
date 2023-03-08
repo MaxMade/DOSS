@@ -1,6 +1,6 @@
 mod bitcode;
-mod codes;
 mod error;
+mod parser;
 mod tests;
 
 use std::path;
