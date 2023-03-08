@@ -4,11 +4,11 @@ use core::marker::PhantomData;
 use core::mem::align_of;
 use core::mem::size_of;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// LLVM Type
@@ -474,7 +474,7 @@ impl Display for Type {
     }
 }
 
-impl ProcessRecord<Type> for bitcode::Bitcode {
+impl ProcessRecord<Type> for bitcode_reader::BitcodeReader {
     /// Process abbreviated records within `TYPE` block.
     ///
     /// Each parsed abbreviated type will be added to the internal type table.
@@ -1088,7 +1088,7 @@ pub trait Typed {
     fn typed(&self) -> TypeRef;
 }
 
-impl bitcode::Bitcode {
+impl bitcode_reader::BitcodeReader {
     pub(crate) fn get_type(&mut self, idx: usize) -> Option<TypeRef> {
         return self.types.get(idx).cloned();
     }

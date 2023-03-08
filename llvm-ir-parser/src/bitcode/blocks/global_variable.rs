@@ -6,12 +6,12 @@ use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// (Global) Variable Definition.
@@ -29,11 +29,11 @@ use crate::parser::codes;
 #[derive(Debug, PartialEq, Eq)]
 pub struct GlobalVariable {
     /// **Internal** offset within string table.
-    pub(in crate::bitcode) strtab_offset: usize,
+    pub(crate) strtab_offset: usize,
     /// **Internal** size within string table.
-    pub(in crate::bitcode) strtab_size: usize,
+    pub(crate) strtab_size: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
-    pub(in crate::bitcode) section: usize,
+    pub(crate) section: usize,
     pub(crate) explicit_ty: ty::TypeRef,
 
     /// Variable identifier.
@@ -191,7 +191,7 @@ impl CheckHealth for GlobalVariable {
     }
 }
 
-impl ProcessRecord<GlobalVariable> for bitcode::Bitcode {
+impl ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated `GLOBALVAR` record within `MODULE` block.
     ///
     /// * `record`: Unabbreviated record

@@ -6,12 +6,12 @@ use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 use crate::bitcode::basic_block;
 use crate::bitcode::program_counter;
@@ -127,7 +127,7 @@ impl Display for Br {
     }
 }
 
-impl ProcessRecord<Br> for bitcode::Bitcode {
+impl ProcessRecord<Br> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated `br` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

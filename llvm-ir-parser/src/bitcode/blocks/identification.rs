@@ -1,16 +1,16 @@
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 /// `Identification` Marker
 #[derive(Debug)]
 pub enum Identification {}
 
-impl ProcessRecord<Identification> for bitcode::Bitcode {
+impl ProcessRecord<Identification> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated `Identification` record
     ///
     /// The `Identification` block contains information on the bitcode versioning. Hereby, the

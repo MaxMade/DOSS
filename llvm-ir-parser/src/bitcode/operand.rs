@@ -9,6 +9,8 @@ use crate::bitcode::blocks::global_variable;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::local_variable;
 
+use crate::parser::bitcode_reader;
+
 use super::instructions::instruction;
 use super::reference;
 
@@ -89,7 +91,7 @@ impl Typed for Operand {
 /// Shared (mutable) local variable reference.
 pub type OperandRef = reference::Reference<Operand>;
 
-impl bitcode::bitcode::Bitcode {
+impl bitcode_reader::BitcodeReader {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand

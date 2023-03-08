@@ -6,7 +6,6 @@ use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
@@ -14,6 +13,7 @@ use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 use crate::bitcode::program_counter;
 use crate::bitcode::program_counter::ProgramCounter;
@@ -125,7 +125,7 @@ impl Display for Alloca {
     }
 }
 
-impl ProcessRecord<Alloca> for bitcode::Bitcode {
+impl ProcessRecord<Alloca> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated `alloca` record within `FUNCTION` block
     ///
     /// * `record`: Unabbreviated record.

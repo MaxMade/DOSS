@@ -1,9 +1,9 @@
 use core::marker::PhantomData;
 
-use crate::bitcode::bitcode;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::parser::bitcode_reader;
 
 /// String table marker
 ///
@@ -11,7 +11,7 @@ use crate::error;
 #[derive(Debug)]
 pub enum Strtab {}
 
-impl ProcessRecord<Strtab> for bitcode::Bitcode {
+impl ProcessRecord<Strtab> for bitcode_reader::BitcodeReader {
     /// Process abbreviated record within `STRTAB_BLOCK`.
     ///
     /// * `record`: Abbreviated record

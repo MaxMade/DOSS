@@ -10,7 +10,6 @@ use std::collections::HashSet;
 use std::collections::VecDeque;
 
 use crate::bitcode::basic_block;
-use crate::bitcode::bitcode;
 use crate::bitcode::blocks::attribute;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
@@ -19,6 +18,7 @@ use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
 use crate::bitcode::reference;
 use crate::error;
+use crate::parser::bitcode_reader;
 use crate::parser::codes;
 
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
@@ -29,19 +29,19 @@ use crate::bitcode::instructions::instruction::TerminatorInstruction;
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub struct Function {
     /// **Internal** offset within string table.
-    pub(in crate::bitcode) strtab_offset: usize,
+    pub(crate) strtab_offset: usize,
     /// **Internal** size within string table.
-    pub(in crate::bitcode) strtab_size: usize,
+    pub(crate) strtab_size: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
-    pub(in crate::bitcode) section: usize,
+    pub(crate) section: usize,
     /// **Internal** garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
-    pub(in crate::bitcode) gc_idx: usize,
+    pub(crate) gc_idx: usize,
     /// **Internal** prologue data index (if non-zero).
-    pub(in crate::bitcode) prologue_data_idx: usize,
+    pub(crate) prologue_data_idx: usize,
     /// **Internal** prefix data index (if non-zero).
-    pub(in crate::bitcode) prefix_data_idx: usize,
+    pub(crate) prefix_data_idx: usize,
     /// **Internal** personality function (in non-zero).
-    pub(in crate::bitcode) personality_fn_idx: usize,
+    pub(crate) personality_fn_idx: usize,
 
     /// Function identifier.
     pub identifier: String,
@@ -142,7 +142,7 @@ impl Function {
     /// Set identifier of `Function`.
     ///
     /// * `identifier`: Target identifier
-    pub(in crate::bitcode) fn set_identifier(&mut self, identifier: String) {
+    pub(crate) fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
 
@@ -254,7 +254,7 @@ impl Hash for Function {
     }
 }
 
-impl ProcessRecord<Function> for bitcode::Bitcode {
+impl ProcessRecord<Function> for bitcode_reader::BitcodeReader {
     /// Process unabbreviated record within `MODULE` block.
     ///
     /// * `record`: Unabbreviated record
