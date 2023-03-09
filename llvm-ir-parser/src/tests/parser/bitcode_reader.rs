@@ -23,7 +23,7 @@ macro_rules! compile_and_execute_ir {
             let input = std::fs::read(format!("./tests_inputs/{}/test.bc", stringify!($test_name)))
                 .unwrap();
             /* Create bitstream reader */
-            let mut bitreader = parser::bit_reader::BitReader::new(input);
+            let bitreader = parser::bit_reader::BitReader::new(input);
 
             /* Parse bitcode file */
             let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, false);

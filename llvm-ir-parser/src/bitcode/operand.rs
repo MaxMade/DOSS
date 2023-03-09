@@ -2,7 +2,6 @@ use crate::bitcode::blocks::r#type::Typed;
 use crate::error;
 use core::fmt::Display;
 
-use crate::bitcode;
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
@@ -40,6 +39,7 @@ pub enum Operand {
 }
 
 impl Operand {
+    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         match self {
             Operand::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
@@ -169,6 +169,7 @@ impl bitcode_reader::BitcodeReader {
     ///
     /// * `idx`: Index of the referenced operand
     /// * `context`: Type context.
+    #[allow(dead_code)]
     pub fn get_plain_operand(
         &mut self,
         idx: isize,

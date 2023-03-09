@@ -65,52 +65,6 @@ pub struct GlobalVariable {
 }
 
 impl GlobalVariable {
-    /// Generate new global variable.
-    ///
-    /// * `identifier`: Variable identifier.
-    /// * `initializer`: Initializer value.
-    /// * `ty`: Variable type.
-    /// * `alignment`: Required alignment of variable.
-    /// * `linkage`: Linkage.
-    /// * `constant`: Constant flag.
-    /// * `visibility`: Visibility.
-    /// * `threadlocal`: Locality regarding multi-threading.
-    pub fn new(
-        identifier: String,
-        initializer: Option<operand::OperandRef>,
-        explicit_ty: ty::TypeRef,
-        alignment: usize,
-        linkage: codes::linkage_code::LinkageCode,
-        constant: bool,
-        visibility: Option<codes::visibility_code::VisibilityCode>,
-        threadlocal: Option<codes::threadlocal_code::ThreadlocalCode>,
-        unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
-        externally_initialized: Option<bool>,
-        dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
-        comdat_id: Option<usize>,
-        preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
-    ) -> Self {
-        Self {
-            strtab_offset: 0,
-            strtab_size: 0,
-            section: 0,
-            explicit_ty,
-            identifier,
-            initializer,
-            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
-            alignment,
-            linkage,
-            constant,
-            visibility,
-            threadlocal,
-            unnamed_addr,
-            externally_initialized,
-            dll_storage_class,
-            comdat_id,
-            preemption_specifier,
-        }
-    }
-
     /// Set identifier of `GlobalVariable`.
     ///
     /// * `identifier`: Target identifier
@@ -124,6 +78,7 @@ impl GlobalVariable {
     /// This function will invoke `Type::size()` to determine the size of the global variable which
     /// may panics.
     /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
+    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         return self.ty.as_ref().size();
     }

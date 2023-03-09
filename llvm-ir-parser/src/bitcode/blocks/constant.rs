@@ -88,6 +88,7 @@ impl Constant {
     /// * `Constant::CeCast`
     /// Besides, the underlying call to Type::size() may panic as well.
     /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
+    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         match self {
             Constant::SetType { ty: _ } => panic!("Unable to determine size of {}", self),
@@ -729,7 +730,8 @@ impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
                     }
                 };
 
-                let src_ty = match self.get_type(src_ty) {
+                /* TODO: Do we need the source type here? */
+                let _src_ty = match self.get_type(src_ty) {
                     Some(src_ty) => src_ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;

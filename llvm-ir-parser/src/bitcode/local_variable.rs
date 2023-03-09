@@ -36,11 +36,6 @@ impl LocalVariable {
         })
     }
 
-    /// Get numeric identifier of local variable.
-    pub fn get_identifier(&self) -> usize {
-        return self.identifier;
-    }
-
     /// Determine size of `LocalVariable`.
     ///
     /// # Panics
