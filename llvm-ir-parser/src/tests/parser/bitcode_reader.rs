@@ -520,3 +520,11 @@ compile_and_execute_ir!(
     Vec::<String>::new(),
     1
 );
+
+#[cfg(target_arch = "x86_64")]
+compile_and_execute_ir!(
+    validate_ir_main_x86_cpuid,
+    main_x86_cpuid,
+    Vec::<String>::new(),
+    1
+);

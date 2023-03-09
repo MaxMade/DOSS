@@ -8,6 +8,7 @@ use crate::bitcode::instructions::call;
 use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::debug_loc;
 use crate::bitcode::instructions::declare_blocks;
+use crate::bitcode::instructions::extract_val;
 use crate::bitcode::instructions::gep;
 use crate::bitcode::instructions::icmp;
 use crate::bitcode::instructions::load;
@@ -244,6 +245,17 @@ pub enum Instruction {
     ///
     /// See [`select` Instruction](https://llvm.org/docs/LangRef.html#select-instruction).
     Select(select::Select),
+    /// ExtractValue instruction.
+    ///
+    /// The `extractvalue` instruction extracts the value of a member field from an aggregate value.
+    ///
+    /// # Syntax
+    /// ```llvm
+    /// <result> = extractvalue <aggregate type> <val>, <idx>{, <idx>}*
+    /// ```
+    ///
+    /// See [`extractvalue` Instruction](https://llvm.org/docs/LangRef.html#extractvalue-instruction).
+    ExtractValue(extract_val::ExtractValue),
 }
 
 impl Display for Instruction {
@@ -264,6 +276,7 @@ impl Display for Instruction {
             Instruction::Switch(entry) => write!(f, "{}", entry),
             Instruction::Unreachable(entry) => write!(f, "{}", entry),
             Instruction::Select(entry) => write!(f, "{}", entry),
+            Instruction::ExtractValue(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -565,7 +578,16 @@ impl ProcessRecord<Instruction> for bitcode_reader::BitcodeReader {
             codes::opcode::FunctionCode::InstLoad => todo!("Implement InstLoad for {}", record),
             codes::opcode::FunctionCode::InstVaarg => todo!("Implement InstVaarg for {}", record),
             codes::opcode::FunctionCode::InstExtractVal => {
-                todo!("Implement InstExtractVal for {}", record)
+                let _: PhantomData<extract_val::ExtractValue> =
+                    match self.process_unabbrev_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process extractvalue instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::InstInsertVal => {
                 todo!("Implement InstInsertVal for {}", record)
@@ -744,6 +766,7 @@ impl ProgramCounter for Instruction {
             Instruction::Switch(instr) => instr.get_pc(),
             Instruction::Unreachable(instr) => instr.get_pc(),
             Instruction::Select(instr) => instr.get_pc(),
+            Instruction::ExtractValue(instr) => instr.get_pc(),
         }
     }
 }
@@ -766,6 +789,7 @@ impl TerminatorInstruction for Instruction {
             Instruction::Switch(instr) => instr.is_terminator(),
             Instruction::Unreachable(instr) => instr.is_terminator(),
             Instruction::Select(instr) => instr.is_terminator(),
+            Instruction::ExtractValue(instr) => instr.is_terminator(),
         }
     }
 }
@@ -788,6 +812,7 @@ impl AtomicInstruction for Instruction {
             Instruction::Switch(instr) => instr.is_atomic(),
             Instruction::Unreachable(instr) => instr.is_terminator(),
             Instruction::Select(instr) => instr.is_terminator(),
+            Instruction::ExtractValue(instr) => instr.is_terminator(),
         }
     }
 }
@@ -810,6 +835,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Switch(instr) => instr.is_unary(),
             Instruction::Unreachable(instr) => instr.is_unary(),
             Instruction::Select(instr) => instr.is_unary(),
+            Instruction::ExtractValue(instr) => instr.is_unary(),
         }
     }
 
@@ -830,6 +856,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Switch(instr) => instr.get_src_operand(),
             Instruction::Unreachable(instr) => instr.get_src_operand(),
             Instruction::Select(instr) => instr.get_src_operand(),
+            Instruction::ExtractValue(instr) => instr.get_src_operand(),
         }
     }
 }
@@ -852,6 +879,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Switch(instr) => instr.is_binary(),
             Instruction::Unreachable(instr) => instr.is_binary(),
             Instruction::Select(instr) => instr.is_binary(),
+            Instruction::ExtractValue(instr) => instr.is_binary(),
         }
     }
 
@@ -872,6 +900,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Switch(instr) => instr.get_left_operand(),
             Instruction::Unreachable(instr) => instr.get_left_operand(),
             Instruction::Select(instr) => instr.get_left_operand(),
+            Instruction::ExtractValue(instr) => instr.get_left_operand(),
         }
     }
 
@@ -892,6 +921,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Switch(instr) => instr.get_right_operand(),
             Instruction::Unreachable(instr) => instr.get_right_operand(),
             Instruction::Select(instr) => instr.get_right_operand(),
+            Instruction::ExtractValue(instr) => instr.get_right_operand(),
         }
     }
 }
@@ -914,6 +944,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Switch(instr) => instr.has_result(),
             Instruction::Unreachable(instr) => instr.has_result(),
             Instruction::Select(instr) => instr.has_result(),
+            Instruction::ExtractValue(instr) => instr.has_result(),
         }
     }
 
@@ -934,6 +965,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Switch(instr) => instr.get_destination_operand(),
             Instruction::Unreachable(instr) => instr.get_destination_operand(),
             Instruction::Select(instr) => instr.get_destination_operand(),
+            Instruction::ExtractValue(instr) => instr.get_destination_operand(),
         }
     }
 }

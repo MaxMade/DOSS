@@ -889,6 +889,18 @@ impl BitcodeReader {
                             }
                         }
                     }
+                    instruction::Instruction::ExtractValue(instr) => {
+                        if let bitcode::operand::Operand::Constant(operand) =
+                            &*instr.src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *operand.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+                    }
                 }
             }
         }
