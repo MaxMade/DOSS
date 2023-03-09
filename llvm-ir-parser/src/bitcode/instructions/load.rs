@@ -7,7 +7,6 @@ use crate::bitcode::instructions::instruction::UnaryInstruction;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::operand;
 use crate::bitcode::record;

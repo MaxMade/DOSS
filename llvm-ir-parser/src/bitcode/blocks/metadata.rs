@@ -29,16 +29,6 @@ pub enum Metadata {
         value: operand::OperandRef,
     },
 
-    /// Metadata value with forward reference to constant.
-    ///
-    /// This pseudo metadata represents a value which contains a forward reference to a constant.
-    /// The actual value will be resolved later on and replaced accordingly.
-    ///
-    /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
-    ForwardedValue {
-        value_idx: usize,
-    },
-
     /// Metadata describing a compile unit.
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
@@ -452,7 +442,6 @@ impl Display for Metadata {
                 }
                 write!(f, "!DIExpression")
             }
-            Metadata::ForwardedValue { value_idx } => write!(f, "??? (@{})", value_idx),
         }
     }
 }
