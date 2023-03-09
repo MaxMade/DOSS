@@ -1,0 +1,246 @@
+use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::instructions::instruction::AtomicInstruction;
+use crate::bitcode::instructions::instruction::BinaryInstruction;
+use crate::bitcode::instructions::instruction::HasDestinationOperand;
+use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::bitcode::instructions::instruction::UnaryInstruction;
+use core::fmt::Display;
+use core::marker::PhantomData;
+
+use crate::bitcode::blocks::r#type as ty;
+use crate::bitcode::instructions::instruction;
+use crate::bitcode::operand;
+use crate::bitcode::record;
+use crate::bitcode::record::ProcessRecord;
+use crate::error;
+use crate::parser::bitcode_reader;
+
+use crate::bitcode::program_counter;
+use crate::bitcode::program_counter::ProgramCounter;
+
+/// extractvalue instruction.
+///
+/// The `extractvalue` instruction extracts the value of a member field from an aggregate value.
+///
+/// # Syntax
+/// ```llvm
+/// <result> = extractvalue <aggregate type> <val>, <idx>{, <idx>}*
+/// ```
+///
+/// See [`extractvalue` Instruction](https://llvm.org/docs/LangRef.html#extractvalue-instruction).
+#[derive(Debug, PartialEq, Eq)]
+pub struct ExtractValue {
+    /// *Internal* program counter.
+    pub(crate) pc: program_counter::PC,
+    // Source operand.
+    pub src_operand: operand::OperandRef,
+    // Destination operand.
+    pub dst_operand: operand::OperandRef,
+    // Offsets.
+    pub indices: Vec<usize>,
+}
+
+impl ProgramCounter for ExtractValue {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+}
+
+impl AtomicInstruction for ExtractValue {
+    fn is_atomic(&self) -> bool {
+        false
+    }
+}
+
+impl BinaryInstruction for ExtractValue {
+    fn is_binary(&self) -> bool {
+        false
+    }
+
+    fn get_left_operand(&self) -> operand::OperandRef {
+        panic!()
+    }
+
+    fn get_right_operand(&self) -> operand::OperandRef {
+        panic!()
+    }
+}
+
+impl TerminatorInstruction for ExtractValue {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+impl UnaryInstruction for ExtractValue {
+    fn is_unary(&self) -> bool {
+        true
+    }
+
+    fn get_src_operand(&self) -> operand::OperandRef {
+        self.src_operand.clone()
+    }
+}
+
+impl HasDestinationOperand for ExtractValue {
+    fn has_result(&self) -> bool {
+        true
+    }
+
+    fn get_destination_operand(&self) -> operand::OperandRef {
+        self.dst_operand.clone()
+    }
+}
+
+impl Display for ExtractValue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{} = extractvalue {} {},",
+            self.dst_operand,
+            self.src_operand.as_ref().typed(),
+            self.src_operand
+        )?;
+
+        for (i, index) in self.indices.iter().enumerate() {
+            write!(f, " {}", index)?;
+            if i < self.indices.len() - 1 {
+                write!(f, ",")?;
+            }
+        }
+
+        Ok(())
+    }
+}
+
+impl ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader {
+    /// Process unabbreviated `extractvalue` record within `FUNCTION` block
+    ///
+    /// * `record`: Unabbreviated record.
+    fn process_unabbrev_record(
+        &mut self,
+        record: record::UnabbreviatedRecord,
+    ) -> Result<core::marker::PhantomData<ExtractValue>, error::JitError> {
+        /* Get surrounding function */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::JitError::UnknownFunction;
+                log::error!(
+                    "Unable to allocate local variable for result of extractvalue instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Parse source operand */
+        let src_operand = match record.operands.get(0) {
+            Some(src_operand) => *src_operand,
+            None => {
+                let error = error::JitError::InvalidRecordOperandNumber;
+                log::error!(
+                    "Unable to process source operand of extractvalue instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        let src_operand = match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
+            Some(src_operand) => src_operand,
+            None => {
+                let error = error::JitError::UnknownOperand;
+                log::error!(
+                    "Unable to process source operand of extractvalue instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+
+        /* Parse indices */
+        let mut indices = Vec::new();
+        for i in 1..record.operands.len() {
+            let index = match record.operands.get(i) {
+                Some(index) => *index,
+                None => {
+                    let error = error::JitError::InvalidRecordOperandNumber;
+                    log::error!(
+                        "Unable to process index of extractvalue instruction: {}",
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            indices.push(index);
+        }
+
+        /* Calculate destination type */
+        let mut dst_ty = src_operand.as_ref().typed();
+        for index in &indices {
+            match &*dst_ty.clone().as_ref() {
+                ty::Type::Array { len: _, ty } => {
+                    dst_ty = ty.clone();
+                }
+                ty::Type::Struct {
+                    name: _,
+                    packed: _,
+                    tys,
+                } => {
+                    if index >= &tys.len() {
+                        let error = error::JitError::NonCompatibleType;
+                        log::error!(
+                            "Unable process index of {} within member of type {} for extractvalue instruction: {}",
+                            index,
+                            dst_ty,
+                            error
+                        );
+                        return Err(error);
+                    }
+
+                    dst_ty = tys[*index].clone();
+                }
+                _ => {
+                    let error = error::JitError::NonCompatibleType;
+                    log::error!(
+                        "Unable process index of {} within member of type {} for extractvalue instruction: {}",
+                        index,
+                        dst_ty,
+                        error
+                    );
+                    return Err(error);
+                }
+            }
+        }
+
+        /* Allocate destination operand */
+        let dst_operand = match function.as_mut().alloc_local_variable(dst_ty) {
+            Ok(operand) => operand,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate local variable for result of extractvalue instruction: {}",
+                    error
+                );
+                return Err(error);
+            }
+        };
+        let dst_operand = operand::Operand::LocalVariable(dst_operand);
+        let dst_operand = self.add_operand(dst_operand);
+
+        let extractvalue = instruction::Instruction::ExtractValue(ExtractValue {
+            pc: self.allocate_pc(),
+            src_operand,
+            dst_operand,
+            indices,
+        });
+        log::info!("{}", extractvalue);
+
+        let extractvalue = instruction::InstructionRef::new(extractvalue);
+        self.instructions.push(extractvalue.clone());
+        function.as_mut().add_instruction(extractvalue);
+
+        return Ok(PhantomData::default());
+    }
+}
