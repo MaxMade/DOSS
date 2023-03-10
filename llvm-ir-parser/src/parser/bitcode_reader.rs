@@ -927,6 +927,40 @@ impl BitcodeReader {
                             }
                         }
                     }
+                    instruction::Instruction::CompareExchange(instr) => {
+                        if let bitcode::operand::Operand::Constant(operand) =
+                            &*instr.src_operand.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *operand.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+
+                        if let bitcode::operand::Operand::Constant(operand) =
+                            &*instr.expected_value.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *operand.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+
+                        if let bitcode::operand::Operand::Constant(operand) =
+                            &*instr.next_value.as_ref()
+                        {
+                            if let constant::Constant::CeCast {
+                                opcode: _, ty: _, ..
+                            } = &mut *operand.as_mut()
+                            {
+                                todo!();
+                            }
+                        }
+                    }
                 }
             }
         }
