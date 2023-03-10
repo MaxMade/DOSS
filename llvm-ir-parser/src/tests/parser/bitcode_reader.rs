@@ -528,3 +528,10 @@ compile_and_execute_ir!(
     Vec::<String>::new(),
     1
 );
+
+compile_and_execute_ir!(
+    validate_ir_main_spinlock,
+    main_spinlock,
+    Vec::<String>::new(),
+    1
+);

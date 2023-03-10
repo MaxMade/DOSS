@@ -649,13 +649,13 @@ pub enum AtomicOrderingCode {
 impl Display for AtomicOrderingCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotAtomic => write!(f, "NotAtomic"),
-            Self::Unordered => write!(f, "Unordered"),
-            Self::Monotonic => write!(f, "Monotonic"),
-            Self::Acquire => write!(f, "Acquire"),
-            Self::Release => write!(f, "Release"),
-            Self::AcqRel => write!(f, "AcqRel"),
-            Self::SeqCst => write!(f, "SeqCst"),
+            Self::NotAtomic => write!(f, "not_atomic"),
+            Self::Unordered => write!(f, "unordered"),
+            Self::Monotonic => write!(f, "monotonic"),
+            Self::Acquire => write!(f, "acquire"),
+            Self::Release => write!(f, "release"),
+            Self::AcqRel => write!(f, "acq_rel"),
+            Self::SeqCst => write!(f, "seq_cst"),
         }
     }
 }
@@ -686,9 +686,39 @@ impl TryFrom<usize> for AtomicOrderingCode {
     }
 }
 
+// SyncScope
+#[derive(Debug, PartialEq, Eq)]
+pub enum SyncScope {
+    SingleThread = 0,
+    System = 1,
+}
+
+impl Display for SyncScope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SingleThread => write!(f, "single_thread"),
+            Self::System => write!(f, "system"),
+        }
+    }
+}
+
+impl TryFrom<usize> for SyncScope {
+    type Error = error::JitError;
+
+    fn try_from(value: usize) -> Result<Self, Self::Error> {
+        if value == Self::SingleThread as usize {
+            Ok(Self::SingleThread)
+        } else if value == Self::System as usize {
+            Ok(Self::System)
+        } else {
+            let error = error::JitError::InvalidOpcode { code: value };
+            log::error!("{}", error);
+            return Err(error);
+        }
+    }
+}
+
 // Call Makers.
-//
-// See []().
 #[derive(Debug, PartialEq, Eq)]
 pub enum CallMarkersFlag {
     Tail = 0,
