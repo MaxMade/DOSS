@@ -32,9 +32,11 @@ pub enum LinkageCode {
     /// Weak one-definition-rulelinkage.
     WeakOdr = 10,
     /// Link-once one-definition-rule linkage
-    LinkonceOdr = 11,
+    LinkOnceOdr = 11,
     /// Available externally linkage.
     AvailableExternally = 12,
+    /// Link-once one-definition-rule linkage (but only replaced by something equivalent).
+    LinkOnceOdrLinkage = 19,
 }
 
 impl Display for LinkageCode {
@@ -51,8 +53,9 @@ impl Display for LinkageCode {
             LinkageCode::Common => write!(f, "common"),
             LinkageCode::Private => write!(f, "private"),
             LinkageCode::WeakOdr => write!(f, "weak_odr"),
-            LinkageCode::LinkonceOdr => write!(f, "linkonce_odr"),
+            LinkageCode::LinkOnceOdr => write!(f, "linkonce_odr"),
             LinkageCode::AvailableExternally => write!(f, "available_externally"),
+            LinkageCode::LinkOnceOdrLinkage => write!(f, "linkonce_odr_linkage"),
         }
     }
 }
@@ -83,10 +86,12 @@ impl TryFrom<usize> for LinkageCode {
             Ok(Self::Private)
         } else if value == Self::WeakOdr as usize {
             Ok(Self::WeakOdr)
-        } else if value == Self::LinkonceOdr as usize {
-            Ok(Self::LinkonceOdr)
+        } else if value == Self::LinkOnceOdr as usize {
+            Ok(Self::LinkOnceOdr)
         } else if value == Self::AvailableExternally as usize {
             Ok(Self::AvailableExternally)
+        } else if value == Self::LinkOnceOdrLinkage as usize {
+            Ok(Self::LinkOnceOdrLinkage)
         } else {
             let error = error::JitError::InvalidLinkageCode { code: value };
             log::error!("{}", error);

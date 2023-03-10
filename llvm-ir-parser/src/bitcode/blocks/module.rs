@@ -1,5 +1,6 @@
 use core::marker::PhantomData;
 
+use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
 use crate::bitcode::record;
@@ -276,7 +277,17 @@ impl ProcessRecord<Module> for bitcode_reader::BitcodeReader {
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::GCName => todo!("TODO: Implement Gcname"),
-            codes::module_code::ModuleCode::Comdat => todo!("TODO: Implement Comdat"),
+            codes::module_code::ModuleCode::Comdat => {
+                let _: PhantomData<comdat::Comdat> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to read function: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::module_code::ModuleCode::VSTOffset => todo!("TODO: Implement VSTOffset"),
             codes::module_code::ModuleCode::Alias => todo!("TODO: Implement Alias"),
             codes::module_code::ModuleCode::SourceFilename => {
