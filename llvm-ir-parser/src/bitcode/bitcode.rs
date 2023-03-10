@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 use std::io;
 
+use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
 use crate::bitcode::blocks::metadata;
@@ -67,6 +68,10 @@ pub struct Bitcode {
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub named_metadata: HashMap<String, metadata::MetadataRef>,
+    /// Comdat Entries.
+    ///
+    /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
+    pub comdats: Vec<comdat::ComdatRef>,
 }
 
 impl Bitcode {
@@ -131,6 +136,15 @@ impl Bitcode {
                 .unwrap();
             };
         }
+
+        writer.write(b"\n").unwrap();
+
+        /* Dump Comdat entries */
+        for comdat in self.comdats.iter() {
+            write!(writer, "{}\n", comdat).unwrap();
+        }
+
+        writer.write(b"\n").unwrap();
 
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {

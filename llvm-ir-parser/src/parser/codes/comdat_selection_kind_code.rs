@@ -2,7 +2,7 @@ use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum ComdatSelectionKindCode {
     Any = 1,
     ExactMatch = 2,
@@ -14,11 +14,11 @@ pub enum ComdatSelectionKindCode {
 impl Display for ComdatSelectionKindCode {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Any => write!(f, "Any"),
-            Self::ExactMatch => write!(f, "ExactMatch"),
-            Self::Largest => write!(f, "Largest"),
-            Self::NoDuplicates => write!(f, "NoDuplicates"),
-            Self::SameSize => write!(f, "SameSize"),
+            Self::Any => write!(f, "any"),
+            Self::ExactMatch => write!(f, "exactmatch"),
+            Self::Largest => write!(f, "largest"),
+            Self::NoDuplicates => write!(f, "noduplicates"),
+            Self::SameSize => write!(f, "samesize"),
         }
     }
 }

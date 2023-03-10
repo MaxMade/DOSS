@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::blocks::attribute;
 use crate::bitcode::blocks::block_info;
+use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
@@ -111,6 +112,10 @@ pub struct BitcodeReader {
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
     pub named_metadata: HashMap<String, metadata::MetadataRef>,
+    /// Comdat Entries
+    ///
+    /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
+    pub comdats: Vec<comdat::ComdatRef>,
 
     /// Operands Stack.
     ///
@@ -266,6 +271,7 @@ impl BitcodeReader {
             symtab: vec![],
             metadata: vec![],
             named_metadata: HashMap::new(),
+            comdats: vec![],
 
             ignore_metadata,
 
@@ -458,6 +464,7 @@ impl BitcodeReader {
             instructions: Vec::new(),
             metadata: Vec::new(),
             named_metadata: HashMap::new(),
+            comdats: Vec::new(),
         };
 
         mem::swap(&mut bitcode.producer, &mut self.producer);
@@ -477,6 +484,7 @@ impl BitcodeReader {
         mem::swap(&mut bitcode.instructions, &mut self.instructions);
         mem::swap(&mut bitcode.metadata, &mut self.metadata);
         mem::swap(&mut bitcode.named_metadata, &mut self.named_metadata);
+        mem::swap(&mut bitcode.comdats, &mut self.comdats);
 
         /* TODO: Perform cleanup */
 
@@ -680,12 +688,30 @@ impl BitcodeReader {
                 Some(identifier) => identifier,
                 None => {
                     let error = error::JitError::UnknownSymbol;
-                    log::error!("Unable to set global_variable name: {}", error);
+                    log::error!("Unable to set global variable name: {}", error);
                     return Err(error);
                 }
             };
 
             global_variable.set_identifier(identifier.to_string());
+        }
+
+        for mut comdat in self.comdats.iter().map(|e| e.as_mut()) {
+            let name = match self
+                .strtab
+                .last()
+                .unwrap()
+                .get(comdat.strtab_offset..comdat.strtab_offset + comdat.strtab_size)
+            {
+                Some(name) => name,
+                None => {
+                    let error = error::JitError::UnknownSymbol;
+                    log::error!("Unable to set comdat name: {}", error);
+                    return Err(error);
+                }
+            };
+
+            comdat.set_name(name.to_string());
         }
 
         /* Update type of CeCast */
