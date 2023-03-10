@@ -449,10 +449,22 @@ impl Display for Type {
             Self::Struct {
                 name,
                 packed: _,
-                tys: _,
-            } => {
-                write!(f, "%{}", name.as_ref().unwrap_or(&String::new()))
-            }
+                tys,
+            } => match name {
+                Some(name) => {
+                    write!(f, "%{}", name)
+                }
+                None => {
+                    write!(
+                        f,
+                        "{{{}}}",
+                        tys.iter()
+                            .map(|e| e.to_string())
+                            .collect::<Vec<String>>()
+                            .join(", ")
+                    )
+                }
+            },
             Self::Function {
                 variadic,
                 ret_ty,
