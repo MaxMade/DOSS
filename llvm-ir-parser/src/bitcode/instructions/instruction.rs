@@ -2,6 +2,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::bitcode::instructions::alloca;
+use crate::bitcode::instructions::atomicrmw;
 use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
 use crate::bitcode::instructions::call;
@@ -268,6 +269,17 @@ pub enum Instruction {
     ///
     /// See [`cmpxchg` Instruction](https://llvm.org/docs/LangRef.html#cmpxchg-instruction).
     CompareExchange(cmpxchg::CompareExchange),
+    /// Atomic Read-Modify-Write instruction.
+    ///
+    /// The `atomicrmw` instruction is used to atomically modify memory.
+    ///
+    /// # Syntax
+    /// ```llvm
+    /// atomicrmw [volatile] <operation> ptr <pointer>, <ty> <value> [syncscope("<target-scope>")] <ordering>[, align <alignment>]
+    /// ```
+    ///
+    /// See [`atomicrmw` Instruction](https://llvm.org/docs/LangRef.html#cmpxchg-instruction).
+    AtomicRMW(atomicrmw::AtomicRMW),
 }
 
 impl Display for Instruction {
@@ -290,6 +302,7 @@ impl Display for Instruction {
             Instruction::Select(entry) => write!(f, "{}", entry),
             Instruction::ExtractValue(entry) => write!(f, "{}", entry),
             Instruction::CompareExchange(entry) => write!(f, "{}", entry),
+            Instruction::AtomicRMW(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -712,7 +725,16 @@ impl ProcessRecord<Instruction> for bitcode_reader::BitcodeReader {
             codes::opcode::FunctionCode::InstCallbr => todo!("Implement InstCallbr for {}", record),
             codes::opcode::FunctionCode::InstFreeze => todo!("Implement InstFreeze for {}", record),
             codes::opcode::FunctionCode::InstAtomicRMW => {
-                todo!("Implement InstAtomicRMW for {}", record)
+                let _: PhantomData<atomicrmw::AtomicRMW> =
+                    match self.process_unabbrev_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process atomicrmw instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
+
+                return Ok(PhantomData::default());
             }
             codes::opcode::FunctionCode::BlockaddrUsers => {
                 todo!("Implement BlockaddrUsers for {}", record)
@@ -790,6 +812,7 @@ impl ProgramCounter for Instruction {
             Instruction::Select(instr) => instr.get_pc(),
             Instruction::ExtractValue(instr) => instr.get_pc(),
             Instruction::CompareExchange(instr) => instr.get_pc(),
+            Instruction::AtomicRMW(instr) => instr.get_pc(),
         }
     }
 }
@@ -814,6 +837,7 @@ impl TerminatorInstruction for Instruction {
             Instruction::Select(instr) => instr.is_terminator(),
             Instruction::ExtractValue(instr) => instr.is_terminator(),
             Instruction::CompareExchange(instr) => instr.is_terminator(),
+            Instruction::AtomicRMW(instr) => instr.is_terminator(),
         }
     }
 }
@@ -838,6 +862,7 @@ impl AtomicInstruction for Instruction {
             Instruction::Select(instr) => instr.is_terminator(),
             Instruction::ExtractValue(instr) => instr.is_terminator(),
             Instruction::CompareExchange(instr) => instr.is_terminator(),
+            Instruction::AtomicRMW(instr) => instr.is_terminator(),
         }
     }
 }
@@ -862,6 +887,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Select(instr) => instr.is_unary(),
             Instruction::ExtractValue(instr) => instr.is_unary(),
             Instruction::CompareExchange(instr) => instr.is_unary(),
+            Instruction::AtomicRMW(instr) => instr.is_unary(),
         }
     }
 
@@ -884,6 +910,7 @@ impl UnaryInstruction for Instruction {
             Instruction::Select(instr) => instr.get_src_operand(),
             Instruction::ExtractValue(instr) => instr.get_src_operand(),
             Instruction::CompareExchange(instr) => instr.get_src_operand(),
+            Instruction::AtomicRMW(instr) => instr.get_src_operand(),
         }
     }
 }
@@ -908,6 +935,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Select(instr) => instr.is_binary(),
             Instruction::ExtractValue(instr) => instr.is_binary(),
             Instruction::CompareExchange(instr) => instr.is_binary(),
+            Instruction::AtomicRMW(instr) => instr.is_binary(),
         }
     }
 
@@ -930,6 +958,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Select(instr) => instr.get_left_operand(),
             Instruction::ExtractValue(instr) => instr.get_left_operand(),
             Instruction::CompareExchange(instr) => instr.get_left_operand(),
+            Instruction::AtomicRMW(instr) => instr.get_left_operand(),
         }
     }
 
@@ -952,6 +981,7 @@ impl BinaryInstruction for Instruction {
             Instruction::Select(instr) => instr.get_right_operand(),
             Instruction::ExtractValue(instr) => instr.get_right_operand(),
             Instruction::CompareExchange(instr) => instr.get_right_operand(),
+            Instruction::AtomicRMW(instr) => instr.get_right_operand(),
         }
     }
 }
@@ -976,6 +1006,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Select(instr) => instr.has_result(),
             Instruction::ExtractValue(instr) => instr.has_result(),
             Instruction::CompareExchange(instr) => instr.has_result(),
+            Instruction::AtomicRMW(instr) => instr.has_result(),
         }
     }
 
@@ -998,6 +1029,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::Select(instr) => instr.get_destination_operand(),
             Instruction::ExtractValue(instr) => instr.get_destination_operand(),
             Instruction::CompareExchange(instr) => instr.get_destination_operand(),
+            Instruction::AtomicRMW(instr) => instr.get_destination_operand(),
         }
     }
 }

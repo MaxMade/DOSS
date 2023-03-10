@@ -535,3 +535,10 @@ compile_and_execute_ir!(
     Vec::<String>::new(),
     1
 );
+
+compile_and_execute_ir!(
+    validate_ir_main_atomic_add,
+    main_atomic_add,
+    Vec::<String>::new(),
+    1
+);

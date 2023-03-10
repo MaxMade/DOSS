@@ -463,21 +463,21 @@ pub enum RMWOperation {
 impl Display for RMWOperation {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Xchg => write!(f, "Xchg"),
-            Self::Add => write!(f, "Add"),
-            Self::Sub => write!(f, "Sub"),
-            Self::And => write!(f, "And"),
-            Self::Nand => write!(f, "Nand"),
-            Self::Or => write!(f, "Or"),
-            Self::Xor => write!(f, "Xor"),
-            Self::Max => write!(f, "Max"),
-            Self::Min => write!(f, "Min"),
-            Self::Umax => write!(f, "Umax"),
-            Self::Umin => write!(f, "Umin"),
-            Self::Fadd => write!(f, "Fadd"),
-            Self::Fsub => write!(f, "Fsub"),
-            Self::Fmax => write!(f, "Fmax"),
-            Self::Fmin => write!(f, "Fmin"),
+            Self::Xchg => write!(f, "xchg"),
+            Self::Add => write!(f, "add"),
+            Self::Sub => write!(f, "sub"),
+            Self::And => write!(f, "and"),
+            Self::Nand => write!(f, "nand"),
+            Self::Or => write!(f, "or"),
+            Self::Xor => write!(f, "xor"),
+            Self::Max => write!(f, "max"),
+            Self::Min => write!(f, "min"),
+            Self::Umax => write!(f, "umax"),
+            Self::Umin => write!(f, "umin"),
+            Self::Fadd => write!(f, "fadd"),
+            Self::Fsub => write!(f, "fsub"),
+            Self::Fmax => write!(f, "fmax"),
+            Self::Fmin => write!(f, "fmin"),
         }
     }
 }
@@ -686,7 +686,7 @@ impl TryFrom<usize> for AtomicOrderingCode {
     }
 }
 
-// SyncScope
+/// SyncScope
 #[derive(Debug, PartialEq, Eq)]
 pub enum SyncScope {
     SingleThread = 0,
