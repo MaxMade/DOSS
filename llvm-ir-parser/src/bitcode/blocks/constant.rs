@@ -387,7 +387,7 @@ impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
                 } else {
                     Constant::Integer {
                         ty,
-                        value: ((!(value >> 1)) + 1) as isize,
+                        value: -((value >> 1) as isize),
                     }
                 }
             }
