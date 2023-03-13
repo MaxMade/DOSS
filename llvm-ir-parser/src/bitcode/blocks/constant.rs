@@ -547,7 +547,17 @@ impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
                     }
                 };
 
-                let ty = match self.get_type(ty) {
+                /* XXX: Ignore encoded type and use SetType instead. */
+                let _ty = match self.get_type(ty) {
+                    Some(ty) => ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!("Unable to process cast type of constant entry: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                let ty = match &self.current_settype {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::JitError::UnknownType;
@@ -844,73 +854,17 @@ impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
                 }
 
                 /* Calculate destination type */
-                let mut dst_ty = base_ty.clone();
-                for offset in offsets.iter().skip(1) {
-                    match &*dst_ty.clone().as_ref() {
-                        ty::Type::Pointer { ty, addr_space: _ } => {
-                            dst_ty = ty.clone();
-                        }
-                        ty::Type::Array { len: _, ty } => {
-                            dst_ty = ty.clone();
-                        }
-                        ty::Type::Struct {
-                            name: _,
-                            packed: _,
-                            tys,
-                        } => {
-                            let offset = match &*offset.as_ref() {
-                                operand::Operand::Constant(constant) => constant.clone(),
-                                _ => {
-                                    let error = error::JitError::UnknownOperand;
-                                    log::error!(
-                                        "Unable to process offset of getelementptr instruction: {}",
-                                        error
-                                    );
-                                    return Err(error);
-                                }
-                            };
-
-                            let offset = match &*offset.as_ref() {
-                                crate::bitcode::blocks::constant::Constant::Null { ty: _ } => 0,
-                                crate::bitcode::blocks::constant::Constant::Integer {
-                                    ty: _,
-                                    value,
-                                } => *value as usize,
-                                _ => {
-                                    let error = error::JitError::InvalidRecordOperandType;
-                                    log::error!(
-                                        "Unable to process offset of getelementptr instruction: {}",
-                                        error
-                                    );
-                                    return Err(error);
-                                }
-                            };
-
-                            if offset >= tys.len() {
-                                let error = error::JitError::NonCompatibleType;
-                                log::error!(
-                                    "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
-                                    offset,
-                                    dst_ty,
-                                    error
-                                );
-                                return Err(error);
-                            }
-
-                            dst_ty = tys[offset].clone();
-                        }
-                        _ => {
-                            let error = error::JitError::NonCompatibleType;
-                            log::error!(
-                                "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
-                                offset,
-                                dst_ty,
-                                error
-                            );
-                            return Err(error);
-                        }
+                let dst_ty = match &self.current_settype {
+                    Some(dst_ty) => dst_ty.clone(),
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to process destination type of getelementptr constant: {}",
+                            error
+                        );
+                        return Err(error);
                     }
-                }
+                };
 
                 let dst_ty = match &*dst_ty.as_ref() {
                     ty::Type::OpaquePointer { addr_space: _ } => dst_ty.clone(),
