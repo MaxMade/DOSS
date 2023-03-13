@@ -38,7 +38,12 @@ pub enum Constant {
     },
     /// A (C-style) string value.
     String { ty: ty::TypeRef, value: String },
-    // CeBinop.
+    /// Constant binary operation.
+    CeBinop {
+        opcode: codes::opcode::BinaryOpcode,
+        left_src_operand: operand::OperandRef,
+        right_src_operand: operand::OperandRef,
+    },
     /// The result of an `*cast` operation.
     CeCast {
         opcode: codes::opcode::CastOpcode,
@@ -81,13 +86,6 @@ pub enum Constant {
 
 impl Constant {
     /// Determine size of constant.
-    ///
-    /// # Panics
-    /// In general, the `size()` function will panic if the one of the following `Constant`s is given:
-    /// * `Constant::SetType`
-    /// * `Constant::CeCast`
-    /// Besides, the underlying call to Type::size() may panic as well.
-    /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
     #[allow(dead_code)]
     pub fn size(&self) -> usize {
         match self {
@@ -119,6 +117,9 @@ impl Constant {
                 constraints_string: _,
             } => ty.as_ref().size(),
             Constant::Undef { ty } => ty.as_ref().size(),
+            Constant::CeBinop {
+                left_src_operand, ..
+            } => left_src_operand.as_ref().typed().as_ref().size(),
         }
     }
 
@@ -153,6 +154,9 @@ impl Constant {
             } => ty.as_ref().alignment(),
             Constant::Inlineasm { ty, .. } => ty.as_ref().alignment(),
             Constant::Undef { ty } => ty.as_ref().alignment(),
+            Constant::CeBinop {
+                left_src_operand, ..
+            } => left_src_operand.as_ref().typed().as_ref().alignment(),
         }
     }
 }
@@ -251,6 +255,17 @@ impl Display for Constant {
                 )
             }
             Constant::Undef { ty: _ } => write!(f, "undef"),
+            Constant::CeBinop {
+                opcode,
+                left_src_operand,
+                right_src_operand,
+            } => {
+                write!(
+                    f,
+                    "{} ({}, {})",
+                    opcode, left_src_operand, right_src_operand
+                )
+            }
         }
     }
 }
@@ -682,7 +697,67 @@ impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
 
                 Constant::String { ty, value: string }
             }
-            codes::constant_code::ConstantCode::CeBinop => todo!(),
+            codes::constant_code::ConstantCode::CeBinop => {
+                /* Parse opcode */
+                let opcode = match record.operands.get(0) {
+                    Some(opcode) => *opcode,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to read opcode of constant binary operation: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let opcode = match codes::opcode::BinaryOpcode::try_from(opcode) {
+                    Ok(opcode) => opcode,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse opcode of constant binary operation: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Parse left source operand */
+                let left_src_operand = match record.operands.get(1) {
+                    Some(left_src_operand) => *left_src_operand,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to read left source operand of constant binary operation: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let left_src_operand = self.get_or_create_operand(left_src_operand);
+
+                /* Parse right source operand */
+                let right_src_operand = match record.operands.get(1) {
+                    Some(right_src_operand) => *right_src_operand,
+                    None => {
+                        let error = error::JitError::UnknownType;
+                        log::error!(
+                            "Unable to read right source operand of constant binary operation: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                let right_src_operand = self.get_or_create_operand(right_src_operand);
+
+                Constant::CeBinop {
+                    opcode,
+                    left_src_operand,
+                    right_src_operand,
+                }
+            }
             codes::constant_code::ConstantCode::CeCast => todo!(),
             codes::constant_code::ConstantCode::CeGep => todo!(),
             codes::constant_code::ConstantCode::CeSelect => todo!(),
@@ -1068,6 +1143,9 @@ impl Typed for Constant {
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
             Constant::Inlineasm { ty, .. } => ty.clone(),
             Constant::Undef { ty } => ty.clone(),
+            Constant::CeBinop {
+                left_src_operand, ..
+            } => left_src_operand.as_ref().typed(),
         }
     }
 }

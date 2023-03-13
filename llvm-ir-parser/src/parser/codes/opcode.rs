@@ -366,7 +366,7 @@ impl TryFrom<usize> for UnaryOpcode {
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BinaryOpcode {
     Add = 0,
     Sub = 1,
