@@ -102,6 +102,36 @@ macro_rules! compile_and_execute_ir {
         }
     };
 }
+compile_and_execute_ir!(
+    validate_ir_main_add_signed_overflow,
+    main_add_signed_overflow,
+    Vec::<String>::new(),
+    254
+);
+compile_and_execute_ir!(
+    validate_ir_main_add_signed,
+    main_add_signed,
+    Vec::<String>::new(),
+    18
+);
+compile_and_execute_ir!(
+    validate_ir_main_add_signed_underflow,
+    main_add_signed_underflow,
+    Vec::<String>::new(),
+    0
+);
+compile_and_execute_ir!(
+    validate_ir_main_add_unsigned_overflow,
+    main_add_unsigned_overflow,
+    Vec::<String>::new(),
+    254
+);
+compile_and_execute_ir!(
+    validate_ir_main_add_unsigned,
+    main_add_unsigned,
+    Vec::<String>::new(),
+    66
+);
 
 compile_and_execute_ir!(validate_ir_main_and, main_and, Vec::<String>::new(), 2);
 compile_and_execute_ir!(
