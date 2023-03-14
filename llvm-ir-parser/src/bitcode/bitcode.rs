@@ -152,16 +152,16 @@ impl Bitcode {
 
             write!(writer, "{} =", global_variable).unwrap();
 
-            match &global_variable.preemption_specifier {
-                Some(preemption_specifier) => {
-                    write!(writer, " {}", preemption_specifier).unwrap();
-                }
-                None => {
+            if !global_variable.constant {
+                /* XXX */
+                if global_variable.initializer.is_none() {
                     write!(writer, " {}", global_variable.linkage).unwrap();
                 }
-            }
 
-            if !global_variable.constant {
+                if let Some(preemption_specifier) = &global_variable.preemption_specifier {
+                    write!(writer, " {}", preemption_specifier).unwrap();
+                }
+
                 write!(writer, " global").unwrap();
             } else {
                 write!(writer, " constant").unwrap();
