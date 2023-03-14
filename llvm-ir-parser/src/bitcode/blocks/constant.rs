@@ -180,6 +180,8 @@ impl Display for Constant {
                 ty::Type::Integer { .. } => {
                     write!(f, "0")
                 }
+                ty::Type::Array { .. } => write!(f, "zeroinitializer"),
+                ty::Type::Struct { .. } => write!(f, "zeroinitializer"),
                 _ => {
                     write!(f, "null")
                 }
