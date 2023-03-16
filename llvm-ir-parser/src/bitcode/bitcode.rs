@@ -189,11 +189,10 @@ impl Bitcode {
             let attributes: Vec<String> =
                 function.attributes.iter().map(|e| e.to_string()).collect();
             writer
-                .write_fmt(format_args!(
-                    "; Function Attrs: {}\n",
-                    attributes.join(", ")
-                ))
+                .write_fmt(format_args!("; Function Attrs: {}", attributes.join(", ")))
                 .unwrap();
+
+            writer.write(b"\n").unwrap();
 
             /* Dump Function Signature */
             let parameters: Vec<String> = function
