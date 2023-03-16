@@ -164,6 +164,11 @@ impl Bitcode {
 
                 write!(writer, " global").unwrap();
             } else {
+                /* XXX */
+                if global_variable.initializer.is_none() {
+                    write!(writer, " {}", global_variable.linkage).unwrap();
+                }
+
                 write!(writer, " constant").unwrap();
             }
 
