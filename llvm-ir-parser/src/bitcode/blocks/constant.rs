@@ -219,7 +219,7 @@ impl Display for Constant {
                 write!(f, "getelementptr inbounds")?;
                 write!(
                     f,
-                    " ({}, {} {},",
+                    " ({}, {} {}, ",
                     base_ty,
                     src_operand.as_ref().typed(),
                     src_operand
@@ -230,7 +230,7 @@ impl Display for Constant {
                     "{})",
                     offsets
                         .iter()
-                        .map(|e| e.to_string())
+                        .map(|e| format!("{} {}", e.as_ref().typed(), e))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
