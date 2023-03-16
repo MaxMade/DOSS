@@ -259,7 +259,7 @@ pub enum Attribute {
 impl Display for Attribute {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Attribute::Alignment { alignment } => write!(f, "alignment({})", alignment),
+            Attribute::Alignment { alignment } => write!(f, "align {}", alignment),
             Attribute::AlwaysInline => write!(f, "alwaysinline"),
             Attribute::ByVal => write!(f, "byval"),
             Attribute::InlineHint => write!(f, "inlinehint"),
