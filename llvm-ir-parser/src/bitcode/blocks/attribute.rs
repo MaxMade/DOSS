@@ -292,7 +292,7 @@ impl Display for Attribute {
             Attribute::SanitizeThread => write!(f, "sanitizethread"),
             Attribute::SanitizeMemory => write!(f, "sanitizememory"),
             Attribute::UwTable { sync: _ } => write!(f, "uwtable"),
-            Attribute::ZExt => write!(f, "zext"),
+            Attribute::ZExt => write!(f, "zeroext"),
             Attribute::Builtin => write!(f, "builtin"),
             Attribute::Cold => write!(f, "cold"),
             Attribute::OptimizeNone => write!(f, "optnone"),
