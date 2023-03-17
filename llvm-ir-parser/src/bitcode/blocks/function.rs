@@ -559,18 +559,34 @@ impl ProcessRecord<Function> for bitcode_reader::BitcodeReader {
                                 attr.attributes
                                     .iter()
                                     .filter(|a| {
-                                        /* BUG: The `sret` attribute is currently ignored... */
-                                        log::warn!(
-                                            "TODO: The sret attribute is currently ignored!"
-                                        );
-                                        **a != attribute::Attribute::StructRet
+                                        if **a != attribute::Attribute::StructRet {
+                                            /* BUG: The `sret` attribute is currently ignored... */
+                                            log::warn!(
+                                                "TODO: The sret attribute is currently ignored!"
+                                            );
+                                            return true;
+                                        }
+                                        return false;
                                     })
                                     .filter(|a| {
-                                        /* BUG: The `byref` attribute is currently ignored... */
-                                        log::warn!(
-                                            "TODO: The byref attribute is currently ignored!"
-                                        );
-                                        **a != attribute::Attribute::ByRef
+                                        if **a != attribute::Attribute::ByRef {
+                                            /* BUG: The `byref` attribute is currently ignored... */
+                                            log::warn!(
+                                                "TODO: The byref attribute is currently ignored!"
+                                            );
+                                            return true;
+                                        }
+                                        return false;
+                                    })
+                                    .filter(|a| {
+                                        if **a != attribute::Attribute::ByVal {
+                                            /* BUG: The `byval` attribute is currently ignored... */
+                                            log::warn!(
+                                                "TODO: The byval attribute is currently ignored!"
+                                            );
+                                            return true;
+                                        }
+                                        return false;
                                     })
                                     .cloned(),
                             );
