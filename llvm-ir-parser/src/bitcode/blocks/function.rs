@@ -565,6 +565,13 @@ impl ProcessRecord<Function> for bitcode_reader::BitcodeReader {
                                         );
                                         **a != attribute::Attribute::StructRet
                                     })
+                                    .filter(|a| {
+                                        /* BUG: The `byref` attribute is currently ignored... */
+                                        log::warn!(
+                                            "TODO: The byref attribute is currently ignored!"
+                                        );
+                                        **a != attribute::Attribute::ByRef
+                                    })
                                     .cloned(),
                             );
                         }
