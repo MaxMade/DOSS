@@ -168,7 +168,30 @@ impl Display for Constant {
         match self {
             Constant::Integer { ty: _, value } => write!(f, "{}", value),
             Constant::Float { ty: _, value } => write!(f, "{}", value),
-            Constant::String { ty: _, value } => write!(f, "c\"{}\\00\"", value),
+            Constant::String { ty, value } => {
+                let expected_length = match &*ty.as_ref() {
+                    ty::Type::Array { len, ty: _ } => *len,
+                    _ => panic!("Type of CString must be an array!"),
+                };
+
+                let mut got_length = 0;
+                write!(f, "c\"")?;
+                for character in value.chars() {
+                    if character.is_ascii() {
+                        write!(f, "{}", character)?;
+                    } else {
+                        write!(f, "\\{:02x}", character as u8)?;
+                    }
+
+                    got_length += 1;
+                }
+
+                if got_length < expected_length {
+                    write!(f, "\\00")?;
+                }
+
+                write!(f, "\"")
+            }
             Constant::Aggregate { ty: _, values } => {
                 let list: Vec<String> = values
                     .iter()
