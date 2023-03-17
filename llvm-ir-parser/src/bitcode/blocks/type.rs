@@ -708,7 +708,7 @@ impl ProcessRecord<Type> for bitcode_reader::BitcodeReader {
                 }
 
                 let structure = Type::Struct {
-                    name: Some("struct.anon".to_string()),
+                    name: None,
                     packed,
                     tys: member_types,
                 };

@@ -124,16 +124,18 @@ impl Bitcode {
                 tys,
             } = &*struct_ty.as_ref()
             {
-                writeln!(
-                    writer,
-                    "%{} = type {{ {} }}",
-                    name.as_ref().unwrap(),
-                    tys.iter()
-                        .map(|e| e.to_string())
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
-                .unwrap();
+                if let Some(name) = name {
+                    writeln!(
+                        writer,
+                        "%{} = type {{ {} }}",
+                        name,
+                        tys.iter()
+                            .map(|e| e.to_string())
+                            .collect::<Vec<String>>()
+                            .join(", ")
+                    )
+                    .unwrap();
+                }
             };
         }
 
