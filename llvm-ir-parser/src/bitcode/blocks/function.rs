@@ -555,10 +555,18 @@ impl ProcessRecord<Function> for bitcode_reader::BitcodeReader {
                                 }
                             };
 
-                            parameter
-                                .as_mut()
-                                .attributes
-                                .extend(attr.attributes.iter().cloned());
+                            parameter.as_mut().attributes.extend(
+                                attr.attributes
+                                    .iter()
+                                    .filter(|a| {
+                                        /* BUG: The `sret` attribute is currently ignored... */
+                                        log::warn!(
+                                            "TODO: The sret attribute is currently ignored!"
+                                        );
+                                        **a != attribute::Attribute::StructRet
+                                    })
+                                    .cloned(),
+                            );
                         }
                         attribute::AttributeGroupTarget::Type(_ty) => {
                             log::warn!("Type Attributes are currently unsupported!")
