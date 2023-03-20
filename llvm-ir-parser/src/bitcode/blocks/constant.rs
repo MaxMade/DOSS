@@ -192,12 +192,24 @@ impl Display for Constant {
 
                 write!(f, "\"")
             }
-            Constant::Aggregate { ty: _, values } => {
-                let list: Vec<String> = values
-                    .iter()
-                    .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
-                    .collect();
-                write!(f, "{{{}}}", list.join(", "))
+            Constant::Aggregate { ty, values } => {
+                match &*ty.as_ref() {
+                    ty::Type::Array { .. } => {
+                        let list: Vec<String> = values
+                            .iter()
+                            .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
+                            .collect();
+                        write!(f, "[{}]", list.join(", "))
+                    }
+                    ty::Type::Struct { .. } => {
+                        let list: Vec<String> = values
+                            .iter()
+                            .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
+                            .collect();
+                        write!(f, "{{{}}}", list.join(", "))
+                    }
+                    _ => panic!("Aggregate constant must be either a structure or an array!"),
+                }
             }
             Constant::Null { ty } => match *ty.as_ref() {
                 ty::Type::Integer { .. } => {
