@@ -7,8 +7,6 @@ edition = "2021"
 
 [dependencies]
 log = "0.4"
-elf = "0.7"
-libc = "0.2"
 env_logger = "0.9.0"
 clap = { version = "3.2.0", features = ["derive"] }
 
