@@ -297,8 +297,12 @@ impl Display for Constant {
             } => {
                 write!(
                     f,
-                    "{} ({}, {})",
-                    opcode, left_src_operand, right_src_operand
+                    "{} ({} {}, {}{})",
+                    opcode,
+                    left_src_operand.as_ref().typed(),
+                    left_src_operand,
+                    right_src_operand.as_ref().typed(),
+                    right_src_operand
                 )
             }
         }
