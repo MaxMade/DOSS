@@ -34,7 +34,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Br {
     /// *Internal* program counter.
-    pc: program_counter::PC,
+    pub(crate) pc: program_counter::PC,
     /// (Optional) Condition variable.
     pub condition: Option<operand::OperandRef>,
 
