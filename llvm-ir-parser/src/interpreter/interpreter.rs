@@ -129,6 +129,11 @@ impl Interpreter {
         };
         let stack_mem = (stack, stack_layout);
 
+        /* Poison stack */
+        unsafe {
+            core::ptr::write_bytes(stack, 0xaa, stack_size);
+        }
+
         /* Prepare stack pointer */
         let sp = unsafe { stack.add(stack_size) };
 
