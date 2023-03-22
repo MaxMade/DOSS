@@ -50,7 +50,7 @@ impl interpreter::Interpreter {
         /* Perform store */
         match &*src_operand.as_ref() {
             crate::bitcode::operand::Operand::Constant(constant) => {
-                let mut src_value = value::Value::from(constant.clone());
+                let mut src_value = self.get_value_from_constant(constant.clone());
 
                 /* Update pointer to store to destination */
                 match &mut src_value {

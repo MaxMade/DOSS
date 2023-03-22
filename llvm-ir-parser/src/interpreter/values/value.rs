@@ -3,6 +3,7 @@ use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::operand;
 use crate::interpreter::interpreter;
 use core::fmt::Display;
+use core::ptr;
 
 use crate::bitcode::blocks::r#type as ty;
 use crate::interpreter::values::array_value;
@@ -193,201 +194,6 @@ impl Display for Value {
     }
 }
 
-impl From<constant::ConstantRef> for Value {
-    fn from(constant: constant::ConstantRef) -> Self {
-        let mut ret = Self::new(std::ptr::null::<u8>() as *mut u8, constant.as_ref().typed());
-
-        match &*constant.as_ref().typed().as_ref() {
-            ty::Type::__UNINITIALIZED => {
-                panic!("Unable to convert Constant of type __UNINITIALIZED to Value!")
-            }
-            ty::Type::Numentry { .. } => {
-                panic!("Unable to convert Constant of type Numentry to Value!")
-            }
-            ty::Type::Void => panic!("Unable to convert Constant of type Void to Value!"),
-            ty::Type::Float => todo!("TODO: Implement converting Constant of Type Float to Value!"),
-            ty::Type::Double => {
-                todo!("TODO: Implement converting Constant of Type Double to Double!")
-            }
-            ty::Type::Label => panic!("Unable to convert Constant of type Label to Value!"),
-            ty::Type::Opaque { name: _ } => {
-                panic!("Unable to convert Constant of type Opaque to Value!")
-            }
-            ty::Type::Integer { .. } => {
-                match &*constant.as_ref() {
-                    constant::Constant::Integer { ty: _, value } => match &mut ret {
-                        Value::BoolValue(ret) => ret.val = *value != 0,
-                        Value::Int8Value(ret) => ret.val = *value as i8,
-                        Value::Int16Value(ret) => ret.val = *value as i16,
-                        Value::Int32Value(ret) => ret.val = *value as i32,
-                        Value::Int64Value(ret) => ret.val = *value as i64,
-                        _ => panic!("Expected integer (or boolean) value for integer constant!"),
-                    },
-                    constant::Constant::Null { ty: _ } => match &mut ret {
-                        Value::BoolValue(ret) => ret.val = false,
-                        Value::Int8Value(ret) => ret.val = 0,
-                        Value::Int16Value(ret) => ret.val = 0,
-                        Value::Int32Value(ret) => ret.val = 0,
-                        Value::Int64Value(ret) => ret.val = 0,
-                        _ => panic!("Expected integer (or boolean) value for integer constant!"),
-                    },
-                    _ => panic!("Expected integer (or boolean) constant for integer type!"),
-                }
-
-                return ret;
-            }
-            ty::Type::Pointer { .. } | ty::Type::OpaquePointer { .. } => {
-                match &*constant.as_ref() {
-                    constant::Constant::Integer { ty: _, value } => match &mut ret {
-                        Value::PointerValue(ret) => ret.val = *value as *mut u8,
-                        _ => panic!("Expected pointer value for pointer constant!"),
-                    },
-
-                    constant::Constant::Null { ty: _ } => match &mut ret {
-                        Value::PointerValue(ret) => ret.val = core::ptr::null_mut(),
-                        _ => panic!("Expected pointer value for pointer constant!"),
-                    },
-                    _ => panic!("Expected pointer constant for pointer type!"),
-                }
-
-                return ret;
-            }
-            ty::Type::Array { .. } => {
-                match &*constant.as_ref() {
-                    constant::Constant::Data { ty: _, values } => {
-                        match &mut ret {
-                            Value::ArrayValue(ret) => {
-                                /* Create values from constant values */
-                                let constant_values = values
-                                    .iter()
-                                    .map(|e| {
-                                        let e = match &*e.as_ref() {
-                                            operand::Operand::Constant(constant) => {
-                                                constant.clone()
-                                            }
-                                            _ => panic!(
-                                                "Expected data of constants for constant values!"
-                                            ),
-                                        };
-                                        Self::from(e.clone())
-                                    })
-                                    .collect::<Vec<Self>>();
-
-                                /* Assign constant values to array values */
-                                assert!(ret.vals.len() == constant_values.len());
-                                for (array_value, constant_value) in
-                                    ret.vals.iter_mut().zip(constant_values.iter())
-                                {
-                                    Self::assign_val(array_value, constant_value);
-                                }
-                            }
-                            _ => panic!("Expected array value for array constant!"),
-                        }
-                    }
-                    constant::Constant::Aggregate { ty: _, values } => {
-                        match &mut ret {
-                            Value::ArrayValue(ret) => {
-                                /* Create values from constant values */
-                                let constant_values = values
-                                    .iter()
-                                    .map(|e| match &*e.as_ref() {
-                                        operand::Operand::Constant(e) => Self::from(e.clone()),
-                                        _ => panic!(
-                                            "Expected constant entry for aggregate constant!"
-                                        ),
-                                    })
-                                    .collect::<Vec<Self>>();
-
-                                /* Assign constant values to array values */
-                                assert!(ret.vals.len() == constant_values.len());
-                                for (array_value, constant_value) in
-                                    ret.vals.iter_mut().zip(constant_values.iter())
-                                {
-                                    Self::assign_val(array_value, constant_value);
-                                }
-                            }
-                            _ => panic!("Expected array value for array constant!"),
-                        }
-                    }
-                    constant::Constant::String { ty, value } => {
-                        match &mut ret {
-                            Value::ArrayValue(ret) => {
-                                /* Get character type */
-                                let ty = match &*ty.as_ref() {
-                                    ty::Type::Array { len: _, ty } => ty.clone(),
-                                    _ => {
-                                        panic!("Expected array of characters for CString constant!")
-                                    }
-                                };
-
-                                /* Create values from constant values */
-                                let constant_values = value
-                                    .chars()
-                                    .map(|e| {
-                                        let constant = constant::Constant::Integer {
-                                            ty: ty.clone(),
-                                            value: e as isize,
-                                        };
-                                        let constant = constant::ConstantRef::new(constant);
-                                        Self::from(constant)
-                                    })
-                                    .collect::<Vec<Self>>();
-
-                                /* Assign constant values to array values */
-                                for (array_value, constant_value) in
-                                    ret.vals.iter_mut().zip(constant_values.iter())
-                                {
-                                    Self::assign_val(array_value, constant_value);
-                                }
-                            }
-                            _ => panic!("Expected array value for array constant!"),
-                        }
-                    }
-                    _ => panic!("Expected data/Aggregate constant for array type!"),
-                }
-
-                return ret;
-            }
-            ty::Type::Metadata => panic!("Unable to convert Constant of type Metadata to Value!"),
-            ty::Type::Struct { .. } => {
-                match &*constant.as_ref() {
-                    constant::Constant::Aggregate { ty: _, values } => {
-                        match &mut ret {
-                            Value::StructValue(ret) => {
-                                /* Create values from constant values */
-                                let constant_values = values
-                                    .iter()
-                                    .map(|e| match &*e.as_ref() {
-                                        operand::Operand::Constant(e) => Self::from(e.clone()),
-                                        _ => panic!(
-                                            "Expected constant entry for aggregate constant!"
-                                        ),
-                                    })
-                                    .collect::<Vec<Self>>();
-
-                                /* Assign constant values to array values */
-                                assert!(ret.vals.len() == constant_values.len());
-                                for (struct_value, constant_value) in
-                                    ret.vals.iter_mut().zip(constant_values.iter())
-                                {
-                                    Self::assign_val(struct_value, constant_value);
-                                }
-                            }
-                            _ => panic!("Expected struct value for struct constant!"),
-                        }
-                    }
-                    _ => panic!("Expected struct constant for struct type!"),
-                }
-
-                return ret;
-            }
-            ty::Type::Function { .. } => {
-                panic!("Unable to convert Constant of type Function to Value!")
-            }
-        }
-    }
-}
-
 impl Typed for Value {
     fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
         match self {
@@ -477,7 +283,7 @@ impl interpreter::Interpreter {
                             todo!("TODO: Implement me!")
                         }
                     },
-                    _ => Value::from(constant.clone()),
+                    _ => self.get_value_from_constant(constant.clone()),
                 };
                 value
             }
@@ -500,5 +306,255 @@ impl interpreter::Interpreter {
         };
 
         return value;
+    }
+
+    /// Convert [Constant](crate::bitcode::constant::Constant) to [Value](crate::interpreter::values::value::Value).
+    ///
+    /// Convert [Operand](crate::bitcode::constant::Constant) to [Value](crate::interpreter::values::value::Value) and initialize the underlying value (if necessary by invoking [Interpreter::get_value](crate::interpreter::interpreter::Interpreter::read_value)).
+    ///
+    /// * `constant`: Input constant.
+    pub fn get_value_from_constant(&self, constant: constant::ConstantRef) -> Value {
+        let mut ret = Value::new(std::ptr::null::<u8>() as *mut u8, constant.as_ref().typed());
+
+        match &*constant.as_ref().typed().as_ref() {
+            ty::Type::__UNINITIALIZED => {
+                panic!("Unable to convert Constant of type __UNINITIALIZED to Value!")
+            }
+            ty::Type::Numentry { .. } => {
+                panic!("Unable to convert Constant of type Numentry to Value!")
+            }
+            ty::Type::Void => panic!("Unable to convert Constant of type Void to Value!"),
+            ty::Type::Float => todo!("TODO: Implement converting Constant of Type Float to Value!"),
+            ty::Type::Double => {
+                todo!("TODO: Implement converting Constant of Type Double to Double!")
+            }
+            ty::Type::Label => panic!("Unable to convert Constant of type Label to Value!"),
+            ty::Type::Opaque { name: _ } => {
+                panic!("Unable to convert Constant of type Opaque to Value!")
+            }
+            ty::Type::Integer { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Integer { ty: _, value } => match &mut ret {
+                        Value::BoolValue(ret) => ret.val = *value != 0,
+                        Value::Int8Value(ret) => ret.val = *value as i8,
+                        Value::Int16Value(ret) => ret.val = *value as i16,
+                        Value::Int32Value(ret) => ret.val = *value as i32,
+                        Value::Int64Value(ret) => ret.val = *value as i64,
+                        _ => panic!("Expected integer (or boolean) value for integer constant!"),
+                    },
+                    constant::Constant::Null { ty: _ } => match &mut ret {
+                        Value::BoolValue(ret) => ret.val = false,
+                        Value::Int8Value(ret) => ret.val = 0,
+                        Value::Int16Value(ret) => ret.val = 0,
+                        Value::Int32Value(ret) => ret.val = 0,
+                        Value::Int64Value(ret) => ret.val = 0,
+                        _ => panic!("Expected integer (or boolean) value for integer constant!"),
+                    },
+                    constant::Constant::CeBinop { .. } => {
+                        todo!("TODO: Implement conversion of Constant::CeBinop to IntegerValue!")
+                    }
+                    constant::Constant::CeCast { .. } => {
+                        todo!("TODO: Implement conversion of Constant::CeCast to IntegerValue!")
+                    }
+                    constant::Constant::CeInboundsGep { .. } => todo!(
+                        "TODO: Implement conversion of Constant::CeInboundsGep to IntegerValue!"
+                    ),
+                    _ => panic!("Expected integer (or boolean) constant for integer type!"),
+                }
+
+                return ret;
+            }
+            ty::Type::Pointer { .. } | ty::Type::OpaquePointer { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Integer { ty: _, value } => match &mut ret {
+                        Value::PointerValue(ret) => ret.val = *value as *mut u8,
+                        _ => panic!("Expected pointer value for pointer constant!"),
+                    },
+
+                    constant::Constant::Null { ty: _ } => match &mut ret {
+                        Value::PointerValue(ret) => ret.val = core::ptr::null_mut(),
+                        _ => panic!("Expected pointer value for pointer constant!"),
+                    },
+                    constant::Constant::CeBinop { .. } => {
+                        todo!("TODO: Implement conversion of Constant::CeBinop to PointerValue!")
+                    }
+                    constant::Constant::CeCast {
+                        opcode,
+                        ty,
+                        operand,
+                    } => {
+                        let src_value = self.get_value_from_operand(operand);
+
+                        let dst_value = match opcode {
+                            crate::parser::codes::opcode::CastOpcode::Trunc => todo!("TODO: Implement conversion of CeCast (Trunc) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::ZExt => todo!("TODO: Implement conversion of CeCast (ZExt) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::SExt => todo!("TODO: Implement conversion of CeCast (SExt) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::FpToUi => todo!("TODO: Implement conversion of CeCast (FpToUi) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::FpToSi => todo!("TODO: Implement conversion of CeCast (FpToSi) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::UiToFp => todo!("TODO: Implement conversion of CeCast (UiToFp) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::SiToFp => todo!("TODO: Implement conversion of CeCast (SiToFp) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::FpTrunc => todo!("TODO: Implement conversion of CeCast (FpTrunc) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::FpExt => todo!("TODO: Implement conversion of CeCast (FpExt) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::PtrToInt => todo!("TODO: Implement conversion of CeCast (PtrToInt) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::IntToPtr => {
+                                match src_value {
+                                    Value::Int8Value(value) => Value::PointerValue(pointer_value::PointerValue { ptr: ptr::null_mut(), ty: ty.clone(), val: (value.val as usize) as *mut u8 }),
+                                    Value::Int16Value(value) => Value::PointerValue(pointer_value::PointerValue { ptr: ptr::null_mut(), ty: ty.clone(), val: (value.val as usize) as *mut u8 }),
+                                    Value::Int32Value(value) => Value::PointerValue(pointer_value::PointerValue { ptr: ptr::null_mut(), ty: ty.clone(), val: (value.val as usize) as *mut u8 }),
+                                    Value::Int64Value(value) => Value::PointerValue(pointer_value::PointerValue { ptr: ptr::null_mut(), ty: ty.clone(), val: (value.val as usize) as *mut u8 }),
+                                    _ => panic!("Unable to convert CeCast (IntToPtr) of non-integer value to PointerValue!"),
+                                }
+                            }
+                            crate::parser::codes::opcode::CastOpcode::BitCast => todo!("TODO: Implement conversion of CeCast (BitCast) constant to PointerValue!"),
+                            crate::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!("TODO: Implement conversion of CeCast (AddrspaceCast) constant to PointerValue!"),
+                        };
+
+                        return dst_value;
+                    }
+                    constant::Constant::CeInboundsGep { .. } => todo!(
+                        "TODO: Implement conversion of Constant::CeInboundsGep to PointerValue!"
+                    ),
+                    _ => panic!("Expected pointer constant for pointer type!"),
+                }
+
+                return ret;
+            }
+            ty::Type::Array { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Data { ty: _, values } => {
+                        match &mut ret {
+                            Value::ArrayValue(ret) => {
+                                /* Create values from constant values */
+                                let constant_values = values
+                                    .iter()
+                                    .map(|e| {
+                                        let e = match &*e.as_ref() {
+                                            operand::Operand::Constant(constant) => {
+                                                constant.clone()
+                                            }
+                                            _ => panic!(
+                                                "Expected data of constants for constant values!"
+                                            ),
+                                        };
+                                        self.get_value_from_constant(e.clone())
+                                    })
+                                    .collect::<Vec<Value>>();
+
+                                /* Assign constant values to array values */
+                                assert!(ret.vals.len() == constant_values.len());
+                                for (array_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Value::assign_val(array_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected array value for array constant!"),
+                        }
+                    }
+                    constant::Constant::Aggregate { ty: _, values } => {
+                        match &mut ret {
+                            Value::ArrayValue(ret) => {
+                                /* Create values from constant values */
+                                let constant_values = values
+                                    .iter()
+                                    .map(|e| match &*e.as_ref() {
+                                        operand::Operand::Constant(e) => {
+                                            self.get_value_from_constant(e.clone())
+                                        }
+                                        _ => panic!(
+                                            "Expected constant entry for aggregate constant!"
+                                        ),
+                                    })
+                                    .collect::<Vec<Value>>();
+
+                                /* Assign constant values to array values */
+                                assert!(ret.vals.len() == constant_values.len());
+                                for (array_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Value::assign_val(array_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected array value for array constant!"),
+                        }
+                    }
+                    constant::Constant::String { ty, value } => {
+                        match &mut ret {
+                            Value::ArrayValue(ret) => {
+                                /* Get character type */
+                                let ty = match &*ty.as_ref() {
+                                    ty::Type::Array { len: _, ty } => ty.clone(),
+                                    _ => {
+                                        panic!("Expected array of characters for CString constant!")
+                                    }
+                                };
+
+                                /* Create values from constant values */
+                                let constant_values = value
+                                    .chars()
+                                    .map(|e| {
+                                        let constant = constant::Constant::Integer {
+                                            ty: ty.clone(),
+                                            value: e as isize,
+                                        };
+                                        let constant = constant::ConstantRef::new(constant);
+                                        self.get_value_from_constant(constant)
+                                    })
+                                    .collect::<Vec<Value>>();
+
+                                /* Assign constant values to array values */
+                                for (array_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Value::assign_val(array_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected array value for array constant!"),
+                        }
+                    }
+                    _ => panic!("Expected data/Aggregate constant for array type!"),
+                }
+
+                return ret;
+            }
+            ty::Type::Metadata => panic!("Unable to convert Constant of type Metadata to Value!"),
+            ty::Type::Struct { .. } => {
+                match &*constant.as_ref() {
+                    constant::Constant::Aggregate { ty: _, values } => {
+                        match &mut ret {
+                            Value::StructValue(ret) => {
+                                /* Create values from constant values */
+                                let constant_values = values
+                                    .iter()
+                                    .map(|e| match &*e.as_ref() {
+                                        operand::Operand::Constant(e) => {
+                                            self.get_value_from_constant(e.clone())
+                                        }
+                                        _ => panic!(
+                                            "Expected constant entry for aggregate constant!"
+                                        ),
+                                    })
+                                    .collect::<Vec<Value>>();
+
+                                /* Assign constant values to array values */
+                                assert!(ret.vals.len() == constant_values.len());
+                                for (struct_value, constant_value) in
+                                    ret.vals.iter_mut().zip(constant_values.iter())
+                                {
+                                    Value::assign_val(struct_value, constant_value);
+                                }
+                            }
+                            _ => panic!("Expected struct value for struct constant!"),
+                        }
+                    }
+                    _ => panic!("Expected struct constant for struct type!"),
+                }
+
+                return ret;
+            }
+            ty::Type::Function { .. } => {
+                panic!("Unable to convert Constant of type Function to Value!")
+            }
+        }
     }
 }

@@ -923,13 +923,13 @@ run_interpreter!(
     None::<fn(i32, *const u8, usize) -> i32>
 );
 
-// run_interpreter!(
-//     main_fake_init,
-//     main_fake_init,
-//     ["test"],
-//     2,
-//     None::<fn(i32, *const u8, usize) -> i32>
-// );
+run_interpreter!(
+    main_fake_init,
+    main_fake_init,
+    ["test"],
+    2,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
 
 run_interpreter!(
     main_recursive_add,
