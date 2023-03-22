@@ -1,4 +1,5 @@
 use core::mem::size_of;
+use core::ptr;
 
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::blocks::{constant, r#type as ty};
@@ -429,6 +430,9 @@ impl interpreter::Interpreter {
             self.sp = unsafe { self.sp.sub(param.as_ref().size()) };
             let reminder = (self.sp as usize) % interpreter::STACK_ALIGNMENT;
             self.sp = unsafe { self.sp.sub(reminder) };
+
+            /* Zero memory */
+            unsafe { ptr::write_bytes(self.sp, 0, param.as_ref().size() + reminder) };
 
             /* Write value to allocated memory */
             match &mut value {
