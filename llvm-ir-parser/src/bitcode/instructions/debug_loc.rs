@@ -24,7 +24,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 #[derive(Debug, PartialEq, Eq)]
 pub struct DebugLoc {
     /// *Internal* program counter.
-    pc: program_counter::PC,
+    pub(crate) pc: program_counter::PC,
     /// Source code line.
     pub line: usize,
     /// Source code column.

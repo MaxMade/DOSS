@@ -262,6 +262,58 @@ impl Bitcode {
             writer.write(b"\n").unwrap();
         }
     }
+
+    /// Add function to bitcode module.
+    ///
+    /// * `func`: Function reference.
+    pub fn add_function(&mut self, func: function::FunctionRef) -> Result<(), error::JitError> {
+        /* Check if function already exists */
+        if self
+            .declared_functions
+            .iter()
+            .find(|f| f.as_ref().identifier == func.as_ref().identifier)
+            .is_some()
+        {
+            return Err(error::JitError::InvalidIdentifier);
+        }
+
+        /* Add to list of functions */
+        self.functions.push(func.clone());
+        self.declared_functions.push(func.clone());
+
+        /* Update list of instructions */
+        let mut pc = self.instructions.len();
+
+        for instruction in func.as_ref().instructions.iter() {
+            /* Update program counter */
+            match &mut *instruction.as_mut() {
+                instruction::Instruction::Alloca(instruction) => instruction.pc = pc,
+                instruction::Instruction::Store(instruction) => instruction.pc = pc,
+                instruction::Instruction::Load(instruction) => instruction.pc = pc,
+                instruction::Instruction::Ret(instruction) => instruction.pc = pc,
+                instruction::Instruction::Call(instruction) => instruction.pc = pc,
+                instruction::Instruction::DebugLoc(instruction) => instruction.pc = pc,
+                instruction::Instruction::ICmp(instruction) => instruction.pc = pc,
+                instruction::Instruction::Br(instruction) => instruction.pc = pc,
+                instruction::Instruction::BinOp(instruction) => instruction.pc = pc,
+                instruction::Instruction::CastOp(instruction) => instruction.pc = pc,
+                instruction::Instruction::Gep(instruction) => instruction.pc = pc,
+                instruction::Instruction::Phi(instruction) => instruction.pc = pc,
+                instruction::Instruction::Switch(instruction) => instruction.pc = pc,
+                instruction::Instruction::Unreachable(instruction) => instruction.pc = pc,
+                instruction::Instruction::Select(instruction) => instruction.pc = pc,
+                instruction::Instruction::ExtractValue(instruction) => instruction.pc = pc,
+                instruction::Instruction::CompareExchange(instruction) => instruction.pc = pc,
+                instruction::Instruction::AtomicRMW(instruction) => instruction.pc = pc,
+            }
+            pc += 1;
+
+            /* Add instruction to list of instructions */
+            self.instructions.push(instruction.clone());
+        }
+
+        Ok(())
+    }
 }
 
 impl CheckHealth for Bitcode {
