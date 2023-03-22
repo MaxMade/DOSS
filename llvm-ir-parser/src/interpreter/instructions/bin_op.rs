@@ -23,7 +23,7 @@ impl interpreter::Interpreter {
         /* Get value for source operand */
         let left_src_value = match &*left_src_operand.as_ref() {
             crate::bitcode::operand::Operand::Constant(constant) => {
-                let left_src_value = value::Value::from(constant.clone());
+                let left_src_value = self.get_value_from_constant(constant.clone());
                 left_src_value
             }
             crate::bitcode::operand::Operand::Function(_) => {
@@ -54,7 +54,7 @@ impl interpreter::Interpreter {
         /* Get value for source operand */
         let right_src_value = match &*right_src_operand.as_ref() {
             crate::bitcode::operand::Operand::Constant(constant) => {
-                let right_src_value = value::Value::from(constant.clone());
+                let right_src_value = self.get_value_from_constant(constant.clone());
                 right_src_value
             }
             crate::bitcode::operand::Operand::Function(_) => {

@@ -24,7 +24,7 @@ impl interpreter::Interpreter {
 
             let mut src_value = match &*operand.as_ref() {
                 crate::bitcode::operand::Operand::Constant(constant) => {
-                    let src_value = value::Value::from(constant.clone());
+                    let src_value = self.get_value_from_constant(constant.clone());
                     src_value
                 }
                 crate::bitcode::operand::Operand::Function(_) => {

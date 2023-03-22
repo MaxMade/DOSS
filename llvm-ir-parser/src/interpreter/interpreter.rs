@@ -691,7 +691,7 @@ impl Interpreter {
                     let mut dst_value = value::Value::new(address_data, pointee_ty);
 
                     /* Update value */
-                    let src_value = value::Value::from(dst.clone());
+                    let src_value = self.get_value_from_constant(dst.clone());
                     value::Value::assign_val(&mut dst_value, &src_value);
                     self.write_value(&dst_value);
 

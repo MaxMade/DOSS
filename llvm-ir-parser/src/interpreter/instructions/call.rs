@@ -271,7 +271,7 @@ impl interpreter::Interpreter {
                 src_value.val,
                 list_tag_ty.clone(),
             ));
-            let tmp_list_tag_value = value::Value::from(list_tag_constant);
+            let tmp_list_tag_value = self.get_value_from_constant(list_tag_constant);
             value::Value::assign_val(&mut list_tag_value, &tmp_list_tag_value);
             log::debug!("Value of {}: {}", src_operand, list_tag_value);
             self.write_value(&list_tag_value);

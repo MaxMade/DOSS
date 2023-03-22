@@ -19,7 +19,7 @@ impl interpreter::Interpreter {
         /* Get value for source operand */
         let (src_value, src_is_global) = match &*src_operand.as_ref() {
             crate::bitcode::operand::Operand::Constant(constant) => {
-                let src_value = value::Value::from(constant.clone());
+                let src_value = self.get_value_from_constant(constant.clone());
                 (src_value, false)
             }
             crate::bitcode::operand::Operand::Function(function) => {
