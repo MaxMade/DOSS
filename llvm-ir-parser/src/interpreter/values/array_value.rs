@@ -3,7 +3,6 @@ use core::fmt::Display;
 use crate::bitcode::blocks::r#type::{self as ty, Typed};
 use crate::interpreter::values::value::AsPtr;
 use crate::interpreter::values::value::Value;
-use crate::stringify_address;
 
 /// Array value.
 #[derive(Debug, Clone)]
@@ -49,13 +48,13 @@ impl Display for ArrayValue {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "array [{}](@{}",
+            "array [{}](@{:p}",
             self.vals
                 .iter()
                 .map(|e| e.to_string())
                 .collect::<Vec<String>>()
                 .join(", "),
-            stringify_address!(self.ptr)
+            self.ptr
         )
     }
 }

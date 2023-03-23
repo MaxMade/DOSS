@@ -8,9 +8,9 @@ use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::values::value::AsPtr;
 
 use crate::bitcode::instructions::call;
+use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::values::{pointer_value, struct_value, value};
-use crate::{error, stringify_address};
 
 impl interpreter::Interpreter {
     /// Interpret `call` instruction
@@ -478,10 +478,10 @@ impl interpreter::Interpreter {
             self.write_raw_value(dst_value.as_ptr(), self.sp.cast());
 
             log::debug!(
-                "Value of {}: {} (Accessible via pointer: {})",
+                "Value of {}: {} (Accessible via pointer: {:p})",
                 dst_operand,
                 dst_value,
-                stringify_address!(self.sp)
+                self.sp
             );
         }
 
@@ -491,9 +491,9 @@ impl interpreter::Interpreter {
         self.sp = unsafe { self.sp.sub(reminder) };
         self.write_raw_value((self.pc + 1) as *mut u8, self.sp.cast());
         log::debug!(
-            "Return address: {} (Accessible via pointer: {})",
+            "Return address: {} (Accessible via pointer: {:p})",
             self.pc + 1,
-            stringify_address!(self.sp)
+            self.sp
         );
 
         /* Update program counter */
@@ -511,12 +511,12 @@ impl interpreter::Interpreter {
         self.write_raw_value(self.fp, self.sp.cast());
 
         /* Update frame pointer */
-        log::debug!("Old Frame Pointer: {}", stringify_address!(self.fp));
+        log::debug!("Old Frame Pointer: {:p}", self.fp);
         self.fp = self.sp;
         log::debug!(
-            "New Frame Pointer: {} (Accessible via pointer: {})",
-            stringify_address!(self.fp),
-            stringify_address!(self.sp)
+            "New Frame Pointer: {:p} (Accessible via pointer: {:p})",
+            self.fp,
+            self.sp
         );
 
         /* Align stack pointer */
@@ -526,8 +526,8 @@ impl interpreter::Interpreter {
 
         /* Allocate stack frame */
         self.sp = unsafe { self.sp.sub(callee_stack_frame.size()) };
-        log::debug!("Old Stack Pointer: {}", stringify_address!(saved_sp));
-        log::debug!("New Stack Pointer: {}", stringify_address!(self.sp));
+        log::debug!("Old Stack Pointer: {:p}", saved_sp);
+        log::debug!("New Stack Pointer: {:p}", self.sp);
         log::debug!("Stack Frame Size: {}", callee_stack_frame.size());
 
         /* Dump location of local variablies */
