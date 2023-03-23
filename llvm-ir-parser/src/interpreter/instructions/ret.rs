@@ -2,9 +2,9 @@ use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::ret;
+use crate::error;
 use crate::interpreter::interpreter;
 use crate::interpreter::values::value;
-use crate::{error, stringify_address};
 
 impl interpreter::Interpreter {
     /// Interpret `ret` instruction
@@ -58,18 +58,14 @@ impl interpreter::Interpreter {
         self.sp = self.fp;
 
         /* Pop frame pointer */
-        log::debug!("Old Frame Pointer: {}", stringify_address!(self.fp));
+        log::debug!("Old Frame Pointer: {:p}", self.fp);
         self.fp = self.pop_ptr();
-        log::debug!("New Frame Pointer: {}", stringify_address!(self.fp));
+        log::debug!("New Frame Pointer: {:p}", self.fp);
 
         /* Pop return address */
         let ptr_ret_addr = self.sp;
         let pc = self.pop_ptr() as usize;
-        log::info!(
-            "Return address: {} (@{})",
-            pc,
-            stringify_address!(ptr_ret_addr)
-        );
+        log::info!("Return address: {} (@{:p})", pc, ptr_ret_addr);
 
         /* Optionally: Cleanup of pointer to return value */
         if let Some(_operand) = &ret.operand {
@@ -115,8 +111,8 @@ impl interpreter::Interpreter {
             }
         }
 
-        log::debug!("Old Stack Pointer: {}", stringify_address!(old_sp));
-        log::debug!("New Stack Pointer: {}", stringify_address!(self.sp));
+        log::debug!("Old Stack Pointer: {:p}", old_sp);
+        log::debug!("New Stack Pointer: {:p}", self.sp);
 
         /* Perform ret */
         self.pc = pc;

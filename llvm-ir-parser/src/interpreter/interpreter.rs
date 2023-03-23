@@ -45,26 +45,6 @@ const POISON_PILL_BASIC_BLOCK_ID: usize = usize::MAX;
 /// Required minimum stack alignment.
 pub const STACK_ALIGNMENT: usize = size_of::<*mut u8>();
 
-#[macro_export]
-macro_rules! stringify_address {
-    ($value:expr) => {
-        if core::mem::size_of::<*mut u8>() == 2 {
-            format!("{:#06x}", $value as usize)
-        } else if core::mem::size_of::<*mut u8>() == 4 {
-            format!("{:#010x}", $value as usize)
-        } else if core::mem::size_of::<*mut u8>() == 8 {
-            format!("{:#018x}", $value as usize)
-        } else if core::mem::size_of::<*mut u8>() == 16 {
-            format!("{:#034x}", $value as usize)
-        } else {
-            panic!(
-                "Unsupported pointer width: {} bits",
-                core::mem::size_of::<*mut u8>()
-            );
-        }
-    };
-}
-
 /// LLVM IR Interpreter
 pub struct Interpreter {
     /// Parsed LLVM bitcode.
@@ -255,9 +235,9 @@ impl Interpreter {
             assert!(drag_data_ptr >= data_mem.0);
             assert!(
                 drag_data_ptr < unsafe { data_mem.0.add(data_mem.1.size()) },
-                "{} < {}",
-                stringify_address!(drag_data_ptr),
-                stringify_address!(unsafe { data_mem.0.add(data_mem.1.size()) })
+                "{:p} < {:p}",
+                drag_data_ptr,
+                unsafe { data_mem.0.add(data_mem.1.size()) }
             );
 
             /*
@@ -497,7 +477,7 @@ impl Interpreter {
                         _ => panic!("Unexpected value type!"),
                     };
                 }
-                log::debug!("  {}: \"{}\"", stringify_address!(self.sp), arg);
+                log::debug!("  {:p}: \"{}\"", self.sp, arg);
 
                 /* Step 4.4: Write value to memory */
                 let value = value::Value::ArrayValue(array_value);
@@ -540,11 +520,7 @@ impl Interpreter {
                 match element_value {
                     value::Value::PointerValue(pointer_value) => {
                         pointer_value.val = *ptr;
-                        log::debug!(
-                            "  {}: {}",
-                            stringify_address!(pointer_value.ptr),
-                            stringify_address!(pointer_value.val)
-                        );
+                        log::debug!("  {:p}: {:p}", pointer_value.ptr, pointer_value.val);
                     }
                     _ => panic!("Unexpected value type!"),
                 };
@@ -622,8 +598,8 @@ impl Interpreter {
             while self.pc != POISON_PILL_PC {
                 if let Err(error) = self.interpret_next_instruction() {
                     log::error!(
-                        "Unable to execute next instruction (PC: {}): {}",
-                        stringify_address!(self.pc),
+                        "Unable to execute next instruction (PC: {:p}): {}",
+                        self.pc as *mut u8,
                         error
                     );
                     return Err(error);
@@ -1026,8 +1002,8 @@ impl Interpreter {
             None => {
                 let error = error::JitError::InvalidPC;
                 log::error!(
-                    "Unable to fetch next instruction (PC: {}): {}",
-                    stringify_address!(self.pc),
+                    "Unable to fetch next instruction (PC: {:p}): {}",
+                    self.pc as *mut u8,
                     error
                 );
                 return Err(error);
@@ -1046,8 +1022,8 @@ impl Interpreter {
                         None => {
                             let error = error::JitError::InvalidPC;
                             log::error!(
-                                "Unable to lookup current basic block (PC: {}): {}",
-                                stringify_address!(pc),
+                                "Unable to lookup current basic block (PC: {:p}): {}",
+                                pc as *mut u8,
                                 error
                             );
                             return Err(error);
@@ -1065,8 +1041,8 @@ impl Interpreter {
             None => {
                 let error = error::JitError::InvalidPC;
                 log::error!(
-                    "Unable to lookup current basic block (PC: {}): {}",
-                    stringify_address!(pc),
+                    "Unable to lookup current basic block (PC: {:p}): {}",
+                    pc as *mut u8,
                     error
                 );
                 return Err(error);
@@ -1190,8 +1166,8 @@ impl Interpreter {
         /* Check alignment */
         if ptr.align_offset(alignment) != 0 {
             log::warn!(
-                "Potential unaligned memory access! Pointer: {}, Type: {}",
-                stringify_address! {ptr},
+                "Potential unaligned memory access! Pointer: {:p}, Type: {}",
+                ptr,
                 type_name::<T>()
             );
         }
@@ -1215,12 +1191,8 @@ impl Interpreter {
         }
 
         panic!(
-            "Potential out-of-bounds read:\nptr: {},\nstack: {} - {},\ndata: {} - {}",
-            stringify_address!(ptr),
-            stringify_address!(stack_start),
-            stringify_address!(stack_end),
-            stringify_address!(data_start),
-            stringify_address!(data_end)
+            "Potential out-of-bounds read:\nptr: {:p},\nstack: {:p} - {:p},\ndata: {:p} - {:p}",
+            ptr, stack_start, stack_end, data_start, data_end
         );
     }
 
@@ -1232,7 +1204,7 @@ impl Interpreter {
     /// If the access is performed out-of-bounds (outside stack/data memory), this function will
     /// panic!
     pub(in crate::interpreter) fn read_value(&self, value: &mut value::Value) {
-        log::trace!("Reading {}", stringify_address!(value.as_ptr()));
+        log::trace!("Reading {:p}", value.as_ptr());
         match value {
             value::Value::FloatValue(value) => value.val = self.read_raw_value(value.ptr.cast()),
             value::Value::DoubleValue(value) => value.val = self.read_raw_value(value.ptr.cast()),
@@ -1270,8 +1242,8 @@ impl Interpreter {
         /* Check alignment */
         if ptr.align_offset(alignment) != 0 {
             log::warn!(
-                "Potential unaligned memory access! Pointer: {}, Type: {}",
-                stringify_address!(ptr),
+                "Potential unaligned memory access! Pointer: {:p}, Type: {}",
+                ptr,
                 type_name::<T>()
             );
         }
@@ -1293,12 +1265,12 @@ impl Interpreter {
             unsafe { ptr.write_unaligned(t) };
         } else {
             panic!(
-                "Potential out-of-bounds write:\nptr: {},\nstack: {} - {},\ndata: {} - {}",
-                stringify_address!(ptr),
-                stringify_address!(stack_start),
-                stringify_address!(stack_end),
-                stringify_address!(data_start),
-                stringify_address!(data_end)
+                "Potential out-of-bounds write:\nptr: {:p},\nstack: {:p} - {:p},\ndata: {:p} - {:p}",
+                ptr,
+                stack_start,
+                stack_end,
+                data_start,
+                data_end
             );
         }
     }
@@ -1378,25 +1350,25 @@ impl Interpreter {
 
         if !dst_valid {
             panic!(
-                "Potential out-of-bounds read:\nptr-range: {} - {},\nstack: {} - {},\ndata: {} - {}",
-                stringify_address!(src_start),
-                stringify_address!(src_end),
-                stringify_address!(stack_start),
-                stringify_address!(stack_end),
-                stringify_address!(data_start),
-                stringify_address!(data_end)
+                "Potential out-of-bounds read:\nptr-range: {:p} - {:p},\nstack: {:p} - {:p},\ndata: {:p} - {:p}",
+                src_start,
+                src_end,
+                stack_start,
+                stack_end,
+                data_start,
+                data_end
             );
         }
 
         if !src_valid {
             panic!(
-                "Potential out-of-bounds read:\nptr-range: {} - {},\nstack: {} - {},\ndata: {} - {}",
-                stringify_address!(src_start),
-                stringify_address!(src_end),
-                stringify_address!(stack_start),
-                stringify_address!(stack_end),
-                stringify_address!(data_start),
-                stringify_address!(data_end)
+                "Potential out-of-bounds read:\nptr-range: {:p} - {:p},\nstack: {:p} - {:p},\ndata: {:p} - {:p}",
+                src_start,
+                src_end,
+                stack_start,
+                stack_end,
+                data_start,
+                data_end
             );
         }
 
