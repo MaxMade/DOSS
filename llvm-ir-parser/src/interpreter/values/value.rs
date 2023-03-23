@@ -308,9 +308,9 @@ impl interpreter::Interpreter {
         return value;
     }
 
-    /// Convert [Constant](crate::bitcode::constant::Constant) to [Value](crate::interpreter::values::value::Value).
+    /// Convert [Constant](crate::bitcode::blocks::constant::Constant) to [Value](crate::interpreter::values::value::Value).
     ///
-    /// Convert [Operand](crate::bitcode::constant::Constant) to [Value](crate::interpreter::values::value::Value) and initialize the underlying value (if necessary by invoking [Interpreter::get_value](crate::interpreter::interpreter::Interpreter::read_value)).
+    /// Convert [Operand](crate::bitcode::blocks::constant::Constant) to [Value](crate::interpreter::values::value::Value) and initialize the underlying value (if necessary by invoking [Interpreter::get_value](crate::interpreter::interpreter::Interpreter::read_value)).
     ///
     /// * `constant`: Input constant.
     pub fn get_value_from_constant(&self, constant: constant::ConstantRef) -> Value {
