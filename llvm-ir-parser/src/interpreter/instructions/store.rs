@@ -14,28 +14,7 @@ impl interpreter::Interpreter {
         let dst_operand = &store.dst_operand;
 
         /* Get dst_value */
-        let mut dst_value = match &*dst_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(_) => {
-                panic!("Destination operand of store instruction is constant!")
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Destination operand of store instruction is function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                self.global_var_values.get(global_var).unwrap().clone()
-            }
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(store.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                self.get_value(local_var.clone(), stack_frame).unwrap()
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized destination operand!");
-            }
-        };
-
-        /* Read val of dst_value */
-        self.read_value(&mut dst_value);
+        let dst_value = self.get_value_from_operand(&dst_operand);
         log::debug!("Value of '{}': {}", dst_operand, dst_value);
 
         /* Value must be pointer value */

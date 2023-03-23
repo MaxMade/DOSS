@@ -15,25 +15,7 @@ impl interpreter::Interpreter {
         let src_operand = &load.src_operand;
 
         /* Get src_value */
-        let mut src_value = match &*src_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(_) => {
-                panic!("Source operand of load instruction is constant!")
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Source operand of load instruction is function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                self.global_var_values.get(global_var).unwrap().clone()
-            }
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(load.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                self.get_value(local_var.clone(), stack_frame).unwrap()
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized source operand!");
-            }
-        };
+        let mut src_value = self.get_value_from_operand(src_operand);
         log::debug!("Value of '{}': {}", src_operand, src_value);
 
         /* Read val of src_value */
