@@ -1042,3 +1042,11 @@ run_interpreter!(
     0,
     None::<fn(i32, *const u8, usize) -> i32>
 );
+
+run_interpreter!(
+    main_atomic_add,
+    main_atomic_add,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);

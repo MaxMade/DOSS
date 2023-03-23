@@ -1,4 +1,5 @@
 pub mod alloca;
+pub mod atomicrmw;
 pub mod bin_op;
 pub mod br;
 pub mod call;

@@ -1,3 +1,5 @@
+#![feature(atomic_from_mut)]
+
 mod bitcode;
 mod error;
 mod interpreter;

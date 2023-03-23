@@ -1081,9 +1081,7 @@ impl Interpreter {
             bitcode_instruction::Instruction::CompareExchange(_instr) => {
                 todo!("TODO: Handle 'cmpxchg' instruction")
             }
-            bitcode_instruction::Instruction::AtomicRMW(_instr) => {
-                todo!("TODO: Handle 'atomicrmw' instruction")
-            }
+            bitcode_instruction::Instruction::AtomicRMW(instr) => self.interpret_atomic_rmw(instr),
         };
 
         return result;
