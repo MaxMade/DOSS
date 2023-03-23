@@ -1,5 +1,4 @@
 use crate::bitcode::blocks::r#type::Typed;
-use crate::bitcode::program_counter::ProgramCounter;
 
 use crate::bitcode::instructions::icmp;
 use crate::error;
@@ -16,62 +15,14 @@ impl interpreter::Interpreter {
         let left_src_operand = &icmp.left_src_operand;
 
         /* Get value for source operand */
-        let left_src_value = match &*left_src_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(constant) => {
-                let left_src_value = self.get_value_from_constant(constant.clone());
-                left_src_value
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Left source operand of store instruction is function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                let mut left_src_value = self.global_var_values.get(global_var).unwrap().clone();
-                self.read_value(&mut left_src_value);
-                left_src_value
-            }
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(icmp.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                let mut left_src_value = self.get_value(local_var.clone(), stack_frame).unwrap();
-                self.read_value(&mut left_src_value);
-                left_src_value
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized left source operand!");
-            }
-        };
-
+        let left_src_value = self.get_value_from_operand(left_src_operand);
         log::debug!("Value of '{}': {}", left_src_operand, left_src_value);
 
         /* Get left source operand */
         let right_src_operand = &icmp.right_src_operand;
 
         /* Get value for source operand */
-        let right_src_value = match &*right_src_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(constant) => {
-                let right_src_value = self.get_value_from_constant(constant.clone());
-                right_src_value
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Right source operand of store instruction is function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                let mut right_src_value = self.global_var_values.get(global_var).unwrap().clone();
-                self.read_value(&mut right_src_value);
-                right_src_value
-            }
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(icmp.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                let mut right_src_value = self.get_value(local_var.clone(), stack_frame).unwrap();
-                self.read_value(&mut right_src_value);
-                right_src_value
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized right source operand!");
-            }
-        };
-
+        let right_src_value = self.get_value_from_operand(right_src_operand);
         log::debug!("Value of '{}': {}", right_src_operand, right_src_value);
 
         /* Perform actual comparision */
@@ -81,34 +32,17 @@ impl interpreter::Interpreter {
         let dst_operand = &icmp.dst_operand;
 
         /* Write restult back */
-        match &*dst_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(_) => {
-                panic!("Destination operand of icmp instruction must not be a constant!")
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Destination operand of icmp instruction must not be a function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(icmp.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                let mut dst_value = self.get_value(local_var.clone(), stack_frame).unwrap();
+        let mut dst_value = self.get_value_from_operand(dst_operand);
 
-                /* Update internal value */
-                match &mut dst_value {
-                    value::Value::BoolValue(value) => value.val = result,
-                    _ => panic!("Destination operand must be boolean value!"),
-                }
+        /* Update internal value */
+        match &mut dst_value {
+            value::Value::BoolValue(value) => value.val = result,
+            _ => panic!("Destination operand must be boolean value!"),
+        }
 
-                /* Write value to memory */
-                self.write_value(&dst_value);
-
-                log::debug!("Value of '{}': {}", dst_operand, dst_value);
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized destination operand!");
-            }
-        };
+        /* Write value to memory */
+        self.write_value(&dst_value);
+        log::debug!("Value of '{}': {}", dst_operand, dst_value);
 
         /* Increment program counter */
         self.pc += 1;

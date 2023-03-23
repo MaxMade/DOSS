@@ -1,6 +1,6 @@
 use core::mem::size_of;
 
-use crate::{bitcode::program_counter::ProgramCounter, parser::codes};
+use crate::parser::codes;
 
 use crate::bitcode::instructions::bin_op;
 use crate::error;
@@ -21,85 +21,21 @@ impl interpreter::Interpreter {
         let left_src_operand = &bin_op.left_src_operand;
 
         /* Get value for source operand */
-        let left_src_value = match &*left_src_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(constant) => {
-                let left_src_value = self.get_value_from_constant(constant.clone());
-                left_src_value
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Left source operand of store instruction is function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                let mut left_src_value = self.global_var_values.get(global_var).unwrap().clone();
-                self.read_value(&mut left_src_value);
-                left_src_value
-            }
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(bin_op.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                let mut left_src_value = self.get_value(local_var.clone(), stack_frame).unwrap();
-                self.read_value(&mut left_src_value);
-                left_src_value
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized left source operand!");
-            }
-        };
-
+        let left_src_value = self.get_value_from_operand(left_src_operand);
         log::debug!("Value of '{}': {}", left_src_operand, left_src_value);
 
         /* Get left source operand */
         let right_src_operand = &bin_op.right_src_operand;
 
         /* Get value for source operand */
-        let right_src_value = match &*right_src_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(constant) => {
-                let right_src_value = self.get_value_from_constant(constant.clone());
-                right_src_value
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Right source operand of store instruction is function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                let mut right_src_value = self.global_var_values.get(global_var).unwrap().clone();
-                self.read_value(&mut right_src_value);
-                right_src_value
-            }
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(bin_op.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                let mut right_src_value = self.get_value(local_var.clone(), stack_frame).unwrap();
-                self.read_value(&mut right_src_value);
-                right_src_value
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized right source operand!");
-            }
-        };
-
+        let right_src_value = self.get_value_from_operand(right_src_operand);
         log::debug!("Value of '{}': {}", right_src_operand, right_src_value);
 
         /* Get Destination operand */
         let dst_operand = &bin_op.dst_operand;
 
         /* Get value for destination operand */
-        let mut dst_value = match &*dst_operand.as_ref() {
-            crate::bitcode::operand::Operand::Constant(_) => {
-                panic!("Destination operand of binOp instruction must not be a constant!")
-            }
-            crate::bitcode::operand::Operand::Function(_) => {
-                panic!("Destination operand of binOp instruction must not be a function!")
-            }
-            crate::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
-            crate::bitcode::operand::Operand::LocalVariable(local_var) => {
-                let function = self.lookup_function(bin_op.get_pc()).unwrap();
-                let stack_frame = self.stack_frames.get(&function).unwrap();
-                self.get_value(local_var.clone(), stack_frame).unwrap()
-            }
-            crate::bitcode::operand::Operand::__UNINITIALIZED => {
-                panic!("Unable to get value from uninitialized destination operand!");
-            }
-        };
+        let mut dst_value = self.get_value_from_operand(dst_operand);
 
         /* Perform arithmetic-logical operation */
         if let (
