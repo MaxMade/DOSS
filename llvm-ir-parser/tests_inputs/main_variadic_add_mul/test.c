@@ -36,9 +36,9 @@ unsigned long long sum(unsigned long long n, ...) {
 }
 
 int main(int argc, char **argv) {
-	if (mul(5, 1, 2, 3, 4, 5) != 120)
+	if (mul(5, 1llu, 2llu, 3llu, 4llu, 5llu) != 120)
 		return 1;
 
-	return sum(5, 1, 2, 3, 4, 5);
+	return sum(5, 1llu, 2llu, 3llu, 4llu, 5llu);
 }
 

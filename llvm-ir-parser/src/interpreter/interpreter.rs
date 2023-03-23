@@ -109,9 +109,9 @@ impl Interpreter {
         };
         let stack_mem = (stack, stack_layout);
 
-        /* Poison stack */
-        unsafe {
-            core::ptr::write_bytes(stack, 0xaa, stack_size);
+        if cfg!(debug_assertions) {
+            /* Poison stack */
+            unsafe { core::ptr::write_bytes(stack, 0xaa, stack_size) };
         }
 
         /* Prepare stack pointer */
