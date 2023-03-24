@@ -1078,8 +1078,8 @@ impl Interpreter {
             bitcode_instruction::Instruction::ExtractValue(_instr) => {
                 todo!("TODO: Handle 'extractvalue' instruction")
             }
-            bitcode_instruction::Instruction::CompareExchange(_instr) => {
-                todo!("TODO: Handle 'cmpxchg' instruction")
+            bitcode_instruction::Instruction::CompareExchange(instr) => {
+                self.interpret_cmpxchg(instr)
             }
             bitcode_instruction::Instruction::AtomicRMW(instr) => self.interpret_atomic_rmw(instr),
         };

@@ -4,6 +4,7 @@ pub mod bin_op;
 pub mod br;
 pub mod call;
 pub mod cast_op;
+pub mod cmpxchg;
 pub mod debug_loc;
 pub mod gep;
 pub mod icmp;
