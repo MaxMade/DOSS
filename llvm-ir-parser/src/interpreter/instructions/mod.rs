@@ -6,6 +6,7 @@ pub mod call;
 pub mod cast_op;
 pub mod cmpxchg;
 pub mod debug_loc;
+pub mod extract_val;
 pub mod gep;
 pub mod icmp;
 pub mod load;

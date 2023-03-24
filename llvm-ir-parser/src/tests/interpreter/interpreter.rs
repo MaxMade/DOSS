@@ -1075,10 +1075,10 @@ run_interpreter!(
     None::<fn(i32, *const u8, usize) -> i32>
 );
 
-// run_interpreter!(
-//     main_spinlock,
-//     main_spinlock,
-//     ["test"],
-//     1,
-//     None::<fn(i32, *const u8, usize) -> i32>
-// );
+run_interpreter!(
+    main_spinlock,
+    main_spinlock,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
