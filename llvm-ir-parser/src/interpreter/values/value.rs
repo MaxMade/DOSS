@@ -419,7 +419,9 @@ impl interpreter::Interpreter {
 
                 return ret;
             }
-            ty::Type::Array { .. } => {
+            ty::Type::Array {
+                ty: array_elem_ty, ..
+            } => {
                 match &*constant.as_ref() {
                     constant::Constant::Data { ty: _, values } => {
                         match &mut ret {
@@ -512,7 +514,23 @@ impl interpreter::Interpreter {
                             _ => panic!("Expected array value for array constant!"),
                         }
                     }
-                    _ => panic!("Expected data/Aggregate constant for array type!"),
+                    constant::Constant::Null { ty: _ } => match &mut ret {
+                        Value::ArrayValue(ret) => {
+                            /* Create constant value for each element */
+                            let const_element_value = self.get_value_from_constant(
+                                constant::ConstantRef::new(constant::Constant::Null {
+                                    ty: array_elem_ty.clone(),
+                                }),
+                            );
+
+                            /* Assign constant value to each element value */
+                            for element_value in ret.vals.iter_mut() {
+                                Value::assign_val(element_value, &const_element_value);
+                            }
+                        }
+                        _ => panic!("Expected array value for array constant!"),
+                    },
+                    _ => panic!("Expected data/Aggregate constant for array type",),
                 }
 
                 return ret;
