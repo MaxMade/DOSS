@@ -1050,3 +1050,19 @@ run_interpreter!(
     1,
     None::<fn(i32, *const u8, usize) -> i32>
 );
+
+run_interpreter!(
+    main_ret_ce_cast,
+    main_ret_ce_cast,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
+
+run_interpreter!(
+    main_store_ce_cast,
+    main_store_ce_cast,
+    ["test"],
+    1,
+    None::<fn(i32, *const u8, usize) -> i32>
+);
