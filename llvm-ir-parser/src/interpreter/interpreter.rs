@@ -1075,8 +1075,8 @@ impl Interpreter {
             bitcode_instruction::Instruction::Select(_instr) => {
                 todo!("TODO: Handle 'select' instruction")
             }
-            bitcode_instruction::Instruction::ExtractValue(_instr) => {
-                todo!("TODO: Handle 'extractvalue' instruction")
+            bitcode_instruction::Instruction::ExtractValue(instr) => {
+                self.interpret_extract_val(instr)
             }
             bitcode_instruction::Instruction::CompareExchange(instr) => {
                 self.interpret_cmpxchg(instr)
