@@ -6,10 +6,11 @@ mod interpreter;
 mod parser;
 mod tests;
 
-use std::path;
-
 use clap::Parser;
 use env_logger;
+use libc;
+
+use std::path;
 use std::process;
 
 #[derive(Parser)]
@@ -45,6 +46,17 @@ struct Cli {
     file: String,
 
     args: Vec<String>,
+}
+
+/// Unsafe write callback
+///
+/// * `fd`: File descriptor.
+/// * `str`: Pointer to string.
+/// * `len`: Length of string.
+fn write(fd: i32, str: *const u8, len: usize) -> i32 {
+    unsafe {
+        return libc::write(fd, str.cast(), len) as i32;
+    }
 }
 
 fn main() -> Result<process::ExitCode, error::JitError> {
@@ -103,14 +115,17 @@ fn main() -> Result<process::ExitCode, error::JitError> {
         let mut args = vec![String::from(file.file_stem().unwrap().to_str().unwrap())];
         args.extend(cli.args.iter().cloned());
 
-        let mut interpreter =
-            match interpreter::interpreter::Interpreter::new(bitcode, 10 * 1024 * 1024) {
-                Ok(interpreter) => interpreter,
-                Err(error) => {
-                    eprintln!("Unable to create interpreter: {}", error);
-                    return Err(error);
-                }
-            };
+        let mut interpreter = match interpreter::interpreter::Interpreter::new(
+            bitcode,
+            10 * 1024 * 1024,
+            Some(write),
+        ) {
+            Ok(interpreter) => interpreter,
+            Err(error) => {
+                eprintln!("Unable to create interpreter: {}", error);
+                return Err(error);
+            }
+        };
         let exit_status = match interpreter.interpret(entry_fn, args) {
             Ok(exit_status) => exit_status,
             Err(error) => {
