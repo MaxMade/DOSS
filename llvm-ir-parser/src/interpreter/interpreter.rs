@@ -91,8 +91,12 @@ impl Interpreter {
     ///
     /// * `bitcode`: Parsed LLVM bitcode
     /// * `stack_size`: Stack size in bytes
-    /// * `lib_data`: (Optionally) Data of shared libary
-    pub fn new(mut bitcode: bitcode::Bitcode, stack_size: usize) -> Result<Self, error::JitError> {
+    /// * `write_callback`: (Optional) callback function for write
+    pub fn new(
+        mut bitcode: bitcode::Bitcode,
+        stack_size: usize,
+        write_callback: Option<fn(i32, *const u8, usize) -> i32>,
+    ) -> Result<Self, error::JitError> {
         /* Get required memory layout for stack */
         let stack_layout = Layout::from_size_align(stack_size, STACK_ALIGNMENT).unwrap();
 
@@ -315,7 +319,7 @@ impl Interpreter {
             stack_frames,
             global_var_values,
             functions,
-            write_callback: None,
+            write_callback,
         };
 
         Ok(interpreter)

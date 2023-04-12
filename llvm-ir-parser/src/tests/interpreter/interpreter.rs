@@ -2,6 +2,7 @@
 
 use std::io;
 use std::io::BufRead;
+use std::io::Write;
 
 use std::fs;
 use std::path;
@@ -26,7 +27,7 @@ fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Pat
         match (expected_output.next(), got_output.next()) {
             (None, None) => break,
             (None, Some(got_output)) => {
-                panic!("Output was too long! (Did not expecte \"{}\")", got_output)
+                panic!("Output was too long! (Did not expect \"{}\")", got_output)
             }
             (Some(expected_output), None) => {
                 panic!("Output was too short! (Expected \"{}\")", expected_output)
@@ -72,7 +73,8 @@ macro_rules! run_interpreter {
             }
 
             /* Create interpreter */
-            let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+            let interpreter =
+                interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, $write_callback);
             assert!(interpreter.is_ok());
 
             let mut interpreter = interpreter.unwrap();
@@ -96,6 +98,32 @@ macro_rules! run_interpreter {
                     ),
                 );
             }
+        }
+    };
+}
+
+macro_rules! generate_redirected_write {
+    ($fn_name:ident, $output_file:ident) => {
+        fn $fn_name(fd: i32, buf: *const u8, len: usize) -> i32 {
+            if fd == libc::STDOUT_FILENO {
+                let path = format!("tests_outputs/{}.txt", stringify!($output_file));
+                let path = std::path::Path::new(&path);
+
+                let _ = std::fs::create_dir(path.parent().unwrap());
+                let mut file = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .unwrap();
+                for i in 0..len {
+                    let character = unsafe { *buf.add(i) };
+                    let character = char::from(character);
+                    write!(file, "{}", character).unwrap();
+                }
+                return len as i32;
+            }
+
+            return unsafe { libc::write(fd, buf.cast(), len) } as i32;
         }
     };
 }
@@ -129,7 +157,7 @@ fn main_return_0_debug() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -164,7 +192,7 @@ fn main_return_argc_debug() {
     let bitcode = bitcode.unwrap();
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(
@@ -205,7 +233,7 @@ fn main_return_fn_debug() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -580,7 +608,7 @@ fn main_add_signed_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -610,7 +638,7 @@ fn main_add_signed_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -656,7 +684,7 @@ fn main_sub_signed_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -686,7 +714,7 @@ fn main_sub_signed_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -740,7 +768,7 @@ fn main_mul_signed_overflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -770,7 +798,7 @@ fn main_mul_signed_underflow() {
     assert!(bitcode.check_health().is_ok());
 
     /* Create interpreter */
-    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE);
+    let interpreter = interpreter::interpreter::Interpreter::new(bitcode, STACK_SIZE, None);
     assert!(interpreter.is_ok());
     let mut interpreter = interpreter.unwrap();
     let exit_value = interpreter.interpret(String::from("main"), vec![String::from("test")]);
@@ -1081,4 +1109,22 @@ run_interpreter!(
     ["test"],
     1,
     None::<fn(i32, *const u8, usize) -> i32>
+);
+
+generate_redirected_write!(redirected_write_printf_hello_world, printf_hello_world);
+run_interpreter!(
+    printf_hello_world,
+    printf_hello_world,
+    ["test"],
+    0,
+    Some(redirected_write_printf_hello_world)
+);
+
+generate_redirected_write!(redirected_write_printf_integer, printf_integer);
+run_interpreter!(
+    printf_integer,
+    printf_integer,
+    ["test"],
+    0,
+    Some(redirected_write_printf_integer)
 );

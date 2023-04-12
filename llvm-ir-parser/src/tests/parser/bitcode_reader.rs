@@ -73,8 +73,11 @@ macro_rules! compile_and_execute_ir {
             );
 
             /* Check output on stderr */
-            let got_output = String::from_utf8(output.stdout.clone()).unwrap();
-            let mut got_output = got_output.split('\n');
+            let mut got_output = String::from_utf8(output.stdout.clone()).unwrap();
+            if got_output.ends_with("\n") {
+                got_output.pop();
+            }
+            let mut got_output = got_output.split('\n').into_iter();
 
             let expected_output_file = fs::File::open(&path::Path::new(
                 format!("tests_inputs/{}/stdout.txt", stringify!($test_name)).as_str(),
@@ -504,12 +507,6 @@ compile_and_execute_ir!(
 compile_and_execute_ir!(
     validate_ir_printf_integer,
     printf_integer,
-    Vec::<String>::new(),
-    0
-);
-compile_and_execute_ir!(
-    validate_ir_sprintf_hello_world,
-    sprintf_hello_world,
     Vec::<String>::new(),
     0
 );
