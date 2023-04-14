@@ -1,5 +1,7 @@
 #![feature(atomic_from_mut)]
 
+extern crate alloc;
+
 mod bitcode;
 mod error;
 mod interpreter;

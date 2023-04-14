@@ -1,6 +1,6 @@
+use alloc::collections::btree_map::BTreeMap;
 use core::marker::PhantomData;
 use core::mem;
-use std::collections::HashMap;
 use std::collections::HashSet;
 
 use crate::bitcode::abbreviation_definition;
@@ -110,7 +110,7 @@ pub struct BitcodeReader {
     /// Named Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub named_metadata: HashMap<String, metadata::MetadataRef>,
+    pub named_metadata: BTreeMap<String, metadata::MetadataRef>,
     /// Comdat Entries
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
@@ -189,7 +189,7 @@ pub struct BitcodeReader {
     ///
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     pub(crate) global_abbreviation_definitions_map:
-        HashMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
+        BTreeMap<codes::block_id::BlockID, Vec<abbreviation_definition::AbbreviationDefinition>>,
     /// **Internal** `SETBID` target of `BLOCKINFO`.
     ///
     /// The `BLOCKINFO` may introduce new (global) application-specific abbreviation definition for other block
@@ -205,7 +205,7 @@ pub struct BitcodeReader {
     /// Therefore, the `Bitcode` parser has to keep track of them.
     ///
     /// See [AttributeGroup](crate::bitcode::blocks::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
-    pub(crate) attribute_group_table: HashMap<usize, attribute::AttributeGroup>,
+    pub(crate) attribute_group_table: BTreeMap<usize, attribute::AttributeGroup>,
     /// **Internal** list of attributes.
     ///
     /// The `Bitcode` parser manages its own *internal* list of all identified attributes within
@@ -269,7 +269,7 @@ impl BitcodeReader {
             strtab: vec![],
             symtab: vec![],
             metadata: vec![],
-            named_metadata: HashMap::new(),
+            named_metadata: BTreeMap::new(),
             comdats: vec![],
 
             ignore_metadata,
@@ -283,9 +283,9 @@ impl BitcodeReader {
             current_operand_idx: 0,
             operands_len_stack: vec![],
             metadata_len_stack: vec![],
-            global_abbreviation_definitions_map: HashMap::new(),
+            global_abbreviation_definitions_map: BTreeMap::new(),
             block_info_target: None,
-            attribute_group_table: HashMap::new(),
+            attribute_group_table: BTreeMap::new(),
             attributes: vec![],
             current_settype: None,
             operands: vec![],
@@ -462,7 +462,7 @@ impl BitcodeReader {
             declared_functions: Vec::new(),
             instructions: Vec::new(),
             metadata: Vec::new(),
-            named_metadata: HashMap::new(),
+            named_metadata: BTreeMap::new(),
             comdats: Vec::new(),
         };
 
@@ -510,8 +510,8 @@ impl BitcodeReader {
         }
 
         for function in self.functions.iter().map(|e| e.as_ref()) {
-            /* Initialize HashMap for lookup */
-            let mut translation_map = HashMap::new();
+            /* Initialize map for lookup */
+            let mut translation_map = BTreeMap::new();
             for instruction in function.instructions.iter().map(|e| e.as_ref()) {
                 match &*instruction {
                     instruction::Instruction::Br(br) => {
@@ -595,7 +595,7 @@ impl BitcodeReader {
             let mut local_identifier_cnt = function.parameters.len();
 
             /* Update local variables and create map for old to new basic block ID */
-            let mut basic_block_id_map = HashMap::new();
+            let mut basic_block_id_map = BTreeMap::new();
             for basic_block in function.basic_blocks.iter().map(|e| e.as_ref()) {
                 /* Save new basic block ID */
                 basic_block_id_map.insert(basic_block.get_id(), local_identifier_cnt);

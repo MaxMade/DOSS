@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 use std::collections::HashSet;
 
+use alloc::collections::btree_map::BTreeMap;
 use core::fmt;
 
 use crate::bitcode::blocks::comdat;
@@ -68,7 +68,7 @@ pub struct Bitcode {
     /// Named Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub named_metadata: HashMap<String, metadata::MetadataRef>,
+    pub named_metadata: BTreeMap<String, metadata::MetadataRef>,
     /// Comdat Entries.
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
