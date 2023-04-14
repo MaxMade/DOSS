@@ -26,13 +26,13 @@ use crate::parser::codes::visibility_code;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
+use alloc::collections::VecDeque;
 use core::any::type_name;
 use core::mem::size_of;
 use core::ptr::copy;
 use std::alloc::alloc;
 use std::alloc::dealloc;
 use std::alloc::Layout;
-use std::collections::VecDeque;
 
 /// Poison pill programm counter.
 ///
