@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
-use std::io;
+
+use core::fmt;
 
 use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::function;
@@ -89,11 +90,8 @@ impl Bitcode {
     /// let mut bitreader = crate::parser::bit_reader::BitReader::new(bitcode);
     /// // Parse bitcode file
     /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
-    /// // Dump LLVM IR
-    /// let mut stdout = std::io::stdout();
-    /// bitcode.dump_ir(&mut stdout);
     /// ```
-    pub fn dump_ir(&self, writer: &mut dyn io::Write) {
+    pub fn dump_ir(&self, writer: &mut dyn fmt::Write) {
         /* Dump Module Information */
         if let Some(source_file) = &self.source_filename {
             writer
@@ -114,7 +112,7 @@ impl Bitcode {
                 .unwrap();
         }
 
-        writer.write(b"\n").unwrap();
+        writer.write_char('\n').unwrap();
 
         /* Dump Struct Definitions */
         for struct_ty in self.types.iter() {
@@ -139,14 +137,14 @@ impl Bitcode {
             };
         }
 
-        writer.write(b"\n").unwrap();
+        writer.write_char('\n').unwrap();
 
         /* Dump Comdat entries */
         for comdat in self.comdats.iter() {
             write!(writer, "{}\n", comdat).unwrap();
         }
 
-        writer.write(b"\n").unwrap();
+        writer.write_char('\n').unwrap();
 
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
@@ -188,7 +186,7 @@ impl Bitcode {
             .unwrap();
         }
 
-        writer.write(b"\n").unwrap();
+        writer.write_char('\n').unwrap();
 
         /* Dump Functions */
         for function in self.declared_functions.iter().map(|e| e.as_ref()) {
@@ -199,7 +197,7 @@ impl Bitcode {
                 .write_fmt(format_args!("; Function Attrs: {}", attributes.join(", ")))
                 .unwrap();
 
-            writer.write(b"\n").unwrap();
+            writer.write_char('\n').unwrap();
 
             /* Dump Function Signature */
             let parameters: Vec<String> = function
@@ -214,9 +212,9 @@ impl Bitcode {
                 .collect();
 
             if function.prototype {
-                writer.write(b"declare ").unwrap();
+                writer.write_str("declare ").unwrap();
             } else {
-                writer.write(b"define ").unwrap();
+                writer.write_str("define ").unwrap();
             }
             writer
                 .write_fmt(format_args!(
@@ -230,18 +228,18 @@ impl Bitcode {
 
             if function.variadic {
                 if function.parameters.len() > 0 {
-                    writer.write(b", ").unwrap();
+                    writer.write_str(", ").unwrap();
                 }
-                writer.write(b"...").unwrap();
+                writer.write_str("...").unwrap();
             }
 
-            writer.write(b")").unwrap();
+            writer.write_char(')').unwrap();
 
             /* Dump IR Code (if possible) */
             if function.prototype {
-                writer.write(b";\n").unwrap();
+                writer.write_str(";\n").unwrap();
             } else {
-                writer.write(b" {\n").unwrap();
+                writer.write_str(" {\n").unwrap();
                 for basic_block in function.basic_blocks.iter() {
                     match basic_block.as_ref().get_id() {
                         0 => { /* Nothing to do here */ }
@@ -256,10 +254,10 @@ impl Bitcode {
                             .unwrap();
                     }
                 }
-                writer.write(b"}\n").unwrap();
+                writer.write_str("}\n").unwrap();
             }
 
-            writer.write(b"\n").unwrap();
+            writer.write_char('\n').unwrap();
         }
     }
 
