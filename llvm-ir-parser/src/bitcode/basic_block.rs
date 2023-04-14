@@ -76,13 +76,13 @@ impl PartialEq for BasicBlock {
 impl Eq for BasicBlock {}
 
 impl PartialOrd for BasicBlock {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.id.partial_cmp(&other.id)
     }
 }
 
 impl Ord for BasicBlock {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.id.cmp(&other.id)
     }
 }
