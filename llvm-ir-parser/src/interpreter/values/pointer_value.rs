@@ -26,7 +26,7 @@ impl PointerValue {
     /// This functions assumes that the allocated memory region is large for writing the associated
     /// value.
     pub fn new(ptr: *mut u8, ty: ty::TypeRef) -> Self {
-        let val: *mut u8 = std::ptr::null_mut();
+        let val: *mut u8 = core::ptr::null_mut();
         Self {
             ptr: ptr.cast(),
             ty,

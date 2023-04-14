@@ -26,13 +26,13 @@ use crate::parser::codes::visibility_code;
 
 use core::any::type_name;
 use core::mem::size_of;
+use core::ptr::copy;
 use std::alloc::alloc;
 use std::alloc::dealloc;
 use std::alloc::Layout;
 use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
-use std::ptr::copy;
 
 /// Poison pill programm counter.
 ///
@@ -492,7 +492,7 @@ impl Interpreter {
              * Step 5: Push array of pointers to args onto stack
              */
             log::info!("Push array of pointers to (command-line) arguments onto stack");
-            args_pointer.push(std::ptr::null_mut());
+            args_pointer.push(core::ptr::null_mut());
 
             /* Step 5.1: Prepare type of array of pointers */
             let args_ptr_array_ty = ty::Type::Integer { width: 8 };

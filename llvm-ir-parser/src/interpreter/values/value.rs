@@ -314,7 +314,10 @@ impl interpreter::Interpreter {
     ///
     /// * `constant`: Input constant.
     pub fn get_value_from_constant(&self, constant: constant::ConstantRef) -> Value {
-        let mut ret = Value::new(std::ptr::null::<u8>() as *mut u8, constant.as_ref().typed());
+        let mut ret = Value::new(
+            core::ptr::null::<u8>() as *mut u8,
+            constant.as_ref().typed(),
+        );
 
         match &*constant.as_ref().typed().as_ref() {
             ty::Type::__UNINITIALIZED => {
