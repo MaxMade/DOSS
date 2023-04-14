@@ -1,9 +1,9 @@
+use alloc::rc::Rc;
 use core::cell::Ref;
 use core::cell::RefCell;
 use core::cell::RefMut;
 use core::fmt::Debug;
 use core::fmt::Display;
-use std::rc::Rc;
 
 /// Mutable (shared) reference wrapper.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
