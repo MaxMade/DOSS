@@ -937,13 +937,13 @@ impl PartialEq for GlobalVariable {
 impl Eq for GlobalVariable {}
 
 impl PartialOrd for GlobalVariable {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.identifier.partial_cmp(&other.identifier)
     }
 }
 
 impl Ord for GlobalVariable {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.identifier.cmp(&other.identifier)
     }
 }
