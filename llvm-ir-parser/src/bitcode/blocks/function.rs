@@ -4,10 +4,10 @@ use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
 
 use alloc::collections::btree_set::BTreeSet;
+use alloc::collections::VecDeque;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
-use std::collections::VecDeque;
 
 use crate::bitcode::basic_block;
 use crate::bitcode::blocks::attribute;
