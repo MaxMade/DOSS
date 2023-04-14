@@ -33,6 +33,7 @@ pub struct GlobalVariable {
     /// **Internal** size within string table.
     pub(crate) strtab_size: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
+    #[allow(dead_code)]
     pub(crate) section: usize,
     pub(crate) explicit_ty: ty::TypeRef,
 

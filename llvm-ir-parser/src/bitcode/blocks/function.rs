@@ -33,14 +33,19 @@ pub struct Function {
     /// **Internal** size within string table.
     pub(crate) strtab_size: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
+    #[allow(dead_code)]
     pub(crate) section: usize,
     /// **Internal** garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
+    #[allow(dead_code)]
     pub(crate) gc_idx: usize,
     /// **Internal** prologue data index (if non-zero).
+    #[allow(dead_code)]
     pub(crate) prologue_data_idx: usize,
     /// **Internal** prefix data index (if non-zero).
+    #[allow(dead_code)]
     pub(crate) prefix_data_idx: usize,
     /// **Internal** personality function (in non-zero).
+    #[allow(dead_code)]
     pub(crate) personality_fn_idx: usize,
 
     /// Function identifier.
