@@ -604,10 +604,10 @@ impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
     }
 }
 
-impl TryFrom<&mut Peekable<std::slice::Iter<'_, usize>>> for Attribute {
+impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
     type Error = error::JitError;
 
-    fn try_from(iter: &mut Peekable<std::slice::Iter<'_, usize>>) -> Result<Self, Self::Error> {
+    fn try_from(iter: &mut Peekable<core::slice::Iter<'_, usize>>) -> Result<Self, Self::Error> {
         /* Read attribute code */
         let code = match iter.next() {
             Some(code) => *code,
