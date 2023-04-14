@@ -6,7 +6,7 @@ use core::fmt::Display;
 /// Nested blocks capture the hierarchical structure of the data encoded in it, and various properties are associated with blocks as the file is parsed.
 ///
 /// See [LLVM IR Blocks](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-blocks).
-#[derive(Debug, Clone, Copy, Eq, Hash, PartialEq)]
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum BlockID {
     /// The `BLOCKINFO` block allows the description of metadata for other blocks.
     BlockInfo = 0,

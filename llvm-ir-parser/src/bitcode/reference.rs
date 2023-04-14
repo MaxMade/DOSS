@@ -6,14 +6,14 @@ use core::fmt::Display;
 use std::rc::Rc;
 
 /// Mutable (shared) reference wrapper.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Reference<T>(Rc<RefCell<T>>)
 where
-    T: Debug + Display + Eq + PartialEq + Sized;
+    T: Debug + Display + Eq + PartialEq + Eq + PartialEq + Sized;
 
 impl<T> Reference<T>
 where
-    T: Debug + Display + Eq + PartialEq + Sized,
+    T: Debug + Display + Eq + PartialEq + Eq + PartialEq + Sized,
 {
     /// Create a new reference from owned `T`.
     ///

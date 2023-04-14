@@ -26,7 +26,7 @@ use crate::parser::codes;
 /// dllstorageclass, comdat, attributes, preemptionspecifier]`
 ///
 /// See [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-globalvar-record).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub struct GlobalVariable {
     /// **Internal** offset within string table.
     pub(crate) strtab_offset: usize,
@@ -924,6 +924,26 @@ impl ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader {
 impl Typed for GlobalVariable {
     fn typed(&self) -> ty::TypeRef {
         self.ty.clone()
+    }
+}
+
+impl PartialEq for GlobalVariable {
+    fn eq(&self, other: &Self) -> bool {
+        self.identifier.eq(&other.identifier)
+    }
+}
+
+impl Eq for GlobalVariable {}
+
+impl PartialOrd for GlobalVariable {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
+    }
+}
+
+impl Ord for GlobalVariable {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
     }
 }
 

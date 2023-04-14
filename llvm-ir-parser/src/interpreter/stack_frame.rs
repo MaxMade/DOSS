@@ -1,5 +1,5 @@
+use alloc::collections::BTreeMap;
 use core::mem::size_of;
-use std::collections::HashMap;
 
 use crate::bitcode::blocks::function;
 use crate::bitcode::instructions::instruction as bitcode_instruction;
@@ -44,13 +44,13 @@ pub struct StackFrame {
     /// Total Stack frame size.
     pub(crate) size: usize,
     /// Offset stack-allocated memory (using `alloca`).
-    pub(crate) offset_alloca: HashMap<usize, usize>,
+    pub(crate) offset_alloca: BTreeMap<usize, usize>,
     /// Offset of the return value (relative to the saved frame pointer).
     pub(crate) offset_ret_value: Option<usize>,
     /// Offset of the parameters (relative to the frame pointer).
-    pub(crate) offset_parameters: HashMap<usize, usize>,
+    pub(crate) offset_parameters: BTreeMap<usize, usize>,
     /// Offset of the parameters (relative to the stack pointer).
-    pub(crate) offset_local_variables: HashMap<usize, usize>,
+    pub(crate) offset_local_variables: BTreeMap<usize, usize>,
 }
 
 impl StackFrame {
@@ -58,10 +58,10 @@ impl StackFrame {
     ///
     /// * `function`: Target function.
     pub fn new(function: function::FunctionRef) -> Self {
-        let mut size_map = HashMap::new();
-        let mut align_map = HashMap::new();
-        let mut alloca_size_map = HashMap::new();
-        let mut alloca_align_map = HashMap::new();
+        let mut size_map = BTreeMap::new();
+        let mut align_map = BTreeMap::new();
+        let mut alloca_size_map = BTreeMap::new();
+        let mut alloca_align_map = BTreeMap::new();
         let mut maximum_alignment;
 
         /* Process memory associated with alloca instructions */
@@ -136,7 +136,7 @@ impl StackFrame {
 
         /* Allocate memory for local variables */
         let mut offset = 0usize;
-        let mut offset_local_variables = HashMap::new();
+        let mut offset_local_variables = BTreeMap::new();
         for local_var in function.as_ref().local_variables.iter() {
             let alignment = local_var.as_ref().alignment();
             let reminder = offset % alignment;
@@ -149,7 +149,7 @@ impl StackFrame {
         }
 
         /* Allocate memory for alloca */
-        let mut offset_alloca = HashMap::new();
+        let mut offset_alloca = BTreeMap::new();
         for local_var in function.as_ref().local_variables.iter() {
             let identifier = local_var.as_ref().identifier;
             if !alloca_size_map.contains_key(&identifier) {
@@ -211,7 +211,7 @@ impl StackFrame {
         };
 
         /* Allocated memory for parameters  */
-        let mut offset_parameters = HashMap::new();
+        let mut offset_parameters = BTreeMap::new();
         for param in function.as_ref().parameters.iter() {
             let param = param.as_ref();
 
@@ -248,7 +248,7 @@ impl StackFrame {
     }
 
     #[cfg(test)]
-    pub fn get_offset_local_variables(&self) -> &HashMap<usize, usize> {
+    pub fn get_offset_local_variables(&self) -> &BTreeMap<usize, usize> {
         &self.offset_local_variables
     }
 }

@@ -24,13 +24,13 @@ use crate::parser::codes::linkage_code;
 use crate::parser::codes::threadlocal_code;
 use crate::parser::codes::visibility_code;
 
+use alloc::collections::BTreeMap;
 use core::any::type_name;
 use core::mem::size_of;
 use core::ptr::copy;
 use std::alloc::alloc;
 use std::alloc::dealloc;
 use std::alloc::Layout;
-use std::collections::HashMap;
 use std::collections::HashSet;
 use std::collections::VecDeque;
 
@@ -73,11 +73,11 @@ pub struct Interpreter {
 
     /// Map of precalculated stack frame layouts.
     pub(in crate::interpreter) stack_frames:
-        HashMap<function::FunctionRef, stack_frame::StackFrame>,
+        BTreeMap<function::FunctionRef, stack_frame::StackFrame>,
 
     /// List of values for local variables
     pub(in crate::interpreter) global_var_values:
-        HashMap<global_variable::GlobalVariableRef, value::Value>,
+        BTreeMap<global_variable::GlobalVariableRef, value::Value>,
 
     /// Lookup table: Logical address to function reference.
     functions: Vec<function::FunctionRef>,
@@ -122,7 +122,7 @@ impl Interpreter {
         let sp = unsafe { stack.add(stack_size) };
 
         /* Pre-calculate stack frame layout of each function */
-        let mut stack_frames = HashMap::new();
+        let mut stack_frames = BTreeMap::new();
         for function in &bitcode.functions {
             /* Ignore LLVM debugging fuctions */
             if function.as_ref().identifier.starts_with("llvm.dbg") {
@@ -234,7 +234,7 @@ impl Interpreter {
 
         /* Allocate global variables */
         let mut drag_data_ptr = data;
-        let mut global_var_values = HashMap::new();
+        let mut global_var_values = BTreeMap::new();
         for global_var in bitcode.global_variables.iter() {
             assert!(drag_data_ptr >= data_mem.0);
             assert!(
