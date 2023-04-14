@@ -2019,14 +2019,14 @@ impl bitcode_reader::BitcodeReader {
     /// * `metadata`: Source metadata.
     pub(crate) fn update_metadata(&mut self, metadata: Metadata) {
         match self.current_metadata_idx.cmp(&self.metadata.len()) {
-            std::cmp::Ordering::Less => {
+            core::cmp::Ordering::Less => {
                 assert!(*self.metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized, "*self.metadata[{}].as_ref() == Metadata::Uninitialized", self.current_metadata_idx);
                 self.metadata[self.current_metadata_idx] = MetadataRef::new(metadata);
             }
-            std::cmp::Ordering::Equal => {
+            core::cmp::Ordering::Equal => {
                 self.metadata.push(MetadataRef::new(metadata));
             }
-            std::cmp::Ordering::Greater => panic!("Strikly increasing self.current_metadata_idx must be *never* bigger than size of raw metadata table"),
+            core::cmp::Ordering::Greater => panic!("Strikly increasing self.current_metadata_idx must be *never* bigger than size of raw metadata table"),
         }
 
         self.current_metadata_idx += 1;

@@ -140,7 +140,7 @@ pub trait AsPtr {
 impl Eq for Value {}
 
 impl Ord for Value {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.as_ptr().cmp(&other.as_ptr())
     }
 }
@@ -172,7 +172,7 @@ impl PartialOrd for Value {
         self.as_ptr().ge(&other.as_ptr())
     }
 
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.as_ptr().partial_cmp(&other.as_ptr())
     }
 }
