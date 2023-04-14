@@ -59,6 +59,18 @@ fn write(fd: i32, str: *const u8, len: usize) -> i32 {
     }
 }
 
+/// Unsafe writer targeting `STDOUT`.
+struct LibcStdoutWriter {}
+impl core::fmt::Write for LibcStdoutWriter {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        assert!(s.is_ascii());
+        unsafe {
+            libc::write(libc::STDOUT_FILENO, s.as_ptr().cast(), s.len());
+        }
+        return Ok(());
+    }
+}
+
 fn main() -> Result<process::ExitCode, error::JitError> {
     /* Process command line arguments */
     let cli = Cli::parse();
@@ -103,7 +115,7 @@ fn main() -> Result<process::ExitCode, error::JitError> {
     /* Dump LLVM IR code */
     let dump = cli.dump_ir;
     if dump {
-        let mut stdout = std::io::stdout();
+        let mut stdout = LibcStdoutWriter {};
         bitcode.dump_ir(&mut stdout);
     }
 
