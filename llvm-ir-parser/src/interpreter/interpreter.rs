@@ -25,13 +25,13 @@ use crate::parser::codes::threadlocal_code;
 use crate::parser::codes::visibility_code;
 
 use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
 use core::any::type_name;
 use core::mem::size_of;
 use core::ptr::copy;
 use std::alloc::alloc;
 use std::alloc::dealloc;
 use std::alloc::Layout;
-use std::collections::HashSet;
 use std::collections::VecDeque;
 
 /// Poison pill programm counter.
@@ -642,7 +642,7 @@ impl Interpreter {
          */
         let mut global_var_work_list =
             VecDeque::from_iter(self.bitcode.global_variables.iter().cloned());
-        let mut processed_global_vars = HashSet::new();
+        let mut processed_global_vars = BTreeSet::new();
         while !global_var_work_list.is_empty() {
             let global_var = global_var_work_list.pop_front().unwrap();
             let dst_var_value = self.global_var_values.get(&global_var).unwrap().clone();

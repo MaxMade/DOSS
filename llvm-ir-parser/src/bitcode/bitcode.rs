@@ -1,6 +1,5 @@
-use std::collections::HashSet;
-
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use core::fmt;
 
 use crate::bitcode::blocks::comdat;
@@ -434,7 +433,7 @@ impl CheckHealth for Bitcode {
             }
 
             /* Check uniqueness of each global variable identifier */
-            let mut global_variable_name_set = HashSet::new();
+            let mut global_variable_name_set = BTreeSet::new();
             for global_variable in self.global_variables.iter() {
                 if !global_variable_name_set.insert(global_variable.as_ref().identifier.clone()) {
                     let error = error::JitError::InvalidIdentifier;

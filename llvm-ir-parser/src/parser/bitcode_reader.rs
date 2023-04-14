@@ -1,7 +1,7 @@
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use core::marker::PhantomData;
 use core::mem;
-use std::collections::HashSet;
 
 use crate::bitcode::abbreviation_definition;
 use crate::bitcode::blocks::attribute;
@@ -1476,7 +1476,7 @@ impl CheckHealth for BitcodeReader {
             }
 
             /* Check uniqueness of each global variable identifier */
-            let mut global_variable_name_set = HashSet::new();
+            let mut global_variable_name_set = BTreeSet::new();
             for global_variable in self.global_variables.iter() {
                 if !global_variable_name_set.insert(global_variable.as_ref().identifier.clone()) {
                     let error = error::JitError::InvalidIdentifier;

@@ -1,5 +1,5 @@
+use alloc::collections::BTreeSet;
 use core::fmt::Display;
-use std::collections::HashSet;
 
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::reference;
@@ -11,16 +11,16 @@ pub type BasicBlockID = usize;
 ///
 /// Each basic block consists of a series of instruction which will be ended with an terminator
 /// instruction.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone)]
 pub struct BasicBlock {
     /// Basic Block ID.
     pub(crate) id: BasicBlockID,
     /// List of instructions.
     pub instructions: Vec<instruction::InstructionRef>,
     /// List of (direct) preceding basic blocks.
-    pub(crate) predecessors: HashSet<usize>,
+    pub(crate) predecessors: BTreeSet<usize>,
     /// List of (direct) succeeding basic blocks.
-    pub(crate) successors: HashSet<usize>,
+    pub(crate) successors: BTreeSet<usize>,
 }
 
 impl Display for BasicBlock {
@@ -41,8 +41,8 @@ impl BasicBlock {
         BasicBlock {
             id,
             instructions: Vec::new(),
-            predecessors: HashSet::new(),
-            successors: HashSet::new(),
+            predecessors: BTreeSet::new(),
+            successors: BTreeSet::new(),
         }
     }
 
@@ -64,6 +64,26 @@ impl BasicBlock {
 
     pub fn get_id(&self) -> BasicBlockID {
         self.id
+    }
+}
+
+impl PartialEq for BasicBlock {
+    fn eq(&self, other: &Self) -> bool {
+        self.id.eq(&other.id)
+    }
+}
+
+impl Eq for BasicBlock {}
+
+impl PartialOrd for BasicBlock {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.id.partial_cmp(&other.id)
+    }
+}
+
+impl Ord for BasicBlock {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.id.cmp(&other.id)
     }
 }
 
