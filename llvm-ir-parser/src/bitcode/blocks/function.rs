@@ -3,10 +3,10 @@ use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
 
+use alloc::collections::btree_set::BTreeSet;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;
-use std::collections::HashSet;
 use std::collections::VecDeque;
 
 use crate::bitcode::basic_block;
@@ -734,7 +734,7 @@ impl CheckHealth for Function {
 
         /* Step 3: Check local_variables */
         log::warn!("TODO: Run CheckHealth for local variables of function!");
-        let mut local_variable_name_set = HashSet::new();
+        let mut local_variable_name_set = BTreeSet::new();
         for local_variable in self.local_variables.iter().chain(self.parameters.iter()) {
             if !local_variable_name_set.insert(local_variable.as_ref().identifier.clone()) {
                 let error = error::JitError::InvalidIdentifier;
