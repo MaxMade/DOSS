@@ -24,15 +24,15 @@ use crate::parser::codes::linkage_code;
 use crate::parser::codes::threadlocal_code;
 use crate::parser::codes::visibility_code;
 
+use alloc::alloc::alloc;
+use alloc::alloc::dealloc;
+use alloc::alloc::Layout;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
 use core::any::type_name;
 use core::mem::size_of;
 use core::ptr::copy;
-use std::alloc::alloc;
-use std::alloc::dealloc;
-use std::alloc::Layout;
 
 /// Poison pill programm counter.
 ///
