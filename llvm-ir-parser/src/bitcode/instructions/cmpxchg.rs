@@ -113,7 +113,7 @@ impl HasDestinationOperand for CompareExchange {
 }
 
 impl Display for CompareExchange {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{} = cmpxchg ", self.dst_operand)?;
 
         if self.weak {

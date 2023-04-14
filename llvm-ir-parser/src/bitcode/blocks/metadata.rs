@@ -163,7 +163,7 @@ pub enum Metadata {
 impl Eq for Metadata {}
 
 impl Display for Metadata {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Metadata::Uninitialized => write!(f, "(uninitialized)"),
             Metadata::String { string } => write!(f, "!\"{}\"", string),

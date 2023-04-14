@@ -35,7 +35,7 @@ pub enum AbbreviationID {
 }
 
 impl Display for AbbreviationID {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             AbbreviationID::EndBlock => write!(f, "EndBlock"),
             AbbreviationID::EnterSubblock => write!(f, "EnterSubblock"),

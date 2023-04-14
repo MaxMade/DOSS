@@ -9,7 +9,7 @@ pub enum SymtabCode {
 }
 
 impl Display for SymtabCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "Blob")
     }
 }
@@ -37,7 +37,7 @@ pub enum ValueSymtabCode {
 }
 
 impl Display for ValueSymtabCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Entry => write!(f, "Entry"),
             Self::BbEntry => write!(f, "BbEntry"),
@@ -74,7 +74,7 @@ pub enum ModulePathSymtabCode {
 }
 
 impl Display for ModulePathSymtabCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Entry => write!(f, "Entry"),
             Self::Hash => write!(f, "Hash"),
@@ -128,7 +128,7 @@ pub enum GlobalValueSummarySymtabCode {
 }
 
 impl Display for GlobalValueSummarySymtabCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::PerModule => write!(f, "PerModule"),
             Self::PerModuleProfile => write!(f, "PerModuleProfile"),

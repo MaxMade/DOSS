@@ -22,7 +22,7 @@ pub enum BlockInfoCode {
 }
 
 impl Display for BlockInfoCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             BlockInfoCode::SetBID => write!(f, "SetBID"),
             BlockInfoCode::BlockName => write!(f, "BlockName"),

@@ -89,7 +89,7 @@ impl HasDestinationOperand for Ret {
 }
 
 impl Display for Ret {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(operand) = &self.operand {
             write!(f, "ret {} {}", operand.as_ref().typed(), operand)
         } else {

@@ -106,7 +106,7 @@ impl HasDestinationOperand for Br {
 }
 
 impl Display for Br {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "br ")?;
         if let Some(dst_label) = &self.dst_label {
             return write!(f, "label %{}", dst_label);

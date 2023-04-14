@@ -97,7 +97,7 @@ impl HasDestinationOperand for BinOp {
 }
 
 impl Display for BinOp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.dst_operand)?;
         write!(f, " = {}", self.opcode)?;
         if self.poison_unsigned_overflow {

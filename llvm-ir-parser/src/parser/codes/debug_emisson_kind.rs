@@ -14,7 +14,7 @@ pub enum DebugEmissionKind {
 }
 
 impl Display for DebugEmissionKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             DebugEmissionKind::NoDebug => write!(f, "NoDebug"),
             DebugEmissionKind::FullDebug => write!(f, "FullDebug"),

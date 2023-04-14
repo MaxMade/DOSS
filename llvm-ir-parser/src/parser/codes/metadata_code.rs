@@ -48,7 +48,7 @@ pub enum MetadataCode {
 }
 
 impl Display for MetadataCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Value => write!(f, "Value"),
             Self::Node => write!(f, "Node"),

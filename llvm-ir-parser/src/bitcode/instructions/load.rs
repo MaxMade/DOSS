@@ -96,7 +96,7 @@ impl HasDestinationOperand for Load {
 }
 
 impl Display for Load {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{} = load", self.dst_operand)?;
         if self.volatile {
             write!(f, " volatile")?;

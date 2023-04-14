@@ -14,7 +14,7 @@ pub enum IdentificationCode {
 }
 
 impl Display for IdentificationCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::String => write!(f, "String"),
             Self::Epoch => write!(f, "Epoch"),

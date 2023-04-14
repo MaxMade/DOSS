@@ -17,7 +17,7 @@ pub enum UnnamedAddrCode {
 }
 
 impl Display for UnnamedAddrCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             UnnamedAddrCode::NotUnnamedAddr => write!(f, "NotUnnamedAddr"),
             UnnamedAddrCode::UnnamedAddr => write!(f, "UnnamedAddr"),

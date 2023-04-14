@@ -42,7 +42,7 @@ pub enum Flag {
 }
 
 impl Display for Flag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Zero => write!(f, "DI_FLAG_Zero"),
             Self::Private => write!(f, "DI_FLAG_Private"),

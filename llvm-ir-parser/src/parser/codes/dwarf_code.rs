@@ -50,7 +50,7 @@ pub enum Language {
 }
 
 impl Display for Language {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Language::C89 => write!(f, "DW_LANG_C89"),
             Language::C => write!(f, "DW_LANG_C"),
@@ -214,7 +214,7 @@ pub enum AttributeType {
 }
 
 impl Display for AttributeType {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             AttributeType::Address => write!(f, "DW_ATE_address"),
             AttributeType::Boolean => write!(f, "DW_ATE_boolean"),
@@ -376,7 +376,7 @@ pub enum Tag {
 }
 
 impl Display for Tag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Tag::Null => write!(f, "DW_TAG_null"),
             Tag::ArrayType => write!(f, "DW_TAG_array_type"),

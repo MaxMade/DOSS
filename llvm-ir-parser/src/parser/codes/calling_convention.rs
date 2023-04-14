@@ -46,7 +46,7 @@ pub enum CallingConventionCode {
 }
 
 impl Display for CallingConventionCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             CallingConventionCode::CCC => write!(f, "C Calling Convention"),
             CallingConventionCode::FastCC => write!(f, "Fast Calling Convention"),

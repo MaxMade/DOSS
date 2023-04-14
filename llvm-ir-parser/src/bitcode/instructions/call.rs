@@ -104,7 +104,7 @@ impl HasDestinationOperand for Call {
 }
 
 impl Display for Call {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(dst_operand) = &self.dst_operand {
             write!(f, "{} = call", dst_operand)?;
         } else {
