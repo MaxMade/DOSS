@@ -24,7 +24,7 @@ pub enum AttributeGroupTarget {
 }
 
 impl Display for AttributeGroupTarget {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             AttributeGroupTarget::ReturnValue => write!(f, "Return Value"),
             AttributeGroupTarget::Function => write!(f, "Function"),
@@ -257,7 +257,7 @@ pub enum Attribute {
 }
 
 impl Display for Attribute {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Attribute::Alignment { alignment } => write!(f, "align {}", alignment),
             Attribute::AlwaysInline => write!(f, "alwaysinline"),
@@ -840,7 +840,7 @@ pub struct AttributeGroup {
 }
 
 impl Display for AttributeGroup {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let list: Vec<String> = self.attributes.iter().map(|e| e.to_string()).collect();
         write!(
             f,

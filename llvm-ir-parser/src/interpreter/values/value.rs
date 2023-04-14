@@ -178,7 +178,7 @@ impl PartialOrd for Value {
 }
 
 impl Display for Value {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Value::FloatValue(value) => write!(f, "{}", value),
             Value::DoubleValue(value) => write!(f, "{}", value),

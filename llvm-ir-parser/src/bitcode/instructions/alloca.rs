@@ -95,7 +95,7 @@ impl HasDestinationOperand for Alloca {
 }
 
 impl Display for Alloca {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         /* Try to evaluate source operand */
         let src_operand_value = match &*self.src_operand.as_ref() {
             operand::Operand::Constant(constant) => match &*constant.as_ref() {

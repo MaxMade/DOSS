@@ -46,7 +46,7 @@ pub enum ModuleCode {
 }
 
 impl Display for ModuleCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Version => write!(f, "Version"),
             Self::Triple => write!(f, "Triple"),

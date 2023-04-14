@@ -19,7 +19,7 @@ pub struct AbbreviatedRecord {
 }
 
 impl Display for AbbreviatedRecord {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let elements: Vec<String> = self.values.iter().map(|e| e.to_string()).collect();
         write!(f, "AbbreviatedRecord([{}])", elements.join(", "))
     }
@@ -191,7 +191,7 @@ pub enum AbbreviatedRecordOperand {
 }
 
 impl Display for AbbreviatedRecordOperand {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::LiteralOperand { value } => {
                 write!(f, "LiteralOperand({})", value)
@@ -341,7 +341,7 @@ pub struct UnabbreviatedRecord {
 }
 
 impl Display for UnabbreviatedRecord {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let str_operands: Vec<String> = self
             .operands
             .iter()
@@ -417,7 +417,7 @@ pub enum Record {
 }
 
 impl Display for Record {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Record::AbbreviatedRecord(record) => write!(f, "{}", record),
             Record::UnabbreviatedRecord(record) => write!(f, "{}", record),

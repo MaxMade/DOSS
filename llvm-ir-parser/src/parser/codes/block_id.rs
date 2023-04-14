@@ -53,7 +53,7 @@ pub enum BlockID {
 }
 
 impl Display for BlockID {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::BlockInfo => write!(f, "Block Info ID"),
             Self::Module => write!(f, "Module Block ID"),

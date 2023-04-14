@@ -40,7 +40,7 @@ pub enum LinkageCode {
 }
 
 impl Display for LinkageCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             LinkageCode::External => write!(f, "external"),
             LinkageCode::Weak => write!(f, "weak"),

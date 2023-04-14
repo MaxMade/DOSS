@@ -12,7 +12,7 @@ pub enum ComdatSelectionKindCode {
 }
 
 impl Display for ComdatSelectionKindCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Any => write!(f, "any"),
             Self::ExactMatch => write!(f, "exactmatch"),

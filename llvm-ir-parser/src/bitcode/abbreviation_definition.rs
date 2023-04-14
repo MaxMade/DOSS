@@ -21,7 +21,7 @@ pub struct AbbreviationDefinition {
 }
 
 impl Display for AbbreviationDefinition {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let operand_list: Vec<String> = self.operands.iter().map(|e| e.to_string()).collect();
         write!(f, "AbbreviationDefinition([{}])", operand_list.join(", "))
     }
@@ -124,7 +124,7 @@ pub enum AbbreviationDefinitionOperand {
 }
 
 impl Display for AbbreviationDefinitionOperand {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             AbbreviationDefinitionOperand::LiteralOperand(value) => {
                 write!(f, "LiteralOperand({})", value)

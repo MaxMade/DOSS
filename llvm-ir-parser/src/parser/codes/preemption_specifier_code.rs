@@ -14,7 +14,7 @@ pub enum PreemptionSpecifierCode {
 }
 
 impl Display for PreemptionSpecifierCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PreemptionSpecifierCode::DSOPreemptable => write!(f, "dso_preemptable"),
             PreemptionSpecifierCode::DSOLocal => write!(f, "dso_local"),

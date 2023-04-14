@@ -114,7 +114,7 @@ pub enum FunctionCode {
 }
 
 impl Display for FunctionCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::DeclareBlocks => write!(f, "DeclareBlocks"),
             Self::InstBinop => write!(f, "InstBinop"),
@@ -282,7 +282,7 @@ pub enum CastOpcode {
 }
 
 impl Display for CastOpcode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Trunc => write!(f, "trunc"),
             Self::ZExt => write!(f, "zext"),
@@ -345,7 +345,7 @@ pub enum UnaryOpcode {
 }
 
 impl Display for UnaryOpcode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::FNeg => write!(f, "FNeg"),
         }
@@ -384,7 +384,7 @@ pub enum BinaryOpcode {
 }
 
 impl Display for BinaryOpcode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Add => write!(f, "add"),
             Self::Sub => write!(f, "sub"),
@@ -461,7 +461,7 @@ pub enum RMWOperation {
 }
 
 impl Display for RMWOperation {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Xchg => write!(f, "xchg"),
             Self::Add => write!(f, "add"),
@@ -531,7 +531,7 @@ pub enum BinOpOverflowFlag {
 }
 
 impl Display for BinOpOverflowFlag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NoUnsignedWrap => write!(f, "NoUnsignedWrap"),
             Self::NoSignedWrap => write!(f, "NoSignedWrap"),
@@ -568,7 +568,7 @@ pub enum FastMathMap {
 }
 
 impl Display for FastMathMap {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::UnsafeAlgebra => write!(f, "UnsafeAlgebra"),
             Self::NoNans => write!(f, "NoNans"),
@@ -616,7 +616,7 @@ pub enum BinOpExactFlag {
 }
 
 impl Display for BinOpExactFlag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "Exact")
     }
 }
@@ -647,7 +647,7 @@ pub enum AtomicOrderingCode {
 }
 
 impl Display for AtomicOrderingCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::NotAtomic => write!(f, "not_atomic"),
             Self::Unordered => write!(f, "unordered"),
@@ -694,7 +694,7 @@ pub enum SyncScope {
 }
 
 impl Display for SyncScope {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::SingleThread => write!(f, "single_thread"),
             Self::System => write!(f, "system"),
@@ -730,7 +730,7 @@ pub enum CallMarkersFlag {
 }
 
 impl Display for CallMarkersFlag {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Tail => write!(f, "Tail"),
             Self::CConv => write!(f, "CConv"),
@@ -840,7 +840,7 @@ pub enum CmpPredicateCodes {
 }
 
 impl Display for CmpPredicateCodes {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             CmpPredicateCodes::FCmpFalse => write!(f, "false"),
             CmpPredicateCodes::FCmpOeq => write!(f, "oeq"),

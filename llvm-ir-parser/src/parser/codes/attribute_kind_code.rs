@@ -203,7 +203,7 @@ pub enum AttributeKindCode {
 }
 
 impl Display for AttributeKindCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Alignment => write!(f, "alignment"),
             Self::AlwaysInline => write!(f, "always_inline"),

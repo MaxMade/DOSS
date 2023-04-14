@@ -266,7 +266,7 @@ pub enum JitError {
 }
 
 impl Display for JitError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             JitError::InvalidAttributeKindCode { code } => {
                 write!(f, "Invalid attribute kind code: {}", code)

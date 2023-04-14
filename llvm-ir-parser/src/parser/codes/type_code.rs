@@ -59,7 +59,7 @@ pub enum TypeCode {
 }
 
 impl Display for TypeCode {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::Numentry => write!(f, "Numentry Code"),
             Self::Void => write!(f, "Void Code"),

@@ -65,7 +65,7 @@ impl Operand {
 }
 
 impl Display for Operand {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Operand::__UNINITIALIZED => write!(f, "__UNINITIALIZED",),
             Operand::Constant(operand) => write!(f, "{}", operand),
