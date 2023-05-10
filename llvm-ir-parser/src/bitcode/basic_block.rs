@@ -1,4 +1,5 @@
 use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
 use core::fmt::Display;
 
 use crate::bitcode::instructions::instruction;

@@ -32,6 +32,8 @@ use alloc::alloc::Layout;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::any::type_name;
 use core::mem::size_of;
 use core::ptr::copy;

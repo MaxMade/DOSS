@@ -5,6 +5,7 @@ use crate::bitcode::blocks::{constant, r#type as ty};
 use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::interpreter::values::value::AsPtr;
+use alloc::vec; /* TODO: Remove me! */
 
 use crate::bitcode::instructions::call;
 use crate::error;

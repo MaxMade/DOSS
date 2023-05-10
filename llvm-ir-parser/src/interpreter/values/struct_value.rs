@@ -1,3 +1,4 @@
+use alloc::vec::Vec;
 use core::fmt::Display;
 
 use crate::bitcode::blocks::r#type::{self as ty, Typed};

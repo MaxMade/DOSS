@@ -2,6 +2,7 @@ use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::operand;
 use crate::interpreter::interpreter;
+use alloc::vec::Vec;
 use core::fmt::Display;
 use core::ptr;
 
