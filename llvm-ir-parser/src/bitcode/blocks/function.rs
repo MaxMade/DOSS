@@ -203,7 +203,7 @@ impl Hash for Function {
     }
 }
 
-impl ProcessRecord<Function> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated record within `MODULE` block.
     ///
     /// * `record`: Unabbreviated record

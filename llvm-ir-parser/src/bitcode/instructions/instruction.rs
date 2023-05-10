@@ -307,7 +307,7 @@ impl Display for Instruction {
     }
 }
 
-impl ProcessRecord<Instruction> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated record within `FUNCTION` block
     ///
     /// Each record of the `FUNCTION` represents an single instruction. Depending on the found

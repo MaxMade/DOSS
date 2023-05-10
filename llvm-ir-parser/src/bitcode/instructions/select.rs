@@ -114,7 +114,7 @@ impl Display for Select {
     }
 }
 
-impl ProcessRecord<Select> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `select` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

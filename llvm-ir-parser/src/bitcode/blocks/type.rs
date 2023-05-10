@@ -487,7 +487,7 @@ impl Display for Type {
     }
 }
 
-impl ProcessRecord<Type> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated records within `TYPE` block.
     ///
     /// Each parsed abbreviated type will be added to the internal type table.
@@ -1101,7 +1101,7 @@ pub trait Typed {
     fn typed(&self) -> TypeRef;
 }
 
-impl bitcode_reader::BitcodeReader {
+impl<'a> bitcode_reader::BitcodeReader<'a> {
     pub(crate) fn get_type(&mut self, idx: usize) -> Option<TypeRef> {
         return self.types.get(idx).cloned();
     }

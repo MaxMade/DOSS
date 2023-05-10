@@ -24,7 +24,7 @@ impl Display for DeclareBlocks {
     }
 }
 
-impl ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record

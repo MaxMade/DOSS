@@ -113,7 +113,7 @@ impl Display for Phi {
     }
 }
 
-impl ProcessRecord<Phi> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `phi` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

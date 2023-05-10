@@ -128,7 +128,7 @@ impl Display for Switch {
     }
 }
 
-impl ProcessRecord<Switch> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `switch` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

@@ -113,7 +113,7 @@ impl Display for Store {
     }
 }
 
-impl ProcessRecord<Store> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `store` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

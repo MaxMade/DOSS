@@ -146,7 +146,7 @@ impl Display for CompareExchange {
     }
 }
 
-impl ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `cmpxchg` record within `FUNCTION` block
     ///
     /// * `record`: Unabbreviated record.

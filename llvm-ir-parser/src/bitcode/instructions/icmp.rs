@@ -110,7 +110,7 @@ impl Display for ICmp {
     }
 }
 
-impl ProcessRecord<ICmp> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `icmp` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

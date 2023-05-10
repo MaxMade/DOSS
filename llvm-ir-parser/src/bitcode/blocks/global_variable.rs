@@ -147,7 +147,7 @@ impl CheckHealth for GlobalVariable {
     }
 }
 
-impl ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `GLOBALVAR` record within `MODULE` block.
     ///
     /// * `record`: Unabbreviated record

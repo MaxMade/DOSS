@@ -148,7 +148,7 @@ impl Display for Call {
     }
 }
 
-impl ProcessRecord<Call> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `call` record within `FUNCTION` block
     ///
     /// * `record`: Unabbreviated record.

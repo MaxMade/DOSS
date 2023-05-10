@@ -91,7 +91,7 @@ impl Typed for Operand {
 /// Shared (mutable) local variable reference.
 pub type OperandRef = reference::Reference<Operand>;
 
-impl bitcode_reader::BitcodeReader {
+impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand

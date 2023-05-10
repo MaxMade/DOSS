@@ -8,7 +8,7 @@ use crate::parser::bitcode_reader;
 #[derive(Debug)]
 pub enum Symtab {}
 
-impl ProcessRecord<Symtab> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Symtab> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,

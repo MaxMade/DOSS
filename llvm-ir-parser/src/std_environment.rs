@@ -97,7 +97,7 @@ pub fn initialize() -> Result<process::ExitCode, error::JitError> {
     };
 
     /* Create bitcode reader */
-    let bitreader = parser::bit_reader::BitReader::new(bitcode);
+    let bitreader = parser::bit_reader::BitReader::new(&bitcode[..]);
 
     /* Create bitcode abstraction */
     let ignore_metadata = cli.ignore_metadata;

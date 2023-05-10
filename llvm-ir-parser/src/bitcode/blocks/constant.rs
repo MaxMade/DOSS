@@ -309,7 +309,7 @@ impl Display for Constant {
     }
 }
 
-impl ProcessRecord<Constant> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated record within `Constants` block.
     ///
     /// The `Constants` blocks consists of records describing the entries of the constant table.

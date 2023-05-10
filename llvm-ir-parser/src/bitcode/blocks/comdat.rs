@@ -41,7 +41,7 @@ impl Display for Comdat {
     }
 }
 
-impl ProcessRecord<Comdat> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated record within `MODULE` block.
     ///
     /// * `record`: Unabbreviated record

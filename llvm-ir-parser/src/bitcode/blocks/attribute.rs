@@ -852,7 +852,7 @@ impl Display for AttributeGroup {
     }
 }
 
-impl ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `AttributeGroup` record
     ///
     /// * `record`: Unabbreviated record

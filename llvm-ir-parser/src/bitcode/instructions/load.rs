@@ -112,7 +112,7 @@ impl Display for Load {
     }
 }
 
-impl ProcessRecord<Load> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated `load` record within `FUNCTION` block
     ///
     /// * `record`: Abbreviated record.

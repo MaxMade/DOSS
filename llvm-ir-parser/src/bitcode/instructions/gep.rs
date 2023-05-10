@@ -140,7 +140,7 @@ impl Display for Gep {
     }
 }
 
-impl ProcessRecord<Gep> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated `gep` record within `FUNCTION` block
     ///
     /// * `record`: Abbreviated record.
