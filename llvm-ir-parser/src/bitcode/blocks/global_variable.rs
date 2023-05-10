@@ -2,6 +2,8 @@ use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 
+use alloc::string::ToString;
+
 use core::fmt::Display;
 use core::hash::Hash;
 use core::marker::PhantomData;

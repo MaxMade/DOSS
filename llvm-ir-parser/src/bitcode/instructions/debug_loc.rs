@@ -4,6 +4,7 @@ use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::parser::codes;
+use alloc::string::ToString;
 use core::fmt::Display;
 use core::marker::PhantomData;
 

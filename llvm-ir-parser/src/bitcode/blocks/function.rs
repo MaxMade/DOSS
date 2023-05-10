@@ -3,6 +3,8 @@ use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
 
+use alloc::string::ToString;
+
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::VecDeque;
 use core::fmt::Display;

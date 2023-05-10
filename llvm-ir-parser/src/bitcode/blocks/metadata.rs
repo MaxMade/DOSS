@@ -1,6 +1,8 @@
 use core::fmt::Display;
 use core::marker::PhantomData;
 
+use alloc::string::ToString;
+
 use crate::bitcode::operand;
 use crate::bitcode::record;
 use crate::bitcode::record::ProcessRecord;
