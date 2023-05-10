@@ -206,7 +206,12 @@ impl Bitcode {
                     let e = e.as_ref();
                     let parameter_attributes: Vec<String> =
                         e.attributes.iter().map(|e| e.clone().to_string()).collect();
-                    format!("{} {} {}", e.ty, parameter_attributes.join(" "), e)
+                    alloc::fmt::format(core::format_args!(
+                        "{} {} {}",
+                        e.ty,
+                        parameter_attributes.join(" "),
+                        e
+                    ))
                 })
                 .collect();
 

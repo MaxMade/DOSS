@@ -133,7 +133,7 @@ impl Display for Gep {
             ", {}",
             self.offsets
                 .iter()
-                .map(|e| format!("{} {}", e.as_ref().typed(), e))
+                .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.as_ref().typed(), e)))
                 .collect::<Vec<String>>()
                 .join(", ")
         )

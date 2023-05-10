@@ -126,16 +126,16 @@ impl Display for Call {
             .iter()
             .map(|e| match &*e.as_ref() {
                 operand::Operand::Constant(entry) => {
-                    format!("{} {}", entry.as_ref().typed(), entry)
+                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }
                 operand::Operand::Function(entry) => {
-                    format!("{} {}", entry.as_ref().typed(), entry)
+                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }
                 operand::Operand::GlobalVariable(entry) => {
-                    format!("{} {}", entry.as_ref().typed(), entry)
+                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }
                 operand::Operand::LocalVariable(entry) => {
-                    format!("{} {}", entry.as_ref().typed(), entry)
+                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }
                 operand::Operand::__UNINITIALIZED => {
                     panic!("Unable to display __UNINITIALIZED operand of call instruction!");
