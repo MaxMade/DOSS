@@ -24,6 +24,7 @@ use crate::parser::codes::linkage_code;
 use crate::parser::codes::threadlocal_code;
 use crate::parser::codes::visibility_code;
 
+use alloc::string::String;
 use alloc::string::ToString;
 
 use alloc::alloc::alloc;

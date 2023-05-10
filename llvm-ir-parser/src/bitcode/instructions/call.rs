@@ -6,6 +6,7 @@ use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::parser::codes::opcode;
+use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
