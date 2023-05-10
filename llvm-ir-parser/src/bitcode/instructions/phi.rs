@@ -103,10 +103,13 @@ impl Display for Phi {
             self.dst_operand.as_ref().typed(),
             self.src_operands
                 .iter()
-                .map(|(basic_block_id, src_operand)| format!(
-                    "[{}, %{}]",
-                    src_operand, basic_block_id
-                ))
+                .map(
+                    |(basic_block_id, src_operand)| alloc::fmt::format(core::format_args!(
+                        "[{}, %{}]",
+                        src_operand,
+                        basic_block_id
+                    ))
+                )
                 .collect::<Vec<String>>()
                 .join(", ")
         )

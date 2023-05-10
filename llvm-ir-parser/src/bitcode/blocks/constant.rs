@@ -196,14 +196,26 @@ impl Display for Constant {
                 ty::Type::Array { .. } => {
                     let list: Vec<String> = values
                         .iter()
-                        .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
+                        .map(|e| {
+                            alloc::fmt::format(core::format_args!(
+                                "{} {}",
+                                e.as_ref().typed(),
+                                e.to_string()
+                            ))
+                        })
                         .collect();
                     write!(f, "[{}]", list.join(", "))
                 }
                 ty::Type::Struct { .. } => {
                     let list: Vec<String> = values
                         .iter()
-                        .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
+                        .map(|e| {
+                            alloc::fmt::format(core::format_args!(
+                                "{} {}",
+                                e.as_ref().typed(),
+                                e.to_string()
+                            ))
+                        })
                         .collect();
                     write!(f, "{{{}}}", list.join(", "))
                 }
@@ -238,7 +250,11 @@ impl Display for Constant {
                     "[{}]",
                     values
                         .iter()
-                        .map(|e| format!("{} {}", e.as_ref().typed(), e.to_string()))
+                        .map(|e| alloc::fmt::format(core::format_args!(
+                            "{} {}",
+                            e.as_ref().typed(),
+                            e.to_string()
+                        )))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
@@ -263,7 +279,11 @@ impl Display for Constant {
                     "{})",
                     offsets
                         .iter()
-                        .map(|e| format!("{} {}", e.as_ref().typed(), e))
+                        .map(|e| alloc::fmt::format(core::format_args!(
+                            "{} {}",
+                            e.as_ref().typed(),
+                            e
+                        )))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )

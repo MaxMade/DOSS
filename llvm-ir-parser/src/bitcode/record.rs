@@ -210,7 +210,10 @@ impl Display for AbbreviatedRecordOperand {
                 write!(f, "Char6Operand({})", value)
             }
             Self::BlobOperand { values } => {
-                let elements: Vec<String> = values.iter().map(|e| format!("{:02x}", e)).collect();
+                let elements: Vec<String> = values
+                    .iter()
+                    .map(|e| alloc::fmt::format(core::format_args!("{:02x}", e)))
+                    .collect();
                 write!(f, "BlobOperand([{}])", elements.join(", "))
             }
         }
