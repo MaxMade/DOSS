@@ -1,5 +1,6 @@
 use crate::bitcode::blocks::r#type::Typed;
 use alloc::string::String;
+use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
