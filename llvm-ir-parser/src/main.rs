@@ -12,9 +12,9 @@ mod parser;
 mod tests; /* Include test suite for standard enviroment */
 
 #[cfg(feature = "std")]
-mod std_environment; /* Include standard enviroment for CLI/file handling/... */
+mod std_environment; /* Dependencies for builds in standard enviroment */
 
 #[cfg(feature = "std")]
 fn main() -> Result<std::process::ExitCode, error::JitError> {
-    return std_environment::main();
+    return std_environment::initialize();
 }

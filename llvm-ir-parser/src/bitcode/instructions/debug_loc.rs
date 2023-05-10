@@ -104,7 +104,7 @@ impl Display for DebugLoc {
     }
 }
 
-impl ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `debugLoc` record within `FUNCTION` block.
     ///
     /// * `record`: Unabbreviated record.

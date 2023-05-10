@@ -11,7 +11,7 @@ use crate::parser::codes;
 #[derive(Debug)]
 pub enum BlockInfo {}
 
-impl ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated record within `BLOCKINFO` block.
     ///
     /// The `BLOCKINFO` allows the description of metadata (such as names of blocks/records) for

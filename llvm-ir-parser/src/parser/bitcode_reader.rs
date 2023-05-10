@@ -44,9 +44,9 @@ const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 /// See [Abbreviation IDs](https://www.llvm.org/docs/BitCodeFormat.html#abbreviation-ids).
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 
-pub struct BitcodeReader {
+pub struct BitcodeReader<'a> {
     /// Underlying bit reader.
-    bitreader: bit_reader::BitReader,
+    bitreader: bit_reader::BitReader<'a>,
 
     /// Producer of bitcode file.
     ///
@@ -248,8 +248,8 @@ pub struct BitcodeReader {
     pub(crate) current_metadata_name: Option<String>,
 }
 
-impl BitcodeReader {
-    pub fn new(bitreader: bit_reader::BitReader, ignore_metadata: bool) -> Self {
+impl<'a> BitcodeReader<'a> {
+    pub fn new(bitreader: bit_reader::BitReader<'a>, ignore_metadata: bool) -> Self {
         /* Prepare module */
         BitcodeReader {
             bitreader,
@@ -1356,7 +1356,7 @@ impl BitcodeReader {
     }
 }
 
-impl CheckHealth for BitcodeReader {
+impl<'a> CheckHealth for BitcodeReader<'a> {
     fn check_health(&self) -> Result<(), error::JitError> {
         /* Check version */
         if let Some(version) = self.version {

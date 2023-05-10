@@ -156,7 +156,7 @@ impl Display for CastOp {
     }
 }
 
-impl ProcessRecord<CastOp> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated `cast` record within `FUNCTION` block
     ///
     /// * `record`: Abbreviated record.

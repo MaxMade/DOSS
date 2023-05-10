@@ -1,14 +1,14 @@
 use crate::error;
 
 #[derive(Debug)]
-pub struct BitReader {
-    input: Vec<u8>,
+pub struct BitReader<'a> {
+    input: &'a [u8],
     array_index: usize,
     bit_offset: usize,
 }
 
-impl BitReader {
-    pub fn new(input: Vec<u8>) -> Self {
+impl<'a> BitReader<'a> {
+    pub fn new(input: &'a [u8]) -> Self {
         return BitReader {
             input,
             array_index: 0,

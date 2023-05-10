@@ -92,7 +92,7 @@ impl Display for Unreachable {
     }
 }
 
-impl ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated `ret` record within `FUNCTION` block
     ///
     /// * `_record`: Abbreviated record.

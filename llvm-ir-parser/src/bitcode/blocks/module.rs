@@ -32,7 +32,7 @@ use crate::parser::codes;
 #[derive(Debug)]
 pub enum Module {}
 
-impl ProcessRecord<Module> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated record within `MODULE` block.
     ///
     /// * `record`: Abbreviated record

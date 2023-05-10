@@ -130,7 +130,7 @@ impl Display for AtomicRMW {
     }
 }
 
-impl ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `atomicrmw` record within `FUNCTION` block
     ///
     /// * `record`: Unabbreviated record.

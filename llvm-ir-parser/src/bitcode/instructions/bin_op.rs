@@ -115,7 +115,7 @@ impl Display for BinOp {
     }
 }
 
-impl ProcessRecord<BinOp> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,

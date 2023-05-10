@@ -125,7 +125,7 @@ impl Display for Alloca {
     }
 }
 
-impl ProcessRecord<Alloca> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `alloca` record within `FUNCTION` block
     ///
     /// * `record`: Unabbreviated record.

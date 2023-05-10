@@ -113,7 +113,7 @@ impl Display for ExtractValue {
     }
 }
 
-impl ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `extractvalue` record within `FUNCTION` block
     ///
     /// * `record`: Unabbreviated record.

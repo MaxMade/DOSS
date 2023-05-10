@@ -446,7 +446,7 @@ impl Display for Metadata {
     }
 }
 
-impl ProcessRecord<Metadata> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     fn process_record(
         &mut self,
         record: record::Record,
@@ -620,8 +620,10 @@ impl ProcessRecord<Metadata> for bitcode_reader::BitcodeReader {
                         return Err(error);
                     }
                 };
-                let strings = match strings {
-                    record::AbbreviatedRecordOperand::BlobOperand { values } => values,
+                let strings: Vec<u8> = match strings {
+                    record::AbbreviatedRecordOperand::BlobOperand { values } => {
+                        values.iter().map(|e| *e as u8).collect()
+                    }
                     _ => {
                         let error = error::JitError::InvalidRecordOperandType;
                         log::error!("Unable to parse  metadata strings: {}", error);
@@ -638,9 +640,7 @@ impl ProcessRecord<Metadata> for bitcode_reader::BitcodeReader {
 
                 /* Parse strings */
                 let mut drag = offset;
-                let mut bitreader = bit_reader::BitReader::new(
-                    strings[0..offset].iter().map(|e| *e as u8).collect(),
-                );
+                let mut bitreader = bit_reader::BitReader::new(&strings[0..offset]);
                 for _i in 0..number {
                     let length = match bitreader.get_variable_width_integer(6) {
                         Ok(length) => length,
@@ -1994,7 +1994,7 @@ impl ProcessRecord<Metadata> for bitcode_reader::BitcodeReader {
 /// Mutable (shared) metadata reference.
 pub type MetadataRef = reference::Reference<Metadata>;
 
-impl bitcode_reader::BitcodeReader {
+impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Get raw metadata for provided index. If no entry with the respective index exists, create
     /// an uninitialized one and return it.
     ///

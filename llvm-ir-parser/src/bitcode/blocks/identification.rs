@@ -10,7 +10,7 @@ use crate::parser::codes;
 #[derive(Debug)]
 pub enum Identification {}
 
-impl ProcessRecord<Identification> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
     /// Process unabbreviated `Identification` record
     ///
     /// The `Identification` block contains information on the bitcode versioning. Hereby, the

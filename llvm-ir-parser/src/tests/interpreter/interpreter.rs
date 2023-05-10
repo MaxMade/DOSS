@@ -53,7 +53,7 @@ macro_rules! run_interpreter {
                 .unwrap();
 
             /* Create bitstream reader */
-            let bit_reader = parser::bit_reader::BitReader::new(input);
+            let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
             /* Parse bitcode file */
             let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -145,7 +145,7 @@ fn main_return_0_debug() {
     let input = std::fs::read("./tests_inputs/main_return_0/test-debug.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -183,7 +183,7 @@ fn main_return_argc_debug() {
     let input = std::fs::read("./tests_inputs/main_return_argc/test-debug.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -221,7 +221,7 @@ fn main_return_fn_debug() {
     let input = std::fs::read("./tests_inputs/main_return_fn/test-debug.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -258,7 +258,7 @@ run_interpreter!(
 //     /* Read input file */
 //     let input = std::fs::read("./tests_inputs/main_return_if_argc/test-debug.bc").unwrap();
 //     /* Create bitstream reader */
-//     let mut bitreader = bitcode::bitreader::BitReader::new(input);
+//     let mut bitreader = bitcode::bitreader::BitReader::new(&input[..]);
 
 //     /* Parse bitcode file */
 //     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
@@ -291,7 +291,7 @@ run_interpreter!(
 //     /* Read input file */
 //     let input = std::fs::read("./tests_inputs/main_return_if_argc/test-debug.bc").unwrap();
 //     /* Create bitstream reader */
-//     let mut bitreader = bitcode::bitreader::BitReader::new(input);
+//     let mut bitreader = bitcode::bitreader::BitReader::new(&input[..]);
 
 //     /* Parse bitcode file */
 //     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
@@ -323,7 +323,7 @@ run_interpreter!(
 //     /* Read input file */
 //     let input = std::fs::read("./tests_inputs/main_return_if_argc/test-debug.bc").unwrap();
 //     /* Create bitstream reader */
-//     let mut bitreader = bitcode::bitreader::BitReader::new(input);
+//     let mut bitreader = bitcode::bitreader::BitReader::new(&input[..]);
 
 //     /* Parse bitcode file */
 //     let bitcode = bitcode::bitcode::Bitcode::new(&mut bitreader, false);
@@ -596,7 +596,7 @@ fn main_add_signed_overflow() {
     let input = std::fs::read("./tests_inputs/main_add_signed_overflow/test.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -626,7 +626,7 @@ fn main_add_signed_underflow() {
     let input = std::fs::read("./tests_inputs/main_add_signed_underflow/test.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -672,7 +672,7 @@ fn main_sub_signed_overflow() {
     let input = std::fs::read("./tests_inputs/main_sub_signed_overflow/test.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -702,7 +702,7 @@ fn main_sub_signed_underflow() {
     let input = std::fs::read("./tests_inputs/main_sub_signed_underflow/test.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -756,7 +756,7 @@ fn main_mul_signed_overflow() {
     let input = std::fs::read("./tests_inputs/main_mul_signed_overflow/test.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);
@@ -786,7 +786,7 @@ fn main_mul_signed_underflow() {
     let input = std::fs::read("./tests_inputs/main_mul_signed_underflow/test.bc").unwrap();
 
     /* Create bitstream reader */
-    let bit_reader = parser::bit_reader::BitReader::new(input);
+    let bit_reader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bit_reader, false);

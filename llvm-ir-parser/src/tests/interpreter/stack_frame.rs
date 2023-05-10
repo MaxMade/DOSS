@@ -15,7 +15,7 @@ fn main_return_0() {
     /* Read input file */
     let input = std::fs::read("./tests_inputs/main_return_0/test.bc").unwrap();
     /* Create bitstream reader */
-    let bitreader = parser::bit_reader::BitReader::new(input);
+    let bitreader = parser::bit_reader::BitReader::new(&input[..]);
 
     /* Parse bitcode file */
     let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, true);

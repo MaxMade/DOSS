@@ -98,7 +98,7 @@ impl Display for Ret {
     }
 }
 
-impl ProcessRecord<Ret> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated `ret` record within `FUNCTION` block
     ///
     /// * `record`: Abbreviated record.

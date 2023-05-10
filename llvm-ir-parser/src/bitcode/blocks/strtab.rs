@@ -11,7 +11,7 @@ use crate::parser::bitcode_reader;
 #[derive(Debug)]
 pub enum Strtab {}
 
-impl ProcessRecord<Strtab> for bitcode_reader::BitcodeReader {
+impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
     /// Process abbreviated record within `STRTAB_BLOCK`.
     ///
     /// * `record`: Abbreviated record
