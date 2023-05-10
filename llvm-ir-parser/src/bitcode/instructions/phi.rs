@@ -7,6 +7,7 @@ use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::bitcode::operand;
 
+use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
 

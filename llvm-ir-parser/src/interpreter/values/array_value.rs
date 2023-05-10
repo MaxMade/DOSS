@@ -1,5 +1,7 @@
 use core::fmt::Display;
 
+use alloc::vec::Vec;
+
 use crate::bitcode::blocks::r#type::{self as ty, Typed};
 use crate::interpreter::values::value::AsPtr;
 use crate::interpreter::values::value::Value;
