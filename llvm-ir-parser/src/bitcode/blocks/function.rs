@@ -118,7 +118,8 @@ impl Function {
         Ok(local_variable)
     }
 
-    pub(crate) fn add_instruction(&mut self, instruction: instruction::InstructionRef) {
+    /// Add instruction to function sequence.
+    pub fn add_instruction(&mut self, instruction: instruction::InstructionRef) {
         self.instructions.push(instruction.clone());
 
         /* Add initial basic block if necessary */
