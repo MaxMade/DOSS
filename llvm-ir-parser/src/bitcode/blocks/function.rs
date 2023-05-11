@@ -93,6 +93,57 @@ pub struct Function {
 }
 
 impl Function {
+    /// Create a new function.
+    pub fn new(
+        section: usize,
+        identifier: String,
+        parameters: Vec<local_variable::LocalVariableRef>,
+        variadic: bool,
+        local_variables: VecDeque<local_variable::LocalVariableRef>,
+        ty: ty::TypeRef,
+        ret_ty: ty::TypeRef,
+        calling_convention: codes::calling_convention::CallingConventionCode,
+        prototype: bool,
+        linkage: codes::linkage_code::LinkageCode,
+        visibility: codes::visibility_code::VisibilityCode,
+        unnamed_addr: codes::unnamed_addr_code::UnnamedAddrCode,
+        dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
+        compat: usize,
+        preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
+        instructions: Vec<instruction::InstructionRef>,
+        basic_blocks: Vec<basic_block::BasicBlockRef>,
+        attributes: Vec<attribute::Attribute>,
+        ret_attributes: Vec<attribute::Attribute>,
+    ) -> Self {
+        Self {
+            strtab_offset: 0,
+            strtab_size: 0,
+            section,
+            gc_idx: 0,
+            prologue_data_idx: 0,
+            prefix_data_idx: 0,
+            personality_fn_idx: 0,
+            identifier,
+            parameters,
+            variadic,
+            local_variables,
+            ty,
+            ret_ty,
+            calling_convention,
+            prototype,
+            linkage,
+            visibility,
+            unnamed_addr,
+            dll_storage_class,
+            compat,
+            preemption_specifier,
+            instructions,
+            basic_blocks,
+            attributes,
+            ret_attributes,
+        }
+    }
+
     /// Set identifier of `Function`.
     ///
     /// * `identifier`: Target identifier
