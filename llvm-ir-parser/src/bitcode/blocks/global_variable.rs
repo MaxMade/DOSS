@@ -69,6 +69,45 @@ pub struct GlobalVariable {
 }
 
 impl GlobalVariable {
+    /// Create a new global variable.
+    pub fn new(
+        section: usize,
+        explicit_ty: ty::TypeRef,
+        identifier: String,
+        initializer: Option<operand::OperandRef>,
+        ty: ty::TypeRef,
+        alignment: usize,
+        linkage: codes::linkage_code::LinkageCode,
+        constant: bool,
+        visibility: Option<codes::visibility_code::VisibilityCode>,
+        threadlocal: Option<codes::threadlocal_code::ThreadlocalCode>,
+        unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
+        externally_initialized: Option<bool>,
+        dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
+        comdat_id: Option<usize>,
+        preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
+    ) -> Self {
+        Self {
+            strtab_offset: 0,
+            strtab_size: 0,
+            section,
+            explicit_ty,
+            identifier,
+            initializer,
+            ty,
+            alignment,
+            linkage,
+            constant,
+            visibility,
+            threadlocal,
+            unnamed_addr,
+            externally_initialized,
+            dll_storage_class,
+            comdat_id,
+            preemption_specifier,
+        }
+    }
+
     /// Get explicit type
     ///
     /// In general, all global variable are treated as pointers and thus will be typed as an opaque
