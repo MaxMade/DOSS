@@ -69,6 +69,14 @@ pub struct GlobalVariable {
 }
 
 impl GlobalVariable {
+    /// Get explicit type
+    ///
+    /// In general, all global variable are treated as pointers and thus will be typed as an opaque
+    /// pointer. To get its explicit type, this function can be used.
+    pub fn get_explicit_type(&self) -> ty::TypeRef {
+        self.explicit_ty.clone()
+    }
+
     /// Set identifier of `GlobalVariable`.
     ///
     /// * `identifier`: Target identifier
