@@ -119,11 +119,11 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<DebugLoc>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<DebugLoc>, error::ParserError> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to identify surrounding function of debugLoc: {}",
                     error
@@ -160,7 +160,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         let line = match record.operands.get(0) {
             Some(line) => *line,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process line operand of debugLoc: {}", error);
                 return Err(error);
             }
@@ -170,7 +170,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         let col = match record.operands.get(1) {
             Some(col) => *col,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process column operand of debugLoc: {}", error);
                 return Err(error);
             }
@@ -184,7 +184,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         let scope = match record.operands.get(2) {
             Some(scope) => *scope - 1,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process scope of debugLoc: {}", error);
                 return Err(error);
             }
@@ -192,7 +192,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         let scope = match self.metadata.get(scope) {
             Some(scope) => scope,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process scope of debugLoc: {}", error);
                 return Err(error);
             }
@@ -208,7 +208,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
                 ty: _,
             } => scope.clone(),
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to process scope of debugLoc as Metadata::Subprogram: {}",
                     error
@@ -227,7 +227,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
                 source: _,
             } => (file.clone(), directory.clone()),
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to process scope of debugLoc as Metadata::File: {}",
                     error

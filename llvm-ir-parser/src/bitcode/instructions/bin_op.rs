@@ -119,12 +119,12 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<PhantomData<BinOp>, error::JitError> {
+    ) -> Result<PhantomData<BinOp>, error::ParserError> {
         /* Parse left_src_operand */
         let left_src_operand_idx = match record.values.get(1) {
             Some(left_src_operand_idx) => left_src_operand_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process left source operand of binOp: {}", error);
                 return Err(error);
             }
@@ -135,7 +135,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process left source operand of binOp: {}", error);
                 return Err(error);
             }
@@ -145,7 +145,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             match self.get_or_create_operand_rev(left_src_operand_idx.try_into().unwrap()) {
                 Some(constant) => constant,
                 None => {
-                    let error = error::JitError::UnknownOperand;
+                    let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process left source operand of binOp: {}", error);
                     return Err(error);
                 }
@@ -155,7 +155,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         let right_src_operand_idx = match record.values.get(2) {
             Some(right_src_operand_idx) => right_src_operand_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process right source operand of binOp: {}", error);
                 return Err(error);
             }
@@ -166,7 +166,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process right source operand of binOp: {}", error);
                 return Err(error);
             }
@@ -176,7 +176,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             match self.get_or_create_operand_rev(right_src_operand_idx.try_into().unwrap()) {
                 Some(constant) => constant,
                 None => {
-                    let error = error::JitError::UnknownOperand;
+                    let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process right source operand of binOp: {}", error);
                     return Err(error);
                 }
@@ -198,7 +198,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         let opcode = match record.values.get(3) {
             Some(opcode) => opcode,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process opcode of binOp: {}", error);
                 return Err(error);
             }
@@ -209,7 +209,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process opcode of binOp: {}", error);
                 return Err(error);
             }
@@ -238,7 +238,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
                         record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                         record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to process opcode of binOp: {}", error);
                             return Err(error);
                         }
@@ -265,7 +265,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
                         record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                         record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to process opcode of binOp: {}", error);
                             return Err(error);
                         }
@@ -283,7 +283,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of load: {}",
                     error

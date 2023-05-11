@@ -90,7 +90,7 @@ impl Display for TypeCode {
 }
 
 impl TryFrom<usize> for TypeCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Numentry as usize {
@@ -142,7 +142,7 @@ impl TryFrom<usize> for TypeCode {
         } else if value == Self::OpaquePointer as usize {
             Ok(Self::OpaquePointer)
         } else {
-            let error = error::JitError::InvalidTypeCode { code: value };
+            let error = error::ParserError::InvalidTypeCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

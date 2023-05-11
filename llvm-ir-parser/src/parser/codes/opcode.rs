@@ -166,7 +166,7 @@ impl Display for FunctionCode {
 }
 
 impl TryFrom<usize> for FunctionCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::DeclareBlocks as usize {
@@ -258,7 +258,7 @@ impl TryFrom<usize> for FunctionCode {
         } else if value == Self::BlockaddrUsers as usize {
             Ok(Self::BlockaddrUsers)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -303,7 +303,7 @@ impl Display for CastOpcode {
 }
 
 impl TryFrom<usize> for CastOpcode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Trunc as usize {
@@ -333,7 +333,7 @@ impl TryFrom<usize> for CastOpcode {
         } else if value == Self::AddrspaceCast as usize {
             Ok(Self::AddrspaceCast)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -354,13 +354,13 @@ impl Display for UnaryOpcode {
 }
 
 impl TryFrom<usize> for UnaryOpcode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::FNeg as usize {
             Ok(Self::FNeg)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -405,7 +405,7 @@ impl Display for BinaryOpcode {
 }
 
 impl TryFrom<usize> for BinaryOpcode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Add as usize {
@@ -435,7 +435,7 @@ impl TryFrom<usize> for BinaryOpcode {
         } else if value == Self::Xor as usize {
             Ok(Self::Xor)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -484,7 +484,7 @@ impl Display for RMWOperation {
 }
 
 impl TryFrom<usize> for RMWOperation {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Xchg as usize {
@@ -518,7 +518,7 @@ impl TryFrom<usize> for RMWOperation {
         } else if value == Self::Fmin as usize {
             Ok(Self::Fmin)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -541,7 +541,7 @@ impl Display for BinOpOverflowFlag {
 }
 
 impl TryFrom<usize> for BinOpOverflowFlag {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::NoUnsignedWrap as usize {
@@ -549,7 +549,7 @@ impl TryFrom<usize> for BinOpOverflowFlag {
         } else if value == Self::NoSignedWrap as usize {
             Ok(Self::NoSignedWrap)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -584,7 +584,7 @@ impl Display for FastMathMap {
 }
 
 impl TryFrom<usize> for FastMathMap {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::UnsafeAlgebra as usize {
@@ -604,7 +604,7 @@ impl TryFrom<usize> for FastMathMap {
         } else if value == Self::AllowReassoc as usize {
             Ok(Self::AllowReassoc)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -623,13 +623,13 @@ impl Display for BinOpExactFlag {
 }
 
 impl TryFrom<usize> for BinOpExactFlag {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Exact as usize {
             Ok(Self::Exact)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -662,7 +662,7 @@ impl Display for AtomicOrderingCode {
 }
 
 impl TryFrom<usize> for AtomicOrderingCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::NotAtomic as usize {
@@ -680,7 +680,7 @@ impl TryFrom<usize> for AtomicOrderingCode {
         } else if value == Self::SeqCst as usize {
             Ok(Self::SeqCst)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -704,7 +704,7 @@ impl Display for SyncScope {
 }
 
 impl TryFrom<usize> for SyncScope {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::SingleThread as usize {
@@ -712,7 +712,7 @@ impl TryFrom<usize> for SyncScope {
         } else if value == Self::System as usize {
             Ok(Self::System)
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -744,7 +744,7 @@ impl Display for CallMarkersFlag {
 }
 
 impl CallMarkersFlag {
-    pub fn try_from(value: usize) -> Result<Vec<Self>, error::JitError> {
+    pub fn try_from(value: usize) -> Result<Vec<Self>, error::ParserError> {
         let mut ret = Vec::new();
 
         if (value & (1 << Self::Tail as usize)) != 0 {
@@ -772,7 +772,7 @@ impl CallMarkersFlag {
         }
 
         if ret.is_empty() {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -874,7 +874,7 @@ impl Display for CmpPredicateCodes {
 }
 
 impl TryFrom<usize> for CmpPredicateCodes {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::FCmpFalse as usize {
@@ -930,7 +930,7 @@ impl TryFrom<usize> for CmpPredicateCodes {
         } else if value == Self::ICmpSle as usize {
             return Ok(Self::ICmpSle);
         } else {
-            let error = error::JitError::InvalidOpcode { code: value };
+            let error = error::ParserError::InvalidOpcode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

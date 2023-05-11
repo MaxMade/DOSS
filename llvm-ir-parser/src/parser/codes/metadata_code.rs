@@ -96,7 +96,7 @@ impl Display for MetadataCode {
 }
 
 impl TryFrom<usize> for MetadataCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Value as usize {
@@ -182,7 +182,7 @@ impl TryFrom<usize> for MetadataCode {
         } else if value == Self::ArgList as usize {
             Ok(Self::ArgList)
         } else {
-            let error = error::JitError::InvalidMetadataCode { code: value };
+            let error = error::ParserError::InvalidMetadataCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

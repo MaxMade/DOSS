@@ -32,7 +32,7 @@ impl Display for ThreadlocalCode {
 }
 
 impl TryFrom<usize> for ThreadlocalCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::NotThreadLocal as usize {
@@ -46,7 +46,7 @@ impl TryFrom<usize> for ThreadlocalCode {
         } else if value == Self::LocalExec as usize {
             Ok(Self::LocalExec)
         } else {
-            let error = error::JitError::InvalidThreadlocalCode { code: value };
+            let error = error::ParserError::InvalidThreadlocalCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

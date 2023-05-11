@@ -29,7 +29,7 @@ impl LocalVariable {
     ///
     /// * `identifier`: Variable identifier
     /// * `ty`: Variable type
-    pub fn new(identifier: usize, ty: ty::TypeRef) -> Result<Self, error::JitError> {
+    pub fn new(identifier: usize, ty: ty::TypeRef) -> Result<Self, error::ParserError> {
         Ok(Self {
             identifier,
             ty,

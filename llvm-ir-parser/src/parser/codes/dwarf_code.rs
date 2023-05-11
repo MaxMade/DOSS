@@ -97,7 +97,7 @@ impl Display for Language {
 }
 
 impl TryFrom<usize> for Language {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::C89 as usize {
@@ -181,7 +181,7 @@ impl TryFrom<usize> for Language {
         } else if value == Self::BorlandDelphi as usize {
             return Ok(Self::BorlandDelphi);
         } else {
-            let error = error::JitError::InvalidDwarfLanguageCode { code: value };
+            let error = error::ParserError::InvalidDwarfLanguageCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -239,7 +239,7 @@ impl Display for AttributeType {
 }
 
 impl TryFrom<usize> for AttributeType {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Address as usize {
@@ -279,7 +279,7 @@ impl TryFrom<usize> for AttributeType {
         } else if value == Self::Ascii as usize {
             return Ok(Self::Ascii);
         } else {
-            return Err(error::JitError::InvalidDwarfAttributeCode { code: value });
+            return Err(error::ParserError::InvalidDwarfAttributeCode { code: value });
         }
     }
 }
@@ -467,7 +467,7 @@ impl Display for Tag {
 }
 
 impl TryFrom<usize> for Tag {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Null as usize {
@@ -639,7 +639,7 @@ impl TryFrom<usize> for Tag {
         } else if value == Self::BorlandDelphiVariant as usize {
             return Ok(Self::BorlandDelphiVariant);
         } else {
-            return Err(error::JitError::InvalidDwarfTagCode { code: value });
+            return Err(error::ParserError::InvalidDwarfTagCode { code: value });
         }
     }
 }

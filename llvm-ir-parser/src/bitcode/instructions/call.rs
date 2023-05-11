@@ -165,12 +165,12 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Call>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Call>, error::ParserError> {
         /* TODO: Unknown record operand */
         let value = match record.operands.get(0) {
             Some(value) => *value,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process unknown record operand type of call: {}",
                     error
@@ -187,7 +187,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let call_markers = match record.operands.get(1) {
             Some(call_markers) => *call_markers,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process destination operand type of call: {}",
                     error
@@ -207,7 +207,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let func_type = match record.operands.get(2) {
             Some(func_type) => *func_type,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process function type of call: {}", error);
                 return Err(error);
             }
@@ -218,7 +218,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 addr_space: 0,
             }),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to process function type of call: {}", error);
                 return Err(error);
             }
@@ -227,7 +227,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let func_type = match &*func_type.as_ref() {
             ty::Type::Pointer { ty, .. } => ty.clone(),
             _ => {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Unable to process function type of call: {}", error);
                 return Err(error);
             }
@@ -245,7 +245,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     param_tys.iter().cloned().collect(),
                 ),
                 _ => {
-                    let error = error::JitError::NonCompatibleType;
+                    let error = error::ParserError::NonCompatibleType;
                     log::error!("Unable to process function type of call: {}", error);
                     return Err(error);
                 }
@@ -255,7 +255,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to find invoking function of call: {}", error);
                 return Err(error);
             }
@@ -265,7 +265,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let func_operand = match record.operands.get(3) {
             Some(func_operand) => *func_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process function identifier of call: {}", error);
                 return Err(error);
             }
@@ -273,7 +273,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         let func_operand = match self.get_or_create_operand_rev(func_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to process function identifier of call: {}", error);
                 return Err(error);
             }
@@ -310,7 +310,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     Some(dst_operand)
                 }
                 _ => {
-                    let error = error::JitError::NonCompatibleType;
+                    let error = error::ParserError::NonCompatibleType;
                     log::error!("Unable to process destination type of call: {}", error);
                     return Err(error);
                 }
@@ -340,7 +340,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 match self.get_or_create_operand_rev((*parameter_operand).try_into().unwrap()) {
                     Some(constant) => constant,
                     None => {
-                        let error = error::JitError::UnknownOperand;
+                        let error = error::ParserError::UnknownOperand;
                         log::error!("Unable to process parameters of call: {}", error);
                         return Err(error);
                     }
@@ -351,7 +351,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
 
         /* Sanity check of parameters */
         if !variadic && parameter_operands.len() != param_tys.len() {
-            let error = error::JitError::InvalidRecordOperandNumber;
+            let error = error::ParserError::InvalidRecordOperandNumber;
             log::error!("Unable to parse all function parameter of call: {}", error);
             return Err(error);
         }
@@ -428,7 +428,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         {
             /* Perform sanity check */
             if parameter_operand.as_ref().typed() != *parameter_ty {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!(
                     "Declared and provided parameter type do not match: {} ({} and {})",
                     error,
@@ -465,7 +465,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 Some(dst_operand)
             }
             _ => {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Unable to process destination type of call: {}", error);
                 return Err(error);
             }

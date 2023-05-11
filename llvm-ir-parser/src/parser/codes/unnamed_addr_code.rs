@@ -27,7 +27,7 @@ impl Display for UnnamedAddrCode {
 }
 
 impl TryFrom<usize> for UnnamedAddrCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::NotUnnamedAddr as usize {
@@ -37,7 +37,7 @@ impl TryFrom<usize> for UnnamedAddrCode {
         } else if value == Self::LocalUnnamedAddr as usize {
             Ok(Self::LocalUnnamedAddr)
         } else {
-            let error = error::JitError::InvalidUnnamedAddrCode { code: value };
+            let error = error::ParserError::InvalidUnnamedAddrCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

@@ -41,7 +41,8 @@ pub enum Instruction {
     /// The `alloca` instruction allocates memory on the stack frame of the current function, which will be automatically released when this function returns to its caller.
     ///
     /// # Syntax
-    /// ```
+    ///
+    /// ```ignore
     /// <result> = alloca [inalloca] <type> [, <ty> <NumElements>] [, align <alignment>] [, addrspace(<num>)] ; yields type addrspace(num)*:result
     /// ```
     ///
@@ -50,7 +51,8 @@ pub enum Instruction {
     /// The `store` instruction is used to write to memory.
     ///
     /// # Syntax
-    /// ```
+    ///
+    /// ```ignore
     /// store [volatile] <ty> <value>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.group !<empty_node>]                ; yields void
     /// store atomic [volatile] <ty> <value>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>] ; yields void
     /// ```
@@ -60,7 +62,8 @@ pub enum Instruction {
     /// The `load` instruction is used to read from memory.
     ///
     /// # Syntax
-    /// ```
+    ///
+    /// ```ignore
     /// <result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.load !<empty_node>][, !invariant.group !<empty_node>][, !nonnull !<empty_node>][, !dereferenceable !<deref_bytes_node>][, !dereferenceable_or_null !<deref_bytes_node>][, !align !<align_node>][, !noundef !<empty_node>]
     /// <result> = load atomic [volatile] <ty>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>]
     /// ```
@@ -70,7 +73,8 @@ pub enum Instruction {
     /// The `ret` instruction is used to return control flow (with an optionally value) to the caller.
     ///
     /// # Syntax
-    /// ```
+    ///
+    /// ```ignore
     /// ret <type> <value>       ; Return a value from a non-void function
     /// ret void                 ; Return from void function
     /// ```
@@ -79,7 +83,8 @@ pub enum Instruction {
     /// The `call` instruction represents a simple function call.
     ///
     /// # Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = [tail | musttail | notail ] call [fast-math flags] [cconv] [ret attrs] [addrspace(<num>)]
     ///            <ty>|<fnty> <fnptrval>(<function args>) [fn attrs] [ operand bundles ]
     /// ```
@@ -93,7 +98,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```
+    /// ```ignore
     /// <result> = icmp <cond> <ty> <op1>, <op2>
     /// ```
     ///
@@ -107,7 +112,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```llvm
+    /// ```ignore
     /// br i1 <cond>, label <iftrue>, label <iffalse>
     /// br label <dest>
     /// ```
@@ -128,7 +133,8 @@ pub enum Instruction {
     /// The `trunc` instruction truncates its operand to the type ty2.
     ///
     /// ## Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = trunc <ty> <value> to <ty2>
     /// ```
     ///
@@ -137,7 +143,8 @@ pub enum Instruction {
     /// The `zext` instruction zero extends its operand to type ty2.
     ///
     /// ## Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = zext <ty> <value> to <ty2>
     /// ```
     ///
@@ -146,7 +153,8 @@ pub enum Instruction {
     /// The `sext` instruction sign extends its operand to type ty2.
     ///
     /// ## Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = sext <ty> <value> to <ty2>
     ///
     /// # `ptrtoint` instruction.
@@ -154,7 +162,8 @@ pub enum Instruction {
     /// The `ptrtoint` instruction converts the pointer or a vector of pointers value to the integer (or vector of integers) type ty2.
     ///
     /// ## Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = ptrtoint <ty> <value> to <ty2>
     ///
     /// # `inttoptr` instruction.
@@ -162,7 +171,8 @@ pub enum Instruction {
     /// The `inttoptr` instruction converts an integer value to a pointer type, ty2.
     ///
     /// ## Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = inttoptr <ty> <value> to <ty2>
     ///
     /// # `bitcast` instruction.
@@ -170,7 +180,8 @@ pub enum Instruction {
     /// The `bitcast` instruction converts value to type ty2 without changing any bits.
     ///
     /// ## Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = bitcast <ty> <value> to <ty2>
     /// ```
     ///
@@ -188,7 +199,7 @@ pub enum Instruction {
     /// The instruction can also be used to calculate a vector of such addresses.
     ///
     /// # Syntax
-    /// ```llvm
+    /// ```ignore
     /// <result> = getelementptr <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
     /// <result> = getelementptr inbounds <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
     /// <result> = getelementptr <ty>, <N x ptr> <ptrval>, [inrange] <vector index type> <idx>
@@ -201,7 +212,8 @@ pub enum Instruction {
     /// The `phi` instruction is used to implement the φ node in the SSA graph representing the function.
     ///
     /// # Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = phi [fast-math-flags] <ty> [ <val0>, <label0>], ...
     /// ```
     ///
@@ -215,7 +227,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```llvm
+    /// ```ignore
     /// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
     /// ```
     ///
@@ -229,7 +241,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```llvm
+    /// ```ignore
     /// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
     /// ```
     ///
@@ -241,7 +253,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```llvm
+    /// ```ignore
     /// <result> = select [fast-math flags] selty <cond>, <ty> <val1>, <ty> <val2>
     /// ```
     ///
@@ -252,7 +264,8 @@ pub enum Instruction {
     /// The `extractvalue` instruction extracts the value of a member field from an aggregate value.
     ///
     /// # Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// <result> = extractvalue <aggregate type> <val>, <idx>{, <idx>}*
     /// ```
     ///
@@ -263,7 +276,8 @@ pub enum Instruction {
     /// The `cmpxchg` instruction is used to atomically modify memory. It loads a value in memory and compares it to a given value. If they are equal, it tries to store a new value into the memory.
     ///
     /// # Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// cmpxchg [weak] [volatile] ptr <pointer>, <ty> <cmp>, <ty> <new> [syncscope("<target-scope>")] <success ordering> <failure ordering>[, align <alignment>] ; yields  { ty, i1 }
     /// ```
     ///
@@ -274,7 +288,8 @@ pub enum Instruction {
     /// The `atomicrmw` instruction is used to atomically modify memory.
     ///
     /// # Syntax
-    /// ```llvm
+    ///
+    /// ```ignore
     /// atomicrmw [volatile] <operation> ptr <pointer>, <ty> <value> [syncscope("<target-scope>")] <ordering>[, align <alignment>]
     /// ```
     ///
@@ -318,12 +333,12 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Instruction>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Instruction>, error::ParserError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to parse code of constant entry: {}", error);
                 return Err(error);
             }
@@ -331,7 +346,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
         let code = match code {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse code of constant entry: {}", error);
                 return Err(error);
             }
@@ -517,7 +532,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Instruction>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Instruction>, error::ParserError> {
         let code = match codes::opcode::FunctionCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {

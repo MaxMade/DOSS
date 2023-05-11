@@ -111,12 +111,12 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Ret>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Ret>, error::ParserError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of ret: {}",
                     error
@@ -140,7 +140,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                 match *function.as_ref().ret_ty.as_ref() {
                     crate::bitcode::blocks::r#type::Type::Void => { /* Nothing to do here */ }
                     _ => {
-                        let error = error::JitError::NonCompatibleType;
+                        let error = error::ParserError::NonCompatibleType;
                         log::error!(
                             "Unable to process ret instruction (without operand): {}",
                             error
@@ -159,7 +159,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value }
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to read operand of ret: {}", error);
                 return Err(error);
             }
@@ -170,7 +170,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         ) {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to read operand of ret: {}", error);
                 return Err(error);
             }

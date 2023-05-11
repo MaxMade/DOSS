@@ -32,7 +32,7 @@ pub enum AbbreviationOperandCode {
     ///
     /// This operand takes no extra data, but is emitted as a fixed-width 6 bit value, encoding
     /// character as follows:
-    /// ```
+    /// ```ignore
     /// 'a' .. 'z' ---  0 .. 25
     /// 'A' .. 'Z' --- 26 .. 51
     /// '0' .. '9' --- 52 .. 61
@@ -66,7 +66,7 @@ impl Display for AbbreviationOperandCode {
 }
 
 impl TryFrom<usize> for AbbreviationOperandCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::FixedEncodedOperand as usize {
@@ -80,7 +80,7 @@ impl TryFrom<usize> for AbbreviationOperandCode {
         } else if value == Self::BlobEncodedOperand as usize {
             Ok(Self::BlobEncodedOperand)
         } else {
-            let error = error::JitError::InvalidAbbreviationOperandCode { code: value };
+            let error = error::ParserError::InvalidAbbreviationOperandCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

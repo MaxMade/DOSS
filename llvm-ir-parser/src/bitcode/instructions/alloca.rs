@@ -138,12 +138,12 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Alloca>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Alloca>, error::ParserError> {
         /* Parse destination type */
         let dst_type = match record.operands.get(0) {
             Some(dst_type) => *dst_type,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process destination operand type of alloca: {}",
                     error
@@ -154,7 +154,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         let dst_type = match self.get_type(dst_type) {
             Some(dst_type) => dst_type,
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!(
                     "Unable to process destination operand type of alloca: {}",
                     error
@@ -167,7 +167,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         let src_type = match record.operands.get(1) {
             Some(src_type) => *src_type,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand type of alloca: {}", error);
                 return Err(error);
             }
@@ -175,7 +175,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         let src_type = match self.get_type(src_type) {
             Some(src_type) => src_type.clone(),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to process source operand type of alloca: {}", error);
                 return Err(error);
             }
@@ -183,7 +183,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         match &*src_type.as_ref() {
             ty::Type::Integer { .. } => { /* Nothing to do here */ }
             _ => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to evaluate source operand of alloca: {}", error);
                 return Err(error);
             }
@@ -193,7 +193,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         let src_operand = match record.operands.get(2) {
             Some(src_operand) => *src_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of alloca: {}", error);
                 return Err(error);
             }
@@ -205,7 +205,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.operands.get(3) {
             Some(alignment) => 1 << (*alignment - 65),
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process alignment of alloca: {}", error);
                 return Err(error);
             }
@@ -215,7 +215,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of alloca: {}",
                     error

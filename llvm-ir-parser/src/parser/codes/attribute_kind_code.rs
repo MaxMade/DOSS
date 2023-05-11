@@ -295,7 +295,7 @@ impl Display for AttributeKindCode {
 }
 
 impl TryFrom<usize> for AttributeKindCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Alignment as usize {
@@ -469,7 +469,7 @@ impl TryFrom<usize> for AttributeKindCode {
         } else if value == Self::SkipProfile as usize {
             Ok(Self::SkipProfile)
         } else {
-            let error = error::JitError::InvalidAttributeKindCode { code: value };
+            let error = error::ParserError::InvalidAttributeKindCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -481,7 +481,9 @@ impl AttributeKindCode {
     ///
     /// # Examples
     /// ```
-    /// let attribute = AttributeKindCode::AlwaysInline;
+    /// use llvm_ir_parser::parser::codes::attribute_kind_code;
+    ///
+    /// let attribute = attribute_kind_code::AttributeKindCode::AlwaysInline;
     /// assert_eq!(attribute.is_function_attribute(), true);
     /// ```
     #[allow(dead_code)]
@@ -585,8 +587,10 @@ impl AttributeKindCode {
     ///
     /// # Examples
     /// ```
-    /// let attribute = AttributeKindCode::Alignment;
-    /// assert_eq!(attribute.is_is_parameter_return_attribute(), true);
+    /// use llvm_ir_parser::parser::codes::attribute_kind_code;
+    ///
+    /// let attribute = attribute_kind_code::AttributeKindCode::Alignment;
+    /// assert_eq!(attribute.is_parameter_return_attribute(), true);
     /// ```
     #[allow(dead_code)]
     pub fn is_parameter_return_attribute(&self) -> bool {

@@ -15,13 +15,13 @@ impl Display for SymtabCode {
 }
 
 impl TryFrom<usize> for SymtabCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Blob as usize {
             Ok(Self::Blob)
         } else {
-            let error = error::JitError::InvalidSymtabCode { code: value };
+            let error = error::ParserError::InvalidSymtabCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -48,7 +48,7 @@ impl Display for ValueSymtabCode {
 }
 
 impl TryFrom<usize> for ValueSymtabCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Entry as usize {
@@ -60,7 +60,7 @@ impl TryFrom<usize> for ValueSymtabCode {
         } else if value == Self::CombinedEntry as usize {
             Ok(Self::CombinedEntry)
         } else {
-            let error = error::JitError::InvalidSymtabCode { code: value };
+            let error = error::ParserError::InvalidSymtabCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -83,7 +83,7 @@ impl Display for ModulePathSymtabCode {
 }
 
 impl TryFrom<usize> for ModulePathSymtabCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Entry as usize {
@@ -91,7 +91,7 @@ impl TryFrom<usize> for ModulePathSymtabCode {
         } else if value == Self::Hash as usize {
             Ok(Self::Hash)
         } else {
-            let error = error::JitError::InvalidSymtabCode { code: value };
+            let error = error::ParserError::InvalidSymtabCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
@@ -160,7 +160,7 @@ impl Display for GlobalValueSummarySymtabCode {
 }
 
 impl TryFrom<usize> for GlobalValueSummarySymtabCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::PerModule as usize {
@@ -214,7 +214,7 @@ impl TryFrom<usize> for GlobalValueSummarySymtabCode {
         } else if value == Self::ParamAccess as usize {
             Ok(Self::ParamAccess)
         } else {
-            let error = error::JitError::InvalidSymtabCode { code: value };
+            let error = error::ParserError::InvalidSymtabCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

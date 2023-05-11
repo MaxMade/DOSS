@@ -121,12 +121,12 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<ExtractValue>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<ExtractValue>, error::ParserError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of extractvalue instruction: {}",
                     error
@@ -139,7 +139,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         let src_operand = match record.operands.get(0) {
             Some(src_operand) => *src_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process source operand of extractvalue instruction: {}",
                     error
@@ -151,7 +151,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         let src_operand = match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
             Some(src_operand) => src_operand,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!(
                     "Unable to process source operand of extractvalue instruction: {}",
                     error
@@ -166,7 +166,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
             let index = match record.operands.get(i) {
                 Some(index) => *index,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to process index of extractvalue instruction: {}",
                         error
@@ -191,7 +191,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                     tys,
                 } => {
                     if index >= &tys.len() {
-                        let error = error::JitError::NonCompatibleType;
+                        let error = error::ParserError::NonCompatibleType;
                         log::error!(
                             "Unable process index of {} within member of type {} for extractvalue instruction: {}",
                             index,
@@ -204,7 +204,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
                     dst_ty = tys[*index].clone();
                 }
                 _ => {
-                    let error = error::JitError::NonCompatibleType;
+                    let error = error::ParserError::NonCompatibleType;
                     log::error!(
                         "Unable process index of {} within member of type {} for extractvalue instruction: {}",
                         index,

@@ -42,11 +42,11 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Module>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Module>, error::ParserError> {
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read code within module entry: {}", error);
                 return Err(error);
             }
@@ -55,7 +55,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
         let code = match code {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse code within module entry: {}", error);
                 return Err(error);
             }
@@ -106,7 +106,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 let vstoffset = match record.values.get(1) {
                     Some(vstoffset) => vstoffset,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read VSTOffset within module entry: {}", error);
                         return Err(error);
                     }
@@ -115,7 +115,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 let vstoffset = match vstoffset {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to parse VSTOffset within module entry: {}", error);
                         return Err(error);
                     }
@@ -130,7 +130,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 let array = match record.values.get(1) {
                     Some(array) => array,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to read source filename within module entry: {}",
                             error
@@ -142,7 +142,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 let array = match array {
                     record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to parse source filename within module entry: {}",
                             error
@@ -166,7 +166,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                                 .push(char::from_u32((*value).try_into().unwrap()).unwrap_or('�'));
                         }
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!(
                                 "Unable to proccess source filename in module entry: {}",
                                 error
@@ -193,7 +193,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Module>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Module>, error::ParserError> {
         /* Parse record code */
         let code = match codes::module_code::ModuleCode::try_from(record.code) {
             Ok(code) => code,
@@ -209,7 +209,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 let version = match record.operands.get(0) {
                     Some(version) => *version,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read version in module entry: {}", error);
                         return Err(error);
                     }

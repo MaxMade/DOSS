@@ -28,7 +28,7 @@ impl Display for VisibilityCode {
 }
 
 impl TryFrom<usize> for VisibilityCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Default as usize {
@@ -38,7 +38,7 @@ impl TryFrom<usize> for VisibilityCode {
         } else if value == Self::Protected as usize {
             Ok(Self::Protected)
         } else {
-            let error = error::JitError::InvalidVisibilityCode { code: value };
+            let error = error::ParserError::InvalidVisibilityCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

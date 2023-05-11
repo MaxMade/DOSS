@@ -16,10 +16,10 @@ impl<'a> BitReader<'a> {
         };
     }
 
-    fn get_next_bit(&mut self) -> Result<u8, error::JitError> {
+    fn get_next_bit(&mut self) -> Result<u8, error::ParserError> {
         /* Bounds check */
         if self.array_index >= self.input.len() {
-            let error = error::JitError::UnexpectedEOF;
+            let error = error::ParserError::UnexpectedEOF;
             log::error!("Unable to get next bit from bitstream: {}", error);
             return Err(error);
         }
@@ -45,7 +45,7 @@ impl<'a> BitReader<'a> {
         self.array_index >= self.input.len()
     }
 
-    pub fn align(&mut self, alignment: usize) -> Result<(), error::JitError> {
+    pub fn align(&mut self, alignment: usize) -> Result<(), error::ParserError> {
         while self.get_bit_offset() % alignment != 0 {
             match self.get_next_bit() {
                 Ok(_) => { /* Nothing to do here */ }
@@ -60,7 +60,7 @@ impl<'a> BitReader<'a> {
         return Ok(());
     }
 
-    pub fn get_fixed_width_integer(&mut self, bits: usize) -> Result<usize, error::JitError> {
+    pub fn get_fixed_width_integer(&mut self, bits: usize) -> Result<usize, error::ParserError> {
         /* Zero-width interger are always zero */
         if bits == 0 {
             return Ok(0);
@@ -71,7 +71,7 @@ impl<'a> BitReader<'a> {
          * might be a loss in precision.
          */
         if bits > usize::BITS as usize {
-            let error = error::JitError::IntegerOverflow;
+            let error = error::ParserError::IntegerOverflow;
             log::error!("Unable to parse {}bit fixed width integer: ", error);
             return Err(error);
         }
@@ -98,10 +98,10 @@ impl<'a> BitReader<'a> {
         return Ok(value);
     }
 
-    pub fn get_variable_width_integer(&mut self, bits: usize) -> Result<usize, error::JitError> {
+    pub fn get_variable_width_integer(&mut self, bits: usize) -> Result<usize, error::ParserError> {
         /* Indicate an underflow situation if either no bits or only a single bit should be read */
         if bits == 0 || bits == 1 {
-            let error = error::JitError::IntegerUnderflow;
+            let error = error::ParserError::IntegerUnderflow;
             log::error!(
                 "Unable to read {}bit variable width integer: {}",
                 bits,
@@ -115,7 +115,7 @@ impl<'a> BitReader<'a> {
          * might be a loss in precision.
          */
         if bits > usize::BITS as usize {
-            let error = error::JitError::IntegerOverflow;
+            let error = error::ParserError::IntegerOverflow;
             log::error!(
                 "Unable to parse {}bit variable width integer: {}",
                 bits,
@@ -166,7 +166,7 @@ impl<'a> BitReader<'a> {
 
             /* Indicate an overflow situation if the variable width exceeds 'usize::BITs' */
             if (bits - 1) * i + highest_bit_set > usize::BITS as usize {
-                let error = error::JitError::IntegerOverflow;
+                let error = error::ParserError::IntegerOverflow;
                 log::error!("Unable to parse {}bit variable width integer (consisting of {}bits in total): {}", bits, (bits - 1) * (i + 1), error);
                 return Err(error);
             }

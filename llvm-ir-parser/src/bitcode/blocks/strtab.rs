@@ -25,11 +25,11 @@ impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<PhantomData<Strtab>, error::JitError> {
+    ) -> Result<PhantomData<Strtab>, error::ParserError> {
         let operand = match record.values.get(1) {
             Some(operand) => operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read operand of symtab: {}", error);
                 return Err(error);
             }
@@ -37,7 +37,7 @@ impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
         let operand = match operand {
             record::AbbreviatedRecordOperand::BlobOperand { values } => values,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to read operand of symtab: {}", error);
                 return Err(error);
             }
@@ -59,7 +59,7 @@ impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Strtab>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Strtab>, error::ParserError> {
         let mut entry = String::new();
         for character in record.operands.iter() {
             let chararcter = char::from_u32(*character as u32).unwrap_or('�');

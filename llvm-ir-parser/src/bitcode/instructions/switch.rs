@@ -136,12 +136,12 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Switch>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Switch>, error::ParserError> {
         /* Operand 0: Operand type */
         let operand_ty = match record.operands.get(0) {
             Some(operand_ty) => *operand_ty,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to parse operand type of switch instruction: {}",
                     error
@@ -153,7 +153,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
         let _operand_ty = match self.get_type(operand_ty) {
             Some(operand_ty) => operand_ty,
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::warn!(
                     "Unable to parse operand type of switch instruction: {}",
                     error
@@ -166,7 +166,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
         let condition = match record.operands.get(1) {
             Some(condition) => *condition,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to parse condition of switch instruction: {}", error);
                 return Err(error);
             }
@@ -175,7 +175,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
         let condition = match self.get_or_create_operand_rev(condition.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to parse condition of switch instruction: {}", error);
                 return Err(error);
             }
@@ -185,7 +185,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
         let default_label = match record.operands.get(2) {
             Some(default_label) => *default_label,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to parse default label of switch instruction: {}",
                     error
@@ -222,7 +222,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function,
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to identify surrounding function of switch: {}",
                     error

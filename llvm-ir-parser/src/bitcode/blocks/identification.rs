@@ -27,10 +27,10 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Identification>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Identification>, error::ParserError> {
         /* Sanity check: Abbreviated record must have two operands */
         if record.values.len() != 2 {
-            let error = error::JitError::InvalidRecordOperandNumber;
+            let error = error::ParserError::InvalidRecordOperandNumber;
             log::error!(
                 "Unable to parse {} as identification entry: {}",
                 record,
@@ -43,7 +43,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
         let code = match record.values[0] {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to parse {} as identification entry: {}",
                     record,
@@ -73,7 +73,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                                     string.push(*value);
                                 }
                                 _ => {
-                                    let error = error::JitError::InvalidRecordOperandType;
+                                    let error = error::ParserError::InvalidRecordOperandType;
                                     log::error!("Unable to parse value of identification procducer entry: {}", error);
                                     return Err(error);
                                 }
@@ -86,7 +86,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                     }
 
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to parse value of identification procducer entry: {}",
                             error
@@ -104,7 +104,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                     return Ok(PhantomData::default());
                 }
                 _ => {
-                    let error = error::JitError::InvalidRecordOperandType;
+                    let error = error::ParserError::InvalidRecordOperandType;
                     log::error!(
                         "Unable to parse value of identification epoch entry: {}",
                         error

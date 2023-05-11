@@ -360,7 +360,7 @@ impl Display for Attribute {
 }
 
 impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(kind: codes::attribute_kind_code::AttributeKindCode) -> Result<Self, Self::Error> {
         match kind {
@@ -599,7 +599,7 @@ impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
                 return Ok(Self::SkipProfile);
             }
             _ => {
-                let error = error::JitError::InvalidAttributeKindCode {
+                let error = error::ParserError::InvalidAttributeKindCode {
                     code: kind as usize,
                 };
                 return Err(error);
@@ -609,14 +609,14 @@ impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
 }
 
 impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(iter: &mut Peekable<core::slice::Iter<'_, usize>>) -> Result<Self, Self::Error> {
         /* Read attribute code */
         let code = match iter.next() {
             Some(code) => *code,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read attribute code of attribute group entry: {}",
                     error
@@ -630,7 +630,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
             let kind = match iter.next() {
                 Some(kind) => *kind,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to read attribute kind code of attribute group entry: {}",
                         error
@@ -657,7 +657,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
             let kind = match iter.next() {
                 Some(kind) => *kind,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to read attribute kind code of attribute group entry: {}",
                         error
@@ -680,7 +680,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
             let value = match iter.next() {
                 Some(kind) => *kind,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to read attribute value of attribute group entry: {}",
                         error
@@ -720,7 +720,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                     Ok(Self::UwTable { sync })
                 }
                 _ => {
-                    let error = error::JitError::InvalidAttributeKindCode {
+                    let error = error::ParserError::InvalidAttributeKindCode {
                         code: kind as usize,
                     };
                     log::error!(
@@ -748,7 +748,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                 let operand = match iter.next() {
                     Some(operand) => operand,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse string attribute (with string value) in attribute group entry: {}",
                             error
@@ -777,7 +777,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
             let kind = match iter.next() {
                 Some(kind) => *kind,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to read attribute kind code of attribute group entry: {}",
                         error
@@ -801,7 +801,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
             let _ty = match iter.next() {
                 Some(ty) => *ty,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to read associated type of attribute group entry: {}",
                         error
@@ -814,7 +814,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
 
         /* Unknown code */
         } else {
-            let error = error::JitError::InvalidAttributeCode { code };
+            let error = error::ParserError::InvalidAttributeCode { code };
             log::error!(
                 "Unable to read attribute code of attribute group entry: {}",
                 error
@@ -868,12 +868,12 @@ impl<'a> ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<AttributeGroup>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<AttributeGroup>, error::ParserError> {
         /* Read group id */
         let group_id = match record.operands.get(0) {
             Some(group_id) => *group_id,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read group id of attribute group entry: {}",
                     error
@@ -886,7 +886,7 @@ impl<'a> ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader<'a> {
         let target = match record.operands.get(1) {
             Some(target) => AttributeGroupTarget::from(*target),
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read target of attribute group entry: {}", error);
                 return Err(error);
             }

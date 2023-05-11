@@ -68,7 +68,7 @@ impl Display for ModuleCode {
 }
 
 impl TryFrom<usize> for ModuleCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Version as usize {
@@ -102,7 +102,7 @@ impl TryFrom<usize> for ModuleCode {
         } else if value == Self::IFunc as usize {
             Ok(Self::IFunc)
         } else {
-            let error = error::JitError::InvalidModuleCode { code: value };
+            let error = error::ParserError::InvalidModuleCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

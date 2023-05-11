@@ -97,7 +97,7 @@ impl Display for ConstantCode {
 }
 
 impl TryFrom<usize> for ConstantCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Settype as usize {
@@ -155,7 +155,7 @@ impl TryFrom<usize> for ConstantCode {
         } else if value == Self::Inlineasm as usize {
             Ok(Self::Inlineasm)
         } else {
-            let error = error::JitError::InvalidConstantCode { code: value };
+            let error = error::ParserError::InvalidConstantCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

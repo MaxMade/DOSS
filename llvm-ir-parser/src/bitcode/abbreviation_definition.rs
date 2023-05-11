@@ -40,7 +40,9 @@ impl AbbreviationDefinition {
     /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
-    pub fn parse(bitreader: &mut parser::bit_reader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(
+        bitreader: &mut parser::bit_reader::BitReader,
+    ) -> Result<Self, error::ParserError> {
         /* Try to read number of operands */
         let num_operands = match bitreader.get_variable_width_integer(5) {
             Ok(value) => value,
@@ -105,7 +107,7 @@ pub enum AbbreviationDefinitionOperand {
     ///
     /// This operand takes no extra data, but is emitted as a fixed-width 6 bit value, encoding
     /// character as follows:
-    /// ```
+    /// ```ignore
     /// 'a' .. 'z' ---  0 .. 25
     /// 'A' .. 'Z' --- 26 .. 51
     /// '0' .. '9' --- 52 .. 61
@@ -161,7 +163,9 @@ impl AbbreviationDefinitionOperand {
     /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
-    pub fn parse(bitreader: &mut parser::bit_reader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(
+        bitreader: &mut parser::bit_reader::BitReader,
+    ) -> Result<Self, error::ParserError> {
         /* Try to read operand type (Part 1) */
         let is_literal_operand = match bitreader.get_fixed_width_integer(1) {
             Ok(is_literal_operand) => is_literal_operand,

@@ -72,7 +72,7 @@ impl Display for CallingConventionCode {
 }
 
 impl TryFrom<usize> for CallingConventionCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::CCC as usize {
@@ -110,7 +110,7 @@ impl TryFrom<usize> for CallingConventionCode {
         } else if value == Self::ArmAapcsVfpCC as usize {
             return Ok(Self::ArmAapcsVfpCC);
         } else {
-            let error = error::JitError::InvalidCallingConventionCode { code: value };
+            let error = error::ParserError::InvalidCallingConventionCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

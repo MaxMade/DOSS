@@ -105,12 +105,12 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         _record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Unreachable>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Unreachable>, error::ParserError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to surrounding function for unreachable instruction: {}",
                     error

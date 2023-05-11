@@ -106,7 +106,7 @@ impl Function {
     pub fn alloc_local_variable(
         &mut self,
         ty: ty::TypeRef,
-    ) -> Result<local_variable::LocalVariableRef, error::JitError> {
+    ) -> Result<local_variable::LocalVariableRef, error::ParserError> {
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len(),
             ty,
@@ -228,12 +228,12 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Function>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Function>, error::ParserError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table offset of function entry: {}",
                     error
@@ -246,7 +246,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let strtab_size = match record.operands.get(1) {
             Some(strtab_size) => *strtab_size,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table size of function entry: {}",
                     error
@@ -259,7 +259,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let type_idx = match record.operands.get(2) {
             Some(type_idx) => *type_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read type index of function entry: {}", error);
                 return Err(error);
             }
@@ -268,7 +268,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let ty = match self.get_type(type_idx) {
             Some(ty) => ty.clone(),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to parse type of function entry: {}", error);
                 return Err(error);
             }
@@ -281,7 +281,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                 variadic,
             } => (ret_ty.clone(), param_tys.clone(), variadic.clone()),
             _ => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to parse type of function parameter: {}", error);
                 return Err(error);
             }
@@ -291,7 +291,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let calling_convention = match record.operands.get(3) {
             Some(calling_convention) => *calling_convention,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read calling convention of function entry: {}",
                     error
@@ -316,7 +316,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let prototype = match record.operands.get(4) {
             Some(prototype) => *prototype != 0,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read prototype flag of function entry: {}", error);
                 return Err(error);
             }
@@ -326,7 +326,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let linkage = match record.operands.get(5) {
             Some(linkage) => *linkage,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read linkage type of function entry: {}", error);
                 return Err(error);
             }
@@ -343,7 +343,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let param_attr = match record.operands.get(6) {
             Some(param_attr) => *param_attr,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to read parameter attribute index of function entry: {}",
                     error
@@ -356,7 +356,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let section = match record.operands.get(7) {
             Some(section) => *section,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of function entry: {}", error);
                 return Err(error);
             }
@@ -366,7 +366,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let visibility = match record.operands.get(8) {
             Some(visibility) => *visibility,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read visibility type of function entry: {}",
                     error
@@ -389,7 +389,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let gc_idx = match record.operands.get(9) {
             Some(gc_idx) => *gc_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read garbage collection index of function entry: {}",
                     error
@@ -402,7 +402,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let unnamed_addr = match record.operands.get(10) {
             Some(unnamed_addr) => *unnamed_addr,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read unnamed address attribute of function entry: {}",
                     error
@@ -425,7 +425,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let prologue_data_idx = match record.operands.get(11) {
             Some(prologue_data_idx) => *prologue_data_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read prologue data index of function entry: {}",
                     error
@@ -438,7 +438,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let dll_storage_class = match record.operands.get(12) {
             Some(dll_storage_class) => *dll_storage_class,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read DLL storage class type of function entry: {}",
                     error
@@ -463,7 +463,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let compat = match record.operands.get(13) {
             Some(compat) => *compat,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read compat of function entry: {}", error);
                 return Err(error);
             }
@@ -473,7 +473,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let prefix_data_idx = match record.operands.get(14) {
             Some(prefix_data_idx) => *prefix_data_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read prefix data index of function entry: {}",
                     error
@@ -486,7 +486,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let personality_fn_idx = match record.operands.get(15) {
             Some(personality_fn_idx) => *personality_fn_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read personality function index of function entry: {}",
                     error
@@ -499,7 +499,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let preemption_specifier = match record.operands.get(16) {
             Some(preemption_specifier) => *preemption_specifier,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read preemption specifier of function entry: {}",
                     error
@@ -556,7 +556,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                             let parameter = match params.get_mut(idx) {
                                 Some(parameter) => parameter,
                                 None => {
-                                    let error = error::JitError::UnknownParameter;
+                                    let error = error::ParserError::UnknownParameter;
                                     log::error!(
                                         "Unable to assign attribute to function parameter: {}",
                                         error
@@ -676,10 +676,10 @@ impl Typed for Function {
 }
 
 impl CheckHealth for Function {
-    fn check_health(&self) -> Result<(), error::JitError> {
+    fn check_health(&self) -> Result<(), error::ParserError> {
         /* Step 0: Check identifier */
         if self.identifier.is_empty() {
-            let error = error::JitError::InvalidIdentifier;
+            let error = error::ParserError::InvalidIdentifier;
             log::error!("Health check of function identifier failed: {}", error);
             return Err(error);
         }
@@ -696,7 +696,7 @@ impl CheckHealth for Function {
                 param_tys.iter().cloned().collect::<Vec<ty::TypeRef>>(),
             ),
             _ => {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of function type failed: {}", error);
                 return Err(error);
             }
@@ -708,14 +708,14 @@ impl CheckHealth for Function {
             let param = match self.parameters.get(i) {
                 Some(param) => param,
                 None => {
-                    let error = error::JitError::NonCompatibleType;
+                    let error = error::ParserError::NonCompatibleType;
                     log::error!("Health check of function parameters failed: {}", error);
                     return Err(error);
                 }
             };
 
             if &param.typed() != param_ty {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of function parameters failed: {}", error);
                 return Err(error);
             }
@@ -724,7 +724,7 @@ impl CheckHealth for Function {
         /* Check if number of parameters match */
         if self.parameters.len() > param_tys.len() {
             if !self.variadic {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of function parameters failed: {}", error);
                 return Err(error);
             }
@@ -732,7 +732,7 @@ impl CheckHealth for Function {
 
         /* Step 2: Check variadic */
         if self.variadic != variadic {
-            let error = error::JitError::NonCompatibleType;
+            let error = error::ParserError::NonCompatibleType;
             log::error!("Health check of function variadic flag failed: {}", error);
             return Err(error);
         }
@@ -742,7 +742,7 @@ impl CheckHealth for Function {
         let mut local_variable_name_set = BTreeSet::new();
         for local_variable in self.local_variables.iter().chain(self.parameters.iter()) {
             if !local_variable_name_set.insert(local_variable.as_ref().identifier.clone()) {
-                let error = error::JitError::InvalidIdentifier;
+                let error = error::ParserError::InvalidIdentifier;
                 log::error!(
                     "Health check of unique local-variable identifier failed: {}",
                     error
@@ -753,7 +753,7 @@ impl CheckHealth for Function {
 
         /* Step 4: Check ret_ty */
         if self.ret_ty != ret_ty {
-            let error = error::JitError::NonCompatibleType;
+            let error = error::ParserError::NonCompatibleType;
             log::error!("Health check of function return type failed: {}", error);
             return Err(error);
         }
@@ -766,7 +766,7 @@ impl CheckHealth for Function {
             ty::Type::Array { .. } => { /* Nothing to do here! */ }
             ty::Type::Struct { .. } => { /* Nothing to do here! */ }
             _ => {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of function return type failed: {}", error);
                 return Err(error);
             }
@@ -775,7 +775,7 @@ impl CheckHealth for Function {
         /* Step 5: Check prototype */
         if !self.prototype {
             if self.instructions.len() == 0 {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!("Health check of of function prototype failed: {}", error);
                 return Err(error);
             }
@@ -793,7 +793,7 @@ impl CheckHealth for Function {
         for instruction in &self.instructions {
             if let Some(prev_pc) = pc {
                 if prev_pc >= instruction.get_pc() {
-                    let error = error::JitError::NonCompatibleType;
+                    let error = error::ParserError::NonCompatibleType;
                     log::error!(
                         "Health check of program counter in function failed: {}",
                         error

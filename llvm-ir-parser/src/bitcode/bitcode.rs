@@ -85,13 +85,19 @@ impl Bitcode {
     ///
     /// # Examples
     ///
-    /// ```
-    /// // Read the entire contents of a bitcode file into a bytes vector
-    /// let bitcode = std::fs::read("test.bc").unwrap();
-    /// // Prepare new bitstream reader
-    /// let mut bitreader = crate::parser::bit_reader::BitReader::new(bitcode);
-    /// // Parse bitcode file
-    /// let bitcode = crate::bitcode::bitcode::Bitcode::new(&mut bitreader, false).unwrap();
+    /// ```no_run
+    /// use llvm_ir_parser::parser::bit_reader;
+    /// use llvm_ir_parser::parser::bitcode_reader;
+    ///
+    /// // Read bitcode file into a bytes vector
+    /// let input = std::fs::read("test.bc").unwrap();
+    ///
+    /// /* Create bit reader */
+    /// let bitreader = bit_reader::BitReader::new(&input[..]);
+    ///
+    /// /* Parse bitcode file */
+    /// let mut bitcode_reader = bitcode_reader::BitcodeReader::new(bitreader, false);
+    /// let bitcode = bitcode_reader.parse();
     /// ```
     pub fn dump_ir(&self, writer: &mut dyn fmt::Write) {
         /* Dump Module Information */
@@ -271,7 +277,7 @@ impl Bitcode {
     /// Add function to bitcode module.
     ///
     /// * `func`: Function reference.
-    pub fn add_function(&mut self, func: function::FunctionRef) -> Result<(), error::JitError> {
+    pub fn add_function(&mut self, func: function::FunctionRef) -> Result<(), error::ParserError> {
         /* Check if function already exists */
         if self
             .declared_functions
@@ -279,7 +285,7 @@ impl Bitcode {
             .find(|f| f.as_ref().identifier == func.as_ref().identifier)
             .is_some()
         {
-            return Err(error::JitError::InvalidIdentifier);
+            return Err(error::ParserError::InvalidIdentifier);
         }
 
         /* Add to list of functions */
@@ -322,13 +328,13 @@ impl Bitcode {
 }
 
 impl CheckHealth for Bitcode {
-    fn check_health(&self) -> Result<(), error::JitError> {
+    fn check_health(&self) -> Result<(), error::ParserError> {
         /* Check version */
         if let Some(version) = self.version {
             match version {
                 0 | 1 | 2 => { /* Nothing to do here! */ }
                 _ => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!("Health check of version failed: {}", error);
                     return Err(error);
                 }
@@ -345,7 +351,7 @@ impl CheckHealth for Bitcode {
                     match architecture {
                         "x86_64" => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidBitcodeVersion;
+                            let error = error::ParserError::InvalidBitcodeVersion;
                             log::error!(
                                 "Health check of architecture (target triple) failed: {}",
                                 error
@@ -356,7 +362,7 @@ impl CheckHealth for Bitcode {
                 }
 
                 None => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!(
                         "Health check of architecture (target triple) failed: {}",
                         error
@@ -371,7 +377,7 @@ impl CheckHealth for Bitcode {
                     match vendor {
                         "pc" => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidBitcodeVersion;
+                            let error = error::ParserError::InvalidBitcodeVersion;
                             log::error!("Health check of vendor (target triple) failed: {}", error);
                             return Err(error);
                         }
@@ -379,7 +385,7 @@ impl CheckHealth for Bitcode {
                 }
 
                 None => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!("Health check of vendor (target triple) failed: {}", error);
                     return Err(error);
                 }
@@ -391,7 +397,7 @@ impl CheckHealth for Bitcode {
                     match system {
                         "linux" => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidBitcodeVersion;
+                            let error = error::ParserError::InvalidBitcodeVersion;
                             log::error!("Health check of system (target triple) failed: {}", error);
                             return Err(error);
                         }
@@ -399,7 +405,7 @@ impl CheckHealth for Bitcode {
                 }
 
                 None => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!("Health check of system (target triple) failed: {}", error);
                     return Err(error);
                 }
@@ -410,7 +416,7 @@ impl CheckHealth for Bitcode {
                 match environment {
                     "gnu" => { /* Nothing to do here */ }
                     _ => {
-                        let error = error::JitError::InvalidBitcodeVersion;
+                        let error = error::ParserError::InvalidBitcodeVersion;
                         log::error!(
                             "Health check of environment (target triple) failed: {}",
                             error
@@ -424,7 +430,7 @@ impl CheckHealth for Bitcode {
             for ty in self.types.iter() {
                 match &*ty.as_ref() {
                     ty::Type::__UNINITIALIZED => {
-                        let error = error::JitError::UnknownType;
+                        let error = error::ParserError::UnknownType;
                         log::error!("Health check of global variable failed: {}", error);
                         return Err(error);
                     }
@@ -444,7 +450,7 @@ impl CheckHealth for Bitcode {
             let mut global_variable_name_set = BTreeSet::new();
             for global_variable in self.global_variables.iter() {
                 if !global_variable_name_set.insert(global_variable.as_ref().identifier.clone()) {
-                    let error = error::JitError::InvalidIdentifier;
+                    let error = error::ParserError::InvalidIdentifier;
                     log::error!(
                         "Health check of unique global-variable identifier failed: {}",
                         error

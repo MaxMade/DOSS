@@ -24,7 +24,7 @@ impl Display for ComdatSelectionKindCode {
 }
 
 impl TryFrom<usize> for ComdatSelectionKindCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Any as usize {
@@ -38,7 +38,7 @@ impl TryFrom<usize> for ComdatSelectionKindCode {
         } else if value == Self::SameSize as usize {
             Ok(Self::SameSize)
         } else {
-            let error = error::JitError::InvalidComdatSelectionKindCode { code: value };
+            let error = error::ParserError::InvalidComdatSelectionKindCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
