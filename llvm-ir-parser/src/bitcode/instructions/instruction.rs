@@ -156,6 +156,7 @@ pub enum Instruction {
     ///
     /// ```ignore
     /// <result> = sext <ty> <value> to <ty2>
+    /// ```
     ///
     /// # `ptrtoint` instruction.
     ///
@@ -165,6 +166,7 @@ pub enum Instruction {
     ///
     /// ```ignore
     /// <result> = ptrtoint <ty> <value> to <ty2>
+    /// ```
     ///
     /// # `inttoptr` instruction.
     ///
@@ -174,6 +176,7 @@ pub enum Instruction {
     ///
     /// ```ignore
     /// <result> = inttoptr <ty> <value> to <ty2>
+    /// ```
     ///
     /// # `bitcast` instruction.
     ///

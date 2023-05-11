@@ -31,8 +31,8 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
     ///
     /// See [UnexpectedAbbreviatedRecord](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     fn process_unabbrev_record(

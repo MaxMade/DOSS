@@ -727,10 +727,10 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [`InvalidBitcodeFileSignature`](crate::error::JitError::InvalidBitcodeFileSignature)
-    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
-    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
-    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    /// * [`InvalidBitcodeFileSignature`](crate::error::ParserError::InvalidBitcodeFileSignature)
+    /// * [`IntegerUnderflow`](crate::error::ParserError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     ///
     /// See [LLVM IR Magic Number](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-magic-number).
     fn verify_magic_string(
@@ -771,9 +771,9 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
-    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
-    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    /// * [`IntegerUnderflow`](crate::error::ParserError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     ///
     /// See [ENTER_SUBBLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#enter-subblock-encoding).
     fn process_enter_subblock(&mut self) -> Result<(), error::ParserError> {
@@ -854,11 +854,11 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [`UnexpectedAbbreviationDefinition`](crate::error::JitError::UnexpectedAbbreviationDefinition)
-    /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
-    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
-    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
-    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    /// * [`UnexpectedAbbreviationDefinition`](crate::error::ParserError::UnexpectedAbbreviationDefinition)
+    /// * [`InvalidAbbreviationOperandCode`](crate::error::ParserError::InvalidAbbreviationOperandCode)
+    /// * [`IntegerUnderflow`](crate::error::ParserError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     ///
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
     fn process_define_abbreviation(&mut self) -> Result<(), error::ParserError> {
@@ -933,9 +933,9 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [`UnexpectedEndBlock`](crate::error::JitError::UnexpectedEndBlock)
-    /// * [`UnknownOperand`](crate::error::JitError::UnknownOperand)
-    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
+    /// * [`UnexpectedEndBlock`](crate::error::ParserError::UnexpectedEndBlock)
+    /// * [`UnknownOperand`](crate::error::ParserError::UnknownOperand)
+    /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     ///
     /// See [END_BLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#end-block-encoding).
     fn process_end_block(&mut self) -> Result<(), error::ParserError> {

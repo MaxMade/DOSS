@@ -153,10 +153,10 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record.
     ///
     /// # Errors
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [UnknownOperand](crate::error::ParserError::UnknownOperand).
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,

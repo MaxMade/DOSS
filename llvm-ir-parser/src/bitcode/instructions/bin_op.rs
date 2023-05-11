@@ -184,7 +184,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
 
         // /* Check types */
         // if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
-        //     let error = error::JitError::NonCompatibleType;
+        //     let error = error::ParserError::NonCompatibleType;
         //     log::error!(
         //         "Unable to process source operands of binOp: {} ({} and {})",
         //         error,

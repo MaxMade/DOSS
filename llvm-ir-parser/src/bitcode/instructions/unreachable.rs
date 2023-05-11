@@ -98,10 +98,10 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
     /// * `_record`: Abbreviated record.
     ///
     /// # Errors
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [UnknownOperand](crate::error::ParserError::UnknownOperand).
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_abbrev_record(
         &mut self,
         _record: record::AbbreviatedRecord,

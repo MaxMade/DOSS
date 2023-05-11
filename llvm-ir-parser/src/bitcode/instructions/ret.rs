@@ -104,10 +104,10 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record.
     ///
     /// # Errors
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand).
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [UnknownOperand](crate::error::ParserError::UnknownOperand).
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
@@ -178,7 +178,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
 
         /* Type compatibility check: Return type must match type of operand */
         // if operand.as_ref().typed() != function.as_ref().ret_ty {
-        //     let error = error::JitError::NonCompatibleType;
+        //     let error = error::ParserError::NonCompatibleType;
         //     log::error!(
         //         "Unable to process ret instruction (with operand): {} (expected: {}, got: {})",
         //         error,

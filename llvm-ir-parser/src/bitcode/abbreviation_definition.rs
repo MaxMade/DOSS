@@ -36,10 +36,10 @@ impl AbbreviationDefinition {
     /// * `bitreader`: Bitreader object.
     ///
     /// # Errors
-    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
-    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
-    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
-    /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
+    /// * [`IntegerUnderflow`](crate::error::ParserError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
+    /// * [`InvalidAbbreviationOperandCode`](crate::error::ParserError::InvalidAbbreviationOperandCode)
     pub fn parse(
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
@@ -159,10 +159,10 @@ impl AbbreviationDefinitionOperand {
     /// * `bitreader`: Bitreader object.
     ///
     /// # Errors
-    /// * [`IntegerUnderflow`](crate::error::JitError::IntegerUnderflow)
-    /// * [`IntegerOverflow`](crate::error::JitError::IntegerOverflow)
-    /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
-    /// * [`InvalidAbbreviationOperandCode`](crate::error::JitError::InvalidAbbreviationOperandCode)
+    /// * [`IntegerUnderflow`](crate::error::ParserError::IntegerUnderflow)
+    /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
+    /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
+    /// * [`InvalidAbbreviationOperandCode`](crate::error::ParserError::InvalidAbbreviationOperandCode)
     pub fn parse(
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
