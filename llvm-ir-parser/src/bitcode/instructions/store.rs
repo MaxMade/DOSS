@@ -119,10 +119,10 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record.
     ///
     /// # Errors
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::ParserError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
@@ -170,7 +170,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         // /* Compatibility Check: Pointee type of destination operand must match type of source operand */
         // if let ty::Type::Pointer { ty, addr_space: _ } = &*dst_operand.as_ref().typed().as_ref() {
         //     if *ty != src_operand.as_ref().typed() {
-        //         let error = error::JitError::NonCompatibleType;
+        //         let error = error::ParserError::NonCompatibleType;
         //         log::error!(
         //             "Unable to store source operand to destination operand: {}",
         //             error

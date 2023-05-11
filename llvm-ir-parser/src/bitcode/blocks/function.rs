@@ -215,16 +215,16 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [UnknownParameter](crate::error::JitError::UnknownParameter)
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [InvalidCallingConventionCode](crate::error::JitError::InvalidCallingConventionCode)
-    /// * [InvalidLinkageCode](crate::error::JitError::InvalidLinkageCode)
-    /// * [InvalidVisibilityCode](crate::error::JitError::InvalidVisibilityCode)
-    /// * [InvalidUnnamedAddrCode](crate::error::JitError::InvalidUnnamedAddrCode)
-    /// * [InvalidDLLStorageClassCode](crate::error::JitError::InvalidDLLStorageClassCode)
-    /// * [InvalidPreemptionSpecifierCode](crate::error::JitError::InvalidPreemptionSpecifierCode)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [UnknownParameter](crate::error::ParserError::UnknownParameter)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [InvalidCallingConventionCode](crate::error::ParserError::InvalidCallingConventionCode)
+    /// * [InvalidLinkageCode](crate::error::ParserError::InvalidLinkageCode)
+    /// * [InvalidVisibilityCode](crate::error::ParserError::InvalidVisibilityCode)
+    /// * [InvalidUnnamedAddrCode](crate::error::ParserError::InvalidUnnamedAddrCode)
+    /// * [InvalidDLLStorageClassCode](crate::error::ParserError::InvalidDLLStorageClassCode)
+    /// * [InvalidPreemptionSpecifierCode](crate::error::ParserError::InvalidPreemptionSpecifierCode)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,

@@ -157,11 +157,11 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record.
     ///
     /// # Errors
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
-    /// * [InvalidRecordOperandType](crate::error::JitError::InvalidRecordOperandType)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
+    /// * [InvalidRecordOperandType](crate::error::ParserError::InvalidRecordOperandType)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,

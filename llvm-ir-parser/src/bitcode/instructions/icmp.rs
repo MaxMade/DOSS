@@ -116,10 +116,10 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record.
     ///
     /// # Errors
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [UnknownOperand](crate::error::ParserError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
@@ -166,7 +166,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
 
         // /* Sanity type check */
         // if left_src_operand.as_ref().typed() != right_src_operand.as_ref().typed() {
-        //     let error = error::JitError::NonCompatibleType;
+        //     let error = error::ParserError::NonCompatibleType;
         //     log::error!(
         //         "Unable to process source operands of icmp: {} ({} and {})",
         //         error,
@@ -183,7 +183,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         //     } => { /* Nothing to do here. */ }
         //     ty::Type::OpaquePointer { addr_space: _ } => { /* Nothing to do here. */ }
         //     _ => {
-        //         let error = error::JitError::NonCompatibleType;
+        //         let error = error::ParserError::NonCompatibleType;
         //         log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.as_ref().typed());
         //         return Err(error);
         //     }

@@ -118,11 +118,11 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record.
     ///
     /// # Errors
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [InvalidRecordOperandType](crate::error::JitError::InvalidRecordOperandType)
-    /// * [UnknownOperand](crate::error::JitError::UnknownOperand)
-    /// * [UnknownFunction](crate::error::JitError::UnknownFunction)
-    /// * [NonCompatibleType](crate::error::JitError::NonCompatibleType)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [InvalidRecordOperandType](crate::error::ParserError::InvalidRecordOperandType)
+    /// * [UnknownOperand](crate::error::ParserError::UnknownOperand)
+    /// * [UnknownFunction](crate::error::ParserError::UnknownFunction)
+    /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
@@ -187,7 +187,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         /* Compatibility Check: Pointee type of source operand must match type of destination operand */
         // if let ty::Type::Pointer { ty, addr_space: _ } = &*src_operand.as_ref().typed().as_ref() {
         //     if *ty != dst_type {
-        //         let error = error::JitError::NonCompatibleType;
+        //         let error = error::ParserError::NonCompatibleType;
         //         log::error!(
         //             "Unable to load destination operand from source operand: {} (Got: {}, Expected: {})",
         //             error,
@@ -201,7 +201,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         // {
         //     /* Will be fine (hopefully) ... */
         // } else {
-        //     let error = error::JitError::NonCompatibleType;
+        //     let error = error::ParserError::NonCompatibleType;
         //     log::error!(
         //         "Unable to load destination operand from source operand: {}",
         //         error

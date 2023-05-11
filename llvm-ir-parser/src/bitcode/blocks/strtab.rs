@@ -19,9 +19,9 @@ impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record
     ///
     /// # Errors
-    /// error::JitError::InvalidRecordOperandNumber
-    /// error::JitError::InvalidRecordOperandType
-    /// error::JitError::UnkownSymbol
+    /// error::ParserError::InvalidRecordOperandNumber
+    /// error::ParserError::InvalidRecordOperandType
+    /// error::ParserError::UnkownSymbol
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,

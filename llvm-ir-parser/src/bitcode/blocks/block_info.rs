@@ -22,8 +22,8 @@ impl<'a> ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [InvalidBlockInfoCode](crate::error::JitError::InvalidBlockInfoCode)
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
+    /// * [InvalidBlockInfoCode](crate::error::ParserError::InvalidBlockInfoCode)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
     ///
     /// See [UnexpectedAbbreviatedRecord](https://www.llvm.org/docs/BitCodeFormat.html#blockinfo-block).
     fn process_unabbrev_record(

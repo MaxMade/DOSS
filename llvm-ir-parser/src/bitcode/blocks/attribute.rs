@@ -863,8 +863,8 @@ impl<'a> ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [InvalidAttributeCode ](crate::error::JitError::InvalidAttributeCode)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [InvalidAttributeCode ](crate::error::ParserError::InvalidAttributeCode)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,

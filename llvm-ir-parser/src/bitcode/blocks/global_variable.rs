@@ -157,11 +157,11 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [InvalidThreadlocalCode](crate::error::JitError::InvalidThreadlocalCode)
-    /// * [InvalidLinkageCode](crate::error::JitError::InvalidLinkageCode)
-    /// * [InvalidVisibilityCode](crate::error::JitError::InvalidVisibilityCode)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [InvalidThreadlocalCode](crate::error::ParserError::InvalidThreadlocalCode)
+    /// * [InvalidLinkageCode](crate::error::ParserError::InvalidLinkageCode)
+    /// * [InvalidVisibilityCode](crate::error::ParserError::InvalidVisibilityCode)
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
@@ -434,11 +434,11 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
     ///
     /// # Errors
     ///
-    /// * [UnknownType](crate::error::JitError::UnknownType)
-    /// * [InvalidRecordOperandNumber](crate::error::JitError::InvalidRecordOperandNumber)
-    /// * [InvalidThreadlocalCode](crate::error::JitError::InvalidThreadlocalCode)
-    /// * [InvalidLinkageCode](crate::error::JitError::InvalidLinkageCode)
-    /// * [InvalidVisibilityCode](crate::error::JitError::InvalidVisibilityCode)
+    /// * [UnknownType](crate::error::ParserError::UnknownType)
+    /// * [InvalidRecordOperandNumber](crate::error::ParserError::InvalidRecordOperandNumber)
+    /// * [InvalidThreadlocalCode](crate::error::ParserError::InvalidThreadlocalCode)
+    /// * [InvalidLinkageCode](crate::error::ParserError::InvalidLinkageCode)
+    /// * [InvalidVisibilityCode](crate::error::ParserError::InvalidVisibilityCode)
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
