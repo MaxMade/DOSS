@@ -36,6 +36,18 @@ pub struct Ret {
     pub operand: Option<operand::OperandRef>,
 }
 
+impl Ret {
+    /// Create new `ret` instruction.
+    pub fn new(
+        operand: Option<operand::OperandRef>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            operand
+        }
+    }
+}
+
 impl ProgramCounter for Ret {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

@@ -18,6 +18,17 @@ pub struct DeclareBlocks {
     pub n: usize,
 }
 
+impl DeclareBlocks {
+    /// Create new `declare_block` instruction.
+    pub fn new(
+        n: usize
+    ) -> Self {
+        Self {
+            n
+        }
+    }
+}
+
 impl Display for DeclareBlocks {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "DeclareBlocks({})", self.n)

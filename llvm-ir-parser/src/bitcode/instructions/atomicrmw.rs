@@ -54,6 +54,32 @@ pub struct AtomicRMW {
     pub alignment: usize,
 }
 
+impl AtomicRMW {
+    /// Create new `atomicrmw` instruction.
+    pub fn new(
+        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandRef,
+        opcode: parser::codes::opcode::RMWOperation,
+        next_value: operand::OperandRef,
+        volatile: bool,
+        ssid: parser::codes::opcode::SyncScope,
+        ordering: parser::codes::opcode::AtomicOrderingCode,
+        alignment: usize,
+    ) -> Self {
+        Self {
+            pc: 0,
+            src_operand,
+            dst_operand,
+            opcode,
+            next_value,
+            volatile,
+            ssid,
+            ordering,
+            alignment,
+        }
+    }
+}
+
 impl ProgramCounter for AtomicRMW {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

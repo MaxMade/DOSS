@@ -21,8 +21,6 @@ use crate::bitcode::program_counter::ProgramCounter;
 /// Debug location instruction instruction
 ///
 /// The `debugLoc` instruction is used to indicate a debugging location.
-///
-/// See [`store` Instruction](https://llvm.org/docs/LangRef.html#store-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct DebugLoc {
     /// *Internal* program counter.
@@ -35,6 +33,24 @@ pub struct DebugLoc {
     pub file: String,
     /// Directory name.
     pub directory: String,
+}
+
+impl DebugLoc {
+    /// Create new `debuglco` instruction.
+    pub fn new(
+        line: usize,
+        col: Option<usize>,
+        file: String,
+        directory: String,
+    ) -> Self {
+        Self {
+            pc: 0,
+            line,
+            col,
+            file,
+            directory,
+        }
+    }
 }
 
 impl ProgramCounter for DebugLoc {

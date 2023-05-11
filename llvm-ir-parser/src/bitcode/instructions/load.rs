@@ -43,6 +43,25 @@ pub struct Load {
     pub volatile: bool,
 }
 
+impl Load {
+    /// Create new `load` instruction.
+    pub fn new(
+        dst_operand: operand::OperandRef,
+        src_operand: operand::OperandRef,
+        alignment: usize,
+        volatile: bool,
+    ) -> Self {
+        Self {
+            pc: 0,
+            dst_operand,
+            src_operand,
+            alignment,
+            volatile,
+
+        }
+    }
+}
+
 impl ProgramCounter for Load {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

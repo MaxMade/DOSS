@@ -42,6 +42,24 @@ pub struct Alloca {
     pub alignment: usize,
 }
 
+impl Alloca {
+    /// Create new `alloca` instruction.
+    pub fn new(
+        ty: ty::TypeRef,
+        dst_operand: operand::OperandRef,
+        src_operand: operand::OperandRef,
+        alignment: usize,
+    ) -> Self {
+        Self {
+            pc: 0,
+            ty,
+            dst_operand,
+            src_operand,
+            alignment,
+        }
+    }
+}
+
 impl ProgramCounter for Alloca {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

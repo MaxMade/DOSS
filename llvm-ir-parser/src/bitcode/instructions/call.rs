@@ -54,6 +54,29 @@ pub struct Call {
     // fm_marker: opcode::FastMathMap,
 }
 
+impl Call {
+    /// Create new `call` instruction.
+    pub fn new(
+        ty: ty::TypeRef,
+        func: operand::OperandRef,
+        dst_operand: Option<operand::OperandRef>,
+        parameters: Vec<operand::OperandRef>,
+        variadic: bool,
+        call_markers: Vec<opcode::CallMarkersFlag>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            ty,
+            func,
+            dst_operand,
+            parameters,
+            variadic,
+            call_markers,
+
+        }
+    }
+}
+
 impl ProgramCounter for Call {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

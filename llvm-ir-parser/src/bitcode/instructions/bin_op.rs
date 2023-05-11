@@ -44,6 +44,31 @@ pub struct BinOp {
     pub poison_non_exact: bool,
 }
 
+impl BinOp {
+    /// Create new `binop` instruction.
+    pub fn new(
+        dst_operand: operand::OperandRef,
+        left_src_operand: operand::OperandRef,
+        right_src_operand: operand::OperandRef,
+        opcode: codes::opcode::BinaryOpcode,
+        poison_signed_overflow: bool,
+        poison_unsigned_overflow: bool,
+        poison_non_exact: bool,
+    ) -> Self {
+        Self {
+            pc: 0,
+            dst_operand,
+            left_src_operand,
+            right_src_operand,
+            opcode,
+            poison_signed_overflow,
+            poison_unsigned_overflow,
+            poison_non_exact,
+
+        }
+    }
+}
+
 impl ProgramCounter for BinOp {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

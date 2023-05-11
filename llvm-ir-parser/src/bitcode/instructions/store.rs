@@ -49,6 +49,24 @@ impl ProgramCounter for Store {
     }
 }
 
+impl Store {
+    /// Create new `store` instruction.
+    pub fn new(
+        dst_operand: operand::OperandRef,
+        src_operand: operand::OperandRef,
+        alignment: usize,
+        volatile: bool,
+    ) -> Self {
+        Self {
+            pc: 0,
+            dst_operand,
+            src_operand,
+            alignment,
+            volatile,
+        }
+    }
+}
+
 impl AtomicInstruction for Store {
     fn is_atomic(&self) -> bool {
         false
