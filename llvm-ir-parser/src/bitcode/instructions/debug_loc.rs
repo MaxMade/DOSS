@@ -37,12 +37,7 @@ pub struct DebugLoc {
 
 impl DebugLoc {
     /// Create new `debuglco` instruction.
-    pub fn new(
-        line: usize,
-        col: Option<usize>,
-        file: String,
-        directory: String,
-    ) -> Self {
+    pub fn new(line: usize, col: Option<usize>, file: String, directory: String) -> Self {
         Self {
             pc: 0,
             line,

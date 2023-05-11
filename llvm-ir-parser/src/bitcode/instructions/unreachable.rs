@@ -37,9 +37,7 @@ pub struct Unreachable {
 impl Unreachable {
     /// Create new `unreachable` instruction.
     pub fn new() -> Self {
-        Self {
-            pc: 0,
-        }
+        Self { pc: 0 }
     }
 }
 

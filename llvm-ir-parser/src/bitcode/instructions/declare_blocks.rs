@@ -20,12 +20,8 @@ pub struct DeclareBlocks {
 
 impl DeclareBlocks {
     /// Create new `declare_block` instruction.
-    pub fn new(
-        n: usize
-    ) -> Self {
-        Self {
-            n
-        }
+    pub fn new(n: usize) -> Self {
+        Self { n }
     }
 }
 

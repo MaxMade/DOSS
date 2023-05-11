@@ -58,7 +58,6 @@ impl ICmp {
             left_src_operand,
             right_src_operand,
             kind,
-
         }
     }
 }

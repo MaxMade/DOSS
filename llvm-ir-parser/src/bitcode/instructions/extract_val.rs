@@ -53,7 +53,6 @@ impl ExtractValue {
             src_operand,
             dst_operand,
             indices,
-
         }
     }
 }

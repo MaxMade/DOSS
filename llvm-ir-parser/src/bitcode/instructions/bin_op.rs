@@ -64,7 +64,6 @@ impl BinOp {
             poison_signed_overflow,
             poison_unsigned_overflow,
             poison_non_exact,
-
         }
     }
 }

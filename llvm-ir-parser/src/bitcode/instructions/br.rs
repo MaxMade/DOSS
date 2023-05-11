@@ -77,7 +77,6 @@ impl Br {
     }
 }
 
-
 impl ProgramCounter for Br {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

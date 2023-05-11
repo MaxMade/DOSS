@@ -72,7 +72,6 @@ impl Call {
             parameters,
             variadic,
             call_markers,
-
         }
     }
 }
