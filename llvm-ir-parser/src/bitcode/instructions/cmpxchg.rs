@@ -87,11 +87,9 @@ impl CompareExchange {
             success_ordering,
             failure_ordering,
             alignment,
-
         }
     }
 }
-
 
 impl ProgramCounter for CompareExchange {
     fn get_pc(&self) -> program_counter::PC {

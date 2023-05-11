@@ -38,13 +38,8 @@ pub struct Ret {
 
 impl Ret {
     /// Create new `ret` instruction.
-    pub fn new(
-        operand: Option<operand::OperandRef>,
-    ) -> Self {
-        Self {
-            pc: 0,
-            operand
-        }
+    pub fn new(operand: Option<operand::OperandRef>) -> Self {
+        Self { pc: 0, operand }
     }
 }
 

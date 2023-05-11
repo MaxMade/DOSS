@@ -66,7 +66,6 @@ impl Gep {
             src_operand,
             dst_operand,
             offsets,
-
         }
     }
 }

@@ -57,7 +57,6 @@ impl Load {
             src_operand,
             alignment,
             volatile,
-
         }
     }
 }
