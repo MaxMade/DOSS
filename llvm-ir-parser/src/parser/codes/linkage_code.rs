@@ -61,7 +61,7 @@ impl Display for LinkageCode {
 }
 
 impl TryFrom<usize> for LinkageCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::External as usize {
@@ -93,7 +93,7 @@ impl TryFrom<usize> for LinkageCode {
         } else if value == Self::LinkOnceOdrLinkage as usize {
             Ok(Self::LinkOnceOdrLinkage)
         } else {
-            let error = error::JitError::InvalidLinkageCode { code: value };
+            let error = error::ParserError::InvalidLinkageCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

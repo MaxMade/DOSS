@@ -23,7 +23,7 @@ impl Display for IdentificationCode {
 }
 
 impl TryFrom<usize> for IdentificationCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::String as usize {
@@ -31,7 +31,7 @@ impl TryFrom<usize> for IdentificationCode {
         } else if value == Self::Epoch as usize {
             Ok(Self::Epoch)
         } else {
-            let error = error::JitError::InvalidIdentificationCode { code: value };
+            let error = error::ParserError::InvalidIdentificationCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

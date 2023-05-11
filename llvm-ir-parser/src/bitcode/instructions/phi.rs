@@ -131,12 +131,12 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Phi>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Phi>, error::ParserError> {
         /* Parse destintation type */
         let dst_type = match record.operands.get(0) {
             Some(dst_type) => *dst_type,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination type of phi: {}", error);
                 return Err(error);
             }
@@ -147,7 +147,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                 addr_space: 0,
             }),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to process destination type of phi: {}", error);
                 return Err(error);
             }
@@ -156,7 +156,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         let dst_type = match &*dst_type.as_ref() {
             ty::Type::Pointer { ty, .. } => ty.clone(),
             _ => {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Unable to process destination type of phi: {}", error);
                 return Err(error);
             }
@@ -178,7 +178,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                 let operand = match self.get_or_create_operand_rev(entry) {
                     Some(operand) => operand,
                     None => {
-                        let error = error::JitError::UnknownOperand;
+                        let error = error::ParserError::UnknownOperand;
                         log::error!(
                             "Unable to process source operand/basic blocks of phi pairwise: {}",
                             error
@@ -198,7 +198,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
 
         /* Sanity check */
         if src_operands.len() != basic_block_ids.len() {
-            let error = error::JitError::InvalidRecordOperandNumber;
+            let error = error::ParserError::InvalidRecordOperandNumber;
             log::error!(
                 "Unable to process source operand/basic blocks of phi pairwise: {}",
                 error
@@ -213,7 +213,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of phi: {}",
                     error

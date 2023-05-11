@@ -149,12 +149,12 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Gep>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Gep>, error::ParserError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of getelementptr instruction: {}",
                     error
@@ -167,7 +167,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let in_bounds = match record.values.get(1) {
             Some(in_bounds) => in_bounds,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process inbounds flag of getelementptr instruction: {}",
                     error
@@ -180,7 +180,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value != 0,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value != 0,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to process inbounds flag of getelementptr instruction: {}",
                     error
@@ -193,7 +193,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let src_ty = match record.values.get(2) {
             Some(src_ty) => src_ty,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process target type of getelementptr instruction: {}",
                     error
@@ -206,7 +206,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to process target type of getelementptr instruction: {}",
                     error
@@ -218,7 +218,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let src_ty = match self.get_type(src_ty) {
             Some(src_ty) => src_ty.clone(),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!(
                     "Unable to process target type of getelementptr instruction: {}",
                     error
@@ -231,7 +231,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let operands = match record.values.get(3) {
             Some(operands) => operands,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to process n x operands of getelementptr instruction: {}",
                     error
@@ -246,7 +246,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                 let src_operand = match values.get(0) {
                     Some(src_operand) => src_operand,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to process source operand of getelementptr instruction: {}",
                             error
@@ -259,7 +259,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to process source operand of getelementptr instruction: {}",
                             error
@@ -272,7 +272,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
                         Some(constant) => constant,
                         None => {
-                            let error = error::JitError::UnknownOperand;
+                            let error = error::ParserError::UnknownOperand;
                             log::error!(
                                 "Unable to process source operand of getelementptr instruction: {}",
                                 error
@@ -287,7 +287,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     let offset = match values.get(i) {
                         Some(offset) => offset,
                         None => {
-                            let error = error::JitError::InvalidRecordOperandNumber;
+                            let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!(
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
@@ -300,7 +300,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                         record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                         record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!(
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
@@ -312,7 +312,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     let offset = match self.get_or_create_operand_rev(offset.try_into().unwrap()) {
                         Some(constant) => constant,
                         None => {
-                            let error = error::JitError::UnknownOperand;
+                            let error = error::ParserError::UnknownOperand;
                             log::error!(
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
@@ -358,7 +358,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     let offset = match &*offset.as_ref() {
                         operand::Operand::Constant(constant) => constant.clone(),
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!(
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
@@ -373,7 +373,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                             *value as usize
                         }
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!(
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
@@ -383,7 +383,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     };
 
                     if offset >= tys.len() {
-                        let error = error::JitError::NonCompatibleType;
+                        let error = error::ParserError::NonCompatibleType;
                         log::error!(
                             "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
                             offset,
@@ -396,7 +396,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     dst_ty = tys[offset].clone();
                 }
                 _ => {
-                    let error = error::JitError::NonCompatibleType;
+                    let error = error::ParserError::NonCompatibleType;
                     log::error!(
                         "Unable process offset of {} within member of type {} for getelementptr instruction: {}",
                         offset,

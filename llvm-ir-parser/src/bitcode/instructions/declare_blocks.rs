@@ -38,11 +38,11 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<DeclareBlocks>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<DeclareBlocks>, error::ParserError> {
         let n = match record.operands.get(0) {
             Some(n) => *n,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process n of DeclareBlocks: {}", error);
                 return Err(error);
             }
@@ -55,7 +55,7 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to process DeclareBlocks: {}", error);
                 return Err(error);
             }

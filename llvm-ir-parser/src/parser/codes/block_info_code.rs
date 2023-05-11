@@ -32,7 +32,7 @@ impl Display for BlockInfoCode {
 }
 
 impl TryFrom<usize> for BlockInfoCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::SetBID as usize {
@@ -42,7 +42,7 @@ impl TryFrom<usize> for BlockInfoCode {
         } else if value == Self::SetRecordName as usize {
             return Ok(Self::SetRecordName);
         } else {
-            let error = error::JitError::InvalidBlockInfoCode { code: value };
+            let error = error::ParserError::InvalidBlockInfoCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

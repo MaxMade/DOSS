@@ -29,7 +29,7 @@ impl<'a> ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<BlockInfo>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<BlockInfo>, error::ParserError> {
         /* Parse record code */
         let code = match codes::block_info_code::BlockInfoCode::try_from(record.code) {
             Ok(code) => code,
@@ -45,7 +45,7 @@ impl<'a> ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader<'a> {
                 let block_id = match record.operands.get(0) {
                     Some(block_id) => *block_id,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse {} as blockinfo entry: {}", record, error);
                         return Err(error);
                     }

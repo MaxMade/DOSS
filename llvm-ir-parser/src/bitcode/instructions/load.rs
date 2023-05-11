@@ -23,7 +23,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 ///
 /// # Syntax
 ///
-/// ```
+/// ```ignore
 /// <result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.load !<empty_node>][, !invariant.group !<empty_node>][, !nonnull !<empty_node>][, !dereferenceable !<deref_bytes_node>][, !dereferenceable_or_null !<deref_bytes_node>][, !align !<align_node>][, !noundef !<empty_node>]
 /// <result> = load atomic [volatile] <ty>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>]
 /// ```
@@ -126,12 +126,12 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Load>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Load>, error::ParserError> {
         /* Parse source operand */
         let src_operand_idx = match record.values.get(1) {
             Some(src_operand_idx) => src_operand_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of load: {}", error);
                 return Err(error);
             }
@@ -141,7 +141,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => value,
 
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process source operand of load: {}", error);
                 return Err(error);
             }
@@ -150,7 +150,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             match self.get_or_create_operand_rev((*src_operand_idx).try_into().unwrap()) {
                 Some(constant) => constant.clone(),
                 None => {
-                    let error = error::JitError::UnknownOperand;
+                    let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process source operand type of load: {}", error);
                     return Err(error);
                 }
@@ -160,7 +160,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         let dst_type = match record.values.get(2) {
             Some(dst_type) => dst_type,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination type of load: {}", error);
                 return Err(error);
             }
@@ -170,7 +170,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => value,
 
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process destination type of load: {}", error);
                 return Err(error);
             }
@@ -178,7 +178,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         let dst_type = match self.get_type(*dst_type) {
             Some(dst_type) => dst_type.clone(),
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to process destination type of load: {}", error);
                 return Err(error);
             }
@@ -213,7 +213,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.values.get(3) {
             Some(alignment) => alignment,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process alignment of load: {}", error);
                 return Err(error);
             }
@@ -223,7 +223,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => 1 << (value - 1),
 
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process alignment of load: {}", error);
                 return Err(error);
             }
@@ -233,7 +233,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         let volatile = match record.values.get(4) {
             Some(volatile) => volatile,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process volatile flag of load: {}", error);
                 return Err(error);
             }
@@ -243,7 +243,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value != 0,
 
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to process destination operand of load: {}", error);
                 return Err(error);
             }
@@ -255,7 +255,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of load: {}",
                     error

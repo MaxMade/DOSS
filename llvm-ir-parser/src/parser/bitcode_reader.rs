@@ -303,7 +303,7 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// * `bitreader`: Bitstream reader
     /// * `ignore_metadata`: Ignore metadata
-    pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::JitError> {
+    pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::ParserError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
             log::error!("Unable to verify magic string: {}", error);
@@ -316,7 +316,7 @@ impl<'a> BitcodeReader<'a> {
             let abbreviation_id_width = match self.abbreviation_id_width_stack.last() {
                 Some(abbreviation_id_width) => abbreviation_id_width,
                 None => {
-                    let error = error::JitError::UnexpectedAbbreviationDefinition;
+                    let error = error::ParserError::UnexpectedAbbreviationDefinition;
                     log::error!("Unable to define abbreviation: {}", error);
                     return Err(error);
                 }
@@ -404,7 +404,7 @@ impl<'a> BitcodeReader<'a> {
                     let abbreviation_definitions = match self.abbreviation_definition_stack.last() {
                         Some(abbreviation_definitions) => abbreviation_definitions,
                         None => {
-                            let error = error::JitError::UnknownAbbrevationDefinitionID;
+                            let error = error::ParserError::UnknownAbbrevationDefinitionID;
                             log::error!("Unable to find abbreviation definition: {}", error);
                             return Err(error);
                         }
@@ -416,7 +416,7 @@ impl<'a> BitcodeReader<'a> {
                     {
                         Some(abbreviation_definition) => abbreviation_definition,
                         None => {
-                            let error = error::JitError::UnknownAbbrevationDefinitionID;
+                            let error = error::ParserError::UnknownAbbrevationDefinitionID;
                             log::error!("Unable to find abbreviation definition: {}", error);
                             return Err(error);
                         }
@@ -505,7 +505,7 @@ impl<'a> BitcodeReader<'a> {
     /// * Allocate an unique (local) identifier for each label
     /// * Update basic block IDs
     /// * Resolve identifier names
-    fn sanitize(&mut self) -> Result<(), error::JitError> {
+    fn sanitize(&mut self) -> Result<(), error::ParserError> {
         /* Preprocess all basic blocks: Remove empty basic blocks */
         for mut function in self.functions.iter().map(|e| e.as_mut()) {
             function
@@ -673,7 +673,7 @@ impl<'a> BitcodeReader<'a> {
             {
                 Some(identifier) => identifier,
                 None => {
-                    let error = error::JitError::UnknownSymbol;
+                    let error = error::ParserError::UnknownSymbol;
                     log::error!("Unable to set function name: {}", error);
                     return Err(error);
                 }
@@ -689,7 +689,7 @@ impl<'a> BitcodeReader<'a> {
             ) {
                 Some(identifier) => identifier,
                 None => {
-                    let error = error::JitError::UnknownSymbol;
+                    let error = error::ParserError::UnknownSymbol;
                     log::error!("Unable to set global variable name: {}", error);
                     return Err(error);
                 }
@@ -707,7 +707,7 @@ impl<'a> BitcodeReader<'a> {
             {
                 Some(name) => name,
                 None => {
-                    let error = error::JitError::UnknownSymbol;
+                    let error = error::ParserError::UnknownSymbol;
                     log::error!("Unable to set comdat name: {}", error);
                     return Err(error);
                 }
@@ -733,7 +733,9 @@ impl<'a> BitcodeReader<'a> {
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     ///
     /// See [LLVM IR Magic Number](https://www.llvm.org/docs/BitCodeFormat.html#llvm-ir-magic-number).
-    fn verify_magic_string(bitreader: &mut bit_reader::BitReader) -> Result<(), error::JitError> {
+    fn verify_magic_string(
+        bitreader: &mut bit_reader::BitReader,
+    ) -> Result<(), error::ParserError> {
         /* Check magic string */
         let mut magic_string: [usize; 4] = [0usize; 4];
         for i in 0..magic_string.len() {
@@ -751,7 +753,7 @@ impl<'a> BitcodeReader<'a> {
             || magic_string[2] != 0xC0
             || magic_string[3] != 0xDE
         {
-            let error = error::JitError::InvalidBitcodeFileSignature;
+            let error = error::ParserError::InvalidBitcodeFileSignature;
             log::error!("{}", error);
             return Err(error);
         }
@@ -774,7 +776,7 @@ impl<'a> BitcodeReader<'a> {
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     ///
     /// See [ENTER_SUBBLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#enter-subblock-encoding).
-    fn process_enter_subblock(&mut self) -> Result<(), error::JitError> {
+    fn process_enter_subblock(&mut self) -> Result<(), error::ParserError> {
         /* Try to read block ID */
         let block_id = match self.bitreader.get_variable_width_integer(8) {
             Ok(value) => value,
@@ -859,7 +861,7 @@ impl<'a> BitcodeReader<'a> {
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     ///
     /// See [DEFINE_ABBREV Encoding](https://www.llvm.org/docs/BitCodeFormat.html#define-abbrev-encoding).
-    fn process_define_abbreviation(&mut self) -> Result<(), error::JitError> {
+    fn process_define_abbreviation(&mut self) -> Result<(), error::ParserError> {
         /* Try to read abbreviation definition */
         let abbreviation_definition =
             match abbreviation_definition::AbbreviationDefinition::parse(&mut self.bitreader) {
@@ -875,7 +877,7 @@ impl<'a> BitcodeReader<'a> {
         let block_id = match self.block_id_stack.last() {
             Some(block_id) => block_id,
             None => {
-                let error = error::JitError::UnexpectedAbbreviationDefinition;
+                let error = error::ParserError::UnexpectedAbbreviationDefinition;
                 log::error!("Unable to get current block context: {}", error);
                 return Err(error);
             }
@@ -888,7 +890,7 @@ impl<'a> BitcodeReader<'a> {
                 let target_block_id = match self.block_info_target {
                     Some(target_block_id) => target_block_id,
                     None => {
-                        let error = error::JitError::UnexpectedAbbreviationDefinition;
+                        let error = error::ParserError::UnexpectedAbbreviationDefinition;
                         log::error!("Unable to get target block context: {}", error);
                         return Err(error);
                     }
@@ -936,10 +938,10 @@ impl<'a> BitcodeReader<'a> {
     /// * [`UnexpectedEOF`](crate::error::JitError::UnexpectedEOF)
     ///
     /// See [END_BLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#end-block-encoding).
-    fn process_end_block(&mut self) -> Result<(), error::JitError> {
+    fn process_end_block(&mut self) -> Result<(), error::ParserError> {
         /* Update internals */
         if self.abbreviation_id_width_stack.pop().is_none() {
-            let error = error::JitError::UnexpectedEndBlock;
+            let error = error::ParserError::UnexpectedEndBlock;
             log::error!("{}", error);
             return Err(error);
         };
@@ -947,14 +949,14 @@ impl<'a> BitcodeReader<'a> {
         let block_id = match self.block_id_stack.pop() {
             Some(id) => id,
             None => {
-                let error = error::JitError::UnexpectedEndBlock;
+                let error = error::ParserError::UnexpectedEndBlock;
                 log::error!("{}", error);
                 return Err(error);
             }
         };
 
         if self.abbreviation_definition_stack.pop().is_none() {
-            let error = error::JitError::UnexpectedEndBlock;
+            let error = error::ParserError::UnexpectedEndBlock;
             log::error!("{}", error);
             return Err(error);
         };
@@ -999,17 +1001,17 @@ impl<'a> BitcodeReader<'a> {
     /// Process the given record within as part of the current block scope.
     ///
     /// * `record`: Bitstream reader
-    fn process_generic_record(&mut self, record: record::Record) -> Result<(), error::JitError> {
+    fn process_generic_record(&mut self, record: record::Record) -> Result<(), error::ParserError> {
         /* Get current block id */
         let block_id = match self.block_id_stack.last() {
             Some(id) => id,
             None => {
                 let error = match record {
                     record::Record::AbbreviatedRecord(_) => {
-                        error::JitError::UnexpectedAbbreviatedRecord
+                        error::ParserError::UnexpectedAbbreviatedRecord
                     }
                     record::Record::UnabbreviatedRecord(_) => {
-                        error::JitError::UnexpectedUnabbreviatedRecord
+                        error::ParserError::UnexpectedUnabbreviatedRecord
                     }
                 };
                 log::error!("{}", error);
@@ -1056,7 +1058,7 @@ impl<'a> BitcodeReader<'a> {
                     {
                         Some(attribute_group) => attribute_group.clone(),
                         None => {
-                            let error = error::JitError::InvalidAttributeGroupIndex;
+                            let error = error::ParserError::InvalidAttributeGroupIndex;
                             log::error!("{}", error);
                             return Err(error);
                         }
@@ -1224,7 +1226,7 @@ impl<'a> BitcodeReader<'a> {
         &mut self,
         implicit_cast: constant::ConstantRef,
         dst_ty: ty::TypeRef,
-    ) -> Result<instruction::InstructionRef, error::JitError> {
+    ) -> Result<instruction::InstructionRef, error::ParserError> {
         if let constant::Constant::CeCast {
             opcode,
             ty: _,
@@ -1235,7 +1237,7 @@ impl<'a> BitcodeReader<'a> {
             let function = match self.functions.get(self.current_function_idx) {
                 Some(function) => function.clone(),
                 None => {
-                    let error = error::JitError::UnknownFunction;
+                    let error = error::ParserError::UnknownFunction;
                     log::error!(
                         "Unable to allocate local variable for result of cast: {}",
                         error
@@ -1305,7 +1307,7 @@ impl<'a> BitcodeReader<'a> {
     pub(crate) fn convert_implicit_gep(
         &mut self,
         implicit_gep: constant::ConstantRef,
-    ) -> Result<instruction::InstructionRef, error::JitError> {
+    ) -> Result<instruction::InstructionRef, error::ParserError> {
         if let constant::Constant::CeInboundsGep {
             ty,
             base_ty,
@@ -1317,7 +1319,7 @@ impl<'a> BitcodeReader<'a> {
             let function = match self.functions.get(self.current_function_idx) {
                 Some(function) => function.clone(),
                 None => {
-                    let error = error::JitError::UnknownFunction;
+                    let error = error::ParserError::UnknownFunction;
                     log::error!(
                         "Unable to allocate local variable for result of cast: {}",
                         error
@@ -1361,13 +1363,13 @@ impl<'a> BitcodeReader<'a> {
 }
 
 impl<'a> CheckHealth for BitcodeReader<'a> {
-    fn check_health(&self) -> Result<(), error::JitError> {
+    fn check_health(&self) -> Result<(), error::ParserError> {
         /* Check version */
         if let Some(version) = self.version {
             match version {
                 0 | 1 | 2 => { /* Nothing to do here! */ }
                 _ => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!("Health check of version failed: {}", error);
                     return Err(error);
                 }
@@ -1384,7 +1386,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                     match architecture {
                         "x86_64" => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidBitcodeVersion;
+                            let error = error::ParserError::InvalidBitcodeVersion;
                             log::error!(
                                 "Health check of architecture (target triple) failed: {}",
                                 error
@@ -1395,7 +1397,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                 }
 
                 None => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!(
                         "Health check of architecture (target triple) failed: {}",
                         error
@@ -1410,7 +1412,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                     match vendor {
                         "pc" => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidBitcodeVersion;
+                            let error = error::ParserError::InvalidBitcodeVersion;
                             log::error!("Health check of vendor (target triple) failed: {}", error);
                             return Err(error);
                         }
@@ -1418,7 +1420,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                 }
 
                 None => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!("Health check of vendor (target triple) failed: {}", error);
                     return Err(error);
                 }
@@ -1430,7 +1432,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                     match system {
                         "linux" => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidBitcodeVersion;
+                            let error = error::ParserError::InvalidBitcodeVersion;
                             log::error!("Health check of system (target triple) failed: {}", error);
                             return Err(error);
                         }
@@ -1438,7 +1440,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                 }
 
                 None => {
-                    let error = error::JitError::InvalidBitcodeVersion;
+                    let error = error::ParserError::InvalidBitcodeVersion;
                     log::error!("Health check of system (target triple) failed: {}", error);
                     return Err(error);
                 }
@@ -1449,7 +1451,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
                 match environment {
                     "gnu" => { /* Nothing to do here */ }
                     _ => {
-                        let error = error::JitError::InvalidBitcodeVersion;
+                        let error = error::ParserError::InvalidBitcodeVersion;
                         log::error!(
                             "Health check of environment (target triple) failed: {}",
                             error
@@ -1463,7 +1465,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
             for ty in self.types.iter() {
                 match &*ty.as_ref() {
                     ty::Type::__UNINITIALIZED => {
-                        let error = error::JitError::UnknownType;
+                        let error = error::ParserError::UnknownType;
                         log::error!("Health check of global variable failed: {}", error);
                         return Err(error);
                     }
@@ -1483,7 +1485,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
             let mut global_variable_name_set = BTreeSet::new();
             for global_variable in self.global_variables.iter() {
                 if !global_variable_name_set.insert(global_variable.as_ref().identifier.clone()) {
-                    let error = error::JitError::InvalidIdentifier;
+                    let error = error::ParserError::InvalidIdentifier;
                     log::error!(
                         "Health check of unique global-variable identifier failed: {}",
                         error

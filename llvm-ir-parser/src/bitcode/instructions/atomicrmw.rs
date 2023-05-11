@@ -143,12 +143,12 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<AtomicRMW>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<AtomicRMW>, error::ParserError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of atomicrmw: {}",
                     error
@@ -161,7 +161,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let ptr = match record.operands.get(0) {
             Some(ptr) => *ptr,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read pointer of atomicrmw: {}", error);
                 return Err(error);
             }
@@ -175,7 +175,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let next_value = match record.operands.get(1) {
             Some(next_value) => *next_value,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read (expected) next value operand of atomicrmw: {}",
                     error
@@ -191,7 +191,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let opcode = match record.operands.get(2) {
             Some(opcode) => *opcode,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read opcode of atomicrmw: {}", error);
                 return Err(error);
             }
@@ -208,7 +208,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let volatile = match record.operands.get(3) {
             Some(volatile) => *volatile != 0,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read volatile flag of atomicrmw: {}", error);
                 return Err(error);
             }
@@ -218,7 +218,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let ordering = match record.operands.get(4) {
             Some(ordering) => *ordering,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read ordering flag of atomicrmw: {}", error);
                 return Err(error);
             }
@@ -236,7 +236,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let ssid = match record.operands.get(5) {
             Some(ssid) => *ssid,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read sync scope ID of atomicrmw: {}", error);
                 return Err(error);
             }
@@ -254,7 +254,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.operands.get(6) {
             Some(alignment) => 1 << *alignment,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read alignment of atomicrmw: {}", error);
                 return Err(error);
             }

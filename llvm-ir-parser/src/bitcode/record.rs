@@ -38,7 +38,7 @@ impl AbbreviatedRecord {
     pub fn parse(
         defintion: &bitcode::abbreviation_definition::AbbreviationDefinition,
         bitreader: &mut parser::bit_reader::BitReader,
-    ) -> Result<Self, error::JitError> {
+    ) -> Result<Self, error::ParserError> {
         let mut values = Vec::new();
 
         let mut i = 0;
@@ -93,7 +93,7 @@ impl AbbreviatedRecord {
                     let next_operand = match defintion.operands.get(i) {
                         Some(next_operand) => next_operand,
                         None => {
-                            let error = error::JitError::InvalidAbbrevationDefinitionOperand;
+                            let error = error::ParserError::InvalidAbbrevationDefinitionOperand;
                             log::error!("Missing array abbreviated record operand type: {}", error);
                             return Err(error);
                         }
@@ -105,7 +105,7 @@ impl AbbreviatedRecord {
                             | bitcode::abbreviation_definition::AbbreviationDefinitionOperand::VariableEncodedOperand(_)
                             | bitcode::abbreviation_definition::AbbreviationDefinitionOperand::Char6EncodedOperand => { /* Nothing to do here */ }
                         _ => {
-                            let error = error::JitError::InvalidAbbrevationDefinitionOperand;
+                            let error = error::ParserError::InvalidAbbrevationDefinitionOperand;
                             log::error!("Invalid array abbreviated record operand type: {}", error);
                             return Err(error);
                         }
@@ -232,7 +232,7 @@ impl AbbreviatedRecordOperand {
     pub fn parse(
         operand: &bitcode::abbreviation_definition::AbbreviationDefinitionOperand,
         bitreader: &mut parser::bit_reader::BitReader,
-    ) -> Result<Self, error::JitError> {
+    ) -> Result<Self, error::ParserError> {
         match operand {
             bitcode::abbreviation_definition::AbbreviationDefinitionOperand::LiteralOperand(value) => {
                 return Ok(Self::LiteralOperand { value: *value });
@@ -281,7 +281,7 @@ impl AbbreviatedRecordOperand {
                 /* Sanity check of value */
                 const COMMON_CHARACTERS: [char; 64] = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '_'];
                 if value >= COMMON_CHARACTERS.len() {
-                    let error = error::JitError::IntegerOverflow;
+                    let error = error::ParserError::IntegerOverflow;
                     log::error!("Unable to convert value to char6 abbreviated record operand: {}", error);
                     return Err(error);
                 }
@@ -371,7 +371,9 @@ impl UnabbreviatedRecord {
     ///
     /// * `defintion`: Abbreviation definition
     /// * `bitreader`: Bitstream reader
-    pub fn parse(bitreader: &mut parser::bit_reader::BitReader) -> Result<Self, error::JitError> {
+    pub fn parse(
+        bitreader: &mut parser::bit_reader::BitReader,
+    ) -> Result<Self, error::ParserError> {
         /* Try to read code */
         let code = match bitreader.get_variable_width_integer(6) {
             Ok(code) => code,
@@ -436,7 +438,7 @@ pub trait ProcessRecord<T> {
     /// on the provided record.
     ///
     /// * `record`: Generic record.
-    fn process_record(&mut self, record: Record) -> Result<PhantomData<T>, error::JitError> {
+    fn process_record(&mut self, record: Record) -> Result<PhantomData<T>, error::ParserError> {
         match record {
             Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
             Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
@@ -449,7 +451,7 @@ pub trait ProcessRecord<T> {
     fn process_abbrev_record(
         &mut self,
         record: AbbreviatedRecord,
-    ) -> Result<PhantomData<T>, error::JitError> {
+    ) -> Result<PhantomData<T>, error::ParserError> {
         todo!("TODO: Implement {}::process_abbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());
     }
 
@@ -459,7 +461,7 @@ pub trait ProcessRecord<T> {
     fn process_unabbrev_record(
         &mut self,
         record: UnabbreviatedRecord,
-    ) -> Result<PhantomData<T>, error::JitError> {
+    ) -> Result<PhantomData<T>, error::ParserError> {
         todo!("TODO: Implement {}::process_unabbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());
     }
 }

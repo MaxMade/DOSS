@@ -81,7 +81,7 @@ impl Display for Flag {
 }
 
 impl TryFrom<usize> for Flag {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Zero as usize {
@@ -149,7 +149,7 @@ impl TryFrom<usize> for Flag {
         } else if value == Self::AllCallsDescribed as usize {
             return Ok(Self::AllCallsDescribed);
         } else {
-            let error = error::JitError::InvaliDebugInfoFlag { code: value };
+            let error = error::ParserError::InvaliDebugInfoFlag { code: value };
             log::error!("{}", error);
             return Err(error);
         }

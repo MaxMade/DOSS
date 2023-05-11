@@ -106,10 +106,10 @@ impl Display for GlobalVariable {
 }
 
 impl CheckHealth for GlobalVariable {
-    fn check_health(&self) -> Result<(), error::JitError> {
+    fn check_health(&self) -> Result<(), error::ParserError> {
         /* Check identifier */
         if self.identifier.is_empty() {
-            let error = error::JitError::InvalidIdentifier;
+            let error = error::ParserError::InvalidIdentifier;
             log::error!(
                 "Health check of global variable identifier failed: {}",
                 error
@@ -120,7 +120,7 @@ impl CheckHealth for GlobalVariable {
         /* Check compatibility of ty and intializer */
         if let Some(initializer) = &self.initializer {
             if self.explicit_ty != initializer.as_ref().typed() {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!(
                     "Health check of global variable initializer failed: {} (Expected: {}, Got: {})",
                     error,
@@ -140,7 +140,7 @@ impl CheckHealth for GlobalVariable {
             | ty::Type::Array { .. }
             | ty::Type::Struct { .. } => { /* Nothing to do here! */ }
             _ => {
-                let error = error::JitError::NonCompatibleType;
+                let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of global variable type failed: {}", error);
                 return Err(error);
             }
@@ -165,12 +165,12 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<GlobalVariable>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<GlobalVariable>, error::ParserError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table offset of global variable entry: {}",
                     error
@@ -183,7 +183,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let strtab_size = match record.operands.get(1) {
             Some(strtab_size) => *strtab_size,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table size of global variable entry: {}",
                     error
@@ -196,7 +196,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let type_idx = match record.operands.get(2) {
             Some(type_idx) => *type_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read type index of global variable entry: {}",
                     error
@@ -208,7 +208,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let explicit_ty = match self.get_type(type_idx) {
             Some(explicit_ty) => explicit_ty.clone(),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to parse type of global variable entry: {}", error);
                 return Err(error);
             }
@@ -218,7 +218,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let constant = match record.operands.get(3) {
             Some(type_idx) => (*type_idx & 0b1) != 0,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read constant flag of global variable entry: {}",
                     error
@@ -231,7 +231,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let initializer = match record.operands.get(4) {
             Some(initializer) => *initializer,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read initializer of global variable entry: {}",
                     error
@@ -249,7 +249,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let linkage = match record.operands.get(5) {
             Some(linkage) => *linkage,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read linkage type of global variable entry: {}",
                     error
@@ -272,7 +272,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.operands.get(6) {
             Some(alignment) => *alignment,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to read alignment of global variable entry: {}",
                     error
@@ -285,7 +285,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let section = match record.operands.get(7) {
             Some(section) => *section,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of global variable entry: {}", error);
                 return Err(error);
             }
@@ -442,12 +442,12 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<GlobalVariable>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<GlobalVariable>, error::ParserError> {
         /* Try to parse strtab_offset */
         let strtab_offset = match record.values.get(1) {
             Some(strtab_offset) => strtab_offset,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table offset of global variable entry: {}",
                     error
@@ -461,7 +461,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read strtab offset of global variable entry: {}",
                     error
@@ -474,7 +474,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let strtab_size = match record.values.get(2) {
             Some(strtab_size) => strtab_size,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table size of global variable entry: {}",
                     error
@@ -488,7 +488,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read strtab size of global variable entry: {}",
                     error
@@ -501,7 +501,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let type_idx = match record.values.get(3) {
             Some(type_idx) => type_idx,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read type index of global variable entry: {}",
                     error
@@ -515,7 +515,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read type index of global variable entry: {}",
                     error
@@ -527,7 +527,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let explicit_ty = match self.get_type(type_idx) {
             Some(explicit_ty) => explicit_ty.clone(),
             None => {
-                let error = error::JitError::UnknownType;
+                let error = error::ParserError::UnknownType;
                 log::error!("Unable to parse type of global variable entry: {}", error);
                 return Err(error);
             }
@@ -537,7 +537,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let constant = match record.values.get(4) {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read constant flag of global variable entry: {}",
                     error
@@ -551,7 +551,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => (*value & 0b1) != 0,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => (*value & 0b1) != 0,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read constant flag of global variable entry: {}",
                     error
@@ -564,7 +564,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let initializer = match record.values.get(5) {
             Some(initializer) => initializer,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read initializer of global variable entry: {}",
                     error
@@ -578,7 +578,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read initializer of global variable entry: {}",
                     error
@@ -596,7 +596,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let linkage = match record.values.get(6) {
             Some(linkage) => linkage,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read linkage type of global variable entry: {}",
                     error
@@ -610,7 +610,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read linkage type of global variable entry: {}",
                     error
@@ -634,7 +634,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.values.get(7) {
             Some(alignment) => alignment,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to read alignment of global variable entry: {}",
                     error
@@ -648,7 +648,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!(
                     "Unable to read alignment of global variable entry: {}",
                     error
@@ -666,7 +666,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let section = match record.values.get(8) {
             Some(section) => section,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of global variable entry: {}", error);
                 return Err(error);
             }
@@ -677,7 +677,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to read section of global variable entry: {}", error);
                 return Err(error);
             }
@@ -691,7 +691,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read visibility type of global variable entry: {}",
                             error
@@ -722,7 +722,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read threadlocal type of global variable entry: {}",
                             error
@@ -753,7 +753,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read `unnamed_addr` type of global variable entry: {}",
                             error
@@ -784,7 +784,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read externally initialized flag of global variable entry: {}",
                             error
@@ -806,7 +806,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read DLL storage class type of global variable entry: {}",
                             error
@@ -838,7 +838,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read comdat type of global variable entry: {}",
                             error
@@ -863,7 +863,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read preemption specifier type of global variable entry: {}",
                             error

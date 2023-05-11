@@ -126,12 +126,12 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Store>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Store>, error::ParserError> {
         /* Parse destination operand */
         let dst_operand = match record.operands.get(0) {
             Some(dst_operand) => *dst_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination operand of store: {}", error);
                 return Err(error);
             }
@@ -139,7 +139,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         let dst_operand = match self.get_or_create_operand_rev(dst_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!(
                     "Unable to process destination operand type of store: {}",
                     error
@@ -152,7 +152,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         let src_operand = match record.operands.get(1) {
             Some(src_operand) => *src_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
                 return Err(error);
             }
@@ -161,7 +161,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         let src_operand = match self.get_or_create_operand_rev(src_operand.try_into().unwrap()) {
             Some(src_operand) => src_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
                 return Err(error);
             }
@@ -183,7 +183,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.operands.get(2) {
             Some(alignment) => 1 << (*alignment - 1),
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process alignment of store: {}", error);
                 return Err(error);
             }
@@ -193,7 +193,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         let volatile = match record.operands.get(3) {
             Some(volatile) => *volatile != 0,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process volatile flag of store: {}", error);
                 return Err(error);
             }
@@ -211,7 +211,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function,
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to identify surrounding function of store: {}",
                     error

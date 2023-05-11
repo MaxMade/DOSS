@@ -160,12 +160,12 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<CompareExchange>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<CompareExchange>, error::ParserError> {
         /* Get surrounding function */
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of cmpxchg: {}",
                     error
@@ -178,7 +178,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let ptr = match record.operands.get(0) {
             Some(ptr) => *ptr,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read pointer of cmpxchg: {}", error);
                 return Err(error);
             }
@@ -192,7 +192,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let expected_value = match record.operands.get(1) {
             Some(expected_value) => *expected_value,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read (expected) expectedrent value operand of cmpxchg: {}",
                     error
@@ -209,7 +209,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let next_value = match record.operands.get(2) {
             Some(next_value) => *next_value,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read (expected) next value operand of cmpxchg: {}",
                     error
@@ -225,7 +225,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let volatile = match record.operands.get(3) {
             Some(volatile) => *volatile != 0,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read volatile flag of cmpxchg: {}", error);
                 return Err(error);
             }
@@ -235,7 +235,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let success_ordering = match record.operands.get(4) {
             Some(success_ordering) => *success_ordering,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read success-ordering flag of cmpxchg: {}", error);
                 return Err(error);
             }
@@ -257,7 +257,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let ssid = match record.operands.get(5) {
             Some(ssid) => *ssid,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read sync scope ID of cmpxchg: {}", error);
                 return Err(error);
             }
@@ -275,7 +275,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let failure_ordering = match record.operands.get(6) {
             Some(failure_ordering) => *failure_ordering,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read failure-ordering flag of cmpxchg: {}", error);
                 return Err(error);
             }
@@ -297,7 +297,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let weak = match record.operands.get(7) {
             Some(weak) => *weak != 0,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read weak flag of cmpxchg: {}", error);
                 return Err(error);
             }
@@ -307,7 +307,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         let alignment = match record.operands.get(8) {
             Some(alignment) => 1 << *alignment,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read alignment of cmpxchg: {}", error);
                 return Err(error);
             }

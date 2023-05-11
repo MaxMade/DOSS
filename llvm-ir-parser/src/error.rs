@@ -3,7 +3,7 @@ use core::fmt::Display;
 
 /// Generic Error abstration.
 #[derive(Debug, PartialEq, Eq)]
-pub enum JitError {
+pub enum ParserError {
     /// Invalid Attribute Kind Code.
     ///
     /// The bitcode parser may return this error if a unknown kind code within the `Attribute` block is found.
@@ -265,173 +265,173 @@ pub enum JitError {
     PoisonValue,
 }
 
-impl Display for JitError {
+impl Display for ParserError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            JitError::InvalidAttributeKindCode { code } => {
+            ParserError::InvalidAttributeKindCode { code } => {
                 write!(f, "Invalid attribute kind code: {}", code)
             }
-            JitError::InvalidModuleCode { code } => {
+            ParserError::InvalidModuleCode { code } => {
                 write!(f, "Invalid module code: {}", code)
             }
-            JitError::InvalidTypeCode { code } => {
+            ParserError::InvalidTypeCode { code } => {
                 write!(f, "Invalid type code: {}", code)
             }
-            JitError::InvalidConstantCode { code } => {
+            ParserError::InvalidConstantCode { code } => {
                 write!(f, "Invalid constant code: {}", code)
             }
-            JitError::InvalidOpcode { code } => {
+            ParserError::InvalidOpcode { code } => {
                 write!(f, "Invalid opcode: {}", code)
             }
-            JitError::InvalidSymtabCode { code } => {
+            ParserError::InvalidSymtabCode { code } => {
                 write!(f, "Invalid symtab code: {}", code)
             }
-            JitError::InvalidIdentificationCode { code } => {
+            ParserError::InvalidIdentificationCode { code } => {
                 write!(f, "Invalid identification code: {}", code)
             }
-            JitError::InvalidMetadataCode { code } => {
+            ParserError::InvalidMetadataCode { code } => {
                 write!(f, "Invalid metadata code: {}", code)
             }
-            JitError::InvalidComdatSelectionKindCode { code } => {
+            ParserError::InvalidComdatSelectionKindCode { code } => {
                 write!(f, "Invalid compat selection kind code: {}", code)
             }
-            JitError::InvalidAbbreviationOperandCode { code } => {
+            ParserError::InvalidAbbreviationOperandCode { code } => {
                 write!(f, "Invalid abbreviation operand code: {}", code)
             }
-            JitError::InvalidBlockInfoCode { code } => {
+            ParserError::InvalidBlockInfoCode { code } => {
                 write!(f, "Invalid blockinfo code: {}", code)
             }
-            JitError::InvalidAttributeCode { code } => {
+            ParserError::InvalidAttributeCode { code } => {
                 write!(f, "Invalid attribute code: {}", code)
             }
-            JitError::InvalidVisibilityCode { code } => {
+            ParserError::InvalidVisibilityCode { code } => {
                 write!(f, "Invalid visibility code: {}", code)
             }
-            JitError::InvalidLinkageCode { code } => {
+            ParserError::InvalidLinkageCode { code } => {
                 write!(f, "Invalid linkage code: {}", code)
             }
-            JitError::InvalidThreadlocalCode { code } => {
+            ParserError::InvalidThreadlocalCode { code } => {
                 write!(f, "Invalid threadlocal code: {}", code)
             }
-            JitError::InvalidUnnamedAddrCode { code } => {
+            ParserError::InvalidUnnamedAddrCode { code } => {
                 write!(f, "Invalid unnamed address code: {}", code)
             }
-            JitError::InvalidDLLStorageClassCode { code } => {
+            ParserError::InvalidDLLStorageClassCode { code } => {
                 write!(f, "Invalid DLL storage class code: {}", code)
             }
-            JitError::InvalidPreemptionSpecifierCode { code } => {
+            ParserError::InvalidPreemptionSpecifierCode { code } => {
                 write!(f, "Invalid preemption specifier code: {}", code)
             }
-            JitError::InvalidCallingConventionCode { code } => {
+            ParserError::InvalidCallingConventionCode { code } => {
                 write!(f, "Invalid calling convention code: {}", code)
             }
-            JitError::InvalidDwarfLanguageCode { code } => {
+            ParserError::InvalidDwarfLanguageCode { code } => {
                 write!(f, "Invalid DWARF language code: {}", code)
             }
-            JitError::InvalidEmissionKindCode { code } => {
+            ParserError::InvalidEmissionKindCode { code } => {
                 write!(f, "Invalid emisson kind code: {}", code)
             }
-            JitError::InvalidChecksumKindCode { code } => {
+            ParserError::InvalidChecksumKindCode { code } => {
                 write!(f, "Invalid checksum kind code: {}", code)
             }
-            JitError::InvalidDwarfAttributeCode { code } => {
+            ParserError::InvalidDwarfAttributeCode { code } => {
                 write!(f, "Invalid DWARF attribute type code: {}", code)
             }
-            JitError::InvaliDebugInfoFlag { code } => {
+            ParserError::InvaliDebugInfoFlag { code } => {
                 write!(f, "Invalid debug info flag code: {}", code)
             }
-            JitError::InvalidDwarfTagCode { code } => {
+            ParserError::InvalidDwarfTagCode { code } => {
                 write!(f, "Invalid DWARF tag code: {}", code)
             }
 
-            JitError::UnexpectedEOF => {
+            ParserError::UnexpectedEOF => {
                 write!(f, "Unexpected EOF")
             }
-            JitError::IntegerOverflow => {
+            ParserError::IntegerOverflow => {
                 write!(f, "Detected integer overflow")
             }
-            JitError::IntegerUnderflow => {
+            ParserError::IntegerUnderflow => {
                 write!(f, "Detected integer underflow")
             }
 
-            JitError::InvalidBitcodeFileSignature => {
+            ParserError::InvalidBitcodeFileSignature => {
                 write!(f, "Invalid bitcode file signature")
             }
-            JitError::InvalidBitcodeVersion => {
+            ParserError::InvalidBitcodeVersion => {
                 write!(f, "Invalid bitcode file version")
             }
-            JitError::UnexpectedAbbreviationDefinition => {
+            ParserError::UnexpectedAbbreviationDefinition => {
                 write!(f, "Unexpected abbreviation definition")
             }
-            JitError::UnknownAbbrevationDefinitionID => {
+            ParserError::UnknownAbbrevationDefinitionID => {
                 write!(f, "Unknown abbreviation definition ID")
             }
-            JitError::InvalidAbbrevationDefinitionOperand => {
+            ParserError::InvalidAbbrevationDefinitionOperand => {
                 write!(f, "Invalid abbreviation definition operand")
             }
-            JitError::UnexpectedEndBlock => {
+            ParserError::UnexpectedEndBlock => {
                 write!(f, "Unexpected end block abbreviation ID")
             }
-            JitError::UnexpectedAbbreviatedRecord => {
+            ParserError::UnexpectedAbbreviatedRecord => {
                 write!(f, "Unexpected abbreviated record")
             }
-            JitError::UnexpectedUnabbreviatedRecord => {
+            ParserError::UnexpectedUnabbreviatedRecord => {
                 write!(f, "Unexpected unabbreviated record")
             }
 
-            JitError::InvalidRecordOperandNumber => {
+            ParserError::InvalidRecordOperandNumber => {
                 write!(f, "Invalid number of record operands")
             }
-            JitError::InvalidRecordOperandType => {
+            ParserError::InvalidRecordOperandType => {
                 write!(f, "Invalid record operand type")
             }
 
-            JitError::UnknownType => {
+            ParserError::UnknownType => {
                 write!(f, "Unknown type")
             }
-            JitError::UnknownParameter => {
+            ParserError::UnknownParameter => {
                 write!(f, "Unknown parameter")
             }
-            JitError::UnknownOperand => {
+            ParserError::UnknownOperand => {
                 write!(f, "Unknown operand")
             }
-            JitError::InvalidAttributeGroupIndex => {
+            ParserError::InvalidAttributeGroupIndex => {
                 write!(f, "Invalid attribute group index")
             }
-            JitError::UnknownFunction => {
+            ParserError::UnknownFunction => {
                 write!(f, "Unknown function")
             }
-            JitError::UnknownSymbol => {
+            ParserError::UnknownSymbol => {
                 write!(f, "Unknown symbol")
             }
-            JitError::NonCompatibleType => {
+            ParserError::NonCompatibleType => {
                 write!(f, "Non compatible type")
             }
-            JitError::UnknownMetadata => {
+            ParserError::UnknownMetadata => {
                 write!(f, "Unkown metadata")
             }
 
-            JitError::InvalidIdentifier => {
+            ParserError::InvalidIdentifier => {
                 write!(f, "Invalid identifier")
             }
 
-            JitError::InvalidEntryFunction => {
+            ParserError::InvalidEntryFunction => {
                 write!(f, "Invalid signature for entry function")
             }
-            JitError::InvalidPC => {
+            ParserError::InvalidPC => {
                 write!(f, "Invalid program counter")
             }
-            JitError::OutOfMemory => {
+            ParserError::OutOfMemory => {
                 write!(f, "Out of memory")
             }
-            JitError::PoisonValue => {
+            ParserError::PoisonValue => {
                 write!(f, "Generate poison value due to undefined behaviour")
             }
         }
     }
 }
 
-impl Error for JitError {
+impl Error for ParserError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         None
     }

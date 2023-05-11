@@ -121,12 +121,12 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Select>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Select>, error::ParserError> {
         /* Operand 0: True operand */
         let true_operand = match record.operands.get(0) {
             Some(true_operand) => *true_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to parse true operand of select instruction: {}",
                     error
@@ -138,7 +138,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         let true_operand = match self.get_or_create_operand_rev(true_operand.try_into().unwrap()) {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!(
                     "Unable to parse true oeprand of select instruction: {}",
                     error
@@ -151,7 +151,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         let false_operand = match record.operands.get(1) {
             Some(false_operand) => *false_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to parse false operand of select instruction: {}",
                     error
@@ -164,7 +164,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         {
             Some(constant) => constant,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!(
                     "Unable to parse false oeprand of select instruction: {}",
                     error
@@ -177,7 +177,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         let condition_operand = match record.operands.get(2) {
             Some(condition_operand) => *condition_operand,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!(
                     "Unable to parse condition operand of select instruction: {}",
                     error
@@ -190,7 +190,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
             match self.get_or_create_operand_rev(condition_operand.try_into().unwrap()) {
                 Some(constant) => constant,
                 None => {
-                    let error = error::JitError::UnknownOperand;
+                    let error = error::ParserError::UnknownOperand;
                     log::error!(
                         "Unable to parse condition oeprand of select instruction: {}",
                         error
@@ -203,7 +203,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
-                let error = error::JitError::UnknownFunction;
+                let error = error::ParserError::UnknownFunction;
                 log::error!(
                     "Unable to allocate local variable for result of load: {}",
                     error

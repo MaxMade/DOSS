@@ -454,7 +454,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     fn process_record(
         &mut self,
         record: record::Record,
-    ) -> Result<PhantomData<Metadata>, error::JitError> {
+    ) -> Result<PhantomData<Metadata>, error::ParserError> {
         match record {
             record::Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
             record::Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
@@ -467,12 +467,12 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Metadata>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Metadata>, error::ParserError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to parse code of metadata entry: {}", error);
                 return Err(error);
             }
@@ -480,7 +480,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
         let code = match code {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse code of metadata entry: {}", error);
                 return Err(error);
             }
@@ -502,7 +502,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let operand = match record.values.get(1) {
                     Some(operand) => operand,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse metadata name entry: {}", error);
                         return Err(error);
                     }
@@ -518,7 +518,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                                     name.push(char::from_u32(*value as u32).unwrap_or('�'));
                                 }
                                 _ => {
-                                    let error = error::JitError::InvalidRecordOperandType;
+                                    let error = error::ParserError::InvalidRecordOperandType;
                                     log::error!(
                                         "Unable to parse character of metadata name entry: {}",
                                         error
@@ -528,7 +528,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         }
                     }
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to parse metadata name entry: {}", error);
                         return Err(error);
                     }
@@ -571,7 +571,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let number = match record.values.get(1) {
                     Some(number) => number,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse number of metadata string entres: {}",
                             error
@@ -582,7 +582,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let number = match number {
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to parse number of metadata string entres: {}",
                             error
@@ -595,7 +595,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let offset = match record.values.get(2) {
                     Some(offset) => offset,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse offset of metadata string entres: {}",
                             error
@@ -606,7 +606,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let offset = match offset {
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to parse offset of metadata string entres: {}",
                             error
@@ -619,7 +619,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let strings = match record.values.get(3) {
                     Some(offset) => offset,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse  metadata strings: {}", error);
                         return Err(error);
                     }
@@ -629,7 +629,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         values.iter().map(|e| *e as u8).collect()
                     }
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to parse  metadata strings: {}", error);
                         return Err(error);
                     }
@@ -637,7 +637,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Sanity check */
                 if strings.len() < offset {
-                    let error = error::JitError::InvalidRecordOperandType;
+                    let error = error::ParserError::InvalidRecordOperandType;
                     log::error!("Unable to parse blob of metadata strings: {}", error);
                     return Err(error);
                 }
@@ -659,7 +659,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                     /* Sanity check */
                     if drag + length > strings.len() {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to parse next string from blob of metadata strings: {}",
                             error
@@ -699,7 +699,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Metadata>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Metadata>, error::ParserError> {
         let code = match codes::metadata_code::MetadataCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
@@ -714,7 +714,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let type_idx = match record.operands.get(0) {
                     Some(type_idx) => *type_idx,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse type of metadata value entry: {}", error);
                         return Err(error);
                     }
@@ -723,7 +723,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let _ty = match self.get_type(type_idx) {
                     Some(ty) => ty.clone(),
                     None => {
-                        let error = error::JitError::UnknownType;
+                        let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse type of metadata value entry: {}", error);
                         return Err(error);
                     }
@@ -733,7 +733,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let value_idx = match record.operands.get(1) {
                     Some(value_idx) => *value_idx,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse value metadata entry: {}", error);
                         return Err(error);
                     }
@@ -750,7 +750,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     let metadata = match self.get_or_create_metadata(*operand) {
                         Some(metadata) => metadata,
                         None => {
-                            let error = error::JitError::UnknownMetadata;
+                            let error = error::ParserError::UnknownMetadata;
                             log::error!("Unable to parse value of metadata node: {}", error);
                             return Err(error);
                         }
@@ -773,7 +773,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     let metadata = match self.get_or_create_metadata(*operand) {
                         Some(metadata) => metadata,
                         None => {
-                            let error = error::JitError::UnknownMetadata;
+                            let error = error::ParserError::UnknownMetadata;
                             log::error!(
                                 "Unable to parse value of distinct metadata node: {}",
                                 error
@@ -800,7 +800,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     let metadata = match self.get_or_create_metadata(*operand + 1) {
                         Some(metadata) => metadata,
                         None => {
-                            let error = error::JitError::UnknownMetadata;
+                            let error = error::ParserError::UnknownMetadata;
                             log::error!("Unable to parse value of metadata node: {}", error);
                             return Err(error);
                         }
@@ -828,7 +828,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => *distinct != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata subprogram entry: {}",
                             error
@@ -841,7 +841,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let tag = match record.operands.get(1) {
                     Some(tag) => *tag,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse tag of metadata subprogram entry: {}",
                             error
@@ -864,7 +864,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match record.operands.get(2) {
                     Some(name) => *name,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse name of metadata subprogram entry: {}",
                             error
@@ -875,7 +875,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match self.get_or_create_metadata(name) {
                     Some(name) => name,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!(
                             "Unable to parse name of metadata subprogram entry: {}",
                             error
@@ -888,7 +888,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let size = match record.operands.get(3) {
                     Some(size) => *size,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse size of metadata subprogram entry: {}",
                             error
@@ -901,7 +901,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let alignment = match record.operands.get(4) {
                     Some(alignment) => *alignment,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse alignment of metadata subprogram entry: {}",
                             error
@@ -914,7 +914,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let encoding = match record.operands.get(5) {
                     Some(encoding) => *encoding,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse encoding of metadata subprogram entry: {}",
                             error
@@ -967,7 +967,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => *distinct != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse distinct of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -977,7 +977,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file = match record.operands.get(1) {
                     Some(file) => *file,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse filename of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -985,7 +985,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file = match self.get_or_create_metadata(file) {
                     Some(file) => file,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse filename of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -995,7 +995,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let directory = match record.operands.get(2) {
                     Some(directory) => *directory,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse directory of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -1003,7 +1003,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let directory = match self.get_or_create_metadata(directory) {
                     Some(directory) => directory,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse directory of MetadataCode::File: {}", error);
                         return Err(error);
                     }
@@ -1016,7 +1016,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     let cs_kind = match record.operands.get(3) {
                         Some(cs_kind) => *cs_kind,
                         None => {
-                            let error = error::JitError::InvalidRecordOperandNumber;
+                            let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!(
                                 "Unable to parse checksum kind of MetadataCode::File: {}",
                                 error
@@ -1028,7 +1028,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     let cs = match record.operands.get(4) {
                         Some(cs) => *cs,
                         None => {
-                            let error = error::JitError::InvalidRecordOperandNumber;
+                            let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!(
                                 "Unable to parse checksum of MetadataCode::File: {}",
                                 error
@@ -1054,7 +1054,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     checksum = match self.get_or_create_metadata(cs) {
                         Some(cs) => Some(cs),
                         None => {
-                            let error = error::JitError::UnknownMetadata;
+                            let error = error::ParserError::UnknownMetadata;
                             log::error!(
                                 "Unable to parse checksum of MetadataCode::File: {}",
                                 error
@@ -1070,7 +1070,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     let src = match record.operands.get(5) {
                         Some(src) => *src,
                         None => {
-                            let error = error::JitError::InvalidRecordOperandNumber;
+                            let error = error::ParserError::InvalidRecordOperandNumber;
                             log::error!("Unable to parse source of MetadataCode::File: {}", error);
                             return Err(error);
                         }
@@ -1078,7 +1078,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     source = match self.get_or_create_metadata(src) {
                         Some(src) => Some(src),
                         None => {
-                            let error = error::JitError::UnknownMetadata;
+                            let error = error::ParserError::UnknownMetadata;
                             log::error!("Unable to parse source of MetadataCode::File: {}", error);
                             return Err(error);
                         }
@@ -1101,7 +1101,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => *distinct != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata derived type entry: {}",
                             error
@@ -1114,7 +1114,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let tag = match record.operands.get(1) {
                     Some(tag) => *tag,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse tag of metadata derived type entry: {}",
                             error
@@ -1137,7 +1137,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match record.operands.get(2) {
                     Some(name) => *name,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse name of metadata derived type entry: {}",
                             error
@@ -1151,7 +1151,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file = match record.operands.get(3) {
                     Some(file) => *file,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse file of metadata derived type entry: {}",
                             error
@@ -1165,7 +1165,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let line = match record.operands.get(4) {
                     Some(line) => *line,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse line of metadata derived tpe entry: {}",
                             error
@@ -1178,7 +1178,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let scope = match record.operands.get(5) {
                     Some(scope) => *scope,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse scope of metadata subprogram entry: {}",
                             error
@@ -1192,7 +1192,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let base_type = match record.operands.get(6) {
                     Some(base_type) => *base_type,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse base type of metadata derived type entry: {}",
                             error
@@ -1206,7 +1206,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let size = match record.operands.get(7) {
                     Some(size) => *size,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse size of metadata derived type entry: {}",
                             error
@@ -1219,7 +1219,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let alignment = match record.operands.get(8) {
                     Some(alignment) => *alignment,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse alignment of metadata derived type entry: {}",
                             error
@@ -1232,7 +1232,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let offset = match record.operands.get(9) {
                     Some(offset) => *offset,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse offset of metadata derived type entry: {}",
                             error
@@ -1262,7 +1262,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let extra_data = match record.operands.get(11) {
                     Some(extra_data) => *extra_data,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse extra data of metadata derived type entry: {}",
                             error
@@ -1279,7 +1279,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         x => Some(x - 1),
                     },
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse address space of metadata derived type entry: {}",
                             error
@@ -1292,7 +1292,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let annotations = match record.operands.get(13) {
                     Some(annotations) => *annotations,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse annotations of metadata derived type entry: {}",
                             error
@@ -1327,7 +1327,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => *distinct != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata subroutine type entry: {}",
                             error
@@ -1351,7 +1351,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         }
                     }
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata subroutine type entry: {}",
                             error
@@ -1364,7 +1364,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let ty = match record.operands.get(2) {
                     Some(ty) => *ty,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse type of metadata subroutine type entry: {}",
                             error
@@ -1375,7 +1375,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let ty = match self.get_or_create_metadata(ty) {
                     Some(ty) => ty,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse type of metadata subroutine type entry: {}",
                             error
@@ -1406,7 +1406,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let source_language = match record.operands.get(1) {
                     Some(source_language) => *source_language,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse source language of metadata compile unit entry: {}",
                             error
@@ -1426,7 +1426,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file_name = match record.operands.get(2) {
                     Some(file_name_idx) => *file_name_idx,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse file name of metadata compile unit entry: {}",
                             error
@@ -1437,7 +1437,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file_name = match self.get_or_create_metadata(file_name) {
                     Some(file_name) => file_name,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!(
                             "Unable to parse file name of metadata compile unit entry: {}",
                             error
@@ -1450,7 +1450,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let producer = match record.operands.get(3) {
                     Some(producer) => *producer,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse producer of metadata compile unit entry: {}",
                             error
@@ -1461,7 +1461,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let producer = match self.get_or_create_metadata(producer) {
                     Some(producer) => producer,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!(
                             "Unable to parse producer of metadata comile unit entry: {}",
                             error
@@ -1474,7 +1474,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let optimized = match record.operands.get(4) {
                     Some(optimized) => *optimized != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse optimization flag of metadata compile unit entry: {}",
                             error
@@ -1487,7 +1487,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let flags = match record.operands.get(5) {
                     Some(flags) => *flags,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse flags of metadata compile unit entry: {}",
                             error
@@ -1501,7 +1501,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let runtime_version = match record.operands.get(6) {
                     Some(runtime_version) => *runtime_version,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse runtime version of metadata compile unit entry: {}",
                             error
@@ -1514,7 +1514,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let split_debug_filename = match record.operands.get(7) {
                     Some(split_debug_filename) => *split_debug_filename,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to split split debug filename of metadata compile unit entry: {}",
                             error
@@ -1528,7 +1528,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let emission_kind = match record.operands.get(8) {
                     Some(emission_kind) => *emission_kind,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse emisson kind of metadata compile unit entry: {}",
                             error
@@ -1552,7 +1552,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let enum_types = match record.operands.get(9) {
                     Some(enum_types) => *enum_types,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to split split debug filename of metadata compile unit entry: {}",
                             error
@@ -1566,7 +1566,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let retained_types = match record.operands.get(10) {
                     Some(retained_types) => *retained_types,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to split split debug filename of metadata compile unit entry: {}",
                             error
@@ -1580,7 +1580,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let list_subprograms = match record.operands.get(11) {
                     Some(list_subprograms) => *list_subprograms,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse list subprograms of metadata compile unit entry: {}",
                             error
@@ -1594,7 +1594,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let global_variables = match record.operands.get(12) {
                     Some(global_variables) => *global_variables,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to split split debug filename of metadata compile unit entry: {}",
                             error
@@ -1608,7 +1608,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let imported_entries = match record.operands.get(13) {
                     Some(imported_entries) => *imported_entries,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to split split debug filename of metadata compile unit entry: {}",
                             error
@@ -1649,7 +1649,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => *distinct != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata subprogram entry: {}",
                             error
@@ -1662,7 +1662,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let scope = match record.operands.get(1) {
                     Some(scope) => *scope,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse scope of metadata subprogram entry: {}",
                             error
@@ -1673,7 +1673,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let scope = match self.get_or_create_metadata(scope) {
                     Some(scope) => scope,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!(
                             "Unable to parse scope of metadata subprogram entry: {}",
                             error
@@ -1686,7 +1686,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match record.operands.get(2) {
                     Some(name) => *name,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse name of metadata subprogram entry: {}",
                             error
@@ -1697,7 +1697,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match self.get_or_create_metadata(name) {
                     Some(name) => name,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!(
                             "Unable to parse name of metadata subprogram entry: {}",
                             error
@@ -1710,7 +1710,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let linkage_name = match record.operands.get(3) {
                     Some(linkage_name) => *linkage_name,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse linkage name of metadata subprogram entry: {}",
                             error
@@ -1724,7 +1724,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file = match record.operands.get(4) {
                     Some(file) => *file,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse file of metadata subprogram entry: {}",
                             error
@@ -1738,7 +1738,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let line = match record.operands.get(5) {
                     Some(line) => *line,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse line of metadata subprogram entry: {}",
                             error
@@ -1751,7 +1751,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let ty = match record.operands.get(6) {
                     Some(ty) => *ty,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse ty of metadata subprogram entry: {}", error);
                         return Err(error);
                     }
@@ -1789,7 +1789,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => (*distinct & 0b1) != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata local-variable entry: {}",
                             error
@@ -1802,7 +1802,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let scope = match record.operands.get(1) {
                     Some(scope) => *scope,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse scope of metadata local-variable entry: {}",
                             error
@@ -1816,7 +1816,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match record.operands.get(2) {
                     Some(name) => *name,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse name of metadata local-variable entry: {}",
                             error
@@ -1827,7 +1827,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let name = match self.get_or_create_metadata(name) {
                     Some(name) => name,
                     None => {
-                        let error = error::JitError::UnknownMetadata;
+                        let error = error::ParserError::UnknownMetadata;
                         log::error!(
                             "Unable to parse name of metadata local-variable entry: {}",
                             error
@@ -1840,7 +1840,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let file = match record.operands.get(3) {
                     Some(file) => *file,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse file of metadata local-variable entry: {}",
                             error
@@ -1854,7 +1854,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let line = match record.operands.get(4) {
                     Some(line) => *line,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse line of metadata local-variable entry: {}",
                             error
@@ -1867,7 +1867,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let ty = match record.operands.get(5) {
                     Some(ty) => *ty,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse ty of metadata local-variable entry: {}",
                             error
@@ -1881,7 +1881,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let arg_nr = match record.operands.get(6) {
                     Some(arg_nr) => *arg_nr,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse arg_nr of metadata local-variable entry: {}",
                             error
@@ -1905,7 +1905,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         }
                     }
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse debug info flag of metadata local-variable entry: {}",
                             error
@@ -1918,7 +1918,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let alignment = match record.operands.get(8) {
                     Some(alignment) => *alignment,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse alignment of metadata local-variable entry: {}",
                             error
@@ -1931,7 +1931,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let annotations = match record.operands.get(9) {
                     Some(annotations) => *annotations,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse annotations of metadata local-variable entry: {}",
                             error
@@ -1961,7 +1961,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let distinct = match record.operands.get(0) {
                     Some(distinct) => (*distinct & 0b1) != 0,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to parse distinct flag of metadata local-variable entry: {}",
                             error

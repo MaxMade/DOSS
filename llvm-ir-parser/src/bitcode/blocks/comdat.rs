@@ -49,12 +49,12 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Comdat>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Comdat>, error::ParserError> {
         /* Parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table offset of comdat entry: {}",
                     error
@@ -67,7 +67,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
         let strtab_size = match record.operands.get(1) {
             Some(strtab_size) => *strtab_size,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!(
                     "Unable to read string table size of comdat entry: {}",
                     error
@@ -80,7 +80,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
         let selection_kind = match record.operands.get(2) {
             Some(selection_kind) => *selection_kind,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read selection kind of comdat entry: {}", error);
                 return Err(error);
             }

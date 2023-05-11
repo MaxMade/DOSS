@@ -23,7 +23,7 @@ impl Display for ChecksumKind {
 }
 
 impl TryFrom<usize> for ChecksumKind {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::MD5 as usize {
@@ -33,7 +33,7 @@ impl TryFrom<usize> for ChecksumKind {
         } else if value == Self::SHA256 as usize {
             return Ok(Self::SHA256);
         } else {
-            let error = error::JitError::InvalidChecksumKindCode { code: value };
+            let error = error::ParserError::InvalidChecksumKindCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

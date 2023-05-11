@@ -174,11 +174,11 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         &mut self,
         idx: isize,
         context: ty::TypeRef,
-    ) -> Result<OperandRef, error::JitError> {
+    ) -> Result<OperandRef, error::ParserError> {
         let operand = match self.get_or_create_operand_rev(idx) {
             Some(operand) => operand,
             None => {
-                let error = error::JitError::UnknownOperand;
+                let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to get plain operand: {}", error);
                 return Err(error);
             }

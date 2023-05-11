@@ -23,7 +23,7 @@ impl Display for PreemptionSpecifierCode {
 }
 
 impl TryFrom<usize> for PreemptionSpecifierCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::DSOPreemptable as usize {
@@ -31,7 +31,7 @@ impl TryFrom<usize> for PreemptionSpecifierCode {
         } else if value == Self::DSOLocal as usize {
             Ok(Self::DSOLocal)
         } else {
-            let error = error::JitError::InvalidPreemptionSpecifierCode { code: value };
+            let error = error::ParserError::InvalidPreemptionSpecifierCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

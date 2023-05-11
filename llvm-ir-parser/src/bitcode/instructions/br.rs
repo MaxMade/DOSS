@@ -140,13 +140,13 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Br>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Br>, error::ParserError> {
         /* Check for conditional/unconditional br instruction. */
         if record.operands.len() == 1 {
             let dst = match record.operands.get(0) {
                 Some(dst) => *dst,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to process destination basic block ID of br instruction: {}",
                         error
@@ -173,7 +173,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             let function = match self.functions.get(self.current_function_idx) {
                 Some(function) => function,
                 None => {
-                    let error = error::JitError::UnknownFunction;
+                    let error = error::ParserError::UnknownFunction;
                     log::error!("Unable to identify surrounding function of br: {}", error);
                     return Err(error);
                 }
@@ -188,7 +188,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             let if_true_dst = match record.operands.get(0) {
                 Some(if_true_dst) => *if_true_dst,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!("Unable to process destination basic block ID (true branch) of br instruction: {}", error);
                     return Err(error);
                 }
@@ -197,7 +197,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             let if_false_dst = match record.operands.get(1) {
                 Some(if_false_dst) => *if_false_dst,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!("Unable to process destination basic block ID (false branch) of br instruction: {}", error);
                     return Err(error);
                 }
@@ -206,7 +206,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             let condition = match record.operands.get(2) {
                 Some(condition) => *condition,
                 None => {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!("Unable to process condition operand of br: {}", error);
                     return Err(error);
                 }
@@ -214,7 +214,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             let condition = match self.get_or_create_operand_rev(condition.try_into().unwrap()) {
                 Some(constant) => constant,
                 None => {
-                    let error = error::JitError::UnknownOperand;
+                    let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process condition operand type of br: {}", error);
                     return Err(error);
                 }
@@ -238,7 +238,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             let function = match self.functions.get(self.current_function_idx) {
                 Some(function) => function,
                 None => {
-                    let error = error::JitError::UnknownFunction;
+                    let error = error::ParserError::UnknownFunction;
                     log::error!("Unable to identify surrounding function of br: {}", error);
                     return Err(error);
                 }
@@ -251,7 +251,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             return Ok(PhantomData::default());
         }
 
-        let error = error::JitError::InvalidRecordOperandNumber;
+        let error = error::ParserError::InvalidRecordOperandNumber;
         log::error!("Unable to process br instruction: {}", error);
         return Err(error);
     }

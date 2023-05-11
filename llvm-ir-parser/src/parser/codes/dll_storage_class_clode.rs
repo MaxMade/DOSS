@@ -28,7 +28,7 @@ impl Display for DLLStorageClassCode {
 }
 
 impl TryFrom<usize> for DLLStorageClassCode {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::Default as usize {
@@ -38,7 +38,7 @@ impl TryFrom<usize> for DLLStorageClassCode {
         } else if value == Self::DLLExport as usize {
             Ok(Self::DLLExport)
         } else {
-            let error = error::JitError::InvalidDLLStorageClassCode { code: value };
+            let error = error::ParserError::InvalidDLLStorageClassCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }

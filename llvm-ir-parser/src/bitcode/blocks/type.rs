@@ -499,12 +499,12 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
     fn process_abbrev_record(
         &mut self,
         record: record::AbbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Type>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Type>, error::ParserError> {
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
-                let error = error::JitError::InvalidRecordOperandNumber;
+                let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to parse code of module entry: {}", error);
                 return Err(error);
             }
@@ -512,7 +512,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
         let code = match code {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             _ => {
-                let error = error::JitError::InvalidRecordOperandType;
+                let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse code of module entry: {}", error);
                 return Err(error);
             }
@@ -539,7 +539,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let ty_idx = match record.values.get(1) {
                     Some(ty_idx) => ty_idx,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
@@ -548,7 +548,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let ty_idx = match ty_idx {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
@@ -560,7 +560,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let addr_space = match record.values.get(2) {
                     Some(addr_space) => addr_space,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read address space of type entry: {}", error);
                         return Err(error);
                     }
@@ -569,7 +569,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let addr_space = match addr_space {
                     record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::UnknownType;
+                        let error = error::ParserError::UnknownType;
                         log::error!("Unable to read pointer type of type entry: {}", error);
                         return Err(error);
                     }
@@ -588,7 +588,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let len = match record.values.get(1) {
                     Some(len) => len,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read array length of type entry: {}", error);
                         return Err(error);
                     }
@@ -598,7 +598,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                     | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read array length of type entry: {}", error);
                         return Err(error);
                     }
@@ -608,7 +608,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let ty_idx = match record.values.get(2) {
                     Some(ty_idx) => ty_idx,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read array type of type entry: {}", error);
                         return Err(error);
                     }
@@ -618,7 +618,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                     | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read array type of type entry: {}", error);
                         return Err(error);
                     }
@@ -651,7 +651,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let packed = match record.values.get(1) {
                     Some(packed) => packed,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read packed flag of type entry: {}", error);
                         return Err(error);
                     }
@@ -660,7 +660,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let packed = match packed {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value == 1,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read packed flag of type entry: {}", error);
                         return Err(error);
                     }
@@ -670,7 +670,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match record.values.get(2) {
                     Some(tys) => tys,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to read struct member types of type entry: {}",
                             error
@@ -682,7 +682,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match tys {
                     record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read struct member types of type entry: {}",
                             error
@@ -703,7 +703,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         }
 
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read member type of type entry: {}", error);
                             return Err(error);
                         }
@@ -726,7 +726,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match record.values.get(1) {
                     Some(tys) => tys,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read name of type entry: {}", error);
                         return Err(error);
                     }
@@ -735,7 +735,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match tys {
                     record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read name of type entry: {}", error);
                         return Err(error);
                     }
@@ -749,7 +749,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         }
 
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read name of type entry: {}", error);
                             return Err(error);
                         }
@@ -764,7 +764,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let packed = match record.values.get(1) {
                     Some(packed) => packed,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read packed flag of type entry: {}", error);
                         return Err(error);
                     }
@@ -773,7 +773,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let packed = match packed {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value == 1,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read packed flag of type entry: {}", error);
                         return Err(error);
                     }
@@ -783,7 +783,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match record.values.get(2) {
                     Some(tys) => tys,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to read struct member types of type entry: {}",
                             error
@@ -795,7 +795,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match tys {
                     record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read struct member types of type entry: {}",
                             error
@@ -816,7 +816,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         }
 
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read member type of type entry: {}", error);
                             return Err(error);
                         }
@@ -842,7 +842,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let variadic = match record.values.get(1) {
                     Some(variadic) => variadic,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read variadic flag of type entry: {}", error);
                         return Err(error);
                     }
@@ -851,7 +851,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let variadic = match variadic {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value == 1,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read variadic flag of type entry: {}", error);
                         return Err(error);
                     }
@@ -861,7 +861,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match record.values.get(2) {
                     Some(tys) => tys,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to read function return/parameter types of type entry: {}",
                             error
@@ -873,7 +873,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let tys = match tys {
                     record::AbbreviatedRecordOperand::ArrayOperand { values } => values,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read function return/parameter types of type entry: {}",
                             error
@@ -884,7 +884,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Ensure existance of return type (at least) */
                 if tys.len() == 0 {
-                    let error = error::JitError::InvalidRecordOperandNumber;
+                    let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!(
                         "Unable to read function return type of type entry: {}",
                         error
@@ -904,7 +904,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                         }
 
                         _ => {
-                            let error = error::JitError::InvalidRecordOperandType;
+                            let error = error::ParserError::InvalidRecordOperandType;
                             log::error!(
                                 "Unable to read function return/parameter type of type entry: {}",
                                 error
@@ -933,7 +933,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let addr_space = match record.values.get(1) {
                     Some(addr_space) => addr_space,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!(
                             "Unable to read address space field of OpaquePointer for type entry: {}",
                             error
@@ -947,7 +947,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
                     record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
                     _ => {
-                        let error = error::JitError::InvalidRecordOperandType;
+                        let error = error::ParserError::InvalidRecordOperandType;
                         log::error!(
                             "Unable to read address space field of OpaquePointer for type entry: {}",
                             error
@@ -974,7 +974,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
     fn process_unabbrev_record(
         &mut self,
         record: record::UnabbreviatedRecord,
-    ) -> Result<core::marker::PhantomData<Type>, error::JitError> {
+    ) -> Result<core::marker::PhantomData<Type>, error::ParserError> {
         /* Parse record code */
         let code = match codes::type_code::TypeCode::try_from(record.code) {
             Ok(code) => code,
@@ -990,7 +990,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let len = match record.operands.get(0) {
                     Some(len) => *len,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse len of type number of entries: {}", error);
                         return Err(error);
                     }
@@ -1037,7 +1037,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let name = match self.current_name_struct_type.take() {
                     Some(name) => name,
                     None => {
-                        let error = error::JitError::UnknownType;
+                        let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse name of opaque type: {}", error);
                         return Err(error);
                     }
@@ -1054,7 +1054,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let width = match record.operands.get(0) {
                     Some(width) => *width,
                     None => {
-                        let error = error::JitError::InvalidRecordOperandNumber;
+                        let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse integer type: {}", error);
                         return Err(error);
                     }

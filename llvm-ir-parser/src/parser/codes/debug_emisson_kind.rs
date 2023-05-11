@@ -25,7 +25,7 @@ impl Display for DebugEmissionKind {
 }
 
 impl TryFrom<usize> for DebugEmissionKind {
-    type Error = error::JitError;
+    type Error = error::ParserError;
 
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value == Self::NoDebug as usize {
@@ -37,7 +37,7 @@ impl TryFrom<usize> for DebugEmissionKind {
         } else if value == Self::DebugDirectivesOnly as usize {
             return Ok(Self::DebugDirectivesOnly);
         } else {
-            let error = error::JitError::InvalidEmissionKindCode { code: value };
+            let error = error::ParserError::InvalidEmissionKindCode { code: value };
             log::error!("{}", error);
             return Err(error);
         }
