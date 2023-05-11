@@ -44,6 +44,20 @@ pub struct Phi {
     pub src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
 }
 
+impl Phi {
+    /// Create new `phi` instruction.
+    pub fn new(
+        dst_operand: operand::OperandRef,
+        src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            dst_operand,
+            src_operands,
+        }
+    }
+}
+
 impl ProgramCounter for Phi {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

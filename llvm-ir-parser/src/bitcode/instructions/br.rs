@@ -53,6 +53,31 @@ pub struct Br {
     pub if_false_dst: Option<program_counter::PC>,
 }
 
+impl Br {
+    /// Create new `br` instruction.
+    pub fn new(
+        condition: Option<operand::OperandRef>,
+        dst_label: Option<basic_block::BasicBlockID>,
+        if_true_dst_label: Option<basic_block::BasicBlockID>,
+        if_false_dst_label: Option<basic_block::BasicBlockID>,
+        dst: Option<program_counter::PC>,
+        if_true_dst: Option<program_counter::PC>,
+        if_false_dst: Option<program_counter::PC>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            condition,
+            dst_label,
+            if_true_dst_label,
+            if_false_dst_label,
+            dst,
+            if_true_dst,
+            if_false_dst,
+        }
+    }
+}
+
+
 impl ProgramCounter for Br {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

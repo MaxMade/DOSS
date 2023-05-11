@@ -50,6 +50,27 @@ pub struct Gep {
     pub offsets: Vec<operand::OperandRef>,
 }
 
+impl Gep {
+    /// Create new `getelementptr` instruction.
+    pub fn new(
+        in_bounds: bool,
+        src_ty: ty::TypeRef,
+        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandRef,
+        offsets: Vec<operand::OperandRef>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            in_bounds,
+            src_ty,
+            src_operand,
+            dst_operand,
+            offsets,
+
+        }
+    }
+}
+
 impl ProgramCounter for Gep {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

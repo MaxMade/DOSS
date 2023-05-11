@@ -61,6 +61,38 @@ pub struct CompareExchange {
     pub alignment: usize,
 }
 
+impl CompareExchange {
+    /// Create new `cmpxchg` instruction.
+    pub fn new(
+        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandRef,
+        expected_value: operand::OperandRef,
+        next_value: operand::OperandRef,
+        volatile: bool,
+        weak: bool,
+        ssid: parser::codes::opcode::SyncScope,
+        success_ordering: parser::codes::opcode::AtomicOrderingCode,
+        failure_ordering: parser::codes::opcode::AtomicOrderingCode,
+        alignment: usize,
+    ) -> Self {
+        Self {
+            pc: 0,
+            src_operand,
+            dst_operand,
+            expected_value,
+            next_value,
+            volatile,
+            weak,
+            ssid,
+            success_ordering,
+            failure_ordering,
+            alignment,
+
+        }
+    }
+}
+
+
 impl ProgramCounter for CompareExchange {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

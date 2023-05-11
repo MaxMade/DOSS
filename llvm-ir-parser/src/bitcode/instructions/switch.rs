@@ -54,6 +54,28 @@ pub struct Switch {
     pub labels_dst: Vec<program_counter::PC>,
 }
 
+impl Switch {
+    /// Create new `switch` instruction.
+    pub fn new(
+        condition: operand::OperandRef,
+        values: Vec<operand::OperandRef>,
+        default_label: basic_block::BasicBlockID,
+        labels: Vec<basic_block::BasicBlockID>,
+        default_label_dst: program_counter::PC,
+        labels_dst: Vec<program_counter::PC>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            condition,
+            values,
+            default_label,
+            labels,
+            default_label_dst,
+            labels_dst,
+        }
+    }
+}
+
 impl ProgramCounter for Switch {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

@@ -46,6 +46,24 @@ pub struct Select {
     pub false_operand: operand::OperandRef,
 }
 
+impl Select {
+    /// Create new `select` instruction.
+    pub fn new(
+        condition: operand::OperandRef,
+        dst_operand: operand::OperandRef,
+        true_operand: operand::OperandRef,
+        false_operand: operand::OperandRef,
+    ) -> Self {
+        Self {
+            pc: 0,
+            condition,
+            dst_operand,
+            true_operand,
+            false_operand,
+        }
+    }
+}
+
 impl ProgramCounter for Select {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

@@ -34,6 +34,15 @@ pub struct Unreachable {
     pub(crate) pc: program_counter::PC,
 }
 
+impl Unreachable {
+    /// Create new `unreachable` instruction.
+    pub fn new() -> Self {
+        Self {
+            pc: 0,
+        }
+    }
+}
+
 impl ProgramCounter for Unreachable {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

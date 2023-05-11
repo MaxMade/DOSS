@@ -94,6 +94,26 @@ pub struct CastOp {
     pub opcode: codes::opcode::CastOpcode,
 }
 
+impl CastOp {
+    /// Create new `castop` instruction.
+    pub fn new(
+        dst_ty: ty::TypeRef,
+        src_ty: ty::TypeRef,
+        dst_operand: operand::OperandRef,
+        src_operand: operand::OperandRef,
+        opcode: codes::opcode::CastOpcode,
+    ) -> Self {
+        Self {
+            pc: 0,
+            dst_ty,
+            src_ty,
+            dst_operand,
+            src_operand,
+            opcode,
+        }
+    }
+}
+
 impl ProgramCounter for CastOp {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

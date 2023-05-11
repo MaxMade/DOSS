@@ -44,6 +44,25 @@ pub struct ICmp {
     pub kind: codes::opcode::CmpPredicateCodes,
 }
 
+impl ICmp {
+    /// Create new `icmp` instruction.
+    pub fn new(
+        dst_operand: operand::OperandRef,
+        left_src_operand: operand::OperandRef,
+        right_src_operand: operand::OperandRef,
+        kind: codes::opcode::CmpPredicateCodes,
+    ) -> Self {
+        Self {
+            pc: 0,
+            dst_operand,
+            left_src_operand,
+            right_src_operand,
+            kind,
+
+        }
+    }
+}
+
 impl ProgramCounter for ICmp {
     fn get_pc(&self) -> program_counter::PC {
         self.pc

@@ -41,6 +41,23 @@ pub struct ExtractValue {
     pub indices: Vec<usize>,
 }
 
+impl ExtractValue {
+    /// Create new `extractvalue` instruction.
+    pub fn new(
+        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandRef,
+        indices: Vec<usize>,
+    ) -> Self {
+        Self {
+            pc: 0,
+            src_operand,
+            dst_operand,
+            indices,
+
+        }
+    }
+}
+
 impl ProgramCounter for ExtractValue {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
