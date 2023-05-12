@@ -1,3 +1,4 @@
+/// Type abstraction of an Program Counter.
 pub type PC = usize;
 
 pub trait ProgramCounter {
