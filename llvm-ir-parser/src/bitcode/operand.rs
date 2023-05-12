@@ -19,6 +19,11 @@ use super::reference;
 /// Internally, all operands are organizied in form of a stack.
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum Operand {
+    /// Uninitialized operand.
+    ///
+    /// The LLVM specification allows forward-references to (yet) non-existing operands. Therefore,
+    /// the parser will make use of this special operand type to resolve the actual target at some
+    /// later point where all operands are known.
     __UNINITIALIZED,
     /// Constant.
     ///
@@ -39,7 +44,6 @@ pub enum Operand {
 }
 
 impl Operand {
-    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         match self {
             Operand::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
@@ -50,7 +54,6 @@ impl Operand {
         }
     }
 
-    #[allow(dead_code)]
     pub fn alignment(&self) -> usize {
         match self {
             Operand::__UNINITIALIZED => {
