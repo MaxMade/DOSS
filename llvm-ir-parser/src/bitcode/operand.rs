@@ -9,7 +9,6 @@ use crate::bitcode::local_variable;
 use crate::bitcode::reference;
 use crate::parser::bitcode_reader;
 
-
 /// Instruction Operand
 ///
 /// Each instruction operand is either a constant, function, global variable or local varible.

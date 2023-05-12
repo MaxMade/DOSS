@@ -363,7 +363,6 @@ impl Type {
     /// Get offset of nth member.
     ///
     /// * `mem_idx`: 0-based member index.
-    #[allow(dead_code)]
     pub fn offset_of(&self, mem_idx: usize) -> Option<usize> {
         match self {
             Type::__UNINITIALIZED => None,

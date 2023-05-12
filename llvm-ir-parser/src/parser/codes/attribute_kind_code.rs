@@ -486,7 +486,6 @@ impl AttributeKindCode {
     /// let attribute = attribute_kind_code::AttributeKindCode::AlwaysInline;
     /// assert_eq!(attribute.is_function_attribute(), true);
     /// ```
-    #[allow(dead_code)]
     pub fn is_function_attribute(&self) -> bool {
         match self {
             AttributeKindCode::Alignment => true,
@@ -592,7 +591,6 @@ impl AttributeKindCode {
     /// let attribute = attribute_kind_code::AttributeKindCode::Alignment;
     /// assert_eq!(attribute.is_parameter_return_attribute(), true);
     /// ```
-    #[allow(dead_code)]
     pub fn is_parameter_return_attribute(&self) -> bool {
         match self {
             AttributeKindCode::Alignment => true,

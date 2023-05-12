@@ -32,20 +32,23 @@ use crate::parser::codes;
 #[derive(Debug)]
 pub struct GlobalVariable {
     /// **Internal** offset within string table.
+    #[allow(dead_code)]
     pub(crate) strtab_offset: usize,
     /// **Internal** size within string table.
+    #[allow(dead_code)]
     pub(crate) strtab_size: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     #[allow(dead_code)]
-    pub(crate) section: usize,
-    pub(crate) explicit_ty: ty::TypeRef,
+    pub(crate) section_idx: usize,
 
     /// Variable identifier.
     pub identifier: String,
     /// Initializer value.
     pub initializer: Option<operand::OperandRef>,
-    /// Variable type.
+    /// Variable type (defaults to opaque pointer).
     pub ty: ty::TypeRef,
+    /// Explicit variable type (if any).
+    pub explicit_ty: ty::TypeRef,
     /// Required alignment of variable.
     pub alignment: usize,
     /// Linkage.
@@ -90,7 +93,7 @@ impl GlobalVariable {
         Self {
             strtab_offset: 0,
             strtab_size: 0,
-            section,
+            section_idx: section,
             explicit_ty,
             identifier,
             initializer,
@@ -108,14 +111,6 @@ impl GlobalVariable {
         }
     }
 
-    /// Get explicit type
-    ///
-    /// In general, all global variable are treated as pointers and thus will be typed as an opaque
-    /// pointer. To get its explicit type, this function can be used.
-    pub fn get_explicit_type(&self) -> ty::TypeRef {
-        self.explicit_ty.clone()
-    }
-
     /// Set identifier of `GlobalVariable`.
     ///
     /// * `identifier`: Target identifier
@@ -129,7 +124,6 @@ impl GlobalVariable {
     /// This function will invoke `Type::size()` to determine the size of the global variable which
     /// may panics.
     /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
-    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         return self.ty.as_ref().size();
     }
@@ -442,7 +436,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
-            section,
+            section_idx: section,
             explicit_ty,
             identifier: "?".to_string(),
             initializer,
@@ -938,7 +932,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
-            section,
+            section_idx: section,
             explicit_ty,
             identifier: "?".to_string(),
             initializer,
