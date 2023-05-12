@@ -1,5 +1,4 @@
 use crate::bitcode::blocks::r#type::Typed;
-use crate::error;
 use core::fmt::Display;
 
 use crate::bitcode::blocks::constant;
@@ -7,11 +6,9 @@ use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::local_variable;
-
+use crate::bitcode::reference;
 use crate::parser::bitcode_reader;
 
-use super::instructions::instruction;
-use super::reference;
 
 /// Instruction Operand
 ///
