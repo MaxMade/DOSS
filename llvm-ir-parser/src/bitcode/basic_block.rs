@@ -38,7 +38,7 @@ impl BasicBlock {
     /// Create a new basic block.
     ///
     /// * `id`: Basic Block ID.
-    pub(crate) fn new(id: BasicBlockID) -> Self {
+    pub fn new(id: BasicBlockID) -> Self {
         BasicBlock {
             id,
             instructions: Vec::new(),
@@ -50,16 +50,14 @@ impl BasicBlock {
     /// Add a new predecessors.
     ///
     /// * `basic_block`: Predecessor.
-    #[allow(dead_code)]
-    pub(crate) fn add_predecessor(&mut self, basic_block: &BasicBlock) {
+    pub fn add_predecessor(&mut self, basic_block: &BasicBlock) {
         self.predecessors.insert(basic_block.id);
     }
 
     /// Add a new successors.
     ///
     /// * `basic_block`: Successor.
-    #[allow(dead_code)]
-    pub(crate) fn add_successor(&mut self, basic_block: &BasicBlock) {
+    pub fn add_successor(&mut self, basic_block: &BasicBlock) {
         self.successors.insert(basic_block.id);
     }
 
