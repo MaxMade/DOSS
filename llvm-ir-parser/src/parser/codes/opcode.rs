@@ -744,7 +744,7 @@ impl Display for CallMarkersFlag {
 }
 
 impl CallMarkersFlag {
-    pub fn try_from(value: usize) -> Result<Vec<Self>, error::ParserError> {
+    pub(crate) fn try_from(value: usize) -> Result<Vec<Self>, error::ParserError> {
         let mut ret = Vec::new();
 
         if (value & (1 << Self::Tail as usize)) != 0 {

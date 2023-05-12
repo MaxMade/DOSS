@@ -40,7 +40,7 @@ impl AbbreviationDefinition {
     /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
     /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     /// * [`InvalidAbbreviationOperandCode`](crate::error::ParserError::InvalidAbbreviationOperandCode)
-    pub fn parse(
+    pub(crate) fn parse(
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
         /* Try to read number of operands */
@@ -163,7 +163,7 @@ impl AbbreviationDefinitionOperand {
     /// * [`IntegerOverflow`](crate::error::ParserError::IntegerOverflow)
     /// * [`UnexpectedEOF`](crate::error::ParserError::UnexpectedEOF)
     /// * [`InvalidAbbreviationOperandCode`](crate::error::ParserError::InvalidAbbreviationOperandCode)
-    pub fn parse(
+    pub(crate) fn parse(
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
         /* Try to read operand type (Part 1) */

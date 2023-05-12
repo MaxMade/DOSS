@@ -35,7 +35,7 @@ impl AbbreviatedRecord {
     ///
     /// * `defintion`: Abbreviation definition
     /// * `bitreader`: Bitstream reader
-    pub fn parse(
+    pub(crate) fn parse(
         defintion: &bitcode::abbreviation_definition::AbbreviationDefinition,
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
@@ -229,7 +229,7 @@ impl AbbreviatedRecordOperand {
     ///
     /// * `operand`: Operand of the abbreviation definition.
     /// * `bitreader`: Bitstream reader.
-    pub fn parse(
+    pub(crate) fn parse(
         operand: &bitcode::abbreviation_definition::AbbreviationDefinitionOperand,
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
@@ -371,7 +371,7 @@ impl UnabbreviatedRecord {
     ///
     /// * `defintion`: Abbreviation definition
     /// * `bitreader`: Bitstream reader
-    pub fn parse(
+    pub(crate) fn parse(
         bitreader: &mut parser::bit_reader::BitReader,
     ) -> Result<Self, error::ParserError> {
         /* Try to read code */

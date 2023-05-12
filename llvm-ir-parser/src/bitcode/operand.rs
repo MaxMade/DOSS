@@ -98,7 +98,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand
-    pub fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandRef> {
+    pub(crate) fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;
@@ -127,7 +127,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Add operand to internal operand stack.
     ///
     /// * `operand`: New operand.
-    pub fn add_operand(&mut self, operand: Operand) -> OperandRef {
+    pub(crate) fn add_operand(&mut self, operand: Operand) -> OperandRef {
         // Add new default entry (if necessary)
         while self.current_operand_idx >= self.operands.len() {
             self.operands
@@ -147,7 +147,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get constant form internal operand stack
     ///
     /// * `idx`: Index of the referenced operand
-    pub fn get_or_create_operand(&mut self, idx: usize) -> OperandRef {
+    pub(crate) fn get_or_create_operand(&mut self, idx: usize) -> OperandRef {
         // In case of a forward reference, create default value entry
         while idx >= self.operands.len() {
             self.operands
@@ -161,7 +161,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Add constant to internal operand stack.
     ///
     /// * `constant`: New constant
-    pub fn add_constant(&mut self, constant: constant::ConstantRef) {
+    pub(crate) fn add_constant(&mut self, constant: constant::ConstantRef) {
         self.add_operand(Operand::Constant(constant));
     }
 
@@ -173,7 +173,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// * `idx`: Index of the referenced operand
     /// * `context`: Type context.
     #[allow(dead_code)]
-    pub fn get_plain_operand(
+    pub(crate) fn get_plain_operand(
         &mut self,
         idx: isize,
         context: ty::TypeRef,
