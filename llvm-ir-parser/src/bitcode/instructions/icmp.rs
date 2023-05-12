@@ -25,7 +25,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 ///
 /// # Syntax
 ///
-/// ```ignore
+/// ```llvm
 /// <result> = icmp <cond> <ty> <op1>, <op2>
 /// ```
 ///

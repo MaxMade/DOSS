@@ -32,13 +32,15 @@ pub enum AbbreviationOperandCode {
     ///
     /// This operand takes no extra data, but is emitted as a fixed-width 6 bit value, encoding
     /// character as follows:
-    /// ```ignore
-    /// 'a' .. 'z' ---  0 .. 25
-    /// 'A' .. 'Z' --- 26 .. 51
-    /// '0' .. '9' --- 52 .. 61
-    /// '.' --- 62
-    /// '_' --- 63
-    /// ```
+    ///
+    /// | Character | Numeric value |
+    /// |:---------:|:-------------:|
+    /// | `a` - `z` |  0 - 25       |
+    /// | `A` - `Z` | 26 - 51       |
+    /// | `0` - `9` | 52 - 61       |
+    /// | `.`       | 62            |
+    /// | `_`       | 63            |
+    ///
     /// The Char6EncodedOperand will typically follow the ArrayEncodedOperand to be used as a
     /// artificial string operand.
     ///

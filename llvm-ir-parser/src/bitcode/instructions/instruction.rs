@@ -42,7 +42,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = alloca [inalloca] <type> [, <ty> <NumElements>] [, align <alignment>] [, addrspace(<num>)] ; yields type addrspace(num)*:result
     /// ```
     ///
@@ -52,7 +52,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// store [volatile] <ty> <value>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.group !<empty_node>]                ; yields void
     /// store atomic [volatile] <ty> <value>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>] ; yields void
     /// ```
@@ -63,7 +63,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = load [volatile] <ty>, ptr <pointer>[, align <alignment>][, !nontemporal !<nontemp_node>][, !invariant.load !<empty_node>][, !invariant.group !<empty_node>][, !nonnull !<empty_node>][, !dereferenceable !<deref_bytes_node>][, !dereferenceable_or_null !<deref_bytes_node>][, !align !<align_node>][, !noundef !<empty_node>]
     /// <result> = load atomic [volatile] <ty>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>]
     /// ```
@@ -74,7 +74,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// ret <type> <value>       ; Return a value from a non-void function
     /// ret void                 ; Return from void function
     /// ```
@@ -84,7 +84,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = [tail | musttail | notail ] call [fast-math flags] [cconv] [ret attrs] [addrspace(<num>)]
     ///            <ty>|<fnty> <fnptrval>(<function args>) [fn attrs] [ operand bundles ]
     /// ```
@@ -98,7 +98,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = icmp <cond> <ty> <op1>, <op2>
     /// ```
     ///
@@ -112,7 +112,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// br i1 <cond>, label <iftrue>, label <iffalse>
     /// br label <dest>
     /// ```
@@ -134,7 +134,7 @@ pub enum Instruction {
     ///
     /// ## Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = trunc <ty> <value> to <ty2>
     /// ```
     ///
@@ -144,7 +144,7 @@ pub enum Instruction {
     ///
     /// ## Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = zext <ty> <value> to <ty2>
     /// ```
     ///
@@ -154,7 +154,7 @@ pub enum Instruction {
     ///
     /// ## Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = sext <ty> <value> to <ty2>
     /// ```
     ///
@@ -164,7 +164,7 @@ pub enum Instruction {
     ///
     /// ## Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = ptrtoint <ty> <value> to <ty2>
     /// ```
     ///
@@ -174,7 +174,7 @@ pub enum Instruction {
     ///
     /// ## Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = inttoptr <ty> <value> to <ty2>
     /// ```
     ///
@@ -184,7 +184,7 @@ pub enum Instruction {
     ///
     /// ## Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = bitcast <ty> <value> to <ty2>
     /// ```
     ///
@@ -202,7 +202,7 @@ pub enum Instruction {
     /// The instruction can also be used to calculate a vector of such addresses.
     ///
     /// # Syntax
-    /// ```ignore
+    /// ```llvm
     /// <result> = getelementptr <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
     /// <result> = getelementptr inbounds <ty>, ptr <ptrval>{, [inrange] <ty> <idx>}*
     /// <result> = getelementptr <ty>, <N x ptr> <ptrval>, [inrange] <vector index type> <idx>
@@ -216,7 +216,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = phi [fast-math-flags] <ty> [ <val0>, <label0>], ...
     /// ```
     ///
@@ -230,7 +230,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
     /// ```
     ///
@@ -244,7 +244,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// switch <intty> <value>, label <defaultdest> [ <intty> <val>, label <dest> ... ]
     /// ```
     ///
@@ -256,7 +256,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = select [fast-math flags] selty <cond>, <ty> <val1>, <ty> <val2>
     /// ```
     ///
@@ -268,7 +268,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// <result> = extractvalue <aggregate type> <val>, <idx>{, <idx>}*
     /// ```
     ///
@@ -280,7 +280,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// cmpxchg [weak] [volatile] ptr <pointer>, <ty> <cmp>, <ty> <new> [syncscope("<target-scope>")] <success ordering> <failure ordering>[, align <alignment>] ; yields  { ty, i1 }
     /// ```
     ///
@@ -292,7 +292,7 @@ pub enum Instruction {
     ///
     /// # Syntax
     ///
-    /// ```ignore
+    /// ```llvm
     /// atomicrmw [volatile] <operation> ptr <pointer>, <ty> <value> [syncscope("<target-scope>")] <ordering>[, align <alignment>]
     /// ```
     ///
