@@ -41,11 +41,11 @@ impl<'a> BitReader<'a> {
         return (u8::BITS as usize) * self.array_index + self.bit_offset;
     }
 
-    pub fn reached_eof(&self) -> bool {
+    pub(crate) fn reached_eof(&self) -> bool {
         self.array_index >= self.input.len()
     }
 
-    pub fn align(&mut self, alignment: usize) -> Result<(), error::ParserError> {
+    pub(crate) fn align(&mut self, alignment: usize) -> Result<(), error::ParserError> {
         while self.get_bit_offset() % alignment != 0 {
             match self.get_next_bit() {
                 Ok(_) => { /* Nothing to do here */ }
@@ -60,7 +60,10 @@ impl<'a> BitReader<'a> {
         return Ok(());
     }
 
-    pub fn get_fixed_width_integer(&mut self, bits: usize) -> Result<usize, error::ParserError> {
+    pub(crate) fn get_fixed_width_integer(
+        &mut self,
+        bits: usize,
+    ) -> Result<usize, error::ParserError> {
         /* Zero-width interger are always zero */
         if bits == 0 {
             return Ok(0);
@@ -98,7 +101,10 @@ impl<'a> BitReader<'a> {
         return Ok(value);
     }
 
-    pub fn get_variable_width_integer(&mut self, bits: usize) -> Result<usize, error::ParserError> {
+    pub(crate) fn get_variable_width_integer(
+        &mut self,
+        bits: usize,
+    ) -> Result<usize, error::ParserError> {
         /* Indicate an underflow situation if either no bits or only a single bit should be read */
         if bits == 0 || bits == 1 {
             let error = error::ParserError::IntegerUnderflow;

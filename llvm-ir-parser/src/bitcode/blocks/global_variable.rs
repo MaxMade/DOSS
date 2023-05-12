@@ -119,7 +119,7 @@ impl GlobalVariable {
     /// Set identifier of `GlobalVariable`.
     ///
     /// * `identifier`: Target identifier
-    pub fn set_identifier(&mut self, identifier: String) {
+    pub(crate) fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
 
