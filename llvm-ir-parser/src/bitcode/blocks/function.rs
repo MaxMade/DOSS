@@ -34,12 +34,14 @@ use crate::bitcode::instructions::instruction::TerminatorInstruction;
 #[derive(Debug, Clone)]
 pub struct Function {
     /// **Internal** offset within string table.
+    #[allow(dead_code)]
     pub(crate) strtab_offset: usize,
     /// **Internal** size within string table.
+    #[allow(dead_code)]
     pub(crate) strtab_size: usize,
     /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
     #[allow(dead_code)]
-    pub(crate) section: usize,
+    pub(crate) section_idx: usize,
     /// **Internal** garbage collection index within `MODULE_CODE_GCNAME` entries (if non-zero).
     #[allow(dead_code)]
     pub(crate) gc_idx: usize,
@@ -118,7 +120,7 @@ impl Function {
         Self {
             strtab_offset: 0,
             strtab_size: 0,
-            section,
+            section_idx: section,
             gc_idx: 0,
             prologue_data_idx: 0,
             prefix_data_idx: 0,
@@ -216,7 +218,6 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
-    #[allow(dead_code)]
     pub fn get_predecessors(
         &self,
         basic_block: basic_block::BasicBlockRef,
@@ -233,7 +234,6 @@ impl Function {
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
-    #[allow(dead_code)]
     pub fn get_successors(
         &self,
         basic_block: basic_block::BasicBlockRef,
@@ -681,7 +681,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         let function = Function {
             strtab_offset,
             strtab_size,
-            section,
+            section_idx: section,
             gc_idx,
             prologue_data_idx,
             prefix_data_idx,
