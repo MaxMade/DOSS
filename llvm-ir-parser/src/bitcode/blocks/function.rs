@@ -96,14 +96,15 @@ pub struct Function {
 
 impl Function {
     /// Create a new function.
+    ///
+    /// # Panics
+    ///
+    /// Most of the internal members will be initialized based on the provided type. Hereby, a
+    /// function type must be passed. Otherwise, this function will panic.
     pub fn new(
-        section: usize,
         identifier: String,
         parameters: Vec<local_variable::LocalVariableRef>,
-        variadic: bool,
-        local_variables: VecDeque<local_variable::LocalVariableRef>,
         ty: ty::TypeRef,
-        ret_ty: ty::TypeRef,
         calling_convention: codes::calling_convention::CallingConventionCode,
         prototype: bool,
         linkage: codes::linkage_code::LinkageCode,
@@ -112,15 +113,20 @@ impl Function {
         dll_storage_class: codes::dll_storage_class_clode::DLLStorageClassCode,
         compat: usize,
         preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
-        instructions: Vec<instruction::InstructionRef>,
-        basic_blocks: Vec<basic_block::BasicBlockRef>,
         attributes: Vec<attribute::Attribute>,
         ret_attributes: Vec<attribute::Attribute>,
     ) -> Self {
+        let (variadic, ret_ty) = match &*ty.as_ref() {
+            ty::Type::Function {
+                variadic, ret_ty, ..
+            } => (*variadic, ret_ty.clone()),
+            _ => panic!("Unable to create a function of type '{}'", ty),
+        };
+
         Self {
             strtab_offset: 0,
             strtab_size: 0,
-            section_idx: section,
+            section_idx: 0,
             gc_idx: 0,
             prologue_data_idx: 0,
             prefix_data_idx: 0,
@@ -128,7 +134,7 @@ impl Function {
             identifier,
             parameters,
             variadic,
-            local_variables,
+            local_variables: VecDeque::new(),
             ty,
             ret_ty,
             calling_convention,
@@ -139,8 +145,8 @@ impl Function {
             dll_storage_class,
             compat,
             preemption_specifier,
-            instructions,
-            basic_blocks,
+            instructions: Vec::new(),
+            basic_blocks: Vec::new(),
             attributes,
             ret_attributes,
         }
