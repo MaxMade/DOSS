@@ -90,6 +90,39 @@ impl Typed for Operand {
 /// Shared (mutable) local variable reference.
 pub type OperandRef = reference::Reference<Operand>;
 
+impl TryFrom<OperandRef> for local_variable::LocalVariableRef {
+    type Error = ();
+
+    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
+        match &*value.as_ref() {
+            Operand::LocalVariable(local_variable) => Ok(local_variable.clone()),
+            _ => Err(()),
+        }
+    }
+}
+
+impl TryFrom<OperandRef> for global_variable::GlobalVariableRef {
+    type Error = ();
+
+    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
+        match &*value.as_ref() {
+            Operand::GlobalVariable(global_variable) => Ok(global_variable.clone()),
+            _ => Err(()),
+        }
+    }
+}
+
+impl TryFrom<OperandRef> for constant::ConstantRef {
+    type Error = ();
+
+    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
+        match &*value.as_ref() {
+            Operand::Constant(constant) => Ok(constant.clone()),
+            _ => Err(()),
+        }
+    }
+}
+
 impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get operand from internal operand stack.
     ///
