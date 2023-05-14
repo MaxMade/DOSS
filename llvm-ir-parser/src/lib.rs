@@ -4,6 +4,7 @@
 extern crate alloc;
 
 pub mod bitcode;
+pub mod builder;
 pub mod error;
 pub mod parser;
 mod tests;
