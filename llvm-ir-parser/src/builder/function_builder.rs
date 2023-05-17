@@ -25,6 +25,8 @@ use crate::parser::codes;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::LinkedList;
+use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 
 /// Function builder.
