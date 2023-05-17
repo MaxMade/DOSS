@@ -1,3 +1,4 @@
+use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
@@ -92,6 +93,82 @@ pub struct Function {
     pub attributes: Vec<attribute::Attribute>,
     /// Return value attributes.
     pub ret_attributes: Vec<attribute::Attribute>,
+}
+
+impl DumpIR for Function {
+    fn dump_ir(&self, writer: &mut dyn core::fmt::Write) {
+        /* Dump Function Attributes */
+        let attributes: Vec<String> = self.attributes.iter().map(|e| e.to_string()).collect();
+        writer
+            .write_fmt(format_args!("; Function Attrs: {}", attributes.join(", ")))
+            .unwrap();
+
+        writer.write_char('\n').unwrap();
+
+        /* Dump Function Signature */
+        let parameters: Vec<String> = self
+            .parameters
+            .iter()
+            .map(|e| {
+                let e = e.as_ref();
+                let parameter_attributes: Vec<String> =
+                    e.attributes.iter().map(|e| e.clone().to_string()).collect();
+                alloc::fmt::format(core::format_args!(
+                    "{} {} {}",
+                    e.ty,
+                    parameter_attributes.join(" "),
+                    e
+                ))
+            })
+            .collect();
+
+        if self.prototype {
+            writer.write_str("declare ").unwrap();
+        } else {
+            writer.write_str("define ").unwrap();
+        }
+        writer
+            .write_fmt(format_args!(
+                "{} {} {}({}",
+                self.preemption_specifier,
+                self.ret_ty,
+                self,
+                parameters.join(", ")
+            ))
+            .unwrap();
+
+        if self.variadic {
+            if self.parameters.len() > 0 {
+                writer.write_str(", ").unwrap();
+            }
+            writer.write_str("...").unwrap();
+        }
+
+        writer.write_char(')').unwrap();
+
+        /* Dump IR Code (if possible) */
+        if self.prototype {
+            writer.write_str(";\n").unwrap();
+        } else {
+            writer.write_str(" {\n").unwrap();
+            for basic_block in self.basic_blocks.iter() {
+                match basic_block.as_ref().get_id() {
+                    0 => { /* Nothing to do here */ }
+                    x => {
+                        writer.write_fmt(format_args!("  {}:\n", x)).unwrap();
+                    }
+                }
+                for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref()) {
+                    writer
+                        .write_fmt(format_args!("    {}\n", instruction))
+                        .unwrap();
+                }
+            }
+            writer.write_str("}\n").unwrap();
+        }
+
+        writer.write_char('\n').unwrap();
+    }
 }
 
 impl Function {

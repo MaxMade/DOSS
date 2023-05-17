@@ -25,6 +25,7 @@ impl<T: Sized + std::io::Write> core::fmt::Write for WriteWrapper<T> {
     }
 }
 
+use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::health_check::CheckHealth;
 use crate::parser;
 macro_rules! compile_and_execute_ir {

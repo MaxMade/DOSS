@@ -1,3 +1,4 @@
+use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
@@ -69,6 +70,47 @@ pub struct GlobalVariable {
     pub comdat_id: Option<usize>,
     /// Preemption specifier.
     pub preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
+}
+
+impl DumpIR for GlobalVariable {
+    fn dump_ir(&self, writer: &mut dyn core::fmt::Write) {
+        let ty = self.explicit_ty.clone();
+
+        write!(writer, "{} =", self).unwrap();
+
+        if !self.constant {
+            /* XXX */
+            if self.initializer.is_none() {
+                write!(writer, " {}", self.linkage).unwrap();
+            }
+
+            if let Some(preemption_specifier) = &self.preemption_specifier {
+                write!(writer, " {}", preemption_specifier).unwrap();
+            }
+
+            write!(writer, " global").unwrap();
+        } else {
+            /* XXX */
+            if self.initializer.is_none() {
+                write!(writer, " {}", self.linkage).unwrap();
+            }
+
+            write!(writer, " constant").unwrap();
+        }
+
+        if let Some(initializer) = &self.initializer {
+            write!(writer, " {} {}", ty, initializer).unwrap();
+        } else {
+            write!(writer, " {}", ty).unwrap();
+        }
+
+        write!(
+            writer,
+            ", align {}\n",
+            usize::max(self.alignment, ty.as_ref().alignment())
+        )
+        .unwrap();
+    }
 }
 
 impl GlobalVariable {
