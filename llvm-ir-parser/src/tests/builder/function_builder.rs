@@ -40,10 +40,9 @@ fn call_main() {
     //   %18 = getelementptr inbounds ptr, ptr %16, i64 1
     //   store ptr null, ptr %18, align 8
     //   %19 = getelementptr inbounds [2 x ptr], ptr %7, i64 0, i64 0
-    //   %20 = call i32 @fake_main(i32 noundef 1, ptr noundef %19)
-    //   store i32 %20, ptr %8, align 4
-    //   %21 = load i32, ptr %8, align 4
-    //   ret i32 %21
+    //   // ...
+    //   %20 = load i32, ptr %8, align 4
+    //   ret i32 %20
     // }
     // ```
     common::init();
@@ -53,14 +52,6 @@ fn call_main() {
     let ty_i32 = ty::TypeRef::new(ty::Type::Integer { width: 32 });
     let ty_i64 = ty::TypeRef::new(ty::Type::Integer { width: 64 });
     let ty_ptr = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
-    let ty_ptr_i8 = ty::TypeRef::new(ty::Type::Pointer {
-        ty: ty_i8.clone(),
-        addr_space: 0,
-    });
-    let ty_ptr_ptr = ty::TypeRef::new(ty::Type::Pointer {
-        ty: ty_ptr.clone(),
-        addr_space: 0,
-    });
     let ty_array_2_ptr = ty::TypeRef::new(ty::Type::Array {
         len: 2,
         ty: ty_ptr.clone(),
@@ -285,12 +276,12 @@ fn call_main() {
 
     /* TODO: Add remaining sequence */
 
-    let local_var_21 = function_builder.add_load(ty_i32.clone(), local_var_8.clone());
+    let local_var_20 = function_builder.add_load(ty_i32.clone(), local_var_8.clone());
 
-    function_builder.add_ret(Some(local_var_21.clone()));
+    function_builder.add_ret(Some(local_var_20.clone()));
 
     /* Finalize sequence */
     let function = function_builder.finalize();
     assert!(function.is_ok());
-    let function = function.unwrap();
+    let _function = function.unwrap();
 }

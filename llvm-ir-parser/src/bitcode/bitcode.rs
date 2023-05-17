@@ -77,10 +77,16 @@ pub struct Bitcode {
     pub comdats: Vec<comdat::ComdatRef>,
 }
 
-impl Bitcode {
+pub trait DumpIR {
     /// Dump parsed LLVM IR
     ///
-    /// * `bitreader`: Bitstream reader
+    /// * `writer`: Output Writer
+    fn dump_ir(&self, writer: &mut dyn fmt::Write);
+}
+
+impl DumpIR for Bitcode {
+    /// Dump parsed LLVM IR
+    ///
     /// * `writer`: Output Writer
     ///
     /// # Examples
@@ -99,7 +105,7 @@ impl Bitcode {
     /// let mut bitcode_reader = bitcode_reader::BitcodeReader::new(bitreader, false);
     /// let bitcode = bitcode_reader.parse();
     /// ```
-    pub fn dump_ir(&self, writer: &mut dyn fmt::Write) {
+    fn dump_ir(&self, writer: &mut dyn fmt::Write) {
         /* Dump Module Information */
         if let Some(source_file) = &self.source_filename {
             writer
@@ -156,124 +162,19 @@ impl Bitcode {
 
         /* Dump Global Variables */
         for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
-            let ty = global_variable.explicit_ty.clone();
-
-            write!(writer, "{} =", global_variable).unwrap();
-
-            if !global_variable.constant {
-                /* XXX */
-                if global_variable.initializer.is_none() {
-                    write!(writer, " {}", global_variable.linkage).unwrap();
-                }
-
-                if let Some(preemption_specifier) = &global_variable.preemption_specifier {
-                    write!(writer, " {}", preemption_specifier).unwrap();
-                }
-
-                write!(writer, " global").unwrap();
-            } else {
-                /* XXX */
-                if global_variable.initializer.is_none() {
-                    write!(writer, " {}", global_variable.linkage).unwrap();
-                }
-
-                write!(writer, " constant").unwrap();
-            }
-
-            if let Some(initializer) = &global_variable.initializer {
-                write!(writer, " {} {}", ty, initializer).unwrap();
-            } else {
-                write!(writer, " {}", ty).unwrap();
-            }
-
-            write!(
-                writer,
-                ", align {}\n",
-                usize::max(global_variable.alignment, ty.as_ref().alignment())
-            )
-            .unwrap();
+            global_variable.dump_ir(writer);
         }
 
         writer.write_char('\n').unwrap();
 
         /* Dump Functions */
         for function in self.declared_functions.iter().map(|e| e.as_ref()) {
-            /* Dump Function Attributes */
-            let attributes: Vec<String> =
-                function.attributes.iter().map(|e| e.to_string()).collect();
-            writer
-                .write_fmt(format_args!("; Function Attrs: {}", attributes.join(", ")))
-                .unwrap();
-
-            writer.write_char('\n').unwrap();
-
-            /* Dump Function Signature */
-            let parameters: Vec<String> = function
-                .parameters
-                .iter()
-                .map(|e| {
-                    let e = e.as_ref();
-                    let parameter_attributes: Vec<String> =
-                        e.attributes.iter().map(|e| e.clone().to_string()).collect();
-                    alloc::fmt::format(core::format_args!(
-                        "{} {} {}",
-                        e.ty,
-                        parameter_attributes.join(" "),
-                        e
-                    ))
-                })
-                .collect();
-
-            if function.prototype {
-                writer.write_str("declare ").unwrap();
-            } else {
-                writer.write_str("define ").unwrap();
-            }
-            writer
-                .write_fmt(format_args!(
-                    "{} {} {}({}",
-                    function.preemption_specifier,
-                    function.ret_ty,
-                    function,
-                    parameters.join(", ")
-                ))
-                .unwrap();
-
-            if function.variadic {
-                if function.parameters.len() > 0 {
-                    writer.write_str(", ").unwrap();
-                }
-                writer.write_str("...").unwrap();
-            }
-
-            writer.write_char(')').unwrap();
-
-            /* Dump IR Code (if possible) */
-            if function.prototype {
-                writer.write_str(";\n").unwrap();
-            } else {
-                writer.write_str(" {\n").unwrap();
-                for basic_block in function.basic_blocks.iter() {
-                    match basic_block.as_ref().get_id() {
-                        0 => { /* Nothing to do here */ }
-                        x => {
-                            writer.write_fmt(format_args!("  {}:\n", x)).unwrap();
-                        }
-                    }
-                    for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref())
-                    {
-                        writer
-                            .write_fmt(format_args!("    {}\n", instruction))
-                            .unwrap();
-                    }
-                }
-                writer.write_str("}\n").unwrap();
-            }
-
-            writer.write_char('\n').unwrap();
+            function.dump_ir(writer);
         }
     }
+}
 
+impl Bitcode {
     /// Add function to bitcode module.
     ///
     /// * `func`: Function reference.
