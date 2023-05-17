@@ -1,9 +1,37 @@
 #![cfg(test)]
 
-use crate::bitcode::blocks::{constant, r#type as ty};
+use std::{fs, process};
+
+use crate::bitcode::bitcode::DumpIR;
+use crate::bitcode::blocks::{constant, function, r#type as ty};
 use crate::bitcode::operand;
 use crate::builder::function_builder;
 use crate::tests::common;
+
+fn compile_ir(test_name: &str, function: function::Function) {
+    let _ = std::fs::create_dir("./tests_outputs/");
+    let _ = std::fs::create_dir("./tests_outputs/function_builder");
+    let output_ll = format!("./tests_outputs/function_builder/{}.ll", test_name);
+    let output_bc = output_ll.replace(".ll", ".bc");
+
+    /* Write IR to output file */
+    let mut output_writer = common::WriteWrapper::new(fs::File::create(&output_ll).unwrap());
+    function.dump_ir(&mut output_writer);
+
+    /* Try to compile output */
+    let output = process::Command::new("clang")
+        .args(vec!["-c", output_ll.as_str(), "-o", output_bc.as_str()])
+        .stderr(process::Stdio::piped())
+        .output();
+    assert!(output.is_ok());
+
+    let output = output.unwrap();
+    assert!(
+        output.status.success(),
+        "Compiling failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
 
 #[test]
 fn call_main() {
@@ -283,5 +311,8 @@ fn call_main() {
     /* Finalize sequence */
     let function = function_builder.finalize();
     assert!(function.is_ok());
-    let _function = function.unwrap();
+    let function = function.unwrap();
+
+    /* Try to compile function */
+    compile_ir("call_main", function);
 }

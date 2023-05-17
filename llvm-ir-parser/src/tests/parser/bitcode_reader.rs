@@ -9,22 +9,6 @@ use crate::tests::common;
 
 use std::{fs, process};
 
-struct WriteWrapper<T: Sized + std::io::Write>(T);
-
-impl<T: Sized + std::io::Write> WriteWrapper<T> {
-    pub fn new(t: T) -> Self {
-        Self { 0: t }
-    }
-}
-
-impl<T: Sized + std::io::Write> core::fmt::Write for WriteWrapper<T> {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        self.0.write(s.as_bytes()).unwrap();
-        self.0.flush().unwrap();
-        Ok(())
-    }
-}
-
 use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::health_check::CheckHealth;
 use crate::parser;
@@ -54,7 +38,8 @@ macro_rules! compile_and_execute_ir {
             let _ = std::fs::create_dir("./tests_outputs/");
             let output_ll = format!("./tests_outputs/{}.ll", stringify!($test_name));
             let output_elf = format!("./tests_outputs/{}", stringify!($test_name));
-            let mut output_writer = WriteWrapper::new(fs::File::create(&output_ll).unwrap());
+            let mut output_writer =
+                common::WriteWrapper::new(fs::File::create(&output_ll).unwrap());
             bitcode.dump_ir(&mut output_writer);
 
             /* Try to compile output */
