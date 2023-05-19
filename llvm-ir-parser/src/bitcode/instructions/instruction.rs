@@ -833,6 +833,29 @@ impl ProgramCounter for Instruction {
             Instruction::AtomicRMW(instr) => instr.get_pc(),
         }
     }
+
+    fn set_pc(&mut self, pc: program_counter::PC) {
+        match self {
+            Instruction::Alloca(instr) => instr.set_pc(pc),
+            Instruction::Store(instr) => instr.set_pc(pc),
+            Instruction::Load(instr) => instr.set_pc(pc),
+            Instruction::Ret(instr) => instr.set_pc(pc),
+            Instruction::Call(instr) => instr.set_pc(pc),
+            Instruction::DebugLoc(instr) => instr.set_pc(pc),
+            Instruction::ICmp(instr) => instr.set_pc(pc),
+            Instruction::Br(instr) => instr.set_pc(pc),
+            Instruction::BinOp(instr) => instr.set_pc(pc),
+            Instruction::CastOp(instr) => instr.set_pc(pc),
+            Instruction::Gep(instr) => instr.set_pc(pc),
+            Instruction::Phi(instr) => instr.set_pc(pc),
+            Instruction::Switch(instr) => instr.set_pc(pc),
+            Instruction::Unreachable(instr) => instr.set_pc(pc),
+            Instruction::Select(instr) => instr.set_pc(pc),
+            Instruction::ExtractValue(instr) => instr.set_pc(pc),
+            Instruction::CompareExchange(instr) => instr.set_pc(pc),
+            Instruction::AtomicRMW(instr) => instr.set_pc(pc),
+        };
+    }
 }
 
 impl TerminatorInstruction for Instruction {
@@ -1058,5 +1081,9 @@ pub type InstructionRef = reference::Reference<Instruction>;
 impl ProgramCounter for InstructionRef {
     fn get_pc(&self) -> usize {
         self.as_ref().get_pc()
+    }
+
+    fn set_pc(&mut self, pc: program_counter::PC) {
+        self.as_mut().set_pc(pc)
     }
 }

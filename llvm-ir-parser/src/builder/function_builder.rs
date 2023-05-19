@@ -621,80 +621,8 @@ impl FunctionBuilder {
                 Instruction::Label(_) => continue,
             };
 
-            match &mut *instruction.as_mut() {
-                instruction::Instruction::Alloca(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Store(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Load(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Ret(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Call(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::DebugLoc(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::ICmp(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Br(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::BinOp(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::CastOp(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Gep(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Phi(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Switch(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Unreachable(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::Select(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::ExtractValue(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::CompareExchange(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-                instruction::Instruction::AtomicRMW(instruction) => {
-                    instruction.pc = pc;
-                    pc += 1;
-                }
-            };
+            instruction.as_mut().set_pc(pc);
+            pc += 1;
         }
 
         /* Step 1: Split instruction sequence into raw basic blocks */
