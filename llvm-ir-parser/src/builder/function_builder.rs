@@ -35,6 +35,7 @@ pub struct FunctionBuilder {
     function_identifier: String,
     function_ty: ty::TypeRef,
 
+    curr_label_id: usize,
     instructions: LinkedList<Instruction>,
 
     parameters: Vec<operand::OperandRef>,
@@ -44,12 +45,6 @@ pub struct FunctionBuilder {
 /// Pseudo-label used by [FunctionBuilder].
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub struct Label(usize);
-
-impl Label {
-    pub fn new(identifier: usize) -> Self {
-        Self { 0: identifier }
-    }
-}
 
 #[derive(Debug, Eq, PartialEq)]
 enum Instruction {
@@ -72,6 +67,7 @@ impl FunctionBuilder {
         let mut builder = Self {
             function_identifier: identifier,
             function_ty: ty.clone(),
+            curr_label_id: 0,
             instructions: LinkedList::new(),
             parameters: Vec::new(),
             local_vars: Vec::new(),
@@ -115,6 +111,15 @@ impl FunctionBuilder {
 
         self.local_vars.push(operand.clone());
         return operand;
+    }
+
+    /// Allocate a fresh label.
+    pub fn allocate_label(&mut self) -> Label {
+        let label = Label {
+            0: self.curr_label_id,
+        };
+        self.curr_label_id += 1;
+        return label;
     }
 
     /// Add new `Alloca` instruction to builder.
