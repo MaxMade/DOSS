@@ -6,6 +6,7 @@ use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::blocks::{constant, function, r#type as ty};
 use crate::bitcode::operand;
 use crate::builder::function_builder;
+use crate::parser::codes::opcode::CmpPredicateCodes;
 use crate::tests::common;
 
 fn compile_ir(test_name: &str, function: function::Function) {
@@ -315,4 +316,109 @@ fn call_main() {
 
     /* Try to compile function */
     compile_ir("call_main", function);
+}
+
+#[test]
+fn if_then_else() {
+    // Generate the following instruction sequence:
+    //
+    // ```llvm
+    // define dso_local i32 @main(i32 noundef %0, ptr noundef %1) #0 {
+    //   %3 = alloca i32, align 4
+    //   %4 = alloca i32, align 4
+    //   %5 = alloca ptr, align 8
+    //   store i32 0, ptr %3, align 4
+    //   store i32 %0, ptr %4, align 4
+    //   store ptr %1, ptr %5, align 8
+    //   %6 = load i32, ptr %4, align 4
+    //   %7 = icmp sgt i32 %6, 2
+    //   br i1 %7, label %8, label %9
+
+    // 8:                                                ; preds = %2
+    //   store i32 1, ptr %3, align 4
+    //   br label %10
+
+    // 9:                                                ; preds = %2
+    //   store i32 0, ptr %3, align 4
+    //   br label %10
+
+    // 10:                                               ; preds = %9, %8
+    //   %11 = load i32, ptr %3, align 4
+    //   ret i32 %11
+    // }
+
+    /* Define relevant types */
+    let ty_i32 = ty::TypeRef::new(ty::Type::Integer { width: 32 });
+    let ty_i64 = ty::TypeRef::new(ty::Type::Integer { width: 64 });
+    let ty_ptr = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+    let ty_fn = ty::TypeRef::new(ty::Type::Function {
+        variadic: false,
+        ret_ty: ty_i32.clone(),
+        param_tys: vec![ty_i32.clone(), ty_ptr.clone()],
+    });
+
+    /* Define constant operands */
+    let const_1_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+        ty: ty_i64.clone(),
+        value: 1,
+    });
+    let const_operand_1_i64 =
+        operand::OperandRef::new(operand::Operand::Constant(const_1_i64.clone()));
+
+    let const_0_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+        ty: ty_i32.clone(),
+        value: 0,
+    });
+    let const_operand_0_i32 =
+        operand::OperandRef::new(operand::Operand::Constant(const_0_i32.clone()));
+
+    let const_1_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+        ty: ty_i32.clone(),
+        value: 1,
+    });
+    let const_operand_1_i32 =
+        operand::OperandRef::new(operand::Operand::Constant(const_1_i32.clone()));
+
+    let const_2_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+        ty: ty_i32.clone(),
+        value: 2,
+    });
+    let const_operand_2_i32 =
+        operand::OperandRef::new(operand::Operand::Constant(const_2_i32.clone()));
+
+    /* Create function builder */
+    let mut function_builder = function_builder::FunctionBuilder::new("main".to_string(), ty_fn);
+
+    let local_var_0 = function_builder.get_parameter(0).unwrap();
+    let local_var_1 = function_builder.get_parameter(1).unwrap();
+    let local_var_3 = function_builder.add_alloca(ty_i32.clone(), const_operand_1_i64.clone());
+    let local_var_4 = function_builder.add_alloca(ty_i32.clone(), const_operand_1_i64.clone());
+    let local_var_5 = function_builder.add_alloca(ty_ptr.clone(), const_operand_1_i64.clone());
+    function_builder.add_store(local_var_3.clone(), const_operand_0_i32.clone());
+    function_builder.add_store(local_var_4.clone(), local_var_0.clone());
+    function_builder.add_store(local_var_5.clone(), local_var_1.clone());
+    let local_var_6 = function_builder.add_load(ty_i32.clone(), local_var_4.clone());
+    let local_var_7 =
+        function_builder.add_icmp(CmpPredicateCodes::ICmpSgt, local_var_6, const_operand_2_i32);
+    let true_label = function_builder.allocate_label();
+    let false_label = function_builder.allocate_label();
+    let out_label = function_builder.allocate_label();
+    function_builder.add_br(Some(local_var_7.clone()), true_label, Some(false_label));
+    function_builder.add_label(true_label);
+    function_builder.add_store(local_var_3.clone(), const_operand_1_i32.clone());
+    function_builder.add_br(None, out_label, None);
+    function_builder.add_label(false_label);
+    function_builder.add_store(local_var_3.clone(), const_operand_0_i32.clone());
+    function_builder.add_br(None, out_label, None);
+    function_builder.add_label(out_label);
+    let local_var_11 = function_builder.add_load(ty_i32.clone(), local_var_3.clone());
+    function_builder.add_ret(Some(local_var_11.clone()));
+
+    /* Finalize sequence */
+    let function = function_builder.finalize();
+    assert!(function.is_ok());
+    let function = function.unwrap();
+
+    /* Try to compile function */
+    compile_ir("if_then_else", function);
 }
