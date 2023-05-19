@@ -4,6 +4,7 @@ use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt;
+use core::mem;
 
 use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::function;
@@ -181,20 +182,6 @@ impl Bitcode {
     ///
     /// * `func`: Function reference.
     pub fn add_function(&mut self, func: function::FunctionRef) -> Result<(), error::ParserError> {
-        /* Check if function already exists */
-        if self
-            .declared_functions
-            .iter()
-            .find(|f| f.as_ref().identifier == func.as_ref().identifier)
-            .is_some()
-        {
-            return Err(error::ParserError::InvalidIdentifier);
-        }
-
-        /* Add to list of functions */
-        self.functions.push(func.clone());
-        self.declared_functions.push(func.clone());
-
         /* Update list of instructions */
         let mut pc = self.instructions.len();
 
@@ -205,6 +192,21 @@ impl Bitcode {
 
             /* Add instruction to list of instructions */
             self.instructions.push(instruction.clone());
+        }
+
+        /* Check if function already exists */
+        let previous_definition = self
+            .declared_functions
+            .iter()
+            .find(|f| f.as_ref().identifier == func.as_ref().identifier);
+
+        if let Some(old_func) = previous_definition {
+            /* If function already exists, swap both definitions */
+            mem::swap(&mut old_func.as_mut(), &mut func.as_mut());
+        } else {
+            /* Otherwise, add to list of functions */
+            self.functions.push(func.clone());
+            self.declared_functions.push(func.clone());
         }
 
         Ok(())
