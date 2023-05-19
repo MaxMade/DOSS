@@ -1,5 +1,8 @@
-/// Type abstraction of an Program Counter.
+/// Type abstraction of a Program Counter.
 pub type PC = usize;
+
+/// Type abstraction for byte-offset relative to Program Counter.
+pub type PCOffset = isize;
 
 pub trait ProgramCounter {
     /// Get program counter of instruction.
