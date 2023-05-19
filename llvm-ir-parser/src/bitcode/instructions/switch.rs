@@ -51,7 +51,7 @@ pub struct Switch {
     /// Default destination target using ProgramCounter.
     pub default_label_dst: program_counter::PC,
     /// Non-default destination targets using ProgramCounter.
-    pub labels_dst: Vec<program_counter::PC>,
+    pub labels_dst: Vec<program_counter::PCOffset>,
 }
 
 impl Switch {
@@ -62,7 +62,7 @@ impl Switch {
         default_label: basic_block::BasicBlockID,
         labels: Vec<basic_block::BasicBlockID>,
         default_label_dst: program_counter::PC,
-        labels_dst: Vec<program_counter::PC>,
+        labels_dst: Vec<program_counter::PCOffset>,
     ) -> Self {
         Self {
             pc: 0,
@@ -231,7 +231,10 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
         }
 
         let default_label_dst = 0usize;
-        let labels_dst = (0..labels.len()).collect();
+        let labels_dst = (0..labels.len())
+            .into_iter()
+            .map(|i| isize::try_from(i).unwrap())
+            .collect();
 
         let switch = instruction::Instruction::Switch(Switch {
             pc: self.allocate_pc(),

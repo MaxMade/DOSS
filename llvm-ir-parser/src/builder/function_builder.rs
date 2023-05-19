@@ -763,12 +763,21 @@ impl FunctionBuilder {
                                 br.if_true_dst_label = true_label;
                                 br.if_false_dst_label = false_label;
 
-                                br.if_true_dst = true_pc;
-                                br.if_false_dst = false_pc;
+                                br.if_true_dst = Some(
+                                    isize::try_from(true_pc.unwrap()).unwrap()
+                                        - isize::try_from(br.get_pc()).unwrap(),
+                                );
+                                br.if_false_dst = Some(
+                                    isize::try_from(false_pc.unwrap()).unwrap()
+                                        - isize::try_from(br.get_pc()).unwrap(),
+                                );
                             }
                             None => {
                                 br.dst_label = true_label;
-                                br.dst = true_pc;
+                                br.dst = Some(
+                                    isize::try_from(true_pc.unwrap()).unwrap()
+                                        - isize::try_from(br.get_pc()).unwrap(),
+                                );
                             }
                         }
                     }

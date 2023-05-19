@@ -46,11 +46,11 @@ pub struct Br {
     pub if_false_dst_label: Option<basic_block::BasicBlockID>,
 
     /// Unconditional destination target using ProgramCounter.
-    pub dst: Option<program_counter::PC>,
+    pub dst: Option<program_counter::PCOffset>,
     /// Conditional destination target (if true) using ProgramCounter.
-    pub if_true_dst: Option<program_counter::PC>,
+    pub if_true_dst: Option<program_counter::PCOffset>,
     /// Conditional destination target (if false) using ProgramCounter.
-    pub if_false_dst: Option<program_counter::PC>,
+    pub if_false_dst: Option<program_counter::PCOffset>,
 }
 
 impl Br {
@@ -60,9 +60,9 @@ impl Br {
         dst_label: Option<basic_block::BasicBlockID>,
         if_true_dst_label: Option<basic_block::BasicBlockID>,
         if_false_dst_label: Option<basic_block::BasicBlockID>,
-        dst: Option<program_counter::PC>,
-        if_true_dst: Option<program_counter::PC>,
-        if_false_dst: Option<program_counter::PC>,
+        dst: Option<program_counter::PCOffset>,
+        if_true_dst: Option<program_counter::PCOffset>,
+        if_false_dst: Option<program_counter::PCOffset>,
     ) -> Self {
         Self {
             pc: 0,

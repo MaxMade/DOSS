@@ -562,26 +562,42 @@ impl<'a> BitcodeReader<'a> {
                     instruction::Instruction::Br(br) => {
                         if let Some(dst_label) = br.dst_label {
                             let pc = translation_map.get(&dst_label).unwrap().unwrap();
-                            br.dst = Some(pc);
+                            br.dst = Some(
+                                isize::try_from(pc).unwrap()
+                                    - isize::try_from(br.get_pc()).unwrap(),
+                            );
                         }
 
                         if let Some(if_true_dst_label) = br.if_true_dst_label {
                             let pc = translation_map.get(&if_true_dst_label).unwrap().unwrap();
-                            br.if_true_dst = Some(pc);
+                            br.if_true_dst = Some(
+                                isize::try_from(pc).unwrap()
+                                    - isize::try_from(br.get_pc()).unwrap(),
+                            );
                         }
 
                         if let Some(if_false_dst_label) = br.if_false_dst_label {
                             let pc = translation_map.get(&if_false_dst_label).unwrap().unwrap();
-                            br.if_false_dst = Some(pc);
+                            br.if_false_dst = Some(
+                                isize::try_from(pc).unwrap()
+                                    - isize::try_from(br.get_pc()).unwrap(),
+                            );
                         }
                     }
                     instruction::Instruction::Switch(switch) => {
                         switch.default_label_dst =
                             translation_map.get(&switch.default_label).unwrap().unwrap();
 
+                        let base_pc = isize::try_from(switch.get_pc()).unwrap();
                         assert!(switch.labels_dst.len() == switch.labels.len());
                         for (pc, label) in switch.labels_dst.iter_mut().zip(switch.labels.iter()) {
-                            *pc = translation_map.get(label).unwrap().unwrap();
+                            *pc = translation_map
+                                .get(label)
+                                .unwrap()
+                                .unwrap()
+                                .try_into()
+                                .unwrap();
+                            *pc -= base_pc;
                         }
                     }
                     instruction::Instruction::Phi(_) => { /* Nothing to do here! */ }
