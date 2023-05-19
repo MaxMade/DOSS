@@ -15,6 +15,8 @@ use crate::error;
 
 use crate::bitcode::health_check::CheckHealth;
 
+use crate::bitcode::program_counter::ProgramCounter;
+
 #[derive(Debug)]
 pub struct Bitcode {
     /// Producer of bitcode file.
@@ -198,26 +200,7 @@ impl Bitcode {
 
         for instruction in func.as_ref().instructions.iter() {
             /* Update program counter */
-            match &mut *instruction.as_mut() {
-                instruction::Instruction::Alloca(instruction) => instruction.pc = pc,
-                instruction::Instruction::Store(instruction) => instruction.pc = pc,
-                instruction::Instruction::Load(instruction) => instruction.pc = pc,
-                instruction::Instruction::Ret(instruction) => instruction.pc = pc,
-                instruction::Instruction::Call(instruction) => instruction.pc = pc,
-                instruction::Instruction::DebugLoc(instruction) => instruction.pc = pc,
-                instruction::Instruction::ICmp(instruction) => instruction.pc = pc,
-                instruction::Instruction::Br(instruction) => instruction.pc = pc,
-                instruction::Instruction::BinOp(instruction) => instruction.pc = pc,
-                instruction::Instruction::CastOp(instruction) => instruction.pc = pc,
-                instruction::Instruction::Gep(instruction) => instruction.pc = pc,
-                instruction::Instruction::Phi(instruction) => instruction.pc = pc,
-                instruction::Instruction::Switch(instruction) => instruction.pc = pc,
-                instruction::Instruction::Unreachable(instruction) => instruction.pc = pc,
-                instruction::Instruction::Select(instruction) => instruction.pc = pc,
-                instruction::Instruction::ExtractValue(instruction) => instruction.pc = pc,
-                instruction::Instruction::CompareExchange(instruction) => instruction.pc = pc,
-                instruction::Instruction::AtomicRMW(instruction) => instruction.pc = pc,
-            }
+            instruction.as_mut().set_pc(pc);
             pc += 1;
 
             /* Add instruction to list of instructions */

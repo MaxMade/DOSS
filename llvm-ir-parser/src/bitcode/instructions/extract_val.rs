@@ -61,6 +61,10 @@ impl ProgramCounter for ExtractValue {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
     }
+
+    fn set_pc(&mut self, pc: program_counter::PC) {
+        self.pc = pc;
+    }
 }
 
 impl AtomicInstruction for ExtractValue {
