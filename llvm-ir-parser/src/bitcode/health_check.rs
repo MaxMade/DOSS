@@ -1,6 +1,7 @@
 use crate::error;
 
+/// Generic interface to register health/validity checks.
 pub trait CheckHealth {
-    /// Generic interface to register health/validity checks.
+    /// Perform health checks.
     fn check_health(&self) -> Result<(), error::ParserError>;
 }
