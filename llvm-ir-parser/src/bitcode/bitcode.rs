@@ -1,3 +1,5 @@
+//! Abstraction of LLVM bitcode.
+
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::string::String;
@@ -18,6 +20,7 @@ use crate::bitcode::health_check::CheckHealth;
 
 use crate::bitcode::program_counter::ProgramCounter;
 
+/// 'Rusty' Abstraction of LLVM bitcode.
 #[derive(Debug)]
 pub struct Bitcode {
     /// Producer of bitcode file.
@@ -44,7 +47,7 @@ pub struct Bitcode {
     ///
     /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode).
     pub source_filename: Option<String>,
-    // TODO: Add documentation for Bitcode::vstoffset.
+    #[allow(missing_docs)] // TODO: Add documentation for Bitcode::vstoffset.
     pub vstoffset: Option<usize>,
     /// Type table.
     ///
@@ -80,6 +83,7 @@ pub struct Bitcode {
     pub comdats: Vec<comdat::ComdatRef>,
 }
 
+/// Trait for outputting **valid** LLVM IR assembler.
 pub trait DumpIR {
     /// Dump parsed LLVM IR
     ///
