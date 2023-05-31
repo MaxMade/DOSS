@@ -1,3 +1,5 @@
+//! Gernal error abstraction.
+
 use core::error::Error;
 use core::fmt::Display;
 
@@ -8,128 +10,203 @@ pub enum ParserError {
     ///
     /// The bitcode parser may return this error if a unknown kind code within the `Attribute` block is found.
     /// For more details see [Attribute](crate::parser::codes::attribute_kind_code::AttributeKindCode).
-    InvalidAttributeKindCode { code: usize },
+    InvalidAttributeKindCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Module Block Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Module` block is found.
     /// For more details see [ModuleCode](crate::parser::codes::module_code::ModuleCode).
-    InvalidModuleCode { code: usize },
+    InvalidModuleCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Type Code.
     ///
     /// The bitcode parser may return this error if a unknown type within the `Type` block is found.
     /// For more details see [TypeCode](crate::parser::codes::type_code::TypeCode).
-    InvalidTypeCode { code: usize },
+    InvalidTypeCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Constant Code.
     ///
     /// The bitcode parser may return this error if a unknown constant within the `Constant` block is found.
     /// For more details see [ConstantCode](crate::parser::codes::constant_code::ConstantCode).
-    InvalidConstantCode { code: usize },
+    InvalidConstantCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Opcode.
     ///
     /// The bitcode parser may return this error if a unknown opcode within the `Function` block is found.
     /// For more details see [ConstantCode](crate::parser::codes::constant_code::ConstantCode).
-    InvalidOpcode { code: usize },
+    InvalidOpcode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Symtab Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Symtab` block is found.
     /// For more details see [SymtabCode](crate::parser::codes::symtab_code::SymtabCode).
-    InvalidSymtabCode { code: usize },
+    InvalidSymtabCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Identification Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Identification` block is found.
     /// For more details see [IdentificationCode](crate::parser::codes::identification_code::IdentificationCode).
-    InvalidIdentificationCode { code: usize },
+    InvalidIdentificationCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Metadata Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Metadata` block is found.
     /// For more details see [MetadataCode](crate::parser::codes::metadata_code::MetadataCode).
-    InvalidMetadataCode { code: usize },
+    InvalidMetadataCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Comdat Selection Kind Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [ComdatSelectionKindCode](crate::parser::codes::comdat_selection_kind_code::ComdatSelectionKindCode).
-    InvalidComdatSelectionKindCode { code: usize },
+    InvalidComdatSelectionKindCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Abbreviation Operand Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the abbreviation
     /// definition is found.
     /// For more details see [AbbreviationOperandCode](crate::parser::codes::abbreviation_operand_code::AbbreviationOperandCode).
-    InvalidAbbreviationOperandCode { code: usize },
+    InvalidAbbreviationOperandCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid BlockInfo Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `BLOCKINFO` is found.
     /// For more details see [BlockInfoCode](crate::parser::codes::block_info_code::BlockInfoCode).
-    InvalidBlockInfoCode { code: usize },
+    InvalidBlockInfoCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Attribute Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Attribute` block is found.
     /// For more details see [AttributeCode](crate::bitcode::blocks::attribute::Attribute).
-    InvalidAttributeCode { code: usize },
+    InvalidAttributeCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Visibility Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [VisibilityCode](crate::parser::codes::visibility_code::VisibilityCode).
-    InvalidVisibilityCode { code: usize },
+    InvalidVisibilityCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Linkage Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [LinkageCode](crate::parser::codes::linkage_code::LinkageCode).
-    InvalidLinkageCode { code: usize },
+    InvalidLinkageCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Threadlocal Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [ThreadlocalCode](crate::parser::codes::threadlocal_code::ThreadlocalCode).
-    InvalidThreadlocalCode { code: usize },
+    InvalidThreadlocalCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Unnamed Address Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [UnnamedAddrCode](crate::parser::codes::unnamed_addr_code::UnnamedAddrCode).
-    InvalidUnnamedAddrCode { code: usize },
+    InvalidUnnamedAddrCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid DLL Storage Class Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [DDLStorageClassCode](crate::parser::codes::dll_storage_class_clode::DLLStorageClassCode).
-    InvalidDLLStorageClassCode { code: usize },
+    InvalidDLLStorageClassCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Preemption Specifier Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [PreemptionSpecifierCode](crate::parser::codes::preemption_specifier_code::PreemptionSpecifierCode).
-    InvalidPreemptionSpecifierCode { code: usize },
+    InvalidPreemptionSpecifierCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Calling Convention.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Function` block is found.
     /// For more details see [CallingConventionCode](crate::parser::codes::calling_convention::CallingConventionCode).
-    InvalidCallingConventionCode { code: usize },
+    InvalidCallingConventionCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Dwarf Language.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Metadata` block is found.
     /// For more details see [DwarfLanguageCode](crate::parser::codes::dwarf_code::Language).
-    InvalidDwarfLanguageCode { code: usize },
+    InvalidDwarfLanguageCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Emission Kind Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Metadata` block is found.
     /// For more details see [EmissionKindCode](crate::parser::codes::debug_emisson_kind::DebugEmissionKind).
-    InvalidEmissionKindCode { code: usize },
+    InvalidEmissionKindCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Checksum Kind Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Metadata` block is found.
     /// For more details see [EmissionKindCode](crate::parser::codes::checksum_kind::ChecksumKind).
-    InvalidChecksumKindCode { code: usize },
+    InvalidChecksumKindCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Dwarf Attribute Type.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Metadata` block is found.
     /// For more details see [AttributeType](crate::parser::codes::dwarf_code::AttributeType).
-    InvalidDwarfAttributeCode { code: usize },
+    InvalidDwarfAttributeCode {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Debug Info Flag.
     ///
     /// The bitcode parser may return this error if a unknown flag within the `Metadata` block is found.
     /// For more details see [Flag](crate::parser::codes::debug_info_code::Flag).
-    InvaliDebugInfoFlag { code: usize },
+    InvaliDebugInfoFlag {
+        /// Invalid code.
+        code: usize,
+    },
     /// Invalid Dwarf Tag Code.
     ///
     /// The bitcode parser may return this error if a unknown code within the `Metadata` block is found.
     /// For more details see [Tag](crate::parser::codes::dwarf_code::Tag).
-    InvalidDwarfTagCode { code: usize },
+    InvalidDwarfTagCode {
+        /// Invalid code.
+        code: usize,
+    },
 
     /// Unexpected End-of-File.
     ///
