@@ -1,3 +1,5 @@
+//! Module Block Codes.
+
 use core::convert::TryFrom;
 use core::fmt::Display;
 
@@ -31,17 +33,16 @@ pub enum ModuleCode {
     Function = 8,
     /// This record contains a variable number of values representing the bytes of a single garbage collector name string.
     GCName = 11,
-    // TODO: Add documentation for ModuleCode::Comdat.
+    /// Comdat section.
     Comdat = 12,
-    // TODO: Add documentation for ModuleCode::VSTOffset.
-    VSTOffset = 13,
+    #[allow(missing_docs)] /* TODO: Add documentation for ModuleCode::VSTOffset. */ VSTOffset = 13,
     /// The `Alias` marks the definition of an alias.
     Alias = 14,
     /// This record contains a variable number of values representing the bytes of the source file name string.
     SourceFilename = 16,
-    // TODO: Add documentation for ModuleCode::Hash.
+    /// Module hash
     Hash = 17,
-    // TODO: Add documentation for ModuleCode::IFunc.
+    /// Indirect functions.
     IFunc = 18,
 }
 

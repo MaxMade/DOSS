@@ -1,3 +1,5 @@
+//! Record Codes within BLOCKINFO block.
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;

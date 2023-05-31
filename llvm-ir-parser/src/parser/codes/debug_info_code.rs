@@ -1,3 +1,5 @@
+//! Debug info flag codes.
+
 use core::fmt::Display;
 
 use crate::error;
@@ -7,38 +9,67 @@ use crate::error;
 /// See [`DebugInfoFlags.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/IR/DebugInfoFlags.def#L27)
 #[derive(Debug, Clone, PartialEq)]
 pub enum Flag {
+    /// Zero Value.
     Zero = 0,
+    /// Private visibility.
     Private = 1,
+    /// Protected visibility.
     Protected = 2,
+    /// Public visibility.
     Public = 3,
+    /// Forward Declaration.
     FwdDecl = (1 << 2),
-    AppleBlock = (1 << 3),
+    #[allow(missing_docs)] /* TODO: Add missing documentation */ AppleBlock = (1 << 3),
+    /// Reserved.
     ReservedBit4 = (1 << 4),
+    /// Virtual function.
     Virtual = (1 << 5),
+    /// Artificial.
     Artificial = (1 << 6),
+    /// Explicit function.
     Explicit = (1 << 7),
+    /// Prototype.
     Prototyped = (1 << 8),
+    /// Objective C class.
     ObjcClassComplete = (1 << 9),
+    /// Object Pointer.
     ObjectPointer = (1 << 10),
+    /// Vector.
     Vector = (1 << 11),
+    /// Static Member.
     StaticMember = (1 << 12),
+    /// L-Value reference.
     LValueReference = (1 << 13),
+    /// R-Value reference.
     RValueReference = (1 << 14),
+    /// Exported symbols.
     ExportSymbols = (1 << 15),
+    /// Single inheritance.
     SingleInheritance = (1 << 16),
+    /// Multiple inheritance.
     MultipleInheritance = (2 << 16),
+    /// Virtual inheritance.
     VirtualInheritance = (3 << 16),
+    /// Introduced as virtual function.
     IntroducedVirtual = (1 << 18),
+    /// Bitfield.
     BitField = (1 << 19),
+    /// No-return function.
     NoReturn = (1 << 20),
+    /// Call-by-value passing.
     TypePassByValue = (1 << 22),
+    /// Call-by-reference passing.
     TypePassByReference = (1 << 23),
+    /// Enum class.
     EnumClass = (1 << 24),
+    /// Thunk calling convetion.
     Thunk = (1 << 25),
-    NonTrivial = (1 << 26),
+    #[allow(missing_docs)] /* TODO: Add missing documentation */ NonTrivial = (1 << 26),
+    /// Big endian.
     BigEndian = (1 << 27),
+    /// Little endian.
     LittleEndian = (1 << 28),
-    AllCallsDescribed = (1 << 29),
+    #[allow(missing_docs)] /* TODO: Add missing documentation */ AllCallsDescribed = (1 << 29),
 }
 
 impl Display for Flag {

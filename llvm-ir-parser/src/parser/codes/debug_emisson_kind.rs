@@ -1,3 +1,5 @@
+//! Debug Emission Kind.
+
 use core::fmt::Display;
 
 use crate::error;
@@ -7,9 +9,13 @@ use crate::error;
 /// See [`DebugInfoMetadata.h`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/IR/DebugInfoMetadata.h#L1120)
 #[derive(Debug, Clone, PartialEq)]
 pub enum DebugEmissionKind {
+    /// No debug information.
     NoDebug = 0,
+    /// Full debug information.
     FullDebug = 1,
+    /// Source line debug information.
     LineTablesOnly = 2,
+    /// Only debug directives.
     DebugDirectivesOnly = 3,
 }
 

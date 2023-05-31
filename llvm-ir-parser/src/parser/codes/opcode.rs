@@ -1,20 +1,22 @@
+//! Function Opcodes
+
 use alloc::vec::Vec;
 use core::convert::TryFrom;
 use core::fmt::Display;
 
 use crate::error;
 
-// Function Opcodes
-//
-// See:
-// * [Terminator Instructions](https://llvm.org/docs/LangRef.html#terminator-instructions)
-// * [Unary Operations](https://llvm.org/docs/LangRef.html#unary-operations)
-// * [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations)
-// * [Bitwise Binary Operations](https://llvm.org/docs/LangRef.html#bitwise-binary-operations)
-// * [Vector Operations](https://llvm.org/docs/LangRef.html#vector-operations)
-// * [Memory Access and Addressing Operations](https://llvm.org/docs/LangRef.html#memory-access-and-addressing-operations)
-// * [Conversion Operations](https://llvm.org/docs/LangRef.html#conversion-operations)
-// * [Other Operations](https://llvm.org/docs/LangRef.html#other-operations)
+/// Function Opcodes
+///
+/// See:
+/// * [Terminator Instructions](https://llvm.org/docs/LangRef.html#terminator-instructions)
+/// * [Unary Operations](https://llvm.org/docs/LangRef.html#unary-operations)
+/// * [Binary Operations](https://llvm.org/docs/LangRef.html#binary-operations)
+/// * [Bitwise Binary Operations](https://llvm.org/docs/LangRef.html#bitwise-binary-operations)
+/// * [Vector Operations](https://llvm.org/docs/LangRef.html#vector-operations)
+/// * [Memory Access and Addressing Operations](https://llvm.org/docs/LangRef.html#memory-access-and-addressing-operations)
+/// * [Conversion Operations](https://llvm.org/docs/LangRef.html#conversion-operations)
+/// * [Other Operations](https://llvm.org/docs/LangRef.html#other-operations)
 #[derive(Debug, PartialEq, Eq)]
 pub enum FunctionCode {
     /// Declare a new function.
@@ -61,20 +63,20 @@ pub enum FunctionCode {
     InstInsertVal = 27,
     /// Compare operation.
     InstCmp2 = 28,
-    // TODO: Add documentation for FunctionCode::InstVselect.
+    /// Choose one value at each position of a vector based on a condition.
     InstVselect = 29,
     /// Indirect branch operation. Perform an direct branch to a label within the current
     /// function.
     InstIndirectBr = 31,
     /// Pseudo debugging-operation. Specify the associated source code location.
     DebugLocAgain = 33,
-    // Function call operation.
+    /// Function call operation.
     InstCall = 34,
     /// Pseudo debugging-operation. Specify the associated source code location.
     DebugLoc = 35,
-    // Fence operation. Implement ordering constraints of *synchronizes-with* edges.
+    /// Fence operation. Implement ordering constraints of *synchronizes-with* edges.
     InstFence = 36,
-    // TODO: Add documentation for FunctionCode::InstResume.
+    /// Resume propagation of in-flight exception.
     InstResume = 39,
     /// Atomic load operation.
     InstLoadAtomic = 41,
@@ -85,21 +87,21 @@ pub enum FunctionCode {
     InstStore = 44,
     /// Atomic store operation.
     InstStoreAtomic = 45,
-    // Atomic compare-exchange operation.
+    /// Atomic compare-exchange operation.
     InstCmpxchg = 46,
-    // TODO: Add documentation for FunctionCode::InstLandingPad.
+    /// Specify a 'landing-pad' for exception handling.
     InstLandingPad = 47,
-    // TODO: Add documentation for FunctionCode::InstCleanupRet.
+    /// Indicate `cleanuppad` has ended.
     InstCleanupRet = 48,
-    // TODO: Add documentation for FunctionCode::InstCatchRet.
+    /// End an in-flight exception
     InstCatchRet = 49,
-    // TODO: Add documentation for FunctionCode::InstCatchPad.
+    /// Specifiy responsibility and handler for thrown exception.
     InstCatchPad = 50,
-    // TODO: Add documentation for FunctionCode::InstCleanupPad.
+    /// Specify actions for a cleanup block.
     InstCleanupPad = 51,
-    // TODO: Add documentation for FunctionCode::InstCatchSwitch.
+    /// Transfer control flow to exception handler.
     InstCatchSwitch = 52,
-    // TODO: Add documentation for FunctionCode::OperandBundle.
+    /// Pseudo-instruction for tagging SSA values.
     OperandBundle = 55,
     /// Unary operation.
     InstUnop = 56,
@@ -265,20 +267,34 @@ impl TryFrom<usize> for FunctionCode {
     }
 }
 
+/// Opcodes related to cast operations
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum CastOpcode {
+    /// Truncating cast.
     Trunc = 0,
+    /// Zero-extending cast.
     ZExt = 1,
+    /// Sign-extending cast.
     SExt = 2,
+    /// Floating-point to unsigned-integer cast.
     FpToUi = 3,
+    /// Floating-point to signed-integer cast.
     FpToSi = 4,
+    /// Unsigned-integer to floating-point cast.
     UiToFp = 5,
+    /// Signed-integer to floating-point cast.
     SiToFp = 6,
+    /// Floating-point truncating cast.
     FpTrunc = 7,
+    /// Floating-point extending cast.
     FpExt = 8,
+    /// Pointer to integer cast.
     PtrToInt = 9,
+    /// Integer to pointer cast.
     IntToPtr = 10,
+    /// Bitwise cast.
     BitCast = 11,
+    /// Address-space cast.
     AddrspaceCast = 12,
 }
 
@@ -340,8 +356,10 @@ impl TryFrom<usize> for CastOpcode {
     }
 }
 
+/// Opcodes related to unary operations
 #[derive(Debug, PartialEq, Eq)]
 pub enum UnaryOpcode {
+    /// Floating point negation.
     FNeg = 0,
 }
 
@@ -367,20 +385,34 @@ impl TryFrom<usize> for UnaryOpcode {
     }
 }
 
+/// Opcodes related to binary operations
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BinaryOpcode {
+    /// Addition.
     Add = 0,
+    /// Subtraction.
     Sub = 1,
+    /// Multiplication.
     Mul = 2,
+    /// Unsigned division.
     Udiv = 3,
+    /// Signed division.
     Sdiv = 4,
+    /// Unsigned reminder.
     Urem = 5,
+    /// Signed reminder.
     Srem = 6,
+    /// Left shift.
     Shl = 7,
+    /// Logical left shift.
     Lshr = 8,
+    /// Arithmetic left shift.
     Ashr = 9,
+    /// Bitwise and.
     And = 10,
+    /// Bitwise or.
     Or = 11,
+    /// Bitwise xor.
     Xor = 12,
 }
 
@@ -442,22 +474,38 @@ impl TryFrom<usize> for BinaryOpcode {
     }
 }
 
+/// Opcodes related to `atomicrmw` instructions.
 #[derive(Debug, PartialEq, Eq)]
 pub enum RMWOperation {
+    /// Exchange.
     Xchg = 0,
+    /// Addition.
     Add = 1,
+    /// Subtraction.
     Sub = 2,
+    /// Bitwise And.
     And = 3,
+    /// Bitwise Not-And.
     Nand = 4,
+    /// Bitwise Or.
     Or = 5,
+    /// Bitwise Xor.
     Xor = 6,
+    /// Maximum.
     Max = 7,
+    /// Minimum.
     Min = 8,
+    /// Unsigned maximum.
     Umax = 9,
+    /// Unsigned minimum.
     Umin = 10,
+    /// Floating-point addition.
     Fadd = 11,
+    /// Floating-point subtraction.
     Fsub = 12,
+    /// Floating-point maximum.
     Fmax = 13,
+    /// Floating-point minimum.
     Fmin = 14,
 }
 
@@ -525,9 +573,12 @@ impl TryFrom<usize> for RMWOperation {
     }
 }
 
+/// Flag for defining overflow behavior of binary operations.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BinOpOverflowFlag {
+    /// Create a `poison` value for overflowing unsigned binary operations.
     NoUnsignedWrap = 0,
+    /// Create a `poison` value for overflowing signed binary operations.
     NoSignedWrap = 1,
 }
 
@@ -556,15 +607,24 @@ impl TryFrom<usize> for BinOpOverflowFlag {
     }
 }
 
+/// Marker for unsafe (but fast) floating-point arithmetics.
 #[derive(Debug, PartialEq, Eq)]
 pub enum FastMathMap {
+    /// Enable unsafe algebra.
     UnsafeAlgebra = (1 << 0),
+    /// Assume the arguments and result are not `NaN`s.
     NoNans = (1 << 1),
+    /// Assume the arguments and result are not `Inf`s.
     NoInfs = (1 << 2),
+    /// Ignore sign of zero.
     NoSignedZeros = (1 << 3),
+    /// Use the reciprocal of an argument rather than perform division.
     AllowReciprocal = (1 << 4),
+    /// Allow floating-point contraction.
     AllowContract = (1 << 5),
+    /// Allow substitution of approximate calculations for functions.
     ApproxFunc = (1 << 6),
+    /// Allow re-association transformations for floating-point instructions.
     AllowReassoc = (1 << 7),
 }
 
@@ -611,8 +671,10 @@ impl TryFrom<usize> for FastMathMap {
     }
 }
 
+/// Exact flag for binary operations.
 #[derive(Debug, PartialEq, Eq)]
 pub enum BinOpExactFlag {
+    /// Create a `poison` value for non-exact values.
     Exact = 0,
 }
 
@@ -636,14 +698,24 @@ impl TryFrom<usize> for BinOpExactFlag {
     }
 }
 
+/// Ordering constraints for atomic operations.
 #[derive(Debug, PartialEq, Eq)]
 pub enum AtomicOrderingCode {
+    /// No atomicity grantees.
     NotAtomic = 0,
+    /// No ordering constraints.
     Unordered = 1,
+    /// Ensure single total order for modifications on each address.
     Monotonic = 2,
+    /// Ensure single total order for modifications on each address and synchronized with prior
+    /// `release` operations.
     Acquire = 3,
+    /// Ensure single total order for modifications on each address and synchronized with
+    /// subsequent `acquire` operations.
     Release = 4,
+    /// Perform `acquire` and `release` operation on its address.
     AcqRel = 5,
+    /// Ensure global total order on all sequentially-consistent operations on all addresses.
     SeqCst = 6,
 }
 
@@ -687,10 +759,12 @@ impl TryFrom<usize> for AtomicOrderingCode {
     }
 }
 
-/// SyncScope
+/// Synchronization scope.
 #[derive(Debug, PartialEq, Eq)]
 pub enum SyncScope {
+    /// Current thread scope.
     SingleThread = 0,
+    /// System-wide.
     System = 1,
 }
 
@@ -719,14 +793,20 @@ impl TryFrom<usize> for SyncScope {
     }
 }
 
-// Call Makers.
+/// Call Makers.
 #[derive(Debug, PartialEq, Eq)]
 pub enum CallMarkersFlag {
+    /// Hint (potential) tail call optimization.
     Tail = 0,
+    /// Specify calling convention.
     CConv = 1,
+    /// Require tail call optimization.
     MustTail = 14,
+    /// Types of formal and passed parameter must match.
     ExplicitType = 15,
+    /// Restrict use of tail call optimization.
     Notail = 16,
+    /// Indicate call contains fast-math.
     Fmf = 17,
 }
 

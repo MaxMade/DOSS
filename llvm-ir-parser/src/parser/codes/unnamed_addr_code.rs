@@ -1,3 +1,5 @@
+//! Unnamed Address.
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
@@ -7,7 +9,7 @@ use core::fmt::Display;
 /// See [Global Variables](https://llvm.org/docs/LangRef.html#global-variables).
 #[derive(Debug, PartialEq, Eq, Clone)]
 pub enum UnnamedAddrCode {
-    // Not unnamed address.
+    /// Not unnamed address.
     NotUnnamedAddr = 0,
     /// `UnnamedAddr` indicates that the address is not significant, only the content.
     UnnamedAddr = 1,

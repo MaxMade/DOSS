@@ -1,13 +1,20 @@
+//! Selection strategy for (potentially duplicate) object in COMPAT section.
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
 
+/// Selection strategy for (potentially duplicate) object in COMPAT section.
 #[derive(Debug, PartialEq, Eq)]
 pub enum ComdatSelectionKindCode {
+    /// The linker may choose any COMDAT key, the choice is arbitrary.
     Any = 1,
+    /// The linker may choose any COMDAT key but the sections must contain the same data.
     ExactMatch = 2,
+    /// The linker will choose the section containing the largest COMDAT key.
     Largest = 3,
+    /// No deduplication is performed.
     NoDuplicates = 4,
+    /// The linker may choose any COMDAT key but the sections must contain the same amount of data.
     SameSize = 5,
 }
 

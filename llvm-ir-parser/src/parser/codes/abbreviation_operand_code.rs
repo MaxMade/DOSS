@@ -1,3 +1,5 @@
+//! Abbreviation Definiton Operands
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;

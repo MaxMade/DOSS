@@ -1,3 +1,5 @@
+//! Attributes Kinds
+
 use core::convert::TryFrom;
 use core::fmt::Display;
 
@@ -25,11 +27,11 @@ pub enum AttributeKindCode {
     Alignment = 1,
     /// Always inline the function.
     AlwaysInline = 2,
-    // Pass the argument by value.
+    /// Pass the argument by value.
     ByVal = 3,
     /// May inline the function.
     InlineHint = 4,
-    // Pass the argument in register.
+    /// Pass the argument in register.
     InReg = 5,
     /// Optimize the function for minimum size.
     MinSize = 6,
@@ -80,7 +82,7 @@ pub enum AttributeKindCode {
     StackProtectReq = 27,
     /// Indicate the function should emit a stack smashing protector.
     StackProtectStrong = 28,
-    // TODO: Add documentation for AttributeKindCode::StructRet
+    /// Indicate the function return a hidden pointer to the structure.
     StructRet = 29,
     /// Indicate enabled address sanitizer checks
     SanitizeAddress = 30,
@@ -119,7 +121,7 @@ pub enum AttributeKindCode {
     ArgMemOnly = 45,
     /// Indicate the argument is the `self`/`context` parameter.
     SwiftSelf = 46,
-    // TODO: Add documentation for AttributeKindCode::SwiftError
+    #[allow(missing_docs)] // TODO: Add documentation for AttributeKindCode::SwiftError
     SwiftError = 47,
     /// Indicate the function will not directly/indirectly called recursively.
     NoRecurse = 48,
@@ -161,14 +163,14 @@ pub enum AttributeKindCode {
     NoMerge = 66,
     /// Indicate null pointer is a valid argument.
     NullPointerIsValid = 67,
-    // TODO: Add documentation for AttributeKindCode::NoUndef
+    /// Indcate undefined behavior if `pision` or invalid value is passed/returned.
     NoUndef = 68,
     /// Pass argument by reference.
     ByRef = 69,
     /// Indicate the function is required to return, unwind or interact with the environment in an
     /// observable way.
     MustProgress = 70,
-    // TODO: Add documentation for AttributeKindCode::NoCallback
+    #[allow(missing_docs)] // TODO: Add documentation for AttributeKindCode::NoCallback
     NoCallback = 71,
     /// Indicate that the function is an hot spot of the program execution.
     Hot = 72,
@@ -194,6 +196,7 @@ pub enum AttributeKindCode {
     /// Describe behaviour of an allocation function.
     AllocKind = 82,
     // TODO: Add documentation for AttributeKindCode::PresplitCoroutine
+    #[allow(missing_docs)]
     PresplitCoroutine = 83,
     /// Indicate thate returns from the function should be replaced with jumps to
     /// externally-defined architecture-specific symbols (e.g. `__x86_return_thunk` for x86).

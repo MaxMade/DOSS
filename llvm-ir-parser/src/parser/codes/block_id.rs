@@ -1,3 +1,5 @@
+//! Block IDs (used by `enter_subblock`)
+
 use core::fmt::Display;
 
 /// Block IDs (used by `enter_subblock`)
@@ -30,23 +32,23 @@ pub enum BlockID {
     MetadataAttachment = 16,
     /// The `Type` block describes all of the types in the module.
     Type = 17,
-    // TODO: Add description of `BlockID::Uselist`
+    #[allow(missing_docs)] // TODO: Add description of `BlockID::Uselist`
     Uselist = 18,
-    // TODO: Add description of `BlockID::ModuleStrtab`
+    /// The `ModuleStrtab` contains the string table for `Module` block.
     ModuleStrtab = 19,
-    // TODO: Add description of `BlockID::GlobalValSummaryBlock`
+    #[allow(missing_docs)] // TODO: Add description of `BlockID::GlobalValSummaryBlock`
     GlobalValSummaryBlock = 20,
-    // TODO: Add description of `BlockID::OperandBundleTags`
+    #[allow(missing_docs)] // TODO: Add description of `BlockID::OperandBundleTags`
     OperandBundleTags = 21,
-    // TODO: Add description of `BlockID::MetadataKind`
+    /// The `MetadataKind` block describes used metadata kinds.
     MetadataKind = 22,
     /// The `Strtab` block contains the bitcode file’s string table.
     Strtab = 23,
-    // TODO: Add description of `BlockID::FullLTOGlobalValSummary`
+    #[allow(missing_docs)] // TODO: Add description of `BlockID::FullLTOGlobalValSummary`
     FullLTOGlobalValSummary = 24,
-    // TODO: Add description of `BlockID::Symtab`
+    /// The `Symtab` describes symbols within this module.
     Symtab = 25,
-    // TODO: Add description of `BlockID::SyncScopeNames`
+    #[allow(missing_docs)] // TODO: Add description of `BlockID::SyncScopeNames`
     SyncScopeNames = 26,
     /// Unknown block ID.
     Unknown,

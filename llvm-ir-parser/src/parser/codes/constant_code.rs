@@ -1,3 +1,5 @@
+//! Codes for constants table entries.
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
@@ -55,6 +57,7 @@ pub enum ConstantCode {
     CeUnop = 25,
     /// Poison entry (result of erroneous operation).
     Poison = 26,
+    /// Function which is functionally equivalent to a given function.
     DSOLocalEquivalent = 27,
     /// No control flow integrity value
     NoCfiValue = 29,
