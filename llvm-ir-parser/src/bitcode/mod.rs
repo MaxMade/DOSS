@@ -1,3 +1,5 @@
+//! `Rusty` abstractions for LLVM bitcode internals.
+
 pub mod abbreviation_definition;
 pub mod basic_block;
 pub mod bitcode;
