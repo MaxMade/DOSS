@@ -1,3 +1,5 @@
+//! LLVM 15 Bitcode Parser.
+
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::string::String;
@@ -48,6 +50,7 @@ const INITIAL_ABBREVIATION_ID_WIDTH: usize = 2;
 /// See [Abbreviation IDs](https://www.llvm.org/docs/BitCodeFormat.html#abbreviation-ids).
 const APPLICATION_ABBREVIATION_ID_OFFSET: usize = 4;
 
+/// LLVM 15 Bitcode Parser.
 pub struct BitcodeReader<'a> {
     /// Underlying bit reader.
     bitreader: bit_reader::BitReader<'a>,
@@ -77,6 +80,7 @@ pub struct BitcodeReader<'a> {
     /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode).
     pub source_filename: Option<String>,
     // TODO: Add documentation for Bitcode::vstoffset.
+    #[allow(missing_docs)]
     pub vstoffset: Option<usize>,
     /// Type table.
     ///
@@ -253,6 +257,10 @@ pub struct BitcodeReader<'a> {
 }
 
 impl<'a> BitcodeReader<'a> {
+    /// Create a new `BitcodeReader` from initialized `BitReader`
+    ///
+    /// * `bitreader`: Initialized `BitReader`.
+    /// * `ignore_metadata`: Flag to ignore metadata.
     pub fn new(bitreader: bit_reader::BitReader<'a>, ignore_metadata: bool) -> Self {
         /* Prepare module */
         BitcodeReader {
@@ -303,6 +311,24 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// * `bitreader`: Bitstream reader
     /// * `ignore_metadata`: Ignore metadata
+    ///
+    /// # Examples
+    /// ```no_run
+    /// use llvm_ir_parser::parser::bit_reader::BitReader;
+    /// use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
+    ///
+    /// /* Read input file */
+    /// let input = std::fs::read("test.bc").unwrap();
+    ///
+    /// /* Create bitreader */
+    /// let bitreader = BitReader::new(&input[..]);
+    ///
+    /// /* Parse bitcode */
+    /// let mut bitcode_reader = BitcodeReader::new(bitreader, false);
+    /// let bitcode = bitcode_reader.parse().unwrap();
+    ///
+    /// println!("Producer of bitcode file: {}", bitcode.producer);
+    /// ```
     pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::ParserError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
