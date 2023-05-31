@@ -1,10 +1,16 @@
+#![allow(missing_docs)] /* TODO: A lot of these constant are non-documented by LLVM ... */
+
+//! Symbol table entry codes.
+
 use core::convert::TryFrom;
 use core::fmt::Display;
 
 use crate::error;
 
+/// Symbol table entry codes.
 #[derive(Debug, PartialEq)]
 pub enum SymtabCode {
+    /// Blob of data.
     Blob = 1,
 }
 

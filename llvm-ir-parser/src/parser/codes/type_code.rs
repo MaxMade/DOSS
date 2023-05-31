@@ -1,3 +1,5 @@
+//! LLVM Types.
+
 use core::convert::TryFrom;
 use core::fmt::Display;
 
@@ -8,6 +10,7 @@ use crate::error;
 /// See [Type System](https://llvm.org/docs/LangRef.html#type-system).
 #[derive(Debug, PartialEq)]
 pub enum TypeCode {
+    /// Pseudo-type indicating number of entries.
     Numentry = 1,
     /// The `void` type does not represent any value and has no size.
     Void = 2,
@@ -48,13 +51,13 @@ pub enum TypeCode {
     StructNamed = 20,
     /// The `function` type consists of a return type and a list of formal parameter types.
     Function = 21,
-    // TODO: Document TypeCode::Token.
+    /// Token type.
     Token = 22,
     /// The `bfloat` type describes a 16-bit "brain" floating-point value.
     Bfloat = 23,
     /// The `x86_amx` type describes a value in an AMX tile register (of the x86 architecture).
     X86AMX = 24,
-    // TODO: Document TypeCode::OpaquePointer.
+    /// Opaque pointer (`ptr` type).
     OpaquePointer = 25,
 }
 

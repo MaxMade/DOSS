@@ -1,3 +1,5 @@
+//! Checksum kind codes.
+
 use core::fmt::Display;
 
 use crate::error;
@@ -7,8 +9,11 @@ use crate::error;
 /// See [`DebugInfoMetadata.h`](https://github.com/llvm/llvm-project/blob/fac26edae504555e383032fafd7921cb9d9a2022/llvm/include/llvm/IR/DebugInfoMetadata.h#L536)
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChecksumKind {
+    /// MD4 Sum.
     MD5 = 1,
+    /// SHA1 Sum.
     SHA1 = 2,
+    /// SHA256 Sum.
     SHA256 = 3,
 }
 

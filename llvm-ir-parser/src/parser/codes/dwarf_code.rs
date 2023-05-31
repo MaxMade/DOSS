@@ -1,3 +1,7 @@
+#![allow(missing_docs)]
+
+//! DWARF Language Codes.
+
 use core::fmt::Display;
 
 use crate::error;
@@ -7,45 +11,85 @@ use crate::error;
 /// See [`Dwarf.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/BinaryFormat/Dwarf.def#L656)
 #[derive(Debug, Clone, PartialEq)]
 pub enum Language {
+    /// C Programming Language (89 Standard)
     C89 = 0x0001,
+    /// C Programming Language
     C = 0x0002,
+    /// Ada Language (83 Standard)
     Ada83 = 0x0003,
+    /// C++ Language
     CPlusPlus = 0x0004,
+    /// Cobol Language (74 Standard)
     Cobol74 = 0x0005,
+    /// Cobol Language (85 Standard)
     Cobol85 = 0x0006,
+    /// Fortran Language (77 Standard)
     Fortran77 = 0x0007,
+    /// Fortran Language (90 Standard)
     Fortran90 = 0x0008,
+    /// Pascal Language (83 Standard)
     Pascal83 = 0x0009,
+    /// Modula2 Language
     Modula2 = 0x000a,
+    /// Java Language
     Java = 0x000b,
+    /// C Programming Language (99 Standard)
     C99 = 0x000c,
+    /// Ada Language (95)
     Ada95 = 0x000d,
+    /// Fortran Language (95 Stanard)
     Fortran95 = 0x000e,
+    /// PL/I Language.
     PLI = 0x000f,
+    /// Objective C
     ObjC = 0x0010,
+    /// Objective C++
     ObjCPulsPlus = 0x0011,
+    /// Unified Parallel C
     UPC = 0x0012,
+    /// D Programming Language
     D = 0x0013,
+    /// Python Programming Language
     Python = 0x0014,
+    /// Open CL
     OpenCL = 0x0015,
+    /// Go Programming Language
     Go = 0x0016,
+    /// Modula3 Programming Language
     Modula3 = 0x0017,
+    /// Haskell Programming Language
     Haskell = 0x0018,
+    /// C++ Language (03 Standard)
     CPlusPlus03 = 0x0019,
+    /// C++ Language (11 Standard)
     CPlusPlus11 = 0x001a,
+    /// OCaml
     OCaml = 0x001b,
+    /// Rust Programming Language
     Rust = 0x001c,
+    /// C Programming Language (11 Standard)
     C11 = 0x001d,
+    /// Swift Programming Language
     Swift = 0x001e,
+    /// Julia Programming Language
     Julia = 0x001f,
+    /// Dylan Programming Language
     Dylan = 0x0020,
+    /// C++ Language (14 Standard)
     CPlusPlus14 = 0x0021,
+    /// Fortran Language (03 Stanard)
     Fortran03 = 0x0022,
+    /// Fortran Language (08 Standard)
     Fortran08 = 0x0023,
+    /// RenderScript
     RenderScript = 0x0024,
+    /// BLISS
     BLISS = 0x0025,
+    /// MIPS Assembler
     MipsAssembler = 0x8001,
+    /// Google Render Script
     GoogleRenderScript = 0x8e57,
+    /// Borland Delphi
     BorlandDelphi = 0xb000,
 }
 

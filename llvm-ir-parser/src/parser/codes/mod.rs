@@ -1,3 +1,5 @@
+//! Low-level constant definitions of LLVM 15 bitcode.
+
 pub mod abbreviation_id;
 pub mod abbreviation_operand_code;
 pub mod attribute_kind_code;

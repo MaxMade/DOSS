@@ -1,3 +1,5 @@
+//! Abstraction of Abbreviation ID Codes
+
 use core::fmt::Display;
 
 /// Abstraction of Abbreviation ID Codes

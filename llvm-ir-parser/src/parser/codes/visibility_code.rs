@@ -1,8 +1,10 @@
+//! Visibility.
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
 
-/// Visibility
+/// Visibility.
 ///
 /// See [Visibility Styles](https://llvm.org/docs/LangRef.html#visibility-styles).
 #[derive(Debug, PartialEq, Eq, Clone)]

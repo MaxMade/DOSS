@@ -1,49 +1,93 @@
+//! Metadata entry codes.
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
 
+/// Metadata entry codes.
 #[derive(Debug, PartialEq)]
 pub enum MetadataCode {
+    /// Metadata value.
     Value = 2,
+    /// Metadata node (composition of several metadata values).
     Node = 3,
+    /// Metadata name.
     Name = 4,
+    /// Non-uniqued metadata node (composition of several metadata values).
     DistinctNode = 5,
+    /// Metadata kind.
     Kind = 6,
+    /// Metadata describing locations.
     Location = 7,
+    /// Named metadata node (composition of several metadata values).
     NamedNode = 10,
+    /// Metadata describing attachments.
     Attachment = 11,
+    /// Metadata describing generic debugging information.
     GenericDebug = 12,
+    /// Metadata describing a sub-range.
     Subrange = 13,
+    /// Metadata describing enumerators.
     Enumerator = 14,
+    /// Metadata describing basic types.
     BasicType = 15,
+    /// Metadata describing files.
     File = 16,
+    /// Metadata describing derived types.
     DerivedType = 17,
+    /// Metadata describing composite types.
     CompositeType = 18,
+    /// Metadata describing subroutine types.
     SubroutineType = 19,
+    /// Metadata describing compilation units.
     CompileUnit = 20,
+    /// Metadata describing subprogram.
     Subprogram = 21,
+    /// Metadata describing lexical blocks.
     LexicalBlock = 22,
+    /// Metadata describing lexical block files.
     LexicalBlockFile = 23,
+    /// Metadata describing namespaces.
     Namespace = 24,
+    /// Metadata describing template types.
     TemplateType = 25,
+    /// Metadata describing template values.
     TemplateValue = 26,
+    /// Metadata describing global variables.
     GlobalVar = 27,
+    /// Metadata describing local variables.
     LocalVar = 28,
+    /// Metadata describing expressions.
     Expression = 29,
+    /// Metadata describing object properties.
     ObjcProperty = 30,
+    /// Metadata describing imported entries.
     ImportedEntity = 31,
+    /// Metadata describing modules.
     Module = 32,
+    /// Metadata describing macros.
     Macro = 33,
+    /// Metadata describing macro files.
     MacroFile = 34,
+    /// Metadata describing strings.
     Strings = 35,
+    /// Metadata describing global declaration attachments.
     GlobalDeclAttachment = 36,
+    /// Metadata describing global variable expressions.
     GlobalVarExpr = 37,
+    /// Metadata describing index offsets.
     IndexOffset = 38,
+    /// Metadata describing indices.
     Index = 39,
+    /// Metadata describing labels.
     Label = 40,
+    /// Metadata describing string types.
     StringType = 41,
+    /// Metadata describing common blocks.
     CommonBlock = 44,
+    /// Metadata describing generic sub-ranges.
     GenericSubrange = 45,
+    /// Metadata describing argument list.
     ArgList = 46,
 }
 

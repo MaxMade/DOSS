@@ -1,8 +1,10 @@
+//! Preemption Specifier.
+
 use crate::error;
 use core::convert::TryFrom;
 use core::fmt::Display;
 
-/// Preemption Specifier
+/// Preemption Specifier.
 ///
 /// See [Runtime Preemption Specifiers](https://llvm.org/docs/LangRef.html#runtime-preemption-specifiers).
 #[derive(Debug, PartialEq, Eq, Clone)]
