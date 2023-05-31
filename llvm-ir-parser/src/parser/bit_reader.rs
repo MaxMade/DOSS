@@ -1,5 +1,13 @@
+//! Bit-Reader.
+//!
+//! The LLVM bitcode operates at the granularity level of individual bits bit - e.g. a boolean type
+//! (like `bool` in the C programming language) may be represented as a single bit instead of a
+//! byte containing either `0` or `1`. Therefore, the parser make use of the `BitReader` for
+//! accessing individual bits.
+
 use crate::error;
 
+/// Bit-Reader.
 #[derive(Debug)]
 pub struct BitReader<'a> {
     input: &'a [u8],
@@ -8,6 +16,17 @@ pub struct BitReader<'a> {
 }
 
 impl<'a> BitReader<'a> {
+    /// Create a new `BitReader` from byte slice.
+    ///
+    /// * `input`: Input slice.
+    ///
+    /// # Examples
+    /// ```
+    /// use llvm_ir_parser::parser::bit_reader::BitReader;
+    ///
+    /// let input = vec![0b1010_1010, 0b1010_1010];
+    /// let mut bit_reader = BitReader::new(input.as_slice());
+    /// ```
     pub fn new(input: &'a [u8]) -> Self {
         return BitReader {
             input,
