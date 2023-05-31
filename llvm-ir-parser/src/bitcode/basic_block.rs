@@ -1,3 +1,5 @@
+//! Basic block abstraction
+
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -37,7 +39,7 @@ impl Display for BasicBlock {
 impl BasicBlock {
     /// Create a new basic block.
     ///
-    /// * `id`: Basic Block ID.
+    /// * `id`: Unique Basic Block ID (in the scope of the current function)
     pub fn new(id: BasicBlockID) -> Self {
         BasicBlock {
             id,
@@ -46,21 +48,7 @@ impl BasicBlock {
             successors: BTreeSet::new(),
         }
     }
-
-    /// Add a new predecessors.
-    ///
-    /// * `basic_block`: Predecessor.
-    pub fn add_predecessor(&mut self, basic_block: &BasicBlock) {
-        self.predecessors.insert(basic_block.id);
-    }
-
-    /// Add a new successors.
-    ///
-    /// * `basic_block`: Successor.
-    pub fn add_successor(&mut self, basic_block: &BasicBlock) {
-        self.successors.insert(basic_block.id);
-    }
-
+    /// Get associated basic block ID.
     pub fn get_id(&self) -> BasicBlockID {
         self.id
     }
@@ -86,4 +74,5 @@ impl Ord for BasicBlock {
     }
 }
 
+/// Type alias for shared (mutable) basic block references.
 pub type BasicBlockRef = reference::Reference<BasicBlock>;
