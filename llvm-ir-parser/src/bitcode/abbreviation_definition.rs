@@ -1,3 +1,5 @@
+//! Application-specific abbreviation definition
+
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
@@ -80,6 +82,13 @@ impl AbbreviationDefinition {
 /// Operand within abbreviation definition
 #[derive(Debug, Clone)]
 pub enum AbbreviationDefinitionOperand {
+    /// Literal Operand
+    ///
+    /// Literal operands specify that the value in the result is always a single specific value.
+    /// This specific value is emitted as a vbr8 after the bit indicating that it is a literal
+    /// operand.
+    ///
+    /// Encoding: ` [1 (1), litvalue (vbr8)]`
     LiteralOperand(usize),
     /// Fixed-width Operand
     ///
