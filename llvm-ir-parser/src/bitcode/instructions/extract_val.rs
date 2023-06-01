@@ -1,3 +1,5 @@
+//! Extract a Value instruction.
+
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
@@ -33,11 +35,11 @@ use crate::bitcode::program_counter::ProgramCounter;
 pub struct ExtractValue {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
-    // Source operand.
+    /// Source operand.
     pub src_operand: operand::OperandRef,
-    // Destination operand.
+    /// Destination operand.
     pub dst_operand: operand::OperandRef,
-    // Offsets.
+    /// Offsets.
     pub indices: Vec<usize>,
 }
 
