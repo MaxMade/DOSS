@@ -1,3 +1,4 @@
+//! Compare & Exchange instruction.
 use crate::bitcode::blocks::r#type::Typed;
 
 use crate::bitcode::blocks::r#type as ty;
