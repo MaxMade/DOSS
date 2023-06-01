@@ -1,3 +1,5 @@
+//! Module block.
+
 use alloc::string::String;
 use core::marker::PhantomData;
 
