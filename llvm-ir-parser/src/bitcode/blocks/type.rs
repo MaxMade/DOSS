@@ -1,3 +1,4 @@
+/// LLVM Type Representation.
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
@@ -27,11 +28,17 @@ use crate::parser::codes;
 /// See [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
 #[derive(Debug)]
 pub enum Type {
+    /// Uninitialized type.
+    ///
+    /// The LLVM specification allows forward-references to (yet) non-existing types. Therefore,
+    /// the parser will make use of this special type to resolve the actual target at some later
+    /// point where all types are known.
     __UNINITIALIZED,
 
     /// The `NUMENTRY` record contains a single value which indicates the total number of type code entries in the type table of the module.
     /// Encoding: `[NUMENTRY, numentries]`.
     Numentry {
+        /// Number of entries within type block.
         len: usize,
     },
     /// The `VOID` record adds a void type to the type table.
@@ -46,25 +53,32 @@ pub enum Type {
     /// The LABEL record adds a label type to the type table.
     /// Encoding: `[LABEL]`.
     Label,
+    /// Opaque type.
     Opaque {
+        /// Name of opaque type.
         name: String,
     },
     /// The `INTEGER` record adds an integer type to the type table.
     /// Encoding: `[INTEGER, width]`.
     Integer {
+        /// Integer width in bits.
         width: usize,
     },
     /// The `POINTER` record adds a pointer type to the type table.
     /// Encoding: `[POINTER, pointee type, address space]`.
     Pointer {
+        /// Referenced type.
         ty: TypeRef,
+        /// Referenced address space (defaults to `0`).
         addr_space: usize,
     },
     // Half,
     /// The `ARRAY` record adds an array type to the type table.
     /// Encoding: `[ARRAY, numelts, eltty]`.
     Array {
+        /// Array length.
         len: usize,
+        /// Element type.
         ty: TypeRef,
     },
     // Vector {
@@ -83,21 +97,29 @@ pub enum Type {
     /// name defined by a previously encountered STRUCT_NAME record.
     /// Encoding: `[STRUCT_ANON, ispacked, ...eltty...]` or `[STRUCT_NAMED, ispacked, ...eltty...]`.
     Struct {
+        /// (Optional) struct name.
         name: Option<String>,
+        /// Packed flag.
         packed: bool,
+        /// List of embedded types.
         tys: Vec<TypeRef>,
     },
     /// The `FUNCTION` record adds a function type to the type table.
     /// Encoding: `[FUNCTION, vararg, retty, ...paramty... ]`.
     Function {
+        /// Variadic flag.
         variadic: bool,
+        /// Type of return value.
         ret_ty: TypeRef,
+        /// Type of parameters.
         param_tys: Vec<TypeRef>,
     },
     // Token,
     // Bfloat,
     // X86AMX,
+    /// Opaque pointer.
     OpaquePointer {
+        /// Referenced address space (defaults to `0`).
         addr_space: usize,
     },
 }
@@ -228,6 +250,13 @@ impl Eq for Type {}
 impl Type {
     /// Determine size of type in memory.
     ///
+    /// # Examples
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::r#type::Type;
+    /// let ty = Type::Integer{ width: 32 };
+    /// assert!(ty.size() == 4);
+    /// ```
+    ///
     /// # Panics
     /// The `size()` function will panic, if one of the following types is used:
     /// * `Type::__UNINITIALIZED`
@@ -300,6 +329,13 @@ impl Type {
 
     /// Determine alignment of type in memory.
     ///
+    /// # Examples
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::r#type::Type;
+    /// let ty = Type::Integer{ width: 8 };
+    /// assert!(ty.size() == 1);
+    /// ```
+    ///
     /// # Panics
     /// The `alignment()` function will panic, if one of the following types is used:
     /// * `Type::__UNINITIALIZED`
@@ -360,7 +396,7 @@ impl Type {
         }
     }
 
-    /// Get offset of nth member.
+    /// Get offset of n-th member.
     ///
     /// * `mem_idx`: 0-based member index.
     pub fn offset_of(&self, mem_idx: usize) -> Option<usize> {
