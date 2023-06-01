@@ -1,3 +1,5 @@
+//! Cast instruction.
+
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
@@ -90,7 +92,7 @@ pub struct CastOp {
     pub dst_operand: operand::OperandRef,
     /// Source operand.
     pub src_operand: operand::OperandRef,
-    // Cast opcode
+    /// Cast opcode
     pub opcode: codes::opcode::CastOpcode,
 }
 
