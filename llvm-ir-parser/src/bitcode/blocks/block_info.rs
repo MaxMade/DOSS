@@ -1,3 +1,5 @@
+//! `BLOCKINFO` block.
+
 use core::convert::TryFrom;
 use core::marker::PhantomData;
 
