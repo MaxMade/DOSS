@@ -1,3 +1,5 @@
+//! Br instruction
+
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -45,16 +47,47 @@ pub struct Br {
     /// Conditional destination target (if false) using BasicBlockID.
     pub if_false_dst_label: Option<basic_block::BasicBlockID>,
 
-    /// Unconditional destination target using ProgramCounter.
+    /// Unconditional destination target using relative addressing based on the ProgramCounter.
     pub dst: Option<program_counter::PCOffset>,
-    /// Conditional destination target (if true) using ProgramCounter.
+    /// Conditional destination target (if true) using relative addressing based on the ProgramCounter.
     pub if_true_dst: Option<program_counter::PCOffset>,
-    /// Conditional destination target (if false) using ProgramCounter.
+    /// Conditional destination target (if false) using relative addressing based on the ProgramCounter.
     pub if_false_dst: Option<program_counter::PCOffset>,
 }
 
 impl Br {
     /// Create new `br` instruction.
+    ///
+    /// Depending on the `condition` parameter, an unconditional or conditional may be generated: If
+    /// `Some(condition)` is passed, the `if_true_dst_label`, `if_false_dst_label`, `if_true_dst`
+    /// and `if_false_dst` will be used. Otherwise an unconditional branch instruction to
+    /// `dst_label`/`dst` will be emitted.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use llvm_ir_parser::bitcode::basic_block::{BasicBlock, BasicBlockID};
+    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::program_counter::PCOffset;
+    /// use llvm_ir_parser::bitcode::instructions::br::Br;
+    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
+    ///
+    /// /* Add type definitions */
+    /// let ty_i32 = TypeRef::new(Type::Integer { width: 32 });
+    ///
+    /// /* Define condition operand */
+    /// let local_var_cond = LocalVariableRef::new(LocalVariable::new(0, ty_i32).unwrap());
+    /// let operand_cond = OperandRef::new(Operand::LocalVariable(local_var_cond));
+    ///
+    /// /* Create new unique basic block ID */
+    /// let basic_block_id: BasicBlockID = 1; // Jump to Basic Block 1
+    /// let pc_offset: PCOffset = 5; // Jump five instructions forward
+    ///
+    /// let br = Br::new(Some(operand_cond), Some(basic_block_id), None, None, Some(pc_offset),
+    /// None, None);
+    /// ```
     pub fn new(
         condition: Option<operand::OperandRef>,
         dst_label: Option<basic_block::BasicBlockID>,
