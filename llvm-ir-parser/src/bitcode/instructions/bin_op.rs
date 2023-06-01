@@ -1,3 +1,5 @@
+//! BinOp instruction.
+
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
