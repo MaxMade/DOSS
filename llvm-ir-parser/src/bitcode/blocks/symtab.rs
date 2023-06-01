@@ -1,3 +1,5 @@
+//! Symbol table block.
+
 use alloc::string::String;
 use core::marker::PhantomData;
 
@@ -6,6 +8,7 @@ use crate::bitcode::record::ProcessRecord;
 use crate::error;
 use crate::parser::bitcode_reader;
 
+/// Symbol table.
 #[derive(Debug)]
 pub enum Symtab {}
 
