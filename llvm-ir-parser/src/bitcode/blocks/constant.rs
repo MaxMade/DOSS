@@ -1,3 +1,5 @@
+//! Constant operand.
+
 use crate::bitcode::blocks::r#type::Typed;
 use alloc::string::String;
 use alloc::string::ToString;
@@ -24,33 +26,66 @@ use crate::parser::codes;
 pub enum Constant {
     /// The `SETTYPE` record will determine the type for its following records (till the next
     /// `SETTYPE` is found).
-    SetType { ty: ty::TypeRef },
+    SetType {
+        /// Underlying type.
+        ty: ty::TypeRef,
+    },
     /// The `NULL` value.
-    Null { ty: ty::TypeRef },
+    Null {
+        /// Underlying type.
+        ty: ty::TypeRef,
+    },
     /// The `UNDEFINED` value.
-    Undef { ty: ty::TypeRef },
+    Undef {
+        /// Underlying type.
+        ty: ty::TypeRef,
+    },
     /// A integer integer value.
-    Integer { ty: ty::TypeRef, value: isize },
+    Integer {
+        /// Underlying type.
+        ty: ty::TypeRef,
+        /// Underlying value.
+        value: isize,
+    },
     // WideInteger.
     /// A floating point value.
-    Float { ty: ty::TypeRef, value: f64 },
+    Float {
+        /// Underlying type.
+        ty: ty::TypeRef,
+        /// Underlying value.
+        value: f64,
+    },
     /// An `AGGREGATE` constant describes either an array or struct constant.
     Aggregate {
+        /// Underlying type.
         ty: ty::TypeRef,
+        /// Underlying values.
         values: Vec<operand::OperandRef>,
     },
     /// A (C-style) string value.
-    String { ty: ty::TypeRef, value: String },
+    String {
+        /// Underlying type.
+        ty: ty::TypeRef,
+        /// Underlying value.
+        value: String,
+    },
     /// Constant binary operation.
     CeBinop {
+        /// Binary opcode.
         opcode: codes::opcode::BinaryOpcode,
+        /// Underlying (left) value.
         left_src_operand: operand::OperandRef,
+        /// Underlying (right) value.
         right_src_operand: operand::OperandRef,
     },
-    /// The result of an `*cast` operation.
+    /// The result of an `cast` operation.
     CeCast {
+        /// Cast opcode.
         opcode: codes::opcode::CastOpcode,
+
+        /// Underlying type.
         ty: ty::TypeRef,
+        /// Underlying value.
         operand: operand::OperandRef,
     },
     // CeGep,
@@ -60,15 +95,22 @@ pub enum Constant {
     // CeShuffleVec,
     // CeCmp,
     // CeShufVecEx,
+    /// The result of an `getelementptr` operation.
     CeInboundsGep {
+        /// Underlying type.
         ty: ty::TypeRef,
+        /// Underlying type.
         base_ty: ty::TypeRef,
+        /// Underlying source operand.
         src_operand: operand::OperandRef,
+        /// List of offset operands.
         offsets: Vec<operand::OperandRef>,
     },
-    // Blockaddress,
+    /// Blockaddress,
     Data {
+        /// Underlying type.
         ty: ty::TypeRef,
+        /// Underlying values.
         values: Vec<operand::OperandRef>,
     },
     // CeGepWithInrangeIndex,
@@ -76,19 +118,40 @@ pub enum Constant {
     // Poison,
     // DSOLocalEquivalent,
     // NoCfiValue,
+    /// Inline assembler.
     Inlineasm {
+        /// Underlying type.
         ty: ty::TypeRef,
+        /// Sideeffect marker.
         has_side_effects: bool,
+        /// Require aligned stack.
         is_align_stack: bool,
+        /// Assembler dialect.
         asm_dialect: &'static str,
+        /// Inline assembler may unwind the stack.
         can_throw: bool,
+        /// Actual inline assembler statement.
         asm_string: String,
+        /// List of constraints.
         constraints_string: String,
     },
 }
 
 impl Constant {
     /// Determine size of constant.
+    ///
+    /// # Examples
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    ///
+    /// let ty = TypeRef::new(Type::Integer { width: 8 });
+    /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
+    /// assert!(constant.as_ref().size() == 1);
+    /// ```
+    ///
+    /// # Panics
+    /// This function will panic if `Constant::__UNINITIALIZED` is passed.
     pub fn size(&self) -> usize {
         match self {
             Constant::SetType { ty: _ } => panic!("Unable to determine size of {}", self),
@@ -126,6 +189,16 @@ impl Constant {
     }
 
     /// Determine alignment of constant.
+    ///
+    /// # Examples
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    ///
+    /// let ty = TypeRef::new(Type::Integer { width: 8 });
+    /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
+    /// assert!(constant.as_ref().alignment() == 1);
+    /// ```
     ///
     /// # Panics
     /// In general, the `alignmen()` function will panic if the one of the following `Constant`s is given:
