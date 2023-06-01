@@ -1,3 +1,5 @@
+//! Mutable-shared references using [Interior Mutability](https://doc.rust-lang.org/reference/interior-mutability.html)
+
 use alloc::rc::Rc;
 use core::cell::Ref;
 use core::cell::RefCell;
@@ -6,14 +8,13 @@ use core::fmt::Debug;
 use core::fmt::Display;
 
 /// Mutable (shared) reference wrapper.
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Reference<T>(Rc<RefCell<T>>)
 where
-    T: Debug + Display + Eq + PartialEq + Eq + PartialEq + Sized;
+    T: Sized;
 
 impl<T> Reference<T>
 where
-    T: Debug + Display + Eq + PartialEq + Eq + PartialEq + Sized,
+    T: Sized,
 {
     /// Create a new reference from owned `T`.
     ///
@@ -59,19 +60,41 @@ where
     }
 }
 
-impl<T> Display for Reference<T>
-where
-    T: Debug + Display + Eq + PartialEq + Sized,
-{
+impl<T: Display> Display for Reference<T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.as_ref())
     }
 }
 
-impl<T> Clone for Reference<T>
-where
-    T: Debug + Display + Eq + PartialEq + Sized,
-{
+impl<T: Debug> Debug for Reference<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{:?}", self.as_ref())
+    }
+}
+
+impl<T: PartialEq> PartialEq for Reference<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.as_ref().eq(&other.as_ref())
+    }
+}
+
+impl<T: Eq> Eq for Reference<T> {
+    fn assert_receiver_is_total_eq(&self) {}
+}
+
+impl<T: PartialOrd> PartialOrd for Reference<T> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.as_ref().partial_cmp(&other.as_ref())
+    }
+}
+
+impl<T: Ord> Ord for Reference<T> {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.as_ref().cmp(&other.as_ref())
+    }
+}
+
+impl<T> Clone for Reference<T> {
     fn clone(&self) -> Self {
         Reference(self.0.clone())
     }
