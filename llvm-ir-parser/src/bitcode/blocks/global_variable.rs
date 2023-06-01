@@ -1,3 +1,5 @@
+//! LLVM Global Varible.
+
 use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::health_check::CheckHealth;
