@@ -1,3 +1,5 @@
+//! String table block.
+
 use alloc::string::String;
 use alloc::string::ToString;
 use core::marker::PhantomData;
