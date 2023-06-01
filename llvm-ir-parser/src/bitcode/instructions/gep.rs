@@ -40,9 +40,9 @@ pub struct Gep {
     pub(crate) pc: program_counter::PC,
     /// Inbounds flag.
     pub in_bounds: bool,
-    /// Type of source operand.
-    pub src_ty: ty::TypeRef,
-    // Source operand.
+    /// Underlying type.
+    pub base_ty: ty::TypeRef,
+    /// Source operand.
     pub src_operand: operand::OperandRef,
     // Destination operand.
     pub dst_operand: operand::OperandRef,
@@ -54,7 +54,7 @@ impl Gep {
     /// Create new `getelementptr` instruction.
     pub fn new(
         in_bounds: bool,
-        src_ty: ty::TypeRef,
+        base_ty: ty::TypeRef,
         src_operand: operand::OperandRef,
         dst_operand: operand::OperandRef,
         offsets: Vec<operand::OperandRef>,
@@ -62,7 +62,7 @@ impl Gep {
         Self {
             pc: 0,
             in_bounds,
-            src_ty,
+            base_ty,
             src_operand,
             dst_operand,
             offsets,
@@ -137,14 +137,14 @@ impl Display for Gep {
          * however here the actual type must be used. */
         match &*self.src_operand.as_ref() {
             operand::Operand::GlobalVariable(_) => {
-                if let ty::Type::Pointer { ty, addr_space: _ } = &*self.src_ty.as_ref() {
+                if let ty::Type::Pointer { ty, addr_space: _ } = &*self.base_ty.as_ref() {
                     write!(f, " {}", ty)?;
                 } else {
-                    write!(f, " {}", self.src_ty)?;
+                    write!(f, " {}", self.base_ty)?;
                 }
             }
             _ => {
-                write!(f, " {}", self.src_ty)?;
+                write!(f, " {}", self.base_ty)?;
             }
         }
         write!(
@@ -451,7 +451,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         let gep = instruction::Instruction::Gep(Gep {
             pc: self.allocate_pc(),
             in_bounds,
-            src_ty,
+            base_ty: src_ty,
             src_operand,
             dst_operand,
             offsets,

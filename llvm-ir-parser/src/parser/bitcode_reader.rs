@@ -1387,7 +1387,7 @@ impl<'a> BitcodeReader<'a> {
             let gep = instruction::Instruction::Gep(gep::Gep {
                 pc: self.allocate_pc(),
                 in_bounds: true,
-                src_ty: base_ty.clone(),
+                base_ty: base_ty.clone(),
                 src_operand: src_operand.clone(),
                 dst_operand,
                 offsets: offsets.iter().cloned().collect(),
