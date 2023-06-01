@@ -46,6 +46,48 @@ pub struct BinOp {
 
 impl BinOp {
     /// Create new `binop` instruction.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::instructions::bin_op::BinOp;
+    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
+    /// use llvm_ir_parser::parser::codes::opcode::BinaryOpcode;
+    ///
+    /// /* Add type definitions */
+    /// let ty_i32 = TypeRef::new(Type::Integer { width: 32 });
+    ///
+    /// /* Define left source operand
+    ///  *
+    ///  * For the sake of simplicity, the initialization of the local variable is omitted!
+    ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
+    ///  */
+    /// let local_var_left_src = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
+    /// let operand_left_src = OperandRef::new(Operand::LocalVariable(local_var_left_src));
+    ///
+    /// /* Define right source operand
+    ///  *
+    ///  * For the sake of simplicity, the initialization of the local variable is omitted!
+    ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
+    ///  */
+    /// let local_var_right_src = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
+    /// let operand_right_src = OperandRef::new(Operand::LocalVariable(local_var_right_src));
+    ///
+    /// /* Define destination source operand
+    ///  */
+    /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
+    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
+    ///
+    /// let bin_op_add = BinOp::new(operand_dst, operand_left_src, operand_right_src,
+    ///     BinaryOpcode::Add, false, false, false);
+    /// ```
+    ///
+    /// # Panics
+    /// This function will panic, if the types of the left source operand, right source operand and
+    /// destination operand will not match!
     pub fn new(
         dst_operand: operand::OperandRef,
         left_src_operand: operand::OperandRef,
@@ -55,6 +97,15 @@ impl BinOp {
         poison_unsigned_overflow: bool,
         poison_non_exact: bool,
     ) -> Self {
+        assert!(
+            &*dst_operand.as_ref().typed().as_ref()
+                == &*right_src_operand.as_ref().typed().as_ref()
+        );
+        assert!(
+            &*dst_operand.as_ref().typed().as_ref()
+                == &*right_src_operand.as_ref().typed().as_ref()
+        );
+
         Self {
             pc: 0,
             dst_operand,
