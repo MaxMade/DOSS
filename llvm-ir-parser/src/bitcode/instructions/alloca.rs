@@ -1,3 +1,6 @@
+//! Alloca instruction.
+
+use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -44,12 +47,51 @@ pub struct Alloca {
 
 impl Alloca {
     /// Create new `alloca` instruction.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::instructions::alloca::Alloca;
+    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
+    ///
+    /// /* Add type definitions */
+    /// let ty_i32 = TypeRef::new(Type::Integer { width: 32 });
+    /// let ty_ptr = TypeRef::new(Type::OpaquePointer { addr_space: 0 });
+    ///
+    /// /* Define source operand */
+    /// let const_src = ConstantRef::new(Constant::Integer {
+    ///     ty: ty_i32.clone(),
+    ///     value: 1
+    /// });
+    /// let operand_src =
+    ///     OperandRef::new(Operand::Constant(const_src.clone()));
+    ///
+    /// /* Define destination operand */
+    /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_ptr).unwrap());
+    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
+    ///
+    /// let alloca = Alloca::new(ty_i32.clone(), operand_dst, operand_src,
+    /// ty_i32.as_ref().alignment());
+    /// ```
+    ///
+    /// # Panics
+    /// The type of the destination pointer, must be
+    /// [`OpaquePointer`](crate::bitcode::blocks::type::Type::OpaquePointer). Otherwise, this
+    /// function will panic!
     pub fn new(
         ty: ty::TypeRef,
         dst_operand: operand::OperandRef,
         src_operand: operand::OperandRef,
         alignment: usize,
     ) -> Self {
+        assert!(
+            &*dst_operand.as_ref().typed().as_ref() == &ty::Type::OpaquePointer { addr_space: 0 },
+            "Destination type must be an opaque pointer!"
+        );
+
         Self {
             pc: 0,
             ty,
