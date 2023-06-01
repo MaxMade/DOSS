@@ -1,3 +1,5 @@
+//! `Identification` information (Producer and Epoch).
+
 use alloc::string::String;
 use core::marker::PhantomData;
 
