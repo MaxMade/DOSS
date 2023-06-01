@@ -1,3 +1,5 @@
+//! Comdat Entry
+
 use core::fmt::Display;
 
 use alloc::string::String;
@@ -110,4 +112,5 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
+/// Type alias for shared (mutable) comdat references.
 pub type ComdatRef = reference::Reference<Comdat>;
