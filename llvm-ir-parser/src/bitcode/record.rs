@@ -1,3 +1,5 @@
+//! Abstraction of a record within blocks of the LLVM 15 bitcode.
+
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
@@ -18,6 +20,7 @@ use crate::parser;
 /// See [Abbreviated Record Encoding](https://www.llvm.org/docs/BitCodeFormat.html#abbreviated-record-encoding).
 #[derive(Debug, Clone)]
 pub struct AbbreviatedRecord {
+    /// List of abbreviated record operands.
     pub values: Vec<AbbreviatedRecordOperand>,
 }
 
@@ -177,20 +180,36 @@ impl AbbreviatedRecord {
 #[derive(Debug, Clone)]
 pub enum AbbreviatedRecordOperand {
     /// The `LiteralOperand` specifies a single value.
-    LiteralOperand { value: usize },
+    LiteralOperand {
+        /// Underlying value.
+        value: usize,
+    },
     /// The `FixedWidthOperand` specifies a fixed-width integer value.
-    FixedWidthOperand { value: usize },
+    FixedWidthOperand {
+        /// Underlying value.
+        value: usize,
+    },
     /// The `VariableWidthOperand` specifies a variable-width integer value.
-    VariableWidthOperand { value: usize },
+    VariableWidthOperand {
+        /// Underlying value.
+        value: usize,
+    },
     /// The `ArrayOperand` specifies an array of values. The type of each element is indicate by the
     /// its following operand.
     ArrayOperand {
+        /// Underlying value.
         values: Vec<AbbreviatedRecordOperand>,
     },
     /// The `Char6Operand` specifies an `Char6` encoded value.
-    Char6Operand { value: char },
+    Char6Operand {
+        /// Underlying value.
+        value: char,
+    },
     /// The `BlobOperand` specifies an arbitrary object consisting of an array of bytes.
-    BlobOperand { values: Vec<usize> },
+    BlobOperand {
+        /// Underlying value.
+        values: Vec<usize>,
+    },
 }
 
 impl Display for AbbreviatedRecordOperand {
@@ -342,7 +361,9 @@ impl AbbreviatedRecordOperand {
 /// See [UNABBREV_RECORD Encoding](UNABBREV_RECORD Encoding).
 #[derive(Debug, Clone)]
 pub struct UnabbreviatedRecord {
+    /// Identifier for unabbreviated record.
     pub code: usize,
+    /// List of unabbreviated record operands.
     pub operands: Vec<usize>,
 }
 
@@ -420,7 +441,9 @@ impl UnabbreviatedRecord {
 /// Generic abstraction of abbreviated/unabbreviated records.
 #[derive(Debug, Clone)]
 pub enum Record {
+    /// Abbreviated record.
     AbbreviatedRecord(AbbreviatedRecord),
+    /// Unabbreviated record.
     UnabbreviatedRecord(UnabbreviatedRecord),
 }
 
@@ -433,6 +456,7 @@ impl Display for Record {
     }
 }
 
+/// Trait to recursively process records.
 pub trait ProcessRecord<T> {
     /// Convenience helper to invoke `process_abbrev_record` or `process_unabbrev_record` depending
     /// on the provided record.
