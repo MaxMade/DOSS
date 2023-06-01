@@ -1,3 +1,5 @@
+//! Summary of all Instructions.
+
 use core::fmt::Display;
 use core::marker::PhantomData;
 
@@ -761,16 +763,19 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
+/// Trait to identify terminator instructions.
 pub trait TerminatorInstruction {
     /// Check if instruction is terminator instruction.
     fn is_terminator(&self) -> bool;
 }
 
+/// Trait to identify atomic instructions.
 pub trait AtomicInstruction {
     /// Check if instruction is atomic instruction.
     fn is_atomic(&self) -> bool;
 }
 
+/// Trait to identify binary instructions.
 pub trait BinaryInstruction {
     /// Check if instruction is binary instruction.
     fn is_binary(&self) -> bool;
@@ -788,6 +793,7 @@ pub trait BinaryInstruction {
     fn get_right_operand(&self) -> operand::OperandRef;
 }
 
+/// Trait to identify unary instructions.
 pub trait UnaryInstruction {
     /// Check if instruction is unary instruction.
     fn is_unary(&self) -> bool;
@@ -799,6 +805,7 @@ pub trait UnaryInstruction {
     fn get_src_operand(&self) -> operand::OperandRef;
 }
 
+/// Trait to identify instructions with destination operand.
 pub trait HasDestinationOperand {
     /// Check if instruction has a destination operand.
     fn has_result(&self) -> bool;
