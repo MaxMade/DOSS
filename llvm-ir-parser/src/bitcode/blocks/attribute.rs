@@ -1,3 +1,5 @@
+//! LLVM Function-/Parameter-/Return-Value-Attributes.
+
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec;
@@ -57,15 +59,16 @@ impl From<usize> for AttributeGroupTarget {
 pub enum Attribute {
     /// Align the parameter/function.
     Alignment {
+        /// Required alignment.
         alignment: usize,
     },
     /// Always inline the function.
     AlwaysInline,
-    // Pass the argument by value.
+    /// Pass the argument by value.
     ByVal,
     /// May inline the function.
     InlineHint,
-    // Pass the argument in register.
+    /// Pass the argument in register.
     InReg,
     /// Optimize the function for minimum size.
     MinSize,
@@ -110,6 +113,7 @@ pub enum Attribute {
     SExt,
     /// Specify the required alignment for storing parameter to a stack slot.
     StackAlignment {
+        /// Required alignment.
         alignment: usize,
     },
     /// Indicate the function should emit a stack smashing protector.
@@ -118,7 +122,7 @@ pub enum Attribute {
     StackProtectReq,
     /// Indicate the function should emit a stack smashing protector.
     StackProtectStrong,
-    // TODO: Add documentation for Attribute::StructRet
+    /// Indicate the function return a hidden pointer to the structure.
     StructRet,
     /// Indicate enabled address sanitizer checks
     SanitizeAddress,
@@ -128,6 +132,8 @@ pub enum Attribute {
     SanitizeMemory,
     /// Require an unwind table.
     UwTable {
+        /// Flag to require normal (*synchronus*) unwind table or asynchronous (instruction precise) unwind
+        /// tables.
         sync: bool,
     },
     /// Indicate that the parameter should be zero extended.
@@ -147,10 +153,12 @@ pub enum Attribute {
     JumpTable,
     /// Indicate the parameter/return value is dereferencable (for at least `len` bytes).
     Dereferenceable {
+        /// Number of dereferencable bytes.
         len: usize,
     },
     /// Indicate the parameter/return value is dereferencable or null (for at least `len` bytes).
     DereferenceableOrNull {
+        /// Number of dereferencable bytes (in case of non-null pointer.
         len: usize,
     },
     /// Indicate a convergent function.
@@ -163,7 +171,7 @@ pub enum Attribute {
     ArgMemOnly,
     /// Indicate the argument is the `self`/`context` parameter.
     SwiftSelf,
-    // TODO: Add documentation for Attribute::SwiftError
+    /// Optimized for Swift error handling.
     SwiftError,
     /// Indicate the function will not directly/indirectly called recursively.
     NoRecurse,
@@ -173,7 +181,9 @@ pub enum Attribute {
     InaccessibleMemOrArgMemOnly,
     /// Indicate that the function will always return at least a given number of bytes (or null).
     AllocSize {
+        /// Size of an individual element.
         size: usize,
+        /// Number of elements.
         num: usize,
     },
     /// Indicates that the function may write to but does not read from memory visible outside the `writeonly` function.
@@ -208,14 +218,14 @@ pub enum Attribute {
     NoMerge,
     /// Indicate null pointer is a valid argument.
     NullPointerIsValid,
-    // TODO: Add documentation for Attribute::NoUndef
+    /// Indicate undefined behavior if `poison` or invalid value is passed/returned.
     NoUndef,
     /// Pass argument by reference.
     ByRef,
     /// Indicate the function is required to return, unwind or interact with the environment in an
     /// observable way.
     MustProgress,
-    // TODO: Add documentation for AttributeKindCode::NoCallback
+    #[allow(missing_docs)] // TODO: Add documentation for AttributeKindCode::NoCallback
     NoCallback,
     /// Indicate that the function is an hot spot of the program execution.
     Hot,
@@ -223,7 +233,9 @@ pub enum Attribute {
     NoProfile,
     /// Indicate minimum/maximum vscale value for the given function.
     VScaleRange {
+        #[allow(missing_docs)] // TODO: Add documentation
         min: usize,
+        #[allow(missing_docs)] // TODO: Add documentation
         max: usize,
     },
     /// Indicate that the parameter is the asynchronous context parameter and triggers the creation of a target-specific extended frame record to store this pointer
@@ -241,20 +253,24 @@ pub enum Attribute {
     AllocatedPointer,
     /// Indicate the parameter will be manipulated by the allocator (e.g. `realloc`).
     AllocKind,
-    // TODO: Add documentation for Attribute::PresplitCoroutine
+    // TODO: Add documentation for AttributeKindCode::PresplitCoroutine
+    #[allow(missing_docs)]
     PresplitCoroutine,
     /// Indicate thate returns from the function should be replaced with jumps to
     /// externally-defined architecture-specific symbols (e.g. `__x86_return_thunk` for x86).
     FnRetThunkExtern,
     /// Prevent instrumentation based profiling.
     SkipProfile,
-    /// Generic string attribute. For example: `thunk`.
+    /// Generic string attribute. For example: "thunk".
     StringAttribute {
+        /// Name of string attribute. For example: "thunk".
         name: String,
     },
     /// Generic string attribute with additional value. For example: `"frame-pointer"="all"`.
     StringValueAttribute {
+        /// Name of string attribute. For example: "frame-pointer".
         name: String,
+        /// Value of string attribute. For example: "all".
         value: String,
     },
 }
