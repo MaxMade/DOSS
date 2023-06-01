@@ -1,3 +1,5 @@
+//! Call instruction.
+
 use crate::bitcode::blocks::constant;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
