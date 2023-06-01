@@ -1,3 +1,5 @@
+//! Declare block pseudo-instruction.
+
 use core::fmt::Display;
 use core::marker::PhantomData;
 
@@ -15,6 +17,7 @@ use crate::parser::bitcode_reader;
 /// See [FUNCTION_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents).
 #[derive(Debug, PartialEq, Eq)]
 pub struct DeclareBlocks {
+    #[allow(missing_docs)]
     pub n: usize,
 }
 
