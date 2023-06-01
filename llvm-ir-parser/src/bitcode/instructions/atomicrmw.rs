@@ -1,3 +1,5 @@
+//! Atomic Read-Modify-Write instruction.
+
 use crate::bitcode::blocks::r#type::Typed;
 
 use crate::bitcode::instructions::instruction::AtomicInstruction;
