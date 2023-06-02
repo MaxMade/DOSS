@@ -52,6 +52,63 @@ pub struct Gep {
 
 impl Gep {
     /// Create new `getelementptr` instruction.
+    ///
+    /// # Examples
+    /// ```
+    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::instructions::gep::Gep;
+    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
+    ///
+    /// /* Add type definitions */
+    /// let ty_i32 = TypeRef::new(Type::Integer { width: 32 });
+    /// let ty_ptr = TypeRef::new(Type::OpaquePointer { addr_space: 0 });
+    /// let ty_struct = TypeRef::new(Type::Struct {
+    ///     name: Some("struct.test".to_string()),
+    ///     packed: false,
+    ///     tys: vec![ty_i32.clone(), ty_i32.clone()]
+    /// });
+    ///
+    /// /* Define source operand
+    ///
+    ///  * For the sake of simplicity, the initialization of the local variable is omitted!
+    ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
+    ///  */
+    /// let local_var_src = LocalVariableRef::new(LocalVariable::new(0, ty_ptr.clone()).unwrap());
+    /// let operand_src = OperandRef::new(Operand::LocalVariable(local_var_src));
+    ///
+    /// /* Define destination operand */
+    /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(1, ty_ptr.clone()).unwrap());
+    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
+    ///
+    /// /* Define offsets */
+    /// let const_offset_0 = ConstantRef::new(Constant::Integer {
+    ///     ty: ty_i32.clone(),
+    ///     value: 0
+    /// });
+    /// let operand_offset_0 =
+    ///     OperandRef::new(Operand::Constant(const_offset_0.clone()));
+    ///
+    /// let const_offset_1 = ConstantRef::new(Constant::Integer {
+    ///     ty: ty_i32.clone(),
+    ///     value: 1
+    /// });
+    /// let operand_offset_1 =
+    ///     OperandRef::new(Operand::Constant(const_offset_1.clone()));
+    ///
+    /// let gep = Gep::new(
+    ///     true,
+    ///     ty_struct,
+    ///     operand_src,
+    ///     operand_dst, vec![operand_offset_0, operand_offset_1]
+    /// );
+    ///
+    /// assert!(
+    ///     format!("{}", gep) ==
+    ///         "%1 = getelementptr inbounds %struct.test, ptr %0, i32 0, i32 1"
+    /// );
+    /// ```
     pub fn new(
         in_bounds: bool,
         base_ty: ty::TypeRef,
@@ -68,7 +125,6 @@ impl Gep {
             offsets,
         }
     }
-
 }
 
 impl ProgramCounter for Gep {
