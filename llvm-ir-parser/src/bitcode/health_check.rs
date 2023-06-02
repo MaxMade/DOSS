@@ -1,3 +1,5 @@
+//! Health check interface for LLVM 15 Bitcode
+
 use crate::error;
 
 /// Generic interface to register health/validity checks.
