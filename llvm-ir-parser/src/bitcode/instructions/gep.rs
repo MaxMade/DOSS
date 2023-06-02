@@ -44,9 +44,9 @@ pub struct Gep {
     pub base_ty: ty::TypeRef,
     /// Source operand.
     pub src_operand: operand::OperandRef,
-    // Destination operand.
+    /// Destination operand.
     pub dst_operand: operand::OperandRef,
-    // Offsets.
+    /// Offsets.
     pub offsets: Vec<operand::OperandRef>,
 }
 
@@ -68,6 +68,7 @@ impl Gep {
             offsets,
         }
     }
+
 }
 
 impl ProgramCounter for Gep {
