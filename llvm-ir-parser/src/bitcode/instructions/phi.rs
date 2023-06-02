@@ -1,3 +1,5 @@
+//! Phi instruction.
+
 use crate::bitcode::basic_block;
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
