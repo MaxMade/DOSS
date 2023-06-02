@@ -1,3 +1,5 @@
+//! Switch instruction.
+
 use crate::bitcode::blocks::r#type::Typed;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
@@ -48,9 +50,9 @@ pub struct Switch {
     /// Non-default labels addressed as BasicBlockID.
     pub labels: Vec<basic_block::BasicBlockID>,
 
-    /// Default destination target using ProgramCounter.
+    /// Default destination target using relative addressing based on the ProgramCounter.
     pub default_label_dst: program_counter::PC,
-    /// Non-default destination targets using ProgramCounter.
+    /// Non-default destination targets using relative addressing based on the ProgramCounter.
     pub labels_dst: Vec<program_counter::PCOffset>,
 }
 
