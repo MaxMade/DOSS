@@ -1,4 +1,4 @@
-/// LLVM Type Representation.
+//! LLVM Type Representation.
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
