@@ -1,3 +1,5 @@
+//! Infrastructure for creating new functions.
+
 use crate::bitcode::basic_block;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::r#type as ty;
