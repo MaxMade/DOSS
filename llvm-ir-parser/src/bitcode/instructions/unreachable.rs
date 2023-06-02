@@ -1,3 +1,5 @@
+//! Unreachable instruction
+
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
