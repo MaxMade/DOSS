@@ -182,6 +182,10 @@ impl PartialEq for Type {
                 {
                     return addr_space == o_addr_space;
                 }
+
+                if let Type::Function { .. } = other {
+                    return &*ty.as_ref() == other;
+                }
             }
             Type::Array { len, ty } => {
                 if let Type::Array {
@@ -222,6 +226,18 @@ impl PartialEq for Type {
                         && (ret_ty == o_ret_ty)
                         && (param_tys == o_param_tys);
                 }
+
+                if let Type::Pointer {
+                    ty: o_ty,
+                    addr_space: _,
+                } = other
+                {
+                    return self == &*o_ty.as_ref();
+                }
+
+                if let Type::OpaquePointer { addr_space: _ } = other {
+                    return true;
+                }
             }
             Type::OpaquePointer { addr_space } => {
                 if let Type::Pointer {
@@ -237,6 +253,10 @@ impl PartialEq for Type {
                 } = other
                 {
                     return addr_space == o_addr_space;
+                }
+
+                if let Type::Function { .. } = other {
+                    return true;
                 }
             }
         }

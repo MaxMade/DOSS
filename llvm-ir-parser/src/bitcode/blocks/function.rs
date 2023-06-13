@@ -66,8 +66,10 @@ pub struct Function {
     pub variadic: bool,
     /// List of local variables (excluding parameters).
     pub local_variables: VecDeque<local_variable::LocalVariableRef>,
-    /// Function type.
+    /// Pointer type (function are treated much like opaque pointers)
     pub ty: ty::TypeRef,
+    /// Function type.
+    pub fn_ty: ty::TypeRef,
     /// Return type.
     pub ret_ty: ty::TypeRef,
     /// Calling convention.
@@ -249,7 +251,8 @@ impl Function {
             parameters,
             variadic,
             local_variables: VecDeque::new(),
-            ty,
+            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+            fn_ty: ty,
             ret_ty,
             calling_convention,
             prototype,
@@ -811,7 +814,8 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             parameters,
             variadic,
             local_variables: VecDeque::new(),
-            ty: ty::TypeRef::new(ty::Type::Pointer { ty, addr_space: 0 }),
+            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+            fn_ty: ty,
             ret_ty,
             calling_convention,
             prototype,
@@ -857,7 +861,7 @@ impl CheckHealth for Function {
         }
 
         /* Parse type */
-        let (variadic, ret_ty, param_tys) = match &*self.ty.as_ref() {
+        let (variadic, ret_ty, param_tys) = match &*self.fn_ty.as_ref() {
             ty::Type::Function {
                 variadic,
                 ret_ty,
