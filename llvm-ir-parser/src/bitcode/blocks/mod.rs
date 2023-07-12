@@ -1,5 +1,6 @@
 //! Bitcode internals.
 
+pub mod asm;
 pub mod attribute;
 pub mod block_info;
 pub mod comdat;

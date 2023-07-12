@@ -3,6 +3,7 @@
 use alloc::string::String;
 use core::marker::PhantomData;
 
+use crate::bitcode::blocks::asm;
 use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
@@ -252,7 +253,17 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 self.data_layout = Some(data_layout);
                 return Ok(PhantomData::default());
             }
-            codes::module_code::ModuleCode::Asm => todo!("TODO: Implement Asm"),
+            codes::module_code::ModuleCode::Asm => {
+                let _: PhantomData<asm::Asm> = match self.process_unabbrev_record(record) {
+                    Ok(marker) => marker,
+                    Err(error) => {
+                        log::error!("Unable to read global variable: {}", error);
+                        return Err(error);
+                    }
+                };
+
+                return Ok(PhantomData::default());
+            }
             codes::module_code::ModuleCode::SectionName => todo!("TODO: Implement SectionName"),
             codes::module_code::ModuleCode::Deplib => todo!("TODO: Implement Deplib"),
             codes::module_code::ModuleCode::GlobalVar => {
