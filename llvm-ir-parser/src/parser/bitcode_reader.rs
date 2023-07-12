@@ -22,6 +22,7 @@ use crate::bitcode::blocks::metadata;
 use crate::bitcode::blocks::module;
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::section_name;
 use crate::bitcode::blocks::strtab;
 use crate::bitcode::instructions::cast_op;
 use crate::bitcode::instructions::gep;
@@ -126,6 +127,10 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
     pub comdats: Vec<comdat::ComdatRef>,
+    /// Section names.
+    ///
+    /// See [SectionName](crate::bitcode::blocks::section_name::SectionName).
+    pub section_names: Vec<section_name::SectionNameRef>,
 
     /// Operands Stack.
     ///
@@ -287,6 +292,7 @@ impl<'a> BitcodeReader<'a> {
             metadata: vec![],
             named_metadata: BTreeMap::new(),
             comdats: vec![],
+            section_names: vec![],
 
             ignore_metadata,
 
