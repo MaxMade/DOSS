@@ -1,6 +1,7 @@
 //! Module-level assembler statements
 
 use alloc::string::String;
+use alloc::string::ToString;
 use core::fmt;
 use core::marker::PhantomData;
 
