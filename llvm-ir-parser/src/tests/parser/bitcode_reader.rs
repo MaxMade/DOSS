@@ -576,3 +576,10 @@ compile_and_execute_ir!(
     Vec::<String>::new(),
     128
 );
+
+compile_and_execute_ir!(
+    validate_ir_main_module_asm,
+    main_module_asm,
+    Vec::<String>::new(),
+    24
+);
