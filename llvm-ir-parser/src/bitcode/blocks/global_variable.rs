@@ -2,6 +2,7 @@
 
 use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::section_name;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 
@@ -40,9 +41,6 @@ pub struct GlobalVariable {
     /// **Internal** size within string table.
     #[allow(dead_code)]
     pub(crate) strtab_size: usize,
-    /// **Internal** section index within `MODULE_CODE_SECTIONNAME` entries (if non-zero).
-    #[allow(dead_code)]
-    pub(crate) section_idx: usize,
 
     /// Variable identifier.
     pub identifier: String,
@@ -72,6 +70,8 @@ pub struct GlobalVariable {
     pub comdat_id: Option<usize>,
     /// Preemption specifier.
     pub preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
+    /// Name of assocaited section.
+    pub section_name: Option<section_name::SectionNameRef>,
 }
 
 impl DumpIR for GlobalVariable {
@@ -108,10 +108,16 @@ impl DumpIR for GlobalVariable {
 
         write!(
             writer,
-            ", align {}\n",
+            ", align {}",
             usize::max(self.alignment, ty.as_ref().alignment())
         )
         .unwrap();
+
+        if let Some(section_name) = &self.section_name {
+            write!(writer, ", section \"{}\"", section_name).unwrap();
+        }
+
+        writeln!(writer, "").unwrap();
     }
 }
 
@@ -131,11 +137,11 @@ impl GlobalVariable {
         unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
         dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
         preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
+        section_name: Option<section_name::SectionNameRef>,
     ) -> Self {
         Self {
             strtab_offset: 0,
             strtab_size: 0,
-            section_idx: 0,
             explicit_ty,
             identifier,
             initializer,
@@ -150,6 +156,7 @@ impl GlobalVariable {
             dll_storage_class,
             comdat_id: None,
             preemption_specifier,
+            section_name,
         }
     }
 
@@ -220,6 +227,7 @@ impl CheckHealth for GlobalVariable {
             | ty::Type::Double
             | ty::Type::Integer { .. }
             | ty::Type::Pointer { .. }
+            | ty::Type::OpaquePointer { .. }
             | ty::Type::Array { .. }
             | ty::Type::Struct { .. } => { /* Nothing to do here! */ }
             _ => {
@@ -364,14 +372,18 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        /* Try to parse section */
-        let section = match record.operands.get(7) {
-            Some(section) => *section,
+        /* Try to parse section_idx */
+        let section_idx = match record.operands.get(7) {
+            Some(section_idx) => *section_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of global variable entry: {}", error);
                 return Err(error);
             }
+        };
+        let section_name = match section_idx {
+            0 => None,
+            _ => Some(self.section_names.get(section_idx - 1).unwrap().clone()),
         };
 
         /* Try to parse visibility */
@@ -478,7 +490,6 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
-            section_idx: section,
             explicit_ty,
             identifier: "?".to_string(),
             initializer,
@@ -493,6 +504,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             dll_storage_class: dllstorageclass,
             comdat_id,
             preemption_specifier: preemptionspecifier,
+            section_name,
         };
 
         log::info!(
@@ -746,8 +758,8 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         }
 
         /* Try to parse section */
-        let section = match record.values.get(8) {
-            Some(section) => section,
+        let section_idx = match record.values.get(8) {
+            Some(section_idx) => section_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of global variable entry: {}", error);
@@ -755,7 +767,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let section = match section {
+        let section_idx = match section_idx {
             record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
             record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
             record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
@@ -764,6 +776,10 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                 log::error!("Unable to read section of global variable entry: {}", error);
                 return Err(error);
             }
+        };
+        let section_name = match section_idx {
+            0 => None,
+            _ => Some(self.section_names.get(section_idx).unwrap().clone()),
         };
 
         /* Try to parse visibility */
@@ -974,7 +990,6 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         let global_variable = GlobalVariable {
             strtab_offset,
             strtab_size,
-            section_idx: section,
             explicit_ty,
             identifier: "?".to_string(),
             initializer,
@@ -989,6 +1004,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             dll_storage_class: dllstorageclass,
             comdat_id,
             preemption_specifier: preemptionspecifier,
+            section_name,
         };
 
         log::info!(
