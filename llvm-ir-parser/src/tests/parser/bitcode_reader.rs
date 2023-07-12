@@ -583,3 +583,10 @@ compile_and_execute_ir!(
     Vec::<String>::new(),
     24
 );
+
+compile_and_execute_ir!(
+    validate_ir_main_special_section,
+    main_special_section,
+    Vec::<String>::new(),
+    42
+);
