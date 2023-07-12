@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::mem;
 
+use crate::bitcode::blocks::asm;
 use crate::bitcode::blocks::comdat;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::global_variable;
@@ -49,6 +50,10 @@ pub struct Bitcode {
     pub source_filename: Option<String>,
     #[allow(missing_docs)] // TODO: Add documentation for Bitcode::vstoffset.
     pub vstoffset: Option<usize>,
+    /// List of module assmbler statements.
+    ///
+    /// See [Asm](crate::bitcode::blocks::asm::Asm)
+    pub assembler: Vec<asm::Asm>,
     /// Type table.
     ///
     /// See [TypeCode](crate::parser::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
@@ -134,6 +139,12 @@ impl DumpIR for Bitcode {
         }
 
         writer.write_char('\n').unwrap();
+
+        /* Dump module-level assembler */
+        for asm in &self.assembler {
+            writeln!(writer, "{}", asm).unwrap();
+        }
+        writeln!(writer, "").unwrap();
 
         /* Dump Struct Definitions */
         for struct_ty in self.types.iter() {

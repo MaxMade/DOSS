@@ -10,6 +10,7 @@ use core::marker::PhantomData;
 use core::mem;
 
 use crate::bitcode::abbreviation_definition;
+use crate::bitcode::blocks::asm;
 use crate::bitcode::blocks::attribute;
 use crate::bitcode::blocks::block_info;
 use crate::bitcode::blocks::comdat;
@@ -82,6 +83,8 @@ pub struct BitcodeReader<'a> {
     // TODO: Add documentation for Bitcode::vstoffset.
     #[allow(missing_docs)]
     pub vstoffset: Option<usize>,
+    /// List of module assmbler statements.
+    pub assembler: Vec<asm::Asm>,
     /// Type table.
     ///
     /// See [TypeCode](crate::parser::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
@@ -273,6 +276,7 @@ impl<'a> BitcodeReader<'a> {
             data_layout: None,
             source_filename: None,
             vstoffset: None,
+            assembler: vec![],
             types: vec![],
             global_variables: vec![],
             functions: vec![],
@@ -486,6 +490,7 @@ impl<'a> BitcodeReader<'a> {
             data_layout: None,
             source_filename: None,
             vstoffset: None,
+            assembler: Vec::new(),
             types: Vec::new(),
             global_variables: Vec::new(),
             functions: Vec::new(),
@@ -503,6 +508,7 @@ impl<'a> BitcodeReader<'a> {
         mem::swap(&mut bitcode.data_layout, &mut self.data_layout);
         mem::swap(&mut bitcode.source_filename, &mut self.source_filename);
         mem::swap(&mut bitcode.vstoffset, &mut self.vstoffset);
+        mem::swap(&mut bitcode.assembler, &mut self.assembler);
         mem::swap(&mut bitcode.types, &mut self.types);
         mem::swap(&mut bitcode.global_variables, &mut self.global_variables);
         mem::swap(&mut bitcode.functions, &mut self.functions);
