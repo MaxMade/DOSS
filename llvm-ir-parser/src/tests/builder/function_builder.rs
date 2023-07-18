@@ -1,6 +1,13 @@
 #![cfg(test)]
 
-use std::{fs, process};
+extern crate std;
+use std::format;
+use std::fs;
+use std::process;
+use std::string::String;
+use std::vec;
+
+use std::string::ToString;
 
 use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::blocks::{constant, function, r#type as ty};
