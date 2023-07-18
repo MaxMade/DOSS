@@ -21,3 +21,9 @@ clap = { version = "4.3.11", features = ["derive"], optional = true }
 default = [ "std", "bin" ]
 bin = [ "std" ]
 std = [ "dep:env_logger", "dep:clap" ]
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
