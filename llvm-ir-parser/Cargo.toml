@@ -27,3 +27,9 @@ linked_list_allocator = { version = "0.10.5" }
 default = [ "std", "bin" ]
 bin = [ "std" ]
 std = [ "dep:env_logger", "dep:clap" ]
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"
