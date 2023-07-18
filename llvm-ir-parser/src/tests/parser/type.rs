@@ -1,5 +1,9 @@
 #![cfg(test)]
 
+extern crate std;
+
+use std::vec;
+
 use core::mem::align_of;
 use core::mem::size_of;
 

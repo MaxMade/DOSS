@@ -1,13 +1,19 @@
 #![cfg(test)]
 
+extern crate std;
+
+use std::format;
+use std::fs;
 use std::io;
+use std::path;
+use std::process;
+use std::string::String;
+use std::vec;
+use std::vec::Vec;
+
 use std::io::BufRead;
 
-use std::path;
-
 use crate::tests::common;
-
-use std::{fs, process};
 
 use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::health_check::CheckHealth;
