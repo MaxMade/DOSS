@@ -1,5 +1,7 @@
 #![cfg(test)]
 
+extern crate std;
+
 use std::io;
 
 /// Initilize (optional) logging for tests
