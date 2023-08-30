@@ -119,8 +119,11 @@ impl AnalysisPassManager {
 
         /* Add pass to graph */
         let curr_pass_id = pass.analysis_pass_identifier();
-        let curr_required_pass_ids: collections::BTreeSet<AnalysisPassIdentifier> =
-            pass.required_analysis_passes().iter().map(|id| *id).collect();
+        let curr_required_pass_ids: collections::BTreeSet<AnalysisPassIdentifier> = pass
+            .required_analysis_passes()
+            .iter()
+            .map(|id| *id)
+            .collect();
         let curr_vert_id = self.dependency_graph.add_vertex(pass);
 
         /* Resolve dependencies */
@@ -128,8 +131,11 @@ impl AnalysisPassManager {
         for other_vert_id in other_vert_ids {
             let other_pass = self.dependency_graph.fetch(&other_vert_id).unwrap();
             let other_pass_id = other_pass.analysis_pass_identifier();
-            let other_required_pass_ids: collections::BTreeSet<AnalysisPassIdentifier> =
-                other_pass.required_analysis_passes().iter().map(|id| *id).collect();
+            let other_required_pass_ids: collections::BTreeSet<AnalysisPassIdentifier> = other_pass
+                .required_analysis_passes()
+                .iter()
+                .map(|id| *id)
+                .collect();
 
             /* Check curr requires other */
             if curr_required_pass_ids.contains(&other_pass_id) {
