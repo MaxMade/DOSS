@@ -1,9 +1,13 @@
 //! Just-In-Time compiler.
 
+use alloc::boxed;
+use alloc::collections;
 use alloc::fmt;
 
 use llvm_ir_parser::bitcode::bitcode;
+use llvm_ir_parser::bitcode::blocks::function;
 
+use crate::analysis::cfg;
 use crate::analysis::pass;
 
 /// Just-In-Time Compiler.
@@ -14,6 +18,9 @@ pub struct JITCompiler {
 
     /// Analysis Pass Manager
     analysis_pass_manager: pass::AnalysisPassManager,
+
+    /// CFGs for each function
+    pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -30,11 +37,16 @@ impl JITCompiler {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode, _stack_size: usize) -> Result<Self, JITCompilerError> {
         /* Prepare analysis pass manager */
-        let analysis_pass_manager = pass::AnalysisPassManager::new();
+        let mut analysis_pass_manager = pass::AnalysisPassManager::new();
+
+        /* Register CFG pass */
+        let cfg_pass = cfg::CFGPass::new();
+        analysis_pass_manager.register_analysis_pass(boxed::Box::new(cfg_pass));
 
         let jit_compiler = Self {
             bitcode,
             analysis_pass_manager,
+            cfgs: collections::BTreeMap::new(),
         };
 
         return Ok(jit_compiler);
