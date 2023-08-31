@@ -204,6 +204,15 @@ impl pass::AnalysisPass for CFGPass {
                             .clone();
                         cfg.add_edge(basic_block.clone(), successor);
                     }
+
+                    let successor = func
+                        .as_ref()
+                        .basic_blocks
+                        .iter()
+                        .find(|basic_block| basic_block.as_ref().get_id() == switch.default_label)
+                        .unwrap()
+                        .clone();
+                    cfg.add_edge(basic_block.clone(), successor);
                 }
                 llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => {
                     cfg.add_edge(basic_block.clone(), cfg.get_exit());
