@@ -83,3 +83,55 @@ fn main_fibonacci() {
     assert!(got_successors == expected_successors);
     assert!(got_predecessors == expected_predecessors);
 }
+
+#[test]
+fn main_for_loop() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Create JIT compiler instance */
+    let mut jit = create_jit_instance("./test_inputs/main_for_loop/test.bc");
+
+    /* Create CFG pass */
+    let mut cfg_pass = cfg::CFGPass::new();
+
+    /* Run CFG pass onto `static int fibonacci(int x)` */
+    let main_fn = jit
+        .bitcode
+        .functions
+        .iter()
+        .find(|func| func.as_ref().identifier == "main")
+        .unwrap()
+        .clone();
+    cfg_pass.run_analysis(&mut jit, main_fn.clone()).unwrap();
+
+    /* Got successors/predecessors */
+    let cfg = jit.cfgs.get(&main_fn).unwrap();
+    let mut got_successors = HashSet::new();
+    for (pred, succs) in cfg.successors.iter() {
+        for succ in succs.iter() {
+            got_successors.insert((pred.as_ref().get_id(), succ.as_ref().get_id()));
+        }
+    }
+    let mut got_predecessors = HashSet::new();
+    for (succ, preds) in cfg.predecessors.iter() {
+        for pred in preds.iter() {
+            got_predecessors.insert((succ.as_ref().get_id(), pred.as_ref().get_id()));
+        }
+    }
+
+    /* Expected successors/predecessors */
+    let mut expected_successors = HashSet::new();
+    expected_successors.insert((cfg::ENTRY_BASIC_BLOCK_ID, 2));
+    expected_successors.insert((2, 8));
+    expected_successors.insert((8, 11));
+    expected_successors.insert((8, 17));
+    expected_successors.insert((11, 14));
+    expected_successors.insert((14, 8));
+    expected_successors.insert((17, cfg::EXIT_BASIC_BLOCK_ID));
+    let expected_predecessors = expected_successors.iter().map(|(p, s)| (*s, *p)).collect();
+
+    /* Compare got and expected successors/predecessors */
+    assert!(got_successors == expected_successors);
+    assert!(got_predecessors == expected_predecessors);
+}
