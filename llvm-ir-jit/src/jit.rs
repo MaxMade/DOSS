@@ -35,7 +35,7 @@ impl fmt::Display for JITCompilerError {
 
 impl JITCompiler {
     /// Create a new [`JITCompiler`] instance.
-    pub fn new(bitcode: bitcode::Bitcode, _stack_size: usize) -> Result<Self, JITCompilerError> {
+    pub fn new(bitcode: bitcode::Bitcode) -> Result<Self, JITCompilerError> {
         /* Prepare analysis pass manager */
         let mut analysis_pass_manager = pass::AnalysisPassManager::new();
 
