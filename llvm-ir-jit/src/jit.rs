@@ -14,10 +14,10 @@ use crate::analysis::pass;
 #[derive(Debug)]
 pub struct JITCompiler {
     /// Parsed LLVM bitcode.
-    bitcode: bitcode::Bitcode,
+    pub(crate) bitcode: bitcode::Bitcode,
 
     /// Analysis Pass Manager
-    analysis_pass_manager: pass::AnalysisPassManager,
+    pub(crate) analysis_pass_manager: pass::AnalysisPassManager,
 
     /// CFGs for each function
     pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,

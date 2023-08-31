@@ -8,8 +8,8 @@ use llvm_ir_parser::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::analysis::pass;
 use crate::jit;
 
-const ENTRY_BASIC_BLOCK_ID: usize = usize::MAX - 1;
-const EXIT_BASIC_BLOCK_ID: usize = usize::MAX - 2;
+pub(crate) const ENTRY_BASIC_BLOCK_ID: usize = usize::MAX - 1;
+pub(crate) const EXIT_BASIC_BLOCK_ID: usize = usize::MAX - 2;
 
 /// Abstraction of Control-Flow-Graph for one particular function.
 #[derive(Debug)]
@@ -20,11 +20,11 @@ pub struct CFG {
 
     exit_basic_block: basic_block::BasicBlockRef,
 
-    successors: collections::BTreeMap<
+    pub(crate) successors: collections::BTreeMap<
         basic_block::BasicBlockRef,
         collections::BTreeSet<basic_block::BasicBlockRef>,
     >,
-    predecessors: collections::BTreeMap<
+    pub(crate) predecessors: collections::BTreeMap<
         basic_block::BasicBlockRef,
         collections::BTreeSet<basic_block::BasicBlockRef>,
     >,
