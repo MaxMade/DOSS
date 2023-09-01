@@ -46,6 +46,8 @@ impl PartialEq for dyn AnalysisPass {
 pub enum AnalysisPassIdentifier {
     /// Construct Control-Flow-Graph (See [CFGPass](crate::analysis::cfg::CFGPass)).
     CFG,
+    /// Perform Depth-First-Search (See [DFSPass](crate::analysis::dfs::DFSPass)).
+    DFS,
 }
 
 /// Error associated with the [`AnalysisPass`] and [`AnalysisPassManager`].

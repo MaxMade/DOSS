@@ -8,6 +8,7 @@ use llvm_ir_parser::bitcode::bitcode;
 use llvm_ir_parser::bitcode::blocks::function;
 
 use crate::analysis::cfg;
+use crate::analysis::dfs;
 use crate::analysis::pass;
 
 /// Just-In-Time Compiler.
@@ -21,6 +22,9 @@ pub struct JITCompiler {
 
     /// CFGs for each function
     pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
+
+    /// CFGs for each function
+    pub(crate) dfs: collections::BTreeMap<function::FunctionRef, dfs::DFS>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -43,10 +47,15 @@ impl JITCompiler {
         let cfg_pass = cfg::CFGPass::new();
         analysis_pass_manager.register_analysis_pass(boxed::Box::new(cfg_pass));
 
+        /* Register DFS pass */
+        let dfs_pass = dfs::DFSPass::new();
+        analysis_pass_manager.register_analysis_pass(boxed::Box::new(dfs_pass));
+
         let jit_compiler = Self {
             bitcode,
             analysis_pass_manager,
             cfgs: collections::BTreeMap::new(),
+            dfs: collections::BTreeMap::new(),
         };
 
         return Ok(jit_compiler);
