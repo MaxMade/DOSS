@@ -68,6 +68,7 @@ impl CFG {
         basic_block.as_ref().get_id() == EXIT_BASIC_BLOCK_ID
     }
 
+    /// Dump Control-Flow-Graph in [dot](https://www.graphviz.org/doc/info/lang.html) format.
     pub fn dump_dot<Writer: fmt::Write>(&self, writer: &mut Writer) -> fmt::Result {
         let mut unprocessed_basic_blocks = collections::BTreeSet::new();
         unprocessed_basic_blocks.insert(self.entry_basic_block.clone());
