@@ -85,6 +85,36 @@ fn main_fibonacci() {
 }
 
 #[test]
+fn main_fibonacci_dot() {
+    /* Prepare (optional) logging */
+    common::init();
+
+    /* Create JIT compiler instance */
+    let mut jit = create_jit_instance("./test_inputs/main_fibonacci/test.bc");
+
+    /* Create CFG pass */
+    let mut cfg_pass = cfg::CFGPass::new();
+
+    /* Run CFG pass onto `static int fibonacci(int x)` */
+    let fibonacci_fn = jit
+        .bitcode
+        .functions
+        .iter()
+        .find(|func| func.as_ref().identifier == "fibonacci")
+        .unwrap()
+        .clone();
+    cfg_pass
+        .run_analysis(&mut jit, fibonacci_fn.clone())
+        .unwrap();
+
+    /* Create writer */
+    let mut writer = common::CoreWriteAdapter::new(std::io::stdout());
+
+    let cfg = jit.cfgs.get(&fibonacci_fn).unwrap();
+    cfg.dump_dot(&mut writer).unwrap();
+}
+
+#[test]
 fn main_for_loop() {
     /* Prepare (optional) logging */
     common::init();
