@@ -1,5 +1,4 @@
-//! Analysis pass to perform Depth-First-Search.
-
+//! Analysis pass to perform stable Depth-First-Search.
 use alloc::collections;
 use alloc::vec;
 
@@ -11,7 +10,10 @@ use crate::jit;
 /// Assigned In-Order number.
 pub type InOrderNum = usize;
 
-/// Abstraction of Depth-First-Search Result.
+/// Abstraction of stable Depth-First-Search Result.
+///
+/// The [Control-Flow-Graph](crate::analysis::pass::cfg::CFG) is processed in a top-down manner and
+/// strictly sorted by the basic block ID. This results in a stable DFS.
 #[derive(Debug)]
 pub struct DFS {
     list: vec::Vec<basic_block::BasicBlockRef>,
@@ -31,6 +33,11 @@ impl DFS {
             list: vec::Vec::new(),
             table: collections::BTreeMap::new(),
         }
+    }
+
+    /// Returns an in-order number.
+    pub fn get_in_order_num(&self, basic_block: basic_block::BasicBlockRef) -> InOrderNum {
+        *self.table.get(&basic_block).unwrap()
     }
 
     /// Returns an in-order iterator over result of DFS.
@@ -88,9 +95,12 @@ impl pass::AnalysisPass for DFSPass {
             table.insert(basic_block.clone(), in_order_num);
             in_order_num += 1;
 
-            for successors in cfg.get_successors(basic_block.clone()) {
-                if !table.contains_key(successors) {
-                    eval_stack.push(successors.clone());
+            /* Add to evaluation stack if necessary */
+            let successors: collections::BTreeSet<_> =
+                cfg.get_successors(basic_block.clone()).collect();
+            for successor in successors {
+                if !table.contains_key(successor) {
+                    eval_stack.push(successor.clone());
                 }
             }
         }
