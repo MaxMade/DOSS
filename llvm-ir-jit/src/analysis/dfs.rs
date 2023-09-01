@@ -1,0 +1,105 @@
+//! Analysis pass to perform Depth-First-Search.
+
+use alloc::collections;
+use alloc::vec;
+
+use llvm_ir_parser::bitcode::basic_block;
+
+use crate::analysis::pass;
+use crate::jit;
+
+/// Assigned In-Order number.
+pub type InOrderNum = usize;
+
+/// Abstraction of Depth-First-Search Result.
+#[derive(Debug)]
+pub struct DFS {
+    list: vec::Vec<basic_block::BasicBlockRef>,
+    table: collections::BTreeMap<basic_block::BasicBlockRef, InOrderNum>,
+}
+
+/// Immutable in-order iterator over result of DFS.
+pub type DFSIter<'a> = alloc::slice::Iter<'a, basic_block::BasicBlockRef>;
+
+/// Mutable in-order iterator over result of DFS.
+pub type DFSIterMut<'a> = alloc::slice::IterMut<'a, basic_block::BasicBlockRef>;
+
+impl DFS {
+    /// Create an empty DFS result.
+    pub fn new() -> Self {
+        Self {
+            list: vec::Vec::new(),
+            table: collections::BTreeMap::new(),
+        }
+    }
+
+    /// Returns an in-order iterator over result of DFS.
+    pub fn iter(&self) -> DFSIter<'_> {
+        self.list.iter()
+    }
+
+    /// Returns an in-order (mutable) iterator over result of DFS.
+    pub fn iter_mut(&mut self) -> DFSIterMut<'_> {
+        self.list.iter_mut()
+    }
+}
+
+/// Pass to perfrom Depth-First-Search on every function known to bitcode module.
+#[derive(Debug)]
+pub struct DFSPass {}
+
+impl DFSPass {
+    /// Create a new DFS pass.
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
+impl pass::AnalysisPass for DFSPass {
+    fn analysis_pass_identifier(&self) -> pass::AnalysisPassIdentifier {
+        return pass::AnalysisPassIdentifier::DFS;
+    }
+
+    fn required_analysis_passes(&self) -> &[pass::AnalysisPassIdentifier] {
+        return &[pass::AnalysisPassIdentifier::CFG];
+    }
+
+    fn run_analysis(
+        &mut self,
+        jit: &mut jit::JITCompiler,
+        func: llvm_ir_parser::bitcode::blocks::function::FunctionRef,
+    ) -> Result<(), pass::AnalysisPassError> {
+        /* Get control flow graph */
+        let cfg = jit.cfgs.get(&func).unwrap();
+
+        /* Prepare DFS */
+        let mut list = vec::Vec::with_capacity(cfg.successors.len());
+        let mut table = collections::BTreeMap::new();
+
+        /* Allocate evaluation stack */
+        let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
+        eval_stack.push(cfg.get_exit());
+
+        /* Perfom DFS */
+        let mut in_order_num = 0;
+        while let Some(basic_block) = eval_stack.pop() {
+            /* Update result of DFS */
+            list.push(basic_block.clone());
+            table.insert(basic_block.clone(), in_order_num);
+            in_order_num += 1;
+
+            for successors in cfg.get_successors(basic_block.clone()) {
+                if !table.contains_key(successors) {
+                    eval_stack.push(successors.clone());
+                }
+            }
+        }
+
+        /* Create final result */
+        let dfs = DFS { list, table };
+
+        jit.dfs.insert(func.clone(), dfs);
+
+        Ok(())
+    }
+}
