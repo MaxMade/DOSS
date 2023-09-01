@@ -1,6 +1,8 @@
 //! Analysis pass to construct Control-Flow-Graph (CFG).
 
 use alloc::collections;
+use core::error;
+use core::fmt;
 use llvm_ir_parser::bitcode::basic_block;
 use llvm_ir_parser::bitcode::blocks::function;
 use llvm_ir_parser::bitcode::instructions::instruction::TerminatorInstruction;
@@ -66,8 +68,49 @@ impl CFG {
         basic_block.as_ref().get_id() == EXIT_BASIC_BLOCK_ID
     }
 
+    pub fn dump_dot<Writer: fmt::Write>(&self, writer: &mut Writer) -> fmt::Result {
+        let mut unprocessed_basic_blocks = collections::BTreeSet::new();
+        unprocessed_basic_blocks.insert(self.entry_basic_block.clone());
+
+        let mut processed_basic_blocks = collections::BTreeSet::new();
+
+        let write_basic_block_name =
+            |writer: &mut Writer, basic_block: basic_block::BasicBlockRef| -> fmt::Result {
+                if self.is_entry(basic_block.clone()) {
+                    write!(writer, "ENTRY")
+                } else if self.is_exit(basic_block.clone()) {
+                    write!(writer, "EXIT")
+                } else {
+                    write!(writer, "BasicBlock{}", basic_block.as_ref().get_id())
+                }
+            };
+
+        writeln!(writer, "digraph G {{")?;
+        writeln!(writer, "  ENTRY [shape=Mdiamond];")?;
+        writeln!(writer, "  EXIT [shape=Msquare];")?;
+
+        while let Some(basic_block) = unprocessed_basic_blocks.pop_first() {
+            processed_basic_blocks.insert(basic_block.clone());
+
+            for successor in self.get_successors(basic_block.clone()) {
+                write!(writer, "  ")?;
+                write_basic_block_name(writer, basic_block.clone())?;
+                write!(writer, " -> ")?;
+                write_basic_block_name(writer, successor.clone())?;
+                writeln!(writer, ";")?;
+
+                if !processed_basic_blocks.contains(successor) {
+                    unprocessed_basic_blocks.insert(successor.clone());
+                }
+            }
+        }
+
+        writeln!(writer, "}}")?;
+        Ok(())
+    }
+
     /// Add an edge from `predecessor` to `successor` im CFG.
-    pub fn add_edge(
+    fn add_edge(
         &mut self,
         predecessor: basic_block::BasicBlockRef,
         successor: basic_block::BasicBlockRef,
@@ -97,7 +140,7 @@ impl CFG {
 
     /// Get an iterator to `successors` for provided basic block.
     pub fn get_successors(
-        &mut self,
+        &self,
         basic_block: basic_block::BasicBlockRef,
     ) -> collections::btree_set::Iter<'_, basic_block::BasicBlockRef> {
         if let Some(successors) = self.successors.get(&basic_block) {
@@ -109,7 +152,7 @@ impl CFG {
 
     /// Get an iterator to `predecessors` for provided basic block.
     pub fn get_predecessors(
-        &mut self,
+        &self,
         basic_block: basic_block::BasicBlockRef,
     ) -> collections::btree_set::Iter<'_, basic_block::BasicBlockRef> {
         if let Some(predecessors) = self.predecessors.get(&basic_block) {
