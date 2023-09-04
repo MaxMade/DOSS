@@ -18,7 +18,7 @@ pub struct JITCompiler {
     pub(crate) bitcode: bitcode::Bitcode,
 
     /// Analysis Pass Manager
-    pub(crate) analysis_pass_manager: pass::AnalysisPassManager,
+    pub(crate) analysis_pass_manager: Option<pass::AnalysisPassManager>,
 
     /// CFGs for each function
     pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
@@ -29,11 +29,16 @@ pub struct JITCompiler {
 
 /// Errors related to Just-In-Time compiling.
 #[derive(Debug, PartialEq, Eq)]
-pub enum JITCompilerError {}
+pub enum JITCompilerError {
+    /// Error during analysis pass
+    AnalysisError(pass::AnalysisPassError),
+}
 
 impl fmt::Display for JITCompilerError {
-    fn fmt(&self, _f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        todo!()
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            JITCompilerError::AnalysisError(err) => write!(f, "Analysis Error: {}", err),
+        }
     }
 }
 
@@ -53,11 +58,24 @@ impl JITCompiler {
 
         let jit_compiler = Self {
             bitcode,
-            analysis_pass_manager,
+            analysis_pass_manager: Some(analysis_pass_manager),
             cfgs: collections::BTreeMap::new(),
             dfs: collections::BTreeMap::new(),
         };
 
         return Ok(jit_compiler);
+    }
+
+    /// Run registered analysis passes for procided function.
+    pub fn run_analysis_passes(
+        &mut self,
+        func: function::FunctionRef,
+    ) -> Result<(), JITCompilerError> {
+        let mut analysis_pass_manager = self.analysis_pass_manager.take().unwrap();
+        analysis_pass_manager
+            .run_passes(self, func)
+            .map_err(|err| JITCompilerError::AnalysisError(err))?;
+        self.analysis_pass_manager = Some(analysis_pass_manager);
+        Ok(())
     }
 }
