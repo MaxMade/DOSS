@@ -133,6 +133,12 @@ impl AnalysisPassManager {
         for other_vert_id in other_vert_ids {
             let other_pass = self.dependency_graph.fetch(&other_vert_id).unwrap();
             let other_pass_id = other_pass.analysis_pass_identifier();
+
+            /* Do not try to resolve issues with yourself */
+            if curr_pass_id == other_pass_id {
+                continue;
+            }
+
             let other_required_pass_ids: collections::BTreeSet<AnalysisPassIdentifier> = other_pass
                 .required_analysis_passes()
                 .iter()
@@ -143,7 +149,7 @@ impl AnalysisPassManager {
             if curr_required_pass_ids.contains(&other_pass_id) {
                 if let Err(_) = self
                     .dependency_graph
-                    .add_edge_check_cycle(&curr_vert_id, &other_vert_id)
+                    .add_edge_check_cycle(&other_vert_id, &curr_vert_id)
                 {
                     panic!(
                         "Unable to register analysis pass: {}",
@@ -156,7 +162,7 @@ impl AnalysisPassManager {
             if other_required_pass_ids.contains(&curr_pass_id) {
                 if let Err(_) = self
                     .dependency_graph
-                    .add_edge_check_cycle(&other_vert_id, &curr_vert_id)
+                    .add_edge_check_cycle(&curr_vert_id, &other_vert_id)
                 {
                     panic!(
                         "Unable to register analysis pass: {}",
