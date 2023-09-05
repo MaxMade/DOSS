@@ -17,8 +17,8 @@ pub type InOrderNum = usize;
 /// strictly sorted by the basic block ID. This results in a stable DFS.
 #[derive(Debug)]
 pub struct DFS {
-    list: vec::Vec<basic_block::BasicBlockRef>,
-    table: collections::BTreeMap<basic_block::BasicBlockRef, InOrderNum>,
+    pub(crate) list: vec::Vec<basic_block::BasicBlockRef>,
+    pub(crate) table: collections::BTreeMap<basic_block::BasicBlockRef, InOrderNum>,
 }
 
 /// Immutable in-order iterator over result of DFS.
