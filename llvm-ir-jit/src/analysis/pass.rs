@@ -41,9 +41,33 @@ impl PartialEq for dyn AnalysisPass {
     }
 }
 
+#[derive(Debug)]
+struct RootAnalysisPass {}
+
+impl AnalysisPass for RootAnalysisPass {
+    fn analysis_pass_identifier(&self) -> AnalysisPassIdentifier {
+        AnalysisPassIdentifier::__ROOT
+    }
+
+    fn required_analysis_passes(&self) -> &[AnalysisPassIdentifier] {
+        &[]
+    }
+
+    fn run_analysis(
+        &mut self,
+        _jit: &mut jit::JITCompiler,
+        _func: function::FunctionRef,
+    ) -> Result<(), AnalysisPassError> {
+        /* Nothing to here */
+        Ok(())
+    }
+}
+
 /// Unique identifier for each analysis pass.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub enum AnalysisPassIdentifier {
+    /// Root of all analysis (should *never* be used directly).
+    __ROOT,
     /// Construct Control-Flow-Graph (See [CFGPass](crate::analysis::cfg::CFGPass)).
     CFG,
     /// Perform Depth-First-Search (See [DFSPass](crate::analysis::dfs::DFSPass)).
@@ -89,13 +113,22 @@ impl Display for AnalysisPassError {
 #[derive(Debug)]
 pub struct AnalysisPassManager {
     dependency_graph: graphlib::Graph<boxed::Box<dyn AnalysisPass>>,
+    root_analysis_pass_vert_id: graphlib::VertexId,
 }
 
 impl AnalysisPassManager {
     /// Create an empty [`AnalysisPassManager`].
     pub fn new() -> Self {
+        /* Create empty graph */
+        let mut graph = graphlib::Graph::new();
+
+        /* Add initial root node */
+        let root_analysis_pass: boxed::Box<dyn AnalysisPass> = boxed::Box::new(RootAnalysisPass {});
+        let root_analysis_pass_vert_id = graph.add_vertex(root_analysis_pass);
+
         Self {
-            dependency_graph: graphlib::Graph::new(),
+            dependency_graph: graph,
+            root_analysis_pass_vert_id,
         }
     }
 
@@ -127,6 +160,17 @@ impl AnalysisPassManager {
             .map(|id| *id)
             .collect();
         let curr_vert_id = self.dependency_graph.add_vertex(pass);
+
+        /* Add edge from root analysis pass to pass */
+        if let Err(_) = self
+            .dependency_graph
+            .add_edge_check_cycle(&self.root_analysis_pass_vert_id, &curr_vert_id)
+        {
+            panic!(
+                "Unable to register analysis pass: {}",
+                AnalysisPassError::CyclicDependency
+            );
+        }
 
         /* Resolve dependencies */
         let other_vert_ids: vec::Vec<_> = self.dependency_graph.vertices().cloned().collect();
@@ -171,6 +215,8 @@ impl AnalysisPassManager {
                 }
             }
         }
+
+        /* TODO: Handle multiple passes with required passes */
     }
 
     /// Run all register passes in topological order.
