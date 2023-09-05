@@ -5,17 +5,26 @@ pub fn init() {
     let _ = env_logger::builder().is_test(true).try_init();
 }
 
-pub struct CoreWriteAdapter<Writer: std::io::Write>(Writer);
+pub struct LogWriter {
+    level: log::Level,
+}
 
-impl<Writer: std::io::Write> CoreWriteAdapter<Writer> {
-    pub fn new(writer: Writer) -> Self {
-        Self { 0: writer }
+impl LogWriter {
+    pub fn new(level: log::Level) -> Self {
+        Self { level }
     }
 }
 
-impl<Writer: std::io::Write> core::fmt::Write for CoreWriteAdapter<Writer> {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        write!(self.0, "{}", s).unwrap();
-        return Ok(());
+impl core::fmt::Write for LogWriter {
+    fn write_str(&mut self, s: &str) -> core::fmt::Result {
+        match self.level {
+            log::Level::Error => log::error!("{}", s),
+            log::Level::Warn => log::warn!("{}", s),
+            log::Level::Info => log::info!("{}", s),
+            log::Level::Debug => log::debug!("{}", s),
+            log::Level::Trace => log::trace!("{}", s),
+        }
+
+        Ok(())
     }
 }
