@@ -1,7 +1,6 @@
 //! Analysis pass to construct Control-Flow-Graph (CFG).
 
 use alloc::collections;
-use core::error;
 use core::fmt;
 use llvm_ir_parser::bitcode::basic_block;
 use llvm_ir_parser::bitcode::blocks::function;
@@ -189,8 +188,18 @@ impl pass::AnalysisPass for CFGPass {
         jit: &mut jit::JITCompiler,
         func: function::FunctionRef,
     ) -> Result<(), pass::AnalysisPassError> {
+        log::debug!("Running CFG pass on function '{}'", func);
+
         /* Create an empty CFG */
         let mut cfg = CFG::new();
+
+        /* Add edge: ENTRY -> First basic block */
+        let first_basic_block = func.as_ref().basic_blocks.first().unwrap().clone();
+        cfg.add_edge(cfg.get_entry(), first_basic_block.clone());
+        log::debug!(
+            "Add edge in CFG from Entry to BasicBlock {}",
+            first_basic_block.as_ref().get_id()
+        );
 
         /* Iterate over all basic blocks */
         for basic_block in func.as_ref().basic_blocks.iter() {
@@ -202,6 +211,10 @@ impl pass::AnalysisPass for CFGPass {
             match &*terminator.clone().as_ref() {
                 llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(_) => {
                     cfg.add_edge(basic_block.clone(), cfg.get_exit());
+                    log::debug!(
+                        "Add edge in CFG from BasicBlock {} to EXIT",
+                        basic_block.as_ref().get_id()
+                    );
                 }
                 llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(br) => {
                     if let Some(basic_block_id) = br.dst_label {
@@ -212,7 +225,12 @@ impl pass::AnalysisPass for CFGPass {
                             .find(|basic_block| basic_block.as_ref().get_id() == basic_block_id)
                             .unwrap()
                             .clone();
-                        cfg.add_edge(basic_block.clone(), successor);
+                        cfg.add_edge(basic_block.clone(), successor.clone());
+                        log::debug!(
+                            "Add edge in CFG from BasicBlock {} to BasicBlock {}",
+                            basic_block.as_ref().get_id(),
+                            successor.as_ref().get_id()
+                        );
                     }
 
                     if let Some(basic_block_id) = br.if_true_dst_label {
@@ -223,7 +241,12 @@ impl pass::AnalysisPass for CFGPass {
                             .find(|basic_block| basic_block.as_ref().get_id() == basic_block_id)
                             .unwrap()
                             .clone();
-                        cfg.add_edge(basic_block.clone(), successor);
+                        cfg.add_edge(basic_block.clone(), successor.clone());
+                        log::debug!(
+                            "Add edge in CFG from BasicBlock {} to BasicBlock {}",
+                            basic_block.as_ref().get_id(),
+                            successor.as_ref().get_id()
+                        );
                     }
 
                     if let Some(basic_block_id) = br.if_false_dst_label {
@@ -234,7 +257,12 @@ impl pass::AnalysisPass for CFGPass {
                             .find(|basic_block| basic_block.as_ref().get_id() == basic_block_id)
                             .unwrap()
                             .clone();
-                        cfg.add_edge(basic_block.clone(), successor);
+                        cfg.add_edge(basic_block.clone(), successor.clone());
+                        log::debug!(
+                            "Add edge in CFG from BasicBlock {} to BasicBlock {}",
+                            basic_block.as_ref().get_id(),
+                            successor.as_ref().get_id()
+                        );
                     }
                 }
                 llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(switch) => {
@@ -246,7 +274,12 @@ impl pass::AnalysisPass for CFGPass {
                             .find(|basic_block| basic_block.as_ref().get_id() == *basic_block_id)
                             .unwrap()
                             .clone();
-                        cfg.add_edge(basic_block.clone(), successor);
+                        cfg.add_edge(basic_block.clone(), successor.clone());
+                        log::debug!(
+                            "Add edge in CFG from BasicBlock {} to BasicBlock {}",
+                            basic_block.as_ref().get_id(),
+                            successor.as_ref().get_id()
+                        );
                     }
 
                     let successor = func
@@ -269,10 +302,6 @@ impl pass::AnalysisPass for CFGPass {
                 }
             }
         }
-
-        /* Add edge: ENTRY -> First basic block */
-        let first_basic_block = func.as_ref().basic_blocks.first().unwrap().clone();
-        cfg.add_edge(cfg.get_entry(), first_basic_block);
 
         /* Add CFG to JIT */
         jit.cfgs.insert(func, cfg);
