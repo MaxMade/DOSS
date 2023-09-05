@@ -4,6 +4,7 @@ use alloc::vec;
 
 use llvm_ir_parser::bitcode::basic_block;
 
+use crate::analysis::cfg;
 use crate::analysis::pass;
 use crate::jit;
 
@@ -76,6 +77,8 @@ impl pass::AnalysisPass for DFSPass {
         jit: &mut jit::JITCompiler,
         func: llvm_ir_parser::bitcode::blocks::function::FunctionRef,
     ) -> Result<(), pass::AnalysisPassError> {
+        log::debug!("Running DFS pass on function '{}'", func);
+
         /* Get control flow graph */
         let cfg = jit.cfgs.get(&func).unwrap();
 
@@ -93,6 +96,23 @@ impl pass::AnalysisPass for DFSPass {
             /* Update result of DFS */
             list.push(basic_block.clone());
             table.insert(basic_block.clone(), in_order_num);
+
+            if log::log_enabled!(log::Level::Debug) {
+                let basic_block_id = basic_block.as_ref().get_id();
+                let basic_block_name = match basic_block_id {
+                    cfg::ENTRY_BASIC_BLOCK_ID => alloc::format!("ENTRY"),
+                    cfg::EXIT_BASIC_BLOCK_ID => alloc::format!("EXIT"),
+                    _ => alloc::format!("BasicBlock {}", basic_block_id),
+                };
+
+                log::debug!(
+                    "Assigned in-order number of DFS to {}: {}",
+                    basic_block_name,
+                    in_order_num
+                );
+            }
+
+            /* Increment in-order number */
             in_order_num += 1;
 
             /* Add to evaluation stack if necessary */
