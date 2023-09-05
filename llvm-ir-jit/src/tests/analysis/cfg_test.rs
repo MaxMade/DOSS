@@ -108,7 +108,7 @@ fn main_fibonacci_dot() {
         .unwrap();
 
     /* Create writer */
-    let mut writer = common::CoreWriteAdapter::new(std::io::stdout());
+    let mut writer = common::LogWriter::new(log::Level::Debug);
 
     let cfg = jit.cfgs.get(&fibonacci_fn).unwrap();
     cfg.dump_dot(&mut writer).unwrap();
