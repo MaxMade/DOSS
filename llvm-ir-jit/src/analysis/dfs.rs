@@ -85,7 +85,7 @@ impl pass::AnalysisPass for DFSPass {
 
         /* Allocate evaluation stack */
         let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
-        eval_stack.push(cfg.get_exit());
+        eval_stack.push(cfg.get_entry());
 
         /* Perfom DFS */
         let mut in_order_num = 0;
@@ -98,9 +98,9 @@ impl pass::AnalysisPass for DFSPass {
             /* Add to evaluation stack if necessary */
             let successors: collections::BTreeSet<_> =
                 cfg.get_successors(basic_block.clone()).collect();
-            for successor in successors {
-                if !table.contains_key(successor) {
-                    eval_stack.push(successor.clone());
+            for successor in successors.iter().rev() {
+                if !table.contains_key(*successor) {
+                    eval_stack.push((*successor).clone());
                 }
             }
         }
