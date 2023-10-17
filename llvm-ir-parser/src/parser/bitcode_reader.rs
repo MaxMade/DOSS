@@ -106,6 +106,8 @@ pub struct BitcodeReader<'a> {
     pub declared_functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
+    /// Instruction sequence.
+    pub constants: Vec<constant::ConstantRef>,
     /// String Table.
     ///
     /// See [Strtab](crate::bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
@@ -287,6 +289,7 @@ impl<'a> BitcodeReader<'a> {
             functions: vec![],
             declared_functions: vec![],
             instructions: vec![],
+            constants: vec![],
             strtab: vec![],
             symtab: vec![],
             metadata: vec![],
@@ -502,6 +505,7 @@ impl<'a> BitcodeReader<'a> {
             functions: Vec::new(),
             declared_functions: Vec::new(),
             instructions: Vec::new(),
+            constants: Vec::new(),
             metadata: Vec::new(),
             named_metadata: BTreeMap::new(),
             comdats: Vec::new(),
@@ -523,6 +527,7 @@ impl<'a> BitcodeReader<'a> {
             &mut self.declared_functions,
         );
         mem::swap(&mut bitcode.instructions, &mut self.instructions);
+        mem::swap(&mut bitcode.constants, &mut self.constants);
         mem::swap(&mut bitcode.metadata, &mut self.metadata);
         mem::swap(&mut bitcode.named_metadata, &mut self.named_metadata);
         mem::swap(&mut bitcode.comdats, &mut self.comdats);
