@@ -1,4 +1,4 @@
-//! LLVM Function-/Parameter-/Return-Value-Attributes.
+//! (Internal) LLVM Function-/Parameter-/Return-Value-Attributes.
 
 use alloc::string::String;
 use alloc::string::ToString;
