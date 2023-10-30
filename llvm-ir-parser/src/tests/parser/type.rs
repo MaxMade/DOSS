@@ -218,7 +218,7 @@ fn alignment_64bit_integer() {
 fn size_pointer() {
     common::init();
     let pointee_ty = ty::Type::Integer { width: 64 };
-    let pointee_ty = ty::TypeRef::new(pointee_ty);
+    let pointee_ty = ty::TypeInternalRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
         ty: pointee_ty,
         addr_space: 0,
@@ -230,7 +230,7 @@ fn size_pointer() {
 fn alignment_pointer() {
     common::init();
     let pointee_ty = ty::Type::Integer { width: 64 };
-    let pointee_ty = ty::TypeRef::new(pointee_ty);
+    let pointee_ty = ty::TypeInternalRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
         ty: pointee_ty,
         addr_space: 0,
@@ -242,7 +242,7 @@ fn alignment_pointer() {
 fn offset_of_pointer() {
     common::init();
     let pointee_ty = ty::Type::Integer { width: 64 };
-    let pointee_ty = ty::TypeRef::new(pointee_ty);
+    let pointee_ty = ty::TypeInternalRef::new(pointee_ty);
     let ty = ty::Type::Pointer {
         ty: pointee_ty.clone(),
         addr_space: 0,
@@ -254,7 +254,7 @@ fn offset_of_pointer() {
 fn size_array() {
     common::init();
     let element_ty = ty::Type::Integer { width: 64 };
-    let element_ty = ty::TypeRef::new(element_ty);
+    let element_ty = ty::TypeInternalRef::new(element_ty);
     let len = 42;
     let ty = ty::Type::Array {
         len,
@@ -268,7 +268,7 @@ fn size_array() {
 fn alignment_array() {
     common::init();
     let element_ty = ty::Type::Integer { width: 64 };
-    let element_ty = ty::TypeRef::new(element_ty);
+    let element_ty = ty::TypeInternalRef::new(element_ty);
     let len = 42;
     let ty = ty::Type::Array {
         len,
@@ -282,7 +282,7 @@ fn alignment_array() {
 fn offset_of_array() {
     common::init();
     let element_ty = ty::Type::Integer { width: 64 };
-    let element_ty = ty::TypeRef::new(element_ty);
+    let element_ty = ty::TypeInternalRef::new(element_ty);
     let len = 42;
     let ty = ty::Type::Array {
         len,
@@ -300,7 +300,7 @@ fn offset_of_array() {
 fn size_empty_array() {
     common::init();
     let element_ty = ty::Type::Integer { width: 64 };
-    let element_ty = ty::TypeRef::new(element_ty);
+    let element_ty = ty::TypeInternalRef::new(element_ty);
     let len = 0;
     let ty = ty::Type::Array {
         len,
@@ -314,7 +314,7 @@ fn size_empty_array() {
 fn alignment_empty_array() {
     common::init();
     let element_ty = ty::Type::Integer { width: 64 };
-    let element_ty = ty::TypeRef::new(element_ty);
+    let element_ty = ty::TypeInternalRef::new(element_ty);
     let len = 0;
     let ty = ty::Type::Array {
         len,
@@ -328,7 +328,7 @@ fn alignment_empty_array() {
 fn offset_of_empty_array() {
     common::init();
     let element_ty = ty::Type::Integer { width: 64 };
-    let element_ty = ty::TypeRef::new(element_ty);
+    let element_ty = ty::TypeInternalRef::new(element_ty);
     let len = 0;
     let ty = ty::Type::Array {
         len,
@@ -433,9 +433,9 @@ fn offset_of_packed_empty_struct() {
 fn size_struct() {
     common::init();
     let tys = vec![
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 64 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 64 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
     ];
     let ty = ty::Type::Struct {
         name: None,
@@ -464,9 +464,9 @@ fn size_struct() {
 fn alignment_struct() {
     common::init();
     let tys = vec![
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 64 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 64 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
     ];
     let ty = ty::Type::Struct {
         name: None,
@@ -483,9 +483,9 @@ fn alignment_struct() {
 fn offset_of_struct() {
     common::init();
     let tys = vec![
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 64 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 64 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
     ];
     let ty = ty::Type::Struct {
         name: None,
@@ -515,9 +515,9 @@ fn offset_of_struct() {
 fn size_packed_struct() {
     common::init();
     let tys = vec![
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 64 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 64 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
     ];
     let ty = ty::Type::Struct {
         name: None,
@@ -531,9 +531,9 @@ fn size_packed_struct() {
 fn alignment_packed_struct() {
     common::init();
     let tys = vec![
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 64 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 64 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
     ];
     let ty = ty::Type::Struct {
         name: None,
@@ -550,9 +550,9 @@ fn alignment_packed_struct() {
 fn offset_of_packed_struct() {
     common::init();
     let tys = vec![
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 64 }),
-        ty::TypeRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 64 }),
+        ty::TypeInternalRef::new(ty::Type::Integer { width: 8 }),
     ];
     let ty = ty::Type::Struct {
         name: None,

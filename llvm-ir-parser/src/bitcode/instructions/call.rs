@@ -1,7 +1,7 @@
 //! Call instruction.
 
 use crate::bitcode::blocks::constant;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -41,13 +41,13 @@ pub struct Call {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Called function type
-    pub ty: ty::TypeRef,
+    pub ty: ty::TypeInternalRef,
     /// Invoked function
-    pub func: operand::OperandRef,
+    pub func: operand::OperandInternalRef,
     /// Destination operand.
-    pub dst_operand: Option<operand::OperandRef>,
+    pub dst_operand: Option<operand::OperandInternalRef>,
     /// Parameters.
-    pub parameters: Vec<operand::OperandRef>,
+    pub parameters: Vec<operand::OperandInternalRef>,
     /// Variadic Flag.
     pub variadic: bool,
     /// Call marker.
@@ -59,10 +59,10 @@ pub struct Call {
 impl Call {
     /// Create new `call` instruction.
     pub fn new(
-        ty: ty::TypeRef,
-        func: operand::OperandRef,
-        dst_operand: Option<operand::OperandRef>,
-        parameters: Vec<operand::OperandRef>,
+        ty: ty::TypeInternalRef,
+        func: operand::OperandInternalRef,
+        dst_operand: Option<operand::OperandInternalRef>,
+        parameters: Vec<operand::OperandInternalRef>,
         variadic: bool,
         call_markers: Vec<opcode::CallMarkersFlag>,
     ) -> Self {
@@ -99,11 +99,11 @@ impl BinaryInstruction for Call {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -119,7 +119,7 @@ impl UnaryInstruction for Call {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -129,7 +129,7 @@ impl HasDestinationOperand for Call {
         self.dst_operand.is_some()
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.as_ref().unwrap().clone()
     }
 }
@@ -143,7 +143,7 @@ impl Display for Call {
         }
 
         if let Some(dst_operand) = &self.dst_operand {
-            write!(f, " {}", dst_operand.as_ref().typed())?;
+            write!(f, " {}", dst_operand.as_ref().internal_typed())?;
         } else {
             write!(f, " void")?;
         }
@@ -152,27 +152,31 @@ impl Display for Call {
 
         write!(f, "(")?;
 
-        let parameter_list: Vec<String> = self
-            .parameters
-            .iter()
-            .map(|e| match &*e.as_ref() {
-                operand::Operand::Constant(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
-                }
-                operand::Operand::Function(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
-                }
-                operand::Operand::GlobalVariable(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
-                }
-                operand::Operand::LocalVariable(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
-                }
-                operand::Operand::__UNINITIALIZED => {
-                    panic!("Unable to display __UNINITIALIZED operand of call instruction!");
-                }
-            })
-            .collect();
+        let parameter_list: Vec<String> =
+            self.parameters
+                .iter()
+                .map(|e| match &*e.as_ref() {
+                    operand::Operand::Constant(entry) => alloc::fmt::format(core::format_args!(
+                        "{} {}",
+                        entry.as_ref().internal_typed(),
+                        entry
+                    )),
+                    operand::Operand::Function(entry) => alloc::fmt::format(core::format_args!(
+                        "{} {}",
+                        entry.as_ref().internal_typed(),
+                        entry
+                    )),
+                    operand::Operand::GlobalVariable(entry) => alloc::fmt::format(
+                        core::format_args!("{} {}", entry.as_ref().internal_typed(), entry),
+                    ),
+                    operand::Operand::LocalVariable(entry) => alloc::fmt::format(
+                        core::format_args!("{} {}", entry.as_ref().internal_typed(), entry),
+                    ),
+                    operand::Operand::__UNINITIALIZED => {
+                        panic!("Unable to display __UNINITIALIZED operand of call instruction!");
+                    }
+                })
+                .collect();
         write!(f, "{}", parameter_list.join(", "))?;
 
         write!(f, ")")
@@ -261,7 +265,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let (variadic, ret_ty, param_tys): (bool, ty::TypeRef, Vec<ty::TypeRef>) =
+        let (variadic, ret_ty, param_tys): (bool, ty::TypeInternalRef, Vec<ty::TypeInternalRef>) =
             match &*func_type.as_ref() {
                 ty::Type::Function {
                     variadic,
@@ -354,7 +358,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 call_markers,
             });
             log::info!("{}", call);
-            let call = instruction::InstructionRef::new(call);
+            let call = instruction::InstructionInternalRef::new(call);
             function.as_mut().instructions.push(call.clone());
             self.instructions.push(call);
 
@@ -455,12 +459,12 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
         {
             /* Perform sanity check */
-            if parameter_operand.as_ref().typed() != *parameter_ty {
+            if parameter_operand.as_ref().internal_typed() != *parameter_ty {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!(
                     "Declared and provided parameter type do not match: {} ({} and {})",
                     error,
-                    parameter_operand.as_ref().typed(),
+                    parameter_operand.as_ref().internal_typed(),
                     parameter_ty
                 );
                 return Err(error);
@@ -510,7 +514,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", call);
 
-        let call = instruction::InstructionRef::new(call);
+        let call = instruction::InstructionInternalRef::new(call);
         self.instructions.push(call.clone());
         function.as_mut().add_instruction(call);
 

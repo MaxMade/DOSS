@@ -1,6 +1,6 @@
 //! Ret instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -35,12 +35,12 @@ pub struct Ret {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Optional return value.
-    pub operand: Option<operand::OperandRef>,
+    pub operand: Option<operand::OperandInternalRef>,
 }
 
 impl Ret {
     /// Create new `ret` instruction.
-    pub fn new(operand: Option<operand::OperandRef>) -> Self {
+    pub fn new(operand: Option<operand::OperandInternalRef>) -> Self {
         Self { pc: 0, operand }
     }
 }
@@ -66,11 +66,11 @@ impl BinaryInstruction for Ret {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -86,7 +86,7 @@ impl UnaryInstruction for Ret {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -96,7 +96,7 @@ impl HasDestinationOperand for Ret {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -104,7 +104,7 @@ impl HasDestinationOperand for Ret {
 impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(operand) = &self.operand {
-            write!(f, "ret {} {}", operand.as_ref().typed(), operand)
+            write!(f, "ret {} {}", operand.as_ref().internal_typed(), operand)
         } else {
             write!(f, "ret void")
         }
@@ -162,7 +162,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                     }
                 }
 
-                let ret = instruction::InstructionRef::new(ret);
+                let ret = instruction::InstructionInternalRef::new(ret);
                 self.instructions.push(ret.clone());
                 function.as_mut().add_instruction(ret);
                 return Ok(PhantomData::default());
@@ -207,7 +207,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", ret);
 
-        let ret = instruction::InstructionRef::new(ret);
+        let ret = instruction::InstructionInternalRef::new(ret);
         self.instructions.push(ret.clone());
         function.as_mut().add_instruction(ret);
 

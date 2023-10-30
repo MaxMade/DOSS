@@ -58,37 +58,37 @@ pub struct Bitcode {
     /// Type table.
     ///
     /// See [TypeCode](crate::parser::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
-    pub types: Vec<ty::TypeRef>,
+    pub types: Vec<ty::TypeInternalRef>,
     /// List of global variables.
     ///
     /// See [GlobalVariable](crate::bitcode::blocks::global_variable::GlobalVariable) and
     /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
-    pub global_variables: Vec<global_variable::GlobalVariableRef>,
+    pub global_variables: Vec<global_variable::GlobalVariableInternalRef>,
     /// List of functions.
     ///
     /// See [Function](crate::bitcode::blocks::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
-    pub functions: Vec<function::FunctionRef>,
+    pub functions: Vec<function::FunctionInternalRef>,
     /// List of functions including plain declarations.
     ///
     /// See [Function](crate::bitcode::blocks::function::Function) and
-    pub declared_functions: Vec<function::FunctionRef>,
+    pub declared_functions: Vec<function::FunctionInternalRef>,
     /// Instruction sequence.
-    pub instructions: Vec<instruction::InstructionRef>,
+    pub instructions: Vec<instruction::InstructionInternalRef>,
     /// List of constants.
-    pub constants: Vec<constant::ConstantRef>,
+    pub constants: Vec<constant::ConstantInternalRef>,
     /// Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub metadata: Vec<metadata::MetadataRef>,
+    pub metadata: Vec<metadata::MetadataInternalRef>,
     /// Named Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub named_metadata: BTreeMap<String, metadata::MetadataRef>,
+    pub named_metadata: BTreeMap<String, metadata::MetadataInternalRef>,
     /// Comdat Entries.
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
-    pub comdats: Vec<comdat::ComdatRef>,
+    pub comdats: Vec<comdat::ComdatInternalRef>,
 }
 
 /// Trait for outputting **valid** LLVM IR assembler.
@@ -199,7 +199,10 @@ impl Bitcode {
     /// Add function to bitcode module.
     ///
     /// * `func`: Function reference.
-    pub fn add_function(&mut self, func: function::FunctionRef) -> Result<(), error::ParserError> {
+    pub fn add_function(
+        &mut self,
+        func: function::FunctionInternalRef,
+    ) -> Result<(), error::ParserError> {
         /* Update list of instructions */
         let mut pc = self.instructions.len();
 

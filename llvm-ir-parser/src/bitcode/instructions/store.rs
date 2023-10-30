@@ -1,6 +1,6 @@
 //! Store instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -36,9 +36,9 @@ pub struct Store {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Required alignemnt for destination operand.
     pub alignment: usize,
     /// Volatile flag.
@@ -58,8 +58,8 @@ impl ProgramCounter for Store {
 impl Store {
     /// Create new `store` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandInternalRef,
+        src_operand: operand::OperandInternalRef,
         alignment: usize,
         volatile: bool,
     ) -> Self {
@@ -84,11 +84,11 @@ impl BinaryInstruction for Store {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -104,7 +104,7 @@ impl UnaryInstruction for Store {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -114,7 +114,7 @@ impl HasDestinationOperand for Store {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         panic!();
     }
 }
@@ -128,9 +128,9 @@ impl Display for Store {
         write!(
             f,
             " {} {}, {} {}, align {}",
-            self.src_operand.as_ref().typed(),
+            self.src_operand.as_ref().internal_typed(),
             self.src_operand,
-            self.dst_operand.as_ref().typed(),
+            self.dst_operand.as_ref().internal_typed(),
             self.dst_operand,
             self.alignment
         )
@@ -244,7 +244,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let store = instruction::InstructionRef::new(store);
+        let store = instruction::InstructionInternalRef::new(store);
         self.instructions.push(store.clone());
         function.as_mut().add_instruction(store);
 

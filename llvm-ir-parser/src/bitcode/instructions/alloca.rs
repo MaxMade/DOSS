@@ -1,6 +1,6 @@
 //! Alloca instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -36,11 +36,11 @@ pub struct Alloca {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Allocated type.
-    pub ty: ty::TypeRef,
+    pub ty: ty::TypeInternalRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Required alignment of destination operand.
     pub alignment: usize,
 }
@@ -82,13 +82,14 @@ impl Alloca {
     /// [`OpaquePointer`](crate::bitcode::blocks::type::Type::OpaquePointer). Otherwise, this
     /// function will panic!
     pub fn new(
-        ty: ty::TypeRef,
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        ty: ty::TypeInternalRef,
+        dst_operand: operand::OperandInternalRef,
+        src_operand: operand::OperandInternalRef,
         alignment: usize,
     ) -> Self {
         assert!(
-            &*dst_operand.as_ref().typed().as_ref() == &ty::Type::OpaquePointer { addr_space: 0 },
+            &*dst_operand.as_ref().internal_typed().as_ref()
+                == &ty::Type::OpaquePointer { addr_space: 0 },
             "Destination type must be an opaque pointer!"
         );
 
@@ -123,11 +124,11 @@ impl BinaryInstruction for Alloca {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -143,7 +144,7 @@ impl UnaryInstruction for Alloca {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -153,7 +154,7 @@ impl HasDestinationOperand for Alloca {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -290,8 +291,9 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }))
-        {
+            .alloc_local_variable(ty::TypeInternalRef::new(ty::Type::OpaquePointer {
+                addr_space: 0,
+            })) {
             Ok(operand) => operand,
             Err(error) => {
                 log::error!(
@@ -313,7 +315,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", alloca);
 
-        let alloca = instruction::InstructionRef::new(alloca);
+        let alloca = instruction::InstructionInternalRef::new(alloca);
         self.instructions.push(alloca.clone());
         function.as_mut().add_instruction(alloca);
 

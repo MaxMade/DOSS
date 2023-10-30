@@ -1,6 +1,6 @@
 //! Constant operand.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
@@ -28,22 +28,22 @@ pub enum Constant {
     /// `SETTYPE` is found).
     SetType {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
     },
     /// The `NULL` value.
     Null {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
     },
     /// The `UNDEFINED` value.
     Undef {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
     },
     /// A integer integer value.
     Integer {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying value.
         value: isize,
     },
@@ -51,21 +51,21 @@ pub enum Constant {
     /// A floating point value.
     Float {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying value.
         value: f64,
     },
     /// An `AGGREGATE` constant describes either an array or struct constant.
     Aggregate {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying values.
-        values: Vec<operand::OperandRef>,
+        values: Vec<operand::OperandInternalRef>,
     },
     /// A (C-style) string value.
     String {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying value.
         value: String,
     },
@@ -74,9 +74,9 @@ pub enum Constant {
         /// Binary opcode.
         opcode: codes::opcode::BinaryOpcode,
         /// Underlying (left) value.
-        left_src_operand: operand::OperandRef,
+        left_src_operand: operand::OperandInternalRef,
         /// Underlying (right) value.
-        right_src_operand: operand::OperandRef,
+        right_src_operand: operand::OperandInternalRef,
     },
     /// The result of an `cast` operation.
     CeCast {
@@ -84,9 +84,9 @@ pub enum Constant {
         opcode: codes::opcode::CastOpcode,
 
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying value.
-        operand: operand::OperandRef,
+        operand: operand::OperandInternalRef,
     },
     // CeGep,
     // CeSelect,
@@ -98,20 +98,20 @@ pub enum Constant {
     /// The result of an `getelementptr` operation.
     CeInboundsGep {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying type.
-        base_ty: ty::TypeRef,
+        base_ty: ty::TypeInternalRef,
         /// Underlying source operand.
-        src_operand: operand::OperandRef,
+        src_operand: operand::OperandInternalRef,
         /// List of offset operands.
-        offsets: Vec<operand::OperandRef>,
+        offsets: Vec<operand::OperandInternalRef>,
     },
     /// Blockaddress,
     Data {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Underlying values.
-        values: Vec<operand::OperandRef>,
+        values: Vec<operand::OperandInternalRef>,
     },
     // CeGepWithInrangeIndex,
     // CeUnop,
@@ -121,7 +121,7 @@ pub enum Constant {
     /// Inline assembler.
     Inlineasm {
         /// Underlying type.
-        ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
         /// Sideeffect marker.
         has_side_effects: bool,
         /// Require aligned stack.
@@ -184,7 +184,7 @@ impl Constant {
             Constant::Undef { ty } => ty.as_ref().size(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed().as_ref().size(),
+            } => left_src_operand.as_ref().internal_typed().as_ref().size(),
         }
     }
 
@@ -230,7 +230,11 @@ impl Constant {
             Constant::Undef { ty } => ty.as_ref().alignment(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed().as_ref().alignment(),
+            } => left_src_operand
+                .as_ref()
+                .internal_typed()
+                .as_ref()
+                .alignment(),
         }
     }
 }
@@ -273,7 +277,7 @@ impl Display for Constant {
                         .map(|e| {
                             alloc::fmt::format(core::format_args!(
                                 "{} {}",
-                                e.as_ref().typed(),
+                                e.as_ref().internal_typed(),
                                 e.to_string()
                             ))
                         })
@@ -286,7 +290,7 @@ impl Display for Constant {
                         .map(|e| {
                             alloc::fmt::format(core::format_args!(
                                 "{} {}",
-                                e.as_ref().typed(),
+                                e.as_ref().internal_typed(),
                                 e.to_string()
                             ))
                         })
@@ -313,7 +317,7 @@ impl Display for Constant {
                 f,
                 "{} ({} {} to {})",
                 opcode,
-                operand.as_ref().typed(),
+                operand.as_ref().internal_typed(),
                 operand,
                 ty
             ),
@@ -326,7 +330,7 @@ impl Display for Constant {
                         .iter()
                         .map(|e| alloc::fmt::format(core::format_args!(
                             "{} {}",
-                            e.as_ref().typed(),
+                            e.as_ref().internal_typed(),
                             e.to_string()
                         )))
                         .collect::<Vec<String>>()
@@ -344,7 +348,7 @@ impl Display for Constant {
                     f,
                     " ({}, {} {}, ",
                     base_ty,
-                    src_operand.as_ref().typed(),
+                    src_operand.as_ref().internal_typed(),
                     src_operand
                 )?;
 
@@ -355,7 +359,7 @@ impl Display for Constant {
                         .iter()
                         .map(|e| alloc::fmt::format(core::format_args!(
                             "{} {}",
-                            e.as_ref().typed(),
+                            e.as_ref().internal_typed(),
                             e
                         )))
                         .collect::<Vec<String>>()
@@ -393,9 +397,9 @@ impl Display for Constant {
                     f,
                     "{} ({} {}, {}{})",
                     opcode,
-                    left_src_operand.as_ref().typed(),
+                    left_src_operand.as_ref().internal_typed(),
                     left_src_operand,
-                    right_src_operand.as_ref().typed(),
+                    right_src_operand.as_ref().internal_typed(),
                     right_src_operand
                 )
             }
@@ -744,7 +748,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             codes::constant_code::ConstantCode::Inlineasm => todo!(),
         };
         log::info!("{}", constant);
-        let constant = ConstantRef::new(constant);
+        let constant = ConstantInternalRef::new(constant);
         self.constants.push(constant.clone());
 
         match *constant.clone().as_ref() {
@@ -1002,7 +1006,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
 
                 let dst_ty = match &*dst_ty.as_ref() {
                     ty::Type::OpaquePointer { addr_space: _ } => dst_ty.clone(),
-                    _ => ty::TypeRef::new(ty::Type::Pointer {
+                    _ => ty::TypeInternalRef::new(ty::Type::Pointer {
                         ty: dst_ty.clone(),
                         addr_space: 0,
                     }),
@@ -1052,9 +1056,9 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                                         ty: element_ty.clone(),
                                         value: *value as isize,
                                     };
-                                    let value = ConstantRef::new(value);
+                                    let value = ConstantInternalRef::new(value);
                                     let value = operand::Operand::Constant(value);
-                                    let value = operand::OperandRef::new(value);
+                                    let value = operand::OperandInternalRef::new(value);
                                     values.push(value);
                                 }
 
@@ -1197,7 +1201,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
         };
 
         log::info!("{}", constant);
-        let constant = ConstantRef::new(constant);
+        let constant = ConstantInternalRef::new(constant);
         self.constants.push(constant.clone());
 
         match *constant.clone().as_ref() {
@@ -1219,8 +1223,8 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
-impl Typed for Constant {
-    fn typed(&self) -> ty::TypeRef {
+impl InternalTyped for Constant {
+    fn internal_typed(&self) -> ty::TypeInternalRef {
         match self {
             Constant::SetType { ty } => ty.clone(),
             Constant::Null { ty, .. } => ty.clone(),
@@ -1235,10 +1239,13 @@ impl Typed for Constant {
             Constant::Undef { ty } => ty.clone(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed(),
+            } => left_src_operand.as_ref().internal_typed(),
         }
     }
 }
 
 /// Shared (mutable) reference to constant.
-pub type ConstantRef = reference::InternalReference<Constant>;
+pub type ConstantInternalRef = reference::InternalReference<Constant>;
+
+/// Shared reference to constant.
+pub type ConstantRef = reference::Reference<Constant>;

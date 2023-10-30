@@ -1,6 +1,6 @@
 //! (V)Select instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -36,25 +36,25 @@ pub struct Select {
     pub(crate) pc: program_counter::PC,
 
     /// Condition variable.
-    pub condition: operand::OperandRef,
+    pub condition: operand::OperandInternalRef,
 
     /// Destination operand
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
 
     /// Source operand (in case of `dest_operand` evaluates to true).
-    pub true_operand: operand::OperandRef,
+    pub true_operand: operand::OperandInternalRef,
 
     /// Source operand (in case of `dest_operand` evaluates to false).
-    pub false_operand: operand::OperandRef,
+    pub false_operand: operand::OperandInternalRef,
 }
 
 impl Select {
     /// Create new `select` instruction.
     pub fn new(
-        condition: operand::OperandRef,
-        dst_operand: operand::OperandRef,
-        true_operand: operand::OperandRef,
-        false_operand: operand::OperandRef,
+        condition: operand::OperandInternalRef,
+        dst_operand: operand::OperandInternalRef,
+        true_operand: operand::OperandInternalRef,
+        false_operand: operand::OperandInternalRef,
     ) -> Self {
         Self {
             pc: 0,
@@ -87,11 +87,11 @@ impl BinaryInstruction for Select {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -107,7 +107,7 @@ impl UnaryInstruction for Select {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -117,7 +117,7 @@ impl HasDestinationOperand for Select {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         return self.dst_operand.clone();
     }
 }
@@ -128,11 +128,11 @@ impl Display for Select {
             f,
             "{} = select {} {}, {} {}, {} {}",
             self.dst_operand,
-            self.condition.as_ref().typed(),
+            self.condition.as_ref().internal_typed(),
             self.condition,
-            self.true_operand.as_ref().typed(),
+            self.true_operand.as_ref().internal_typed(),
             self.true_operand,
-            self.false_operand.as_ref().typed(),
+            self.false_operand.as_ref().internal_typed(),
             self.false_operand
         )
     }
@@ -238,7 +238,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(true_operand.as_ref().typed())
+            .alloc_local_variable(true_operand.as_ref().internal_typed())
         {
             Ok(operand) => operand,
             Err(error) => {
@@ -261,7 +261,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", select);
 
-        let select = instruction::InstructionRef::new(select);
+        let select = instruction::InstructionInternalRef::new(select);
         self.instructions.push(select.clone());
         function.as_mut().add_instruction(select);
 

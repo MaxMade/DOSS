@@ -1,7 +1,7 @@
 //! Phi instruction.
 
 use crate::bitcode::basic_block;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -40,17 +40,17 @@ pub struct Phi {
     pub(crate) pc: program_counter::PC,
 
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
 
     /// Source operands.
-    pub src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
+    pub src_operands: Vec<(basic_block::BasicBlockID, operand::OperandInternalRef)>,
 }
 
 impl Phi {
     /// Create new `phi` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
+        dst_operand: operand::OperandInternalRef,
+        src_operands: Vec<(basic_block::BasicBlockID, operand::OperandInternalRef)>,
     ) -> Self {
         Self {
             pc: 0,
@@ -81,11 +81,11 @@ impl BinaryInstruction for Phi {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -101,7 +101,7 @@ impl UnaryInstruction for Phi {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -111,7 +111,7 @@ impl HasDestinationOperand for Phi {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -122,7 +122,7 @@ impl Display for Phi {
             f,
             "{} = phi {} {}",
             self.dst_operand,
-            self.dst_operand.as_ref().typed(),
+            self.dst_operand.as_ref().internal_typed(),
             self.src_operands
                 .iter()
                 .map(
@@ -162,7 +162,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
             }
         };
         let dst_type = match self.get_type(dst_type) {
-            Some(dst_type) => ty::TypeRef::new(ty::Type::Pointer {
+            Some(dst_type) => ty::TypeInternalRef::new(ty::Type::Pointer {
                 ty: dst_type.clone(),
                 addr_space: 0,
             }),
@@ -267,7 +267,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{} (XXX: source operands will be resolved later)", phi);
 
-        let phi = instruction::InstructionRef::new(phi);
+        let phi = instruction::InstructionInternalRef::new(phi);
         self.instructions.push(phi.clone());
         function.as_mut().add_instruction(phi);
 

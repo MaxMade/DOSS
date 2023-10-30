@@ -5,7 +5,7 @@ use core::fmt::Display;
 
 use crate::bitcode::blocks::attribute;
 use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::reference;
 use crate::error;
 
@@ -15,7 +15,7 @@ pub struct LocalVariable {
     /// Function-specific identifier
     pub identifier: usize,
     /// Variable type.
-    pub ty: ty::TypeRef,
+    pub ty: ty::TypeInternalRef,
     /// Attribute list of variable.
     pub attributes: Vec<attribute::Attribute>,
 }
@@ -40,7 +40,7 @@ impl LocalVariable {
     /// let ty = TypeRef::new(Type::Integer { width: 32 });
     /// let local_variable = LocalVariableRef::new(LocalVariable::new(0, ty).unwrap());
     /// ```
-    pub fn new(identifier: usize, ty: ty::TypeRef) -> Result<Self, error::ParserError> {
+    pub fn new(identifier: usize, ty: ty::TypeInternalRef) -> Result<Self, error::ParserError> {
         Ok(Self {
             identifier,
             ty,
@@ -95,11 +95,14 @@ impl LocalVariable {
     }
 }
 
-impl Typed for LocalVariable {
-    fn typed(&self) -> ty::TypeRef {
+impl InternalTyped for LocalVariable {
+    fn internal_typed(&self) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }
 
 /// Shared (mutable) local variable reference.
-pub type LocalVariableRef = reference::InternalReference<LocalVariable>;
+pub type LocalVariableInternalRef = reference::InternalReference<LocalVariable>;
+
+/// Shared local variable reference.
+pub type LocalVariableRef = reference::Reference<LocalVariable>;
