@@ -84,127 +84,127 @@ fn call_main() {
     common::init();
 
     /* Define relevant types */
-    let ty_i8 = ty::TypeRef::new(ty::Type::Integer { width: 8 });
-    let ty_i32 = ty::TypeRef::new(ty::Type::Integer { width: 32 });
-    let ty_i64 = ty::TypeRef::new(ty::Type::Integer { width: 64 });
-    let ty_ptr = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
-    let ty_array_2_ptr = ty::TypeRef::new(ty::Type::Array {
+    let ty_i8 = ty::TypeInternalRef::new(ty::Type::Integer { width: 8 });
+    let ty_i32 = ty::TypeInternalRef::new(ty::Type::Integer { width: 32 });
+    let ty_i64 = ty::TypeInternalRef::new(ty::Type::Integer { width: 64 });
+    let ty_ptr = ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+    let ty_array_2_ptr = ty::TypeInternalRef::new(ty::Type::Array {
         len: 2,
         ty: ty_ptr.clone(),
     });
-    let ty_array_8_i8 = ty::TypeRef::new(ty::Type::Array {
+    let ty_array_8_i8 = ty::TypeInternalRef::new(ty::Type::Array {
         len: 8,
         ty: ty_i8.clone(),
     });
-    let ty_fn = ty::TypeRef::new(ty::Type::Function {
+    let ty_fn = ty::TypeInternalRef::new(ty::Type::Function {
         variadic: false,
         ret_ty: ty_i32.clone(),
         param_tys: vec![ty_i32.clone(), ty_ptr.clone()],
     });
 
     /* Define constant operands */
-    let const_0_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_0_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 0,
     });
     let const_operand_0_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_0_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_0_i64.clone()));
 
-    let const_1_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_1_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 1,
     });
     let const_operand_1_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_1_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_1_i64.clone()));
 
-    let const_2_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_2_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 2,
     });
     let const_operand_2_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_2_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_2_i64.clone()));
 
-    let const_3_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_3_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 3,
     });
     let const_operand_3_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_3_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_3_i64.clone()));
 
-    let const_4_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_4_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 4,
     });
     let const_operand_4_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_4_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_4_i64.clone()));
 
-    let const_5_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_5_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 5,
     });
     let const_operand_5_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_5_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_5_i64.clone()));
 
-    let const_6_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_6_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 6,
     });
     let const_operand_6_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_6_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_6_i64.clone()));
 
-    let const_0_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_0_i32 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i32.clone(),
         value: 0,
     });
     let const_operand_0_i32 =
-        operand::OperandRef::new(operand::Operand::Constant(const_0_i32.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_0_i32.clone()));
 
-    let const_0_i8 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_0_i8 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i8.clone(),
         value: 0,
     });
     let const_operand_0_i8 =
-        operand::OperandRef::new(operand::Operand::Constant(const_0_i8.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_0_i8.clone()));
 
-    let const_46_i8 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_46_i8 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i8.clone(),
         value: 46,
     });
     let const_operand_46_i8 =
-        operand::OperandRef::new(operand::Operand::Constant(const_46_i8.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_46_i8.clone()));
 
-    let const_99_i8 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_99_i8 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i8.clone(),
         value: 99,
     });
     let const_operand_99_i8 =
-        operand::OperandRef::new(operand::Operand::Constant(const_99_i8.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_99_i8.clone()));
 
-    let const_101_i8 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_101_i8 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i8.clone(),
         value: 101,
     });
     let const_operand_101_i8 =
-        operand::OperandRef::new(operand::Operand::Constant(const_101_i8.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_101_i8.clone()));
 
-    let const_115_i8 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_115_i8 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i8.clone(),
         value: 115,
     });
     let const_operand_115_i8 =
-        operand::OperandRef::new(operand::Operand::Constant(const_115_i8.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_115_i8.clone()));
 
-    let const_116_i8 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_116_i8 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i8.clone(),
         value: 116,
     });
     let const_operand_116_i8 =
-        operand::OperandRef::new(operand::Operand::Constant(const_116_i8.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_116_i8.clone()));
 
     let const_null_ptr =
-        constant::ConstantRef::new(constant::Constant::Null { ty: ty_ptr.clone() });
+        constant::ConstantInternalRef::new(constant::Constant::Null { ty: ty_ptr.clone() });
     let const_operand_null_ptr =
-        operand::OperandRef::new(operand::Operand::Constant(const_null_ptr.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_null_ptr.clone()));
 
     /* Create function builder */
     let mut function_builder = function_builder::FunctionBuilder::new("main".to_string(), ty_fn);
@@ -355,43 +355,43 @@ fn if_then_else() {
     // }
 
     /* Define relevant types */
-    let ty_i32 = ty::TypeRef::new(ty::Type::Integer { width: 32 });
-    let ty_i64 = ty::TypeRef::new(ty::Type::Integer { width: 64 });
-    let ty_ptr = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
-    let ty_fn = ty::TypeRef::new(ty::Type::Function {
+    let ty_i32 = ty::TypeInternalRef::new(ty::Type::Integer { width: 32 });
+    let ty_i64 = ty::TypeInternalRef::new(ty::Type::Integer { width: 64 });
+    let ty_ptr = ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+    let ty_fn = ty::TypeInternalRef::new(ty::Type::Function {
         variadic: false,
         ret_ty: ty_i32.clone(),
         param_tys: vec![ty_i32.clone(), ty_ptr.clone()],
     });
 
     /* Define constant operands */
-    let const_1_i64 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_1_i64 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i64.clone(),
         value: 1,
     });
     let const_operand_1_i64 =
-        operand::OperandRef::new(operand::Operand::Constant(const_1_i64.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_1_i64.clone()));
 
-    let const_0_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_0_i32 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i32.clone(),
         value: 0,
     });
     let const_operand_0_i32 =
-        operand::OperandRef::new(operand::Operand::Constant(const_0_i32.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_0_i32.clone()));
 
-    let const_1_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_1_i32 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i32.clone(),
         value: 1,
     });
     let const_operand_1_i32 =
-        operand::OperandRef::new(operand::Operand::Constant(const_1_i32.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_1_i32.clone()));
 
-    let const_2_i32 = constant::ConstantRef::new(constant::Constant::Integer {
+    let const_2_i32 = constant::ConstantInternalRef::new(constant::Constant::Integer {
         ty: ty_i32.clone(),
         value: 2,
     });
     let const_operand_2_i32 =
-        operand::OperandRef::new(operand::Operand::Constant(const_2_i32.clone()));
+        operand::OperandInternalRef::new(operand::Operand::Constant(const_2_i32.clone()));
 
     /* Create function builder */
     let mut function_builder = function_builder::FunctionBuilder::new("main".to_string(), ty_fn);

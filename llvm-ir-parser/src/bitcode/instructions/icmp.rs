@@ -1,6 +1,6 @@
 //! ICmp instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -37,11 +37,11 @@ pub struct ICmp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Left source operand.
-    pub left_src_operand: operand::OperandRef,
+    pub left_src_operand: operand::OperandInternalRef,
     /// Right source operand.
-    pub right_src_operand: operand::OperandRef,
+    pub right_src_operand: operand::OperandInternalRef,
     /// Comparision kind.
     pub kind: codes::opcode::CmpPredicateCodes,
 }
@@ -49,9 +49,9 @@ pub struct ICmp {
 impl ICmp {
     /// Create new `icmp` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        left_src_operand: operand::OperandRef,
-        right_src_operand: operand::OperandRef,
+        dst_operand: operand::OperandInternalRef,
+        left_src_operand: operand::OperandInternalRef,
+        right_src_operand: operand::OperandInternalRef,
         kind: codes::opcode::CmpPredicateCodes,
     ) -> Self {
         Self {
@@ -85,11 +85,11 @@ impl BinaryInstruction for ICmp {
         true
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         self.left_src_operand.clone()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         self.right_src_operand.clone()
     }
 }
@@ -105,7 +105,7 @@ impl UnaryInstruction for ICmp {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -115,7 +115,7 @@ impl HasDestinationOperand for ICmp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -127,7 +127,7 @@ impl Display for ICmp {
             "{} = icmp {} {} {}, {}",
             self.dst_operand,
             self.kind,
-            self.left_src_operand.as_ref().typed(),
+            self.left_src_operand.as_ref().internal_typed(),
             self.left_src_operand,
             self.right_src_operand
         )
@@ -266,7 +266,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(ty::TypeRef::new(ty::Type::Integer { width: 1 }))
+            .alloc_local_variable(ty::TypeInternalRef::new(ty::Type::Integer { width: 1 }))
         {
             Ok(operand) => operand,
             Err(error) => {
@@ -289,7 +289,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", icmp);
 
-        let icmp = instruction::InstructionRef::new(icmp);
+        let icmp = instruction::InstructionInternalRef::new(icmp);
         self.instructions.push(icmp.clone());
         function.as_mut().add_instruction(icmp);
 

@@ -1,6 +1,6 @@
 //! Extract a Value instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -36,9 +36,9 @@ pub struct ExtractValue {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Offsets.
     pub indices: Vec<usize>,
 }
@@ -46,8 +46,8 @@ pub struct ExtractValue {
 impl ExtractValue {
     /// Create new `extractvalue` instruction.
     pub fn new(
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
+        src_operand: operand::OperandInternalRef,
+        dst_operand: operand::OperandInternalRef,
         indices: Vec<usize>,
     ) -> Self {
         Self {
@@ -80,11 +80,11 @@ impl BinaryInstruction for ExtractValue {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -100,7 +100,7 @@ impl UnaryInstruction for ExtractValue {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         self.src_operand.clone()
     }
 }
@@ -110,7 +110,7 @@ impl HasDestinationOperand for ExtractValue {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -121,7 +121,7 @@ impl Display for ExtractValue {
             f,
             "{} = extractvalue {} {},",
             self.dst_operand,
-            self.src_operand.as_ref().typed(),
+            self.src_operand.as_ref().internal_typed(),
             self.src_operand
         )?;
 
@@ -201,7 +201,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         }
 
         /* Calculate destination type */
-        let mut dst_ty = src_operand.as_ref().typed();
+        let mut dst_ty = src_operand.as_ref().internal_typed();
         for index in &indices {
             match &*dst_ty.clone().as_ref() {
                 ty::Type::Array { len: _, ty } => {
@@ -260,7 +260,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", extractvalue);
 
-        let extractvalue = instruction::InstructionRef::new(extractvalue);
+        let extractvalue = instruction::InstructionInternalRef::new(extractvalue);
         self.instructions.push(extractvalue.clone());
         function.as_mut().add_instruction(extractvalue);
 

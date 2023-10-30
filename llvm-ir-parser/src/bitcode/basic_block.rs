@@ -19,7 +19,7 @@ pub struct BasicBlock {
     /// Basic Block ID.
     pub(crate) id: BasicBlockID,
     /// List of instructions.
-    pub instructions: Vec<instruction::InstructionRef>,
+    pub instructions: Vec<instruction::InstructionInternalRef>,
     /// List of (direct) preceding basic blocks.
     pub(crate) predecessors: BTreeSet<usize>,
     /// List of (direct) succeeding basic blocks.
@@ -91,4 +91,7 @@ impl Ord for BasicBlock {
 }
 
 /// Type alias for shared (mutable) basic block references.
-pub type BasicBlockRef = reference::InternalReference<BasicBlock>;
+pub type BasicBlockInternalRef = reference::InternalReference<BasicBlock>;
+
+/// Type alias for shared (mutable) basic block references.
+pub type BasicBlockRef = reference::Reference<BasicBlock>;

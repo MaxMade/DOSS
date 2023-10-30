@@ -1,7 +1,7 @@
 //! Mutable-shared references using [Interior Mutability](https://doc.rust-lang.org/reference/interior-mutability.html)
 
 use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 
 use alloc::rc::Rc;
 use core::borrow::Borrow;
@@ -113,9 +113,9 @@ impl<T> Clone for InternalReference<T> {
     }
 }
 
-impl<T: Typed> Typed for InternalReference<T> {
-    fn typed(&self) -> ty::TypeRef {
-        self.as_ref().typed()
+impl<T: InternalTyped> InternalTyped for InternalReference<T> {
+    fn internal_typed(&self) -> ty::TypeInternalRef {
+        self.as_ref().internal_typed()
     }
 }
 

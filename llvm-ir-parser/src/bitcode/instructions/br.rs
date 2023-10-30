@@ -38,7 +38,7 @@ pub struct Br {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// (Optional) Condition variable.
-    pub condition: Option<operand::OperandRef>,
+    pub condition: Option<operand::OperandInternalRef>,
 
     /// Unconditional destination target using BasicBlockID.
     pub dst_label: Option<basic_block::BasicBlockID>,
@@ -89,7 +89,7 @@ impl Br {
     /// None, None);
     /// ```
     pub fn new(
-        condition: Option<operand::OperandRef>,
+        condition: Option<operand::OperandInternalRef>,
         dst_label: Option<basic_block::BasicBlockID>,
         if_true_dst_label: Option<basic_block::BasicBlockID>,
         if_false_dst_label: Option<basic_block::BasicBlockID>,
@@ -131,11 +131,11 @@ impl BinaryInstruction for Br {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -151,7 +151,7 @@ impl UnaryInstruction for Br {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -161,7 +161,7 @@ impl HasDestinationOperand for Br {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         panic!();
     }
 }
@@ -240,7 +240,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            let br = instruction::InstructionRef::new(br);
+            let br = instruction::InstructionInternalRef::new(br);
             self.instructions.push(br.clone());
             function.as_mut().add_instruction(br);
 
@@ -305,7 +305,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 }
             };
 
-            let br = instruction::InstructionRef::new(br);
+            let br = instruction::InstructionInternalRef::new(br);
             self.instructions.push(br.clone());
             function.as_mut().add_instruction(br);
 

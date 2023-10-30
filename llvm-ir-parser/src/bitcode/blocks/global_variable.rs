@@ -1,7 +1,7 @@
 //! LLVM Global Varible.
 
 use crate::bitcode::bitcode::DumpIR;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::blocks::section_name;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
@@ -45,11 +45,11 @@ pub struct GlobalVariable {
     /// Variable identifier.
     pub identifier: String,
     /// Initializer value.
-    pub initializer: Option<operand::OperandRef>,
+    pub initializer: Option<operand::OperandInternalRef>,
     /// Variable type (defaults to opaque pointer).
-    pub ty: ty::TypeRef,
+    pub ty: ty::TypeInternalRef,
     /// Explicit variable type (if any).
-    pub explicit_ty: ty::TypeRef,
+    pub explicit_ty: ty::TypeInternalRef,
     /// Required alignment of variable.
     pub alignment: usize,
     /// Linkage.
@@ -126,10 +126,10 @@ impl GlobalVariable {
     pub fn new(
         identifier: String,
         constant: bool,
-        ty: ty::TypeRef,
-        explicit_ty: ty::TypeRef,
+        ty: ty::TypeInternalRef,
+        explicit_ty: ty::TypeInternalRef,
         externally_initialized: Option<bool>,
-        initializer: Option<operand::OperandRef>,
+        initializer: Option<operand::OperandInternalRef>,
         alignment: usize,
         linkage: codes::linkage_code::LinkageCode,
         visibility: Option<codes::visibility_code::VisibilityCode>,
@@ -209,13 +209,13 @@ impl CheckHealth for GlobalVariable {
 
         /* Check compatibility of ty and intializer */
         if let Some(initializer) = &self.initializer {
-            if self.explicit_ty != initializer.as_ref().typed() {
+            if self.explicit_ty != initializer.as_ref().internal_typed() {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!(
                     "Health check of global variable initializer failed: {} (Expected: {}, Got: {})",
                     error,
                     self.explicit_ty,
-                    initializer.as_ref().typed()
+                    initializer.as_ref().internal_typed()
                 );
                 return Err(error);
             }
@@ -494,7 +494,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             identifier: "?".to_string(),
             initializer,
             alignment: 1 << (alignment - 1),
-            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+            ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
             constant,
             visibility,
@@ -515,7 +515,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             global_variable.alignment
         );
 
-        let global_variable = GlobalVariableRef::new(global_variable);
+        let global_variable = GlobalVariableInternalRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
         let global_variable = operand::Operand::GlobalVariable(global_variable);
         self.add_operand(global_variable);
@@ -994,7 +994,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             identifier: "?".to_string(),
             initializer,
             alignment: 1 << (alignment - 1),
-            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+            ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
             constant,
             visibility,
@@ -1015,7 +1015,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             global_variable.alignment
         );
 
-        let global_variable = GlobalVariableRef::new(global_variable);
+        let global_variable = GlobalVariableInternalRef::new(global_variable);
         self.global_variables.push(global_variable.clone());
         let global_variable = operand::Operand::GlobalVariable(global_variable);
         self.add_operand(global_variable);
@@ -1024,8 +1024,8 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
-impl Typed for GlobalVariable {
-    fn typed(&self) -> ty::TypeRef {
+impl InternalTyped for GlobalVariable {
+    fn internal_typed(&self) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }
@@ -1051,4 +1051,7 @@ impl Ord for GlobalVariable {
 }
 
 /// Shared (mutable) reference to GlobalVariable
-pub type GlobalVariableRef = reference::InternalReference<GlobalVariable>;
+pub type GlobalVariableInternalRef = reference::InternalReference<GlobalVariable>;
+
+/// Shared reference to GlobalVariable
+pub type GlobalVariableRef = reference::Reference<GlobalVariable>;

@@ -1,6 +1,6 @@
 //! Abstraction of an operand.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use core::fmt::Display;
 
 use crate::bitcode::blocks::constant;
@@ -26,19 +26,19 @@ pub enum Operand {
     /// Constant.
     ///
     /// See [Constant](crate::bitcode::blocks::constant::Constant).
-    Constant(constant::ConstantRef),
+    Constant(constant::ConstantInternalRef),
     /// Function.
     ///
     /// See [Function](crate::bitcode::blocks::function::Function).
-    Function(function::FunctionRef),
+    Function(function::FunctionInternalRef),
     /// Global Variable.
     ///
     /// See [Constant](crate::bitcode::blocks::global_variable::GlobalVariable).
-    GlobalVariable(global_variable::GlobalVariableRef),
+    GlobalVariable(global_variable::GlobalVariableInternalRef),
     /// Local Variable.
     ///
     /// See [Constant](crate::bitcode::local_variable::LocalVariable).
-    LocalVariable(local_variable::LocalVariableRef),
+    LocalVariable(local_variable::LocalVariableInternalRef),
 }
 
 impl Operand {
@@ -62,7 +62,7 @@ impl Operand {
         match self {
             Operand::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
             Operand::Constant(operand) => operand.as_ref().size(),
-            Operand::Function(operand) => operand.typed().as_ref().size(),
+            Operand::Function(operand) => operand.internal_typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
             Operand::LocalVariable(operand) => operand.as_ref().size(),
         }
@@ -109,25 +109,28 @@ impl Display for Operand {
     }
 }
 
-impl Typed for Operand {
-    fn typed(&self) -> crate::bitcode::blocks::r#type::TypeRef {
+impl InternalTyped for Operand {
+    fn internal_typed(&self) -> crate::bitcode::blocks::r#type::TypeInternalRef {
         match self {
-            Operand::__UNINITIALIZED => ty::TypeRef::new(ty::Type::__UNINITIALIZED),
-            Operand::Constant(entry) => entry.typed(),
-            Operand::Function(entry) => entry.typed(),
-            Operand::GlobalVariable(entry) => entry.typed(),
-            Operand::LocalVariable(entry) => entry.typed(),
+            Operand::__UNINITIALIZED => ty::TypeInternalRef::new(ty::Type::__UNINITIALIZED),
+            Operand::Constant(entry) => entry.internal_typed(),
+            Operand::Function(entry) => entry.internal_typed(),
+            Operand::GlobalVariable(entry) => entry.internal_typed(),
+            Operand::LocalVariable(entry) => entry.internal_typed(),
         }
     }
 }
 
 /// Shared (mutable) local variable reference.
-pub type OperandRef = reference::InternalReference<Operand>;
+pub type OperandInternalRef = reference::InternalReference<Operand>;
 
-impl TryFrom<OperandRef> for local_variable::LocalVariableRef {
+/// Shared (mutable) local variable reference.
+pub type OperandRef = reference::Reference<Operand>;
+
+impl TryFrom<OperandInternalRef> for local_variable::LocalVariableInternalRef {
     type Error = ();
 
-    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
+    fn try_from(value: OperandInternalRef) -> Result<Self, Self::Error> {
         match &*value.as_ref() {
             Operand::LocalVariable(local_variable) => Ok(local_variable.clone()),
             _ => Err(()),
@@ -135,10 +138,10 @@ impl TryFrom<OperandRef> for local_variable::LocalVariableRef {
     }
 }
 
-impl TryFrom<OperandRef> for global_variable::GlobalVariableRef {
+impl TryFrom<OperandInternalRef> for global_variable::GlobalVariableInternalRef {
     type Error = ();
 
-    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
+    fn try_from(value: OperandInternalRef) -> Result<Self, Self::Error> {
         match &*value.as_ref() {
             Operand::GlobalVariable(global_variable) => Ok(global_variable.clone()),
             _ => Err(()),
@@ -146,10 +149,10 @@ impl TryFrom<OperandRef> for global_variable::GlobalVariableRef {
     }
 }
 
-impl TryFrom<OperandRef> for constant::ConstantRef {
+impl TryFrom<OperandInternalRef> for constant::ConstantInternalRef {
     type Error = ();
 
-    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
+    fn try_from(value: OperandInternalRef) -> Result<Self, Self::Error> {
         match &*value.as_ref() {
             Operand::Constant(constant) => Ok(constant.clone()),
             _ => Err(()),
@@ -161,7 +164,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand
-    pub(crate) fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandRef> {
+    pub(crate) fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandInternalRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;
@@ -180,7 +183,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         let idx = (-idx) as usize;
         while self.current_operand_idx + idx >= self.operands.len() {
             self.operands
-                .push(OperandRef::new(Operand::__UNINITIALIZED));
+                .push(OperandInternalRef::new(Operand::__UNINITIALIZED));
         }
 
         /* Return forward reference */
@@ -190,11 +193,11 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Add operand to internal operand stack.
     ///
     /// * `operand`: New operand.
-    pub(crate) fn add_operand(&mut self, operand: Operand) -> OperandRef {
+    pub(crate) fn add_operand(&mut self, operand: Operand) -> OperandInternalRef {
         // Add new default entry (if necessary)
         while self.current_operand_idx >= self.operands.len() {
             self.operands
-                .push(OperandRef::new(Operand::__UNINITIALIZED));
+                .push(OperandInternalRef::new(Operand::__UNINITIALIZED));
         }
 
         // Update entry
@@ -210,11 +213,11 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get constant form internal operand stack
     ///
     /// * `idx`: Index of the referenced operand
-    pub(crate) fn get_or_create_operand(&mut self, idx: usize) -> OperandRef {
+    pub(crate) fn get_or_create_operand(&mut self, idx: usize) -> OperandInternalRef {
         // In case of a forward reference, create default value entry
         while idx >= self.operands.len() {
             self.operands
-                .push(OperandRef::new(Operand::__UNINITIALIZED));
+                .push(OperandInternalRef::new(Operand::__UNINITIALIZED));
         }
 
         /* Return shallow copy of constant (if possible) */
@@ -224,7 +227,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Add constant to internal operand stack.
     ///
     /// * `constant`: New constant
-    pub(crate) fn add_constant(&mut self, constant: constant::ConstantRef) {
+    pub(crate) fn add_constant(&mut self, constant: constant::ConstantInternalRef) {
         self.add_operand(Operand::Constant(constant));
     }
 }

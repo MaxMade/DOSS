@@ -1,7 +1,7 @@
 //! LLVM Representation of a function.
 
 use crate::bitcode::bitcode::DumpIR;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::health_check::CheckHealth;
 use crate::bitcode::operand;
 use crate::bitcode::program_counter::ProgramCounter;
@@ -61,17 +61,17 @@ pub struct Function {
     /// Function identifier.
     pub identifier: String,
     /// Parameter list.
-    pub parameters: Vec<local_variable::LocalVariableRef>,
+    pub parameters: Vec<local_variable::LocalVariableInternalRef>,
     /// Variadic flag.
     pub variadic: bool,
     /// List of local variables (excluding parameters).
-    pub local_variables: VecDeque<local_variable::LocalVariableRef>,
+    pub local_variables: VecDeque<local_variable::LocalVariableInternalRef>,
     /// Pointer type (function are treated much like opaque pointers)
-    pub ty: ty::TypeRef,
+    pub ty: ty::TypeInternalRef,
     /// Function type.
-    pub fn_ty: ty::TypeRef,
+    pub fn_ty: ty::TypeInternalRef,
     /// Return type.
-    pub ret_ty: ty::TypeRef,
+    pub ret_ty: ty::TypeInternalRef,
     /// Calling convention.
     pub calling_convention: codes::calling_convention::CallingConventionCode,
     /// Function prototype flag.
@@ -89,9 +89,9 @@ pub struct Function {
     /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
     /// Instruction list.
-    pub instructions: Vec<instruction::InstructionRef>,
+    pub instructions: Vec<instruction::InstructionInternalRef>,
     /// List of basic blocks.
-    pub basic_blocks: Vec<basic_block::BasicBlockRef>,
+    pub basic_blocks: Vec<basic_block::BasicBlockInternalRef>,
 
     /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
@@ -219,8 +219,8 @@ impl Function {
     /// function type must be passed. Otherwise, this function will panic.
     pub fn new(
         identifier: String,
-        parameters: Vec<local_variable::LocalVariableRef>,
-        ty: ty::TypeRef,
+        parameters: Vec<local_variable::LocalVariableInternalRef>,
+        ty: ty::TypeInternalRef,
         calling_convention: codes::calling_convention::CallingConventionCode,
         prototype: bool,
         linkage: codes::linkage_code::LinkageCode,
@@ -251,7 +251,7 @@ impl Function {
             parameters,
             variadic,
             local_variables: VecDeque::new(),
-            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+            ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             fn_ty: ty,
             ret_ty,
             calling_convention,
@@ -281,26 +281,27 @@ impl Function {
     /// * `ty`: Type of local variable
     pub fn alloc_local_variable(
         &mut self,
-        ty: ty::TypeRef,
-    ) -> Result<local_variable::LocalVariableRef, error::ParserError> {
+        ty: ty::TypeInternalRef,
+    ) -> Result<local_variable::LocalVariableInternalRef, error::ParserError> {
         let local_variable = local_variable::LocalVariable {
             identifier: self.parameters.len() + self.local_variables.len(),
             ty,
             attributes: vec![],
         };
-        let local_variable = local_variable::LocalVariableRef::new(local_variable);
+        let local_variable = local_variable::LocalVariableInternalRef::new(local_variable);
 
         self.local_variables.push_front(local_variable.clone());
         Ok(local_variable)
     }
 
     /// Add instruction to function sequence.
-    pub fn add_instruction(&mut self, instruction: instruction::InstructionRef) {
+    pub fn add_instruction(&mut self, instruction: instruction::InstructionInternalRef) {
         self.instructions.push(instruction.clone());
 
         /* Add initial basic block if necessary */
         if self.basic_blocks.len() == 0 {
-            let basic_block = basic_block::BasicBlockRef::new(basic_block::BasicBlock::new(0));
+            let basic_block =
+                basic_block::BasicBlockInternalRef::new(basic_block::BasicBlock::new(0));
             self.basic_blocks.push(basic_block);
         }
 
@@ -317,7 +318,7 @@ impl Function {
                     instruction::Instruction::DebugLoc(_) => {
                         basic_block.as_mut().instructions.push(instruction.clone());
 
-                        let basic_block = basic_block::BasicBlockRef::new(
+                        let basic_block = basic_block::BasicBlockInternalRef::new(
                             basic_block::BasicBlock::new(self.basic_blocks.len()),
                         );
                         self.basic_blocks.push(basic_block);
@@ -325,7 +326,7 @@ impl Function {
                         return;
                     }
                     _ => {
-                        let basic_block = basic_block::BasicBlockRef::new(
+                        let basic_block = basic_block::BasicBlockInternalRef::new(
                             basic_block::BasicBlock::new(self.basic_blocks.len()),
                         );
                         self.basic_blocks.push(basic_block.clone());
@@ -343,8 +344,8 @@ impl Function {
     /// * `basic_block`: Basic block.
     pub fn get_predecessors(
         &self,
-        basic_block: basic_block::BasicBlockRef,
-    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+        basic_block: basic_block::BasicBlockInternalRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockInternalRef> + '_ {
         assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
         let ret = self
             .basic_blocks
@@ -359,8 +360,8 @@ impl Function {
     /// * `basic_block`: Basic block.
     pub fn get_successors(
         &self,
-        basic_block: basic_block::BasicBlockRef,
-    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+        basic_block: basic_block::BasicBlockInternalRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockInternalRef> + '_ {
         assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
         let ret = self
             .basic_blocks
@@ -710,7 +711,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     return Err(error);
                 }
             };
-            let parameter = local_variable::LocalVariableRef::new(parameter);
+            let parameter = local_variable::LocalVariableInternalRef::new(parameter);
             params.push(parameter);
         }
 
@@ -792,7 +793,8 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             let mut parameter_list: Vec<String> = Vec::new();
             for parameter in parameters.iter().cloned() {
                 let mut parameter_list_entry = String::new();
-                parameter_list_entry.push_str(parameter.as_ref().typed().to_string().as_str());
+                parameter_list_entry
+                    .push_str(parameter.as_ref().internal_typed().to_string().as_str());
                 parameter_list_entry.push(' ');
                 parameter_list_entry.push_str(parameter.to_string().as_str());
                 parameter_list.push(parameter_list_entry);
@@ -814,7 +816,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             parameters,
             variadic,
             local_variables: VecDeque::new(),
-            ty: ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
+            ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             fn_ty: ty,
             ret_ty,
             calling_convention,
@@ -833,7 +835,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             basic_blocks: Vec::new(),
         };
 
-        let function = FunctionRef::new(function);
+        let function = FunctionInternalRef::new(function);
         if !prototype {
             self.functions.push(function.clone());
         }
@@ -845,8 +847,8 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
     }
 }
 
-impl Typed for Function {
-    fn typed(&self) -> ty::TypeRef {
+impl InternalTyped for Function {
+    fn internal_typed(&self) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }
@@ -869,7 +871,10 @@ impl CheckHealth for Function {
             } => (
                 *variadic,
                 ret_ty.clone(),
-                param_tys.iter().cloned().collect::<Vec<ty::TypeRef>>(),
+                param_tys
+                    .iter()
+                    .cloned()
+                    .collect::<Vec<ty::TypeInternalRef>>(),
             ),
             _ => {
                 let error = error::ParserError::NonCompatibleType;
@@ -890,7 +895,7 @@ impl CheckHealth for Function {
                 }
             };
 
-            if &param.typed() != param_ty {
+            if &param.internal_typed() != param_ty {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of function parameters failed: {}", error);
                 return Err(error);
@@ -1026,4 +1031,7 @@ impl Ord for Function {
 }
 
 /// Mutable (shared) reference for functions.
-pub type FunctionRef = reference::InternalReference<Function>;
+pub type FunctionInternalRef = reference::InternalReference<Function>;
+
+/// Shared reference for functions.
+pub type FunctionRef = reference::Reference<Function>;
