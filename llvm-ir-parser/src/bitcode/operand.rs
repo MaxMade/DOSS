@@ -122,7 +122,7 @@ impl Typed for Operand {
 }
 
 /// Shared (mutable) local variable reference.
-pub type OperandRef = reference::Reference<Operand>;
+pub type OperandRef = reference::InternalReference<Operand>;
 
 impl TryFrom<OperandRef> for local_variable::LocalVariableRef {
     type Error = ();

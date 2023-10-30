@@ -2071,7 +2071,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 }
 
 /// Mutable (shared) metadata reference.
-pub type MetadataRef = reference::Reference<Metadata>;
+pub type MetadataRef = reference::InternalReference<Metadata>;
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Get raw metadata for provided index. If no entry with the respective index exists, create

@@ -1026,16 +1026,4 @@ impl Ord for Function {
 }
 
 /// Mutable (shared) reference for functions.
-pub type FunctionRef = reference::Reference<Function>;
-
-impl Hash for FunctionRef {
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.as_ref().hash(state);
-    }
-}
-
-impl Typed for FunctionRef {
-    fn typed(&self) -> ty::TypeRef {
-        self.as_ref().typed()
-    }
-}
+pub type FunctionRef = reference::InternalReference<Function>;
