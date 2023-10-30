@@ -1,6 +1,6 @@
 //! Load instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -36,9 +36,9 @@ pub struct Load {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Required alignment of source operand.
     pub alignment: usize,
     /// Volatile flag.
@@ -48,8 +48,8 @@ pub struct Load {
 impl Load {
     /// Create new `load` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandInternalRef,
+        src_operand: operand::OperandInternalRef,
         alignment: usize,
         volatile: bool,
     ) -> Self {
@@ -84,11 +84,11 @@ impl BinaryInstruction for Load {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -104,7 +104,7 @@ impl UnaryInstruction for Load {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -114,7 +114,7 @@ impl HasDestinationOperand for Load {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -128,8 +128,8 @@ impl Display for Load {
         write!(
             f,
             " {}, {} {}, align {}",
-            self.dst_operand.as_ref().typed(),
-            self.src_operand.as_ref().typed(),
+            self.dst_operand.as_ref().internal_typed(),
+            self.src_operand.as_ref().internal_typed(),
             self.src_operand,
             self.alignment
         )
@@ -310,7 +310,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", load);
 
-        let load = instruction::InstructionRef::new(load);
+        let load = instruction::InstructionInternalRef::new(load);
         self.instructions.push(load.clone());
         function.as_mut().add_instruction(load);
 

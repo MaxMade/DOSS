@@ -68,7 +68,7 @@ pub enum Type {
     /// Encoding: `[POINTER, pointee type, address space]`.
     Pointer {
         /// Referenced type.
-        ty: TypeRef,
+        ty: TypeInternalRef,
         /// Referenced address space (defaults to `0`).
         addr_space: usize,
     },
@@ -79,7 +79,7 @@ pub enum Type {
         /// Array length.
         len: usize,
         /// Element type.
-        ty: TypeRef,
+        ty: TypeInternalRef,
     },
     // Vector {
     //     len: usize,
@@ -102,7 +102,7 @@ pub enum Type {
         /// Packed flag.
         packed: bool,
         /// List of embedded types.
-        tys: Vec<TypeRef>,
+        tys: Vec<TypeInternalRef>,
     },
     /// The `FUNCTION` record adds a function type to the type table.
     /// Encoding: `[FUNCTION, vararg, retty, ...paramty... ]`.
@@ -110,9 +110,9 @@ pub enum Type {
         /// Variadic flag.
         variadic: bool,
         /// Type of return value.
-        ret_ty: TypeRef,
+        ret_ty: TypeInternalRef,
         /// Type of parameters.
-        param_tys: Vec<TypeRef>,
+        param_tys: Vec<TypeInternalRef>,
     },
     // Token,
     // Bfloat,
@@ -633,7 +633,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let pointer = Type::Pointer { ty, addr_space };
                 log::info!("{}", pointer);
 
-                let pointer = TypeRef::new(pointer);
+                let pointer = TypeInternalRef::new(pointer);
                 self.add_type_definition(pointer);
                 return Ok(PhantomData::default());
             }
@@ -684,7 +684,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let array = Type::Array { len, ty };
                 log::info!("{}", array);
 
-                let array = TypeRef::new(array);
+                let array = TypeInternalRef::new(array);
                 self.add_type_definition(array);
                 return Ok(PhantomData::default());
             }
@@ -696,7 +696,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let metadata = Type::Metadata;
                 log::info!("{}", metadata);
 
-                let metadata = TypeRef::new(metadata);
+                let metadata = TypeInternalRef::new(metadata);
                 self.add_type_definition(metadata);
                 return Ok(PhantomData::default());
             }
@@ -772,7 +772,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::info!("{}", structure);
 
-                let structure = TypeRef::new(structure);
+                let structure = TypeInternalRef::new(structure);
                 self.add_type_definition(structure);
                 return Ok(PhantomData::default());
             }
@@ -888,7 +888,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::info!("{}", structure);
 
-                let structure = TypeRef::new(structure);
+                let structure = TypeInternalRef::new(structure);
                 self.add_type_definition(structure);
                 return Ok(PhantomData::default());
             }
@@ -976,7 +976,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::info!("{}", function);
 
-                let function = TypeRef::new(function);
+                let function = TypeInternalRef::new(function);
                 self.add_type_definition(function);
                 return Ok(PhantomData::default());
             }
@@ -1014,7 +1014,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let opaque_ptr = Type::OpaquePointer { addr_space };
                 log::info!("{}", opaque_ptr);
 
-                let opaque_ptr = TypeRef::new(opaque_ptr);
+                let opaque_ptr = TypeInternalRef::new(opaque_ptr);
                 self.add_type_definition(opaque_ptr);
                 return Ok(PhantomData::default());
             }
@@ -1059,7 +1059,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let void = Type::Void;
                 log::info!("{}", void);
 
-                let void = TypeRef::new(void);
+                let void = TypeInternalRef::new(void);
                 self.add_type_definition(void);
                 return Ok(PhantomData::default());
             }
@@ -1067,7 +1067,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let float = Type::Float;
                 log::info!("{}", float);
 
-                let float = TypeRef::new(float);
+                let float = TypeInternalRef::new(float);
                 self.add_type_definition(float);
                 return Ok(PhantomData::default());
             }
@@ -1075,7 +1075,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let double = Type::Double;
                 log::info!("{}", double);
 
-                let double = TypeRef::new(double);
+                let double = TypeInternalRef::new(double);
                 self.add_type_definition(double);
                 return Ok(PhantomData::default());
             }
@@ -1083,7 +1083,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let label = Type::Label;
                 log::info!("{}", label);
 
-                let label = TypeRef::new(label);
+                let label = TypeInternalRef::new(label);
                 self.add_type_definition(label);
                 return Ok(PhantomData::default());
             }
@@ -1101,7 +1101,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let opaque = Type::Opaque { name };
                 log::info!("{}", opaque);
 
-                let opaque = TypeRef::new(opaque);
+                let opaque = TypeInternalRef::new(opaque);
                 self.add_type_definition(opaque);
                 return Ok(PhantomData::default());
             }
@@ -1118,7 +1118,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let integer = Type::Integer { width };
                 log::info!("{}", integer);
 
-                let integer = TypeRef::new(integer);
+                let integer = TypeInternalRef::new(integer);
                 self.add_type_definition(integer);
                 return Ok(PhantomData::default());
             }
@@ -1133,7 +1133,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let metadata = Type::Metadata;
                 log::info!("{}", metadata);
 
-                let metadata = TypeRef::new(metadata);
+                let metadata = TypeInternalRef::new(metadata);
                 self.add_type_definition(metadata);
                 return Ok(PhantomData::default());
             }
@@ -1151,7 +1151,16 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
 }
 
 /// Shared (mutable) type reference.
-pub type TypeRef = reference::InternalReference<Type>;
+pub type TypeInternalRef = reference::InternalReference<Type>;
+
+/// Return type of LLVM IR object.
+pub trait InternalTyped {
+    /// Return the type of a LLVM IR object.
+    fn internal_typed(&self) -> TypeInternalRef;
+}
+
+/// Shared  type reference.
+pub type TypeRef = reference::Reference<Type>;
 
 /// Return type of LLVM IR object.
 pub trait Typed {
@@ -1160,23 +1169,23 @@ pub trait Typed {
 }
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {
-    pub(crate) fn get_type(&mut self, idx: usize) -> Option<TypeRef> {
+    pub(crate) fn get_type(&mut self, idx: usize) -> Option<TypeInternalRef> {
         return self.types.get(idx).cloned();
     }
 
-    pub(crate) fn get_or_create_type(&mut self, idx: usize) -> TypeRef {
+    pub(crate) fn get_or_create_type(&mut self, idx: usize) -> TypeInternalRef {
         // In case of a forward reference, create default value entry
         while idx >= self.types.len() {
-            self.types.push(TypeRef::new(Type::__UNINITIALIZED));
+            self.types.push(TypeInternalRef::new(Type::__UNINITIALIZED));
         }
 
         return self.types[idx].clone();
     }
 
-    pub(crate) fn add_type_definition(&mut self, ty: TypeRef) {
+    pub(crate) fn add_type_definition(&mut self, ty: TypeInternalRef) {
         // Add new default entry (if necessary)
         while self.current_type_idx >= self.types.len() {
-            self.types.push(TypeRef::new(Type::__UNINITIALIZED));
+            self.types.push(TypeInternalRef::new(Type::__UNINITIALIZED));
         }
 
         // Update entry

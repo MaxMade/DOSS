@@ -105,7 +105,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
         };
         log::info!("{}", comdat);
 
-        let comdat = ComdatRef::new(comdat);
+        let comdat = ComdatInternalRef::new(comdat);
         self.comdats.push(comdat);
 
         return Ok(PhantomData::default());
@@ -113,4 +113,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
 }
 
 /// Type alias for shared (mutable) comdat references.
-pub type ComdatRef = reference::InternalReference<Comdat>;
+pub type ComdatInternalRef = reference::InternalReference<Comdat>;
+
+/// Type alias for shared  comdat references.
+pub type ComdatRef = reference::Reference<Comdat>;

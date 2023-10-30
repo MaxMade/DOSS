@@ -70,11 +70,11 @@ impl BinaryInstruction for DebugLoc {
         false
     }
 
-    fn get_left_operand(&self) -> crate::bitcode::operand::OperandRef {
+    fn get_left_operand(&self) -> crate::bitcode::operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> crate::bitcode::operand::OperandRef {
+    fn get_right_operand(&self) -> crate::bitcode::operand::OperandInternalRef {
         panic!()
     }
 }
@@ -90,7 +90,7 @@ impl UnaryInstruction for DebugLoc {
         false
     }
 
-    fn get_src_operand(&self) -> crate::bitcode::operand::OperandRef {
+    fn get_src_operand(&self) -> crate::bitcode::operand::OperandInternalRef {
         panic!()
     }
 }
@@ -100,7 +100,7 @@ impl HasDestinationOperand for DebugLoc {
         false
     }
 
-    fn get_destination_operand(&self) -> crate::bitcode::operand::OperandRef {
+    fn get_destination_operand(&self) -> crate::bitcode::operand::OperandInternalRef {
         panic!()
     }
 }
@@ -280,7 +280,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", debug_loc);
 
-        let debug_loc = instruction::InstructionRef::new(debug_loc);
+        let debug_loc = instruction::InstructionInternalRef::new(debug_loc);
         self.instructions.push(debug_loc.clone());
         function.as_mut().add_instruction(debug_loc);
 

@@ -1,6 +1,6 @@
 //! Switch instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -39,10 +39,10 @@ pub struct Switch {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Condition variable.
-    pub condition: operand::OperandRef,
+    pub condition: operand::OperandInternalRef,
 
     /// Compare values.
-    pub values: Vec<operand::OperandRef>,
+    pub values: Vec<operand::OperandInternalRef>,
 
     /// Default label addressed as BasicBlockID.
     pub default_label: basic_block::BasicBlockID,
@@ -59,8 +59,8 @@ pub struct Switch {
 impl Switch {
     /// Create new `switch` instruction.
     pub fn new(
-        condition: operand::OperandRef,
-        values: Vec<operand::OperandRef>,
+        condition: operand::OperandInternalRef,
+        values: Vec<operand::OperandInternalRef>,
         default_label: basic_block::BasicBlockID,
         labels: Vec<basic_block::BasicBlockID>,
         default_label_dst: program_counter::PC,
@@ -99,11 +99,11 @@ impl BinaryInstruction for Switch {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -119,7 +119,7 @@ impl UnaryInstruction for Switch {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -129,7 +129,7 @@ impl HasDestinationOperand for Switch {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         panic!();
     }
 }
@@ -139,7 +139,7 @@ impl Display for Switch {
         writeln!(
             f,
             "switch {} {}, label %{} [",
-            self.condition.as_ref().typed(),
+            self.condition.as_ref().internal_typed(),
             self.condition,
             self.default_label
         )?;
@@ -148,7 +148,7 @@ impl Display for Switch {
             writeln!(
                 f,
                 "      {} {}, label %{}",
-                value.as_ref().typed(),
+                value.as_ref().internal_typed(),
                 value,
                 label
             )?;
@@ -262,7 +262,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let switch = instruction::InstructionRef::new(switch);
+        let switch = instruction::InstructionInternalRef::new(switch);
         self.instructions.push(switch.clone());
         function.as_mut().add_instruction(switch);
 

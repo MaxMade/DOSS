@@ -1,6 +1,6 @@
 //! Cast instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -85,13 +85,13 @@ pub struct CastOp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination type.
-    pub dst_ty: ty::TypeRef,
+    pub dst_ty: ty::TypeInternalRef,
     /// Source type.
-    pub src_ty: ty::TypeRef,
+    pub src_ty: ty::TypeInternalRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Cast opcode
     pub opcode: codes::opcode::CastOpcode,
 }
@@ -99,10 +99,10 @@ pub struct CastOp {
 impl CastOp {
     /// Create new `castop` instruction.
     pub fn new(
-        dst_ty: ty::TypeRef,
-        src_ty: ty::TypeRef,
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_ty: ty::TypeInternalRef,
+        src_ty: ty::TypeInternalRef,
+        dst_operand: operand::OperandInternalRef,
+        src_operand: operand::OperandInternalRef,
         opcode: codes::opcode::CastOpcode,
     ) -> Self {
         Self {
@@ -137,11 +137,11 @@ impl BinaryInstruction for CastOp {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -157,7 +157,7 @@ impl UnaryInstruction for CastOp {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         self.src_operand.clone()
     }
 }
@@ -167,7 +167,7 @@ impl HasDestinationOperand for CastOp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -228,7 +228,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let src_ty = src_operand.as_ref().typed();
+        let src_ty = src_operand.as_ref().internal_typed();
 
         /* Parse destination type */
         let dst_ty = match record.values.get(2) {
@@ -299,7 +299,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
         /* XXX: Overwrite dst_ty in case of inttoptr */
         let dst_ty = match opcode {
             codes::opcode::CastOpcode::IntToPtr => {
-                ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 })
+                ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 })
             }
             _ => dst_ty,
         };
@@ -340,7 +340,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", cast_op);
 
-        let cast = instruction::InstructionRef::new(cast_op);
+        let cast = instruction::InstructionInternalRef::new(cast_op);
         self.instructions.push(cast.clone());
         function.as_mut().add_instruction(cast);
 

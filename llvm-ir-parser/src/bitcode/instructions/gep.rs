@@ -1,6 +1,6 @@
 //! getelementptr instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
@@ -43,13 +43,13 @@ pub struct Gep {
     /// Inbounds flag.
     pub in_bounds: bool,
     /// Underlying type.
-    pub base_ty: ty::TypeRef,
+    pub base_ty: ty::TypeInternalRef,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Offsets.
-    pub offsets: Vec<operand::OperandRef>,
+    pub offsets: Vec<operand::OperandInternalRef>,
 }
 
 impl Gep {
@@ -113,10 +113,10 @@ impl Gep {
     /// ```
     pub fn new(
         in_bounds: bool,
-        base_ty: ty::TypeRef,
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
-        offsets: Vec<operand::OperandRef>,
+        base_ty: ty::TypeInternalRef,
+        src_operand: operand::OperandInternalRef,
+        dst_operand: operand::OperandInternalRef,
+        offsets: Vec<operand::OperandInternalRef>,
     ) -> Self {
         Self {
             pc: 0,
@@ -150,11 +150,11 @@ impl BinaryInstruction for Gep {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -170,7 +170,7 @@ impl UnaryInstruction for Gep {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         self.src_operand.clone()
     }
 }
@@ -180,7 +180,7 @@ impl HasDestinationOperand for Gep {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -209,7 +209,7 @@ impl Display for Gep {
         write!(
             f,
             ", {} {}",
-            self.src_operand.as_ref().typed(),
+            self.src_operand.as_ref().internal_typed(),
             self.src_operand
         )?;
 
@@ -218,7 +218,11 @@ impl Display for Gep {
             ", {}",
             self.offsets
                 .iter()
-                .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.as_ref().typed(), e)))
+                .map(|e| alloc::fmt::format(core::format_args!(
+                    "{} {}",
+                    e.as_ref().internal_typed(),
+                    e
+                )))
                 .collect::<Vec<String>>()
                 .join(", ")
         )
@@ -417,12 +421,12 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Calculate destination type */
-        let mut dst_ty = match &*src_operand.as_ref().typed().as_ref() {
-            ty::Type::OpaquePointer { addr_space } => ty::TypeRef::new(ty::Type::Pointer {
+        let mut dst_ty = match &*src_operand.as_ref().internal_typed().as_ref() {
+            ty::Type::OpaquePointer { addr_space } => ty::TypeInternalRef::new(ty::Type::Pointer {
                 ty: src_ty.clone(),
                 addr_space: *addr_space,
             }),
-            _ => src_operand.as_ref().typed(),
+            _ => src_operand.as_ref().internal_typed(),
         };
         for offset in &offsets {
             match &*dst_ty.clone().as_ref() {
@@ -491,7 +495,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
             }
         }
         let dst_ty = ty::Type::OpaquePointer { addr_space: 0 };
-        let dst_ty = ty::TypeRef::new(dst_ty);
+        let dst_ty = ty::TypeInternalRef::new(dst_ty);
 
         /* Allocate destination operand */
         let dst_operand = match function.as_mut().alloc_local_variable(dst_ty) {
@@ -517,7 +521,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", gep);
 
-        let gep = instruction::InstructionRef::new(gep);
+        let gep = instruction::InstructionInternalRef::new(gep);
         self.instructions.push(gep.clone());
         function.as_mut().add_instruction(gep);
 

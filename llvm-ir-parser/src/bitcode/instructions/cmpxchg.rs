@@ -1,5 +1,5 @@
 //! Compare & Exchange instruction.
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 
 use crate::bitcode::blocks::r#type as ty;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
@@ -38,13 +38,13 @@ pub struct CompareExchange {
     pub(crate) pc: program_counter::PC,
 
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Expected value.
-    pub expected_value: operand::OperandRef,
+    pub expected_value: operand::OperandInternalRef,
     /// Next value.
-    pub next_value: operand::OperandRef,
+    pub next_value: operand::OperandInternalRef,
 
     /// Volatile flag.
     pub volatile: bool,
@@ -65,10 +65,10 @@ pub struct CompareExchange {
 impl CompareExchange {
     /// Create new `cmpxchg` instruction.
     pub fn new(
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
-        expected_value: operand::OperandRef,
-        next_value: operand::OperandRef,
+        src_operand: operand::OperandInternalRef,
+        dst_operand: operand::OperandInternalRef,
+        expected_value: operand::OperandInternalRef,
+        next_value: operand::OperandInternalRef,
         volatile: bool,
         weak: bool,
         ssid: parser::codes::opcode::SyncScope,
@@ -113,11 +113,11 @@ impl BinaryInstruction for CompareExchange {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -133,7 +133,7 @@ impl UnaryInstruction for CompareExchange {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         self.src_operand.clone()
     }
 }
@@ -143,7 +143,7 @@ impl HasDestinationOperand for CompareExchange {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -164,13 +164,13 @@ impl Display for CompareExchange {
         write!(
             f,
             "{} {}, ",
-            self.expected_value.as_ref().typed(),
+            self.expected_value.as_ref().internal_typed(),
             self.expected_value
         )?;
         write!(
             f,
             "{} {} ",
-            self.next_value.as_ref().typed(),
+            self.next_value.as_ref().internal_typed(),
             self.next_value
         )?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
@@ -349,12 +349,12 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Allocate destination operand */
-        let dst_type = ty::TypeRef::new(ty::Type::Struct {
+        let dst_type = ty::TypeInternalRef::new(ty::Type::Struct {
             name: None,
             packed: false,
             tys: vec![
-                expected_value.as_ref().typed(),
-                ty::TypeRef::new(ty::Type::Integer { width: 1 }),
+                expected_value.as_ref().internal_typed(),
+                ty::TypeInternalRef::new(ty::Type::Integer { width: 1 }),
             ],
         });
         let dst_operand = match function.as_mut().alloc_local_variable(dst_type) {
@@ -385,7 +385,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", cmpxchg);
 
-        let cmpxchg = instruction::InstructionRef::new(cmpxchg);
+        let cmpxchg = instruction::InstructionInternalRef::new(cmpxchg);
         self.instructions.push(cmpxchg.clone());
         function.as_mut().add_instruction(cmpxchg);
 

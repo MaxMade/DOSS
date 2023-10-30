@@ -1,6 +1,6 @@
 //! Atomic Read-Modify-Write instruction.
 
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
@@ -37,13 +37,13 @@ pub struct AtomicRMW {
     pub(crate) pc: program_counter::PC,
 
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::OperandInternalRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::OperandInternalRef,
     /// Opcode.
     pub opcode: parser::codes::opcode::RMWOperation,
     /// Next value.
-    pub next_value: operand::OperandRef,
+    pub next_value: operand::OperandInternalRef,
 
     /// Volatile flag.
     pub volatile: bool,
@@ -59,10 +59,10 @@ pub struct AtomicRMW {
 impl AtomicRMW {
     /// Create new `atomicrmw` instruction.
     pub fn new(
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
+        src_operand: operand::OperandInternalRef,
+        dst_operand: operand::OperandInternalRef,
         opcode: parser::codes::opcode::RMWOperation,
-        next_value: operand::OperandRef,
+        next_value: operand::OperandInternalRef,
         volatile: bool,
         ssid: parser::codes::opcode::SyncScope,
         ordering: parser::codes::opcode::AtomicOrderingCode,
@@ -103,11 +103,11 @@ impl BinaryInstruction for AtomicRMW {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -123,7 +123,7 @@ impl UnaryInstruction for AtomicRMW {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         self.src_operand.clone()
     }
 }
@@ -133,7 +133,7 @@ impl HasDestinationOperand for AtomicRMW {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         self.dst_operand.clone()
     }
 }
@@ -151,7 +151,7 @@ impl Display for AtomicRMW {
         write!(
             f,
             "{} {} ",
-            self.next_value.as_ref().typed(),
+            self.next_value.as_ref().internal_typed(),
             self.next_value
         )?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
@@ -295,7 +295,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         /* Allocate destination operand */
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(next_value.as_ref().typed())
+            .alloc_local_variable(next_value.as_ref().internal_typed())
         {
             Ok(operand) => operand,
             Err(error) => {
@@ -322,7 +322,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", atomicrmw);
 
-        let atomicrmw = instruction::InstructionRef::new(atomicrmw);
+        let atomicrmw = instruction::InstructionInternalRef::new(atomicrmw);
         self.instructions.push(atomicrmw.clone());
         function.as_mut().add_instruction(atomicrmw);
 

@@ -21,7 +21,7 @@ use crate::bitcode::blocks::identification;
 use crate::bitcode::blocks::metadata;
 use crate::bitcode::blocks::module;
 use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::blocks::section_name;
 use crate::bitcode::blocks::strtab;
 use crate::bitcode::instructions::cast_op;
@@ -89,25 +89,25 @@ pub struct BitcodeReader<'a> {
     /// Type table.
     ///
     /// See [TypeCode](crate::parser::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
-    pub types: Vec<ty::TypeRef>,
+    pub types: Vec<ty::TypeInternalRef>,
     /// List of global variables.
     ///
     /// See [GlobalVariable](crate::bitcode::blocks::global_variable::GlobalVariable) and
     /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
-    pub global_variables: Vec<global_variable::GlobalVariableRef>,
+    pub global_variables: Vec<global_variable::GlobalVariableInternalRef>,
     /// List of functions.
     ///
     /// See [Function](crate::bitcode::blocks::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
-    pub functions: Vec<function::FunctionRef>,
+    pub functions: Vec<function::FunctionInternalRef>,
     /// List of functions including plain declarations.
     ///
     /// See [Function](crate::bitcode::blocks::function::Function) and
-    pub declared_functions: Vec<function::FunctionRef>,
+    pub declared_functions: Vec<function::FunctionInternalRef>,
     /// Instruction sequence.
-    pub instructions: Vec<instruction::InstructionRef>,
+    pub instructions: Vec<instruction::InstructionInternalRef>,
     /// Instruction sequence.
-    pub constants: Vec<constant::ConstantRef>,
+    pub constants: Vec<constant::ConstantInternalRef>,
     /// String Table.
     ///
     /// See [Strtab](crate::bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
@@ -120,15 +120,15 @@ pub struct BitcodeReader<'a> {
     /// Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub metadata: Vec<metadata::MetadataRef>,
+    pub metadata: Vec<metadata::MetadataInternalRef>,
     /// Named Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
-    pub named_metadata: BTreeMap<String, metadata::MetadataRef>,
+    pub named_metadata: BTreeMap<String, metadata::MetadataInternalRef>,
     /// Comdat Entries
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
-    pub comdats: Vec<comdat::ComdatRef>,
+    pub comdats: Vec<comdat::ComdatInternalRef>,
     /// Section names.
     ///
     /// See [SectionName](crate::bitcode::blocks::section_name::SectionName).
@@ -137,7 +137,7 @@ pub struct BitcodeReader<'a> {
     /// Operands Stack.
     ///
     /// See [Operand](crate::bitcode::operand::Operand).
-    pub(crate) operands: Vec<operand::OperandRef>,
+    pub(crate) operands: Vec<operand::OperandInternalRef>,
     /// **Internal** flag to ignore metadata.
     pub(crate) ignore_metadata: bool,
 
@@ -241,7 +241,7 @@ pub struct BitcodeReader<'a> {
     /// While parsing the constants table, the `Bitcode` parser must keep of the current targeted type.
     ///
     /// See [Constant](crate::bitcode::blocks::constant::Constant).
-    pub(crate) current_settype: Option<ty::TypeRef>,
+    pub(crate) current_settype: Option<ty::TypeInternalRef>,
     /// **Internal** target function index.
     ///
     /// To match the global function definition (as [MODULE_CODE_FUNCTION
@@ -1283,9 +1283,9 @@ impl<'a> BitcodeReader<'a> {
     /// [Constant::CeCast](crate::bitcode::blocks::constant::Constant::CeCast).
     pub(crate) fn convert_implicit_cast(
         &mut self,
-        implicit_cast: constant::ConstantRef,
-        dst_ty: ty::TypeRef,
-    ) -> Result<instruction::InstructionRef, error::ParserError> {
+        implicit_cast: constant::ConstantInternalRef,
+        dst_ty: ty::TypeInternalRef,
+    ) -> Result<instruction::InstructionInternalRef, error::ParserError> {
         if let constant::Constant::CeCast {
             opcode,
             ty: _,
@@ -1308,7 +1308,7 @@ impl<'a> BitcodeReader<'a> {
             /* XXX: Overwrite dst_ty in case of inttoptr */
             let dst_ty = match opcode {
                 codes::opcode::CastOpcode::IntToPtr => {
-                    ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 })
+                    ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 })
                 }
                 _ => dst_ty,
             };
@@ -1324,10 +1324,10 @@ impl<'a> BitcodeReader<'a> {
                 }
             };
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
-            let dst_operand = operand::OperandRef::new(dst_operand);
+            let dst_operand = operand::OperandInternalRef::new(dst_operand);
 
             /* Prepare source operand */
-            let src_ty = operand.as_ref().typed();
+            let src_ty = operand.as_ref().internal_typed();
             let src_operand = operand.clone();
 
             /* Add fresh CastOp */
@@ -1341,7 +1341,7 @@ impl<'a> BitcodeReader<'a> {
             });
             log::info!("{}", cast_op);
 
-            let cast = instruction::InstructionRef::new(cast_op);
+            let cast = instruction::InstructionInternalRef::new(cast_op);
             self.instructions.push(cast.clone());
             function.as_mut().add_instruction(cast.clone());
             return Ok(cast);
@@ -1365,8 +1365,8 @@ impl<'a> BitcodeReader<'a> {
     /// [Constant::CeInboundsGep](crate::bitcode::blocks::constant::Constant::CeInboundsGep).
     pub(crate) fn convert_implicit_gep(
         &mut self,
-        implicit_gep: constant::ConstantRef,
-    ) -> Result<instruction::InstructionRef, error::ParserError> {
+        implicit_gep: constant::ConstantInternalRef,
+    ) -> Result<instruction::InstructionInternalRef, error::ParserError> {
         if let constant::Constant::CeInboundsGep {
             ty,
             base_ty,
@@ -1398,7 +1398,7 @@ impl<'a> BitcodeReader<'a> {
                 }
             };
             let dst_operand = operand::Operand::LocalVariable(dst_operand);
-            let dst_operand = operand::OperandRef::new(dst_operand);
+            let dst_operand = operand::OperandInternalRef::new(dst_operand);
 
             /* Add fresh Gep */
             let gep = instruction::Instruction::Gep(gep::Gep {
@@ -1411,7 +1411,7 @@ impl<'a> BitcodeReader<'a> {
             });
             log::info!("{}", gep);
 
-            let gep = instruction::InstructionRef::new(gep);
+            let gep = instruction::InstructionInternalRef::new(gep);
             self.instructions.push(gep.clone());
             function.as_mut().add_instruction(gep.clone());
             return Ok(gep);

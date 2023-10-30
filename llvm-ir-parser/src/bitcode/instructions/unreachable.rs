@@ -64,11 +64,11 @@ impl BinaryInstruction for Unreachable {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -84,7 +84,7 @@ impl UnaryInstruction for Unreachable {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -94,7 +94,7 @@ impl HasDestinationOperand for Unreachable {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         panic!()
     }
 }
@@ -137,7 +137,7 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         });
         log::info!("{}", unreachable);
 
-        let unreachable = instruction::InstructionRef::new(unreachable);
+        let unreachable = instruction::InstructionInternalRef::new(unreachable);
         self.instructions.push(unreachable.clone());
         function.as_mut().add_instruction(unreachable);
 

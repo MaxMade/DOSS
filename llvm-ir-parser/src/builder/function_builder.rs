@@ -3,7 +3,7 @@
 use crate::bitcode::basic_block;
 use crate::bitcode::blocks::function;
 use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::Typed;
+use crate::bitcode::blocks::r#type::InternalTyped;
 use crate::bitcode::instructions::alloca;
 use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
@@ -35,13 +35,13 @@ use alloc::vec::Vec;
 #[derive(Debug)]
 pub struct FunctionBuilder {
     function_identifier: String,
-    function_ty: ty::TypeRef,
+    function_ty: ty::TypeInternalRef,
 
     curr_label_id: usize,
     instructions: LinkedList<Instruction>,
 
-    parameters: Vec<operand::OperandRef>,
-    local_vars: Vec<operand::OperandRef>,
+    parameters: Vec<operand::OperandInternalRef>,
+    local_vars: Vec<operand::OperandInternalRef>,
 }
 
 /// Pseudo-label used by [FunctionBuilder].
@@ -50,9 +50,9 @@ pub struct Label(usize);
 
 #[derive(Debug, Eq, PartialEq)]
 enum Instruction {
-    Instruction(crate::bitcode::instructions::instruction::InstructionRef),
+    Instruction(crate::bitcode::instructions::instruction::InstructionInternalRef),
     InstructionWithLabels(
-        crate::bitcode::instructions::instruction::InstructionRef,
+        crate::bitcode::instructions::instruction::InstructionInternalRef,
         Vec<Label>,
     ),
     Label(Label),
@@ -64,7 +64,7 @@ impl FunctionBuilder {
     /// # Panics
     /// This function expects a [Type::Function](crate::bitcode::blocks::type::Type::Function) as its
     /// second parameter, otherwise it will trigger a panic situation.
-    pub fn new(identifier: String, ty: ty::TypeRef) -> Self {
+    pub fn new(identifier: String, ty: ty::TypeInternalRef) -> Self {
         /* Create unitialized FunctionBuilder */
         let mut builder = Self {
             function_identifier: identifier,
@@ -95,7 +95,7 @@ impl FunctionBuilder {
     }
 
     /// Get paramter based on its index
-    pub fn get_parameter(&self, index: usize) -> Option<operand::OperandRef> {
+    pub fn get_parameter(&self, index: usize) -> Option<operand::OperandInternalRef> {
         self.parameters.get(index).cloned()
     }
 
@@ -103,13 +103,17 @@ impl FunctionBuilder {
     ///
     /// Create a new local variable in the scope of the future function. Hereby, no attributes will
     /// be added. Instead, the local variable may be updated afterwards.
-    pub fn allocate_local_variable(&mut self, ty: ty::TypeRef) -> operand::OperandRef {
+    pub fn allocate_local_variable(
+        &mut self,
+        ty: ty::TypeInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Create new local_variable */
-        let local_variable = local_variable::LocalVariableRef::new(
+        let local_variable = local_variable::LocalVariableInternalRef::new(
             local_variable::LocalVariable::new(self.local_vars.len(), ty).unwrap(),
         );
 
-        let operand = operand::OperandRef::new(operand::Operand::LocalVariable(local_variable));
+        let operand =
+            operand::OperandInternalRef::new(operand::Operand::LocalVariable(local_variable));
 
         self.local_vars.push(operand.clone());
         return operand;
@@ -138,11 +142,11 @@ impl FunctionBuilder {
     /// For more details, see [Alloca](crate::bitcode::instructions::alloca::Alloca).
     pub fn add_alloca(
         &mut self,
-        ty: ty::TypeRef,
-        src_operand: operand::OperandRef,
-    ) -> operand::OperandRef {
+        ty: ty::TypeInternalRef,
+        src_operand: operand::OperandInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+        let dst_ty = ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 });
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);
@@ -159,10 +163,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -179,8 +182,8 @@ impl FunctionBuilder {
     /// For more details, see [Store](crate::bitcode::instructions::store::Store).
     pub fn add_store(
         &mut self,
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_operand: operand::OperandInternalRef,
+        src_operand: operand::OperandInternalRef,
     ) {
         /* Calculate alignment */
         let alignment = src_operand.as_ref().alignment();
@@ -194,10 +197,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
     }
 
     /// Add new `Load` instruction to builder.
@@ -214,9 +216,9 @@ impl FunctionBuilder {
     /// For more details, see [Load](crate::bitcode::instructions::load::Load).
     pub fn add_load(
         &mut self,
-        ty: ty::TypeRef,
-        src_operand: operand::OperandRef,
-    ) -> operand::OperandRef {
+        ty: ty::TypeInternalRef,
+        src_operand: operand::OperandInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Calculate alignment */
         let alignment = ty.as_ref().alignment();
 
@@ -232,10 +234,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -243,15 +244,14 @@ impl FunctionBuilder {
     /// Add new `Ret` instruction to builder.
     ///
     /// For more details, see [Ret](crate::bitcode::instructions::ret::Ret).
-    pub fn add_ret(&mut self, operand: Option<operand::OperandRef>) {
+    pub fn add_ret(&mut self, operand: Option<operand::OperandInternalRef>) {
         /* Create instruction */
         let instr = instruction::Instruction::Ret(ret::Ret::new(operand));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
     }
 
     /// Add new `Call` instruction to builder.
@@ -273,11 +273,11 @@ impl FunctionBuilder {
     /// For more details, see [Call](crate::bitcode::instructions::call::Call).
     pub fn add_call(
         &mut self,
-        function: operand::OperandRef,
-        parameters: Vec<operand::OperandRef>,
-    ) -> Option<operand::OperandRef> {
+        function: operand::OperandInternalRef,
+        parameters: Vec<operand::OperandInternalRef>,
+    ) -> Option<operand::OperandInternalRef> {
         /* Get type of function */
-        let ty = function.as_ref().typed();
+        let ty = function.as_ref().internal_typed();
 
         /* Get types of parameters */
         let (variadic, ret_ty) = match &*ty.as_ref() {
@@ -306,10 +306,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -325,11 +324,11 @@ impl FunctionBuilder {
     pub fn add_icmp(
         &mut self,
         kind: codes::opcode::CmpPredicateCodes,
-        left_src_operand: operand::OperandRef,
-        right_src_operand: operand::OperandRef,
-    ) -> operand::OperandRef {
+        left_src_operand: operand::OperandInternalRef,
+        right_src_operand: operand::OperandInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = ty::TypeRef::new(ty::Type::Integer { width: 1 });
+        let dst_ty = ty::TypeInternalRef::new(ty::Type::Integer { width: 1 });
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);
@@ -343,10 +342,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -361,7 +359,7 @@ impl FunctionBuilder {
     /// For more details, see [Br](crate::bitcode::instructions::br::Br).
     pub fn add_br(
         &mut self,
-        condition: Option<operand::OperandRef>,
+        condition: Option<operand::OperandInternalRef>,
         true_label: Label,
         false_label: Option<Label>,
     ) {
@@ -380,7 +378,7 @@ impl FunctionBuilder {
         /* Append instruction */
         self.instructions
             .push_back(Instruction::InstructionWithLabels(
-                instruction::InstructionRef::new(instr),
+                instruction::InstructionInternalRef::new(instr),
                 labels,
             ));
     }
@@ -400,11 +398,11 @@ impl FunctionBuilder {
     pub fn add_binop(
         &mut self,
         opcode: codes::opcode::BinaryOpcode,
-        left_src_operand: operand::OperandRef,
-        right_src_operand: operand::OperandRef,
-    ) -> operand::OperandRef {
+        left_src_operand: operand::OperandInternalRef,
+        right_src_operand: operand::OperandInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = left_src_operand.as_ref().typed();
+        let dst_ty = left_src_operand.as_ref().internal_typed();
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);
@@ -421,10 +419,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -440,26 +437,25 @@ impl FunctionBuilder {
     pub fn add_castop(
         &mut self,
         opcode: codes::opcode::CastOpcode,
-        dst_ty: ty::TypeRef,
-        src_operand: operand::OperandRef,
-    ) -> operand::OperandRef {
+        dst_ty: ty::TypeInternalRef,
+        src_operand: operand::OperandInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty.clone());
 
         /* Create instruction */
         let instr = instruction::Instruction::CastOp(cast_op::CastOp::new(
             dst_ty,
-            src_operand.as_ref().typed(),
+            src_operand.as_ref().internal_typed(),
             dst_operand.clone(),
             src_operand.clone(),
             opcode,
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -474,12 +470,12 @@ impl FunctionBuilder {
     /// For more details, see [Gep](crate::bitcode::instructions::gep::Gep).
     pub fn add_gep(
         &mut self,
-        src_ty: ty::TypeRef,
-        src_operand: operand::OperandRef,
-        offsets: Vec<operand::OperandRef>,
-    ) -> operand::OperandRef {
+        src_ty: ty::TypeInternalRef,
+        src_operand: operand::OperandInternalRef,
+        offsets: Vec<operand::OperandInternalRef>,
+    ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = ty::TypeRef::new(ty::Type::OpaquePointer { addr_space: 0 });
+        let dst_ty = ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 });
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);
@@ -494,10 +490,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -507,7 +502,7 @@ impl FunctionBuilder {
     /// For more details, see [Switch](crate::bitcode::instructions::switch::Switch).
     pub fn add_switch(
         &mut self,
-        _values: Vec<operand::OperandRef>,
+        _values: Vec<operand::OperandInternalRef>,
         _labels: Vec<Label>,
         _default_label: Label,
     ) {
@@ -524,10 +519,9 @@ impl FunctionBuilder {
         let instr = instruction::Instruction::Unreachable(unreachable::Unreachable::new());
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
     }
 
     /// Add new `Select` instruction to builder.
@@ -540,12 +534,12 @@ impl FunctionBuilder {
     /// For more details, see [Select](crate::bitcode::instructions::select::Select).
     pub fn add_select(
         &mut self,
-        condition: operand::OperandRef,
-        true_operand: operand::OperandRef,
-        false_operand: operand::OperandRef,
-    ) -> operand::OperandRef {
+        condition: operand::OperandInternalRef,
+        true_operand: operand::OperandInternalRef,
+        false_operand: operand::OperandInternalRef,
+    ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = true_operand.as_ref().typed();
+        let dst_ty = true_operand.as_ref().internal_typed();
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);
@@ -559,10 +553,9 @@ impl FunctionBuilder {
         ));
 
         /* Append instruction */
-        self.instructions
-            .push_back(Instruction::Instruction(instruction::InstructionRef::new(
-                instr,
-            )));
+        self.instructions.push_back(Instruction::Instruction(
+            instruction::InstructionInternalRef::new(instr),
+        ));
 
         return dst_operand;
     }
@@ -572,9 +565,9 @@ impl FunctionBuilder {
     /// For more details, see [ExtractValue](crate::bitcode::instructions::extract_val::ExtractValue).
     pub fn add_extractvalue(
         &mut self,
-        _src_operand: operand::OperandRef,
+        _src_operand: operand::OperandInternalRef,
         _index: Vec<usize>,
-    ) -> operand::OperandRef {
+    ) -> operand::OperandInternalRef {
         todo!("TODO: Implement me!");
     }
 
@@ -642,9 +635,10 @@ impl FunctionBuilder {
                     Instruction::Label(_) => false,
                 }) {
                     /* Create instruction */
-                    let instr = instruction::InstructionRef::new(instruction::Instruction::Br(
-                        br::Br::new(None, None, None, None, None, None, None),
-                    ));
+                    let instr =
+                        instruction::InstructionInternalRef::new(instruction::Instruction::Br(
+                            br::Br::new(None, None, None, None, None, None, None),
+                        ));
 
                     /* Create label list */
                     let labels = vec![label.clone()];
@@ -809,7 +803,7 @@ impl FunctionBuilder {
                 instructions.push(instruction);
             }
 
-            basic_blocks.push(basic_block::BasicBlockRef::new(basic_block));
+            basic_blocks.push(basic_block::BasicBlockInternalRef::new(basic_block));
         }
 
         /* Step 7: Create function */

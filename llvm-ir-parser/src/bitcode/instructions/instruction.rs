@@ -784,13 +784,13 @@ pub trait BinaryInstruction {
     ///
     /// # Panics
     /// If the provided instruction is a non-binary operation, `get_left_operand` will panic.
-    fn get_left_operand(&self) -> operand::OperandRef;
+    fn get_left_operand(&self) -> operand::OperandInternalRef;
 
     /// Get right source operand.
     ///
     /// # Panics
     /// If the provided instruction is a non-binary operation, `get_right_operand` will panic.
-    fn get_right_operand(&self) -> operand::OperandRef;
+    fn get_right_operand(&self) -> operand::OperandInternalRef;
 }
 
 /// Trait to identify unary instructions.
@@ -802,7 +802,7 @@ pub trait UnaryInstruction {
     ///
     /// # Panics
     /// If the provided instruction is a non-unary operation, `get_src_operand` will panic.
-    fn get_src_operand(&self) -> operand::OperandRef;
+    fn get_src_operand(&self) -> operand::OperandInternalRef;
 }
 
 /// Trait to identify instructions with destination operand.
@@ -814,7 +814,7 @@ pub trait HasDestinationOperand {
     ///
     /// # Panics
     /// If the provided instruction has no result, `get_destination_operand` will panic.
-    fn get_destination_operand(&self) -> operand::OperandRef;
+    fn get_destination_operand(&self) -> operand::OperandInternalRef;
 }
 
 impl ProgramCounter for Instruction {
@@ -939,7 +939,7 @@ impl UnaryInstruction for Instruction {
         }
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::OperandInternalRef {
         match self {
             Instruction::Alloca(instr) => instr.get_src_operand(),
             Instruction::Store(instr) => instr.get_src_operand(),
@@ -987,7 +987,7 @@ impl BinaryInstruction for Instruction {
         }
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::OperandInternalRef {
         match self {
             Instruction::Alloca(instr) => instr.get_left_operand(),
             Instruction::Store(instr) => instr.get_left_operand(),
@@ -1010,7 +1010,7 @@ impl BinaryInstruction for Instruction {
         }
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::OperandInternalRef {
         match self {
             Instruction::Alloca(instr) => instr.get_right_operand(),
             Instruction::Store(instr) => instr.get_right_operand(),
@@ -1058,7 +1058,7 @@ impl HasDestinationOperand for Instruction {
         }
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::OperandInternalRef {
         match self {
             Instruction::Alloca(instr) => instr.get_destination_operand(),
             Instruction::Store(instr) => instr.get_destination_operand(),
@@ -1083,9 +1083,9 @@ impl HasDestinationOperand for Instruction {
 }
 
 /// Mutable (shared) instruction reference.
-pub type InstructionRef = reference::InternalReference<Instruction>;
+pub type InstructionInternalRef = reference::InternalReference<Instruction>;
 
-impl ProgramCounter for InstructionRef {
+impl ProgramCounter for InstructionInternalRef {
     fn get_pc(&self) -> usize {
         self.as_ref().get_pc()
     }
@@ -1094,3 +1094,6 @@ impl ProgramCounter for InstructionRef {
         self.as_mut().set_pc(pc)
     }
 }
+
+/// Shared instruction reference.
+pub type InstructionRef = reference::Reference<Instruction>;
