@@ -1032,6 +1032,3 @@ impl Ord for Function {
 
 /// Mutable (shared) reference for functions.
 pub type FunctionInternalRef = reference::InternalReference<Function>;
-
-/// Shared reference for functions.
-pub type FunctionRef = reference::Reference<Function>;

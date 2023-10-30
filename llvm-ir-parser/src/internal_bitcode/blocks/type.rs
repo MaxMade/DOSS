@@ -1159,15 +1159,6 @@ pub trait InternalTyped {
     fn internal_typed(&self) -> TypeInternalRef;
 }
 
-/// Shared  type reference.
-pub type TypeRef = reference::Reference<Type>;
-
-/// Return type of LLVM IR object.
-pub trait Typed {
-    /// Return the type of a LLVM IR object.
-    fn typed(&self) -> TypeRef;
-}
-
 impl<'a> bitcode_reader::BitcodeReader<'a> {
     pub(crate) fn get_type(&mut self, idx: usize) -> Option<TypeInternalRef> {
         return self.types.get(idx).cloned();
