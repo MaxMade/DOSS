@@ -1,4 +1,4 @@
-//! Constant operand.
+//! (Internal) Constant operand.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use alloc::string::String;
@@ -140,16 +140,6 @@ pub enum Constant {
 impl Constant {
     /// Determine size of constant.
     ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 8 });
-    /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
-    /// assert!(constant.as_ref().size() == 1);
-    /// ```
-    ///
     /// # Panics
     /// This function will panic if `Constant::__UNINITIALIZED` is passed.
     pub fn size(&self) -> usize {
@@ -189,16 +179,6 @@ impl Constant {
     }
 
     /// Determine alignment of constant.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 8 });
-    /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
-    /// assert!(constant.as_ref().alignment() == 1);
-    /// ```
     ///
     /// # Panics
     /// In general, the `alignmen()` function will panic if the one of the following `Constant`s is given:
