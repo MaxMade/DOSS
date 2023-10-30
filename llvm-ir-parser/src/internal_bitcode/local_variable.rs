@@ -103,6 +103,3 @@ impl InternalTyped for LocalVariable {
 
 /// Shared (mutable) local variable reference.
 pub type LocalVariableInternalRef = reference::InternalReference<LocalVariable>;
-
-/// Shared local variable reference.
-pub type LocalVariableRef = reference::Reference<LocalVariable>;
