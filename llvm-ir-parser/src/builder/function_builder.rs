@@ -1,28 +1,28 @@
 //! Infrastructure for creating new functions.
 
-use crate::bitcode::basic_block;
-use crate::bitcode::blocks::function;
-use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::InternalTyped;
-use crate::bitcode::instructions::alloca;
-use crate::bitcode::instructions::bin_op;
-use crate::bitcode::instructions::br;
-use crate::bitcode::instructions::call;
-use crate::bitcode::instructions::cast_op;
-use crate::bitcode::instructions::gep;
-use crate::bitcode::instructions::icmp;
-use crate::bitcode::instructions::instruction;
-use crate::bitcode::instructions::instruction::HasDestinationOperand;
-use crate::bitcode::instructions::instruction::TerminatorInstruction;
-use crate::bitcode::instructions::load;
-use crate::bitcode::instructions::ret;
-use crate::bitcode::instructions::select;
-use crate::bitcode::instructions::store;
-use crate::bitcode::instructions::unreachable;
-use crate::bitcode::local_variable;
-use crate::bitcode::operand;
-use crate::bitcode::program_counter::ProgramCounter;
 use crate::error;
+use crate::internal_bitcode::basic_block;
+use crate::internal_bitcode::blocks::function;
+use crate::internal_bitcode::blocks::r#type as ty;
+use crate::internal_bitcode::blocks::r#type::InternalTyped;
+use crate::internal_bitcode::instructions::alloca;
+use crate::internal_bitcode::instructions::bin_op;
+use crate::internal_bitcode::instructions::br;
+use crate::internal_bitcode::instructions::call;
+use crate::internal_bitcode::instructions::cast_op;
+use crate::internal_bitcode::instructions::gep;
+use crate::internal_bitcode::instructions::icmp;
+use crate::internal_bitcode::instructions::instruction;
+use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
+use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
+use crate::internal_bitcode::instructions::load;
+use crate::internal_bitcode::instructions::ret;
+use crate::internal_bitcode::instructions::select;
+use crate::internal_bitcode::instructions::store;
+use crate::internal_bitcode::instructions::unreachable;
+use crate::internal_bitcode::local_variable;
+use crate::internal_bitcode::operand;
+use crate::internal_bitcode::program_counter::ProgramCounter;
 use crate::parser::codes;
 
 use alloc::collections::BTreeMap;
@@ -50,9 +50,9 @@ pub struct Label(usize);
 
 #[derive(Debug, Eq, PartialEq)]
 enum Instruction {
-    Instruction(crate::bitcode::instructions::instruction::InstructionInternalRef),
+    Instruction(crate::internal_bitcode::instructions::instruction::InstructionInternalRef),
     InstructionWithLabels(
-        crate::bitcode::instructions::instruction::InstructionInternalRef,
+        crate::internal_bitcode::instructions::instruction::InstructionInternalRef,
         Vec<Label>,
     ),
     Label(Label),
@@ -62,7 +62,7 @@ impl FunctionBuilder {
     /// Create a new function builder.
     ///
     /// # Panics
-    /// This function expects a [Type::Function](crate::bitcode::blocks::type::Type::Function) as its
+    /// This function expects a [Type::Function](crate::internal_bitcode::blocks::type::Type::Function) as its
     /// second parameter, otherwise it will trigger a panic situation.
     pub fn new(identifier: String, ty: ty::TypeInternalRef) -> Self {
         /* Create unitialized FunctionBuilder */
@@ -139,7 +139,7 @@ impl FunctionBuilder {
     /// To change any of the default behaviour, apply those changes to the underlying instruction
     /// after finalizing the associated sequence.
     ///
-    /// For more details, see [Alloca](crate::bitcode::instructions::alloca::Alloca).
+    /// For more details, see [Alloca](crate::internal_bitcode::instructions::alloca::Alloca).
     pub fn add_alloca(
         &mut self,
         ty: ty::TypeInternalRef,
@@ -179,7 +179,7 @@ impl FunctionBuilder {
     /// To change any of the default behaviour, apply those changes to the underlying instruction
     /// after finalizing the associated sequence.
     ///
-    /// For more details, see [Store](crate::bitcode::instructions::store::Store).
+    /// For more details, see [Store](crate::internal_bitcode::instructions::store::Store).
     pub fn add_store(
         &mut self,
         dst_operand: operand::OperandInternalRef,
@@ -213,7 +213,7 @@ impl FunctionBuilder {
     /// To change any of the default behaviour, apply those changes to the underlying instruction
     /// after finalizing the associated sequence.
     ///
-    /// For more details, see [Load](crate::bitcode::instructions::load::Load).
+    /// For more details, see [Load](crate::internal_bitcode::instructions::load::Load).
     pub fn add_load(
         &mut self,
         ty: ty::TypeInternalRef,
@@ -243,7 +243,7 @@ impl FunctionBuilder {
 
     /// Add new `Ret` instruction to builder.
     ///
-    /// For more details, see [Ret](crate::bitcode::instructions::ret::Ret).
+    /// For more details, see [Ret](crate::internal_bitcode::instructions::ret::Ret).
     pub fn add_ret(&mut self, operand: Option<operand::OperandInternalRef>) {
         /* Create instruction */
         let instr = instruction::Instruction::Ret(ret::Ret::new(operand));
@@ -267,10 +267,10 @@ impl FunctionBuilder {
     ///
     /// # Panics
     ///
-    /// This function expects a [Type::Function](crate::bitcode::blocks::type::Type::Function) associated
+    /// This function expects a [Type::Function](crate::internal_bitcode::blocks::type::Type::Function) associated
     /// with the first parameter, otherwise it will trigger a panic situation.
     ///
-    /// For more details, see [Call](crate::bitcode::instructions::call::Call).
+    /// For more details, see [Call](crate::internal_bitcode::instructions::call::Call).
     pub fn add_call(
         &mut self,
         function: operand::OperandInternalRef,
@@ -320,7 +320,7 @@ impl FunctionBuilder {
     ///
     /// The returned operand identifies the created destination operand.
     ///
-    /// For more details, see [ICmp](crate::bitcode::instructions::icmp::ICmp).
+    /// For more details, see [ICmp](crate::internal_bitcode::instructions::icmp::ICmp).
     pub fn add_icmp(
         &mut self,
         kind: codes::opcode::CmpPredicateCodes,
@@ -356,7 +356,7 @@ impl FunctionBuilder {
     /// the condition will be evaluated and depending on the result, either the `true_label` or
     /// `false_label` branch will be taken.
     ///
-    /// For more details, see [Br](crate::bitcode::instructions::br::Br).
+    /// For more details, see [Br](crate::internal_bitcode::instructions::br::Br).
     pub fn add_br(
         &mut self,
         condition: Option<operand::OperandInternalRef>,
@@ -394,7 +394,7 @@ impl FunctionBuilder {
     /// To change any of the default behaviour, apply those changes to the underlying instruction
     /// after finalizing the associated sequence.
     ///
-    /// For more details, see [BinOp](crate::bitcode::instructions::bin_op::BinOp).
+    /// For more details, see [BinOp](crate::internal_bitcode::instructions::bin_op::BinOp).
     pub fn add_binop(
         &mut self,
         opcode: codes::opcode::BinaryOpcode,
@@ -433,7 +433,7 @@ impl FunctionBuilder {
     ///
     /// The returned operand identifies the created destination operand.
     ///
-    /// For more details, see [CastOp](crate::bitcode::instructions::cast_op::CastOp).
+    /// For more details, see [CastOp](crate::internal_bitcode::instructions::cast_op::CastOp).
     pub fn add_castop(
         &mut self,
         opcode: codes::opcode::CastOpcode,
@@ -467,7 +467,7 @@ impl FunctionBuilder {
     ///
     /// The returned operand identifies the created destination operand.
     ///
-    /// For more details, see [Gep](crate::bitcode::instructions::gep::Gep).
+    /// For more details, see [Gep](crate::internal_bitcode::instructions::gep::Gep).
     pub fn add_gep(
         &mut self,
         src_ty: ty::TypeInternalRef,
@@ -499,7 +499,7 @@ impl FunctionBuilder {
 
     /// Add new `Switch` instruction to builder.
     ///
-    /// For more details, see [Switch](crate::bitcode::instructions::switch::Switch).
+    /// For more details, see [Switch](crate::internal_bitcode::instructions::switch::Switch).
     pub fn add_switch(
         &mut self,
         _values: Vec<operand::OperandInternalRef>,
@@ -513,7 +513,7 @@ impl FunctionBuilder {
     ///
     /// Create and append new `unreachable` instruction.
     ///
-    /// For more details, see [Unreachable](crate::bitcode::instructions::unreachable::Unreachable).
+    /// For more details, see [Unreachable](crate::internal_bitcode::instructions::unreachable::Unreachable).
     pub fn add_unreachable(&mut self) {
         /* Create instruction */
         let instr = instruction::Instruction::Unreachable(unreachable::Unreachable::new());
@@ -531,7 +531,7 @@ impl FunctionBuilder {
     ///
     /// The returned operand identifies the created destination operand.
     ///
-    /// For more details, see [Select](crate::bitcode::instructions::select::Select).
+    /// For more details, see [Select](crate::internal_bitcode::instructions::select::Select).
     pub fn add_select(
         &mut self,
         condition: operand::OperandInternalRef,
@@ -562,7 +562,7 @@ impl FunctionBuilder {
 
     /// Add new `ExtractValue` instruction to builder.
     ///
-    /// For more details, see [ExtractValue](crate::bitcode::instructions::extract_val::ExtractValue).
+    /// For more details, see [ExtractValue](crate::internal_bitcode::instructions::extract_val::ExtractValue).
     pub fn add_extractvalue(
         &mut self,
         _src_operand: operand::OperandInternalRef,
@@ -573,14 +573,14 @@ impl FunctionBuilder {
 
     /// Add new `CompareExchange` instruction to builder.
     ///
-    /// For more details, see [CompareExchange](crate::bitcode::instructions::cmpxchg::CompareExchange).
+    /// For more details, see [CompareExchange](crate::internal_bitcode::instructions::cmpxchg::CompareExchange).
     pub fn add_compareexchange(&mut self) {
         todo!("TODO: Implement me!");
     }
 
     /// Add new `AtomicRMW` instruction to builder.
     ///
-    /// For more details, see [AtomicRMW](crate::bitcode::instructions::atomicrmw::AtomicRMW).
+    /// For more details, see [AtomicRMW](crate::internal_bitcode::instructions::atomicrmw::AtomicRMW).
     pub fn add_atomicrmw(&mut self) {
         todo!("TODO: Implement me!");
     }
@@ -602,8 +602,8 @@ impl FunctionBuilder {
     /// - [`UnnamedAddrCode::UnnamedAddr`](codes::unnamed_addr_code::UnnamedAddrCode::UnnamedAddr)
     /// - [`DLLStorageClassCode::Default`](codes::dll_storage_class_clode::DLLStorageClassCode::Default)
     /// - [`PreemptionSpecifierCode::DSOPreemptable`](codes::preemption_specifier_code::PreemptionSpecifierCode::DSOPreemptable)
-    /// - No function [`Attributes`](crate::bitcode::blocks::attribute::Attribute)
-    /// - No return [`Attributes`](crate::bitcode::blocks::attribute::Attribute)
+    /// - No function [`Attributes`](crate::internal_bitcode::blocks::attribute::Attribute)
+    /// - No return [`Attributes`](crate::internal_bitcode::blocks::attribute::Attribute)
     ///
     /// To change any of the default behaviour, apply those changes to the returned function.
     pub fn finalize(&mut self) -> Result<function::Function, error::ParserError> {

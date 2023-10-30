@@ -9,38 +9,38 @@ use alloc::vec::Vec;
 use core::marker::PhantomData;
 use core::mem;
 
-use crate::bitcode::abbreviation_definition;
-use crate::bitcode::blocks::asm;
-use crate::bitcode::blocks::attribute;
-use crate::bitcode::blocks::block_info;
-use crate::bitcode::blocks::comdat;
-use crate::bitcode::blocks::constant;
-use crate::bitcode::blocks::function;
-use crate::bitcode::blocks::global_variable;
-use crate::bitcode::blocks::identification;
-use crate::bitcode::blocks::metadata;
-use crate::bitcode::blocks::module;
-use crate::bitcode::blocks::r#type as ty;
-use crate::bitcode::blocks::r#type::InternalTyped;
-use crate::bitcode::blocks::section_name;
-use crate::bitcode::blocks::strtab;
-use crate::bitcode::instructions::cast_op;
-use crate::bitcode::instructions::gep;
-use crate::bitcode::instructions::instruction;
-use crate::bitcode::operand;
-use crate::bitcode::record;
-use crate::bitcode::record::ProcessRecord;
 use crate::error;
+use crate::internal_bitcode;
+use crate::internal_bitcode::abbreviation_definition;
+use crate::internal_bitcode::blocks::asm;
+use crate::internal_bitcode::blocks::attribute;
+use crate::internal_bitcode::blocks::block_info;
+use crate::internal_bitcode::blocks::comdat;
+use crate::internal_bitcode::blocks::constant;
+use crate::internal_bitcode::blocks::function;
+use crate::internal_bitcode::blocks::global_variable;
+use crate::internal_bitcode::blocks::identification;
+use crate::internal_bitcode::blocks::metadata;
+use crate::internal_bitcode::blocks::module;
+use crate::internal_bitcode::blocks::r#type as ty;
+use crate::internal_bitcode::blocks::r#type::InternalTyped;
+use crate::internal_bitcode::blocks::section_name;
+use crate::internal_bitcode::blocks::strtab;
+use crate::internal_bitcode::instructions::cast_op;
+use crate::internal_bitcode::instructions::gep;
+use crate::internal_bitcode::instructions::instruction;
+use crate::internal_bitcode::operand;
+use crate::internal_bitcode::record;
+use crate::internal_bitcode::record::ProcessRecord;
 use crate::parser::bit_reader;
 use crate::parser::codes;
 use crate::parser::codes::abbreviation_id;
 
-use crate::bitcode;
-use crate::bitcode::health_check::CheckHealth;
-use crate::bitcode::instructions::instruction::HasDestinationOperand;
-use crate::bitcode::program_counter::ProgramCounter;
+use crate::internal_bitcode::health_check::CheckHealth;
+use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
+use crate::internal_bitcode::program_counter::ProgramCounter;
 
-use crate::bitcode::instructions::instruction::TerminatorInstruction;
+use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 
 /// Initial abbreviation definition width.
 ///
@@ -92,17 +92,17 @@ pub struct BitcodeReader<'a> {
     pub types: Vec<ty::TypeInternalRef>,
     /// List of global variables.
     ///
-    /// See [GlobalVariable](crate::bitcode::blocks::global_variable::GlobalVariable) and
+    /// See [GlobalVariable](crate::internal_bitcode::blocks::global_variable::GlobalVariable) and
     /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
     pub global_variables: Vec<global_variable::GlobalVariableInternalRef>,
     /// List of functions.
     ///
-    /// See [Function](crate::bitcode::blocks::function::Function) and
+    /// See [Function](crate::internal_bitcode::blocks::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
     pub functions: Vec<function::FunctionInternalRef>,
     /// List of functions including plain declarations.
     ///
-    /// See [Function](crate::bitcode::blocks::function::Function) and
+    /// See [Function](crate::internal_bitcode::blocks::function::Function) and
     pub declared_functions: Vec<function::FunctionInternalRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionInternalRef>,
@@ -110,20 +110,20 @@ pub struct BitcodeReader<'a> {
     pub constants: Vec<constant::ConstantInternalRef>,
     /// String Table.
     ///
-    /// See [Strtab](crate::bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
+    /// See [Strtab](crate::internal_bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
     /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#strtab-block-contents).
     pub strtab: Vec<String>,
     /// Symbol Table.
     ///
-    /// See [Symtab](crate::bitcode::blocks::symtab::Symtab).
+    /// See [Symtab](crate::internal_bitcode::blocks::symtab::Symtab).
     pub symtab: Vec<String>,
     /// Metadata Table.
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub metadata: Vec<metadata::MetadataInternalRef>,
     /// Named Metadata Table.
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub named_metadata: BTreeMap<String, metadata::MetadataInternalRef>,
     /// Comdat Entries
     ///
@@ -131,12 +131,12 @@ pub struct BitcodeReader<'a> {
     pub comdats: Vec<comdat::ComdatInternalRef>,
     /// Section names.
     ///
-    /// See [SectionName](crate::bitcode::blocks::section_name::SectionName).
+    /// See [SectionName](crate::internal_bitcode::blocks::section_name::SectionName).
     pub section_names: Vec<section_name::SectionNameRef>,
 
     /// Operands Stack.
     ///
-    /// See [Operand](crate::bitcode::operand::Operand).
+    /// See [Operand](crate::internal_bitcode::operand::Operand).
     pub(crate) operands: Vec<operand::OperandInternalRef>,
     /// **Internal** flag to ignore metadata.
     pub(crate) ignore_metadata: bool,
@@ -175,7 +175,7 @@ pub struct BitcodeReader<'a> {
     /// definition. Therefore, it must keep track of the next valid index within the actual
     /// type table.
     ///
-    /// See [type](crate::bitcode::blocks::type::Type).
+    /// See [type](crate::internal_bitcode::blocks::type::Type).
     pub(crate) current_type_idx: usize,
     pub(crate) current_name_struct_type: Option<String>,
     /// **Internal** operand idx.
@@ -185,7 +185,7 @@ pub struct BitcodeReader<'a> {
     /// definition. Therefore, it must keep track of the next valid index within the actual
     /// operand table.
     ///
-    /// See [operand](crate::bitcode::operand::Operand).
+    /// See [operand](crate::internal_bitcode::operand::Operand).
     pub(crate) current_operand_idx: usize,
     /// **Internal** stack of operand lengths.
     ///
@@ -222,7 +222,7 @@ pub struct BitcodeReader<'a> {
     /// referenced within the `PARAMATTR_CODE_ENTRY` record.
     /// Therefore, the `Bitcode` parser has to keep track of them.
     ///
-    /// See [AttributeGroup](crate::bitcode::blocks::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
+    /// See [AttributeGroup](crate::internal_bitcode::blocks::attribute::AttributeGroup) and [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
     pub(crate) attribute_group_table: BTreeMap<usize, attribute::AttributeGroup>,
     /// **Internal** list of attributes.
     ///
@@ -230,7 +230,7 @@ pub struct BitcodeReader<'a> {
     /// the examined module.
     ///
     /// See:
-    /// * [Attribute](crate::bitcode::blocks::attribute::Attribute)
+    /// * [Attribute](crate::internal_bitcode::blocks::attribute::Attribute)
     /// * [PARAMATTR_GROUP_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#paramattr-group-block-contents).
     /// * [Parameter Attributes](https://llvm.org/docs/LangRef.html#parameter-attributes)
     /// * [Function Attributes](https://llvm.org/docs/LangRef.html#function-attributes).
@@ -240,7 +240,7 @@ pub struct BitcodeReader<'a> {
     /// The `CONSTANTS` block has to explicit state the type of its constant definition by emitting the `SETTYPE` record.
     /// While parsing the constants table, the `Bitcode` parser must keep of the current targeted type.
     ///
-    /// See [Constant](crate::bitcode::blocks::constant::Constant).
+    /// See [Constant](crate::internal_bitcode::blocks::constant::Constant).
     pub(crate) current_settype: Option<ty::TypeInternalRef>,
     /// **Internal** target function index.
     ///
@@ -249,7 +249,7 @@ pub struct BitcodeReader<'a> {
     /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#function-block-contents)), the
     /// `Bitcode` parser keeps track of the current function index.
     ///
-    /// See [Function](crate::bitcode::blocks::function::Function).
+    /// See [Function](crate::internal_bitcode::blocks::function::Function).
     pub(crate) current_function_idx: usize,
     /// **Internal** metadata counter.
     ///
@@ -258,11 +258,11 @@ pub struct BitcodeReader<'a> {
     /// definition. Therefore, it must keep track of the next valid index within the actual
     /// metadata table.
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_idx: usize,
-    /// Name of next [Metadata::NamedNode](crate::bitcode::blocks::metadata::Metadata::NamedNode).
+    /// Name of next [Metadata::NamedNode](crate::internal_bitcode::blocks::metadata::Metadata::NamedNode).
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_name: Option<String>,
 }
 
@@ -342,7 +342,7 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// println!("Producer of bitcode file: {}", bitcode.producer);
     /// ```
-    pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::ParserError> {
+    pub fn parse(&mut self) -> Result<internal_bitcode::bitcode::Bitcode, error::ParserError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
             log::error!("Unable to verify magic string: {}", error);
@@ -491,7 +491,7 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Create Bitcode from parser */
-        let mut bitcode = bitcode::bitcode::Bitcode {
+        let mut bitcode = internal_bitcode::bitcode::Bitcode {
             producer: String::new(),
             epoch: None,
             version: None,
@@ -1280,7 +1280,7 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// # Panics
     /// The `implicit_cast` paramater must describe a
-    /// [Constant::CeCast](crate::bitcode::blocks::constant::Constant::CeCast).
+    /// [Constant::CeCast](crate::internal_bitcode::blocks::constant::Constant::CeCast).
     pub(crate) fn convert_implicit_cast(
         &mut self,
         implicit_cast: constant::ConstantInternalRef,
@@ -1362,7 +1362,7 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// # Panics
     /// The `implicit_gep` paramater must describe a
-    /// [Constant::CeInboundsGep](crate::bitcode::blocks::constant::Constant::CeInboundsGep).
+    /// [Constant::CeInboundsGep](crate::internal_bitcode::blocks::constant::Constant::CeInboundsGep).
     pub(crate) fn convert_implicit_gep(
         &mut self,
         implicit_gep: constant::ConstantInternalRef,

@@ -1,4 +1,4 @@
-use llvm_ir_parser::bitcode::bitcode::DumpIR;
+use llvm_ir_parser::internal_bitcode::bitcode::DumpIR;
 use llvm_ir_parser::parser;
 
 use std::io;
