@@ -9,10 +9,10 @@ use std::vec;
 
 use std::string::ToString;
 
-use crate::bitcode::bitcode::DumpIR;
-use crate::bitcode::blocks::{constant, function, r#type as ty};
-use crate::bitcode::operand;
 use crate::builder::function_builder;
+use crate::internal_bitcode::bitcode::DumpIR;
+use crate::internal_bitcode::blocks::{constant, function, r#type as ty};
+use crate::internal_bitcode::operand;
 use crate::parser::codes::opcode::CmpPredicateCodes;
 use crate::tests::common;
 

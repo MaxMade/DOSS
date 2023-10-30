@@ -5,7 +5,7 @@ use core::fmt::Display;
 /// Abstraction of Abbreviation ID Codes
 ///
 /// The container format of the LLVM bitcode is implemented by the generic bitstream format that
-/// consists of [blocks](crate::parser::codes::block_id) and [data records](crate::bitcode::record). Each
+/// consists of [blocks](crate::parser::codes::block_id) and [data records](crate::internal_bitcode::record). Each
 /// of its entries start with an `AbbreviationID`.
 ///
 /// See [Abbreviation IDs](https://www.llvm.org/docs/BitCodeFormat.html#abbreviation-ids).
