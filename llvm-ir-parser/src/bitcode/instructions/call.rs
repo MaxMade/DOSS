@@ -241,7 +241,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             }
         };
         let func_type = match self.get_type(func_type) {
-            Some(func_type) => reference::Reference::new(ty::Type::Pointer {
+            Some(func_type) => reference::InternalReference::new(ty::Type::Pointer {
                 ty: func_type.clone(),
                 addr_space: 0,
             }),
