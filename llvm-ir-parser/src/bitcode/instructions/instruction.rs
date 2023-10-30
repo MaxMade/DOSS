@@ -1083,7 +1083,7 @@ impl HasDestinationOperand for Instruction {
 }
 
 /// Mutable (shared) instruction reference.
-pub type InstructionRef = reference::Reference<Instruction>;
+pub type InstructionRef = reference::InternalReference<Instruction>;
 
 impl ProgramCounter for InstructionRef {
     fn get_pc(&self) -> usize {

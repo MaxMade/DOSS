@@ -7,7 +7,7 @@ use core::marker::PhantomData;
 
 use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::record::ProcessRecord;
-use crate::bitcode::reference::Reference;
+use crate::bitcode::reference::InternalReference;
 use crate::parser::bitcode_reader;
 
 /// Section name.
@@ -60,4 +60,4 @@ impl DumpIR for SectionName {
 }
 
 /// Mutable-shared section name referene.
-pub type SectionNameRef = Reference<SectionName>;
+pub type SectionNameRef = InternalReference<SectionName>;

@@ -102,10 +102,4 @@ impl Typed for LocalVariable {
 }
 
 /// Shared (mutable) local variable reference.
-pub type LocalVariableRef = reference::Reference<LocalVariable>;
-
-impl Typed for LocalVariableRef {
-    fn typed(&self) -> ty::TypeRef {
-        self.as_ref().typed()
-    }
-}
+pub type LocalVariableRef = reference::InternalReference<LocalVariable>;

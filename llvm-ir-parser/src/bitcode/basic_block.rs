@@ -91,4 +91,4 @@ impl Ord for BasicBlock {
 }
 
 /// Type alias for shared (mutable) basic block references.
-pub type BasicBlockRef = reference::Reference<BasicBlock>;
+pub type BasicBlockRef = reference::InternalReference<BasicBlock>;

@@ -1151,7 +1151,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
 }
 
 /// Shared (mutable) type reference.
-pub type TypeRef = reference::Reference<Type>;
+pub type TypeRef = reference::InternalReference<Type>;
 
 /// Return type of LLVM IR object.
 pub trait Typed {
@@ -1180,7 +1180,8 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         }
 
         // Update entry
-        *self.types[self.current_type_idx].as_mut() = reference::Reference::try_unwrap(ty).unwrap();
+        *self.types[self.current_type_idx].as_mut() =
+            reference::InternalReference::try_unwrap(ty).unwrap();
 
         // Increment type index
         self.current_type_idx += 1;

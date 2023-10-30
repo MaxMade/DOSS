@@ -1051,16 +1051,4 @@ impl Ord for GlobalVariable {
 }
 
 /// Shared (mutable) reference to GlobalVariable
-pub type GlobalVariableRef = reference::Reference<GlobalVariable>;
-
-impl Typed for GlobalVariableRef {
-    fn typed(&self) -> ty::TypeRef {
-        self.as_ref().typed()
-    }
-}
-
-impl Hash for GlobalVariableRef {
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.as_ref().hash(state)
-    }
-}
+pub type GlobalVariableRef = reference::InternalReference<GlobalVariable>;

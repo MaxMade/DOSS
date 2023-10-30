@@ -1241,10 +1241,4 @@ impl Typed for Constant {
 }
 
 /// Shared (mutable) reference to constant.
-pub type ConstantRef = reference::Reference<Constant>;
-
-impl Typed for ConstantRef {
-    fn typed(&self) -> ty::TypeRef {
-        self.as_ref().typed()
-    }
-}
+pub type ConstantRef = reference::InternalReference<Constant>;
