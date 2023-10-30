@@ -1,4 +1,4 @@
-//! Local variable.
+//! (Internal) Local variable.
 
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -32,14 +32,6 @@ impl LocalVariable {
     /// * `identifier`: Variable identifier
     /// * `ty`: Variable type
     ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 32 });
-    /// let local_variable = LocalVariableRef::new(LocalVariable::new(0, ty).unwrap());
-    /// ```
     pub fn new(identifier: usize, ty: ty::TypeInternalRef) -> Result<Self, error::ParserError> {
         Ok(Self {
             identifier,
@@ -50,16 +42,6 @@ impl LocalVariable {
 
     /// Determine size of `LocalVariable`.
     ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 32 });
-    /// let local_variable = LocalVariableRef::new(LocalVariable::new(0, ty).unwrap());
-    /// assert!(local_variable.as_ref().size() == 4);
-    /// ```
-    ///
     /// # Panics
     /// This function will invoke `Type::size()` to determine the size of the local variable which
     /// may panics.
@@ -69,16 +51,6 @@ impl LocalVariable {
     }
 
     /// Determine alignment of `LocalVariable`.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 8 });
-    /// let local_variable = LocalVariableRef::new(LocalVariable::new(0, ty).unwrap());
-    /// assert!(local_variable.as_ref().alignment() == 1);
-    /// ```
     ///
     /// # Panics
     /// This function will invoke `Type::alignment()` to determine the alignment of the local variable which

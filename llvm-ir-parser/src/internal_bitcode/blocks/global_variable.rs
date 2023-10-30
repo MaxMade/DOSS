@@ -1,4 +1,4 @@
-//! LLVM Global Varible.
+//! (Internal) LLVM Global Varible.
 
 use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;

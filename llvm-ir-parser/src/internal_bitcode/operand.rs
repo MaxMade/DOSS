@@ -1,4 +1,4 @@
-//! Abstraction of an operand.
+//! (Internal) Abstraction of an operand.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use core::fmt::Display;
@@ -44,18 +44,6 @@ pub enum Operand {
 impl Operand {
     /// Get size (in bytes) of operand.
     ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::operand::{Operand, OperandRef};
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 32 });
-    /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
-    /// let operand = OperandRef::new(Operand::Constant(constant));
-    /// assert!(operand.as_ref().size() == 4);
-    /// ```
-    ///
     /// # Panics
     /// This function will panic if `Operand::__UNINITIALIZED` is passed.
     pub fn size(&self) -> usize {
@@ -69,18 +57,6 @@ impl Operand {
     }
 
     /// Get alignment of operand.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::operand::{Operand, OperandRef};
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    ///
-    /// let ty = TypeRef::new(Type::Integer { width: 8 });
-    /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
-    /// let operand = OperandRef::new(Operand::Constant(constant));
-    /// assert!(operand.as_ref().alignment() == 1);
-    /// ```
     ///
     /// # Panics
     /// This function will panic if `Operand::__UNINITIALIZED` is passed.
