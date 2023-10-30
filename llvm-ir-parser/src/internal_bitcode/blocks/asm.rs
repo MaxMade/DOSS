@@ -1,11 +1,10 @@
-//! Module-level assembler statements
+//! (Internal) module-level assembler statements
 
 use alloc::string::String;
 use alloc::string::ToString;
 use core::fmt;
 use core::marker::PhantomData;
 
-use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::parser::bitcode_reader;
 
@@ -16,15 +15,7 @@ pub struct Asm {
 }
 
 impl Asm {
-    /// Create a new function.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::asm::Asm;
-    ///
-    /// let asm = Asm::new(".text".to_string());
-    /// assert!(asm.to_string() == "module asm \".text\"");
-    /// ```
+    /// Create a new module-level assembly code.
     pub fn new(assembler: String) -> Self {
         Self { assembler }
     }
@@ -52,11 +43,5 @@ impl<'a> ProcessRecord<Asm> for bitcode_reader::BitcodeReader<'a> {
         }
 
         return Ok(PhantomData::default());
-    }
-}
-
-impl DumpIR for Asm {
-    fn dump_ir(&self, writer: &mut dyn fmt::Write) {
-        write!(writer, "{}", self).unwrap();
     }
 }
