@@ -1,4 +1,4 @@
-//! LLVM Representation of a function.
+//! (Internal) LLVM Representation of a function.
 
 use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
@@ -177,41 +177,6 @@ impl DumpIR for Function {
 
 impl Function {
     /// Create a new function.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::function::Function;
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    /// use llvm_ir_parser::parser::codes::calling_convention::CallingConventionCode;
-    /// use llvm_ir_parser::parser::codes::linkage_code::LinkageCode;
-    /// use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode;
-    /// use llvm_ir_parser::parser::codes::unnamed_addr_code::UnnamedAddrCode;
-    /// use llvm_ir_parser::parser::codes::dll_storage_class_clode::DLLStorageClassCode;
-    /// use llvm_ir_parser::parser::codes::preemption_specifier_code::PreemptionSpecifierCode;
-    ///
-    /// let fn_ty = TypeRef::new(Type::Function {
-    ///     variadic: false,
-    ///     ret_ty: TypeRef::new(Type::Integer { width: 32 }),
-    ///     param_tys: vec![]
-    /// });
-    ///
-    /// // Create a function prototype
-    /// let function = Function::new(
-    ///     "foo".to_string(),
-    ///     vec![],
-    ///     fn_ty,
-    ///     CallingConventionCode::CCC,
-    ///     true,
-    ///     LinkageCode::External,
-    ///     VisibilityCode::Default,
-    ///     UnnamedAddrCode::UnnamedAddr,
-    ///     DLLStorageClassCode::Default,
-    ///     0,
-    ///     PreemptionSpecifierCode::DSOPreemptable,
-    ///     vec![],
-    ///     vec![],
-    /// );
-    /// ```
     ///
     /// # Panics
     ///
