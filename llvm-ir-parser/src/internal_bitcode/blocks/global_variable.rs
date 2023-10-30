@@ -1052,6 +1052,3 @@ impl Ord for GlobalVariable {
 
 /// Shared (mutable) reference to GlobalVariable
 pub type GlobalVariableInternalRef = reference::InternalReference<GlobalVariable>;
-
-/// Shared reference to GlobalVariable
-pub type GlobalVariableRef = reference::Reference<GlobalVariable>;

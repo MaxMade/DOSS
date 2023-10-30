@@ -1246,6 +1246,3 @@ impl InternalTyped for Constant {
 
 /// Shared (mutable) reference to constant.
 pub type ConstantInternalRef = reference::InternalReference<Constant>;
-
-/// Shared reference to constant.
-pub type ConstantRef = reference::Reference<Constant>;

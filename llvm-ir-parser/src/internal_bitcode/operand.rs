@@ -124,9 +124,6 @@ impl InternalTyped for Operand {
 /// Shared (mutable) local variable reference.
 pub type OperandInternalRef = reference::InternalReference<Operand>;
 
-/// Shared (mutable) local variable reference.
-pub type OperandRef = reference::Reference<Operand>;
-
 impl TryFrom<OperandInternalRef> for local_variable::LocalVariableInternalRef {
     type Error = ();
 

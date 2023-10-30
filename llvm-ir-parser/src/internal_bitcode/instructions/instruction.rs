@@ -1094,6 +1094,3 @@ impl ProgramCounter for InstructionInternalRef {
         self.as_mut().set_pc(pc)
     }
 }
-
-/// Shared instruction reference.
-pub type InstructionRef = reference::Reference<Instruction>;
