@@ -1,4 +1,5 @@
-//! LLVM Type Representation.
+//! (Internal) LLVM Type Representation.
+
 use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
@@ -270,13 +271,6 @@ impl Eq for Type {}
 impl Type {
     /// Determine size of type in memory.
     ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::r#type::Type;
-    /// let ty = Type::Integer{ width: 32 };
-    /// assert!(ty.size() == 4);
-    /// ```
-    ///
     /// # Panics
     /// The `size()` function will panic, if one of the following types is used:
     /// * `Type::__UNINITIALIZED`
@@ -348,13 +342,6 @@ impl Type {
     }
 
     /// Determine alignment of type in memory.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::r#type::Type;
-    /// let ty = Type::Integer{ width: 8 };
-    /// assert!(ty.size() == 1);
-    /// ```
     ///
     /// # Panics
     /// The `alignment()` function will panic, if one of the following types is used:
