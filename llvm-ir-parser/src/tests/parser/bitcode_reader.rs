@@ -15,8 +15,8 @@ use std::io::BufRead;
 
 use crate::tests::common;
 
-use crate::bitcode::bitcode::DumpIR;
-use crate::bitcode::health_check::CheckHealth;
+use crate::internal_bitcode::bitcode::DumpIR;
+use crate::internal_bitcode::health_check::CheckHealth;
 use crate::parser;
 macro_rules! compile_and_execute_ir {
     ($fn_name:ident,$test_name:ident,$args:expr, $exit_status:expr) => {

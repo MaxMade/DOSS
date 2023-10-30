@@ -7,7 +7,7 @@ use std::vec;
 use core::mem::align_of;
 use core::mem::size_of;
 
-use crate::bitcode::blocks::r#type as ty;
+use crate::internal_bitcode::blocks::r#type as ty;
 use crate::tests::common;
 
 #[test]
