@@ -3,6 +3,7 @@
 pub mod asm;
 pub mod attribute;
 pub mod basic_block;
+pub mod comdat;
 pub mod constant;
 pub mod function;
 pub mod global_variable;
