@@ -1,4 +1,4 @@
-//! Atomic Read-Modify-Write instruction.
+//! (Internal) Atomic Read-Modify-Write instruction.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 

@@ -1,4 +1,4 @@
-//! Alloca instruction.
+//! (Internal) Alloca instruction.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
@@ -47,35 +47,6 @@ pub struct Alloca {
 
 impl Alloca {
     /// Create new `alloca` instruction.
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
-    /// use llvm_ir_parser::bitcode::instructions::alloca::Alloca;
-    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
-    /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
-    ///
-    /// /* Add type definitions */
-    /// let ty_i32 = TypeRef::new(Type::Integer { width: 32 });
-    /// let ty_ptr = TypeRef::new(Type::OpaquePointer { addr_space: 0 });
-    ///
-    /// /* Define source operand */
-    /// let const_src = ConstantRef::new(Constant::Integer {
-    ///     ty: ty_i32.clone(),
-    ///     value: 1
-    /// });
-    /// let operand_src =
-    ///     OperandRef::new(Operand::Constant(const_src.clone()));
-    ///
-    /// /* Define destination operand */
-    /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_ptr).unwrap());
-    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
-    ///
-    /// let alloca = Alloca::new(ty_i32.clone(), operand_dst, operand_src,
-    /// ty_i32.as_ref().alignment());
-    /// ```
     ///
     /// # Panics
     /// The type of the destination pointer, must be

@@ -1,4 +1,4 @@
-//! Debug Location instruction.
+//! (Internal) Debug Location instruction.
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;

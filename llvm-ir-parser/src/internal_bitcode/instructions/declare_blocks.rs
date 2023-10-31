@@ -1,4 +1,4 @@
-//! Declare block pseudo-instruction.
+//! (Internal) Declare block pseudo-instruction.
 
 use core::fmt::Display;
 use core::marker::PhantomData;

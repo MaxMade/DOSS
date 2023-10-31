@@ -1,4 +1,4 @@
-//! Phi instruction.
+//! (Internal) Phi instruction.
 
 use crate::internal_bitcode::basic_block;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;

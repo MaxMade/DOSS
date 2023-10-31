@@ -1,4 +1,4 @@
-//! Unreachable instruction
+//! (Internal) Unreachable instruction
 
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;

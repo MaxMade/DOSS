@@ -40,8 +40,8 @@ impl Operand {
     /// # Examples
     /// ```
     /// use llvm_ir_parser::bitcode::operand::{Operand, OperandRef};
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     ///
     /// let ty = TypeRef::new(Type::Integer { width: 32 });
     /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
@@ -65,8 +65,8 @@ impl Operand {
     /// # Examples
     /// ```
     /// use llvm_ir_parser::bitcode::operand::{Operand, OperandRef};
-    /// use llvm_ir_parser::bitcode::blocks::constant::{Constant,ConstantRef};
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
+    /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     ///
     /// let ty = TypeRef::new(Type::Integer { width: 8 });
     /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });

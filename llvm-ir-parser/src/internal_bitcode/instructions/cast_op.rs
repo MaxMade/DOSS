@@ -1,4 +1,4 @@
-//! Cast instruction.
+//! (Internal) Cast instruction.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
