@@ -1,6 +1,6 @@
 //! LLVM Representation of a function.
 
-use crate::internal_bitcode::bitcode::DumpIR;
+use crate::bitcode::bitcode::DumpIR;
 
 use alloc::string::ToString;
 
@@ -120,19 +120,19 @@ impl DumpIR for Function {
             writer.write_str(";\n").unwrap();
         } else {
             writer.write_str(" {\n").unwrap();
-            // for basic_block in self.basic_blocks.iter() {
-            //     match basic_block.as_ref().get_id() {
-            //         0 => { /* Nothing to do here */ }
-            //         x => {
-            //             writer.write_fmt(format_args!("  {}:\n", x)).unwrap();
-            //         }
-            //     }
-            //     for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref()) {
-            //         writer
-            //             .write_fmt(format_args!("    {}\n", instruction))
-            //             .unwrap();
-            //     }
-            // }
+            for basic_block in self.basic_blocks.iter() {
+                match basic_block.as_ref().get_id() {
+                    0 => { /* Nothing to do here */ }
+                    x => {
+                        writer.write_fmt(format_args!("  {}:\n", x)).unwrap();
+                    }
+                }
+                for instruction in basic_block.as_ref().instructions.iter().map(|e| e.as_ref()) {
+                    writer
+                        .write_fmt(format_args!("    {}\n", instruction))
+                        .unwrap();
+                }
+            }
             writer.write_str("}\n").unwrap();
         }
 

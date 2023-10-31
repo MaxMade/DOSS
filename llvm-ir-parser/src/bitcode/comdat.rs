@@ -20,15 +20,6 @@ pub struct Comdat {
     pub kind: comdat_selection_kind_code::ComdatSelectionKindCode,
 }
 
-impl Comdat {
-    /// Set name of `Comdat`.
-    ///
-    /// * `name`: Target name
-    pub(crate) fn set_name(&mut self, name: String) {
-        self.name = name;
-    }
-}
-
 impl Display for Comdat {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "${} = comdat {}", self.name, self.kind)

@@ -3,6 +3,7 @@
 pub mod asm;
 pub mod attribute;
 pub mod basic_block;
+pub mod bitcode;
 pub mod comdat;
 pub mod constant;
 pub mod function;
