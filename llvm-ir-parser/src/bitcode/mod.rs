@@ -11,4 +11,5 @@ pub mod local_variable;
 pub mod operand;
 pub mod program_counter;
 pub mod reference;
+pub mod section_name;
 pub mod r#type;
