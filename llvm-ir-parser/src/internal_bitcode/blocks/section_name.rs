@@ -38,7 +38,7 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
         let assembler =
             String::from_utf8(record.operands.iter().map(|c| *c as u8).collect()).unwrap();
 
-        let section_name = SectionNameRef::new(SectionName::new(assembler.to_string()));
+        let section_name = SectionNameInternalRef::new(SectionName::new(assembler.to_string()));
         log::info!("{}", section_name);
         self.section_names.push(section_name);
 
@@ -53,4 +53,4 @@ impl DumpIR for SectionName {
 }
 
 /// Mutable-shared section name referene.
-pub type SectionNameRef = InternalReference<SectionName>;
+pub type SectionNameInternalRef = InternalReference<SectionName>;
