@@ -1,4 +1,4 @@
-//! Internal abstraction of LLVM bitcode.
+//! (Internal) Abstraction of LLVM bitcode.
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
