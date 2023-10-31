@@ -1,6 +1,6 @@
 //! LLVM Global Varible.
 
-use crate::internal_bitcode::bitcode::DumpIR;
+use crate::bitcode::bitcode::DumpIR;
 
 use alloc::string::String;
 
