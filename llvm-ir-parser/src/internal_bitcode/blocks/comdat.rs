@@ -1,4 +1,4 @@
-//! Comdat Entry
+//! (Internal) Comdat Entry
 
 use core::fmt::Display;
 
