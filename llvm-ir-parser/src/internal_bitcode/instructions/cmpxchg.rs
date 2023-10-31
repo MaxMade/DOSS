@@ -1,4 +1,4 @@
-//! Compare & Exchange instruction.
+//! (Internal) Compare & Exchange instruction.
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 
 use crate::internal_bitcode::blocks::r#type as ty;

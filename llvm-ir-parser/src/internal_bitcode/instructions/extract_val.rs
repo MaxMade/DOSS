@@ -1,4 +1,4 @@
-//! Extract a Value instruction.
+//! (Internal) Extract a Value instruction.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;

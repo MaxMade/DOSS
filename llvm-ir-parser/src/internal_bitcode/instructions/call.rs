@@ -1,4 +1,4 @@
-//! Call instruction.
+//! (Internal) Call instruction.
 
 use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;

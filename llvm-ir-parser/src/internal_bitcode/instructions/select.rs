@@ -1,4 +1,4 @@
-//! (V)Select instruction.
+//! (Internal) (V)Select instruction.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
