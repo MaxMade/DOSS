@@ -132,7 +132,7 @@ pub struct BitcodeReader<'a> {
     /// Section names.
     ///
     /// See [SectionName](crate::internal_bitcode::blocks::section_name::SectionName).
-    pub section_names: Vec<section_name::SectionNameRef>,
+    pub section_names: Vec<section_name::SectionNameInternalRef>,
 
     /// Operands Stack.
     ///
