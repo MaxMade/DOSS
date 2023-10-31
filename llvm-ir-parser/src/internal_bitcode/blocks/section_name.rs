@@ -1,4 +1,4 @@
-//! Section name.
+//! (Internal) Section name.
 
 use alloc::string::String;
 use alloc::string::ToString;
@@ -18,13 +18,6 @@ pub struct SectionName {
 
 impl SectionName {
     /// Create a new section name.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::blocks::section_name::SectionName;
-    ///
-    /// let asm = SectionName::new(".text".to_string());
-    /// ```
     pub fn new(name: String) -> Self {
         Self { name }
     }
