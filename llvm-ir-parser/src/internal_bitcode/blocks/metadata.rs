@@ -1,4 +1,4 @@
-//! Metadata values.
+//! (Internal) Metadata values.
 
 use alloc::string::String;
 use alloc::vec::Vec;
