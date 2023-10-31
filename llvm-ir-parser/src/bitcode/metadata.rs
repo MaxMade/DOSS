@@ -1,0 +1,523 @@
+//! Metadata values.
+
+use alloc::string::ToString;
+use core::fmt::Display;
+
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use crate::bitcode::operand;
+use crate::bitcode::reference;
+use crate::parser::codes;
+
+/// Metadata value
+#[derive(Debug, PartialEq, Clone)]
+pub enum Metadata {
+    /// Uninitialized Metadata Value.
+    ///
+    /// The LLVM specification allows forward-references to (yet) non-existing metadata values. Therefore,
+    /// the parser will make use of this special value type to resolve the actual target at some
+    /// later point where all values are known.
+    Uninitialized,
+
+    /// Single entry of metadata strings list.
+    ///
+    /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2140).
+    String {
+        /// Underlying value.
+        string: String,
+    },
+
+    /// Metadata value.
+    ///
+    /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
+    Value {
+        /// Underlying value.
+        value: operand::OperandRef,
+    },
+
+    /// Metadata describing a compile unit.
+    ///
+    /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
+    CompileUnit {
+        /// Programming Source Language.
+        source_language: codes::dwarf_code::Language,
+        /// File name.
+        file_name: MetadataRef,
+        /// Producer
+        producer: MetadataRef,
+        /// Flag for optimized code.
+        optimized: bool,
+        /// Compiler flags.
+        flags: Option<MetadataRef>,
+        /// Rutime Version
+        runtime_version: usize,
+        /// File name for (optional) split debug information.
+        split_debug_filename: Option<MetadataRef>,
+        /// Debug symbol emission king.
+        emission_kind: codes::debug_emisson_kind::DebugEmissionKind,
+        /// Reference for `enum` types.
+        enum_types: Option<MetadataRef>,
+        /// Reference for retained types.
+        retained_types: Option<MetadataRef>,
+        /// List of subprograms.
+        list_subprograms: Option<MetadataRef>,
+        /// List of global variables.
+        global_variables: Option<MetadataRef>,
+        /// List of imported entities.
+        imported_entries: Option<MetadataRef>,
+    },
+
+    /// Metadata describing a file.
+    ///
+    /// See [`MetadataLoader.cpp#L1607`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1607).
+    File {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// File name.
+        file: MetadataRef,
+        /// Name of directory.
+        directory: MetadataRef,
+        /// Used algorithm for checksum.
+        checksum_kind: Option<codes::checksum_kind::ChecksumKind>,
+        /// Checksum.
+        checksum: Option<MetadataRef>,
+        /// Source.
+        source: Option<MetadataRef>,
+    },
+
+    /// Metadata node.
+    ///
+    /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
+    Node {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Entries within surrounding node.
+        values: Vec<MetadataRef>,
+    },
+
+    /// Name of metadata node.
+    Name {
+        /// Name of metata node.
+        name: String,
+    },
+
+    /// Named metadata node.
+    ///
+    /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
+    NamedNode {
+        /// Values for named node.
+        values: Vec<MetadataRef>,
+    },
+
+    /// Subprogram node.
+    ///
+    /// See [`MetadataLoader.cpp#L1660`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1660).
+    Subprogram {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Function scope.
+        scope: MetadataRef,
+        /// Function name.
+        name: MetadataRef,
+        /// Linkage type.
+        linkage_name: Option<MetadataRef>,
+        /// Associated file name.
+        file: Option<MetadataRef>,
+        /// Associated line number.
+        line: usize,
+        /// Associated type.
+        ty: Option<MetadataRef>,
+    },
+
+    /// Basic type.
+    ///
+    /// See [`MetadataLoader.cpp#L1406`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1406).
+    BasicType {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Basic type tag.
+        tag: codes::dwarf_code::Tag,
+        /// Type name.
+        name: MetadataRef,
+        /// Size of type.
+        size: usize,
+        /// Alignment of type.
+        alignment: usize,
+        /// Encoding of type.
+        encoding: codes::dwarf_code::AttributeType,
+        /// Auxiliary information related to type.
+        debug_info_flag: Option<codes::debug_info_code::Flag>,
+    },
+
+    /// Derived type.
+    ///
+    /// See [`MetadataLoader.cpp#L1443`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1443).
+    DerivedType {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Basic type tag.
+        tag: codes::dwarf_code::Tag,
+        /// Type name.
+        name: Option<MetadataRef>,
+        /// File name containing definition.
+        file: Option<MetadataRef>,
+        /// Line number containing definition.
+        line: usize,
+        /// Scope of definition.
+        scope: Option<MetadataRef>,
+        /// Base type.
+        base_type: Option<MetadataRef>,
+        /// Size of type.
+        size: usize,
+        /// Alignment of type.
+        alignment: usize,
+        /// Offset (in bits) of member.
+        offset: usize,
+        /// Auxiliary information related to type.
+        debug_info_flag: Option<codes::debug_info_code::Flag>,
+        /// Extra data related to type.
+        extra_data: Option<MetadataRef>,
+        /// Associated address space.
+        address_space: Option<usize>,
+        /// Additional annotations.
+        annotations: Option<MetadataRef>,
+    },
+
+    /// Subroutine type.
+    ///
+    /// See [`MetadataLoader.cpp#L1568`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1568).
+    SubroutineType {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Auxiliary information related to type.
+        debug_info_flag: Option<codes::debug_info_code::Flag>,
+        /// Associated type.
+        ty: MetadataRef,
+        /// Calling convention.
+        cc: Option<usize>,
+    },
+
+    /// Local variable.
+    ///
+    /// See [`MetadataLoader.cpp#L1969`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1969).
+    LocalVariable {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Definition scope.
+        scope: Option<MetadataRef>,
+        /// Associated scope.
+        name: MetadataRef,
+        /// If non-zero, parameter number.
+        arg_nr: usize,
+        /// File name containing definition.
+        file: Option<MetadataRef>,
+        /// Line number containing definition.
+        line: usize,
+        /// Variable type.
+        ty: Option<MetadataRef>,
+        /// Auxiliary information related to type.
+        debug_info_flag: codes::debug_info_code::Flag,
+        /// Associated alignment.
+        alignment: usize,
+        /// Additional annotations.
+        annotations: Option<MetadataRef>,
+    },
+
+    /// Expression.
+    ///
+    /// See [`MetadataLoader.cpp#L2013`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2013).
+    Expression {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+    },
+}
+
+impl Eq for Metadata {}
+
+impl Display for Metadata {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Metadata::Uninitialized => write!(f, "(uninitialized)"),
+            Metadata::String { string } => write!(f, "!\"{}\"", string),
+            Metadata::Value { value } => write!(f, "{}", value),
+            Metadata::CompileUnit {
+                source_language,
+                file_name,
+                producer,
+                optimized,
+                flags,
+                runtime_version,
+                split_debug_filename,
+                emission_kind,
+                enum_types,
+                retained_types,
+                list_subprograms,
+                global_variables,
+                imported_entries,
+            } => {
+                write!(f, "distinct !DICompileUnit(")?;
+                write!(
+                    f,
+                    "language: {}, file: {}, producer: {}, isOptimized: {}",
+                    source_language, file_name, producer, optimized
+                )?;
+                if let Some(flags) = flags {
+                    write!(f, ", flags: {}", flags)?;
+                }
+                write!(f, ", runtime_version: {}", runtime_version)?;
+                if let Some(split_debug_filename) = split_debug_filename {
+                    write!(f, ", splitDebugFilename: {}", split_debug_filename)?;
+                }
+                write!(f, ", emissionKind: {}", emission_kind)?;
+                if let Some(enum_types) = enum_types {
+                    write!(f, ", enumTypes: {}", enum_types)?;
+                }
+                if let Some(retained_types) = retained_types {
+                    write!(f, ", retainedTypes: {}", retained_types)?;
+                }
+                if let Some(list_subprograms) = list_subprograms {
+                    write!(f, ", listSubprograms: {}", list_subprograms)?;
+                }
+                if let Some(global_variables) = global_variables {
+                    write!(f, ", globalVariables: {}", global_variables)?;
+                }
+                if let Some(imported_entries) = imported_entries {
+                    write!(f, ", importedEntries: {}", imported_entries)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::File {
+                distinct,
+                file,
+                directory,
+                checksum_kind,
+                checksum,
+                source,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIFile(filename: {}, directory: {}", file, directory)?;
+                if let Some(checksum_kind) = checksum_kind {
+                    write!(f, ", checksum_kind: {}", checksum_kind)?;
+                };
+                if let Some(checksum) = checksum {
+                    write!(f, ", checksum: {}", checksum)?;
+                };
+                if let Some(source) = source {
+                    write!(f, ", source: {}", source)?;
+                };
+                write!(f, ")")
+            }
+            Metadata::Node { distinct, values } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(
+                    f,
+                    "!{{{}}}",
+                    values
+                        .iter()
+                        .map(|e| e.to_string())
+                        .collect::<Vec<String>>()
+                        .join(", ")
+                )
+            }
+            Metadata::Name { name } => write!(f, "{}", name),
+            Metadata::NamedNode { values } => write!(
+                f,
+                "!{{{}}}",
+                values
+                    .iter()
+                    .map(|e| e.to_string())
+                    .collect::<Vec<String>>()
+                    .join(", ")
+            ),
+            Metadata::Subprogram {
+                distinct,
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DISubprogram(name: {}", name)?;
+                write!(f, ", scope: {}", scope)?;
+                if let Some(linkage_name) = linkage_name {
+                    write!(f, ", linkageName: {}", linkage_name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                write!(f, ", line: {}", line)?;
+                if let Some(ty) = ty {
+                    write!(f, ", type: {}", ty)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::BasicType {
+                distinct,
+                tag,
+                name,
+                size,
+                alignment,
+                encoding,
+                debug_info_flag,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIBasicType(")?;
+                write!(f, "name: {}", name)?;
+                match tag {
+                    codes::dwarf_code::Tag::Null => { /* Nothing to do here */ }
+                    _ => write!(f, ", tag: {}", tag)?,
+                };
+                write!(f, ", size: {}", size)?;
+                if alignment != &0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
+                write!(f, ", encoding: {}", encoding)?;
+                if let Some(debug_info_flag) = debug_info_flag {
+                    match debug_info_flag {
+                        codes::debug_info_code::Flag::Zero => { /* Nothing to do here */ }
+                        _ => {
+                            write!(f, ", debugInfoFlag: {}", debug_info_flag)?;
+                        }
+                    }
+                }
+                write!(f, ")")
+            }
+            Metadata::DerivedType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_type,
+                size,
+                alignment,
+                offset,
+                debug_info_flag,
+                extra_data,
+                address_space,
+                annotations,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIDerivedType(")?;
+                write!(f, "tag: {}", tag)?;
+                if let Some(name) = name {
+                    write!(f, ", name: {}", name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                if line != &0 {
+                    write!(f, ", line: {}", line)?;
+                }
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(base_type) = base_type {
+                    write!(f, ", baseType: {}", base_type)?;
+                }
+                if size != &0 {
+                    write!(f, ", size: {}", size)?;
+                }
+                if alignment != &0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
+                if offset != &0 {
+                    write!(f, ", offset: {}", offset)?;
+                }
+                if let Some(debug_info_flag) = debug_info_flag {
+                    write!(f, "debugInfoFlag: {}", debug_info_flag)?;
+                }
+                if let Some(extra_data) = extra_data {
+                    write!(f, ", extra_data: {}", extra_data)?;
+                }
+                if let Some(address_space) = address_space {
+                    write!(f, ", address_space: {}", address_space)?;
+                }
+                if let Some(annotations) = annotations {
+                    write!(f, ", annotations: {}", annotations)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::SubroutineType {
+                distinct,
+                debug_info_flag,
+                ty,
+                cc,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "DISubroutineType(")?;
+                write!(f, "{}", ty)?;
+                if let Some(debug_info_flag) = debug_info_flag {
+                    write!(f, "debugInfoFlag: {}", debug_info_flag)?;
+                }
+                if let Some(cc) = cc {
+                    write!(f, ", CC: {}", cc)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::LocalVariable {
+                distinct,
+                scope,
+                name,
+                arg_nr,
+                file,
+                line,
+                ty,
+                debug_info_flag,
+                alignment,
+                annotations,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DILocalVariable(")?;
+                write!(f, "name: {}", name)?;
+                write!(f, ", argNr: {}", arg_nr)?;
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                write!(f, ", line: {}", line)?;
+                if let Some(ty) = ty {
+                    write!(f, ", type: {}", ty)?;
+                }
+                write!(f, ", debugInfoFlag: {}", debug_info_flag)?;
+                write!(f, ", alignment: {}", alignment)?;
+                if let Some(annotations) = annotations {
+                    write!(f, ", annotations: {}", annotations)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::Expression { distinct } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIExpression")
+            }
+        }
+    }
+}
+
+/// Mutable (shared) metadata reference.
+pub type MetadataRef = reference::Reference<Metadata>;
