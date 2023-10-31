@@ -1,4 +1,4 @@
-//! Summary of all Instructions.
+//! (Internal) Summary of all Instructions.
 
 use core::fmt::Display;
 use core::marker::PhantomData;

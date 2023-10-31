@@ -1,4 +1,4 @@
-//! Load instruction.
+//! (Internal) Load instruction.
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;

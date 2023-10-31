@@ -11,7 +11,8 @@ use core::fmt::Display;
 use core::hash::Hash;
 
 use crate::bitcode::attribute;
-// use crate::bitcode::instructions::instruction;
+use crate::bitcode::basic_block;
+use crate::bitcode::instructions::instruction;
 use crate::bitcode::local_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
@@ -53,10 +54,10 @@ pub struct Function {
     pub compat: usize,
     /// preemption specifier.
     pub preemption_specifier: codes::preemption_specifier_code::PreemptionSpecifierCode,
-    // /// Instruction list.
-    // pub instructions: Vec<instruction::InstructionRef>,
-    // /// List of basic blocks.
-    // pub basic_blocks: Vec<basic_block::BasicBlockRef>,
+    /// Instruction list.
+    pub instructions: Vec<instruction::InstructionRef>,
+    /// List of basic blocks.
+    pub basic_blocks: Vec<basic_block::BasicBlockRef>,
     /// Function attributes.
     pub attributes: Vec<attribute::Attribute>,
     /// Return value attributes.
@@ -144,8 +145,8 @@ impl Function {
     ///
     /// # Examples
     /// ```
-    /// use llvm_ir_parser::bitcode::blocks::function::Function;
-    /// use llvm_ir_parser::bitcode::blocks::r#type::{Type,TypeRef};
+    /// use llvm_ir_parser::bitcode::function::Function;
+    /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     /// use llvm_ir_parser::parser::codes::calling_convention::CallingConventionCode;
     /// use llvm_ir_parser::parser::codes::linkage_code::LinkageCode;
     /// use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode;
@@ -219,44 +220,44 @@ impl Function {
             dll_storage_class,
             compat,
             preemption_specifier,
-            // instructions: Vec::new(),
-            // basic_blocks: Vec::new(),
+            instructions: Vec::new(),
+            basic_blocks: Vec::new(),
             attributes,
             ret_attributes,
         }
     }
 
-    ///// Get predecessors of provided basic block.
-    /////
-    ///// * `basic_block`: Basic block.
-    //pub fn get_predecessors(
-    //    &self,
-    //    basic_block: basic_block::BasicBlockRef,
-    //) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
-    //    assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
-    //    let ret = self
-    //        .basic_blocks
-    //        .iter()
-    //        .cloned()
-    //        .filter(move |bb| basic_block.as_ref().predecessors.contains(&bb.as_ref().id));
-    //    ret
-    //}
+    /// Get predecessors of provided basic block.
+    ///
+    /// * `basic_block`: Basic block.
+    pub fn get_predecessors(
+        &self,
+        basic_block: basic_block::BasicBlockRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+        assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
+        let ret = self
+            .basic_blocks
+            .iter()
+            .cloned()
+            .filter(move |bb| basic_block.as_ref().predecessors.contains(&bb.as_ref().id));
+        ret
+    }
 
-    ///// Get predecessors of provided basic block.
-    /////
-    ///// * `basic_block`: Basic block.
-    //pub fn get_successors(
-    //    &self,
-    //    basic_block: basic_block::BasicBlockRef,
-    //) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
-    //    assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
-    //    let ret = self
-    //        .basic_blocks
-    //        .iter()
-    //        .cloned()
-    //        .filter(move |bb| basic_block.as_ref().successors.contains(&bb.as_ref().id));
-    //    ret
-    //}
+    /// Get predecessors of provided basic block.
+    ///
+    /// * `basic_block`: Basic block.
+    pub fn get_successors(
+        &self,
+        basic_block: basic_block::BasicBlockRef,
+    ) -> impl Iterator<Item = basic_block::BasicBlockRef> + '_ {
+        assert!(&basic_block.as_ref().id < &self.basic_blocks.len());
+        let ret = self
+            .basic_blocks
+            .iter()
+            .cloned()
+            .filter(move |bb| basic_block.as_ref().successors.contains(&bb.as_ref().id));
+        ret
+    }
 }
 
 impl Display for Function {

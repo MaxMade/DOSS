@@ -1,4 +1,4 @@
-//! Basic block abstraction
+//! (Internal) Basic block abstraction
 
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
@@ -40,14 +40,6 @@ impl BasicBlock {
     /// Create a new basic block.
     ///
     /// * `id`: Unique Basic Block ID (in the scope of the current function)
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::basic_block::BasicBlock;
-    ///
-    /// let basic_block = BasicBlock::new(42);
-    /// assert!(basic_block.get_id() == 42);
-    /// ```
     pub fn new(id: BasicBlockID) -> Self {
         BasicBlock {
             id,
@@ -57,14 +49,6 @@ impl BasicBlock {
         }
     }
     /// Get associated basic block ID.
-    ///
-    /// # Examples
-    /// ```
-    /// use llvm_ir_parser::bitcode::basic_block::BasicBlock;
-    ///
-    /// let basic_block = BasicBlock::new(42);
-    /// assert!(basic_block.get_id() == 42);
-    /// ```
     pub fn get_id(&self) -> BasicBlockID {
         self.id
     }
