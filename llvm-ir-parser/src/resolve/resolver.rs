@@ -28,10 +28,10 @@ use crate::bitcode::operand::OperandRef;
 use crate::bitcode::r#type::TypeRef;
 use crate::bitcode::section_name::SectionNameRef;
 
-struct LookupWrapper<T>(InternalReference<T>);
+pub(in crate::resolve) struct LookupWrapper<T>(InternalReference<T>);
 
 impl<T> LookupWrapper<T> {
-    fn new(value: InternalReference<T>) -> Self {
+    pub(in crate::resolve) fn new(value: InternalReference<T>) -> Self {
         Self(value)
     }
 }
@@ -58,27 +58,34 @@ impl<T> Ord for LookupWrapper<T> {
 
 /// Resolve bitcode module.
 pub struct BitcodeResolver {
-    basic_blocks: BTreeMap<LookupWrapper<internal_bitcode::basic_block::BasicBlock>, BasicBlockRef>,
-    comdats: BTreeMap<LookupWrapper<internal_bitcode::blocks::comdat::Comdat>, ComdatRef>,
-    constants: BTreeMap<LookupWrapper<internal_bitcode::blocks::constant::Constant>, ConstantRef>,
-    functions: BTreeMap<LookupWrapper<internal_bitcode::blocks::function::Function>, FunctionRef>,
-    global_variables: BTreeMap<
+    pub(in crate::resolve) basic_blocks:
+        BTreeMap<LookupWrapper<internal_bitcode::basic_block::BasicBlock>, BasicBlockRef>,
+    pub(in crate::resolve) comdats:
+        BTreeMap<LookupWrapper<internal_bitcode::blocks::comdat::Comdat>, ComdatRef>,
+    pub(in crate::resolve) constants:
+        BTreeMap<LookupWrapper<internal_bitcode::blocks::constant::Constant>, ConstantRef>,
+    pub(in crate::resolve) functions:
+        BTreeMap<LookupWrapper<internal_bitcode::blocks::function::Function>, FunctionRef>,
+    pub(in crate::resolve) global_variables: BTreeMap<
         LookupWrapper<internal_bitcode::blocks::global_variable::GlobalVariable>,
         GlobalVariableRef,
     >,
-    instructions: BTreeMap<
+    pub(in crate::resolve) instructions: BTreeMap<
         LookupWrapper<internal_bitcode::instructions::instruction::Instruction>,
         InstructionRef,
     >,
-    local_variables:
+    pub(in crate::resolve) local_variables:
         BTreeMap<LookupWrapper<internal_bitcode::local_variable::LocalVariable>, LocalVariableRef>,
-    metadata: BTreeMap<LookupWrapper<internal_bitcode::blocks::metadata::Metadata>, MetadataRef>,
-    operands: BTreeMap<LookupWrapper<internal_bitcode::operand::Operand>, OperandRef>,
-    section_names: BTreeMap<
+    pub(in crate::resolve) metadata:
+        BTreeMap<LookupWrapper<internal_bitcode::blocks::metadata::Metadata>, MetadataRef>,
+    pub(in crate::resolve) operands:
+        BTreeMap<LookupWrapper<internal_bitcode::operand::Operand>, OperandRef>,
+    pub(in crate::resolve) section_names: BTreeMap<
         LookupWrapper<internal_bitcode::blocks::section_name::SectionName>,
         SectionNameRef,
     >,
-    types: BTreeMap<LookupWrapper<internal_bitcode::blocks::r#type::Type>, TypeRef>,
+    pub(in crate::resolve) types:
+        BTreeMap<LookupWrapper<internal_bitcode::blocks::r#type::Type>, TypeRef>,
 }
 
 impl BitcodeResolver {
@@ -100,7 +107,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `BasicBlockInternalRef`.
-    pub fn resolve_basic_blocks(
+    pub fn resolve_basic_block(
         &mut self,
         internal_reference: BasicBlockInternalRef,
     ) -> BasicBlockRef {
@@ -115,7 +122,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `ComdatInternalRef`.
-    pub fn resolve_comdats(&mut self, internal_reference: ComdatInternalRef) -> ComdatRef {
+    pub fn resolve_comdat(&mut self, internal_reference: ComdatInternalRef) -> ComdatRef {
         if let Some(reference) = self
             .comdats
             .get(&LookupWrapper::new(internal_reference.clone()))
@@ -127,7 +134,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `ConstantInternalRef`.
-    pub fn resolve_constants(&mut self, internal_reference: ConstantInternalRef) -> ConstantRef {
+    pub fn resolve_constant(&mut self, internal_reference: ConstantInternalRef) -> ConstantRef {
         if let Some(reference) = self
             .constants
             .get(&LookupWrapper::new(internal_reference.clone()))
@@ -139,7 +146,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `FunctionInternalRef`.
-    pub fn resolve_functons(&mut self, internal_reference: FunctionInternalRef) -> FunctionRef {
+    pub fn resolve_functon(&mut self, internal_reference: FunctionInternalRef) -> FunctionRef {
         if let Some(reference) = self
             .functions
             .get(&LookupWrapper::new(internal_reference.clone()))
@@ -151,7 +158,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `GlobalVariableInternalRef`.
-    pub fn resolve_global_variables(
+    pub fn resolve_global_variable(
         &mut self,
         internal_reference: GlobalVariableInternalRef,
     ) -> GlobalVariableRef {
@@ -166,7 +173,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `InstructionInternalRef`.
-    pub fn resolve_instructions(
+    pub fn resolve_instruction(
         &mut self,
         internal_reference: InstructionInternalRef,
     ) -> InstructionRef {
@@ -181,7 +188,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `LocalVariableInternalRef`.
-    pub fn resolve_local_variables(
+    pub fn resolve_local_variable(
         &mut self,
         internal_reference: LocalVariableInternalRef,
     ) -> LocalVariableRef {
@@ -220,7 +227,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `SectionNameInternalRef`.
-    pub fn resolve_section_names(
+    pub fn resolve_section_name(
         &mut self,
         internal_reference: SectionNameInternalRef,
     ) -> SectionNameRef {
@@ -235,7 +242,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `TypeInternalRef`.
-    pub fn resolve_types(&mut self, internal_reference: TypeInternalRef) -> TypeRef {
+    pub fn resolve_type(&mut self, internal_reference: TypeInternalRef) -> TypeRef {
         if let Some(reference) = self
             .types
             .get(&LookupWrapper::new(internal_reference.clone()))
@@ -243,6 +250,6 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_type(internal_reference);
     }
 }
