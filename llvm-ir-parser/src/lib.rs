@@ -12,5 +12,6 @@ pub mod builder;
 pub mod error;
 pub mod internal_bitcode;
 pub mod parser;
+pub mod resolve;
 
 mod tests;
