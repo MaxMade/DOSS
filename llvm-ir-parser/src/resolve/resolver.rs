@@ -1,0 +1,248 @@
+//! Resolve whole bitcode module.
+
+use alloc::collections::BTreeMap;
+
+use crate::internal_bitcode;
+use crate::internal_bitcode::basic_block::BasicBlockInternalRef;
+use crate::internal_bitcode::blocks::comdat::ComdatInternalRef;
+use crate::internal_bitcode::blocks::constant::ConstantInternalRef;
+use crate::internal_bitcode::blocks::function::FunctionInternalRef;
+use crate::internal_bitcode::blocks::global_variable::GlobalVariableInternalRef;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
+use crate::internal_bitcode::blocks::r#type::TypeInternalRef;
+use crate::internal_bitcode::blocks::section_name::SectionNameInternalRef;
+use crate::internal_bitcode::instructions::instruction::InstructionInternalRef;
+use crate::internal_bitcode::local_variable::LocalVariableInternalRef;
+use crate::internal_bitcode::operand::OperandInternalRef;
+use crate::internal_bitcode::reference::InternalReference;
+
+use crate::bitcode::basic_block::BasicBlockRef;
+use crate::bitcode::comdat::ComdatRef;
+use crate::bitcode::constant::ConstantRef;
+use crate::bitcode::function::FunctionRef;
+use crate::bitcode::global_variable::GlobalVariableRef;
+use crate::bitcode::instructions::instruction::InstructionRef;
+use crate::bitcode::local_variable::LocalVariableRef;
+use crate::bitcode::metadata::MetadataRef;
+use crate::bitcode::operand::OperandRef;
+use crate::bitcode::r#type::TypeRef;
+use crate::bitcode::section_name::SectionNameRef;
+
+struct LookupWrapper<T>(InternalReference<T>);
+
+impl<T> LookupWrapper<T> {
+    fn new(value: InternalReference<T>) -> Self {
+        Self(value)
+    }
+}
+
+impl<T> PartialEq for LookupWrapper<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.as_ptr().eq(&other.0.as_ptr())
+    }
+}
+
+impl<T> Eq for LookupWrapper<T> {}
+
+impl<T> PartialOrd for LookupWrapper<T> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.0.as_ptr().partial_cmp(&other.0.as_ptr())
+    }
+}
+
+impl<T> Ord for LookupWrapper<T> {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.0.as_ptr().cmp(&other.0.as_ptr())
+    }
+}
+
+/// Resolve bitcode module.
+pub struct BitcodeResolver {
+    basic_blocks: BTreeMap<LookupWrapper<internal_bitcode::basic_block::BasicBlock>, BasicBlockRef>,
+    comdats: BTreeMap<LookupWrapper<internal_bitcode::blocks::comdat::Comdat>, ComdatRef>,
+    constants: BTreeMap<LookupWrapper<internal_bitcode::blocks::constant::Constant>, ConstantRef>,
+    functions: BTreeMap<LookupWrapper<internal_bitcode::blocks::function::Function>, FunctionRef>,
+    global_variables: BTreeMap<
+        LookupWrapper<internal_bitcode::blocks::global_variable::GlobalVariable>,
+        GlobalVariableRef,
+    >,
+    instructions: BTreeMap<
+        LookupWrapper<internal_bitcode::instructions::instruction::Instruction>,
+        InstructionRef,
+    >,
+    local_variables:
+        BTreeMap<LookupWrapper<internal_bitcode::local_variable::LocalVariable>, LocalVariableRef>,
+    metadata: BTreeMap<LookupWrapper<internal_bitcode::blocks::metadata::Metadata>, MetadataRef>,
+    operands: BTreeMap<LookupWrapper<internal_bitcode::operand::Operand>, OperandRef>,
+    section_names: BTreeMap<
+        LookupWrapper<internal_bitcode::blocks::section_name::SectionName>,
+        SectionNameRef,
+    >,
+    types: BTreeMap<LookupWrapper<internal_bitcode::blocks::r#type::Type>, TypeRef>,
+}
+
+impl BitcodeResolver {
+    /// Create a new `BitcodeResolver` instance
+    pub const fn new() -> Self {
+        Self {
+            basic_blocks: BTreeMap::new(),
+            comdats: BTreeMap::new(),
+            constants: BTreeMap::new(),
+            functions: BTreeMap::new(),
+            global_variables: BTreeMap::new(),
+            instructions: BTreeMap::new(),
+            local_variables: BTreeMap::new(),
+            metadata: BTreeMap::new(),
+            operands: BTreeMap::new(),
+            section_names: BTreeMap::new(),
+            types: BTreeMap::new(),
+        }
+    }
+
+    /// Resolve `BasicBlockInternalRef`.
+    pub fn resolve_basic_blocks(
+        &mut self,
+        internal_reference: BasicBlockInternalRef,
+    ) -> BasicBlockRef {
+        if let Some(reference) = self
+            .basic_blocks
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `ComdatInternalRef`.
+    pub fn resolve_comdats(&mut self, internal_reference: ComdatInternalRef) -> ComdatRef {
+        if let Some(reference) = self
+            .comdats
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `ConstantInternalRef`.
+    pub fn resolve_constants(&mut self, internal_reference: ConstantInternalRef) -> ConstantRef {
+        if let Some(reference) = self
+            .constants
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `FunctionInternalRef`.
+    pub fn resolve_functons(&mut self, internal_reference: FunctionInternalRef) -> FunctionRef {
+        if let Some(reference) = self
+            .functions
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `GlobalVariableInternalRef`.
+    pub fn resolve_global_variables(
+        &mut self,
+        internal_reference: GlobalVariableInternalRef,
+    ) -> GlobalVariableRef {
+        if let Some(reference) = self
+            .global_variables
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `InstructionInternalRef`.
+    pub fn resolve_instructions(
+        &mut self,
+        internal_reference: InstructionInternalRef,
+    ) -> InstructionRef {
+        if let Some(reference) = self
+            .instructions
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `LocalVariableInternalRef`.
+    pub fn resolve_local_variables(
+        &mut self,
+        internal_reference: LocalVariableInternalRef,
+    ) -> LocalVariableRef {
+        if let Some(reference) = self
+            .local_variables
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `MetadataInternalRef`.
+    pub fn resolve_metadata(&mut self, internal_reference: MetadataInternalRef) -> MetadataRef {
+        if let Some(reference) = self
+            .metadata
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `OperandInternalRef`.
+    pub fn resolve_operand(&mut self, internal_reference: OperandInternalRef) -> OperandRef {
+        if let Some(reference) = self
+            .operands
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `SectionNameInternalRef`.
+    pub fn resolve_section_names(
+        &mut self,
+        internal_reference: SectionNameInternalRef,
+    ) -> SectionNameRef {
+        if let Some(reference) = self
+            .section_names
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+
+    /// Resolve `TypeInternalRef`.
+    pub fn resolve_types(&mut self, internal_reference: TypeInternalRef) -> TypeRef {
+        if let Some(reference) = self
+            .types
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
+        todo!();
+    }
+}
