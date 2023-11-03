@@ -9,7 +9,8 @@ use crate::internal_bitcode::bitcode::DumpIR;
 /// Section name.
 #[derive(Debug, Clone)]
 pub struct SectionName {
-    name: String,
+    /// Name of the section.
+    pub name: String,
 }
 
 impl SectionName {
