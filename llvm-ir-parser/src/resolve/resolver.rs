@@ -238,7 +238,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_section_name(internal_reference);
     }
 
     /// Resolve `TypeInternalRef`.
