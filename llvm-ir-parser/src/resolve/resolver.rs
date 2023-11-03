@@ -118,7 +118,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_basic_blocks(internal_reference);
     }
 
     /// Resolve `ComdatInternalRef`.

@@ -49,7 +49,13 @@ impl BitcodeResolver {
                 .cloned()
                 .map(|instruction| self.resolve_instruction(instruction))
                 .collect(),
-            basic_blocks: todo!(),
+            basic_blocks: internal_reference
+                .as_ref()
+                .basic_blocks
+                .iter()
+                .cloned()
+                .map(|basic_block| self.create_and_resolve_basic_blocks(basic_block))
+                .collect(),
             attributes: internal_reference
                 .as_ref()
                 .attributes
