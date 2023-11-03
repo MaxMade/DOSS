@@ -1,0 +1,69 @@
+//! Resolve functions.
+
+use crate::bitcode;
+use crate::bitcode::function::FunctionRef;
+use crate::bitcode::reference::Reference;
+
+use crate::internal_bitcode::blocks::function::FunctionInternalRef;
+use crate::resolve::resolver::BitcodeResolver;
+
+use crate::resolve::resolver::LookupWrapper;
+
+impl BitcodeResolver {
+    pub(in crate::resolve) fn create_and_resolve_function(
+        &mut self,
+        internal_reference: FunctionInternalRef,
+    ) -> FunctionRef {
+        let reference = Reference::new(bitcode::function::Function {
+            identifier: internal_reference.as_ref().identifier.clone(),
+            parameters: internal_reference
+                .as_ref()
+                .parameters
+                .iter()
+                .map(|parameter| self.create_and_resolve_local_variable(parameter.clone()))
+                .collect(),
+            variadic: internal_reference.as_ref().variadic,
+            local_variables: internal_reference
+                .as_ref()
+                .local_variables
+                .iter()
+                .map(|local_variable| {
+                    self.create_and_resolve_local_variable(local_variable.clone())
+                })
+                .collect(),
+            ty: self.create_and_resolve_type(internal_reference.as_ref().ty.clone()),
+            fn_ty: self.create_and_resolve_type(internal_reference.as_ref().fn_ty.clone()),
+            ret_ty: self.create_and_resolve_type(internal_reference.as_ref().ret_ty.clone()),
+            calling_convention: internal_reference.as_ref().calling_convention.clone(),
+            prototype: internal_reference.as_ref().prototype,
+            linkage: internal_reference.as_ref().linkage.clone(),
+            visibility: internal_reference.as_ref().visibility.clone(),
+            unnamed_addr: internal_reference.as_ref().unnamed_addr.clone(),
+            dll_storage_class: internal_reference.as_ref().dll_storage_class.clone(),
+            compat: internal_reference.as_ref().compat.clone(),
+            preemption_specifier: internal_reference.as_ref().preemption_specifier.clone(),
+            instructions: todo!(),
+            basic_blocks: todo!(),
+            attributes: internal_reference
+                .as_ref()
+                .attributes
+                .iter()
+                .map(|attribute| self.resolve_attribute(&attribute))
+                .collect(),
+            ret_attributes: internal_reference
+                .as_ref()
+                .ret_attributes
+                .iter()
+                .map(|attribute| self.resolve_attribute(&attribute))
+                .collect(),
+        });
+
+        let previous = self.functions.insert(
+            LookupWrapper::new(internal_reference.clone()),
+            reference.clone(),
+        );
+        assert!(previous.is_none());
+
+        return reference;
+    }
+}
