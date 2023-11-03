@@ -2,5 +2,6 @@
 
 pub mod attribute_resolver;
 pub mod constant_resolver;
+pub mod local_variable_resolver;
 pub mod resolver;
 pub mod type_resolver;
