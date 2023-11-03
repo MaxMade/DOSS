@@ -169,7 +169,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_global_variable(internal_reference);
     }
 
     /// Resolve `InstructionInternalRef`.
