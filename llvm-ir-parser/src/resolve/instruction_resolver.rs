@@ -1,0 +1,402 @@
+//! Resolve instructions.
+
+use crate::bitcode;
+use crate::bitcode::instructions::instruction::InstructionRef;
+use crate::bitcode::reference::Reference;
+
+use crate::internal_bitcode;
+use crate::internal_bitcode::instructions::instruction::InstructionInternalRef;
+use crate::resolve::resolver::BitcodeResolver;
+
+use crate::resolve::resolver::LookupWrapper;
+
+impl BitcodeResolver {
+    pub(in crate::resolve) fn create_and_resolve_instruction(
+        &mut self,
+        internal_reference: InstructionInternalRef,
+    ) -> InstructionRef {
+        let reference = match &*internal_reference.as_ref() {
+            crate::internal_bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
+                self.create_and_resolve_instruction_alloca(alloca)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Store(store) => {
+                self.create_and_resolve_instruction_store(store)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Load(load) => {
+                self.create_and_resolve_instruction_load(load)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Ret(ret) => {
+                self.create_and_resolve_instruction_ret(ret)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Call(call) => {
+                self.create_and_resolve_instruction_call(call)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::DebugLoc(
+                debug_loc,
+            ) => self.create_and_resolve_instruction_debug_loc(debug_loc),
+            crate::internal_bitcode::instructions::instruction::Instruction::ICmp(icmp) => {
+                self.create_and_resolve_instruction_icmp(icmp)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Br(br) => {
+                self.create_and_resolve_instruction_br(br)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::BinOp(bin_op) => {
+                self.create_and_resolve_instruction_bin_op(bin_op)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::CastOp(cast_op) => {
+                self.create_and_resolve_instruction_cast_op(cast_op)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Gep(gep) => {
+                self.create_and_resolve_instruction_gep(gep)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Phi(phi) => {
+                self.create_and_resolve_instruction_phi(phi)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Switch(switch) => {
+                self.create_and_resolve_instruction_switch(switch)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::Unreachable(
+                unreachable,
+            ) => self.create_and_resolve_instruction_unreachable(unreachable),
+            crate::internal_bitcode::instructions::instruction::Instruction::Select(select) => {
+                self.create_and_resolve_instruction_select(select)
+            }
+            crate::internal_bitcode::instructions::instruction::Instruction::ExtractValue(
+                extract_value,
+            ) => self.create_and_resolve_instruction_extract_value(extract_value),
+            crate::internal_bitcode::instructions::instruction::Instruction::CompareExchange(
+                cmp_exchange,
+            ) => self.create_and_resolve_instruction_cmp_exchange(cmp_exchange),
+            crate::internal_bitcode::instructions::instruction::Instruction::AtomicRMW(
+                atomic_rmw,
+            ) => self.create_and_resolve_instruction_atomic_rmw(atomic_rmw),
+        };
+
+        let previous = self.instructions.insert(
+            LookupWrapper::new(internal_reference.clone()),
+            reference.clone(),
+        );
+        assert!(previous.is_none());
+
+        return reference;
+    }
+
+    fn create_and_resolve_instruction_alloca(
+        &mut self,
+        alloca: &internal_bitcode::instructions::alloca::Alloca,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Alloca(
+            bitcode::instructions::alloca::Alloca {
+                pc: alloca.pc.clone(),
+                ty: self.create_and_resolve_type(alloca.ty.clone()),
+                dst_operand: self.create_and_resolve_operand(alloca.dst_operand.clone()),
+                src_operand: self.create_and_resolve_operand(alloca.src_operand.clone()),
+                alignment: alloca.alignment.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_store(
+        &mut self,
+        store: &internal_bitcode::instructions::store::Store,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Store(
+            bitcode::instructions::store::Store {
+                pc: store.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(store.dst_operand.clone()),
+                src_operand: self.create_and_resolve_operand(store.src_operand.clone()),
+                alignment: store.alignment.clone(),
+                volatile: store.volatile.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_load(
+        &mut self,
+        load: &internal_bitcode::instructions::load::Load,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Load(
+            bitcode::instructions::load::Load {
+                pc: load.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(load.dst_operand.clone()),
+                src_operand: self.create_and_resolve_operand(load.src_operand.clone()),
+                alignment: load.alignment.clone(),
+                volatile: load.volatile.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_ret(
+        &mut self,
+        ret: &internal_bitcode::instructions::ret::Ret,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Ret(
+            bitcode::instructions::ret::Ret {
+                pc: ret.pc.clone(),
+                operand: ret
+                    .operand
+                    .clone()
+                    .map(|operand| self.create_and_resolve_operand(operand.clone())),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_call(
+        &mut self,
+        call: &internal_bitcode::instructions::call::Call,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Call(
+            bitcode::instructions::call::Call {
+                pc: call.pc.clone(),
+                ty: self.create_and_resolve_type(call.ty.clone()),
+                func: self.create_and_resolve_operand(call.func.clone()),
+                dst_operand: call
+                    .dst_operand
+                    .clone()
+                    .map(|operand| self.create_and_resolve_operand(operand)),
+                parameters: call
+                    .parameters
+                    .iter()
+                    .cloned()
+                    .map(|parameter| self.create_and_resolve_operand(parameter))
+                    .collect(),
+                variadic: call.variadic.clone(),
+                call_markers: call.call_markers.iter().cloned().collect(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_debug_loc(
+        &mut self,
+        debug_loc: &internal_bitcode::instructions::debug_loc::DebugLoc,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::DebugLoc(
+            bitcode::instructions::debug_loc::DebugLoc {
+                pc: debug_loc.pc.clone(),
+                line: debug_loc.line.clone(),
+                col: debug_loc.col.clone(),
+                file: debug_loc.file.clone(),
+                directory: debug_loc.directory.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_icmp(
+        &mut self,
+        icmp: &internal_bitcode::instructions::icmp::ICmp,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::ICmp(
+            bitcode::instructions::icmp::ICmp {
+                pc: icmp.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(icmp.dst_operand.clone()),
+                left_src_operand: self.create_and_resolve_operand(icmp.left_src_operand.clone()),
+                right_src_operand: self.create_and_resolve_operand(icmp.right_src_operand.clone()),
+                kind: icmp.kind.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_br(
+        &mut self,
+        br: &internal_bitcode::instructions::br::Br,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Br(
+            bitcode::instructions::br::Br {
+                pc: br.pc.clone(),
+                condition: br
+                    .condition
+                    .clone()
+                    .map(|operand| self.create_and_resolve_operand(operand)),
+                dst_label: br.dst_label.clone(),
+                if_true_dst_label: br.if_true_dst_label.clone(),
+                if_false_dst_label: br.if_false_dst_label.clone(),
+                dst: br.dst.clone(),
+                if_true_dst: br.if_true_dst.clone(),
+                if_false_dst: br.if_false_dst.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_bin_op(
+        &mut self,
+        bin_op: &internal_bitcode::instructions::bin_op::BinOp,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::BinOp(
+            bitcode::instructions::bin_op::BinOp {
+                pc: bin_op.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(bin_op.dst_operand.clone()),
+                left_src_operand: self.create_and_resolve_operand(bin_op.left_src_operand.clone()),
+                right_src_operand: self
+                    .create_and_resolve_operand(bin_op.right_src_operand.clone()),
+                opcode: bin_op.opcode.clone(),
+                poison_signed_overflow: bin_op.poison_signed_overflow.clone(),
+                poison_unsigned_overflow: bin_op.poison_unsigned_overflow.clone(),
+                poison_non_exact: bin_op.poison_non_exact.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_cast_op(
+        &mut self,
+        cast_op: &internal_bitcode::instructions::cast_op::CastOp,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::CastOp(
+            bitcode::instructions::cast_op::CastOp {
+                pc: cast_op.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(cast_op.dst_operand.clone()),
+                src_operand: self.create_and_resolve_operand(cast_op.src_operand.clone()),
+                dst_ty: self.create_and_resolve_type(cast_op.dst_ty.clone()),
+                src_ty: self.create_and_resolve_type(cast_op.src_ty.clone()),
+                opcode: cast_op.opcode.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_gep(
+        &mut self,
+        gep: &internal_bitcode::instructions::gep::Gep,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Gep(
+            bitcode::instructions::gep::Gep {
+                pc: gep.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(gep.dst_operand.clone()),
+                src_operand: self.create_and_resolve_operand(gep.src_operand.clone()),
+                in_bounds: gep.in_bounds.clone(),
+                base_ty: self.create_and_resolve_type(gep.base_ty.clone()),
+                offsets: gep
+                    .offsets
+                    .iter()
+                    .cloned()
+                    .map(|offset| self.create_and_resolve_operand(offset))
+                    .collect(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_phi(
+        &mut self,
+        phi: &internal_bitcode::instructions::phi::Phi,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Phi(
+            bitcode::instructions::phi::Phi {
+                pc: phi.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(phi.dst_operand.clone()),
+                src_operands: phi
+                    .src_operands
+                    .iter()
+                    .cloned()
+                    .map(|(id, operand)| (id, self.create_and_resolve_operand(operand)))
+                    .collect(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_switch(
+        &mut self,
+        switch: &internal_bitcode::instructions::switch::Switch,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Switch(
+            bitcode::instructions::switch::Switch {
+                pc: switch.pc.clone(),
+                condition: self.create_and_resolve_operand(switch.condition.clone()),
+                values: switch
+                    .values
+                    .iter()
+                    .cloned()
+                    .map(|value| self.create_and_resolve_operand(value))
+                    .collect(),
+                default_label: switch.default_label.clone(),
+                labels: switch.labels.clone(),
+                default_label_dst: switch.default_label_dst.clone(),
+                labels_dst: switch.labels_dst.clone(),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_unreachable(
+        &mut self,
+        unreachable: &internal_bitcode::instructions::unreachable::Unreachable,
+    ) -> InstructionRef {
+        Reference::new(
+            bitcode::instructions::instruction::Instruction::Unreachable(
+                bitcode::instructions::unreachable::Unreachable {
+                    pc: unreachable.pc.clone(),
+                },
+            ),
+        )
+    }
+
+    fn create_and_resolve_instruction_select(
+        &mut self,
+        select: &internal_bitcode::instructions::select::Select,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::Select(
+            bitcode::instructions::select::Select {
+                pc: select.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(select.dst_operand.clone()),
+                condition: self.create_and_resolve_operand(select.condition.clone()),
+                true_operand: self.create_and_resolve_operand(select.true_operand.clone()),
+                false_operand: self.create_and_resolve_operand(select.false_operand.clone()),
+            },
+        ))
+    }
+
+    fn create_and_resolve_instruction_extract_value(
+        &mut self,
+        extract_value: &internal_bitcode::instructions::extract_val::ExtractValue,
+    ) -> InstructionRef {
+        Reference::new(
+            bitcode::instructions::instruction::Instruction::ExtractValue(
+                bitcode::instructions::extract_val::ExtractValue {
+                    pc: extract_value.pc.clone(),
+                    dst_operand: self.create_and_resolve_operand(extract_value.dst_operand.clone()),
+                    src_operand: self.create_and_resolve_operand(extract_value.src_operand.clone()),
+                    indices: extract_value.indices.clone(),
+                },
+            ),
+        )
+    }
+
+    fn create_and_resolve_instruction_cmp_exchange(
+        &mut self,
+        cmp_exchange: &internal_bitcode::instructions::cmpxchg::CompareExchange,
+    ) -> InstructionRef {
+        Reference::new(
+            bitcode::instructions::instruction::Instruction::CompareExchange(
+                bitcode::instructions::cmpxchg::CompareExchange {
+                    pc: cmp_exchange.pc.clone(),
+                    dst_operand: self.create_and_resolve_operand(cmp_exchange.dst_operand.clone()),
+                    src_operand: self.create_and_resolve_operand(cmp_exchange.src_operand.clone()),
+                    alignment: cmp_exchange.alignment.clone(),
+                    volatile: cmp_exchange.volatile.clone(),
+                    expected_value: self
+                        .create_and_resolve_operand(cmp_exchange.expected_value.clone()),
+                    next_value: self.create_and_resolve_operand(cmp_exchange.next_value.clone()),
+                    weak: cmp_exchange.weak.clone(),
+                    ssid: cmp_exchange.ssid.clone(),
+                    success_ordering: cmp_exchange.success_ordering.clone(),
+                    failure_ordering: cmp_exchange.failure_ordering.clone(),
+                },
+            ),
+        )
+    }
+
+    fn create_and_resolve_instruction_atomic_rmw(
+        &mut self,
+        atomic_rmw: &internal_bitcode::instructions::atomicrmw::AtomicRMW,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::AtomicRMW(
+            bitcode::instructions::atomicrmw::AtomicRMW {
+                pc: atomic_rmw.pc.clone(),
+                dst_operand: self.create_and_resolve_operand(atomic_rmw.dst_operand.clone()),
+                src_operand: self.create_and_resolve_operand(atomic_rmw.src_operand.clone()),
+                alignment: atomic_rmw.alignment.clone(),
+                opcode: atomic_rmw.opcode.clone(),
+                volatile: atomic_rmw.volatile.clone(),
+                next_value: self.create_and_resolve_operand(atomic_rmw.next_value.clone()),
+                ssid: atomic_rmw.ssid.clone(),
+                ordering: atomic_rmw.ordering.clone(),
+            },
+        ))
+    }
+}

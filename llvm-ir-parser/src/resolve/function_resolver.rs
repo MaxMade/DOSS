@@ -42,7 +42,13 @@ impl BitcodeResolver {
             dll_storage_class: internal_reference.as_ref().dll_storage_class.clone(),
             compat: internal_reference.as_ref().compat.clone(),
             preemption_specifier: internal_reference.as_ref().preemption_specifier.clone(),
-            instructions: todo!(),
+            instructions: internal_reference
+                .as_ref()
+                .instructions
+                .iter()
+                .cloned()
+                .map(|instruction| self.resolve_instruction(instruction))
+                .collect(),
             basic_blocks: todo!(),
             attributes: internal_reference
                 .as_ref()
