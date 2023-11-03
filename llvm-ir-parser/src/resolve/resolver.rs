@@ -142,7 +142,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_constant(internal_reference);
     }
 
     /// Resolve `FunctionInternalRef`.
