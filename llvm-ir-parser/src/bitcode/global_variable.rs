@@ -11,6 +11,7 @@ use crate::bitcode::operand;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
+use crate::bitcode::section_name;
 use crate::parser::codes;
 
 /// (Global) Variable Definition.
@@ -55,8 +56,8 @@ pub struct GlobalVariable {
     pub comdat_id: Option<usize>,
     /// Preemption specifier.
     pub preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
-    // /// Name of assocaited section.
-    // pub section_name: Option<section_name::SectionNameRef>,
+    /// Name of assocaited section.
+    pub section_name: Option<section_name::SectionNameRef>,
 }
 
 impl DumpIR for GlobalVariable {
@@ -98,9 +99,9 @@ impl DumpIR for GlobalVariable {
         )
         .unwrap();
 
-        // if let Some(section_name) = &self.section_name {
-        //     write!(writer, ", section \"{}\"", section_name).unwrap();
-        // }
+        if let Some(section_name) = &self.section_name {
+            write!(writer, ", section \"{}\"", section_name).unwrap();
+        }
 
         writeln!(writer, "").unwrap();
     }
@@ -122,7 +123,7 @@ impl GlobalVariable {
         unnamed_addr: Option<codes::unnamed_addr_code::UnnamedAddrCode>,
         dll_storage_class: Option<codes::dll_storage_class_clode::DLLStorageClassCode>,
         preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
-        // section_name: Option<section_name::SectionNameRef>,
+        section_name: Option<section_name::SectionNameRef>,
     ) -> Self {
         Self {
             explicit_ty,
@@ -139,7 +140,7 @@ impl GlobalVariable {
             dll_storage_class,
             comdat_id: None,
             preemption_specifier,
-            // section_name,
+            section_name,
         }
     }
 
