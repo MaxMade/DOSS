@@ -199,7 +199,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_local_variable(internal_reference);
     }
 
     /// Resolve `MetadataInternalRef`.
