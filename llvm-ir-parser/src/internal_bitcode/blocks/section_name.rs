@@ -13,7 +13,8 @@ use crate::parser::bitcode_reader;
 /// Section name.
 #[derive(Debug, Clone)]
 pub struct SectionName {
-    name: String,
+    /// Name of the section.
+    pub name: String,
 }
 
 impl SectionName {
