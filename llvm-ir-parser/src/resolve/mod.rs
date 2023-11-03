@@ -1,6 +1,7 @@
 //! Resolve references within bitcode.
 
 pub mod attribute_resolver;
+pub mod basic_block_resolver;
 pub mod constant_resolver;
 pub mod function_resolver;
 pub mod global_variable_resolver;
