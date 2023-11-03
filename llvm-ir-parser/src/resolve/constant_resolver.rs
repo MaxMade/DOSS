@@ -41,8 +41,14 @@ impl BitcodeResolver {
                     value: *value,
                 })
             }
-            internal_bitcode::blocks::constant::Constant::Aggregate { .. } => {
-                todo!("TODO: Implement conversion of ConstantAggregate");
+            internal_bitcode::blocks::constant::Constant::Aggregate { ty, values } => {
+                Reference::new(bitcode::constant::Constant::Aggregate {
+                    ty: self.resolve_type(ty.clone()),
+                    values: values
+                        .iter()
+                        .map(|value| self.resolve_operand(value.clone()))
+                        .collect(),
+                })
             }
             internal_bitcode::blocks::constant::Constant::String { ty, value } => {
                 Reference::new(bitcode::constant::Constant::String {
@@ -50,17 +56,46 @@ impl BitcodeResolver {
                     value: value.clone(),
                 })
             }
-            internal_bitcode::blocks::constant::Constant::CeBinop { .. } => {
-                todo!("TODO: Implement conversion of Constant::CeBinop");
-            }
-            internal_bitcode::blocks::constant::Constant::CeCast { .. } => {
-                todo!("TODO: Implement conversion of Constant::CeCast");
-            }
-            internal_bitcode::blocks::constant::Constant::CeInboundsGep { .. } => {
-                todo!("TODO: Implement conversion of Constant::CeInboundsGep");
-            }
-            internal_bitcode::blocks::constant::Constant::Data { .. } => {
-                todo!("TODO: Implement conversion of Constant::CeBinop");
+            internal_bitcode::blocks::constant::Constant::CeBinop {
+                opcode,
+                left_src_operand,
+                right_src_operand,
+            } => Reference::new(bitcode::constant::Constant::CeBinop {
+                opcode: opcode.clone(),
+                left_src_operand: self.resolve_operand(left_src_operand.clone()),
+                right_src_operand: self.resolve_operand(right_src_operand.clone()),
+            }),
+            internal_bitcode::blocks::constant::Constant::CeCast {
+                opcode,
+                ty,
+                operand,
+            } => Reference::new(bitcode::constant::Constant::CeCast {
+                opcode: opcode.clone(),
+                ty: self.resolve_type(ty.clone()),
+                operand: self.resolve_operand(operand.clone()),
+            }),
+            internal_bitcode::blocks::constant::Constant::CeInboundsGep {
+                ty,
+                base_ty,
+                src_operand,
+                offsets,
+            } => Reference::new(bitcode::constant::Constant::CeInboundsGep {
+                ty: self.resolve_type(ty.clone()),
+                base_ty: self.resolve_type(base_ty.clone()),
+                src_operand: self.resolve_operand(src_operand.clone()),
+                offsets: offsets
+                    .iter()
+                    .map(|offset| self.resolve_operand(offset.clone()))
+                    .collect(),
+            }),
+            internal_bitcode::blocks::constant::Constant::Data { ty, values } => {
+                Reference::new(bitcode::constant::Constant::Data {
+                    ty: self.resolve_type(ty.clone()),
+                    values: values
+                        .iter()
+                        .map(|value| self.resolve_operand(value.clone()))
+                        .collect(),
+                })
             }
             internal_bitcode::blocks::constant::Constant::Inlineasm {
                 ty,

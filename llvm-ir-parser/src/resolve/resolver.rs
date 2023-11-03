@@ -146,7 +146,7 @@ impl BitcodeResolver {
     }
 
     /// Resolve `FunctionInternalRef`.
-    pub fn resolve_functon(&mut self, internal_reference: FunctionInternalRef) -> FunctionRef {
+    pub fn resolve_function(&mut self, internal_reference: FunctionInternalRef) -> FunctionRef {
         if let Some(reference) = self
             .functions
             .get(&LookupWrapper::new(internal_reference.clone()))
@@ -223,7 +223,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_operand(internal_reference);
     }
 
     /// Resolve `SectionNameInternalRef`.
