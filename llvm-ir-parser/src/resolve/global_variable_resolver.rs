@@ -17,21 +17,26 @@ impl BitcodeResolver {
         let reference = Reference::new(bitcode::global_variable::GlobalVariable {
             identifier: internal_reference.as_ref().identifier.clone(),
             ty: self.resolve_type(internal_reference.as_ref().ty.clone()),
-            initializer: todo!("TODO: Initialize GlobalVariable::initializer"),
-            explicit_ty: self.resolve_type(internal_reference.as_ref().explicit_ty),
-            alignment: internal_reference.as_ref().alignment,
-            linkage: internal_reference.as_ref().linkage,
+            initializer: internal_reference
+                .as_ref()
+                .initializer
+                .clone()
+                .map(|initializer| self.resolve_operand(initializer)),
+            explicit_ty: self.resolve_type(internal_reference.as_ref().explicit_ty.clone()),
+            alignment: internal_reference.as_ref().alignment.clone(),
+            linkage: internal_reference.as_ref().linkage.clone(),
             constant: internal_reference.as_ref().constant,
             visibility: internal_reference.as_ref().visibility.clone(),
-            threadlocal: internal_reference.as_ref().threadlocal,
-            unnamed_addr: internal_reference.as_ref().unnamed_addr,
-            externally_initialized: internal_reference.as_ref().externally_initialized,
-            dll_storage_class: internal_reference.as_ref().dll_storage_class,
+            threadlocal: internal_reference.as_ref().threadlocal.clone(),
+            unnamed_addr: internal_reference.as_ref().unnamed_addr.clone(),
+            externally_initialized: internal_reference.as_ref().externally_initialized.clone(),
+            dll_storage_class: internal_reference.as_ref().dll_storage_class.clone(),
             comdat_id: internal_reference.as_ref().comdat_id,
-            preemption_specifier: internal_reference.as_ref().preemption_specifier,
+            preemption_specifier: internal_reference.as_ref().preemption_specifier.clone(),
             section_name: internal_reference
                 .as_ref()
                 .section_name
+                .clone()
                 .map(|section_name| self.resolve_section_name(section_name)),
         });
 
