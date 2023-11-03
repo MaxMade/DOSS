@@ -475,7 +475,7 @@ impl TryFrom<usize> for BinaryOpcode {
 }
 
 /// Opcodes related to `atomicrmw` instructions.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RMWOperation {
     /// Exchange.
     Xchg = 0,
@@ -699,7 +699,7 @@ impl TryFrom<usize> for BinOpExactFlag {
 }
 
 /// Ordering constraints for atomic operations.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AtomicOrderingCode {
     /// No atomicity grantees.
     NotAtomic = 0,
@@ -760,7 +760,7 @@ impl TryFrom<usize> for AtomicOrderingCode {
 }
 
 /// Synchronization scope.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncScope {
     /// Current thread scope.
     SingleThread = 0,
@@ -794,7 +794,7 @@ impl TryFrom<usize> for SyncScope {
 }
 
 /// Call Makers.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CallMarkersFlag {
     /// Hint (potential) tail call optimization.
     Tail = 0,
@@ -864,7 +864,7 @@ impl CallMarkersFlag {
 /// Compare Instruction Predicates.
 ///
 /// See [`Preicate`](https://github.com/llvm/llvm-project/blob/2e999b7dd1934a44d38c3a753460f1e5a217e9a5/llvm/include/llvm/IR/InstrTypes.h#L719).
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CmpPredicateCodes {
     /// Always false (always folded).
     FCmpFalse = 0,

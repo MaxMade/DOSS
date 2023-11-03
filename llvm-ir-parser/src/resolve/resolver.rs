@@ -154,7 +154,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_function(internal_reference);
     }
 
     /// Resolve `GlobalVariableInternalRef`.
@@ -184,7 +184,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.resolve_instruction(internal_reference);
     }
 
     /// Resolve `LocalVariableInternalRef`.
