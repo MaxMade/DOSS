@@ -274,7 +274,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        todo!();
+        return self.create_and_resolve_metadata(internal_reference);
     }
 
     /// Resolve `OperandInternalRef`.
