@@ -11,7 +11,8 @@ use crate::parser::bitcode_reader;
 /// Module-level assembler statements
 #[derive(Debug, Clone)]
 pub struct Asm {
-    assembler: String,
+    /// Inline Assembly snippet.
+    pub assembler: String,
 }
 
 impl Asm {

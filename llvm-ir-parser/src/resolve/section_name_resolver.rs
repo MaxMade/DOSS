@@ -14,6 +14,18 @@ impl BitcodeResolver {
         &mut self,
         internal_reference: SectionNameInternalRef,
     ) -> SectionNameRef {
+        log::trace!(
+            "Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+        if let Some(reference) = self
+            .section_names
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
         let reference = Reference::new(bitcode::section_name::SectionName {
             name: internal_reference.as_ref().name.clone(),
         });
