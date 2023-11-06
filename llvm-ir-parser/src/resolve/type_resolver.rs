@@ -17,6 +17,18 @@ impl BitcodeResolver {
         &mut self,
         internal_reference: TypeInternalRef,
     ) -> TypeRef {
+        log::trace!(
+            "Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+        if let Some(reference) = self
+            .types
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
         let reference = match &*internal_reference.as_ref() {
             internal_bitcode::blocks::r#type::Type::__UNINITIALIZED => {
                 panic!("Unable to resolve Type::__UNINITIALIZED")

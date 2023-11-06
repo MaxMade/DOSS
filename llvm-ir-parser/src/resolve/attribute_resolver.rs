@@ -10,6 +10,8 @@ impl BitcodeResolver {
         &mut self,
         internal_attribute: &internal_bitcode::blocks::attribute::Attribute,
     ) -> bitcode::attribute::Attribute {
+        log::trace!("Resolving {}", internal_attribute);
+
         let attribute = match internal_attribute {
             internal_bitcode::blocks::attribute::Attribute::Alignment { alignment } => {
                 bitcode::attribute::Attribute::Alignment {

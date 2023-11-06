@@ -14,6 +14,18 @@ impl BitcodeResolver {
         &mut self,
         internal_reference: LocalVariableInternalRef,
     ) -> LocalVariableRef {
+        log::trace!(
+            "Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+        if let Some(reference) = self
+            .local_variables
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
         let reference = Reference::new(bitcode::local_variable::LocalVariable {
             identifier: internal_reference.as_ref().identifier.clone(),
             ty: self.resolve_type(internal_reference.as_ref().ty.clone()),

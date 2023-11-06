@@ -1,5 +1,6 @@
-use llvm_ir_parser::internal_bitcode::bitcode::DumpIR;
+use llvm_ir_parser::bitcode::bitcode::DumpIR;
 use llvm_ir_parser::parser;
+use llvm_ir_parser::resolve::resolver;
 
 use std::io;
 use std::io::Write;
@@ -78,6 +79,8 @@ fn main() -> process::ExitCode {
             return process::ExitCode::FAILURE;
         }
     };
+    let mut resolver = resolver::BitcodeResolver::new();
+    let bitcode = resolver.resolve_bitcode(bitcode);
 
     /* Dump LLVM IR code */
     bitcode.dump_ir(&mut StdioWrapper {});

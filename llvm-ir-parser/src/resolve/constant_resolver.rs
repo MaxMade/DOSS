@@ -15,6 +15,18 @@ impl BitcodeResolver {
         &mut self,
         internal_reference: ConstantInternalRef,
     ) -> ConstantRef {
+        log::trace!(
+            "Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+        if let Some(reference) = self
+            .constants
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
         let reference = match &*internal_reference.as_ref() {
             internal_bitcode::blocks::constant::Constant::SetType { .. } => {
                 panic!("Unable to resolve Constant::SetType")

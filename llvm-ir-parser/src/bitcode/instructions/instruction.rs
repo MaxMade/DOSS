@@ -294,11 +294,6 @@ pub enum Instruction {
     /// See [`atomicrmw` Instruction](https://llvm.org/docs/LangRef.html#cmpxchg-instruction).
     AtomicRMW(atomicrmw::AtomicRMW),
 }
-impl Instruction {
-    pub(crate) fn debug_loc(clone: _) -> Instruction {
-        todo!()
-    }
-}
 
 impl Display for Instruction {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
