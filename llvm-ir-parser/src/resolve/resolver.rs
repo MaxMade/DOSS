@@ -2,7 +2,6 @@
 
 use alloc::collections::BTreeMap;
 
-use crate::internal_bitcode;
 use crate::internal_bitcode::basic_block::BasicBlockInternalRef;
 use crate::internal_bitcode::blocks::comdat::ComdatInternalRef;
 use crate::internal_bitcode::blocks::constant::ConstantInternalRef;
@@ -15,6 +14,7 @@ use crate::internal_bitcode::instructions::instruction::InstructionInternalRef;
 use crate::internal_bitcode::local_variable::LocalVariableInternalRef;
 use crate::internal_bitcode::operand::OperandInternalRef;
 use crate::internal_bitcode::reference::InternalReference;
+use crate::{bitcode, internal_bitcode};
 
 use crate::bitcode::basic_block::BasicBlockRef;
 use crate::bitcode::comdat::ComdatRef;
@@ -106,6 +106,69 @@ impl BitcodeResolver {
         }
     }
 
+    /// Resolve (internal) `Bitcode`.
+    pub fn resolve_bitcode(
+        &mut self,
+        internal_bitcode: internal_bitcode::bitcode::Bitcode,
+    ) -> bitcode::bitcode::Bitcode {
+        bitcode::bitcode::Bitcode {
+            producer: internal_bitcode.producer.clone(),
+            epoch: internal_bitcode.epoch.clone(),
+            version: internal_bitcode.version.clone(),
+            triple: internal_bitcode.triple.clone(),
+            data_layout: internal_bitcode.data_layout.clone(),
+            source_filename: internal_bitcode.source_filename.clone(),
+            vstoffset: internal_bitcode.vstoffset.clone(),
+            assembler: internal_bitcode
+                .assembler
+                .iter()
+                .map(|asm| bitcode::asm::Asm {
+                    assembler: asm.assembler.clone(),
+                })
+                .collect(),
+            types: internal_bitcode
+                .types
+                .iter()
+                .map(|ty| self.resolve_type(ty.clone()))
+                .collect(),
+            global_variables: internal_bitcode
+                .global_variables
+                .iter()
+                .map(|global_var| self.resolve_global_variable(global_var.clone()))
+                .collect(),
+            functions: internal_bitcode
+                .functions
+                .iter()
+                .map(|func| self.resolve_function(func.clone()))
+                .collect(),
+            declared_functions: internal_bitcode
+                .declared_functions
+                .iter()
+                .map(|func| self.resolve_function(func.clone()))
+                .collect(),
+            instructions: internal_bitcode
+                .instructions
+                .iter()
+                .map(|instr| self.resolve_instruction(instr.clone()))
+                .collect(),
+            metadata: internal_bitcode
+                .metadata
+                .iter()
+                .map(|metadata| self.resolve_metadata(metadata.clone()))
+                .collect(),
+            named_metadata: internal_bitcode
+                .named_metadata
+                .iter()
+                .map(|(name, metadata)| (name.clone(), self.resolve_metadata(metadata.clone())))
+                .collect(),
+            comdats: internal_bitcode
+                .comdats
+                .iter()
+                .map(|comdat| self.resolve_comdat(comdat.clone()))
+                .collect(),
+        }
+    }
+
     /// Resolve `BasicBlockInternalRef`.
     pub fn resolve_basic_block(
         &mut self,
@@ -184,7 +247,7 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
-        return self.resolve_instruction(internal_reference);
+        return self.create_and_resolve_instruction(internal_reference);
     }
 
     /// Resolve `LocalVariableInternalRef`.

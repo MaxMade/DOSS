@@ -14,6 +14,18 @@ impl BitcodeResolver {
         &mut self,
         internal_reference: BasicBlockInternalRef,
     ) -> BasicBlockRef {
+        log::trace!(
+            "Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+        if let Some(reference) = self
+            .basic_blocks
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
         let reference = Reference::new(bitcode::basic_block::BasicBlock {
             id: internal_reference.as_ref().id.clone(),
             instructions: internal_reference

@@ -13,6 +13,18 @@ impl BitcodeResolver {
         &mut self,
         internal_reference: OperandInternalRef,
     ) -> OperandRef {
+        log::trace!(
+            "Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+        if let Some(reference) = self
+            .operands
+            .get(&LookupWrapper::new(internal_reference.clone()))
+        {
+            return reference.clone();
+        }
+
         let reference = match &*internal_reference.as_ref() {
             crate::internal_bitcode::operand::Operand::__UNINITIALIZED => {
                 panic!("Unable to resolve Operand::__UNINITIALIZED")
