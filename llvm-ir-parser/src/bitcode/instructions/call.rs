@@ -1,11 +1,13 @@
 //! Call instruction.
 
+use crate::bitcode::function;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::bitcode::r#type::Typed;
+use crate::bitcode::reference;
 use crate::parser::codes::opcode;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -34,7 +36,7 @@ pub struct Call {
     /// Called function type
     pub ty: ty::TypeRef,
     /// Invoked function
-    pub func: operand::OperandRef,
+    pub func: reference::WeakReference<function::Function>,
     /// Destination operand.
     pub dst_operand: Option<operand::OperandRef>,
     /// Parameters.
@@ -51,7 +53,7 @@ impl Call {
     /// Create new `call` instruction.
     pub fn new(
         ty: ty::TypeRef,
-        func: operand::OperandRef,
+        func: reference::WeakReference<function::Function>,
         dst_operand: Option<operand::OperandRef>,
         parameters: Vec<operand::OperandRef>,
         variadic: bool,

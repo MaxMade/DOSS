@@ -84,11 +84,16 @@ impl BitcodeResolver {
             ) => self.create_and_resolve_instruction_atomic_rmw(atomic_rmw),
         };
 
-        let previous = self.instructions.insert(
+        if let Some(_) = self.instructions.insert(
             LookupWrapper::new(internal_reference.clone()),
             reference.clone(),
-        );
-        assert!(previous.is_none());
+        ) {
+            panic!(
+                "Resolving {} (@{:p}): Already resolved",
+                internal_reference,
+                internal_reference.as_ptr()
+            );
+        };
 
         return reference;
     }
@@ -157,11 +162,16 @@ impl BitcodeResolver {
         &mut self,
         call: &internal_bitcode::instructions::call::Call,
     ) -> InstructionRef {
+        let func = match &*call.func.as_ref() {
+            internal_bitcode::operand::Operand::Function(func) => func.clone(),
+            _ => panic!("Expected Operand::Function"),
+        };
+
         Reference::new(bitcode::instructions::instruction::Instruction::Call(
             bitcode::instructions::call::Call {
                 pc: call.pc.clone(),
                 ty: self.create_and_resolve_type(call.ty.clone()),
-                func: self.create_and_resolve_operand(call.func.clone()),
+                func: self.create_and_resolve_function_operand(func),
                 dst_operand: call
                     .dst_operand
                     .clone()

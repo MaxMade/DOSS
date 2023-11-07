@@ -297,5 +297,8 @@ impl Typed for Function {
     }
 }
 
-/// Mutable (shared) reference for functions.
+/// Shared reference for functions.
 pub type FunctionRef = reference::Reference<Function>;
+
+/// Weak (shared) reference for functions.
+pub type FunctionWeakRef = reference::WeakReference<Function>;
