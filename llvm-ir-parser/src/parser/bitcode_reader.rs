@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 use core::marker::PhantomData;
 use core::mem;
 
+use crate::bitcode;
 use crate::error;
 use crate::internal_bitcode;
 use crate::internal_bitcode::abbreviation_definition;
@@ -41,6 +42,7 @@ use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::program_counter::ProgramCounter;
 
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
+use crate::resolve::resolver;
 
 /// Initial abbreviation definition width.
 ///
@@ -342,7 +344,7 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// println!("Producer of bitcode file: {}", bitcode.producer);
     /// ```
-    pub fn parse(&mut self) -> Result<internal_bitcode::bitcode::Bitcode, error::ParserError> {
+    pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::ParserError> {
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
             log::error!("Unable to verify magic string: {}", error);
@@ -534,6 +536,8 @@ impl<'a> BitcodeReader<'a> {
 
         /* TODO: Perform cleanup */
 
+        let mut resolver = resolver::BitcodeResolver::new();
+        let bitcode = resolver.resolve_bitcode(bitcode);
         Ok(bitcode)
     }
 
