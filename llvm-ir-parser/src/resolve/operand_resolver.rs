@@ -32,9 +32,11 @@ impl BitcodeResolver {
             crate::internal_bitcode::operand::Operand::Constant(constant) => OperandRef::new(
                 bitcode::operand::Operand::Constant(self.resolve_constant(constant.clone())),
             ),
-            crate::internal_bitcode::operand::Operand::Function(function) => OperandRef::new(
-                bitcode::operand::Operand::Function(self.resolve_function(function.clone())),
-            ),
+            crate::internal_bitcode::operand::Operand::Function(function) => {
+                OperandRef::new(bitcode::operand::Operand::Function(
+                    self.resolve_function_operand(function.clone()),
+                ))
+            }
             crate::internal_bitcode::operand::Operand::GlobalVariable(global_variable) => {
                 OperandRef::new(bitcode::operand::Operand::GlobalVariable(
                     self.resolve_global_variable(global_variable.clone()),
@@ -47,11 +49,22 @@ impl BitcodeResolver {
             }
         };
 
-        let previous = self.operands.insert(
+        if let Some(_) = self.operands.insert(
             LookupWrapper::new(internal_reference.clone()),
             reference.clone(),
-        );
-        assert!(previous.is_none());
+        ) {
+            panic!(
+                "While resolving, found previous definition for {} (@{:p})",
+                internal_reference,
+                internal_reference.as_ptr()
+            );
+
+            // log::warn!(
+            //     "While resolving, found previous definition for {} (@{:p})",
+            //     internal_reference,
+            //     internal_reference.as_ptr()
+            // );
+        }
 
         return reference;
     }
