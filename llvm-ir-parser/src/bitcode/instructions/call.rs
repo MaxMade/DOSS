@@ -36,7 +36,7 @@ pub struct Call {
     /// Called function type
     pub ty: ty::TypeRef,
     /// Invoked function
-    pub func: reference::WeakReference<function::Function>,
+    pub func: operand::OperandRef,
     /// Destination operand.
     pub dst_operand: Option<operand::OperandRef>,
     /// Parameters.
@@ -53,7 +53,7 @@ impl Call {
     /// Create new `call` instruction.
     pub fn new(
         ty: ty::TypeRef,
-        func: reference::WeakReference<function::Function>,
+        func: operand::OperandRef,
         dst_operand: Option<operand::OperandRef>,
         parameters: Vec<operand::OperandRef>,
         variadic: bool,
@@ -148,9 +148,11 @@ impl Display for Call {
                 operand::Operand::Constant(entry) => {
                     alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }
-                operand::Operand::Function(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
-                }
+                operand::Operand::Function(entry) => alloc::fmt::format(core::format_args!(
+                    "{} {}",
+                    entry.upgrade().unwrap().as_ref().typed(),
+                    entry
+                )),
                 operand::Operand::GlobalVariable(entry) => {
                     alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }

@@ -19,7 +19,7 @@ impl BitcodeResolver {
         internal_reference: FunctionInternalRef,
     ) -> FunctionRef {
         log::trace!(
-            "Resolving {} (@{:p})",
+            "Resolving {} (@{:p}) as FunctionRef",
             internal_reference,
             internal_reference.as_ptr()
         );
@@ -100,7 +100,7 @@ impl BitcodeResolver {
         internal_reference: FunctionInternalRef,
     ) -> FunctionWeakRef {
         log::trace!(
-            "Resolving {} (@{:p})",
+            "Resolving {} (@{:p}) as FunctionWeakRef",
             internal_reference,
             internal_reference.as_ptr()
         );
