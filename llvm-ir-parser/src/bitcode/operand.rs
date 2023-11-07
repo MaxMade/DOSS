@@ -23,7 +23,7 @@ pub enum Operand {
     /// Function.
     ///
     /// See [Function](crate::bitcode::blocks::function::Function).
-    Function(function::FunctionRef),
+    Function(function::FunctionWeakRef),
     /// Global Variable.
     ///
     /// See [Constant](crate::bitcode::blocks::global_variable::GlobalVariable).
@@ -54,7 +54,7 @@ impl Operand {
     pub fn size(&self) -> usize {
         match self {
             Operand::Constant(operand) => operand.as_ref().size(),
-            Operand::Function(operand) => operand.typed().as_ref().size(),
+            Operand::Function(operand) => operand.upgrade().unwrap().typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
             Operand::LocalVariable(operand) => operand.as_ref().size(),
         }
@@ -101,7 +101,7 @@ impl Typed for Operand {
     fn typed(&self) -> ty::TypeRef {
         match self {
             Operand::Constant(entry) => entry.typed(),
-            Operand::Function(entry) => entry.typed(),
+            Operand::Function(entry) => entry.upgrade().unwrap().typed(),
             Operand::GlobalVariable(entry) => entry.typed(),
             Operand::LocalVariable(entry) => entry.typed(),
         }

@@ -157,7 +157,6 @@ impl BitcodeResolver {
             .map(|global_var| self.resolve_global_variable(global_var.clone()))
             .collect();
 
-
         let functions: Vec<_> = internal_bitcode
             .functions
             .iter()
