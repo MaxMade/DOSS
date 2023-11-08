@@ -62,11 +62,11 @@ impl Alloca {
     ///     value: 1
     /// });
     /// let operand_src =
-    ///     Operand::new(Operand::Constant(const_src.clone()));
+    ///     Operand::Constant(const_src.clone());
     ///
     /// /* Define destination operand */
     /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_ptr).unwrap());
-    /// let operand_dst = Operand::new(Operand::LocalVariable(local_var_dst));
+    /// let operand_dst = Operand::LocalVariable(local_var_dst);
     ///
     /// let alloca = Alloca::new(ty_i32.clone(), operand_dst, operand_src,
     /// ty_i32.as_ref().alignment());

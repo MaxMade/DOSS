@@ -72,11 +72,11 @@ impl Gep {
     ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
     ///  */
     /// let local_var_src = LocalVariableRef::new(LocalVariable::new(0, ty_ptr.clone()).unwrap());
-    /// let operand_src = Operand::new(Operand::LocalVariable(local_var_src));
+    /// let operand_src = Operand::LocalVariable(local_var_src);
     ///
     /// /* Define destination operand */
     /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(1, ty_ptr.clone()).unwrap());
-    /// let operand_dst = Operand::new(Operand::LocalVariable(local_var_dst));
+    /// let operand_dst = Operand::LocalVariable(local_var_dst);
     ///
     /// /* Define offsets */
     /// let const_offset_0 = ConstantRef::new(Constant::Integer {
@@ -84,14 +84,14 @@ impl Gep {
     ///     value: 0
     /// });
     /// let operand_offset_0 =
-    ///     Operand::new(Operand::Constant(const_offset_0.clone()));
+    ///     Operand::Constant(const_offset_0.clone());
     ///
     /// let const_offset_1 = ConstantRef::new(Constant::Integer {
     ///     ty: ty_i32.clone(),
     ///     value: 1
     /// });
     /// let operand_offset_1 =
-    ///     Operand::new(Operand::Constant(const_offset_1.clone()));
+    ///     Operand::Constant(const_offset_1.clone());
     ///
     /// let gep = Gep::new(
     ///     true,

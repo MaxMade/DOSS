@@ -38,13 +38,13 @@ impl Operand {
     ///
     /// # Examples
     /// ```
-    /// use llvm_ir_parser::bitcode::operand::{Operand, OperandRef};
+    /// use llvm_ir_parser::bitcode::operand::Operand;
     /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
     /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     ///
     /// let ty = TypeRef::new(Type::Integer { width: 32 });
     /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
-    /// let operand = OperandRef::new(Operand::Constant(constant));
+    /// let operand = Operand::Constant(constant);
     /// assert!(operand.size() == 4);
     /// ```
     ///
@@ -63,13 +63,13 @@ impl Operand {
     ///
     /// # Examples
     /// ```
-    /// use llvm_ir_parser::bitcode::operand::{Operand, OperandRef};
+    /// use llvm_ir_parser::bitcode::operand::Operand;
     /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
     /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     ///
     /// let ty = TypeRef::new(Type::Integer { width: 8 });
     /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
-    /// let operand = OperandRef::new(Operand::Constant(constant));
+    /// let operand = Operand::Constant(constant);
     /// assert!(operand.alignment() == 1);
     /// ```
     ///
