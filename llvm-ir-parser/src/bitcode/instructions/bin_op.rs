@@ -62,7 +62,7 @@ impl BinOp {
     ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
     ///  */
     /// let local_var_left_src = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
-    /// let operand_left_src = Operand::new(Operand::LocalVariable(local_var_left_src));
+    /// let operand_left_src = Operand::LocalVariable(local_var_left_src);
     ///
     /// /* Define right source operand
     ///  *
@@ -70,12 +70,12 @@ impl BinOp {
     ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
     ///  */
     /// let local_var_right_src = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
-    /// let operand_right_src = Operand::new(Operand::LocalVariable(local_var_right_src));
+    /// let operand_right_src = Operand::LocalVariable(local_var_right_src);
     ///
     /// /* Define destination source operand
     ///  */
     /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
-    /// let operand_dst = Operand::new(Operand::LocalVariable(local_var_dst));
+    /// let operand_dst = Operand::LocalVariable(local_var_dst);
     ///
     /// let bin_op_add = BinOp::new(operand_dst, operand_left_src, operand_right_src,
     ///     BinaryOpcode::Add, false, false, false);

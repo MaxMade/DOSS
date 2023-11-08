@@ -73,7 +73,7 @@ impl Br {
     ///
     /// /* Define condition operand */
     /// let local_var_cond = LocalVariableRef::new(LocalVariable::new(0, ty_i32).unwrap());
-    /// let operand_cond = Operand::new(Operand::LocalVariable(local_var_cond));
+    /// let operand_cond = Operand::LocalVariable(local_var_cond);
     ///
     /// /* Create new unique basic block ID */
     /// let basic_block_id: BasicBlockID = 1; // Jump to Basic Block 1
