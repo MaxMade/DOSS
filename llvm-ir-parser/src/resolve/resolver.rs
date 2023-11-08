@@ -25,7 +25,6 @@ use crate::bitcode::global_variable::GlobalVariableRef;
 use crate::bitcode::instructions::instruction::InstructionRef;
 use crate::bitcode::local_variable::LocalVariableRef;
 use crate::bitcode::metadata::MetadataRef;
-use crate::bitcode::operand::OperandRef;
 use crate::bitcode::r#type::TypeRef;
 use crate::bitcode::section_name::SectionNameRef;
 
@@ -90,9 +89,6 @@ pub struct BitcodeResolver {
     pub(in crate::resolve) metadata:
         BTreeMap<LookupWrapper<internal_bitcode::blocks::metadata::Metadata>, MetadataRef>,
 
-    pub(in crate::resolve) operands:
-        BTreeMap<LookupWrapper<internal_bitcode::operand::Operand>, OperandRef>,
-
     pub(in crate::resolve) section_names: BTreeMap<
         LookupWrapper<internal_bitcode::blocks::section_name::SectionName>,
         SectionNameRef,
@@ -115,7 +111,6 @@ impl BitcodeResolver {
             instructions: BTreeMap::new(),
             local_variables: BTreeMap::new(),
             metadata: BTreeMap::new(),
-            operands: BTreeMap::new(),
             section_names: BTreeMap::new(),
             types: BTreeMap::new(),
         }
@@ -329,14 +324,10 @@ impl BitcodeResolver {
     }
 
     /// Resolve `OperandInternalRef`.
-    pub fn resolve_operand(&mut self, internal_reference: OperandInternalRef) -> OperandRef {
-        if let Some(reference) = self
-            .operands
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
-            return reference.clone();
-        }
-
+    pub fn resolve_operand(
+        &mut self,
+        internal_reference: OperandInternalRef,
+    ) -> bitcode::operand::Operand {
         return self.create_and_resolve_operand(internal_reference);
     }
 

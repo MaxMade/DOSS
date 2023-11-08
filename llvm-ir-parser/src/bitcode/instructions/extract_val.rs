@@ -29,9 +29,9 @@ pub struct ExtractValue {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Offsets.
     pub indices: Vec<usize>,
 }
@@ -39,8 +39,8 @@ pub struct ExtractValue {
 impl ExtractValue {
     /// Create new `extractvalue` instruction.
     pub fn new(
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
+        src_operand: operand::Operand,
+        dst_operand: operand::Operand,
         indices: Vec<usize>,
     ) -> Self {
         Self {
@@ -69,11 +69,11 @@ impl BinaryInstruction for ExtractValue {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -89,7 +89,7 @@ impl UnaryInstruction for ExtractValue {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         self.src_operand.clone()
     }
 }
@@ -99,7 +99,7 @@ impl HasDestinationOperand for ExtractValue {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -110,7 +110,7 @@ impl Display for ExtractValue {
             f,
             "{} = extractvalue {} {},",
             self.dst_operand,
-            self.src_operand.as_ref().typed(),
+            self.src_operand.typed(),
             self.src_operand
         )?;
 

@@ -82,9 +82,9 @@ pub struct CastOp {
     /// Source type.
     pub src_ty: ty::TypeRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Cast opcode
     pub opcode: codes::opcode::CastOpcode,
 }
@@ -94,8 +94,8 @@ impl CastOp {
     pub fn new(
         dst_ty: ty::TypeRef,
         src_ty: ty::TypeRef,
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_operand: operand::Operand,
+        src_operand: operand::Operand,
         opcode: codes::opcode::CastOpcode,
     ) -> Self {
         Self {
@@ -126,11 +126,11 @@ impl BinaryInstruction for CastOp {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -146,7 +146,7 @@ impl UnaryInstruction for CastOp {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         self.src_operand.clone()
     }
 }
@@ -156,7 +156,7 @@ impl HasDestinationOperand for CastOp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }

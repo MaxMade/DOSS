@@ -29,12 +29,12 @@ pub struct Ret {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Optional return value.
-    pub operand: Option<operand::OperandRef>,
+    pub operand: Option<operand::Operand>,
 }
 
 impl Ret {
     /// Create new `ret` instruction.
-    pub fn new(operand: Option<operand::OperandRef>) -> Self {
+    pub fn new(operand: Option<operand::Operand>) -> Self {
         Self { pc: 0, operand }
     }
 }
@@ -56,11 +56,11 @@ impl BinaryInstruction for Ret {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -76,7 +76,7 @@ impl UnaryInstruction for Ret {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -86,7 +86,7 @@ impl HasDestinationOperand for Ret {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -94,7 +94,7 @@ impl HasDestinationOperand for Ret {
 impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(operand) = &self.operand {
-            write!(f, "ret {} {}", operand.as_ref().typed(), operand)
+            write!(f, "ret {} {}", operand.typed(), operand)
         } else {
             write!(f, "ret void")
         }
