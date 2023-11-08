@@ -17,15 +17,15 @@ use crate::bitcode::r#type::Typed;
 pub enum Operand {
     /// Constant.
     ///
-    /// See [Constant](crate::bitcode::blocks::constant::Constant).
+    /// See [Constant](crate::bitcode::constant::Constant).
     Constant(constant::ConstantRef),
     /// Function.
     ///
-    /// See [Function](crate::bitcode::blocks::function::Function).
+    /// See [Function](crate::bitcode::function::Function).
     Function(function::FunctionWeakRef),
     /// Global Variable.
     ///
-    /// See [Constant](crate::bitcode::blocks::global_variable::GlobalVariable).
+    /// See [Constant](crate::bitcode::global_variable::GlobalVariable).
     GlobalVariable(global_variable::GlobalVariableRef),
     /// Local Variable.
     ///

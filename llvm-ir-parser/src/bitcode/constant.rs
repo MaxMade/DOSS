@@ -193,7 +193,7 @@ impl Constant {
     /// * `Constant::SetType`
     /// * `Constant::CeCast`
     /// Besides, the underlying call to Type::alignment() may panic as well.
-    /// For more details, see [Type::size](crate::bitcode::blocks::type::Type::size)).
+    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
     pub fn alignment(&self) -> usize {
         match self {
             Constant::Null { ty } => ty.as_ref().alignment(),
