@@ -54,11 +54,11 @@ impl BinaryInstruction for Unreachable {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -74,7 +74,7 @@ impl UnaryInstruction for Unreachable {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -84,7 +84,7 @@ impl HasDestinationOperand for Unreachable {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         panic!()
     }
 }

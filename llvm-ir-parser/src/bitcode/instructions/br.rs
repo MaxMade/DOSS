@@ -32,7 +32,7 @@ pub struct Br {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// (Optional) Condition variable.
-    pub condition: Option<operand::OperandRef>,
+    pub condition: Option<operand::Operand>,
 
     /// Unconditional destination target using BasicBlockID.
     pub dst_label: Option<basic_block::BasicBlockID>,
@@ -65,7 +65,7 @@ impl Br {
     /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     /// use llvm_ir_parser::bitcode::program_counter::PCOffset;
     /// use llvm_ir_parser::bitcode::instructions::br::Br;
-    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::operand::Operand;
     /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
     ///
     /// /* Add type definitions */
@@ -73,7 +73,7 @@ impl Br {
     ///
     /// /* Define condition operand */
     /// let local_var_cond = LocalVariableRef::new(LocalVariable::new(0, ty_i32).unwrap());
-    /// let operand_cond = OperandRef::new(Operand::LocalVariable(local_var_cond));
+    /// let operand_cond = Operand::new(Operand::LocalVariable(local_var_cond));
     ///
     /// /* Create new unique basic block ID */
     /// let basic_block_id: BasicBlockID = 1; // Jump to Basic Block 1
@@ -83,7 +83,7 @@ impl Br {
     /// None, None);
     /// ```
     pub fn new(
-        condition: Option<operand::OperandRef>,
+        condition: Option<operand::Operand>,
         dst_label: Option<basic_block::BasicBlockID>,
         if_true_dst_label: Option<basic_block::BasicBlockID>,
         if_false_dst_label: Option<basic_block::BasicBlockID>,
@@ -121,11 +121,11 @@ impl BinaryInstruction for Br {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -141,7 +141,7 @@ impl UnaryInstruction for Br {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -151,7 +151,7 @@ impl HasDestinationOperand for Br {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         panic!();
     }
 }

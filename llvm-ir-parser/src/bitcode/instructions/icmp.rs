@@ -31,11 +31,11 @@ pub struct ICmp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Left source operand.
-    pub left_src_operand: operand::OperandRef,
+    pub left_src_operand: operand::Operand,
     /// Right source operand.
-    pub right_src_operand: operand::OperandRef,
+    pub right_src_operand: operand::Operand,
     /// Comparision kind.
     pub kind: codes::opcode::CmpPredicateCodes,
 }
@@ -43,9 +43,9 @@ pub struct ICmp {
 impl ICmp {
     /// Create new `icmp` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        left_src_operand: operand::OperandRef,
-        right_src_operand: operand::OperandRef,
+        dst_operand: operand::Operand,
+        left_src_operand: operand::Operand,
+        right_src_operand: operand::Operand,
         kind: codes::opcode::CmpPredicateCodes,
     ) -> Self {
         Self {
@@ -75,11 +75,11 @@ impl BinaryInstruction for ICmp {
         true
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         self.left_src_operand.clone()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         self.right_src_operand.clone()
     }
 }
@@ -95,7 +95,7 @@ impl UnaryInstruction for ICmp {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -105,7 +105,7 @@ impl HasDestinationOperand for ICmp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -117,7 +117,7 @@ impl Display for ICmp {
             "{} = icmp {} {} {}, {}",
             self.dst_operand,
             self.kind,
-            self.left_src_operand.as_ref().typed(),
+            self.left_src_operand.typed(),
             self.left_src_operand,
             self.right_src_operand
         )

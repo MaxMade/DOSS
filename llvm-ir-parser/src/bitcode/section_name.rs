@@ -3,8 +3,8 @@
 use alloc::string::String;
 use core::fmt;
 
+use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::reference;
-use crate::internal_bitcode::bitcode::DumpIR;
 
 /// Section name.
 #[derive(Debug, Clone)]

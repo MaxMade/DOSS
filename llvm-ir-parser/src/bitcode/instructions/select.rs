@@ -30,25 +30,25 @@ pub struct Select {
     pub(crate) pc: program_counter::PC,
 
     /// Condition variable.
-    pub condition: operand::OperandRef,
+    pub condition: operand::Operand,
 
     /// Destination operand
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
 
     /// Source operand (in case of `dest_operand` evaluates to true).
-    pub true_operand: operand::OperandRef,
+    pub true_operand: operand::Operand,
 
     /// Source operand (in case of `dest_operand` evaluates to false).
-    pub false_operand: operand::OperandRef,
+    pub false_operand: operand::Operand,
 }
 
 impl Select {
     /// Create new `select` instruction.
     pub fn new(
-        condition: operand::OperandRef,
-        dst_operand: operand::OperandRef,
-        true_operand: operand::OperandRef,
-        false_operand: operand::OperandRef,
+        condition: operand::Operand,
+        dst_operand: operand::Operand,
+        true_operand: operand::Operand,
+        false_operand: operand::Operand,
     ) -> Self {
         Self {
             pc: 0,
@@ -77,11 +77,11 @@ impl BinaryInstruction for Select {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -97,7 +97,7 @@ impl UnaryInstruction for Select {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -107,7 +107,7 @@ impl HasDestinationOperand for Select {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         return self.dst_operand.clone();
     }
 }
@@ -118,11 +118,11 @@ impl Display for Select {
             f,
             "{} = select {} {}, {} {}, {} {}",
             self.dst_operand,
-            self.condition.as_ref().typed(),
+            self.condition.typed(),
             self.condition,
-            self.true_operand.as_ref().typed(),
+            self.true_operand.typed(),
             self.true_operand,
-            self.false_operand.as_ref().typed(),
+            self.false_operand.typed(),
             self.false_operand
         )
     }

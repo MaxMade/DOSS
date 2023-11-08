@@ -8,7 +8,6 @@ use crate::bitcode::global_variable;
 use crate::bitcode::local_variable;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
-use crate::bitcode::reference;
 
 /// Instruction Operand
 ///
@@ -46,17 +45,17 @@ impl Operand {
     /// let ty = TypeRef::new(Type::Integer { width: 32 });
     /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
     /// let operand = OperandRef::new(Operand::Constant(constant));
-    /// assert!(operand.as_ref().size() == 4);
+    /// assert!(operand.size() == 4);
     /// ```
     ///
     /// # Panics
     /// This function will panic if `Operand::__UNINITIALIZED` is passed.
     pub fn size(&self) -> usize {
         match self {
-            Operand::Constant(operand) => operand.as_ref().size(),
+            Operand::Constant(operand) => operand.size(),
             Operand::Function(operand) => operand.upgrade().unwrap().typed().as_ref().size(),
-            Operand::GlobalVariable(operand) => operand.as_ref().size(),
-            Operand::LocalVariable(operand) => operand.as_ref().size(),
+            Operand::GlobalVariable(operand) => operand.size(),
+            Operand::LocalVariable(operand) => operand.size(),
         }
     }
 
@@ -71,17 +70,17 @@ impl Operand {
     /// let ty = TypeRef::new(Type::Integer { width: 8 });
     /// let constant = ConstantRef::new(Constant::Integer { ty, value: 42 });
     /// let operand = OperandRef::new(Operand::Constant(constant));
-    /// assert!(operand.as_ref().alignment() == 1);
+    /// assert!(operand.alignment() == 1);
     /// ```
     ///
     /// # Panics
     /// This function will panic if `Operand::__UNINITIALIZED` is passed.
     pub fn alignment(&self) -> usize {
         match self {
-            Operand::Constant(operand) => operand.as_ref().alignment(),
+            Operand::Constant(operand) => operand.alignment(),
             Operand::Function(_) => panic!("Unable to determine alignment of Function"),
-            Operand::GlobalVariable(operand) => operand.as_ref().alignment(),
-            Operand::LocalVariable(operand) => operand.as_ref().alignment(),
+            Operand::GlobalVariable(operand) => operand.alignment(),
+            Operand::LocalVariable(operand) => operand.alignment(),
         }
     }
 }
@@ -104,42 +103,6 @@ impl Typed for Operand {
             Operand::Function(entry) => entry.upgrade().unwrap().typed(),
             Operand::GlobalVariable(entry) => entry.typed(),
             Operand::LocalVariable(entry) => entry.typed(),
-        }
-    }
-}
-
-/// Shared (mutable) local variable reference.
-pub type OperandRef = reference::Reference<Operand>;
-
-impl TryFrom<OperandRef> for local_variable::LocalVariableRef {
-    type Error = ();
-
-    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
-        match &*value.as_ref() {
-            Operand::LocalVariable(local_variable) => Ok(local_variable.clone()),
-            _ => Err(()),
-        }
-    }
-}
-
-impl TryFrom<OperandRef> for global_variable::GlobalVariableRef {
-    type Error = ();
-
-    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
-        match &*value.as_ref() {
-            Operand::GlobalVariable(global_variable) => Ok(global_variable.clone()),
-            _ => Err(()),
-        }
-    }
-}
-
-impl TryFrom<OperandRef> for constant::ConstantRef {
-    type Error = ();
-
-    fn try_from(value: OperandRef) -> Result<Self, Self::Error> {
-        match &*value.as_ref() {
-            Operand::Constant(constant) => Ok(constant.clone()),
-            _ => Err(()),
         }
     }
 }

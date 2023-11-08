@@ -32,17 +32,17 @@ pub struct Phi {
     pub(crate) pc: program_counter::PC,
 
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
 
     /// Source operands.
-    pub src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
+    pub src_operands: Vec<(basic_block::BasicBlockID, operand::Operand)>,
 }
 
 impl Phi {
     /// Create new `phi` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        src_operands: Vec<(basic_block::BasicBlockID, operand::OperandRef)>,
+        dst_operand: operand::Operand,
+        src_operands: Vec<(basic_block::BasicBlockID, operand::Operand)>,
     ) -> Self {
         Self {
             pc: 0,
@@ -69,11 +69,11 @@ impl BinaryInstruction for Phi {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -89,7 +89,7 @@ impl UnaryInstruction for Phi {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -99,7 +99,7 @@ impl HasDestinationOperand for Phi {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -110,7 +110,7 @@ impl Display for Phi {
             f,
             "{} = phi {} {}",
             self.dst_operand,
-            self.dst_operand.as_ref().typed(),
+            self.dst_operand.typed(),
             self.src_operands
                 .iter()
                 .map(

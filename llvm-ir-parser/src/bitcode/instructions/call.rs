@@ -1,13 +1,11 @@
 //! Call instruction.
 
-use crate::bitcode::function;
 use crate::bitcode::instructions::instruction::AtomicInstruction;
 use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::bitcode::r#type::Typed;
-use crate::bitcode::reference;
 use crate::parser::codes::opcode;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -36,11 +34,11 @@ pub struct Call {
     /// Called function type
     pub ty: ty::TypeRef,
     /// Invoked function
-    pub func: operand::OperandRef,
+    pub func: operand::Operand,
     /// Destination operand.
-    pub dst_operand: Option<operand::OperandRef>,
+    pub dst_operand: Option<operand::Operand>,
     /// Parameters.
-    pub parameters: Vec<operand::OperandRef>,
+    pub parameters: Vec<operand::Operand>,
     /// Variadic Flag.
     pub variadic: bool,
     /// Call marker.
@@ -53,9 +51,9 @@ impl Call {
     /// Create new `call` instruction.
     pub fn new(
         ty: ty::TypeRef,
-        func: operand::OperandRef,
-        dst_operand: Option<operand::OperandRef>,
-        parameters: Vec<operand::OperandRef>,
+        func: operand::Operand,
+        dst_operand: Option<operand::Operand>,
+        parameters: Vec<operand::Operand>,
         variadic: bool,
         call_markers: Vec<opcode::CallMarkersFlag>,
     ) -> Self {
@@ -88,11 +86,11 @@ impl BinaryInstruction for Call {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -108,7 +106,7 @@ impl UnaryInstruction for Call {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -118,8 +116,8 @@ impl HasDestinationOperand for Call {
         self.dst_operand.is_some()
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
-        self.dst_operand.as_ref().unwrap().clone()
+    fn get_destination_operand(&self) -> operand::Operand {
+        self.dst_operand.clone().unwrap()
     }
 }
 
@@ -132,7 +130,7 @@ impl Display for Call {
         }
 
         if let Some(dst_operand) = &self.dst_operand {
-            write!(f, " {}", dst_operand.as_ref().typed())?;
+            write!(f, " {}", dst_operand.typed())?;
         } else {
             write!(f, " void")?;
         }
@@ -144,7 +142,7 @@ impl Display for Call {
         let parameter_list: Vec<String> = self
             .parameters
             .iter()
-            .map(|e| match &*e.as_ref() {
+            .map(|e| match e {
                 operand::Operand::Constant(entry) => {
                     alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
                 }

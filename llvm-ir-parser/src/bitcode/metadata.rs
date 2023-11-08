@@ -33,7 +33,7 @@ pub enum Metadata {
     /// See [MetaDataCodes](https://llvm.org/doxygen/namespacellvm_1_1bitc.html#a1439ec3246fdaf3a3b4fb4f4e2683c5c).
     Value {
         /// Underlying value.
-        value: operand::OperandRef,
+        value: operand::Operand,
     },
 
     /// Metadata describing a compile unit.

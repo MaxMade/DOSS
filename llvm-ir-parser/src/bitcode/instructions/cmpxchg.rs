@@ -30,13 +30,13 @@ pub struct CompareExchange {
     pub(crate) pc: program_counter::PC,
 
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Expected value.
-    pub expected_value: operand::OperandRef,
+    pub expected_value: operand::Operand,
     /// Next value.
-    pub next_value: operand::OperandRef,
+    pub next_value: operand::Operand,
 
     /// Volatile flag.
     pub volatile: bool,
@@ -57,10 +57,10 @@ pub struct CompareExchange {
 impl CompareExchange {
     /// Create new `cmpxchg` instruction.
     pub fn new(
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
-        expected_value: operand::OperandRef,
-        next_value: operand::OperandRef,
+        src_operand: operand::Operand,
+        dst_operand: operand::Operand,
+        expected_value: operand::Operand,
+        next_value: operand::Operand,
         volatile: bool,
         weak: bool,
         ssid: parser::codes::opcode::SyncScope,
@@ -101,11 +101,11 @@ impl BinaryInstruction for CompareExchange {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -121,7 +121,7 @@ impl UnaryInstruction for CompareExchange {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         self.src_operand.clone()
     }
 }
@@ -131,7 +131,7 @@ impl HasDestinationOperand for CompareExchange {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -152,15 +152,10 @@ impl Display for CompareExchange {
         write!(
             f,
             "{} {}, ",
-            self.expected_value.as_ref().typed(),
+            self.expected_value.typed(),
             self.expected_value
         )?;
-        write!(
-            f,
-            "{} {} ",
-            self.next_value.as_ref().typed(),
-            self.next_value
-        )?;
+        write!(f, "{} {} ", self.next_value.typed(), self.next_value)?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
         write!(f, "{} ", self.success_ordering)?;
         write!(f, "{}, ", self.failure_ordering)?;

@@ -49,7 +49,7 @@ pub enum Constant {
         /// Underlying type.
         ty: ty::TypeRef,
         /// Underlying values.
-        values: Vec<operand::OperandRef>,
+        values: Vec<operand::Operand>,
     },
     /// A (C-style) string value.
     String {
@@ -63,9 +63,9 @@ pub enum Constant {
         /// Binary opcode.
         opcode: codes::opcode::BinaryOpcode,
         /// Underlying (left) value.
-        left_src_operand: operand::OperandRef,
+        left_src_operand: operand::Operand,
         /// Underlying (right) value.
-        right_src_operand: operand::OperandRef,
+        right_src_operand: operand::Operand,
     },
     /// The result of an `cast` operation.
     CeCast {
@@ -75,7 +75,7 @@ pub enum Constant {
         /// Underlying type.
         ty: ty::TypeRef,
         /// Underlying value.
-        operand: operand::OperandRef,
+        operand: operand::Operand,
     },
     // CeGep,
     // CeSelect,
@@ -91,16 +91,16 @@ pub enum Constant {
         /// Underlying type.
         base_ty: ty::TypeRef,
         /// Underlying source operand.
-        src_operand: operand::OperandRef,
+        src_operand: operand::Operand,
         /// List of offset operands.
-        offsets: Vec<operand::OperandRef>,
+        offsets: Vec<operand::Operand>,
     },
     /// Blockaddress,
     Data {
         /// Underlying type.
         ty: ty::TypeRef,
         /// Underlying values.
-        values: Vec<operand::OperandRef>,
+        values: Vec<operand::Operand>,
     },
     // CeGepWithInrangeIndex,
     // CeUnop,
@@ -172,7 +172,7 @@ impl Constant {
             Constant::Undef { ty } => ty.as_ref().size(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed().as_ref().size(),
+            } => left_src_operand.typed().as_ref().size(),
         }
     }
 
@@ -217,7 +217,7 @@ impl Constant {
             Constant::Undef { ty } => ty.as_ref().alignment(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed().as_ref().alignment(),
+            } => left_src_operand.typed().as_ref().alignment(),
         }
     }
 }
@@ -260,7 +260,7 @@ impl Display for Constant {
                         .map(|e| {
                             alloc::fmt::format(core::format_args!(
                                 "{} {}",
-                                e.as_ref().typed(),
+                                e.typed(),
                                 e.to_string()
                             ))
                         })
@@ -273,7 +273,7 @@ impl Display for Constant {
                         .map(|e| {
                             alloc::fmt::format(core::format_args!(
                                 "{} {}",
-                                e.as_ref().typed(),
+                                e.typed(),
                                 e.to_string()
                             ))
                         })
@@ -296,14 +296,7 @@ impl Display for Constant {
                 opcode,
                 ty,
                 operand,
-            } => write!(
-                f,
-                "{} ({} {} to {})",
-                opcode,
-                operand.as_ref().typed(),
-                operand,
-                ty
-            ),
+            } => write!(f, "{} ({} {} to {})", opcode, operand.typed(), operand, ty),
             Constant::Data { ty: _, values } => {
                 write!(
                     f,
@@ -312,7 +305,7 @@ impl Display for Constant {
                         .iter()
                         .map(|e| alloc::fmt::format(core::format_args!(
                             "{} {}",
-                            e.as_ref().typed(),
+                            e.typed(),
                             e.to_string()
                         )))
                         .collect::<Vec<String>>()
@@ -330,7 +323,7 @@ impl Display for Constant {
                     f,
                     " ({}, {} {}, ",
                     base_ty,
-                    src_operand.as_ref().typed(),
+                    src_operand.typed(),
                     src_operand
                 )?;
 
@@ -339,11 +332,7 @@ impl Display for Constant {
                     "{})",
                     offsets
                         .iter()
-                        .map(|e| alloc::fmt::format(core::format_args!(
-                            "{} {}",
-                            e.as_ref().typed(),
-                            e
-                        )))
+                        .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.typed(), e)))
                         .collect::<Vec<String>>()
                         .join(", ")
                 )
@@ -379,9 +368,9 @@ impl Display for Constant {
                     f,
                     "{} ({} {}, {}{})",
                     opcode,
-                    left_src_operand.as_ref().typed(),
+                    left_src_operand.typed(),
                     left_src_operand,
-                    right_src_operand.as_ref().typed(),
+                    right_src_operand.typed(),
                     right_src_operand
                 )
             }
@@ -404,7 +393,7 @@ impl Typed for Constant {
             Constant::Undef { ty } => ty.clone(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().typed(),
+            } => left_src_operand.typed(),
         }
     }
 }

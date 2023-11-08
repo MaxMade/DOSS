@@ -33,9 +33,9 @@ pub struct Alloca {
     /// Allocated type.
     pub ty: ty::TypeRef,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Required alignment of destination operand.
     pub alignment: usize,
 }
@@ -49,7 +49,7 @@ impl Alloca {
     /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
     /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     /// use llvm_ir_parser::bitcode::instructions::alloca::Alloca;
-    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::operand::Operand;
     /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
     ///
     /// /* Add type definitions */
@@ -62,11 +62,11 @@ impl Alloca {
     ///     value: 1
     /// });
     /// let operand_src =
-    ///     OperandRef::new(Operand::Constant(const_src.clone()));
+    ///     Operand::new(Operand::Constant(const_src.clone()));
     ///
     /// /* Define destination operand */
     /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_ptr).unwrap());
-    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
+    /// let operand_dst = Operand::new(Operand::LocalVariable(local_var_dst));
     ///
     /// let alloca = Alloca::new(ty_i32.clone(), operand_dst, operand_src,
     /// ty_i32.as_ref().alignment());
@@ -78,12 +78,12 @@ impl Alloca {
     /// function will panic!
     pub fn new(
         ty: ty::TypeRef,
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_operand: operand::Operand,
+        src_operand: operand::Operand,
         alignment: usize,
     ) -> Self {
         assert!(
-            &*dst_operand.as_ref().typed().as_ref() == &ty::Type::OpaquePointer { addr_space: 0 },
+            &*dst_operand.typed().as_ref() == &ty::Type::OpaquePointer { addr_space: 0 },
             "Destination type must be an opaque pointer!"
         );
 
@@ -114,11 +114,11 @@ impl BinaryInstruction for Alloca {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -134,7 +134,7 @@ impl UnaryInstruction for Alloca {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -144,7 +144,7 @@ impl HasDestinationOperand for Alloca {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -152,7 +152,7 @@ impl HasDestinationOperand for Alloca {
 impl Display for Alloca {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         /* Try to evaluate source operand */
-        let src_operand_value = match &*self.src_operand.as_ref() {
+        let src_operand_value = match &self.src_operand {
             operand::Operand::Constant(constant) => match &*constant.as_ref() {
                 constant::Constant::Integer { value, .. } => Some(*value),
                 _ => panic!("Source operand must be constant integer value!"),
