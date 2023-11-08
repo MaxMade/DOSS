@@ -63,7 +63,7 @@ impl LocalVariable {
     /// # Panics
     /// This function will invoke `Type::size()` to determine the size of the local variable which
     /// may panics.
-    /// For more details, see [Type::size](crate::internal_bitcode::type::Type::size)).
+    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
     pub fn size(&self) -> usize {
         return self.ty.as_ref().size();
     }
@@ -83,7 +83,7 @@ impl LocalVariable {
     /// # Panics
     /// This function will invoke `Type::alignment()` to determine the alignment of the local variable which
     /// may panics.
-    /// For more details, see [Type::size](crate::internal_bitcode::type::Type::size)).
+    /// For more details, see [Type::size](crate::bitcode::type::Type::size)).
     pub fn alignment(&self) -> usize {
         for attribute in &self.attributes {
             if let attribute::Attribute::Alignment { alignment } = attribute {

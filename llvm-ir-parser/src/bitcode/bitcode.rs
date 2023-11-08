@@ -45,7 +45,7 @@ pub struct Bitcode {
     pub vstoffset: Option<usize>,
     /// List of module assmbler statements.
     ///
-    /// See [Asm](crate::bitcode::blocks::asm::Asm)
+    /// See [Asm](crate::bitcode::asm::Asm)
     pub assembler: Vec<asm::Asm>,
     /// Type table.
     ///
@@ -53,27 +53,27 @@ pub struct Bitcode {
     pub types: Vec<ty::TypeRef>,
     /// List of global variables.
     ///
-    /// See [GlobalVariable](crate::bitcode::blocks::global_variable::GlobalVariable) and
+    /// See [GlobalVariable](crate::bitcode::global_variable::GlobalVariable) and
     /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
     pub global_variables: Vec<global_variable::GlobalVariableRef>,
     /// List of functions.
     ///
-    /// See [Function](crate::bitcode::blocks::function::Function) and
+    /// See [Function](crate::bitcode::function::Function) and
     /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
     pub functions: Vec<function::FunctionRef>,
     /// List of functions including plain declarations.
     ///
-    /// See [Function](crate::bitcode::blocks::function::Function) and
+    /// See [Function](crate::bitcode::function::Function) and
     pub declared_functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
     /// Metadata Table.
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
     pub metadata: Vec<metadata::MetadataRef>,
     /// Named Metadata Table.
     ///
-    /// See [Metadata](crate::bitcode::blocks::metadata::Metadata).
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
     pub named_metadata: BTreeMap<String, metadata::MetadataRef>,
     /// Comdat Entries.
     ///
