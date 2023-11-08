@@ -39,11 +39,11 @@ pub struct Gep {
     /// Underlying type.
     pub base_ty: ty::TypeRef,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Offsets.
-    pub offsets: Vec<operand::OperandRef>,
+    pub offsets: Vec<operand::Operand>,
 }
 
 impl Gep {
@@ -54,7 +54,7 @@ impl Gep {
     /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
     /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     /// use llvm_ir_parser::bitcode::instructions::gep::Gep;
-    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::operand::Operand;
     /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
     ///
     /// /* Add type definitions */
@@ -72,11 +72,11 @@ impl Gep {
     ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
     ///  */
     /// let local_var_src = LocalVariableRef::new(LocalVariable::new(0, ty_ptr.clone()).unwrap());
-    /// let operand_src = OperandRef::new(Operand::LocalVariable(local_var_src));
+    /// let operand_src = Operand::new(Operand::LocalVariable(local_var_src));
     ///
     /// /* Define destination operand */
     /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(1, ty_ptr.clone()).unwrap());
-    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
+    /// let operand_dst = Operand::new(Operand::LocalVariable(local_var_dst));
     ///
     /// /* Define offsets */
     /// let const_offset_0 = ConstantRef::new(Constant::Integer {
@@ -84,14 +84,14 @@ impl Gep {
     ///     value: 0
     /// });
     /// let operand_offset_0 =
-    ///     OperandRef::new(Operand::Constant(const_offset_0.clone()));
+    ///     Operand::new(Operand::Constant(const_offset_0.clone()));
     ///
     /// let const_offset_1 = ConstantRef::new(Constant::Integer {
     ///     ty: ty_i32.clone(),
     ///     value: 1
     /// });
     /// let operand_offset_1 =
-    ///     OperandRef::new(Operand::Constant(const_offset_1.clone()));
+    ///     Operand::new(Operand::Constant(const_offset_1.clone()));
     ///
     /// let gep = Gep::new(
     ///     true,
@@ -108,9 +108,9 @@ impl Gep {
     pub fn new(
         in_bounds: bool,
         base_ty: ty::TypeRef,
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
-        offsets: Vec<operand::OperandRef>,
+        src_operand: operand::Operand,
+        dst_operand: operand::Operand,
+        offsets: Vec<operand::Operand>,
     ) -> Self {
         Self {
             pc: 0,
@@ -140,11 +140,11 @@ impl BinaryInstruction for Gep {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -160,7 +160,7 @@ impl UnaryInstruction for Gep {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         self.src_operand.clone()
     }
 }
@@ -170,7 +170,7 @@ impl HasDestinationOperand for Gep {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -184,9 +184,9 @@ impl Display for Gep {
 
         /* XXX: Most of the time, the type of a global variable is interpreted as a pointer,
          * however here the actual type must be used. */
-        match &*self.src_operand.as_ref() {
+        match self.src_operand {
             operand::Operand::GlobalVariable(_) => {
-                if let ty::Type::Pointer { ty, addr_space: _ } = &*self.base_ty.as_ref() {
+                if let ty::Type::Pointer { ty, addr_space: _ } = &*self.base_ty {
                     write!(f, " {}", ty)?;
                 } else {
                     write!(f, " {}", self.base_ty)?;
@@ -196,19 +196,14 @@ impl Display for Gep {
                 write!(f, " {}", self.base_ty)?;
             }
         }
-        write!(
-            f,
-            ", {} {}",
-            self.src_operand.as_ref().typed(),
-            self.src_operand
-        )?;
+        write!(f, ", {} {}", self.src_operand.typed(), self.src_operand)?;
 
         write!(
             f,
             ", {}",
             self.offsets
                 .iter()
-                .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.as_ref().typed(), e)))
+                .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.typed(), e)))
                 .collect::<Vec<String>>()
                 .join(", ")
         )

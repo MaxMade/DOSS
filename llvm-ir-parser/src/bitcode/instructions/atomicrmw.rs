@@ -30,13 +30,13 @@ pub struct AtomicRMW {
     pub(crate) pc: program_counter::PC,
 
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Opcode.
     pub opcode: parser::codes::opcode::RMWOperation,
     /// Next value.
-    pub next_value: operand::OperandRef,
+    pub next_value: operand::Operand,
 
     /// Volatile flag.
     pub volatile: bool,
@@ -52,10 +52,10 @@ pub struct AtomicRMW {
 impl AtomicRMW {
     /// Create new `atomicrmw` instruction.
     pub fn new(
-        src_operand: operand::OperandRef,
-        dst_operand: operand::OperandRef,
+        src_operand: operand::Operand,
+        dst_operand: operand::Operand,
         opcode: parser::codes::opcode::RMWOperation,
-        next_value: operand::OperandRef,
+        next_value: operand::Operand,
         volatile: bool,
         ssid: parser::codes::opcode::SyncScope,
         ordering: parser::codes::opcode::AtomicOrderingCode,
@@ -92,11 +92,11 @@ impl BinaryInstruction for AtomicRMW {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -112,7 +112,7 @@ impl UnaryInstruction for AtomicRMW {
         true
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         self.src_operand.clone()
     }
 }
@@ -122,7 +122,7 @@ impl HasDestinationOperand for AtomicRMW {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -137,12 +137,7 @@ impl Display for AtomicRMW {
 
         write!(f, "{} ", self.opcode)?;
         write!(f, "ptr {}, ", self.src_operand)?;
-        write!(
-            f,
-            "{} {} ",
-            self.next_value.as_ref().typed(),
-            self.next_value
-        )?;
+        write!(f, "{} {} ", self.next_value.typed(), self.next_value)?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
         write!(f, "{}, ", self.ordering)?;
         write!(f, "align {}", self.alignment)?;

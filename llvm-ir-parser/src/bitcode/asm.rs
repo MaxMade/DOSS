@@ -3,7 +3,7 @@
 use alloc::string::String;
 use core::fmt;
 
-use crate::internal_bitcode::bitcode::DumpIR;
+use crate::bitcode::bitcode::DumpIR;
 
 /// Module-level assembler statements
 #[derive(Debug, Clone)]

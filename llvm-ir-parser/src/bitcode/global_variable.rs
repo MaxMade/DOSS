@@ -31,7 +31,7 @@ pub struct GlobalVariable {
     /// Variable identifier.
     pub identifier: String,
     /// Initializer value.
-    pub initializer: Option<operand::OperandRef>,
+    pub initializer: Option<operand::Operand>,
     /// Variable type (defaults to opaque pointer).
     pub ty: ty::TypeRef,
     /// Explicit variable type (if any).
@@ -115,7 +115,7 @@ impl GlobalVariable {
         ty: ty::TypeRef,
         explicit_ty: ty::TypeRef,
         externally_initialized: Option<bool>,
-        initializer: Option<operand::OperandRef>,
+        initializer: Option<operand::Operand>,
         alignment: usize,
         linkage: codes::linkage_code::LinkageCode,
         visibility: Option<codes::visibility_code::VisibilityCode>,
@@ -149,7 +149,6 @@ impl GlobalVariable {
     /// # Panics
     /// This function will invoke `Type::size()` to determine the size of the global variable which
     /// may panics.
-    /// For more details, see [Type::size](crate::internal_bitcode::blocks::type::Type::size)).
     pub fn size(&self) -> usize {
         return self.ty.as_ref().size();
     }

@@ -30,9 +30,9 @@ pub struct Store {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Source operand.
-    pub src_operand: operand::OperandRef,
+    pub src_operand: operand::Operand,
     /// Required alignemnt for destination operand.
     pub alignment: usize,
     /// Volatile flag.
@@ -48,8 +48,8 @@ impl ProgramCounter for Store {
 impl Store {
     /// Create new `store` instruction.
     pub fn new(
-        dst_operand: operand::OperandRef,
-        src_operand: operand::OperandRef,
+        dst_operand: operand::Operand,
+        src_operand: operand::Operand,
         alignment: usize,
         volatile: bool,
     ) -> Self {
@@ -74,11 +74,11 @@ impl BinaryInstruction for Store {
         false
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         panic!()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -94,7 +94,7 @@ impl UnaryInstruction for Store {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -104,7 +104,7 @@ impl HasDestinationOperand for Store {
         false
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         panic!();
     }
 }
@@ -118,9 +118,9 @@ impl Display for Store {
         write!(
             f,
             " {} {}, {} {}, align {}",
-            self.src_operand.as_ref().typed(),
+            self.src_operand.typed(),
             self.src_operand,
-            self.dst_operand.as_ref().typed(),
+            self.dst_operand.typed(),
             self.dst_operand,
             self.alignment
         )

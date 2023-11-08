@@ -25,11 +25,11 @@ pub struct BinOp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
-    pub dst_operand: operand::OperandRef,
+    pub dst_operand: operand::Operand,
     /// Left source operand.
-    pub left_src_operand: operand::OperandRef,
+    pub left_src_operand: operand::Operand,
     /// Right source operand.
-    pub right_src_operand: operand::OperandRef,
+    pub right_src_operand: operand::Operand,
     /// Opcode.
     pub opcode: codes::opcode::BinaryOpcode,
     /// Signal error upon signed overflow.
@@ -49,7 +49,7 @@ impl BinOp {
     /// use llvm_ir_parser::bitcode::constant::{Constant,ConstantRef};
     /// use llvm_ir_parser::bitcode::r#type::{Type,TypeRef};
     /// use llvm_ir_parser::bitcode::instructions::bin_op::BinOp;
-    /// use llvm_ir_parser::bitcode::operand::{Operand,OperandRef};
+    /// use llvm_ir_parser::bitcode::operand::Operand;
     /// use llvm_ir_parser::bitcode::local_variable::{LocalVariable,LocalVariableRef};
     /// use llvm_ir_parser::parser::codes::opcode::BinaryOpcode;
     ///
@@ -62,7 +62,7 @@ impl BinOp {
     ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
     ///  */
     /// let local_var_left_src = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
-    /// let operand_left_src = OperandRef::new(Operand::LocalVariable(local_var_left_src));
+    /// let operand_left_src = Operand::new(Operand::LocalVariable(local_var_left_src));
     ///
     /// /* Define right source operand
     ///  *
@@ -70,12 +70,12 @@ impl BinOp {
     ///  * Instead, a suitable `alloca`,`store` and `load` sequence should be used!
     ///  */
     /// let local_var_right_src = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
-    /// let operand_right_src = OperandRef::new(Operand::LocalVariable(local_var_right_src));
+    /// let operand_right_src = Operand::new(Operand::LocalVariable(local_var_right_src));
     ///
     /// /* Define destination source operand
     ///  */
     /// let local_var_dst = LocalVariableRef::new(LocalVariable::new(0, ty_i32.clone()).unwrap());
-    /// let operand_dst = OperandRef::new(Operand::LocalVariable(local_var_dst));
+    /// let operand_dst = Operand::new(Operand::LocalVariable(local_var_dst));
     ///
     /// let bin_op_add = BinOp::new(operand_dst, operand_left_src, operand_right_src,
     ///     BinaryOpcode::Add, false, false, false);
@@ -85,22 +85,16 @@ impl BinOp {
     /// This function will panic, if the types of the left source operand, right source operand and
     /// destination operand will not match!
     pub fn new(
-        dst_operand: operand::OperandRef,
-        left_src_operand: operand::OperandRef,
-        right_src_operand: operand::OperandRef,
+        dst_operand: operand::Operand,
+        left_src_operand: operand::Operand,
+        right_src_operand: operand::Operand,
         opcode: codes::opcode::BinaryOpcode,
         poison_signed_overflow: bool,
         poison_unsigned_overflow: bool,
         poison_non_exact: bool,
     ) -> Self {
-        assert!(
-            &*dst_operand.as_ref().typed().as_ref()
-                == &*right_src_operand.as_ref().typed().as_ref()
-        );
-        assert!(
-            &*dst_operand.as_ref().typed().as_ref()
-                == &*right_src_operand.as_ref().typed().as_ref()
-        );
+        assert!(&*dst_operand.typed().as_ref() == &*right_src_operand.typed().as_ref());
+        assert!(&*dst_operand.typed().as_ref() == &*right_src_operand.typed().as_ref());
 
         Self {
             pc: 0,
@@ -132,11 +126,11 @@ impl BinaryInstruction for BinOp {
         true
     }
 
-    fn get_left_operand(&self) -> operand::OperandRef {
+    fn get_left_operand(&self) -> operand::Operand {
         self.left_src_operand.clone()
     }
 
-    fn get_right_operand(&self) -> operand::OperandRef {
+    fn get_right_operand(&self) -> operand::Operand {
         self.right_src_operand.clone()
     }
 }
@@ -146,7 +140,7 @@ impl UnaryInstruction for BinOp {
         false
     }
 
-    fn get_src_operand(&self) -> operand::OperandRef {
+    fn get_src_operand(&self) -> operand::Operand {
         panic!()
     }
 }
@@ -162,7 +156,7 @@ impl HasDestinationOperand for BinOp {
         true
     }
 
-    fn get_destination_operand(&self) -> operand::OperandRef {
+    fn get_destination_operand(&self) -> operand::Operand {
         self.dst_operand.clone()
     }
 }
@@ -180,7 +174,7 @@ impl Display for BinOp {
         if self.poison_non_exact {
             write!(f, " exact")?;
         }
-        write!(f, " {}", self.dst_operand.as_ref().typed())?;
+        write!(f, " {}", self.dst_operand.typed())?;
         write!(f, " {}", self.left_src_operand)?;
         write!(f, ", {}", self.right_src_operand)
     }
