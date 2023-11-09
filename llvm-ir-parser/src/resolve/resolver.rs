@@ -164,6 +164,20 @@ impl BitcodeResolver {
             .map(|func| self.resolve_function(func.clone()))
             .collect();
 
+        let constants: Vec<_> = internal_bitcode
+            .constants
+            .iter()
+            .filter(|constant| {
+                if let internal_bitcode::blocks::constant::Constant::SetType { .. } =
+                    &*constant.as_ref()
+                {
+                    return false;
+                }
+                return true;
+            })
+            .map(|constant| self.resolve_constant(constant.clone()))
+            .collect();
+
         let metadata: Vec<_> = internal_bitcode
             .metadata
             .iter()
@@ -194,6 +208,7 @@ impl BitcodeResolver {
             functions,
             declared_functions,
             instructions,
+            constants,
             metadata,
             named_metadata,
             comdats,
