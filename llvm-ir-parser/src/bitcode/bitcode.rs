@@ -8,6 +8,7 @@ use core::fmt;
 
 use crate::bitcode::asm;
 use crate::bitcode::comdat;
+use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::instructions::instruction;
@@ -67,6 +68,8 @@ pub struct Bitcode {
     pub declared_functions: Vec<function::FunctionRef>,
     /// Instruction sequence.
     pub instructions: Vec<instruction::InstructionRef>,
+    /// List of constants.
+    pub constants: Vec<constant::ConstantRef>,
     /// Metadata Table.
     ///
     /// See [Metadata](crate::bitcode::metadata::Metadata).
