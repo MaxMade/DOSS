@@ -45,6 +45,11 @@ where
     pub fn get_mut(&mut self) -> Option<&mut T> {
         Rc::get_mut(&mut self.0)
     }
+
+    /// Provides a raw pointer to the data.
+    pub fn as_ptr(&self) -> *const T {
+        Rc::as_ptr(&self.0)
+    }
 }
 
 impl<T> AsRef<T> for Reference<T> {
