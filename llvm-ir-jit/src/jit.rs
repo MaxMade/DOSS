@@ -5,7 +5,7 @@ use alloc::collections;
 use alloc::fmt;
 
 use llvm_ir_parser::bitcode::bitcode;
-use llvm_ir_parser::bitcode::blocks::function;
+use llvm_ir_parser::bitcode::function;
 
 use crate::analysis::cfg;
 use crate::analysis::dfs;
