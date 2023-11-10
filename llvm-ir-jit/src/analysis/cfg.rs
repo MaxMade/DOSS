@@ -3,7 +3,7 @@
 use alloc::collections;
 use core::fmt;
 use llvm_ir_parser::bitcode::basic_block;
-use llvm_ir_parser::bitcode::blocks::function;
+use llvm_ir_parser::bitcode::function;
 use llvm_ir_parser::bitcode::instructions::instruction::TerminatorInstruction;
 
 use crate::analysis::pass;

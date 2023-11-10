@@ -4,7 +4,7 @@ use alloc::boxed;
 use alloc::collections;
 use alloc::vec;
 
-use llvm_ir_parser::bitcode::blocks::function;
+use llvm_ir_parser::bitcode::function;
 
 use core::error::Error;
 use core::fmt::Debug;
