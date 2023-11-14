@@ -72,6 +72,8 @@ pub enum AnalysisPassIdentifier {
     CFG,
     /// Perform Depth-First-Search (See [DFSPass](crate::analysis::dfs::DFSPass)).
     DFS,
+    /// Construct Dominator Tree (See [DomTreePass](crate::analysis::dfs::DomTreePass)).
+    DOM,
 }
 
 /// Error associated with the [`AnalysisPass`] and [`AnalysisPassManager`].
