@@ -2,4 +2,5 @@
 
 pub mod cfg;
 pub mod dfs;
+pub mod dom;
 pub mod pass;

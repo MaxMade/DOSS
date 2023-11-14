@@ -9,6 +9,7 @@ use llvm_ir_parser::bitcode::function;
 
 use crate::analysis::cfg;
 use crate::analysis::dfs;
+use crate::analysis::dom;
 use crate::analysis::pass;
 
 /// Just-In-Time Compiler.
@@ -55,6 +56,10 @@ impl JITCompiler {
         /* Register DFS pass */
         let dfs_pass = dfs::DFSPass::new();
         analysis_pass_manager.register_analysis_pass(boxed::Box::new(dfs_pass));
+
+        /* Register DOM pass */
+        let dom_tree_pass = dom::DomTreePass::new();
+        analysis_pass_manager.register_analysis_pass(boxed::Box::new(dom_tree_pass));
 
         let jit_compiler = Self {
             bitcode,
