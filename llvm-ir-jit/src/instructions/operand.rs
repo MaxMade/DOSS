@@ -1,0 +1,206 @@
+//! Lowered instructions.
+
+use alloc::string::String;
+
+use core::hash::Hash;
+
+/// Generic operand.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Operand {
+    /// Unresolved memory operand.
+    Symbol(Symbol),
+    /// Immediate value.
+    Immediate(Immediate),
+    /// Virtual Register.
+    VirtualRegister(VirtualRegister),
+    /// Physical Register.
+    PhysicalRegister,
+}
+
+/// Unresolved memory register.
+#[derive(Debug, Clone)]
+pub struct Symbol {
+    /// Actual symbol of the register.
+    pub identifier: String,
+    /// Size of symbol in bytes.
+    pub size: usize,
+    /// Alignment of symbol in bytes.
+    pub alignment: usize,
+}
+
+impl PartialEq for Symbol {
+    fn eq(&self, other: &Self) -> bool {
+        self.identifier.eq(&other.identifier)
+    }
+}
+
+impl Eq for Symbol {}
+
+impl PartialOrd for Symbol {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
+    }
+}
+
+impl Ord for Symbol {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
+    }
+}
+
+impl Hash for Symbol {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state)
+    }
+}
+
+/// Immediate value.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Immediate {
+    /// 8-bit immediate value.
+    Imm8(u8),
+    /// 16-bit immediate value.
+    Imm16(u16),
+    /// 32-bit immediate value.
+    Imm32(u32),
+    /// 64-bit immediate value.
+    Imm64(u64),
+}
+
+/// Physical register.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PhysicalRegister {
+    /// The 64-bit `RAX` register.
+    RAX(u64),
+    /// The 64-bit `RBX` register.
+    RBX(u64),
+    /// The 64-bit `RCX` register.
+    RCX(u64),
+    /// The 64-bit `RDX` register.
+    RDX(u64),
+    /// The 64-bit `RDI` register.
+    RDI(u64),
+    /// The 64-bit `RSI` register.
+    RSI(u64),
+    /// The 64-bit `RBP` register.
+    RBP(u64),
+    /// The 64-bit `RSP` register.
+    RSP(u64),
+    /// The 64-bit `R8` register.
+    R8(u64),
+    /// The 64-bit `R9` register.
+    R9(u64),
+    /// The 64-bit `R10` register.
+    R10(u64),
+    /// The 64-bit `R11` register.
+    R11(u64),
+    /// The 64-bit `R12` register.
+    R12(u64),
+    /// The 64-bit `R13` register.
+    R13(u64),
+    /// The 64-bit `R14` register.
+    R14(u64),
+    /// The 64-bit `R15` register.
+    R15(u64),
+    /// The 64-bit `RIP` register.
+    RIP(u64),
+    /// The 64-bit `RFLAGS` register.
+    RFLAGS(u64),
+
+    /// The 32-bit `EAX` register.
+    EAX(u32),
+    /// The 32-bit `EBX` register.
+    EBX(u32),
+    /// The 32-bit `ECX` register.
+    ECX(u32),
+    /// The 32-bit `EDX` register.
+    EDX(u32),
+    /// The 32-bit `EDI` register.
+    EDI(u32),
+    /// The 32-bit `ESI` register.
+    ESI(u32),
+    /// The 32-bit `EBP` register.
+    EBP(u32),
+    /// The 32-bit `ESP` register.
+    ESP(u32),
+    /// The 32-bit `EIP` register.
+    EIP(u32),
+    /// The 32-bit `EFLAGS` register.
+    EFLAGS(u32),
+
+    /// The 16-bit `AX` register.
+    AX(u16),
+    /// The 16-bit `BX` register.
+    BX(u16),
+    /// The 16-bit `CX` register.
+    CX(u16),
+    /// The 16-bit `DX` register.
+    DX(u16),
+    /// The 16-bit `DI` register.
+    DI(u16),
+    /// The 16-bit `SI` register.
+    SI(u16),
+    /// The 16-bit `BP` register.
+    BP(u16),
+    /// The 16-bit `SP` register.
+    SP(u16),
+    /// The 32-bit `IP` register.
+    IP(u32),
+    /// The 32-bit `FLAGS` register.
+    FLAGS(u32),
+
+    /// The 8-bit `AL` register.
+    AL(u8),
+    /// The 8-bit `BL` register.
+    BL(u8),
+    /// The 8-bit `CL` register.
+    CL(u8),
+    /// The 8-bit `DL` register.
+    DL(u8),
+    /// The 8-bit `AH` register.
+    AH(u8),
+    /// The 8-bit `BH` register.
+    BH(u8),
+    /// The 8-bit `CH` register.
+    CH(u8),
+    /// The 8-bit `DH` register.
+    DH(u8),
+}
+
+/// Virtual register.
+#[derive(Debug, Clone)]
+pub struct VirtualRegister {
+    /// Identifier of virtual register.
+    ///
+    /// The numeric identifier of a virtual register is only valid within the scope of a single
+    /// function.
+    pub identifier: usize,
+    /// Size of VirtualRegister in bytes.
+    pub size: usize,
+}
+
+impl PartialEq for VirtualRegister {
+    fn eq(&self, other: &Self) -> bool {
+        self.identifier.eq(&other.identifier)
+    }
+}
+
+impl Eq for VirtualRegister {}
+
+impl PartialOrd for VirtualRegister {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
+    }
+}
+
+impl Ord for VirtualRegister {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
+    }
+}
+
+impl Hash for VirtualRegister {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state)
+    }
+}
