@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 
 use crate::analysis::pass;
 use crate::jit;
+use crate::transformations::pass::TransformationPassIdentifier;
 
 /// Abstraction of a Dominator Tree.
 #[derive(Debug)]
@@ -35,6 +36,10 @@ impl pass::AnalysisPass for DomTreePass {
 
     fn required_analysis_passes(&self) -> &[pass::AnalysisPassIdentifier] {
         return &[pass::AnalysisPassIdentifier::CFG];
+    }
+
+    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier] {
+        &[]
     }
 
     fn run_analysis(

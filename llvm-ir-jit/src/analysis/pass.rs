@@ -11,6 +11,7 @@ use core::fmt::Debug;
 use core::fmt::Display;
 
 use crate::jit;
+use crate::transformations::pass::TransformationPassIdentifier;
 
 /// Abstraction of an Analysis Pass.
 ///
@@ -26,6 +27,13 @@ pub trait AnalysisPass: Debug {
     /// allows to state required passes which must have finished before. Each of those dependencies
     /// is represent as one item.
     fn required_analysis_passes(&self) -> &[AnalysisPassIdentifier];
+
+    /// Get iterator for required dependencies.
+    ///
+    /// `TransformationPass`es are rarely stand-alone, but build on each other. `requires_transformation_pass`
+    /// allows to state required passes which must have finished before. Each of those dependencies
+    /// is represent as one item.
+    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier];
 
     /// Run analysis pass on function.
     fn run_analysis(
@@ -50,6 +58,10 @@ impl AnalysisPass for RootAnalysisPass {
     }
 
     fn required_analysis_passes(&self) -> &[AnalysisPassIdentifier] {
+        &[]
+    }
+
+    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier] {
         &[]
     }
 

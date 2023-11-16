@@ -7,6 +7,7 @@ use llvm_ir_parser::bitcode::basic_block;
 use crate::analysis::cfg;
 use crate::analysis::pass;
 use crate::jit;
+use crate::transformations::pass::TransformationPassIdentifier;
 
 /// Assigned In-Order number.
 pub type InOrderNum = usize;
@@ -70,6 +71,10 @@ impl pass::AnalysisPass for DFSPass {
 
     fn required_analysis_passes(&self) -> &[pass::AnalysisPassIdentifier] {
         return &[pass::AnalysisPassIdentifier::CFG];
+    }
+
+    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier] {
+        &[]
     }
 
     fn run_analysis(
