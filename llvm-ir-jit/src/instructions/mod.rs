@@ -6,3 +6,4 @@ pub mod instruction;
 pub mod label;
 pub mod mov;
 pub mod operand;
+pub mod ret;
