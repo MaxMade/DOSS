@@ -1,6 +1,7 @@
 //! Abstraction related to lowered instructions.
 
 pub mod basic_block;
-pub mod instruction;
 pub mod function;
+pub mod instruction;
+pub mod label;
 pub mod operand;
