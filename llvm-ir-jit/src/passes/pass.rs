@@ -32,7 +32,7 @@ pub trait Pass: Debug {
     fn requires_invalidation(&self) -> bool;
 
     /// Run transformation pass on function.
-    fn run_pass(&mut self, jit: &mut JITCompiler, func: &Function) -> Result<(), PassError>;
+    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError>;
 }
 
 impl PartialEq for dyn Pass {
