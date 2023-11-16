@@ -6,9 +6,8 @@
 
 extern crate alloc;
 
-pub mod analysis;
 pub mod instructions;
 pub mod jit;
-pub mod transformations;
+pub mod passes;
 
 mod tests;

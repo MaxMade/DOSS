@@ -1,0 +1,70 @@
+//! Abstraction of a pass.
+
+use core::error::Error;
+use core::fmt::Debug;
+use core::fmt::Display;
+
+use crate::instructions::function::Function;
+use crate::jit::JITCompiler;
+
+/// Abstraction of a pass.
+///
+/// The `Pass`es allow to collect and process information about intermediate code and enable its
+/// transformation. Its insights will be later used for optimizations and code generation.
+pub trait Pass: Debug {
+    /// Get associated [`PassIdentifier`](crate::passes::pass::PassIdentifier).
+    fn pass_identifier(&self) -> PassIdentifier;
+
+    /// Get a list of required dependencies.
+    ///
+    /// `Pass`es are rarely stand-alone, but build on each other.
+    /// [`required_passes`](crate::passes::pass::required_passes) allows to state required passes
+    /// which must have finished before. Each of those dependencies
+    /// is represent as one item.
+    fn required_passes(&self) -> &[PassIdentifier];
+
+    /// Check if `Pass` invalidates previous analysis passes.
+    ///
+    /// [Transformations](crate::passes::transformations) will inevitably change the internal state
+    /// of the intermediate code. Thus, previous analysis results may be become invalid and must be
+    /// repeated. The [`requires_invalidation`](crate::passes::pass::requires_invalidation)
+    /// function will return `true` if that is the case.
+    fn requires_invalidation(&self) -> bool;
+
+    /// Run transformation pass on function.
+    fn run_pass(&mut self, jit: &mut JITCompiler, func: &Function) -> Result<(), PassError>;
+}
+
+impl PartialEq for dyn Pass {
+    fn eq(&self, other: &Self) -> bool {
+        self.pass_identifier() == other.pass_identifier()
+    }
+}
+
+/// Unique identifier for each transformation pass.
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
+pub enum PassIdentifier {}
+
+/// Error associated with the [`AnalysisPass`] and [`PassManager`].
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum PassError {}
+
+impl Error for PassError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        None
+    }
+
+    fn description(&self) -> &str {
+        "description() is deprecated; use Display"
+    }
+
+    fn cause(&self) -> Option<&dyn Error> {
+        self.source()
+    }
+}
+
+impl Display for PassError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        todo!();
+    }
+}
