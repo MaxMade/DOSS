@@ -18,7 +18,7 @@ pub enum Operand {
     /// Virtual Register.
     VirtualRegister(VirtualRegister),
     /// Physical Register.
-    PhysicalRegister,
+    PhysicalRegister(PhysicalRegister),
 }
 
 /// Unresolved memory operand in the scope of the function.
