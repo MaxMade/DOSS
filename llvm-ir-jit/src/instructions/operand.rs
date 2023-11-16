@@ -7,8 +7,10 @@ use core::hash::Hash;
 /// Generic operand.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Operand {
-    /// Unresolved memory operand.
-    Symbol(Symbol),
+    /// Unresolved memory operand in the scope of the function.
+    LocalSymbol(LocalSymbol),
+    /// Unresolved memory operand in the scope of the compilation unit.
+    GlobalSymbol(GlobalSymbol),
     /// Immediate value.
     Immediate(Immediate),
     /// Virtual Register.
@@ -17,38 +19,75 @@ pub enum Operand {
     PhysicalRegister,
 }
 
-/// Unresolved memory register.
+/// Unresolved memory operand in the scope of the function.
 #[derive(Debug, Clone)]
-pub struct Symbol {
+pub struct LocalSymbol {
     /// Actual symbol of the register.
-    pub identifier: String,
+    pub identifier: usize,
     /// Size of symbol in bytes.
     pub size: usize,
     /// Alignment of symbol in bytes.
     pub alignment: usize,
 }
 
-impl PartialEq for Symbol {
+impl PartialEq for LocalSymbol {
     fn eq(&self, other: &Self) -> bool {
         self.identifier.eq(&other.identifier)
     }
 }
 
-impl Eq for Symbol {}
+impl Eq for LocalSymbol {}
 
-impl PartialOrd for Symbol {
+impl PartialOrd for LocalSymbol {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         self.identifier.partial_cmp(&other.identifier)
     }
 }
 
-impl Ord for Symbol {
+impl Ord for LocalSymbol {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.identifier.cmp(&other.identifier)
     }
 }
 
-impl Hash for Symbol {
+impl Hash for LocalSymbol {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state)
+    }
+}
+
+/// Unresolved memory operand in the scope of the compilation unit.
+#[derive(Debug, Clone)]
+pub struct GlobalSymbol {
+    /// Actual symbol of the register.
+    pub identifier: usize,
+    /// Size of symbol in bytes.
+    pub size: usize,
+    /// Alignment of symbol in bytes.
+    pub alignment: usize,
+}
+
+impl PartialEq for GlobalSymbol {
+    fn eq(&self, other: &Self) -> bool {
+        self.identifier.eq(&other.identifier)
+    }
+}
+
+impl Eq for GlobalSymbol {}
+
+impl PartialOrd for GlobalSymbol {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
+    }
+}
+
+impl Ord for GlobalSymbol {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
+    }
+}
+
+impl Hash for GlobalSymbol {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state)
     }
