@@ -1,6 +1,6 @@
 //! Lowered instructions.
 
-use alloc::string::String;
+use crate::instructions::label::Label;
 
 use core::hash::Hash;
 
@@ -11,6 +11,8 @@ pub enum Operand {
     LocalSymbol(LocalSymbol),
     /// Unresolved memory operand in the scope of the compilation unit.
     GlobalSymbol(GlobalSymbol),
+    /// Label pseudo-operand.
+    Label(Label),
     /// Immediate value.
     Immediate(Immediate),
     /// Virtual Register.
@@ -23,11 +25,11 @@ pub enum Operand {
 #[derive(Debug, Clone)]
 pub struct LocalSymbol {
     /// Actual symbol of the register.
-    pub identifier: usize,
+    pub identifier: u32,
     /// Size of symbol in bytes.
-    pub size: usize,
+    pub size: u32,
     /// Alignment of symbol in bytes.
-    pub alignment: usize,
+    pub alignment: u32,
 }
 
 impl PartialEq for LocalSymbol {
@@ -60,11 +62,11 @@ impl Hash for LocalSymbol {
 #[derive(Debug, Clone)]
 pub struct GlobalSymbol {
     /// Actual symbol of the register.
-    pub identifier: usize,
+    pub identifier: u32,
     /// Size of symbol in bytes.
-    pub size: usize,
+    pub size: u32,
     /// Alignment of symbol in bytes.
-    pub alignment: usize,
+    pub alignment: u32,
 }
 
 impl PartialEq for GlobalSymbol {
@@ -213,9 +215,9 @@ pub struct VirtualRegister {
     ///
     /// The numeric identifier of a virtual register is only valid within the scope of a single
     /// function.
-    pub identifier: usize,
+    pub identifier: u32,
     /// Size of VirtualRegister in bytes.
-    pub size: usize,
+    pub size: u32,
 }
 
 impl PartialEq for VirtualRegister {
