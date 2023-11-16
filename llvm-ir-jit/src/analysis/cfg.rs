@@ -8,6 +8,7 @@ use llvm_ir_parser::bitcode::instructions::instruction::TerminatorInstruction;
 
 use crate::analysis::pass;
 use crate::jit;
+use crate::transformations::pass::TransformationPassIdentifier;
 
 pub(crate) const ENTRY_BASIC_BLOCK_ID: usize = usize::MAX - 1;
 pub(crate) const EXIT_BASIC_BLOCK_ID: usize = usize::MAX - 2;
@@ -180,6 +181,10 @@ impl pass::AnalysisPass for CFGPass {
     }
 
     fn required_analysis_passes(&self) -> &[pass::AnalysisPassIdentifier] {
+        &[]
+    }
+
+    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier] {
         &[]
     }
 
