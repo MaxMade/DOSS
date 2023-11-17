@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::Terminator;
 use crate::instructions::operand::Operand;
 
 /// `MOV` instructions
@@ -16,5 +17,11 @@ pub struct Mov {
 impl Display for Mov {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "mov {}, {}", self.src, self.dst)
+    }
+}
+
+impl Terminator for Mov {
+    fn is_terminator(&self) -> bool {
+        false
     }
 }
