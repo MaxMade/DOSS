@@ -2,21 +2,103 @@
 
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
+use llvm_ir_parser::bitcode::r#type::Typed;
 
 use crate::instructions::function::Function;
+use crate::instructions::instruction::Instruction;
+use crate::instructions::mov::Mov;
 use crate::instructions::operand::GlobalSymbol;
+use crate::instructions::operand::Immediate;
+use crate::instructions::operand::LocalSymbol;
+use crate::instructions::operand::Operand;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
+use llvm_ir_parser::bitcode::constant::ConstantRef;
+use llvm_ir_parser::bitcode::global_variable::GlobalVariableRef;
+use llvm_ir_parser::bitcode::local_variable::LocalVariableRef;
+
+/// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct LoweringPass {}
+pub struct LoweringPass {
+    global_var_to_global_symbol: BTreeMap<GlobalVariableRef, GlobalSymbol>,
+    local_var_to_local_operand: BTreeMap<LocalVariableRef, LocalSymbol>,
+    functions: Vec<Function>,
+}
 
 impl LoweringPass {
     /// Create a new `Lowering` pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            global_var_to_global_symbol: BTreeMap::new(),
+            local_var_to_local_operand: BTreeMap::new(),
+            functions: Vec::new(),
+        }
+    }
+
+    /// Reset internal state after sucessfully parsing a function.
+    fn reset_state(&mut self) {
+        self.local_var_to_local_operand.clear()
+    }
+
+    /// Reset internal state after sucessfully parsing a function.
+    fn resolve_operand(&mut self, operand: llvm_ir_parser::bitcode::operand::Operand) -> Operand {
+        match operand {
+            llvm_ir_parser::bitcode::operand::Operand::Constant(constant) => {
+                self.resolve_constant(constant)
+            }
+            llvm_ir_parser::bitcode::operand::Operand::Function(_) => todo!(),
+            llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
+            llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => {
+                if let Some(local_symbol) = self.local_var_to_local_operand.get(&local_var) {
+                    return Operand::LocalSymbol(local_symbol.clone());
+                }
+
+                let size = local_var.typed().as_ref().size();
+                let alignment = local_var.typed().as_ref().alignment();
+
+                let local_symbol = self.curr_function_mut().allocate_symbol(
+                    u32::try_from(size).unwrap(),
+                    u32::try_from(alignment).unwrap(),
+                );
+
+                self.local_var_to_local_operand
+                    .insert(local_var.clone(), local_symbol.clone());
+                return Operand::LocalSymbol(local_symbol);
+            }
+        }
+    }
+
+    fn resolve_constant(&mut self, constant: ConstantRef) -> Operand {
+        match &*constant.as_ref() {
+            llvm_ir_parser::bitcode::constant::Constant::Null { ty } => match ty.as_ref().size() {
+                1 => Operand::Immediate(Immediate::Imm8(0)),
+                2 => Operand::Immediate(Immediate::Imm16(0)),
+                4 => Operand::Immediate(Immediate::Imm32(0)),
+                8 => Operand::Immediate(Immediate::Imm64(0)),
+                _ => panic!("Unable to resolve constant NULL value of type '{}'", ty),
+            },
+            llvm_ir_parser::bitcode::constant::Constant::Undef { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Integer { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Aggregate { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::String { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Data { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => todo!(),
+        }
+    }
+
+    fn curr_function(&self) -> &Function {
+        self.functions.last().unwrap()
+    }
+
+    fn curr_function_mut(&mut self) -> &mut Function {
+        self.functions.last_mut().unwrap()
     }
 }
 
@@ -38,9 +120,6 @@ impl Pass for LoweringPass {
         // Step 1: Lower global variables to global symbols
         //
         log::debug!("Lower global variable to global symbols");
-
-        let mut lookup_global_var_to_global_symbol = BTreeMap::new();
-
         let global_vars: Vec<_> = jit.bitcode.global_variables.iter().cloned().collect();
         for global_var in global_vars {
             let global_symbol = jit.allocate_new_global_symbol(
@@ -54,32 +133,30 @@ impl Pass for LoweringPass {
                 global_symbol
             );
 
-            lookup_global_var_to_global_symbol.insert(global_var, global_symbol);
+            self.global_var_to_global_symbol
+                .insert(global_var, global_symbol);
         }
 
         //
         // Step 2: Lower functions
         //
         log::debug!("Lower functions");
-        let mut function_to_lowered_function = BTreeMap::new();
-
         for function in jit.bitcode.functions.iter() {
             // Create empty lowered function.
-            let mut lowered_function = Function::new(function.as_ref().identifier.clone());
+            let lowered_function = Function::new(function.as_ref().identifier.clone());
+            self.functions.push(lowered_function);
 
             //
             // Step 2.1: Lower instructions
             //
             log::debug!("Lower instructions");
-            let mut local_var_to_local_operand = BTreeMap::new();
-
             for instruction in function.instructions.iter() {
                 match &*instruction.as_ref() {
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
                         let size = alloca.ty.as_ref().size();
                         let alignment = alloca.ty.as_ref().alignment();
 
-                        let local_symbol = lowered_function.allocate_symbol(u32::try_from(size).unwrap(), u32::try_from(alignment).unwrap());
+                        let local_symbol = self.curr_function_mut().allocate_symbol(u32::try_from(size).unwrap(), u32::try_from(alignment).unwrap());
 
                         let local_var = match &alloca.dst_operand {
                             llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => local_var.clone(),
@@ -92,9 +169,22 @@ impl Pass for LoweringPass {
                             local_symbol
                         );
 
-                        local_var_to_local_operand.insert(local_var, local_symbol);
+                        self.local_var_to_local_operand.insert(local_var, local_symbol);
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(_) => todo!(),
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
+                        let src = self.resolve_operand(store.src_operand.clone());
+                        let dst = self.resolve_operand(store.src_operand.clone());
+
+                        let mov = Instruction::Mov(Mov { src, dst });
+
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            store,
+                            mov
+                        );
+
+                        self.curr_function_mut().append_instruction(mov);
+                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(_) => todo!(),
@@ -113,8 +203,6 @@ impl Pass for LoweringPass {
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),
                 }
             }
-
-            function_to_lowered_function.insert(function.clone(), lowered_function);
         }
 
         todo!()
