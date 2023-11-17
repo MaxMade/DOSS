@@ -26,3 +26,19 @@ impl Display for Instruction {
         }
     }
 }
+
+/// Check if instruction as a `Terminator`.
+pub trait Terminator {
+    /// Return `true` if an instruction is a `Terminator`.
+    fn is_terminator(&self) -> bool;
+}
+
+impl Terminator for Instruction {
+    fn is_terminator(&self) -> bool {
+        match self {
+            Instruction::Label(instruction) => instruction.is_terminator(),
+            Instruction::Mov(instruction) => instruction.is_terminator(),
+            Instruction::Ret(instruction) => instruction.is_terminator(),
+        }
+    }
+}

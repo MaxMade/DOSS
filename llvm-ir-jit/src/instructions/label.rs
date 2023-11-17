@@ -2,6 +2,8 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::Terminator;
+
 /// Label pseudo-instruction/-operand
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Label {
@@ -12,5 +14,11 @@ pub struct Label {
 impl Display for Label {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, ".label_{}", self.id)
+    }
+}
+
+impl Terminator for Label {
+    fn is_terminator(&self) -> bool {
+        false
     }
 }
