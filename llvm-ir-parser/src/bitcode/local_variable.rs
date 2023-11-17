@@ -2,6 +2,7 @@
 
 use alloc::vec::Vec;
 use core::fmt::Display;
+use core::hash::Hash;
 
 use crate::bitcode::attribute;
 use crate::bitcode::r#type as ty;
@@ -10,7 +11,7 @@ use crate::bitcode::reference;
 use crate::error;
 
 /// Local Variable.
-#[derive(Debug, PartialEq, Eq, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalVariable {
     /// Function-specific identifier
     pub identifier: usize,
@@ -18,6 +19,24 @@ pub struct LocalVariable {
     pub ty: ty::TypeRef,
     /// Attribute list of variable.
     pub attributes: Vec<attribute::Attribute>,
+}
+
+impl PartialOrd for LocalVariable {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
+    }
+}
+
+impl Ord for LocalVariable {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
+    }
+}
+
+impl Hash for LocalVariable {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state)
+    }
 }
 
 impl Display for LocalVariable {
