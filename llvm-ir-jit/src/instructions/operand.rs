@@ -2,7 +2,7 @@
 
 use crate::instructions::label::Label;
 
-use core::hash::Hash;
+use core::{fmt::Display, hash::Hash};
 
 /// Generic operand.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -21,6 +21,19 @@ pub enum Operand {
     PhysicalRegister(PhysicalRegister),
 }
 
+impl Display for Operand {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Operand::LocalSymbol(operand) => write!(f, "{}", operand),
+            Operand::GlobalSymbol(operand) => write!(f, "{}", operand),
+            Operand::Label(operand) => write!(f, "{}", operand),
+            Operand::Immediate(operand) => write!(f, "{}", operand),
+            Operand::VirtualRegister(operand) => write!(f, "{}", operand),
+            Operand::PhysicalRegister(operand) => write!(f, "{}", operand),
+        }
+    }
+}
+
 /// Unresolved memory operand in the scope of the function.
 #[derive(Debug, Clone)]
 pub struct LocalSymbol {
@@ -30,6 +43,12 @@ pub struct LocalSymbol {
     pub size: u32,
     /// Alignment of symbol in bytes.
     pub alignment: u32,
+}
+
+impl Display for LocalSymbol {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, ".local_{}", self.identifier)
+    }
 }
 
 impl PartialEq for LocalSymbol {
@@ -67,6 +86,12 @@ pub struct GlobalSymbol {
     pub size: u32,
     /// Alignment of symbol in bytes.
     pub alignment: u32,
+}
+
+impl Display for GlobalSymbol {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, ".global_{}", self.identifier)
+    }
 }
 
 impl PartialEq for GlobalSymbol {
@@ -108,104 +133,168 @@ pub enum Immediate {
     Imm64(u64),
 }
 
+impl Display for Immediate {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Immediate::Imm8(value) => write!(f, "$b{}", value),
+            Immediate::Imm16(value) => write!(f, "$w{}", value),
+            Immediate::Imm32(value) => write!(f, "$d{}", value),
+            Immediate::Imm64(value) => write!(f, "$q{}", value),
+        }
+    }
+}
+
 /// Physical register.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PhysicalRegister {
     /// The 64-bit `RAX` register.
-    RAX(u64),
+    RAX,
     /// The 64-bit `RBX` register.
-    RBX(u64),
+    RBX,
     /// The 64-bit `RCX` register.
-    RCX(u64),
+    RCX,
     /// The 64-bit `RDX` register.
-    RDX(u64),
+    RDX,
     /// The 64-bit `RDI` register.
-    RDI(u64),
+    RDI,
     /// The 64-bit `RSI` register.
-    RSI(u64),
+    RSI,
     /// The 64-bit `RBP` register.
-    RBP(u64),
+    RBP,
     /// The 64-bit `RSP` register.
-    RSP(u64),
+    RSP,
     /// The 64-bit `R8` register.
-    R8(u64),
+    R8,
     /// The 64-bit `R9` register.
-    R9(u64),
+    R9,
     /// The 64-bit `R10` register.
-    R10(u64),
+    R10,
     /// The 64-bit `R11` register.
-    R11(u64),
+    R11,
     /// The 64-bit `R12` register.
-    R12(u64),
+    R12,
     /// The 64-bit `R13` register.
-    R13(u64),
+    R13,
     /// The 64-bit `R14` register.
-    R14(u64),
+    R14,
     /// The 64-bit `R15` register.
-    R15(u64),
+    R15,
     /// The 64-bit `RIP` register.
-    RIP(u64),
+    RIP,
     /// The 64-bit `RFLAGS` register.
-    RFLAGS(u64),
+    RFLAGS,
 
     /// The 32-bit `EAX` register.
-    EAX(u32),
+    EAX,
     /// The 32-bit `EBX` register.
-    EBX(u32),
+    EBX,
     /// The 32-bit `ECX` register.
-    ECX(u32),
+    ECX,
     /// The 32-bit `EDX` register.
-    EDX(u32),
+    EDX,
     /// The 32-bit `EDI` register.
-    EDI(u32),
+    EDI,
     /// The 32-bit `ESI` register.
-    ESI(u32),
+    ESI,
     /// The 32-bit `EBP` register.
-    EBP(u32),
+    EBP,
     /// The 32-bit `ESP` register.
-    ESP(u32),
+    ESP,
     /// The 32-bit `EIP` register.
-    EIP(u32),
+    EIP,
     /// The 32-bit `EFLAGS` register.
-    EFLAGS(u32),
+    EFLAGS,
 
     /// The 16-bit `AX` register.
-    AX(u16),
+    AX,
     /// The 16-bit `BX` register.
-    BX(u16),
+    BX,
     /// The 16-bit `CX` register.
-    CX(u16),
+    CX,
     /// The 16-bit `DX` register.
-    DX(u16),
+    DX,
     /// The 16-bit `DI` register.
-    DI(u16),
+    DI,
     /// The 16-bit `SI` register.
-    SI(u16),
+    SI,
     /// The 16-bit `BP` register.
-    BP(u16),
+    BP,
     /// The 16-bit `SP` register.
-    SP(u16),
+    SP,
     /// The 32-bit `IP` register.
-    IP(u32),
+    IP,
     /// The 32-bit `FLAGS` register.
-    FLAGS(u32),
+    FLAGS,
 
     /// The 8-bit `AL` register.
-    AL(u8),
+    AL,
     /// The 8-bit `BL` register.
-    BL(u8),
+    BL,
     /// The 8-bit `CL` register.
-    CL(u8),
+    CL,
     /// The 8-bit `DL` register.
-    DL(u8),
+    DL,
     /// The 8-bit `AH` register.
-    AH(u8),
+    AH,
     /// The 8-bit `BH` register.
-    BH(u8),
+    BH,
     /// The 8-bit `CH` register.
-    CH(u8),
+    CH,
     /// The 8-bit `DH` register.
-    DH(u8),
+    DH,
+}
+
+impl Display for PhysicalRegister {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::RAX => write!(f, "%rax"),
+            Self::RBX => write!(f, "%rbx"),
+            Self::RCX => write!(f, "%rcx"),
+            Self::RDX => write!(f, "%rdx"),
+            Self::RDI => write!(f, "%rdi"),
+            Self::RSI => write!(f, "%rsi"),
+            Self::RBP => write!(f, "%rbp"),
+            Self::RSP => write!(f, "%rsp"),
+            Self::R8 => write!(f, "%r8"),
+            Self::R9 => write!(f, "%r9"),
+            Self::R10 => write!(f, "%r10"),
+            Self::R11 => write!(f, "%r11"),
+            Self::R12 => write!(f, "%r12"),
+            Self::R13 => write!(f, "%r13"),
+            Self::R14 => write!(f, "%r14"),
+            Self::R15 => write!(f, "%r15"),
+            Self::RIP => write!(f, "%rip"),
+            Self::RFLAGS => write!(f, "%rflags"),
+            Self::EAX => write!(f, "%eax"),
+            Self::EBX => write!(f, "%ebx"),
+            Self::ECX => write!(f, "%ecx"),
+            Self::EDX => write!(f, "%edx"),
+            Self::EDI => write!(f, "%edi"),
+            Self::ESI => write!(f, "%esi"),
+            Self::EBP => write!(f, "%ebp"),
+            Self::ESP => write!(f, "%esp"),
+            Self::EIP => write!(f, "%eip"),
+            Self::EFLAGS => write!(f, "%eflags"),
+            Self::AX => write!(f, "%ax"),
+            Self::BX => write!(f, "%bx"),
+            Self::CX => write!(f, "%cx"),
+            Self::DX => write!(f, "%dx"),
+            Self::DI => write!(f, "%di"),
+            Self::SI => write!(f, "%si"),
+            Self::BP => write!(f, "%bp"),
+            Self::SP => write!(f, "%sp"),
+            Self::IP => write!(f, "%ip"),
+            Self::FLAGS => write!(f, "%flags"),
+            Self::AL => write!(f, "%al"),
+            Self::BL => write!(f, "%bl"),
+            Self::CL => write!(f, "%cl"),
+            Self::DL => write!(f, "%dl"),
+            Self::AH => write!(f, "%ah"),
+            Self::BH => write!(f, "%bh"),
+            Self::CH => write!(f, "%ch"),
+            Self::DH => write!(f, "%dh"),
+        }
+    }
 }
 
 /// Virtual register.
@@ -218,6 +307,12 @@ pub struct VirtualRegister {
     pub identifier: u32,
     /// Size of VirtualRegister in bytes.
     pub size: u32,
+}
+
+impl Display for VirtualRegister {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "%v{}", self.identifier)
+    }
 }
 
 impl PartialEq for VirtualRegister {
