@@ -1,13 +1,17 @@
 //! Abstraction of a function.
 
 use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 use core::hash::Hash;
 
 use crate::instructions::basic_block::BasicBlock;
+use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::basic_block::ENTRY_BASIC_BLOCK;
 use crate::instructions::basic_block::EXIT_BASIC_BLOCK;
 use crate::instructions::instruction::Instruction;
+use crate::instructions::instruction::Terminator;
+use crate::instructions::label::Label;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::VirtualRegister;
 
@@ -17,6 +21,7 @@ pub struct Function {
     identifier: String,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
+    labels: Vec<Label>,
     basic_blocks: Vec<BasicBlock>,
 }
 
@@ -53,6 +58,7 @@ impl Function {
             identifier,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
+            labels: Vec::new(),
             basic_blocks: alloc::vec![ENTRY_BASIC_BLOCK.clone(), EXIT_BASIC_BLOCK.clone()],
         }
     }
@@ -80,8 +86,78 @@ impl Function {
         self.virt_regs.last().unwrap().clone()
     }
 
+    /// Allocate a new `Label` in the scope of the current function.
+    pub fn allocate_label(&mut self) -> Label {
+        let label = Label {
+            id: self.labels.len(),
+        };
+        self.labels.push(label.clone());
+        label
+    }
+
     /// Append a new instruction to function.
     pub fn append_instruction(&mut self, instruction: Instruction) {
-        todo!();
+        // Special case: No blocks exists
+        if self.basic_blocks.len() == 2 {
+            let basic_block = BasicBlock {
+                id: BasicBlockID::from(1usize),
+                instructions: vec![instruction],
+            };
+
+            self.basic_blocks.insert(1, basic_block);
+            return;
+        }
+
+        // Special case: instruction is a label
+        if let Instruction::Label(_) = instruction {
+            let basic_block = BasicBlock {
+                id: BasicBlockID::from(self.basic_blocks.len() - 1),
+                instructions: vec![instruction],
+            };
+
+            self.basic_blocks
+                .insert(self.basic_blocks.len() - 1, basic_block);
+            return;
+        }
+
+        // Get current basic block
+        let curr_basic_block = self.curr_basic_block_mut();
+
+        // Check if current basic block is already terminated
+        let terminated = curr_basic_block
+            .instructions
+            .last()
+            .map_or(false, |instruction| instruction.is_terminator());
+
+        // If basic block is already terminated, start a new one
+        if terminated {
+            let mut basic_block = BasicBlock {
+                id: BasicBlockID::from(self.basic_blocks.len() - 1),
+                instructions: Vec::new(),
+            };
+
+            let label = self.allocate_label();
+            basic_block.instructions.push(Instruction::Label(label));
+            basic_block.instructions.push(instruction);
+
+            self.basic_blocks
+                .insert(self.basic_blocks.len() - 1, basic_block);
+            return;
+        }
+
+        // Otherwise append instruction to current one
+        curr_basic_block.instructions.push(instruction);
+    }
+
+    fn curr_basic_block(&self) -> &BasicBlock {
+        assert!(self.basic_blocks.len() > 2);
+        let idx = self.basic_blocks.len() - 2;
+        &self.basic_blocks[idx]
+    }
+
+    fn curr_basic_block_mut(&mut self) -> &mut BasicBlock {
+        assert!(self.basic_blocks.len() > 2);
+        let idx = self.basic_blocks.len() - 2;
+        &mut self.basic_blocks[idx]
     }
 }
