@@ -1,11 +1,14 @@
 //! Just-In-Time compiler.
 
-use alloc::boxed;
-use alloc::collections;
+// use alloc::boxed;
+// use alloc::collections;
 use alloc::fmt;
 
+use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 use llvm_ir_parser::bitcode::function;
+
+use crate::instructions::operand::GlobalSymbol;
 
 // use crate::passes::analysis::cfg;
 // use crate::passes::analysis::dfs;
@@ -18,6 +21,7 @@ pub struct JITCompiler {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
+    global_symbols: Vec<GlobalSymbol>,
     // /// Analysis Pass Manager
     // pub(crate) analysis_pass_manager: Option<pass::AnalysisPassManager>,
 
@@ -46,31 +50,25 @@ impl fmt::Display for JITCompilerError {
 
 impl JITCompiler {
     /// Create a new [`JITCompiler`] instance.
-    pub fn new(bitcode: bitcode::Bitcode) -> Result<Self, JITCompilerError> {
-        // /* Prepare analysis pass manager */
-        // let mut analysis_pass_manager = pass::AnalysisPassManager::new();
+    pub fn new(bitcode: bitcode::Bitcode) -> Self {
+        let global_symbols = Vec::with_capacity(bitcode.global_variables.len());
 
-        // /* Register CFG pass */
-        // let cfg_pass = cfg::CFGPass::new();
-        // analysis_pass_manager.register_analysis_pass(boxed::Box::new(cfg_pass));
+        Self {
+            bitcode,
+            global_symbols,
+        }
+    }
 
-        // /* Register DFS pass */
-        // let dfs_pass = dfs::DFSPass::new();
-        // analysis_pass_manager.register_analysis_pass(boxed::Box::new(dfs_pass));
+    /// Allocate a new [`GlobalSymbol`].
+    pub fn allocate_new_global_symbol(&mut self, size: u32, alignment: u32) -> GlobalSymbol {
+        let symbol = GlobalSymbol {
+            identifier: u32::try_from(self.global_symbols.len()).unwrap(),
+            size,
+            alignment,
+        };
 
-        // /* Register DOM pass */
-        // let dom_tree_pass = dom::DomTreePass::new();
-        // analysis_pass_manager.register_analysis_pass(boxed::Box::new(dom_tree_pass));
-
-        // let jit_compiler = Self {
-        //     bitcode,
-        //     analysis_pass_manager: Some(analysis_pass_manager),
-        //     cfgs: collections::BTreeMap::new(),
-        //     dfs: collections::BTreeMap::new(),
-        // };
-
-        // return Ok(jit_compiler);
-        todo!();
+        self.global_symbols.push(symbol);
+        self.global_symbols.last().unwrap().clone()
     }
 
     /// Run registered analysis passes for procided function.

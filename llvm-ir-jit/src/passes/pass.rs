@@ -4,7 +4,6 @@ use core::error::Error;
 use core::fmt::Debug;
 use core::fmt::Display;
 
-use crate::instructions::function::Function;
 use crate::jit::JITCompiler;
 
 /// Abstraction of a pass.
@@ -43,7 +42,18 @@ impl PartialEq for dyn Pass {
 
 /// Unique identifier for each transformation pass.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
-pub enum PassIdentifier {}
+pub enum PassIdentifier {
+    /// Transformation pass to lower LLVM IR to low-level x86_64 intermediate representation.
+    Lowering,
+}
+
+impl Display for PassIdentifier {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            PassIdentifier::Lowering => write!(f, "Lowering"),
+        }
+    }
+}
 
 /// Error associated with the [`AnalysisPass`] and [`PassManager`].
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
