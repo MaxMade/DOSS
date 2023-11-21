@@ -11,6 +11,7 @@ use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::Operand;
+use crate::instructions::ret::Ret;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -186,7 +187,33 @@ impl Pass for LoweringPass {
                         self.curr_function_mut().append_instruction(mov);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(_) => todo!(),
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
+                        if let Some(operand) = &ret.operand {
+                            // Create additional mov instruction
+                            let src = self.resolve_operand(operand.clone());
+                            let dst = Operand::PhysicalRegister(crate::instructions::operand::PhysicalRegister::RAX);
+
+                            let mov = Instruction::Mov(Mov { src, dst });
+
+                            log::trace!(
+                                "Lowered '{}' to '{}' (as preparation)",
+                                ret,
+                                mov
+                            );
+
+                            self.curr_function_mut().append_instruction(mov);
+                        }
+
+                        let instruction = Instruction::Ret(Ret { });
+
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            ret,
+                            instruction
+                        );
+
+                        self.curr_function_mut().append_instruction(instruction);
+                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(_) => todo!(),
