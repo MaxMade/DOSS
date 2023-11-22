@@ -11,8 +11,8 @@ use crate::jit::JITCompiler;
 /// The `Pass`es allow to collect and process information about intermediate code and enable its
 /// transformation. Its insights will be later used for optimizations and code generation.
 pub trait Pass: Debug {
-    /// Get associated [`PassIdentifier`](crate::passes::pass::PassIdentifier).
-    fn pass_identifier(&self) -> PassIdentifier;
+    /// Get associated [`PassIdentifier`s](crate::passes::pass::PassIdentifier).
+    fn pass_identifiers(&self) -> &[PassIdentifier];
 
     /// Get a list of required dependencies.
     ///
@@ -36,7 +36,7 @@ pub trait Pass: Debug {
 
 impl PartialEq for dyn Pass {
     fn eq(&self, other: &Self) -> bool {
-        self.pass_identifier() == other.pass_identifier()
+        self.pass_identifiers() == other.pass_identifiers()
     }
 }
 
@@ -55,9 +55,15 @@ impl Display for PassIdentifier {
     }
 }
 
-/// Error associated with the [`AnalysisPass`] and [`PassManager`].
+/// Error associated with the [`Pass`] and [`PassManager`].
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
-pub enum PassError {}
+pub enum PassError {
+    /// Multiple passes registered with same [`PassIdentifier`].
+    DuplicatePass,
+
+    /// Cyclic dependency between registered passes.
+    CyclicDependency,
+}
 
 impl Error for PassError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
@@ -75,6 +81,9 @@ impl Error for PassError {
 
 impl Display for PassError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        todo!();
+        match self {
+            PassError::DuplicatePass => write!(f, "Duplicate Pass"),
+            PassError::CyclicDependency => write!(f, "Cyclic dependency"),
+        }
     }
 }

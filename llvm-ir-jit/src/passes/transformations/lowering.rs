@@ -117,8 +117,8 @@ impl LoweringPass {
 }
 
 impl Pass for LoweringPass {
-    fn pass_identifier(&self) -> crate::passes::pass::PassIdentifier {
-        PassIdentifier::Lowering
+    fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
+        &[PassIdentifier::Lowering]
     }
 
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {

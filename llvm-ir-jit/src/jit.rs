@@ -1,16 +1,17 @@
 //! Just-In-Time compiler.
 
+use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
-// use alloc::boxed;
-// use alloc::collections;
 use alloc::fmt;
 
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
-use llvm_ir_parser::bitcode::function;
 
 use crate::instructions::function::Function;
 use crate::instructions::operand::GlobalSymbol;
+use crate::passes::manager::PassManager;
+use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
 
 // use crate::passes::analysis::cfg;
 // use crate::passes::analysis::dfs;
@@ -28,9 +29,9 @@ pub struct JITCompiler {
 
     /// List of functions
     lowered_functions: BTreeSet<Function>,
-    // /// Analysis Pass Manager
-    // pub(crate) analysis_pass_manager: Option<pass::AnalysisPassManager>,
 
+    /// Analysis Pass Manager
+    pass_manager: PassManager,
     // /// CFGs for each function
     // pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
 
@@ -41,28 +42,30 @@ pub struct JITCompiler {
 /// Errors related to Just-In-Time compiling.
 #[derive(Debug, PartialEq, Eq)]
 pub enum JITCompilerError {
-    // /// Error during analysis pass
-    // AnalysisError(pass::AnalysisPassError),
+    /// Error during related to pass execution.
+    PassError(PassError),
 }
 
 impl fmt::Display for JITCompilerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // match self {
-        //     JITCompilerError::AnalysisError(err) => write!(f, "Analysis Error: {}", err),
-        // }
-        todo!();
+        match self {
+            JITCompilerError::PassError(err) => write!(f, "{}", err),
+        }
     }
 }
 
 impl JITCompiler {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode) -> Self {
-        let global_symbols = Vec::with_capacity(bitcode.global_variables.len());
+        let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
+        let lowered_functions = BTreeSet::new();
+        let pass_manager = PassManager::new();
 
         Self {
             bitcode,
-            lowered_global_symbols: global_symbols,
-            lowered_functions: BTreeSet::new(),
+            lowered_global_symbols,
+            lowered_functions,
+            pass_manager,
         }
     }
 
@@ -84,17 +87,13 @@ impl JITCompiler {
         assert!(unique);
     }
 
+    pub fn register_pass<T: Pass>(&mut self, pass: T) {
+        let pass = Box::new(pass);
+        self.pass_manager.register_pass(pass);
+    }
+
     /// Run registered analysis passes for procided function.
-    pub fn run_analysis_passes(
-        &mut self,
-        func: function::FunctionRef,
-    ) -> Result<(), JITCompilerError> {
-        // let mut analysis_pass_manager = self.analysis_pass_manager.take().unwrap();
-        // analysis_pass_manager
-        //     .run_passes(self, func)
-        //     .map_err(|err| JITCompilerError::AnalysisError(err))?;
-        // self.analysis_pass_manager = Some(analysis_pass_manager);
-        // Ok(())
-        todo!();
+    pub fn run_passes(&mut self) -> Result<(), JITCompilerError> {
+        Ok(())
     }
 }
