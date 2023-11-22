@@ -82,7 +82,20 @@ impl LoweringPass {
                 _ => panic!("Unable to resolve constant NULL value of type '{}'", ty),
             },
             llvm_ir_parser::bitcode::constant::Constant::Undef { .. } => todo!(),
-            llvm_ir_parser::bitcode::constant::Constant::Integer { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
+                if let llvm_ir_parser::bitcode::r#type::Type::Integer { width } = ty.as_ref() {
+                    match width {
+                        1 => return Operand::Immediate(Immediate::Imm8(*value as u8)),
+                        8 => return Operand::Immediate(Immediate::Imm8(*value as u8)),
+                        16 => return Operand::Immediate(Immediate::Imm16(*value as u16)),
+                        32 => return Operand::Immediate(Immediate::Imm32(*value as u32)),
+                        64 => return Operand::Immediate(Immediate::Imm64(*value as u64)),
+                        _ => { /* Nothing to do here except from panicing */ }
+                    }
+                }
+
+                panic!("Unable to resolve constant NULL value of type '{}'", ty);
+            }
             llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::Aggregate { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::String { .. } => todo!(),
@@ -230,8 +243,14 @@ impl Pass for LoweringPass {
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),
                 }
             }
+
+            self.reset_state();
         }
 
-        todo!()
+        while let Some(function) = self.functions.pop() {
+            jit.add_function(function);
+        }
+
+        Ok(())
     }
 }
