@@ -1,5 +1,6 @@
 //! Just-In-Time compiler.
 
+use alloc::collections::BTreeSet;
 // use alloc::boxed;
 // use alloc::collections;
 use alloc::fmt;
@@ -8,6 +9,7 @@ use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 use llvm_ir_parser::bitcode::function;
 
+use crate::instructions::function::Function;
 use crate::instructions::operand::GlobalSymbol;
 
 // use crate::passes::analysis::cfg;
@@ -21,7 +23,11 @@ pub struct JITCompiler {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
-    global_symbols: Vec<GlobalSymbol>,
+    /// List of all global symbols (excluding functions)
+    lowered_global_symbols: Vec<GlobalSymbol>,
+
+    /// List of functions
+    lowered_functions: BTreeSet<Function>,
     // /// Analysis Pass Manager
     // pub(crate) analysis_pass_manager: Option<pass::AnalysisPassManager>,
 
@@ -55,20 +61,27 @@ impl JITCompiler {
 
         Self {
             bitcode,
-            global_symbols,
+            lowered_global_symbols: global_symbols,
+            lowered_functions: BTreeSet::new(),
         }
     }
 
     /// Allocate a new [`GlobalSymbol`].
     pub fn allocate_new_global_symbol(&mut self, size: u32, alignment: u32) -> GlobalSymbol {
         let symbol = GlobalSymbol {
-            identifier: u32::try_from(self.global_symbols.len()).unwrap(),
+            identifier: u32::try_from(self.lowered_global_symbols.len()).unwrap(),
             size,
             alignment,
         };
 
-        self.global_symbols.push(symbol);
-        self.global_symbols.last().unwrap().clone()
+        self.lowered_global_symbols.push(symbol);
+        self.lowered_global_symbols.last().unwrap().clone()
+    }
+
+    /// Add a new lowered function.
+    pub fn add_function(&mut self, function: Function) {
+        let unique = self.lowered_functions.insert(function);
+        assert!(unique);
     }
 
     /// Run registered analysis passes for procided function.
