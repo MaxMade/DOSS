@@ -41,12 +41,12 @@ impl Pass for RootPass {
 /// The [`Pass`] resolves the dependency graph and invoke the registered [`Pass`]es
 /// in topological order.
 #[derive(Debug)]
-pub struct PassManager {
-    dependency_graph: graphlib::Graph<boxed::Box<dyn Pass>>,
+pub struct PassManager<'a> {
+    dependency_graph: graphlib::Graph<boxed::Box<dyn Pass + 'a>>,
     root_pass_vert_id: graphlib::VertexId,
 }
 
-impl PassManager {
+impl<'a> PassManager<'a> {
     /// Create an empty [`PassManager`].
     pub fn new() -> Self {
         // Create empty graph
@@ -63,7 +63,7 @@ impl PassManager {
     }
 
     /// Register new pass.
-    pub fn register_pass(&mut self, pass: boxed::Box<dyn Pass>) {
+    pub fn register_pass<T: Pass + 'a>(&mut self, pass: boxed::Box<T>) {
         self.dependency_graph.add_vertex(pass);
     }
 
@@ -132,11 +132,30 @@ impl PassManager {
 
         // Run passes
         let execution_order: Vec<_> = self.dependency_graph.topo().cloned().collect();
-        for vert_id in execution_order {
+        for (i, vert_id) in execution_order.iter().enumerate() {
             let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
             if let Err(err) = pass.run_pass(jit) {
                 log::error!("Unable to run pass: {}", err);
                 return Err(err);
+            }
+
+            // Rerun all analysis passes if required
+            if pass.requires_invalidation() {
+                for j in 0..i {
+                    let vert_id = &execution_order[j];
+                    let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
+
+                    // Rerun only analysis passes
+                    if pass.requires_invalidation() {
+                        continue;
+                    }
+
+                    // Re-run pass
+                    if let Err(err) = pass.run_pass(jit) {
+                        log::error!("Unable to run pass: {}", err);
+                        return Err(err);
+                    }
+                }
             }
         }
 
