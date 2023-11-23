@@ -187,7 +187,7 @@ impl Pass for LoweringPass {
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                         let src = self.resolve_operand(store.src_operand.clone());
-                        let dst = self.resolve_operand(store.src_operand.clone());
+                        let dst = self.resolve_operand(store.dst_operand.clone());
 
                         let mov = Instruction::Mov(Mov { src, dst });
 
