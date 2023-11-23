@@ -6,6 +6,9 @@ use std::process;
 
 use std::io::Write;
 
+use llvm_ir_jit::jit::JITCompiler;
+use llvm_ir_jit::passes::manager::PassManager;
+use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -81,7 +84,7 @@ fn main() -> process::ExitCode {
     /* Create bitcode abstraction */
     let ignore_metadata = cli.ignore_metadata;
     let mut bitcode_reader = BitcodeReader::new(bitreader, ignore_metadata);
-    let _bitcode = match bitcode_reader.parse() {
+    let bitcode = match bitcode_reader.parse() {
         Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to create module from bitcode reader: {}", error);
@@ -89,13 +92,26 @@ fn main() -> process::ExitCode {
         }
     };
 
-    /* TODO: Prepare JIT */
+    /* Prepare pass manager */
+    let mut pass_manager = PassManager::new();
+    let lowering_pass = LoweringPass::new();
+    pass_manager.register_pass(lowering_pass);
+
+    /* Prepare JIT */
+    let mut jit = JITCompiler::new(bitcode);
 
     /* Prepare arguments */
     let mut args = std::vec![String::from("test")];
     args.extend_from_slice(&cli.args[..]);
 
+    /* Run passes */
+    if let Err(error) = pass_manager.run_passes(&mut jit) {
+        eprintln!("Pass failed: {}", error);
+        return process::ExitCode::FAILURE;
+    }
+
     /* TODO: Start JIT */
+
     let exit_value = process::ExitCode::SUCCESS;
     process::ExitCode::from(exit_value)
 }

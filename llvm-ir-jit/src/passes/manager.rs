@@ -63,8 +63,8 @@ impl<'a> PassManager<'a> {
     }
 
     /// Register new pass.
-    pub fn register_pass<T: Pass + 'a>(&mut self, pass: boxed::Box<T>) {
-        self.dependency_graph.add_vertex(pass);
+    pub fn register_pass<T: Pass + 'a>(&mut self, pass: T) {
+        self.dependency_graph.add_vertex(boxed::Box::new(pass));
     }
 
     /// Try to compute dependency graph and run all register passes in topological order.
