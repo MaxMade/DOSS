@@ -70,6 +70,7 @@ impl<'a> PassManager<'a> {
     /// Try to compute dependency graph and run all register passes in topological order.
     pub fn run_passes(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         // Check if identical pass already exists
+        log::debug!("Check if duplicate passes exists");
         let mut vert_id_to_pass_ids: BTreeMap<VertexId, BTreeSet<PassIdentifier>> = BTreeMap::new();
         let mut vert_id_to_required_pass_ids: BTreeMap<VertexId, BTreeSet<PassIdentifier>> =
             BTreeMap::new();
@@ -105,8 +106,9 @@ impl<'a> PassManager<'a> {
         }
 
         // Add edge from root analysis pass to pass if no required dependencies
+        log::debug!("Calculate dependencies");
         for (vert_id, required_pass_ids) in vert_id_to_required_pass_ids.iter() {
-            if required_pass_ids.is_empty() {
+            if vert_id != &self.root_pass_vert_id && required_pass_ids.is_empty() {
                 self.dependency_graph
                     .add_edge(&self.root_pass_vert_id, vert_id)
                     .unwrap();
@@ -123,6 +125,19 @@ impl<'a> PassManager<'a> {
             }
         }
 
+        if log::log_enabled!(log::Level::Trace) {
+            for (from, to) in self.dependency_graph.edges() {
+                log::trace!(
+                    "Pass dependency: {:?} -> {:?}",
+                    self.dependency_graph
+                        .fetch(from)
+                        .unwrap()
+                        .pass_identifiers(),
+                    self.dependency_graph.fetch(to).unwrap().pass_identifiers()
+                );
+            }
+        }
+
         // Check if dependencies graph is cyclic
         if self.dependency_graph.is_cyclic() {
             let err = PassError::CyclicDependency;
@@ -134,6 +149,7 @@ impl<'a> PassManager<'a> {
         let execution_order: Vec<_> = self.dependency_graph.topo().cloned().collect();
         for (i, vert_id) in execution_order.iter().enumerate() {
             let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
+            log::trace!("Run pass {:?}", pass.pass_identifiers());
             if let Err(err) = pass.run_pass(jit) {
                 log::error!("Unable to run pass: {}", err);
                 return Err(err);
@@ -144,6 +160,10 @@ impl<'a> PassManager<'a> {
                 for j in 0..i {
                     let vert_id = &execution_order[j];
                     let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
+                    log::trace!(
+                        "Re-run pass {:?} (due to invalidation)",
+                        pass.pass_identifiers()
+                    );
 
                     // Rerun only analysis passes
                     if pass.requires_invalidation() {
