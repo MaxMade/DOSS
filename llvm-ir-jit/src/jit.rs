@@ -1,6 +1,5 @@
 //! Just-In-Time compiler.
 
-use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::fmt;
 
@@ -9,8 +8,6 @@ use llvm_ir_parser::bitcode::bitcode;
 
 use crate::instructions::function::Function;
 use crate::instructions::operand::GlobalSymbol;
-use crate::passes::manager::PassManager;
-use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 
 // use crate::passes::analysis::cfg;
@@ -20,7 +17,7 @@ use crate::passes::pass::PassError;
 
 /// Just-In-Time Compiler.
 #[derive(Debug)]
-pub struct JITCompiler<'a> {
+pub struct JITCompiler {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
@@ -29,9 +26,6 @@ pub struct JITCompiler<'a> {
 
     /// List of functions
     lowered_functions: BTreeSet<Function>,
-
-    /// Analysis Pass Manager
-    pass_manager: PassManager<'a>,
     // /// CFGs for each function
     // pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
 
@@ -54,18 +48,16 @@ impl fmt::Display for JITCompilerError {
     }
 }
 
-impl<'a> JITCompiler<'a> {
+impl<'a> JITCompiler {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode) -> Self {
         let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
         let lowered_functions = BTreeSet::new();
-        let pass_manager = PassManager::new();
 
         Self {
             bitcode,
             lowered_global_symbols,
             lowered_functions,
-            pass_manager,
         }
     }
 
@@ -85,16 +77,5 @@ impl<'a> JITCompiler<'a> {
     pub fn add_function(&mut self, function: Function) {
         let unique = self.lowered_functions.insert(function);
         assert!(unique);
-    }
-
-    /// Register a new [`Pass`] at the [`PassManager`].
-    pub fn register_pass<T: Pass + 'a>(&mut self, pass: T) {
-        let pass = Box::new(pass);
-        self.pass_manager.register_pass(pass);
-    }
-
-    /// Run registered analysis passes for procided function.
-    pub fn run_passes(&mut self) -> Result<(), JITCompilerError> {
-        Ok(())
     }
 }
