@@ -20,7 +20,7 @@ use crate::passes::pass::PassError;
 
 /// Just-In-Time Compiler.
 #[derive(Debug)]
-pub struct JITCompiler {
+pub struct JITCompiler<'a> {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
@@ -31,7 +31,7 @@ pub struct JITCompiler {
     lowered_functions: BTreeSet<Function>,
 
     /// Analysis Pass Manager
-    pass_manager: PassManager,
+    pass_manager: PassManager<'a>,
     // /// CFGs for each function
     // pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
 
@@ -54,7 +54,7 @@ impl fmt::Display for JITCompilerError {
     }
 }
 
-impl JITCompiler {
+impl<'a> JITCompiler<'a> {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode) -> Self {
         let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
@@ -87,7 +87,8 @@ impl JITCompiler {
         assert!(unique);
     }
 
-    pub fn register_pass<T: Pass>(&mut self, pass: T) {
+    /// Register a new [`Pass`] at the [`PassManager`].
+    pub fn register_pass<T: Pass + 'a>(&mut self, pass: T) {
         let pass = Box::new(pass);
         self.pass_manager.register_pass(pass);
     }
