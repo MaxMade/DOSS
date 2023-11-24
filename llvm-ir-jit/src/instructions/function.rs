@@ -3,6 +3,7 @@
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
+use core::fmt::Display;
 use core::hash::Hash;
 
 use crate::instructions::basic_block::BasicBlock;
@@ -48,6 +49,19 @@ impl Ord for Function {
 impl Hash for Function {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state)
+    }
+}
+
+impl Display for Function {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        writeln!(f, "{}:", self.identifier)?;
+        for basic_block in &self.basic_blocks {
+            for instruction in &basic_block.instructions {
+                writeln!(f, "  {}:", instruction)?;
+            }
+        }
+
+        Ok(())
     }
 }
 
