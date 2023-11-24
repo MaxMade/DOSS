@@ -1,5 +1,7 @@
 //! Just-In-Time compiler.
 
+use core::fmt::Write;
+
 use alloc::collections::BTreeSet;
 use alloc::fmt;
 
@@ -77,5 +79,16 @@ impl<'a> JITCompiler {
     pub fn add_function(&mut self, function: Function) {
         let unique = self.lowered_functions.insert(function);
         assert!(unique);
+    }
+
+    /// Dump lowered instructions using `Writer`.
+    pub fn dump_lowered_code<Writer: Write>(&self, writer: &mut Writer) {
+        for lowered_symbol in &self.lowered_global_symbols {
+            write!(writer, "{}", lowered_symbol).unwrap();
+        }
+
+        for lowered_function in &self.lowered_functions {
+            write!(writer, "{}", lowered_function).unwrap();
+        }
     }
 }
