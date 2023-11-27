@@ -8,3 +8,4 @@ pub mod label;
 pub mod mov;
 pub mod operand;
 pub mod ret;
+pub mod sub;

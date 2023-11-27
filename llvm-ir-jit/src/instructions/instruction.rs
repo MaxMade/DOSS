@@ -6,6 +6,7 @@ use crate::instructions::add::Add;
 use crate::instructions::label::Label;
 use crate::instructions::mov::Mov;
 use crate::instructions::ret::Ret;
+use crate::instructions::sub::Sub;
 
 /// Abstraction of a single lowered instruction.
 #[derive(Debug, Clone)]
@@ -18,6 +19,8 @@ pub enum Instruction {
     Mov(Mov),
     /// `MOV` instruction.
     Ret(Ret),
+    /// `SUB` instruction.
+    Sub(Sub),
 }
 
 impl Display for Instruction {
@@ -27,6 +30,7 @@ impl Display for Instruction {
             Instruction::Label(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
+            Instruction::Sub(instruction) => write!(f, "{}", instruction),
         }
     }
 }
@@ -44,6 +48,7 @@ impl Terminator for Instruction {
             Instruction::Label(instruction) => instruction.is_terminator(),
             Instruction::Mov(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),
+            Instruction::Sub(instruction) => instruction.is_terminator(),
         }
     }
 }
