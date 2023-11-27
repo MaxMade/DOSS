@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::instructions::add::Add;
 use crate::instructions::label::Label;
 use crate::instructions::mov::Mov;
 use crate::instructions::ret::Ret;
@@ -9,6 +10,8 @@ use crate::instructions::ret::Ret;
 /// Abstraction of a single lowered instruction.
 #[derive(Debug, Clone)]
 pub enum Instruction {
+    /// `ADD` instruction.
+    Add(Add),
     /// Label pseudo-instruction.
     Label(Label),
     /// `MOV` instruction.
@@ -20,6 +23,7 @@ pub enum Instruction {
 impl Display for Instruction {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            Instruction::Add(instruction) => write!(f, "{}", instruction),
             Instruction::Label(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
@@ -36,6 +40,7 @@ pub trait Terminator {
 impl Terminator for Instruction {
     fn is_terminator(&self) -> bool {
         match self {
+            Instruction::Add(instruction) => instruction.is_terminator(),
             Instruction::Label(instruction) => instruction.is_terminator(),
             Instruction::Mov(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),

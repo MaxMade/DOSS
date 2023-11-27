@@ -227,7 +227,8 @@ impl Pass for LoweringPass {
 
                         self.curr_function_mut().append_instruction(instruction);
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(_) => todo!(),
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(call) => {
+                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(_) => todo!(),
