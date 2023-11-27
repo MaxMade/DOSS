@@ -1,10 +1,12 @@
 #![feature(c_size_t)]
 
+use std::fs::OpenOptions;
 use std::io;
 use std::path;
 use std::process;
 
 use std::io::Write;
+use std::process::ExitCode;
 
 use llvm_ir_jit::jit::JITCompiler;
 use llvm_ir_jit::passes::manager::PassManager;
@@ -18,6 +20,15 @@ use env_logger;
 #[allow(dead_code)]
 const STACK_SIZE: usize = 16 * 1024 * 1024;
 
+struct WriteAdapter<T: std::io::Write>(T);
+
+impl<T: std::io::Write> core::fmt::Write for WriteAdapter<T> {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        write!(self.0, "{}", s).unwrap();
+        Ok(())
+    }
+}
+
 /// LLVM IR Parser on command-line.
 #[derive(Parser)]
 #[clap(author, version, about, long_about = None)]
@@ -29,6 +40,10 @@ struct Cli {
     /// Ignore metadata.
     #[clap(long, value_parser, value_name = "ignore-metadata")]
     ignore_metadata: bool,
+
+    /// Dump lowered code
+    #[clap(long, value_parser, value_name = "dump-lowered-code")]
+    dump_lowered_code: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -52,10 +67,10 @@ impl core::fmt::Write for StdioWrapper {
 }
 
 fn main() -> process::ExitCode {
-    /* Process command line arguments */
+    // Process command line arguments
     let cli = Cli::parse();
 
-    /* Initialize environment logger */
+    // Initialize environment logger
     let verbose = cli.verbose;
     let mut builder = env_logger::Builder::from_default_env();
     if verbose == 0 {
@@ -68,7 +83,7 @@ fn main() -> process::ExitCode {
         builder.filter(None, log::LevelFilter::Trace).init();
     }
 
-    /* Read bitcode file */
+    // Read bitcode file
     let file = path::Path::new(&cli.file);
     let bitcode = match std::fs::read(file) {
         Ok(bitcode) => bitcode,
@@ -78,10 +93,10 @@ fn main() -> process::ExitCode {
         }
     };
 
-    /* Create bitcode reader */
+    // Create bitcode reader
     let bitreader = BitReader::new(&bitcode[..]);
 
-    /* Create bitcode abstraction */
+    // Create bitcode abstraction
     let ignore_metadata = cli.ignore_metadata;
     let mut bitcode_reader = BitcodeReader::new(bitreader, ignore_metadata);
     let bitcode = match bitcode_reader.parse() {
@@ -92,26 +107,43 @@ fn main() -> process::ExitCode {
         }
     };
 
-    /* Prepare pass manager */
+    // Prepare pass manager
     let mut pass_manager = PassManager::new();
     let lowering_pass = LoweringPass::new();
     pass_manager.register_pass(lowering_pass);
 
-    /* Prepare JIT */
+    // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);
 
-    /* Prepare arguments */
+    // Prepare arguments
     let mut args = std::vec![String::from("test")];
     args.extend_from_slice(&cli.args[..]);
 
-    /* Run passes */
+    // Run passes
     if let Err(error) = pass_manager.run_passes(&mut jit) {
         eprintln!("Pass failed: {}", error);
         return process::ExitCode::FAILURE;
     }
 
-    /* TODO: Start JIT */
+    // Dump lowered code (if necessary)
+    if let Some(file_name) = cli.dump_lowered_code {
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(file_name.as_str())
+        {
+            Ok(file) => file,
+            Err(err) => {
+                log::error!("Unable to open file {}: {}", file_name, err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+        let mut file = WriteAdapter(file);
+        jit.dump_lowered_code(&mut file);
+    }
 
-    let exit_value = process::ExitCode::SUCCESS;
-    process::ExitCode::from(exit_value)
+    // TODO: Start JIT
+
+    process::ExitCode::from(ExitCode::SUCCESS)
 }
