@@ -6,6 +6,7 @@ pub mod call;
 pub mod cmp;
 pub mod function;
 pub mod instruction;
+pub mod jmp;
 pub mod label;
 pub mod mov;
 pub mod operand;
