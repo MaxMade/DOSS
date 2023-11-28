@@ -57,7 +57,11 @@ impl Display for Function {
         writeln!(f, "{}:", self.identifier)?;
         for basic_block in &self.basic_blocks {
             for instruction in &basic_block.instructions {
-                writeln!(f, "  {}:", instruction)?;
+                if let Instruction::Label(_) = instruction {
+                    writeln!(f, "  {}:", instruction)?;
+                } else {
+                    writeln!(f, "    {}", instruction)?;
+                }
             }
         }
 

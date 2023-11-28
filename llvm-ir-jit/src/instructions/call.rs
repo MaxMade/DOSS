@@ -19,12 +19,12 @@ pub struct Call {
 impl Display for Call {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "call {}", self.target)?;
-        write!(f, "(")?;
+        write!(f, " (using ")?;
         for (i, parameter) in self.parameters.iter().enumerate() {
             if i != self.parameters.len() - 1 {
                 write!(f, "{}, ", parameter)?;
             } else {
-                write!(f, "{}, ", parameter)?;
+                write!(f, "{}", parameter)?;
             }
         }
         write!(f, ")")?;
