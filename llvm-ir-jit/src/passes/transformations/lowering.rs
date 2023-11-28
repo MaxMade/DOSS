@@ -1,7 +1,6 @@
 //! Lower LLVM IR to low-level x86_64 intermediate representation.
 
 use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::r#type::Typed;
 
@@ -10,13 +9,13 @@ use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::jmp::Jmp;
+use crate::instructions::lea::Lea;
 use crate::instructions::mov::Mov;
 use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
-use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::Operand;
-use crate::instructions::operand::PhysicalRegister;
+use crate::instructions::operand::VirtualRegister;
 use crate::instructions::ret::Ret;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
@@ -31,7 +30,7 @@ use llvm_ir_parser::bitcode::local_variable::LocalVariableRef;
 #[derive(Debug)]
 pub struct LoweringPass {
     global_var_to_global_symbol: BTreeMap<GlobalVariableRef, GlobalSymbol>,
-    local_var_to_local_operand: BTreeMap<LocalVariableRef, LocalSymbol>,
+    local_var_to_virtual_register: BTreeMap<LocalVariableRef, VirtualRegister>,
     functions: Vec<Function>,
 }
 
@@ -40,17 +39,17 @@ impl LoweringPass {
     pub fn new() -> Self {
         Self {
             global_var_to_global_symbol: BTreeMap::new(),
-            local_var_to_local_operand: BTreeMap::new(),
+            local_var_to_virtual_register: BTreeMap::new(),
             functions: Vec::new(),
         }
     }
 
     /// Reset internal state after sucessfully parsing a function.
     fn reset_state(&mut self) {
-        self.local_var_to_local_operand.clear()
+        self.local_var_to_virtual_register.clear()
     }
 
-    /// Reset internal state after sucessfully parsing a function.
+    /// Resolve a opearnd
     fn resolve_operand(&mut self, operand: llvm_ir_parser::bitcode::operand::Operand) -> Operand {
         match operand {
             llvm_ir_parser::bitcode::operand::Operand::Constant(constant) => {
@@ -63,23 +62,29 @@ impl LoweringPass {
             }
             llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
             llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => {
-                if let Some(local_symbol) = self.local_var_to_local_operand.get(&local_var) {
-                    return Operand::LocalSymbol(local_symbol.clone());
-                }
-
-                let size = local_var.typed().as_ref().size();
-                let alignment = local_var.typed().as_ref().alignment();
-
-                let local_symbol = self.curr_function_mut().allocate_symbol(
-                    u32::try_from(size).unwrap(),
-                    u32::try_from(alignment).unwrap(),
-                );
-
-                self.local_var_to_local_operand
-                    .insert(local_var.clone(), local_symbol.clone());
-                return Operand::LocalSymbol(local_symbol);
+                self.resolve_local_variable(local_var)
             }
         }
+    }
+
+    /// Resolve a local local.
+    fn resolve_local_variable(
+        &mut self,
+        local_var: llvm_ir_parser::bitcode::local_variable::LocalVariableRef,
+    ) -> Operand {
+        if let Some(virt_reg) = self.local_var_to_virtual_register.get(&local_var) {
+            return Operand::VirtualRegister(virt_reg.clone());
+        }
+
+        let size = local_var.typed().as_ref().size();
+
+        let virt_reg = self
+            .curr_function_mut()
+            .allocate_virtual_register(size as u32);
+
+        self.local_var_to_virtual_register
+            .insert(local_var.clone(), virt_reg.clone());
+        return Operand::VirtualRegister(virt_reg);
     }
 
     fn resolve_constant(&mut self, constant: ConstantRef) -> Operand {
@@ -178,6 +183,11 @@ impl Pass for LoweringPass {
                     .map(|bb| (bb.get_id(), self.curr_function_mut().allocate_label())),
             );
 
+            // Allocate a virtual register for each parameter
+            for parameter in function.parameters.iter() {
+                self.resolve_local_variable(parameter.clone());
+            }
+
             //
             // Step 2.1: Lower instructions
             //
@@ -194,24 +204,20 @@ impl Pass for LoweringPass {
 
                 for instruction in basic_block.instructions.iter() {
                     match &*instruction.as_ref() {
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
-                            let size = alloca.ty.as_ref().size();
-                            let alignment = alloca.ty.as_ref().alignment();
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Alloca(instruction) => {
+                            let size = instruction.ty.as_ref().size() as u32;
+                            let alignment = instruction.ty.as_ref().alignment() as u32;
 
-                            let local_symbol = self.curr_function_mut().allocate_symbol(u32::try_from(size).unwrap(), u32::try_from(alignment).unwrap());
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                            let src = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(size, alignment));
 
-                            let local_var = match &alloca.dst_operand {
-                                llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => local_var.clone(),
-                                _ => panic!("Destination operand of alloca must be a local variable!"),
-                            };
+                            let lea = Instruction::Lea(Lea { src, dst });
 
                             log::trace!(
-                                "Lowered '{}' to local symbol '{}'",
-                                alloca,
-                                local_symbol
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                lea
                             );
-
-                            self.local_var_to_local_operand.insert(local_var, local_symbol);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                             let src = self.resolve_operand(store.src_operand.clone());

@@ -80,7 +80,7 @@ impl Function {
     /// Allocate a new `LocalSymbol` (aka. memory operand) in the scope of the current function.
     pub fn allocate_symbol(&mut self, size: u32, alignment: u32) -> LocalSymbol {
         let symbol = LocalSymbol {
-            identifier: u32::try_from(self.symbols.len() + self.virt_regs.len()).unwrap(),
+            identifier: u32::try_from(self.symbols.len()).unwrap(),
             size,
             alignment,
         };
@@ -92,7 +92,7 @@ impl Function {
     /// Allocate a new `VirtualRegister` in the scope of the current function.
     pub fn allocate_virtual_register(&mut self, size: u32) -> VirtualRegister {
         let virt_reg = VirtualRegister {
-            identifier: u32::try_from(self.symbols.len() + self.virt_regs.len()).unwrap(),
+            identifier: u32::try_from(self.virt_regs.len()).unwrap(),
             size,
         };
 
