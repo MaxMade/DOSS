@@ -436,7 +436,7 @@ impl Pass for LoweringPass {
                                     .allocate_virtual_register(8 as u32));
 
                                 // Generate cmp instruction
-                                let cmp = Instruction::Cmp(Cmp { left_src: left_src.clone(), right_src, dst });
+                                let cmp = Instruction::Cmp(Cmp { left_src: left_src.clone(), right_src, dst: dst.clone() });
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -447,7 +447,7 @@ impl Pass for LoweringPass {
 
                                 // Generate jmp instruction
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None, predicate: Predicate::Unconditional });
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: Some(dst), predicate: Predicate::Eq });
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
