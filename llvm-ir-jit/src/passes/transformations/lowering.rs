@@ -220,6 +220,8 @@ impl Pass for LoweringPass {
                                 instruction,
                                 lea
                             );
+
+                            self.curr_function_mut().append_instruction(lea);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                             let src = self.resolve_operand(store.src_operand.clone());
@@ -404,7 +406,49 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(_) => todo!(),
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
+                            log::warn!("Unoptimized switch instruction");
+                            let left_src = self.resolve_operand(instruction.condition.clone());
+
+                            let right_srcs: Vec<_> = instruction.values.iter().map(|operand| self.resolve_operand(operand.clone())).zip(instruction.labels.iter()).collect();
+                            for (right_src, basic_block_id) in right_srcs {
+                                let dst = Operand::VirtualRegister(self
+                                    .curr_function_mut()
+                                    .allocate_virtual_register(8 as u32));
+
+                                // Generate cmp instruction
+                                let cmp = Instruction::Cmp(Cmp { left_src: left_src.clone(), right_src, dst });
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    cmp
+                                );
+
+                                self.curr_function_mut().append_instruction(cmp);
+
+                                // Generate jmp instruction
+                                let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None });
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    jmp
+                                );
+
+                                self.curr_function_mut().append_instruction(jmp);
+                            }
+
+                            // Generate jmp instruction
+                            let label = basic_block_id_to_label.get(&instruction.default_label).unwrap().clone();
+                            let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None });
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                jmp
+                            );
+
+                            self.curr_function_mut().append_instruction(jmp);
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(_) => todo!(),
