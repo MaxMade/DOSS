@@ -8,6 +8,7 @@ pub mod function;
 pub mod instruction;
 pub mod jmp;
 pub mod label;
+pub mod lea;
 pub mod mov;
 pub mod operand;
 pub mod ret;
