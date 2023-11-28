@@ -156,7 +156,10 @@ impl Pass for CFGPass {
                 label_to_basic_block_id.insert(label, basic_block.id);
             }
 
-            for bb in &func.basic_blocks[1..func.basic_blocks.len() - 1] {
+            for (i, bb) in func.basic_blocks[1..func.basic_blocks.len() - 1]
+                .iter()
+                .enumerate()
+            {
                 let from_bb_id = bb.id;
 
                 match bb.instructions.last() {
@@ -166,6 +169,13 @@ impl Pass for CFGPass {
                             log::trace!("{} -> {}", from_bb_id, to_bb_id);
                             cfg.add_edge(from_bb_id, to_bb_id);
                         };
+
+                        if let Some(_) = &jmp.condition {
+                            let next_bb = &func.basic_blocks[i + 2];
+                            let to_bb_id = next_bb.id;
+                            log::trace!("{} -> {}", from_bb_id, to_bb_id);
+                            cfg.add_edge(from_bb_id, to_bb_id);
+                        }
                     }
 
                     Some(Instruction::Ret(_)) => {
