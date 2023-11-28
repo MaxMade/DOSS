@@ -2,6 +2,7 @@
 
 pub mod add;
 pub mod basic_block;
+pub mod call;
 pub mod function;
 pub mod instruction;
 pub mod label;

@@ -1,5 +1,7 @@
 //! Lowered instructions.
 
+use alloc::string::String;
+
 use crate::instructions::label::Label;
 
 use core::{fmt::Display, hash::Hash};
@@ -11,6 +13,8 @@ pub enum Operand {
     LocalSymbol(LocalSymbol),
     /// Unresolved memory operand in the scope of the compilation unit.
     GlobalSymbol(GlobalSymbol),
+    /// Unresolved function operand in the scope of the compilation unit.
+    FunctionSymbol(FunctionSymbol),
     /// Label pseudo-operand.
     Label(Label),
     /// Immediate value.
@@ -26,6 +30,7 @@ impl Display for Operand {
         match self {
             Operand::LocalSymbol(operand) => write!(f, "{}", operand),
             Operand::GlobalSymbol(operand) => write!(f, "{}", operand),
+            Operand::FunctionSymbol(operand) => write!(f, "{}", operand),
             Operand::Label(operand) => write!(f, "{}", operand),
             Operand::Immediate(operand) => write!(f, "{}", operand),
             Operand::VirtualRegister(operand) => write!(f, "{}", operand),
@@ -115,6 +120,45 @@ impl Ord for GlobalSymbol {
 }
 
 impl Hash for GlobalSymbol {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.identifier.hash(state)
+    }
+}
+
+/// Unresolved function operand in the scope of the compilation unit.
+#[derive(Debug, Clone)]
+pub struct FunctionSymbol {
+    /// Actual symbol of the register.
+    pub identifier: String,
+}
+
+impl Display for FunctionSymbol {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.identifier)
+    }
+}
+
+impl PartialEq for FunctionSymbol {
+    fn eq(&self, other: &Self) -> bool {
+        self.identifier.eq(&other.identifier)
+    }
+}
+
+impl Eq for FunctionSymbol {}
+
+impl PartialOrd for FunctionSymbol {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
+    }
+}
+
+impl Ord for FunctionSymbol {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
+    }
+}
+
+impl Hash for FunctionSymbol {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state)
     }
