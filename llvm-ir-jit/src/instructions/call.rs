@@ -34,6 +34,6 @@ impl Display for Call {
 
 impl Terminator for Call {
     fn is_terminator(&self) -> bool {
-        true
+        false
     }
 }
