@@ -478,7 +478,6 @@ impl Pass for LoweringPass {
             }
 
             self.reset_state();
-            basic_block_id_to_label.clear();
         }
 
         while let Some(function) = self.functions.pop() {

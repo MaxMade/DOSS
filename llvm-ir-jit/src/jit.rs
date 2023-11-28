@@ -2,14 +2,16 @@
 
 use core::fmt::Write;
 
-use alloc::collections::BTreeSet;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::fmt;
 
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
 use crate::instructions::function::Function;
+use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::operand::GlobalSymbol;
+use crate::passes::analysis::cfg::CFG;
 use crate::passes::pass::PassError;
 
 // use crate::passes::analysis::cfg;
@@ -24,13 +26,13 @@ pub struct JITCompiler {
     pub(crate) bitcode: bitcode::Bitcode,
 
     /// List of all global symbols (excluding functions)
-    lowered_global_symbols: Vec<GlobalSymbol>,
+    pub(crate) lowered_global_symbols: Vec<GlobalSymbol>,
 
     /// List of functions
-    lowered_functions: BTreeSet<Function>,
-    // /// CFGs for each function
-    // pub(crate) cfgs: collections::BTreeMap<function::FunctionRef, cfg::CFG>,
+    pub(crate) lowered_functions: BTreeSet<Function>,
 
+    /// CFGs for each function
+    pub(crate) cfgs: BTreeMap<FunctionIdentifer, CFG>,
     // /// CFGs for each function
     // pub(crate) dfs: collections::BTreeMap<function::FunctionRef, dfs::DFS>,
 }
@@ -60,6 +62,7 @@ impl<'a> JITCompiler {
             bitcode,
             lowered_global_symbols,
             lowered_functions,
+            cfgs: BTreeMap::new(),
         }
     }
 
@@ -90,5 +93,27 @@ impl<'a> JITCompiler {
         for lowered_function in &self.lowered_functions {
             write!(writer, "{}", lowered_function).unwrap();
         }
+    }
+
+    /// Dump control-flow graphs using `Writer`.
+    pub fn dump_cfgs<Writer: Write>(&self, writer: &mut Writer) {
+        writeln!(writer, "digraph G {{").unwrap();
+        for function in &self.lowered_functions {
+            let cfg = self.cfgs.get(&function.identifier).unwrap();
+
+            writeln!(writer, "  subgraph function_{} {{", function.identifier).unwrap();
+
+            writeln!(writer, "    ENTRY [shape=Mdiamond];").unwrap();
+            writeln!(writer, "    EXIT [shape=Msquare];").unwrap();
+
+            for (pred, succs) in cfg.successors.iter() {
+                for succ in succs {
+                    writeln!(writer, "      {} -> {};", pred, succ).unwrap();
+                }
+            }
+
+            writeln!(writer, "  }}").unwrap();
+        }
+        writeln!(writer, "}}").unwrap();
     }
 }
