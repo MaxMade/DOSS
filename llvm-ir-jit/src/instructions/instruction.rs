@@ -5,6 +5,7 @@ use core::fmt::Display;
 use crate::instructions::add::Add;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
+use crate::instructions::jmp::Jmp;
 use crate::instructions::label::Label;
 use crate::instructions::mov::Mov;
 use crate::instructions::ret::Ret;
@@ -19,6 +20,8 @@ pub enum Instruction {
     Call(Call),
     /// `CMP` instruction.
     Cmp(Cmp),
+    /// `JMPcc` instruction.
+    Jmp(Jmp),
     /// Label pseudo-instruction.
     Label(Label),
     /// `MOV` instruction.
@@ -35,6 +38,7 @@ impl Display for Instruction {
             Instruction::Add(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
+            Instruction::Jmp(instruction) => write!(f, "{}", instruction),
             Instruction::Label(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
@@ -55,6 +59,7 @@ impl Terminator for Instruction {
             Instruction::Add(instruction) => instruction.is_terminator(),
             Instruction::Call(instruction) => instruction.is_terminator(),
             Instruction::Cmp(instruction) => instruction.is_terminator(),
+            Instruction::Jmp(instruction) => instruction.is_terminator(),
             Instruction::Label(instruction) => instruction.is_terminator(),
             Instruction::Mov(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),
