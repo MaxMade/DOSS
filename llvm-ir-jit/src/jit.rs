@@ -109,8 +109,7 @@ impl<'a> JITCompiler {
             writeln!(
                 writer,
                 "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY\\n{}\"];",
-                function.identifier,
-                function.identifier
+                function.identifier, function.identifier
             )
             .unwrap();
             writeln!(

@@ -182,7 +182,11 @@ impl Pass for CFGPass {
                         log::trace!("{} -> {}", from_bb_id, EXIT_BASIC_BLOCK.id);
                         cfg.add_edge(from_bb_id, EXIT_BASIC_BLOCK.id);
                     }
-                    _ => panic!("Expected terminator for as last instruction of a basic block"),
+                    Some(instr) => panic!(
+                        "Expected terminator as last instruction of a basic block (Got: {})",
+                        instr
+                    ),
+                    None => panic!("Expected non-empty basic block"),
                 }
             }
 
