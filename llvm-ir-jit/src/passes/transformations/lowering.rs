@@ -4,6 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::r#type::Typed;
 
+use crate::instructions::add::Add;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
@@ -17,6 +18,7 @@ use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::ret::Ret;
+use crate::instructions::sub::Sub;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -346,7 +348,59 @@ impl Pass for LoweringPass {
 
                             panic!("Expected unconditional/conditional jump, got {}", instruction);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
+                            assert!(instruction.poison_signed_overflow, "No support for {}", instruction);
+                            assert!(!instruction.poison_unsigned_overflow, "No support for {}", instruction);
+
+                            // Convert to two-operand mode
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                            let src = self.resolve_operand(instruction.left_src_operand.clone());
+
+                            // Generate immediate mov instruction
+                            let mov = Instruction::Mov(Mov { src, dst: dst.clone() });
+                            log::trace!(
+                                "Lowered '{}' to '{}' (as preparation)",
+                                instruction,
+                                mov
+                            );
+                            self.curr_function_mut().append_instruction(mov);
+
+                            let src = self.resolve_operand(instruction.right_src_operand.clone());
+
+                            match instruction.opcode {
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
+                                    // Generate add instruction
+                                    let add = Instruction::Add(Add { src, dst });
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        add
+                                    );
+                                    self.curr_function_mut().append_instruction(add);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
+                                    // Generate add instruction
+                                    let sub = Instruction::Sub(Sub { src, dst });
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        sub
+                                    );
+                                    self.curr_function_mut().append_instruction(sub);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
+                            }
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(_) => todo!(),
