@@ -1,6 +1,7 @@
 //! Lower LLVM IR to low-level x86_64 intermediate representation.
 
 use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::r#type::Typed;
 
@@ -8,6 +9,7 @@ use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
+use crate::instructions::jmp::Jmp;
 use crate::instructions::mov::Mov;
 use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
@@ -168,132 +170,192 @@ impl Pass for LoweringPass {
             let lowered_function = Function::new(function.as_ref().identifier.clone());
             self.functions.push(lowered_function);
 
+            // Allocate a label for each basic block
+            let mut basic_block_id_to_label = BTreeMap::from_iter(
+                function
+                    .basic_blocks
+                    .iter()
+                    .map(|bb| (bb.get_id(), self.curr_function_mut().allocate_label())),
+            );
+
             //
             // Step 2.1: Lower instructions
             //
             log::debug!("Lower instructions");
-            for instruction in function.instructions.iter() {
-                match &*instruction.as_ref() {
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
-                        let size = alloca.ty.as_ref().size();
-                        let alignment = alloca.ty.as_ref().alignment();
+            for basic_block in function.basic_blocks.iter() {
+                // Insert new label
+                self.curr_function_mut()
+                    .append_instruction(Instruction::Label(
+                        basic_block_id_to_label
+                            .get(&basic_block.get_id())
+                            .unwrap()
+                            .clone(),
+                    ));
 
-                        let local_symbol = self.curr_function_mut().allocate_symbol(u32::try_from(size).unwrap(), u32::try_from(alignment).unwrap());
+                for instruction in basic_block.instructions.iter() {
+                    match &*instruction.as_ref() {
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Alloca(alloca) => {
+                            let size = alloca.ty.as_ref().size();
+                            let alignment = alloca.ty.as_ref().alignment();
 
-                        let local_var = match &alloca.dst_operand {
-                            llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => local_var.clone(),
-                            _ => panic!("Destination operand of alloca must be a local variable!"),
-                        };
+                            let local_symbol = self.curr_function_mut().allocate_symbol(u32::try_from(size).unwrap(), u32::try_from(alignment).unwrap());
 
-                        log::trace!(
-                            "Lowered '{}' to local symbol '{}'",
-                            alloca,
-                            local_symbol
-                        );
+                            let local_var = match &alloca.dst_operand {
+                                llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => local_var.clone(),
+                                _ => panic!("Destination operand of alloca must be a local variable!"),
+                            };
 
-                        self.local_var_to_local_operand.insert(local_var, local_symbol);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
-                        let src = self.resolve_operand(store.src_operand.clone());
-                        let dst = self.resolve_operand(store.dst_operand.clone());
+                            log::trace!(
+                                "Lowered '{}' to local symbol '{}'",
+                                alloca,
+                                local_symbol
+                            );
 
-                        let mov = Instruction::Mov(Mov { src, dst });
-
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            store,
-                            mov
-                        );
-
-                        self.curr_function_mut().append_instruction(mov);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(instruction) => {
-                        let src = self.resolve_operand(instruction.src_operand.clone());
-                        let dst = self.resolve_operand(instruction.dst_operand.clone());
-
-                        let mov = Instruction::Mov(Mov { src, dst });
-
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            instruction,
-                            mov
-                        );
-
-                        self.curr_function_mut().append_instruction(mov);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
-                        if let Some(operand) = &ret.operand {
-                            // Create additional mov instruction
-                            let src = self.resolve_operand(operand.clone());
-                            let dst = Operand::PhysicalRegister(crate::instructions::operand::PhysicalRegister::RAX);
+                            self.local_var_to_local_operand.insert(local_var, local_symbol);
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
+                            let src = self.resolve_operand(store.src_operand.clone());
+                            let dst = self.resolve_operand(store.dst_operand.clone());
 
                             let mov = Instruction::Mov(Mov { src, dst });
 
                             log::trace!(
-                                "Lowered '{}' to '{}' (as preparation)",
-                                ret,
+                                "Lowered '{}' to '{}'",
+                                store,
                                 mov
                             );
 
                             self.curr_function_mut().append_instruction(mov);
                         }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(instruction) => {
+                            let src = self.resolve_operand(instruction.src_operand.clone());
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                        let instruction = Instruction::Ret(Ret { });
+                            let mov = Instruction::Mov(Mov { src, dst });
 
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            ret,
-                            instruction
-                        );
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                mov
+                            );
 
-                        self.curr_function_mut().append_instruction(instruction);
+                            self.curr_function_mut().append_instruction(mov);
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
+                            if let Some(operand) = &ret.operand {
+                                // Create additional mov instruction
+                                let src = self.resolve_operand(operand.clone());
+                                let dst = Operand::PhysicalRegister(crate::instructions::operand::PhysicalRegister::RAX);
+
+                                let mov = Instruction::Mov(Mov { src, dst });
+
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (as preparation)",
+                                    ret,
+                                    mov
+                                );
+
+                                self.curr_function_mut().append_instruction(mov);
+                            }
+
+                            let instruction = Instruction::Ret(Ret { });
+
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                ret,
+                                instruction
+                            );
+
+                            self.curr_function_mut().append_instruction(instruction);
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
+                            // Parse operands
+                            let parameters: Vec<_> = instruction.parameters.iter().map(|operand| self.resolve_operand(operand.clone())).collect();
+                            let target = self.resolve_operand(instruction.func.clone());
+
+                            // Generate call instruction
+                            let call = Instruction::Call(Call { target, parameters });
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                call
+                            );
+
+                            self.curr_function_mut().append_instruction(call);
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
+                            let left_src = self.resolve_operand(instruction.left_src_operand.clone());
+                            let right_src = self.resolve_operand(instruction.right_src_operand.clone());
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                            // Generate cmp instruction
+                            let cmp = Instruction::Cmp(Cmp { left_src, right_src, dst });
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                cmp
+                            );
+
+                            self.curr_function_mut().append_instruction(cmp);
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(instruction) => {
+                            if let Some(basic_block_id) = instruction.dst_label {
+                                let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
+
+                                // Generate jmp instruction
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None });
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    jmp
+                                );
+
+                                self.curr_function_mut().append_instruction(jmp);
+                                continue;
+                            } else if let (Some(condition), Some(true_basic_block_id), Some(false_basic_block_id)) = (instruction.condition.clone(), instruction.if_true_dst_label, instruction.if_false_dst_label) {
+                                let condition = self.resolve_operand(condition);
+                                let true_label = basic_block_id_to_label.get_mut(&true_basic_block_id).unwrap().clone();
+                                let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
+
+                                // Generate first jmp instruction
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(true_label), condition: Some(condition) });
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    jmp
+                                );
+                                self.curr_function_mut().append_instruction(jmp);
+
+                                // Generate second jmp instruction
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(false_label), condition: None });
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    jmp
+                                );
+                                self.curr_function_mut().append_instruction(jmp);
+                                continue;
+                            }
+
+                            panic!("Expected unconditional/conditional jump, got {}", instruction);
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
-                        // Parse operands
-                        let parameters: Vec<_> = instruction.parameters.iter().map(|operand| self.resolve_operand(operand.clone())).collect();
-                        let target = self.resolve_operand(instruction.func.clone());
-
-                        // Generate call instruction
-                        let call = Instruction::Call(Call { target, parameters });
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            instruction,
-                            call
-                        );
-
-                        self.curr_function_mut().append_instruction(call);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
-                        let left_src = self.resolve_operand(instruction.left_src_operand.clone());
-                        let right_src = self.resolve_operand(instruction.right_src_operand.clone());
-                        let dst = self.resolve_operand(instruction.dst_operand.clone());
-
-                        // Generate cmp instruction
-                        let cmp = Instruction::Cmp(Cmp { left_src, right_src, dst });
-                        log::trace!(
-                            "Lowered '{}' to '{}'",
-                            instruction,
-                            cmp
-                        );
-
-                        self.curr_function_mut().append_instruction(cmp);
-                    }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),
                 }
             }
 
             self.reset_state();
+            basic_block_id_to_label.clear();
         }
 
         while let Some(function) = self.functions.pop() {
