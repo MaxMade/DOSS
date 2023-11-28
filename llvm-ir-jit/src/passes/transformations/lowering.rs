@@ -10,6 +10,7 @@ use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::jmp::Jmp;
+use crate::instructions::jmp::Predicate;
 use crate::instructions::lea::Lea;
 use crate::instructions::mov::Mov;
 use crate::instructions::operand::FunctionSymbol;
@@ -185,6 +186,9 @@ impl Pass for LoweringPass {
                     .map(|bb| (bb.get_id(), self.curr_function_mut().allocate_label())),
             );
 
+            // Lookup map for virtual register to condition (used by BR instruction)
+            let mut condition_to_predicate = BTreeMap::new();
+
             // Allocate a virtual register for each parameter
             for parameter in function.parameters.iter() {
                 self.resolve_local_variable(parameter.clone());
@@ -299,6 +303,20 @@ impl Pass for LoweringPass {
                             let right_src = self.resolve_operand(instruction.right_src_operand.clone());
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
 
+                            match instruction.kind {
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => condition_to_predicate.insert(dst.clone(), Predicate::Eq),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => condition_to_predicate.insert(dst.clone(), Predicate::Ne),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => condition_to_predicate.insert(dst.clone(), Predicate::Gt),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => condition_to_predicate.insert(dst.clone(), Predicate::Ge),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => condition_to_predicate.insert(dst.clone(), Predicate::Lt),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => condition_to_predicate.insert(dst.clone(), Predicate::Le),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => condition_to_predicate.insert(dst.clone(), Predicate::Gt),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => condition_to_predicate.insert(dst.clone(), Predicate::Ge),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => condition_to_predicate.insert(dst.clone(), Predicate::Lt),
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => condition_to_predicate.insert(dst.clone(), Predicate::Le),
+                                _ => panic!(),
+                            };
+
                             // Generate cmp instruction
                             let cmp = Instruction::Cmp(Cmp { left_src, right_src, dst });
                             log::trace!(
@@ -314,7 +332,7 @@ impl Pass for LoweringPass {
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
 
                                 // Generate jmp instruction
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None });
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None, predicate: Predicate::Unconditional });
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -327,9 +345,10 @@ impl Pass for LoweringPass {
                                 let condition = self.resolve_operand(condition);
                                 let true_label = basic_block_id_to_label.get_mut(&true_basic_block_id).unwrap().clone();
                                 let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
+                                let predicate = *condition_to_predicate.get(&condition).unwrap();
 
                                 // Generate first jmp instruction
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(true_label), condition: Some(condition) });
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(true_label), condition: Some(condition), predicate });
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -338,7 +357,7 @@ impl Pass for LoweringPass {
                                 self.curr_function_mut().append_instruction(jmp);
 
                                 // Generate second jmp instruction
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(false_label), condition: None });
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(false_label), condition: None, predicate: Predicate::Unconditional });
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -428,7 +447,7 @@ impl Pass for LoweringPass {
 
                                 // Generate jmp instruction
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None });
+                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None, predicate: Predicate::Unconditional });
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -440,7 +459,7 @@ impl Pass for LoweringPass {
 
                             // Generate jmp instruction
                             let label = basic_block_id_to_label.get(&instruction.default_label).unwrap().clone();
-                            let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None });
+                            let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None, predicate: Predicate::Unconditional });
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
