@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::r#type::Typed;
 
 use crate::instructions::call::Call;
+use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::mov::Mov;
@@ -263,7 +264,21 @@ impl Pass for LoweringPass {
                         self.curr_function_mut().append_instruction(call);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => todo!(),
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(_) => todo!(),
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
+                        let left_src = self.resolve_operand(instruction.left_src_operand.clone());
+                        let right_src = self.resolve_operand(instruction.right_src_operand.clone());
+                        let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                        // Generate cmp instruction
+                        let cmp = Instruction::Cmp(Cmp { left_src, right_src, dst });
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            instruction,
+                            cmp
+                        );
+
+                        self.curr_function_mut().append_instruction(cmp);
+                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(_) => todo!(),
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
