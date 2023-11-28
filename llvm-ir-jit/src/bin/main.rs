@@ -9,6 +9,7 @@ use std::io::Write;
 use std::process::ExitCode;
 
 use llvm_ir_jit::jit::JITCompiler;
+use llvm_ir_jit::passes::analysis::cfg::CFGPass;
 use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -44,6 +45,10 @@ struct Cli {
     /// Dump lowered code
     #[clap(long, value_parser, value_name = "dump-lowered-code")]
     dump_lowered_code: Option<String>,
+
+    /// Dump control-flow graph
+    #[clap(long, value_parser, value_name = "dump-cfgs")]
+    dump_cfgs: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -109,8 +114,12 @@ fn main() -> process::ExitCode {
 
     // Prepare pass manager
     let mut pass_manager = PassManager::new();
+
     let lowering_pass = LoweringPass::new();
     pass_manager.register_pass(lowering_pass);
+
+    let cfg_pass = CFGPass::new();
+    pass_manager.register_pass(cfg_pass);
 
     // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);
@@ -141,6 +150,24 @@ fn main() -> process::ExitCode {
         };
         let mut file = WriteAdapter(file);
         jit.dump_lowered_code(&mut file);
+    }
+
+    // Dump CFG (if necessary)
+    if let Some(file_name) = cli.dump_cfgs {
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(file_name.as_str())
+        {
+            Ok(file) => file,
+            Err(err) => {
+                log::error!("Unable to open file {}: {}", file_name, err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+        let mut file = WriteAdapter(file);
+        jit.dump_cfgs(&mut file);
     }
 
     // TODO: Start JIT

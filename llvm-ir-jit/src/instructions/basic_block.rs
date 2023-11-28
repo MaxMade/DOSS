@@ -1,5 +1,7 @@
 //! Abstraction of a Basic Block
 
+use core::fmt::Display;
+
 use alloc::vec::Vec;
 
 use crate::instructions::instruction::Instruction;
@@ -23,6 +25,18 @@ impl BasicBlockID {
 impl<T: Into<usize>> From<T> for BasicBlockID {
     fn from(value: T) -> Self {
         Self(value.into())
+    }
+}
+
+impl Display for BasicBlockID {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if self.0 == usize::MAX - 2 {
+            return write!(f, "ENTRY");
+        } else if self.0 == usize::MAX - 1 {
+            return write!(f, "EXIT");
+        }
+
+        write!(f, "BasicBlock{}", self.0)
     }
 }
 

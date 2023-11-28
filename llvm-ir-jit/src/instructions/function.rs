@@ -19,11 +19,13 @@ use crate::instructions::operand::VirtualRegister;
 /// Abstraction of a function.
 #[derive(Debug, Clone)]
 pub struct Function {
-    identifier: String,
+    /// Identifier of function (e.g. `main`)
+    pub identifier: String,
+    /// Basic blocks associated with function.
+    pub basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
     labels: Vec<Label>,
-    basic_blocks: Vec<BasicBlock>,
 }
 
 impl PartialEq for Function {
@@ -179,3 +181,6 @@ impl Function {
         &mut self.basic_blocks[idx]
     }
 }
+
+/// Identifier of a function.
+pub type FunctionIdentifer = String;

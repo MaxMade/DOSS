@@ -45,12 +45,15 @@ impl PartialEq for dyn Pass {
 pub enum PassIdentifier {
     /// Transformation pass to lower LLVM IR to low-level x86_64 intermediate representation.
     Lowering,
+    /// Analysis pass to construct Control-Flow Graph.
+    CFG,
 }
 
 impl Display for PassIdentifier {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PassIdentifier::Lowering => write!(f, "Lowering"),
+            PassIdentifier::CFG => write!(f, "CFG"),
         }
     }
 }
