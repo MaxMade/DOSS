@@ -206,7 +206,20 @@ impl Pass for LoweringPass {
 
                         self.curr_function_mut().append_instruction(mov);
                     }
-                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(_) => todo!(),
+                    llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(instruction) => {
+                        let src = self.resolve_operand(instruction.src_operand.clone());
+                        let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                        let mov = Instruction::Mov(Mov { src, dst });
+
+                        log::trace!(
+                            "Lowered '{}' to '{}'",
+                            instruction,
+                            mov
+                        );
+
+                        self.curr_function_mut().append_instruction(mov);
+                    }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
                         if let Some(operand) = &ret.operand {
                             // Create additional mov instruction
