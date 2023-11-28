@@ -95,23 +95,64 @@ impl<'a> JITCompiler {
         }
     }
 
-    /// Dump control-flow graphs using `Writer`.
+    /// Dump control-flow graphs using `Writer` in [dot](https://www.graphviz.org/doc/info/lang.html) format.
     pub fn dump_cfgs<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
             let cfg = self.cfgs.get(&function.identifier).unwrap();
 
             writeln!(writer, "  subgraph function_{} {{", function.identifier).unwrap();
+            writeln!(writer, "    style=filled;").unwrap();
+            writeln!(writer, "    color=lightgrey;").unwrap();
+            writeln!(writer, "    node [shape=record]").unwrap();
 
-            writeln!(writer, "    ENTRY [shape=Mdiamond];").unwrap();
-            writeln!(writer, "    EXIT [shape=Msquare];").unwrap();
+            writeln!(
+                writer,
+                "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY\\n{}\"];",
+                function.identifier,
+                function.identifier
+            )
+            .unwrap();
+            writeln!(
+                writer,
+                "    {}_EXIT [shape=Msquare, label=\"EXIT\"];",
+                function.identifier
+            )
+            .unwrap();
+            let mut line = 0;
+            for basic_block in &function.basic_blocks[1..function.basic_blocks.len() - 1] {
+                let instructions = basic_block
+                    .instructions
+                    .iter()
+                    .map(|instr| {
+                        line += 1;
+                        alloc::format!("{:04} {}", line, instr)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\\l");
+
+                writeln!(
+                    writer,
+                    "    {}_{} [label=\"{}\\l | {}\\l\"];",
+                    function.identifier, basic_block.id, basic_block.id, instructions
+                )
+                .unwrap();
+            }
+            writeln!(writer, "").unwrap();
 
             for (pred, succs) in cfg.successors.iter() {
                 for succ in succs {
-                    writeln!(writer, "      {} -> {};", pred, succ).unwrap();
+                    writeln!(
+                        writer,
+                        "    {}_{} -> {}_{};",
+                        function.identifier, pred, function.identifier, succ
+                    )
+                    .unwrap();
                 }
             }
+            writeln!(writer, "").unwrap();
 
+            writeln!(writer, "    label = \"{}\";", function.identifier).unwrap();
             writeln!(writer, "  }}").unwrap();
         }
         writeln!(writer, "}}").unwrap();
