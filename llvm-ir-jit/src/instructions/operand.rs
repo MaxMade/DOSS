@@ -180,10 +180,10 @@ pub enum Immediate {
 impl Display for Immediate {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Immediate::Imm8(value) => write!(f, "$b{}", value),
-            Immediate::Imm16(value) => write!(f, "$w{}", value),
-            Immediate::Imm32(value) => write!(f, "$d{}", value),
-            Immediate::Imm64(value) => write!(f, "$q{}", value),
+            Immediate::Imm8(value) => write!(f, "${}", value),
+            Immediate::Imm16(value) => write!(f, "${}", value),
+            Immediate::Imm32(value) => write!(f, "${}", value),
+            Immediate::Imm64(value) => write!(f, "${}", value),
         }
     }
 }
