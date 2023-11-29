@@ -40,15 +40,21 @@ impl Display for BasicBlockID {
     }
 }
 
+/// Entry basic block ID.
+pub const ENTRY_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID(usize::MAX - 2);
+
+/// Exit basic block ID.
+pub const EXIT_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID(usize::MAX - 1);
+
 /// Entry basic block.
 pub const ENTRY_BASIC_BLOCK: BasicBlock = BasicBlock {
-    id: BasicBlockID(usize::MAX - 2),
+    id: ENTRY_BASIC_BLOCK_ID,
     instructions: Vec::new(),
 };
 
 /// Entry basic block.
 pub const EXIT_BASIC_BLOCK: BasicBlock = BasicBlock {
-    id: BasicBlockID(usize::MAX - 1),
+    id: EXIT_BASIC_BLOCK_ID,
     instructions: Vec::new(),
 };
 
