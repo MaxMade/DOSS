@@ -47,6 +47,8 @@ pub enum PassIdentifier {
     Lowering,
     /// Analysis pass to construct Control-Flow Graph.
     CFG,
+    /// Analysis pass to perform Depth-First-Search.
+    DFS,
 }
 
 impl Display for PassIdentifier {
@@ -54,6 +56,7 @@ impl Display for PassIdentifier {
         match self {
             PassIdentifier::Lowering => write!(f, "Lowering"),
             PassIdentifier::CFG => write!(f, "CFG"),
+            PassIdentifier::DFS => write!(f, "DFS"),
         }
     }
 }

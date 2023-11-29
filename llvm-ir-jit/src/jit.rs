@@ -8,10 +8,12 @@ use alloc::fmt;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
+use crate::instructions::basic_block::{ENTRY_BASIC_BLOCK_ID, EXIT_BASIC_BLOCK_ID};
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::operand::GlobalSymbol;
 use crate::passes::analysis::cfg::CFG;
+use crate::passes::analysis::dfs::DFS;
 use crate::passes::pass::PassError;
 
 // use crate::passes::analysis::cfg;
@@ -33,8 +35,8 @@ pub struct JITCompiler {
 
     /// CFGs for each function
     pub(crate) cfgs: BTreeMap<FunctionIdentifer, CFG>,
-    // /// CFGs for each function
-    // pub(crate) dfs: collections::BTreeMap<function::FunctionRef, dfs::DFS>,
+    /// CFGs for each function
+    pub(crate) dfs: BTreeMap<FunctionIdentifer, DFS>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -63,6 +65,7 @@ impl<'a> JITCompiler {
             lowered_global_symbols,
             lowered_functions,
             cfgs: BTreeMap::new(),
+            dfs: BTreeMap::new(),
         }
     }
 
@@ -134,6 +137,76 @@ impl<'a> JITCompiler {
                     writer,
                     "    {}_{} [label=\"{}\\l | {}\\l\"];",
                     function.identifier, basic_block.id, basic_block.id, instructions
+                )
+                .unwrap();
+            }
+            writeln!(writer, "").unwrap();
+
+            for (pred, succs) in cfg.successors.iter() {
+                for succ in succs {
+                    writeln!(
+                        writer,
+                        "    {}_{} -> {}_{};",
+                        function.identifier, pred, function.identifier, succ
+                    )
+                    .unwrap();
+                }
+            }
+            writeln!(writer, "").unwrap();
+
+            writeln!(writer, "    label = \"{}\";", function.identifier).unwrap();
+            writeln!(writer, "  }}").unwrap();
+        }
+        writeln!(writer, "}}").unwrap();
+    }
+
+    /// Dump depth-first search results using `Writer` in [dot](https://www.graphviz.org/doc/info/lang.html) format.
+    pub fn dump_dfs<Writer: Write>(&self, writer: &mut Writer) {
+        writeln!(writer, "digraph G {{").unwrap();
+        for function in &self.lowered_functions {
+            let cfg = self.cfgs.get(&function.identifier).unwrap();
+            let dfs = self.dfs.get(&function.identifier).unwrap();
+
+            writeln!(writer, "  subgraph function_{} {{", function.identifier).unwrap();
+            writeln!(writer, "    style=filled;").unwrap();
+            writeln!(writer, "    color=lightgrey;").unwrap();
+            writeln!(writer, "    node [shape=record]").unwrap();
+
+            writeln!(
+                writer,
+                "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY (DFS: {})\\n{}\"];",
+                function.identifier,
+                dfs.get_in_order_num(ENTRY_BASIC_BLOCK_ID),
+                function.identifier
+            )
+            .unwrap();
+            writeln!(
+                writer,
+                "    {}_EXIT [shape=Msquare, label=\"EXIT (DFS: {})\"];",
+                function.identifier,
+                dfs.get_in_order_num(EXIT_BASIC_BLOCK_ID)
+            )
+            .unwrap();
+            let mut line = 0;
+            for basic_block in &function.basic_blocks[1..function.basic_blocks.len() - 1] {
+                let instructions = basic_block
+                    .instructions
+                    .iter()
+                    .map(|instr| {
+                        line += 1;
+                        alloc::format!("{:04} {}", line, instr)
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\\l");
+
+                writeln!(
+                    writer,
+                    "    {}_{} [label=\"{} (DFS: {})\\l | {}\\l\"];",
+                    function.identifier,
+                    basic_block.id,
+                    basic_block.id,
+                    dfs.get_in_order_num(basic_block.id),
+                    instructions
                 )
                 .unwrap();
             }

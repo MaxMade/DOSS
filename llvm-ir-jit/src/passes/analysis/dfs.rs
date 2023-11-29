@@ -1,13 +1,13 @@
-//! Analysis pass to perform stable Depth-First-Search.
+//!  pass to perform stable Depth-First-Search.
 use alloc::collections;
 use alloc::vec;
 
 use llvm_ir_parser::bitcode::basic_block;
 
-use crate::analysis::cfg;
-use crate::analysis::pass;
-use crate::jit;
-use crate::transformations::pass::TransformationPassIdentifier;
+use crate::instructions::basic_block::BasicBlockID;
+use crate::instructions::basic_block::ENTRY_BASIC_BLOCK_ID;
+use crate::passes::pass::Pass;
+use crate::passes::pass::PassIdentifier;
 
 /// Assigned In-Order number.
 pub type InOrderNum = usize;
@@ -18,15 +18,15 @@ pub type InOrderNum = usize;
 /// strictly sorted by the basic block ID. This results in a stable DFS.
 #[derive(Debug)]
 pub struct DFS {
-    pub(crate) list: vec::Vec<basic_block::BasicBlockRef>,
-    pub(crate) table: collections::BTreeMap<basic_block::BasicBlockRef, InOrderNum>,
+    pub(crate) list: vec::Vec<BasicBlockID>,
+    pub(crate) table: collections::BTreeMap<BasicBlockID, InOrderNum>,
 }
 
 /// Immutable in-order iterator over result of DFS.
-pub type DFSIter<'a> = alloc::slice::Iter<'a, basic_block::BasicBlockRef>;
+pub type DFSIter<'a> = alloc::slice::Iter<'a, BasicBlockID>;
 
 /// Mutable in-order iterator over result of DFS.
-pub type DFSIterMut<'a> = alloc::slice::IterMut<'a, basic_block::BasicBlockRef>;
+pub type DFSIterMut<'a> = alloc::slice::IterMut<'a, BasicBlockID>;
 
 impl DFS {
     /// Create an empty DFS result.
@@ -38,7 +38,7 @@ impl DFS {
     }
 
     /// Returns an in-order number.
-    pub fn get_in_order_num(&self, basic_block: basic_block::BasicBlockRef) -> InOrderNum {
+    pub fn get_in_order_num(&self, basic_block: BasicBlockID) -> InOrderNum {
         *self.table.get(&basic_block).unwrap()
     }
 
@@ -64,76 +64,70 @@ impl DFSPass {
     }
 }
 
-impl pass::AnalysisPass for DFSPass {
-    fn analysis_pass_identifier(&self) -> pass::AnalysisPassIdentifier {
-        return pass::AnalysisPassIdentifier::DFS;
+impl Pass for DFSPass {
+    fn pass_identifiers(&self) -> &[PassIdentifier] {
+        return &[PassIdentifier::DFS];
     }
 
-    fn required_analysis_passes(&self) -> &[pass::AnalysisPassIdentifier] {
-        return &[pass::AnalysisPassIdentifier::CFG];
+    fn required_passes(&self) -> &[PassIdentifier] {
+        return &[PassIdentifier::CFG, PassIdentifier::Lowering];
     }
 
-    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier] {
-        &[]
+    fn requires_invalidation(&self) -> bool {
+        false
     }
 
-    fn run_analysis(
+    fn run_pass(
         &mut self,
-        jit: &mut jit::JITCompiler,
-        func: llvm_ir_parser::bitcode::function::FunctionRef,
-    ) -> Result<(), pass::AnalysisPassError> {
-        log::debug!("Running DFS pass on function '{}'", func);
+        jit: &mut crate::jit::JITCompiler,
+    ) -> Result<(), crate::passes::pass::PassError> {
+        for func in jit.lowered_functions.iter() {
+            log::debug!("Running DFS pass on function '{}'", func);
 
-        /* Get control flow graph */
-        let cfg = jit.cfgs.get(&func).unwrap();
+            /* Get control flow graph */
+            let cfg = jit.cfgs.get(&func.identifier).unwrap();
 
-        /* Prepare DFS */
-        let mut list = vec::Vec::with_capacity(cfg.successors.len());
-        let mut table = collections::BTreeMap::new();
+            /* Prepare DFS */
+            let mut list = vec::Vec::with_capacity(cfg.successors.len());
+            let mut table = collections::BTreeMap::new();
 
-        /* Allocate evaluation stack */
-        let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
-        eval_stack.push(cfg.get_entry());
+            /* Allocate evaluation stack */
+            let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
+            eval_stack.push(ENTRY_BASIC_BLOCK_ID);
 
-        /* Perfom DFS */
-        let mut in_order_num = 0;
-        while let Some(basic_block) = eval_stack.pop() {
-            /* Update result of DFS */
-            list.push(basic_block.clone());
-            table.insert(basic_block.clone(), in_order_num);
+            /* Perfom DFS */
+            let mut in_order_num = 0;
+            while let Some(basic_block) = eval_stack.pop() {
+                /* Update result of DFS */
+                list.push(basic_block.clone());
+                table.insert(basic_block.clone(), in_order_num);
 
-            if log::log_enabled!(log::Level::Debug) {
-                let basic_block_id = basic_block.as_ref().get_id();
-                let basic_block_name = match basic_block_id {
-                    cfg::ENTRY_BASIC_BLOCK_ID => alloc::format!("ENTRY"),
-                    cfg::EXIT_BASIC_BLOCK_ID => alloc::format!("EXIT"),
-                    _ => alloc::format!("BasicBlock {}", basic_block_id),
-                };
+                if log::log_enabled!(log::Level::Debug) {
+                    log::debug!(
+                        "Assigned in-order number of DFS to {}: {}",
+                        basic_block,
+                        in_order_num
+                    );
+                }
 
-                log::debug!(
-                    "Assigned in-order number of DFS to {}: {}",
-                    basic_block_name,
-                    in_order_num
-                );
-            }
+                /* Increment in-order number */
+                in_order_num += 1;
 
-            /* Increment in-order number */
-            in_order_num += 1;
-
-            /* Add to evaluation stack if necessary */
-            let successors: collections::BTreeSet<_> =
-                cfg.get_successors(basic_block.clone()).collect();
-            for successor in successors.iter().rev() {
-                if !table.contains_key(*successor) {
-                    eval_stack.push((*successor).clone());
+                /* Add to evaluation stack if necessary */
+                let successors: collections::BTreeSet<_> =
+                    cfg.get_successors(basic_block.clone()).collect();
+                for successor in successors.iter().rev() {
+                    if !table.contains_key(*successor) {
+                        eval_stack.push((*successor).clone());
+                    }
                 }
             }
+
+            /* Create final result */
+            let dfs = DFS { list, table };
+
+            jit.dfs.insert(func.identifier.clone(), dfs);
         }
-
-        /* Create final result */
-        let dfs = DFS { list, table };
-
-        jit.dfs.insert(func.clone(), dfs);
 
         Ok(())
     }

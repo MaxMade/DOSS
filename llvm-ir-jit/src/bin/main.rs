@@ -10,6 +10,7 @@ use std::process::ExitCode;
 
 use llvm_ir_jit::jit::JITCompiler;
 use llvm_ir_jit::passes::analysis::cfg::CFGPass;
+use llvm_ir_jit::passes::analysis::dfs::DFSPass;
 use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -49,6 +50,10 @@ struct Cli {
     /// Dump control-flow graph
     #[clap(long, value_parser, value_name = "dump-cfgs")]
     dump_cfgs: Option<String>,
+
+    /// Dump result of depth-first search
+    #[clap(long, value_parser, value_name = "dump-dfs")]
+    dump_dfs: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -121,6 +126,9 @@ fn main() -> process::ExitCode {
     let cfg_pass = CFGPass::new();
     pass_manager.register_pass(cfg_pass);
 
+    let dfs_pass = DFSPass::new();
+    pass_manager.register_pass(dfs_pass);
+
     // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);
 
@@ -168,6 +176,24 @@ fn main() -> process::ExitCode {
         };
         let mut file = WriteAdapter(file);
         jit.dump_cfgs(&mut file);
+    }
+
+    // Dump DFS (if necessary)
+    if let Some(file_name) = cli.dump_dfs {
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(file_name.as_str())
+        {
+            Ok(file) => file,
+            Err(err) => {
+                log::error!("Unable to open file {}: {}", file_name, err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+        let mut file = WriteAdapter(file);
+        jit.dump_dfs(&mut file);
     }
 
     // TODO: Start JIT
