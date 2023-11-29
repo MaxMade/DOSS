@@ -7,9 +7,9 @@ use alloc::collections::BTreeSet;
 #[derive(Debug)]
 pub struct DomTree {
     /// Lookup map: `BasicBlock` to its Dominator(s).
-    doms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>>,
+    pub doms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>>,
     /// Lookup map: `BasicBlock` to its Immediate Dominator.
-    idoms: BTreeMap<BasicBlockID, BasicBlockID>,
+    pub idoms: BTreeMap<BasicBlockID, BasicBlockID>,
 
     /// Lookup map: `BasicBlock` to its dominated `BasicBlock`s.
     pub reverse_doms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>>,

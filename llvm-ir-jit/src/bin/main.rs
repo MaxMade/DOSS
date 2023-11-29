@@ -56,6 +56,10 @@ struct Cli {
     #[clap(long, value_parser, value_name = "dump-dfs")]
     dump_dfs: Option<String>,
 
+    /// Dump dominator tree
+    #[clap(long, value_parser, value_name = "dump-dom")]
+    dump_dom: Option<String>,
+
     /// Bitcode name to operate on.
     #[clap(value_parser)]
     file: String,
@@ -198,6 +202,24 @@ fn main() -> process::ExitCode {
         };
         let mut file = WriteAdapter(file);
         jit.dump_dfs(&mut file);
+    }
+
+    // Dump DOM (if necessary)
+    if let Some(file_name) = cli.dump_dom {
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(file_name.as_str())
+        {
+            Ok(file) => file,
+            Err(err) => {
+                log::error!("Unable to open file {}: {}", file_name, err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+        let mut file = WriteAdapter(file);
+        jit.dump_dom(&mut file);
     }
 
     // TODO: Start JIT
