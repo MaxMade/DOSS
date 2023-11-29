@@ -1,22 +1,38 @@
 //! Analysis pass to span dominator tree.
 
-use alloc::collections::{BTreeMap, BTreeSet};
-use alloc::vec::Vec;
-
-use crate::analysis::pass;
-use crate::jit;
-use crate::transformations::pass::TransformationPassIdentifier;
+use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
 
 /// Abstraction of a Dominator Tree.
 #[derive(Debug)]
-pub struct DomTree {}
+pub struct DomTree {
+    /// Lookup map: `BasicBlock` to its Dominator(s).
+    doms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>>,
+    /// Lookup map: `BasicBlock` to its Immediate Dominator.
+    idoms: BTreeMap<BasicBlockID, BasicBlockID>,
+
+    /// Lookup map: `BasicBlock` to its dominated `BasicBlock`s.
+    pub reverse_doms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>>,
+    /// Lookup map: `BasicBlock` to its dominated `BasicBlock`s.
+    pub reverse_idoms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>>,
+}
 
 impl DomTree {
     /// Create an empty Dominator Tree.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            doms: BTreeMap::new(),
+            idoms: BTreeMap::new(),
+            reverse_doms: BTreeMap::new(),
+            reverse_idoms: BTreeMap::new(),
+        }
     }
 }
+use crate::instructions::basic_block::BasicBlockID;
+use crate::jit::JITCompiler;
+use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
+use crate::passes::pass::PassIdentifier;
 
 /// Pass to perfrom Depth-First-Search on every function known to bitcode module.
 #[derive(Debug)]
@@ -29,85 +45,147 @@ impl DomTreePass {
     }
 }
 
-impl pass::AnalysisPass for DomTreePass {
-    fn analysis_pass_identifier(&self) -> pass::AnalysisPassIdentifier {
-        return pass::AnalysisPassIdentifier::DOM;
+impl Pass for DomTreePass {
+    fn pass_identifiers(&self) -> &[PassIdentifier] {
+        return &[PassIdentifier::DOM];
     }
 
-    fn required_analysis_passes(&self) -> &[pass::AnalysisPassIdentifier] {
-        return &[pass::AnalysisPassIdentifier::CFG];
+    fn required_passes(&self) -> &[PassIdentifier] {
+        return &[
+            PassIdentifier::Lowering,
+            PassIdentifier::CFG,
+            PassIdentifier::DFS,
+        ];
     }
 
-    fn required_transformation_passes(&self) -> &[TransformationPassIdentifier] {
-        &[]
+    fn requires_invalidation(&self) -> bool {
+        false
     }
 
-    fn run_analysis(
-        &mut self,
-        jit: &mut jit::JITCompiler,
-        func: llvm_ir_parser::bitcode::function::FunctionRef,
-    ) -> Result<(), pass::AnalysisPassError> {
-        log::debug!("Running DomTree pass on function '{}'", func);
+    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+        for func in jit.lowered_functions.iter() {
+            log::debug!("Running DomTree pass on function '{}'", func);
+            let mut doms = BTreeMap::new();
+            let mut idoms = BTreeMap::new();
 
-        // Get control flow graph
-        let cfg = jit.cfgs.get(&func).unwrap();
+            // Get control flow graph
+            let cfg = jit.cfgs.get(&func.identifier).unwrap();
 
-        // Cet list of basic blocks without ENTRY.
-        let mut basic_blocks = Vec::from_iter(func.as_ref().basic_blocks.iter().cloned());
-        basic_blocks.push(cfg.get_exit());
+            // Get DFS numbering
+            let dfs = jit.dfs.get(&func.identifier).unwrap();
 
-        //  Dom(n_0) = {n_0}
-        let mut doms = BTreeMap::new();
-        let mut dom = BTreeSet::new();
-        dom.insert(cfg.get_entry().clone());
-        let prev = doms.insert(cfg.get_entry(), dom);
-        assert!(prev.is_none());
+            // Create list of dominators
+            for basic_block in &func.basic_blocks {
+                //  Dom(n) = {n}
+                let mut dom = BTreeSet::new();
+                dom.insert(basic_block.id);
+                doms.insert(basic_block.id, dom);
+            }
 
-        //  Dom(n) = {N} where n in {N}/{n0}
-        for curr_basic_block in basic_blocks.iter() {
-            let mut dom = BTreeSet::new();
-            dom.insert(cfg.get_entry().clone());
+            //  Dom(n) = {N} where n in {N}/{n0}
+            for basic_block in &func.basic_blocks[1..] {
+                doms.get_mut(&basic_block.id)
+                    .unwrap()
+                    .extend(func.basic_blocks.iter().map(|basic_block| basic_block.id));
+            }
 
-            let prev = doms.insert(curr_basic_block.clone(), dom);
-            assert!(prev.is_none());
+            // Iterate till a fixed point is reached
+            let mut changed = true;
+            while changed {
+                changed = false;
 
-            doms.get_mut(curr_basic_block)
-                .unwrap()
-                .extend(basic_blocks.iter().cloned());
-        }
+                for basic_block in &func.basic_blocks[1..] {
+                    // Calculate intersection over Dom(p) for all p in pred(n)
+                    let mut intersection = BTreeSet::new();
+                    for pred in cfg.get_predecessors(basic_block.id) {
+                        if intersection.is_empty() {
+                            intersection.extend(doms.get(pred).unwrap().iter());
+                            continue;
+                        }
 
-        // Iterate till a fixed point is reached
-        let mut changed = true;
-        while changed {
-            changed = false;
-
-            for basic_block in basic_blocks.iter() {
-                // Calculate intersection over Dom(p) for all p in pred(n)
-                let mut intersection = BTreeSet::new();
-                for pred in cfg.get_predecessors(basic_block.clone()) {
-                    if intersection.is_empty() {
-                        intersection.extend(doms.get(pred).unwrap().iter().cloned());
-                        continue;
+                        intersection = BTreeSet::from_iter(
+                            intersection.intersection(doms.get(pred).unwrap()).cloned(),
+                        );
                     }
 
-                    intersection = BTreeSet::from_iter(
-                        intersection.intersection(doms.get(pred).unwrap()).cloned(),
-                    );
+                    // Save old size to check for changes
+                    let old_size = doms.get(&basic_block.id).unwrap().len();
+
+                    // Compution union over n and intersection
+                    intersection.insert(basic_block.id);
+                    doms.insert(basic_block.id, intersection);
+
+                    let new_size = doms.get(&basic_block.id).unwrap().len();
+                    changed |= old_size != new_size;
                 }
-
-                // Save old size to check for changes
-                let old_size = doms.get(basic_block).unwrap().len();
-
-                // Compution union over n and intersection
-                intersection.insert(basic_block.clone());
-                doms.insert(basic_block.clone(), intersection);
-
-                let new_size = doms.get(basic_block).unwrap().len();
-
-                changed |= old_size != new_size;
             }
+
+            // Dump result
+            if log::log_enabled!(log::Level::Debug) {
+                for (bb, doms) in doms.iter() {
+                    for dom in doms {
+                        log::debug!("{} doms {}", dom, bb);
+                    }
+                }
+            }
+
+            // Calculate immediate dominator
+            for bb in func.basic_blocks[1..].iter().map(|bb| bb.id) {
+                let (idom, _) = doms
+                    .get(&bb)
+                    .unwrap()
+                    .iter()
+                    .filter(|id| *id != &bb)
+                    .map(|id| (*id, dfs.get_in_order_num(*id)))
+                    .max_by(|(_, dfs_a), (_, dfs_b)| dfs_a.cmp(dfs_b))
+                    .unwrap();
+                idoms.insert(bb, idom);
+                log::debug!("{} idoms {}", idom, bb);
+            }
+
+            // Calculate reverse dominator(s)
+            let mut reverse_doms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>> = BTreeMap::new();
+            for (bb, doms) in &doms {
+                for dom in doms {
+                    match reverse_doms.get_mut(dom) {
+                        Some(rdoms) => {
+                            rdoms.insert(*bb);
+                        }
+                        None => {
+                            let mut rdoms = BTreeSet::new();
+                            rdoms.insert(*bb);
+                            reverse_doms.insert(*dom, rdoms);
+                        }
+                    }
+                }
+            }
+
+            // Calculate reverse immediate dominator(s)
+            let mut reverse_idoms: BTreeMap<BasicBlockID, BTreeSet<BasicBlockID>> = BTreeMap::new();
+            for (bb, idom) in &idoms {
+                match reverse_idoms.get_mut(idom) {
+                    Some(rdoms) => {
+                        rdoms.insert(*bb);
+                    }
+                    None => {
+                        let mut rdoms = BTreeSet::new();
+                        rdoms.insert(*bb);
+                        reverse_idoms.insert(*idom, rdoms);
+                    }
+                }
+            }
+
+            jit.doms.insert(
+                func.identifier.clone(),
+                DomTree {
+                    doms,
+                    idoms,
+                    reverse_doms,
+                    reverse_idoms,
+                },
+            );
         }
 
-        todo!();
+        Ok(())
     }
 }

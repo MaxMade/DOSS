@@ -2,8 +2,6 @@
 use alloc::collections;
 use alloc::vec;
 
-use llvm_ir_parser::bitcode::basic_block;
-
 use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::basic_block::ENTRY_BASIC_BLOCK_ID;
 use crate::passes::pass::Pass;

@@ -14,12 +14,8 @@ use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::operand::GlobalSymbol;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::dfs::DFS;
+use crate::passes::analysis::dom::DomTree;
 use crate::passes::pass::PassError;
-
-// use crate::passes::analysis::cfg;
-// use crate::passes::analysis::dfs;
-// use crate::passes::analysis::dom;
-// use crate::passes::analysis::pass;
 
 /// Just-In-Time Compiler.
 #[derive(Debug)]
@@ -35,8 +31,12 @@ pub struct JITCompiler {
 
     /// CFGs for each function
     pub(crate) cfgs: BTreeMap<FunctionIdentifer, CFG>,
-    /// CFGs for each function
+
+    /// DFSs for each function
     pub(crate) dfs: BTreeMap<FunctionIdentifer, DFS>,
+
+    /// DOMs for each function
+    pub(crate) doms: BTreeMap<FunctionIdentifer, DomTree>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -66,6 +66,7 @@ impl<'a> JITCompiler {
             lowered_functions,
             cfgs: BTreeMap::new(),
             dfs: BTreeMap::new(),
+            doms: BTreeMap::new(),
         }
     }
 
