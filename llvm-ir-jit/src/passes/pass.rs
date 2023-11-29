@@ -49,6 +49,8 @@ pub enum PassIdentifier {
     CFG,
     /// Analysis pass to perform Depth-First-Search.
     DFS,
+    /// Analysis pass to construct Dominator Tree.
+    DOM,
 }
 
 impl Display for PassIdentifier {
@@ -57,6 +59,7 @@ impl Display for PassIdentifier {
             PassIdentifier::Lowering => write!(f, "Lowering"),
             PassIdentifier::CFG => write!(f, "CFG"),
             PassIdentifier::DFS => write!(f, "DFS"),
+            PassIdentifier::DOM => write!(f, "DOM"),
         }
     }
 }
