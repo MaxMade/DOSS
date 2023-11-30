@@ -1,4 +1,6 @@
 //! Analysis pass to identify natural loops.
+//!
+//! Based on `9.6.6 Natural Loops` of `Compilers: Principles, Techniques, and Tools`.
 
 use core::cmp::Ordering;
 use core::fmt::Display;

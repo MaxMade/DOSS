@@ -1,4 +1,6 @@
 //! Analysis pass to span dominator tree.
+//!
+//! Based on `9.6.1 Dominators` of `Compilers: Principles, Techniques, and Tools`.
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;

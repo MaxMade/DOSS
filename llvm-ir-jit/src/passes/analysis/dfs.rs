@@ -1,4 +1,6 @@
 //!  pass to perform stable Depth-First-Search.
+//!
+//! Based on `9.6.2 Depth-First Ordering` of `Compilers: Principles, Techniques, and Tools`.
 use alloc::collections;
 use alloc::vec;
 
