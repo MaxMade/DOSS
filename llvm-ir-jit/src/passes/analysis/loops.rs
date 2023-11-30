@@ -4,6 +4,7 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 
 use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
 
 use crate::instructions::basic_block::BasicBlockID;
 use crate::jit::JITCompiler;
@@ -82,6 +83,7 @@ impl PartialOrd for Edge {
 pub struct Loops {
     retreating_edges: BTreeSet<Edge>,
     back_edges: BTreeSet<Edge>,
+    natural_loops: BTreeSet<BTreeSet<BasicBlockID>>,
 }
 
 impl Loops {
@@ -90,6 +92,7 @@ impl Loops {
         Self {
             retreating_edges: BTreeSet::new(),
             back_edges: BTreeSet::new(),
+            natural_loops: BTreeSet::new(),
         }
     }
 }
@@ -140,6 +143,7 @@ impl Pass for LoopsPass {
             let mut loops = Loops::new();
 
             // Step 1: Identify all retreating edges
+            log::debug!("Identify retreating edges");
             for (pred, succs) in cfg.successors.iter() {
                 for succ in succs {
                     let dfs_pred = dfs.get_in_order_num(*pred);
@@ -153,7 +157,8 @@ impl Pass for LoopsPass {
                 }
             }
 
-            // Step 1: Identify all back edges
+            // Step 2: Identify all back edges
+            log::debug!("Identify back edges");
             for edge in loops.retreating_edges.iter() {
                 if dom.doms.get(&edge.from).unwrap().contains(&edge.to) {
                     log::trace!("Found back edge: {}", edge);
@@ -166,6 +171,33 @@ impl Pass for LoopsPass {
                 "Function \"{}\" is not reducible!",
                 func.identifier
             );
+
+            // Step 3: Identify all netural loops
+            log::debug!("Identify natural loops");
+            for edge in loops.back_edges.iter() {
+                log::trace!("Examine natural loop backed by back edge {}", edge);
+
+                // Perform depth-first search starting at `from` ending at `to`
+                let mut natural_loop = BTreeSet::new();
+                natural_loop.insert(edge.to);
+                log::trace!("Add {} to natural loop", edge.to);
+
+                let mut eval_stack = Vec::with_capacity(func.basic_blocks.len());
+                eval_stack.push(edge.from);
+
+                while let Some(basic_block) = eval_stack.pop() {
+                    // Otherwise try to insert
+                    if !natural_loop.insert(basic_block) {
+                        continue;
+                    }
+                    log::trace!("Add {} to natural loop", basic_block);
+
+                    // If basic block was not visited so far, examine its predecessors
+                    eval_stack.extend(cfg.get_predecessors(basic_block));
+                }
+
+                loops.natural_loops.insert(natural_loop);
+            }
 
             // Add Loops to JIT
             jit.loops.insert(func.identifier.clone(), loops);
