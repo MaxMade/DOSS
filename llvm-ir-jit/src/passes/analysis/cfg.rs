@@ -1,4 +1,6 @@
 //! Analysis pass to construct Control-Flow-Graph (CFG).
+//!
+//! Based on `8.4.3 Flow Graphs` of `Compilers: Principles, Techniques, and Tools`.
 
 use alloc::collections;
 use alloc::collections::BTreeMap;
