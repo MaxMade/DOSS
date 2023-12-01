@@ -52,17 +52,20 @@ pub enum PassIdentifier {
     /// Analysis pass to construct Dominator Tree.
     DOM,
     /// Analysis pass to identify loops
-    LOOPS,
+    Loops,
+    /// Analysis pass to identify lifetime of variables
+    Lifetime,
 }
 
 impl Display for PassIdentifier {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            PassIdentifier::Lowering => write!(f, "Lowering"),
-            PassIdentifier::CFG => write!(f, "Control-Flow Graph"),
+            PassIdentifier::Lowering => write!(f, "Lowering Transformation"),
+            PassIdentifier::CFG => write!(f, "Control-Flow Graph Analysis"),
             PassIdentifier::DFS => write!(f, "Depth-First-Search"),
-            PassIdentifier::DOM => write!(f, "Dominator"),
-            PassIdentifier::LOOPS => write!(f, "Loops"),
+            PassIdentifier::DOM => write!(f, "Dominator Analysis"),
+            PassIdentifier::Loops => write!(f, "Loops Analysis"),
+            PassIdentifier::Lifetime => write!(f, "Lifetime Analysis"),
         }
     }
 }

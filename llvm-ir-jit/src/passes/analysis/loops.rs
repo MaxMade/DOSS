@@ -97,6 +97,11 @@ impl Loops {
             natural_loops: BTreeSet::new(),
         }
     }
+
+    /// Check if Control-flow graph is reducible
+    pub fn is_reducible(&self) -> bool {
+        self.retreating_edges == self.back_edges
+    }
 }
 
 /// Pass to construct control flow graph of every function known to bitcode module.
@@ -112,7 +117,7 @@ impl LoopsPass {
 
 impl Pass for LoopsPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
-        return &[PassIdentifier::LOOPS];
+        return &[PassIdentifier::Loops];
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {

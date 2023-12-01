@@ -15,6 +15,7 @@ use crate::instructions::operand::GlobalSymbol;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::dfs::DFS;
 use crate::passes::analysis::dom::DomTree;
+use crate::passes::analysis::lifetime::Lifetime;
 use crate::passes::analysis::loops::Loops;
 use crate::passes::pass::PassError;
 
@@ -41,6 +42,9 @@ pub struct JITCompiler {
 
     /// Identified loops for each function
     pub(crate) loops: BTreeMap<FunctionIdentifer, Loops>,
+
+    /// Lifetime information for each function
+    pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetime>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -72,6 +76,7 @@ impl<'a> JITCompiler {
             dfs: BTreeMap::new(),
             doms: BTreeMap::new(),
             loops: BTreeMap::new(),
+            lifetimes: BTreeMap::new(),
         }
     }
 
