@@ -12,6 +12,7 @@ use llvm_ir_jit::jit::JITCompiler;
 use llvm_ir_jit::passes::analysis::cfg::CFGPass;
 use llvm_ir_jit::passes::analysis::dfs::DFSPass;
 use llvm_ir_jit::passes::analysis::dom::DomTreePass;
+use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
 use llvm_ir_jit::passes::analysis::loops::LoopsPass;
 use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
@@ -140,6 +141,9 @@ fn main() -> process::ExitCode {
 
     let loop_pass = LoopsPass::new();
     pass_manager.register_pass(loop_pass);
+
+    let lifetime_pass = LifetimePass::new();
+    pass_manager.register_pass(lifetime_pass);
 
     // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);
