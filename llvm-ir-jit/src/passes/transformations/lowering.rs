@@ -11,13 +11,11 @@ use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::jmp::Predicate;
-use crate::instructions::lea::Lea;
 use crate::instructions::mov::Mov;
 use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
-use crate::instructions::operand::VirtualRegister;
 use crate::instructions::ret::Ret;
 use crate::instructions::sub::Sub;
 use crate::jit::JITCompiler;
@@ -33,7 +31,7 @@ use llvm_ir_parser::bitcode::local_variable::LocalVariableRef;
 #[derive(Debug)]
 pub struct LoweringPass {
     global_var_to_global_symbol: BTreeMap<GlobalVariableRef, GlobalSymbol>,
-    local_var_to_virtual_register: BTreeMap<LocalVariableRef, VirtualRegister>,
+    local_var_to_operand: BTreeMap<LocalVariableRef, Operand>,
     functions: Vec<Function>,
 }
 
@@ -42,14 +40,14 @@ impl LoweringPass {
     pub fn new() -> Self {
         Self {
             global_var_to_global_symbol: BTreeMap::new(),
-            local_var_to_virtual_register: BTreeMap::new(),
+            local_var_to_operand: BTreeMap::new(),
             functions: Vec::new(),
         }
     }
 
     /// Reset internal state after sucessfully parsing a function.
     fn reset_state(&mut self) {
-        self.local_var_to_virtual_register.clear()
+        self.local_var_to_operand.clear()
     }
 
     /// Resolve a opearnd
@@ -75,8 +73,8 @@ impl LoweringPass {
         &mut self,
         local_var: llvm_ir_parser::bitcode::local_variable::LocalVariableRef,
     ) -> Operand {
-        if let Some(virt_reg) = self.local_var_to_virtual_register.get(&local_var) {
-            return Operand::VirtualRegister(virt_reg.clone());
+        if let Some(virt_reg) = self.local_var_to_operand.get(&local_var) {
+            return virt_reg.clone();
         }
 
         let size = local_var.typed().as_ref().size();
@@ -85,8 +83,10 @@ impl LoweringPass {
             .curr_function_mut()
             .allocate_virtual_register(size as u32);
 
-        self.local_var_to_virtual_register
-            .insert(local_var.clone(), virt_reg.clone());
+        self.local_var_to_operand.insert(
+            local_var.clone(),
+            Operand::VirtualRegister(virt_reg.clone()),
+        );
         return Operand::VirtualRegister(virt_reg);
     }
 
@@ -214,18 +214,19 @@ impl Pass for LoweringPass {
                             let size = instruction.ty.as_ref().size() as u32;
                             let alignment = instruction.ty.as_ref().alignment() as u32;
 
-                            let dst = self.resolve_operand(instruction.dst_operand.clone());
-                            let src = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(size, alignment));
-
-                            let lea = Instruction::Lea(Lea { src, dst });
+                            let operand = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(size, alignment));
+                            match &instruction.dst_operand {
+                                llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => {
+                                    self.local_var_to_operand.insert(local_var.clone(), operand.clone());
+                                }
+                                _ => panic!("Destination of alloca must be local variable!")
+                            };
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
-                                lea
+                                operand
                             );
-
-                            self.curr_function_mut().append_instruction(lea);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                             let src = self.resolve_operand(store.src_operand.clone());
