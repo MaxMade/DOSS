@@ -286,6 +286,9 @@ impl Pass for LifetimePass {
                                 defined_virt_regs.insert(dst.clone());
                             }
                         }
+                        crate::instructions::instruction::Instruction::Phi(_) => {
+                            // Nothing to do here!
+                        }
                     }
 
                     log::trace!(
