@@ -8,7 +8,7 @@ use crate::instructions::cmp::Cmp;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::label::Label;
 use crate::instructions::lea::Lea;
-use crate::instructions::mov::Mov;
+use crate::instructions::mov::{Mov, MovSx, MovZx};
 use crate::instructions::phi::Phi;
 use crate::instructions::ret::Ret;
 use crate::instructions::sub::Sub;
@@ -30,6 +30,10 @@ pub enum Instruction {
     Lea(Lea),
     /// `MOV` instruction.
     Mov(Mov),
+    /// `MOVSX` instruction.
+    MovSx(MovSx),
+    /// `MOVZX` instruction.
+    MovZx(MovZx),
     /// `PHI` instruction.
     Phi(Phi),
     /// `MOV` instruction.
@@ -48,6 +52,8 @@ impl Display for Instruction {
             Instruction::Label(instruction) => write!(f, "{}", instruction),
             Instruction::Lea(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
+            Instruction::MovSx(instruction) => write!(f, "{}", instruction),
+            Instruction::MovZx(instruction) => write!(f, "{}", instruction),
             Instruction::Phi(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
             Instruction::Sub(instruction) => write!(f, "{}", instruction),
@@ -71,6 +77,8 @@ impl Terminator for Instruction {
             Instruction::Label(instruction) => instruction.is_terminator(),
             Instruction::Lea(instruction) => instruction.is_terminator(),
             Instruction::Mov(instruction) => instruction.is_terminator(),
+            Instruction::MovSx(instruction) => instruction.is_terminator(),
+            Instruction::MovZx(instruction) => instruction.is_terminator(),
             Instruction::Phi(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),
             Instruction::Sub(instruction) => instruction.is_terminator(),

@@ -25,3 +25,45 @@ impl Terminator for Mov {
         false
     }
 }
+
+/// `MOVSX` instructions
+#[derive(Debug, Clone)]
+pub struct MovSx {
+    /// Source operand.
+    pub src: Operand,
+    /// Destination operand.
+    pub dst: Operand,
+}
+
+impl Display for MovSx {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "movsx {}, {}", self.src, self.dst)
+    }
+}
+
+impl Terminator for MovSx {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}
+
+/// `MOVZX` instructions
+#[derive(Debug, Clone)]
+pub struct MovZx {
+    /// Source operand.
+    pub src: Operand,
+    /// Destination operand.
+    pub dst: Operand,
+}
+
+impl Display for MovZx {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "movzx {}, {}", self.src, self.dst)
+    }
+}
+
+impl Terminator for MovZx {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+}

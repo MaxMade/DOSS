@@ -267,6 +267,38 @@ impl Pass for LifetimePass {
                                 defined_virt_regs.insert(dst.clone());
                             }
                         }
+                        crate::instructions::instruction::Instruction::MovSx(mov) => {
+                            if let Operand::VirtualRegister(src) = &mov.src {
+                                live_vars_per_line
+                                    .get_mut(&line)
+                                    .unwrap()
+                                    .insert(src.clone());
+                            }
+
+                            if let Operand::VirtualRegister(dst) = &mov.dst {
+                                live_vars_per_line
+                                    .get_mut(&line)
+                                    .unwrap()
+                                    .insert(dst.clone());
+                                defined_virt_regs.insert(dst.clone());
+                            }
+                        }
+                        crate::instructions::instruction::Instruction::MovZx(mov) => {
+                            if let Operand::VirtualRegister(src) = &mov.src {
+                                live_vars_per_line
+                                    .get_mut(&line)
+                                    .unwrap()
+                                    .insert(src.clone());
+                            }
+
+                            if let Operand::VirtualRegister(dst) = &mov.dst {
+                                live_vars_per_line
+                                    .get_mut(&line)
+                                    .unwrap()
+                                    .insert(dst.clone());
+                                defined_virt_regs.insert(dst.clone());
+                            }
+                        }
                         crate::instructions::instruction::Instruction::Ret(_) => {
                             // Nothing to here!
                         }

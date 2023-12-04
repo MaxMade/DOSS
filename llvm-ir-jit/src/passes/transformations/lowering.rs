@@ -12,6 +12,8 @@ use crate::instructions::instruction::Instruction;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::jmp::Predicate;
 use crate::instructions::mov::Mov;
+use crate::instructions::mov::MovSx;
+use crate::instructions::mov::MovZx;
 use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
@@ -424,7 +426,49 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
                             }
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
+                            match instruction.opcode {
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
+                                    let src = self.resolve_operand(instruction.src_operand.clone());
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                                    let mov = Instruction::MovZx(MovZx { src, dst });
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        mov
+                                    );
+
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
+                                    let src = self.resolve_operand(instruction.src_operand.clone());
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                                    let mov = Instruction::MovSx(MovSx { src, dst });
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        mov
+                                    );
+
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToUi => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToSi => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::UiToFp => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::SiToFp => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
+                            }
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(instruction) => {
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
