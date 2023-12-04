@@ -304,12 +304,13 @@ impl Pass for LifetimePass {
                         .get(&line)
                         .unwrap()
                         .iter()
-                        .filter(|var| defined_virt_regs.contains(var))
+                        .filter(|var| !defined_virt_regs.contains(var))
                         .cloned()
                         .collect();
                     if let Some(live_vars) = live_vars_per_line.get_mut(&(line - 1)) {
                         live_vars.extend(next_line_live_vars.into_iter());
                     };
+                    defined_virt_regs.clear();
 
                     // Handle next line
                     line -= 1;
