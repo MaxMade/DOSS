@@ -5,6 +5,7 @@ use core::fmt::Write;
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::fmt;
 
+use alloc::string::ToString;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
@@ -297,6 +298,47 @@ impl<'a> JITCompiler {
 
             writeln!(writer, "    label = \"{}\";", function.identifier).unwrap();
             writeln!(writer, "  }}").unwrap();
+        }
+        writeln!(writer, "}}").unwrap();
+    }
+
+    /// Dump lifetime using `Writer` in [dot](https://www.graphviz.org/doc/info/lang.html) format.
+    pub fn dump_lifetimes<Writer: Write>(&self, writer: &mut Writer) {
+        writeln!(writer, "digraph html {{").unwrap();
+        for function in &self.lowered_functions {
+            writeln!(writer, "  {} [shape=none, margin=0, label=<<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" CELLPADDING=\"4\">", function.identifier).unwrap();
+
+            let lifetime = self.lifetimes.get(&function.identifier).unwrap();
+            let mut line = 1;
+
+            for basic_block in &function.basic_blocks {
+                for instruction in &basic_block.instructions {
+                    writeln!(writer, "    <TR>").unwrap();
+                    writeln!(
+                        writer,
+                        "      <TD align=\"left\">{:04} {}</TD>",
+                        line, instruction
+                    )
+                    .unwrap();
+                    writeln!(
+                        writer,
+                        "      <TD>[{}]</TD>",
+                        lifetime
+                            .live_vars_per_line
+                            .get(&line)
+                            .unwrap()
+                            .iter()
+                            .map(|var| var.to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                    .unwrap();
+                    writeln!(writer, "    </TR>").unwrap();
+
+                    line += 1;
+                }
+            }
+            writeln!(writer, "  </TABLE>>];").unwrap();
         }
         writeln!(writer, "}}").unwrap();
     }
