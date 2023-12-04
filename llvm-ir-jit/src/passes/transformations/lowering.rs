@@ -16,6 +16,7 @@ use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
+use crate::instructions::phi::Phi;
 use crate::instructions::ret::Ret;
 use crate::instructions::sub::Sub;
 use crate::jit::JITCompiler;
@@ -425,7 +426,25 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(_) => todo!(),
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(instruction) => {
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                            let mut srcs = Vec::with_capacity(instruction.src_operands.len());
+                            for (basic_block_id, src_operand) in instruction.src_operands.iter() {
+                                let label = *basic_block_id_to_label.get(basic_block_id).unwrap();
+                                let src = self.resolve_operand(src_operand.clone());
+                                srcs.push((label, src));
+                            }
+
+                            // Generate phi instruction
+                            let phi = Instruction::Phi(Phi { srcs, dst });
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                phi
+                            );
+
+                            self.curr_function_mut().append_instruction(phi);
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
                             log::warn!("Unoptimized switch instruction");
                             let left_src = self.resolve_operand(instruction.condition.clone());
