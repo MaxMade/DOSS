@@ -5,6 +5,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::hash::Hash;
+use core::slice::Iter;
+use core::slice::IterMut;
 
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
@@ -21,7 +23,7 @@ use crate::instructions::operand::VirtualRegister;
 pub struct Function {
     /// Identifier of function (e.g. `main`)
     pub identifier: String,
-    /// Basic blocks associated with function.
+    /// List of basic blocks
     pub basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
@@ -184,6 +186,58 @@ impl Function {
 
         // Otherwise append instruction to current one
         curr_basic_block.instructions.push(instruction);
+    }
+
+    /// Get an iterator over all virtual registers associated with the function.
+    pub fn virtual_registers(&self) -> Iter<'_, VirtualRegister> {
+        self.virt_regs.iter()
+    }
+
+    /// Get an (mutable) iterator over all virtual registers associated with the function.
+    pub fn virtual_registers_mut(&mut self) -> IterMut<'_, VirtualRegister> {
+        self.virt_regs.iter_mut()
+    }
+
+    /// Get an iterator over all basic_blocks in programm order (including [`ENTRY_BASIC_BLOCK`] and
+    /// [`EXIT_BASIC_BLOCK`]).
+    pub fn basic_blocks(&self) -> Iter<'_, BasicBlock> {
+        self.basic_blocks.iter()
+    }
+
+    /// Get an (mutable) iterator over all basic_blocks in programm order (including
+    /// [`ENTRY_BASIC_BLOCK`] and [`EXIT_BASIC_BLOCK`]).
+    pub fn basic_blocks_mut(&mut self) -> IterMut<'_, BasicBlock> {
+        self.basic_blocks.iter_mut()
+    }
+
+    /// Get an iterator over regular basic_blocks in programm order (without [`ENTRY_BASIC_BLOCK`] and
+    /// [`EXIT_BASIC_BLOCK`]).
+    pub fn regular_basic_blocks(&self) -> Iter<'_, BasicBlock> {
+        let range = 1..self.basic_blocks.len() - 1;
+        self.basic_blocks[range].iter()
+    }
+
+    /// Get an (mutable) iterator over regular basic_blocks in programm order (without
+    /// [`ENTRY_BASIC_BLOCK`] and [`EXIT_BASIC_BLOCK`]).
+    pub fn regular_basic_blocks_mut(&mut self) -> IterMut<'_, BasicBlock> {
+        let range = 1..self.basic_blocks.len() - 1;
+        self.basic_blocks[range].iter_mut()
+    }
+
+    /// Find [`BasicBlock`] by its [`BasicBlockID`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_id(&self, id: BasicBlockID) -> &BasicBlock {
+        self.basic_blocks.iter().find(|bb| bb.id == id).unwrap()
+    }
+
+    /// Find [`BasicBlock`] by its [`BasicBlockID`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_id_mut(&mut self, id: BasicBlockID) -> &mut BasicBlock {
+        self.basic_blocks.iter_mut().find(|bb| bb.id == id).unwrap()
     }
 
     fn curr_basic_block(&self) -> &BasicBlock {

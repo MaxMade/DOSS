@@ -148,7 +148,7 @@ impl Pass for CFGPass {
 
             // Create lookup map from Label to BasicBlockID
             let mut label_to_basic_block_id = BTreeMap::new();
-            for basic_block in &func.basic_blocks[1..func.basic_blocks.len() - 1] {
+            for basic_block in func.regular_basic_blocks() {
                 let label = match basic_block.instructions.first() {
                     Some(Instruction::Label(label)) => label,
                     _ => panic!("First instruction of basic block must be a label!"),
@@ -158,10 +158,7 @@ impl Pass for CFGPass {
                 label_to_basic_block_id.insert(label, basic_block.id);
             }
 
-            for (i, bb) in func.basic_blocks[1..func.basic_blocks.len() - 1]
-                .iter()
-                .enumerate()
-            {
+            for (i, bb) in func.regular_basic_blocks().enumerate() {
                 let from_bb_id = bb.id;
 
                 match bb.instructions.last() {

@@ -2,12 +2,15 @@
 //!
 //! Based on `Linear Scan Register Allocation on SSA Form` of Wimmer et al.
 
+use core::fmt::Display;
+
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::instructions::basic_block::BasicBlockID;
+use crate::instructions::instruction::Instruction;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::VirtualRegister;
 use crate::jit::JITCompiler;
@@ -15,29 +18,88 @@ use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
-/// `i`th instruction of the function.
+/// `i`th (starting at `0`) instruction of the function.
 pub type Line = usize;
+
+/// Abstraction of lifetime range
+#[derive(Debug, Clone, Copy)]
+pub struct Range {
+    /// Start of range (inclusive)
+    pub from: Line,
+    /// End of range (inclusive)
+    pub to: Line,
+}
+
+impl Display for Range {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{} - {}", self.from, self.to)
+    }
+}
+
+impl PartialEq for Range {
+    fn eq(&self, other: &Self) -> bool {
+        self.from == other.from && self.to == other.to
+    }
+}
+
+impl Eq for Range {}
+
+impl PartialOrd for Range {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.from.partial_cmp(&other.from)
+    }
+}
+
+impl Ord for Range {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.from.cmp(&other.from)
+    }
+}
+
+impl Range {
+    /// Create a new range
+    pub fn new(from: Line, to: Line) -> Self {
+        Self { from, to }
+    }
+
+    /// Get `from`.
+    pub fn get_from(&self) -> Line {
+        self.from.clone()
+    }
+
+    /// Set `from`.
+    pub fn set_from(&mut self, from: Line) {
+        self.from = from;
+    }
+
+    /// Get `to`.
+    pub fn get_to(&self) -> Line {
+        self.to.clone()
+    }
+
+    /// Set `to`.
+    pub fn set_to(&mut self, to: Line) {
+        self.to = to;
+    }
+
+    /// Check if `Range` covers `Line`.
+    pub fn contains(&self, line: Line) -> bool {
+        self.from <= line && line <= self.to
+    }
+}
 
 /// Abstraction of Lifetime information for virtual registers within a single function.
 #[derive(Debug)]
 pub struct Lifetime {
-    /// Lookup map for live variables at the beginning of the corresponding basic block.
-    pub(crate) pre_basic_block_live_vars: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>>,
-
-    /// Lookup map for live variables at the end of the corresponding basic block.
-    pub(crate) post_basic_block_live_vars: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>>,
-
-    /// Lookup map for live variables for each `Line` (ith instruction of function).
-    pub(crate) live_vars_per_line: BTreeMap<Line, BTreeSet<VirtualRegister>>,
+    /// Lookup map for virtual registers to lifetime ranges.
+    pub(crate) life_times: BTreeMap<VirtualRegister, Vec<Range>>,
 }
 
 impl Lifetime {
     /// Create a empty Lifetime.
     pub fn new() -> Self {
         Self {
-            pre_basic_block_live_vars: BTreeMap::new(),
-            post_basic_block_live_vars: BTreeMap::new(),
-            live_vars_per_line: BTreeMap::new(),
+            life_times: BTreeMap::new(),
         }
     }
 }
@@ -59,7 +121,11 @@ impl Pass for LifetimePass {
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
-        &[PassIdentifier::Lowering, PassIdentifier::CFG]
+        &[
+            PassIdentifier::Lowering,
+            PassIdentifier::CFG,
+            PassIdentifier::Loops,
+        ]
     }
 
     fn requires_invalidation(&self) -> bool {
@@ -71,303 +137,389 @@ impl Pass for LifetimePass {
             log::debug!("Running Lifetime pass on function '{}'", func.identifier);
 
             let cfg = jit.cfgs.get(&func.identifier).unwrap();
-
-            // Calculate current line
-            let mut line = 0;
-            for basic_block in func.basic_blocks.iter() {
-                for _ in basic_block.instructions.iter() {
-                    line += 1;
-                }
-            }
+            let loops = jit.loops.get(&func.identifier).unwrap();
 
             // Prepare sets
-            let mut pre_basic_block_live_vars: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> =
-                BTreeMap::new();
-            for basic_block in func.basic_blocks.iter() {
-                pre_basic_block_live_vars.insert(basic_block.id, BTreeSet::new());
+            let mut intervals: BTreeMap<VirtualRegister, Vec<Range>> = BTreeMap::new();
+            for virt_register in func.virtual_registers() {
+                intervals.insert(virt_register.clone(), Vec::new());
             }
 
-            let mut post_basic_block_live_vars: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> =
-                BTreeMap::new();
-            for basic_block in func.basic_blocks.iter() {
-                post_basic_block_live_vars.insert(basic_block.id, BTreeSet::new());
-            }
-
-            let mut live_vars_per_line: BTreeMap<Line, BTreeSet<VirtualRegister>> = BTreeMap::new();
-            for i in 1..=line {
-                let line: Line = i;
-                live_vars_per_line.insert(line, BTreeSet::new());
+            let mut live_in: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> = BTreeMap::new();
+            for basic_block in func.basic_blocks() {
+                live_in.insert(basic_block.id, BTreeSet::new());
             }
 
             // Calculate lifetimes
-            for basic_block in func.basic_blocks.iter().rev() {
-                // The initial set at the end of `basic_block` is the union of all registers live
-                // at the beginning of its successors
+
+            // Iterate over all basic block in reverse order
+            for basic_block in func.basic_blocks().rev() {
+                // Step 1:
+                //
+                // The initial set of virtual registers that are live at the end of block b is the
+                // union of all registers live at the beginning of the successors of b.
+                let mut live = BTreeSet::new();
                 if let Some(successors) = cfg.successors.get(&basic_block.id) {
-                    for successor in successors {
-                        post_basic_block_live_vars
-                            .get_mut(&basic_block.id)
-                            .unwrap()
-                            .extend(
-                                pre_basic_block_live_vars
-                                    .get(successor)
-                                    .unwrap()
-                                    .iter()
-                                    .cloned(),
-                            );
+                    for successor in successors.iter() {
+                        let live_in = live_in.get(successor).unwrap();
+                        live.extend(live_in.iter().cloned());
                     }
                 }
 
-                // TODO: Each `phi` functions of the successors contribute to the initial live
-                // set. For each phi function, the input operand corresponding to `basic_block` is
-                // added to the live set.
-                if let Some(successors) = cfg.successors.get(&basic_block.id) {
-                    for successor in successors {
-                        log::warn!("TODO: Examine instructions of successor ({}) to handle phi instructions correclty!", successor);
-                    }
-                }
+                // Step 2:
+                //
+                // The Phi functions of the successors contribute to the initial live set. For each
+                // phi function, the input operand corresponding to `basic block` is added to the
+                // live set.
+                let label = match basic_block.instructions.get(0) {
+                    Some(Instruction::Label(label)) => *label,
+                    Some(_) => panic!("First instruction of a basic block must be a label!"),
+                    None => continue,
+                };
 
-                log::trace!(
-                    "Set of live variables at end of basic block {}: [{}]",
-                    basic_block.id,
-                    post_basic_block_live_vars
-                        .get(&basic_block.id)
-                        .unwrap()
-                        .iter()
-                        .map(|id| (*id).to_string())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                );
-
-                // Copy lifetime information for last line of basic block from calcualted set
-                if let Some(live_vars) = live_vars_per_line.get_mut(&line) {
-                    live_vars.extend(
-                        post_basic_block_live_vars
-                            .get(&basic_block.id)
-                            .unwrap()
-                            .iter()
-                            .cloned(),
-                    );
-                }
-
-                for instruction in basic_block.instructions.iter().rev() {
-                    let mut defined_virt_regs = BTreeSet::new();
-
-                    // An output operand (definition of a virtual register) ends the lifetime
-                    // interval (marking its actual beginning).
-                    //
-                    // An input operand (use of a virtual register) starts a new lifetime interval
-                    // (marking its actual end).
-                    match instruction {
-                        crate::instructions::instruction::Instruction::Add(add) => {
-                            if let Operand::VirtualRegister(src) = &add.src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(src.clone());
-                            }
-
-                            if let Operand::VirtualRegister(dst) = &add.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::Call(call) => {
-                            for parameter in call.parameters.iter() {
-                                if let Operand::VirtualRegister(src) = parameter {
-                                    live_vars_per_line
-                                        .get_mut(&line)
-                                        .unwrap()
-                                        .insert(src.clone());
+                for successor in cfg.successors.get(&basic_block.id).unwrap().iter() {
+                    let successor = func.basic_block_by_id(*successor);
+                    for instruction in successor.instructions.iter() {
+                        if let Instruction::Phi(phi) = instruction {
+                            for (src_label, src_operand) in phi.get_srcs() {
+                                if src_label == &label {
+                                    if let Operand::VirtualRegister(src_virt_reg) = src_operand {
+                                        live_in
+                                            .get_mut(&basic_block.id)
+                                            .unwrap()
+                                            .insert(src_virt_reg.clone());
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
 
-                            if let Operand::VirtualRegister(dst) = &call.target {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                // Step 3:
+                // For each live register, an initial live range covering the entire block is
+                // added. This live range might be shortened later if the definition of the
+                // register is encountered.
+                for virt_reg in live.iter() {
+                    intervals.get_mut(virt_reg).unwrap().push(Range {
+                        from: basic_block.instructions.first().unwrap().get_idx(),
+                        to: basic_block.instructions.last().unwrap().get_idx(),
+                    });
+                }
+
+                // Step 4:
+                //
+                // All operations of `basic_block` are processed in reverse order.
+                for instruction in basic_block.instructions.iter().rev() {
+                    // Step 4.1:
+                    //
+                    // All operations of `basic_block` are processed in reverse order. A definition
+                    // of a virtual register (as an output operand), shortens the curent range of
+                    // the register’s lifetime interval.
+                    match instruction {
+                        Instruction::Add(add) => {
+                            if let Some(Operand::VirtualRegister(dst)) = add.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
+
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Cmp(cmp) => {
-                            if let Operand::VirtualRegister(left_src) = &cmp.left_src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(left_src.clone());
-                            }
+                        Instruction::Call(call) => {
+                            if let Some(Operand::VirtualRegister(dst)) = call.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(right_src) = &cmp.right_src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(right_src.clone());
-                            }
-
-                            if let Operand::VirtualRegister(dst) = &cmp.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Jmp(jmp) => {
-                            if let Some(Operand::VirtualRegister(condition)) = &jmp.condition {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(condition.clone());
-                            }
+                        Instruction::Cmp(cmp) => {
+                            if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(target) = &jmp.target {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(target.clone());
-                                defined_virt_regs.insert(target.clone());
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Label(_) => {
+                        Instruction::Jmp(_) => {
                             // Nothing to do here!
                         }
-                        crate::instructions::instruction::Instruction::Lea(lea) => {
-                            if let Operand::VirtualRegister(src) = &lea.src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(src.clone());
-                            }
+                        Instruction::Label(_) => {
+                            // Nothing to do here!
+                        }
+                        Instruction::Lea(lea) => {
+                            if let Some(Operand::VirtualRegister(dst)) = lea.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(dst) = &lea.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Mov(mov) => {
-                            if let Operand::VirtualRegister(src) = &mov.src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(src.clone());
-                            }
+                        Instruction::Mov(mov) => {
+                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(dst) = &mov.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::MovSx(mov) => {
-                            if let Operand::VirtualRegister(src) = &mov.src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(src.clone());
-                            }
+                        Instruction::MovSx(mov) => {
+                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(dst) = &mov.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::MovZx(mov) => {
-                            if let Operand::VirtualRegister(src) = &mov.src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(src.clone());
-                            }
+                        Instruction::MovZx(mov) => {
+                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(dst) = &mov.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                                live.remove(&dst);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Ret(_) => {
+                        Instruction::Phi(_) => {
+                            // Nothing to do here!
+                        }
+                        Instruction::Ret(_) => {
                             // Nothing to here!
                         }
-                        crate::instructions::instruction::Instruction::Sub(sub) => {
-                            if let Operand::VirtualRegister(src) = &sub.src {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(src.clone());
-                            }
+                        Instruction::Sub(sub) => {
+                            if let Some(Operand::VirtualRegister(dst)) = sub.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                } else {
+                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                }
 
-                            if let Operand::VirtualRegister(dst) = &sub.dst {
-                                live_vars_per_line
-                                    .get_mut(&line)
-                                    .unwrap()
-                                    .insert(dst.clone());
-                                defined_virt_regs.insert(dst.clone());
+                                live.remove(&dst);
                             }
-                        }
-                        crate::instructions::instruction::Instruction::Phi(_) => {
-                            // Nothing to do here!
                         }
                     }
 
-                    log::trace!(
-                        "Set of live variables at line {} of basic block {}: [{}]",
-                        line,
-                        basic_block.id,
-                        live_vars_per_line[&line]
-                            .iter()
-                            .map(|id| (*id).to_string())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    );
+                    // Step 4.2
+                    //
+                    // All use of a virtual register (as an input operand), adds a new range to the
+                    // lifetime interval.
+                    match instruction {
+                        Instruction::Add(add) => {
+                            if let Some(Operand::VirtualRegister(src)) = add.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src);
+                            }
+                        }
+                        Instruction::Call(call) => {
+                            for parameter in call.get_parameters() {
+                                if let Operand::VirtualRegister(src) = parameter {
+                                    intervals.get_mut(&src).unwrap().push(Range {
+                                        from: basic_block.instructions.first().unwrap().get_idx(),
+                                        to: instruction.get_idx(),
+                                    });
+                                    live.insert(src.clone());
+                                }
+                            }
+                        }
+                        Instruction::Cmp(cmp) => {
+                            if let Some(Operand::VirtualRegister(left_src)) = cmp.get_left_src() {
+                                intervals.get_mut(&left_src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(left_src);
+                            }
 
-                    // Copy lifetime information for next line from current one
-                    let next_line_live_vars: Vec<_> = live_vars_per_line
-                        .get(&line)
-                        .unwrap()
-                        .iter()
-                        .filter(|var| !defined_virt_regs.contains(var))
-                        .cloned()
-                        .collect();
-                    if let Some(live_vars) = live_vars_per_line.get_mut(&(line - 1)) {
-                        live_vars.extend(next_line_live_vars.into_iter());
-                    };
-                    defined_virt_regs.clear();
+                            if let Some(Operand::VirtualRegister(right_src)) = cmp.get_right_src() {
+                                intervals.get_mut(&right_src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(right_src);
+                            }
+                        }
+                        Instruction::Jmp(jmp) => {
+                            if let Some(Operand::VirtualRegister(condition)) = jmp.get_condition() {
+                                intervals.get_mut(&condition).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(condition);
+                            }
 
-                    // Handle next line
-                    line -= 1;
+                            if let Operand::VirtualRegister(target) = jmp.get_target() {
+                                intervals.get_mut(&target).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(target);
+                            }
+                        }
+                        Instruction::Label(_) => {
+                            // Nothing to do here!
+                        }
+                        Instruction::Lea(lea) => {
+                            if let Some(Operand::VirtualRegister(src)) = lea.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src);
+                            }
+                        }
+                        Instruction::Mov(mov) => {
+                            if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src);
+                            }
+                        }
+                        Instruction::MovSx(mov) => {
+                            if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src);
+                            }
+                        }
+                        Instruction::MovZx(mov) => {
+                            if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src);
+                            }
+                        }
+                        Instruction::Phi(_) => {
+                            // Nothing to do here!
+                        }
+                        Instruction::Ret(_) => {
+                            // Nothing to here!
+                        }
+                        Instruction::Sub(sub) => {
+                            if let Some(Operand::VirtualRegister(src)) = sub.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src);
+                            }
+                        }
+                    }
                 }
 
-                // Copy lifetime information
-                post_basic_block_live_vars
-                    .get_mut(&basic_block.id)
-                    .unwrap()
-                    .extend(
-                        live_vars_per_line
-                            .get_mut(&Line::max(line, 1))
+                // Step 5:
+                //
+                // The output operand of every Phi function is only removed from the set of live
+                // registers.
+                for instruction in basic_block.instructions.iter() {
+                    if let Instruction::Phi(instruction) = instruction {
+                        if let Some(Operand::VirtualRegister(dst)) = instruction.get_dst() {
+                            live.remove(&dst);
+                        }
+                    }
+                }
+
+                // Step 6:
+                //
+                // When a loop’s end block is processed, the loop header has not been processed.
+                // Therefore, registers that are alive for the entire loop are missing at this
+                // time. These registers are known at the time the loop header is processed: All
+                // registers live at the beginning of the loop header must be live for the entire
+                // loop, because they are defined before the loop and used inside or after it.
+                // Using the property that all blocks of a loop are contiguous in the linear block
+                // order, it is sufficient to add one live range, spanning the entire loop, for
+                // each register that is live at the beginning of the loop header.
+                for natural_loop in loops.natural_loops.iter() {
+                    // Skip all irrelevant loops
+                    if natural_loop.back_edge().to != basic_block.id {
+                        continue;
+                    }
+
+                    for virt_reg in live.iter() {
+                        let from = basic_block.instructions.first().unwrap().get_idx();
+                        let to = func
+                            .basic_block_by_id(natural_loop.back_edge().from())
+                            .instructions
+                            .last()
                             .unwrap()
-                            .iter()
-                            .cloned(),
-                    );
+                            .get_idx();
+                        intervals
+                            .get_mut(virt_reg)
+                            .unwrap()
+                            .push(Range { from, to });
+                    }
+                }
+            }
+
+            if log::log_enabled!(log::Level::Debug) {
+                for (virt_reg, ranges) in intervals.iter() {
+                    for range in ranges {
+                        log::trace!("{}: {}", virt_reg, range);
+                    }
+                }
             }
 
             let lifetime = Lifetime {
-                pre_basic_block_live_vars,
-                post_basic_block_live_vars,
-                live_vars_per_line,
+                life_times: intervals,
             };
 
             jit.lifetimes.insert(func.identifier.clone(), lifetime);
