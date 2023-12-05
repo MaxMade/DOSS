@@ -1,17 +1,20 @@
+//! [TODO:description]
+
 //! Just-In-Time compiler.
 
+use crate::alloc::string::ToString;
 use core::fmt::Write;
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::fmt;
 
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
 use crate::instructions::basic_block::{ENTRY_BASIC_BLOCK_ID, EXIT_BASIC_BLOCK_ID};
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::GlobalSymbol;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::dfs::DFS;
@@ -133,14 +136,13 @@ impl<'a> JITCompiler {
                 function.identifier
             )
             .unwrap();
-            let mut line = 0;
-            for basic_block in &function.basic_blocks[1..function.basic_blocks.len() - 1] {
+            for basic_block in function.regular_basic_blocks() {
                 let instructions = basic_block
                     .instructions
                     .iter()
                     .map(|instr| {
-                        line += 1;
-                        alloc::format!("{:04} {}", line, instr)
+                        let result = alloc::format!("{:04} {}", instr.get_idx(), instr);
+                        result
                     })
                     .collect::<Vec<_>>()
                     .join("\\l");
@@ -199,14 +201,13 @@ impl<'a> JITCompiler {
                 dfs.get_in_order_num(EXIT_BASIC_BLOCK_ID)
             )
             .unwrap();
-            let mut line = 0;
-            for basic_block in &function.basic_blocks[1..function.basic_blocks.len() - 1] {
+            for basic_block in function.regular_basic_blocks() {
                 let instructions = basic_block
                     .instructions
                     .iter()
                     .map(|instr| {
-                        line += 1;
-                        alloc::format!("{:04} {}", line, instr)
+                        let result = alloc::format!("{:04} {}", instr.get_idx(), instr);
+                        result
                     })
                     .collect::<Vec<_>>()
                     .join("\\l");
@@ -265,14 +266,13 @@ impl<'a> JITCompiler {
                 function.identifier
             )
             .unwrap();
-            let mut line = 0;
-            for basic_block in &function.basic_blocks[1..function.basic_blocks.len() - 1] {
+            for basic_block in function.regular_basic_blocks() {
                 let instructions = basic_block
                     .instructions
                     .iter()
                     .map(|instr| {
-                        line += 1;
-                        alloc::format!("{:04} {}", line, instr)
+                        let result = alloc::format!("{:04} {}", instr.get_idx(), instr);
+                        result
                     })
                     .collect::<Vec<_>>()
                     .join("\\l");
@@ -309,24 +309,34 @@ impl<'a> JITCompiler {
             writeln!(writer, "  {} [shape=none, margin=0, label=<<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" CELLPADDING=\"4\">", function.identifier).unwrap();
 
             let lifetime = self.lifetimes.get(&function.identifier).unwrap();
-            let mut line = 1;
 
-            for basic_block in &function.basic_blocks {
+            for basic_block in function.basic_blocks() {
                 for instruction in &basic_block.instructions {
+                    // Dump instruction
                     writeln!(writer, "    <TR>").unwrap();
                     writeln!(
                         writer,
                         "      <TD align=\"left\">{:04} {}</TD>",
-                        line, instruction
+                        instruction.get_idx(),
+                        instruction
                     )
                     .unwrap();
+
+                    // Dump live variables
+                    let mut live_virt_regs = Vec::new();
+                    for virt_reg in function.virtual_registers() {
+                        let ranges = lifetime.life_times.get(virt_reg).unwrap();
+                        if ranges
+                            .iter()
+                            .any(|range| range.contains(instruction.get_idx()))
+                        {
+                            live_virt_regs.push(virt_reg.clone());
+                        }
+                    }
                     writeln!(
                         writer,
                         "      <TD>[{}]</TD>",
-                        lifetime
-                            .live_vars_per_line
-                            .get(&line)
-                            .unwrap()
+                        live_virt_regs
                             .iter()
                             .map(|var| var.to_string())
                             .collect::<Vec<_>>()
@@ -334,8 +344,6 @@ impl<'a> JITCompiler {
                     )
                     .unwrap();
                     writeln!(writer, "    </TR>").unwrap();
-
-                    line += 1;
                 }
             }
             writeln!(writer, "  </TABLE>>];").unwrap();

@@ -4,6 +4,7 @@
 
 use core::cmp::Ordering;
 use core::fmt::Display;
+use core::slice::Iter;
 
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
@@ -80,12 +81,42 @@ impl PartialOrd for Edge {
     }
 }
 
+/// Abstraction of a natural loop.
+#[derive(Debug)]
+pub struct NaturalLoop {
+    edge: Edge,
+    basic_blocks: Vec<BasicBlockID>,
+}
+
+impl NaturalLoop {
+    /// Create a new natural loop consisting of `basic_blocks` and a `back_edge`.
+    pub fn new<Iter: Iterator<Item = BasicBlockID>>(back_edge: Edge, basic_blocks: Iter) -> Self {
+        Self {
+            edge: back_edge,
+            basic_blocks: Vec::from_iter(basic_blocks.into_iter()),
+        }
+    }
+
+    /// Get basic blocks associated with natural loop.
+    pub fn basic_blocks(&self) -> Iter<'_, BasicBlockID> {
+        self.basic_blocks.iter()
+    }
+
+    /// Get back edge.
+    pub fn back_edge(&self) -> Edge {
+        self.edge.clone()
+    }
+}
+
 /// Abstraction of natural loops for one particular function.
 #[derive(Debug)]
 pub struct Loops {
-    retreating_edges: BTreeSet<Edge>,
-    back_edges: BTreeSet<Edge>,
-    natural_loops: BTreeSet<BTreeSet<BasicBlockID>>,
+    /// Set of all retreating edges.
+    pub retreating_edges: BTreeSet<Edge>,
+    /// Set of all back edges.
+    pub back_edges: BTreeSet<Edge>,
+    /// List of all natural loops.
+    pub natural_loops: Vec<NaturalLoop>,
 }
 
 impl Loops {
@@ -94,7 +125,7 @@ impl Loops {
         Self {
             retreating_edges: BTreeSet::new(),
             back_edges: BTreeSet::new(),
-            natural_loops: BTreeSet::new(),
+            natural_loops: Vec::new(),
         }
     }
 
@@ -189,7 +220,7 @@ impl Pass for LoopsPass {
                 natural_loop.insert(edge.to);
                 log::trace!("Add {} to natural loop", edge.to);
 
-                let mut eval_stack = Vec::with_capacity(func.basic_blocks.len());
+                let mut eval_stack = Vec::with_capacity(func.basic_blocks().len());
                 eval_stack.push(edge.from);
 
                 while let Some(basic_block) = eval_stack.pop() {
@@ -203,7 +234,9 @@ impl Pass for LoopsPass {
                     eval_stack.extend(cfg.get_predecessors(basic_block));
                 }
 
-                loops.natural_loops.insert(natural_loop);
+                loops
+                    .natural_loops
+                    .push(NaturalLoop::new(edge.clone(), natural_loop.into_iter()));
             }
 
             // Add Loops to JIT
