@@ -4,12 +4,14 @@ use core::fmt::Display;
 
 use alloc::vec::Vec;
 
-use crate::instructions::instruction::Terminator;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `CALL` instructions
 #[derive(Debug, Clone)]
 pub struct Call {
+    pub idx: usize,
+
     /// Target function.
     pub target: Operand,
     /// Operands.
@@ -32,8 +34,16 @@ impl Display for Call {
     }
 }
 
-impl Terminator for Call {
+impl LoweredInstruction for Call {
     fn is_terminator(&self) -> bool {
         false
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
     }
 }
