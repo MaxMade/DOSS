@@ -2,7 +2,7 @@
 
 use core::fmt::Display;
 
-use crate::instructions::instruction::Terminator;
+use crate::instructions::instruction::LoweredInstruction;
 
 /// Label pseudo-instruction/-operand
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -17,7 +17,7 @@ impl Display for Label {
     }
 }
 
-impl Terminator for Label {
+impl LoweredInstruction for Label {
     fn is_terminator(&self) -> bool {
         false
     }

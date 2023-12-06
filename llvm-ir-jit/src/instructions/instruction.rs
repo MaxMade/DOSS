@@ -61,13 +61,19 @@ impl Display for Instruction {
     }
 }
 
-/// Check if instruction as a `Terminator`.
-pub trait Terminator {
+/// Convinient trait covering lowered instructions.
+pub trait LoweredInstruction {
+    /// Return (0-based) index of instruction.
+    fn get_idx(&self) -> usize;
+
+    /// Set (0-based) index of instruction.
+    fn set_idx(&mut self, idx: usize);
+
     /// Return `true` if an instruction is a `Terminator`.
     fn is_terminator(&self) -> bool;
 }
 
-impl Terminator for Instruction {
+impl LoweredInstruction for Instruction {
     fn is_terminator(&self) -> bool {
         match self {
             Instruction::Add(instruction) => instruction.is_terminator(),
@@ -82,6 +88,40 @@ impl Terminator for Instruction {
             Instruction::Phi(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),
             Instruction::Sub(instruction) => instruction.is_terminator(),
+        }
+    }
+
+    fn get_idx(&self) -> usize {
+        match self {
+            Instruction::Add(instruction) => instruction.get_idx(),
+            Instruction::Call(instruction) => instruction.get_idx(),
+            Instruction::Cmp(instruction) => instruction.get_idx(),
+            Instruction::Jmp(instruction) => instruction.get_idx(),
+            Instruction::Label(instruction) => instruction.get_idx(),
+            Instruction::Lea(instruction) => instruction.get_idx(),
+            Instruction::Mov(instruction) => instruction.get_idx(),
+            Instruction::MovSx(instruction) => instruction.get_idx(),
+            Instruction::MovZx(instruction) => instruction.get_idx(),
+            Instruction::Phi(instruction) => instruction.get_idx(),
+            Instruction::Ret(instruction) => instruction.get_idx(),
+            Instruction::Sub(instruction) => instruction.get_idx(),
+        }
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        match self {
+            Instruction::Add(instruction) => instruction.set_idx(idx),
+            Instruction::Call(instruction) => instruction.set_idx(idx),
+            Instruction::Cmp(instruction) => instruction.set_idx(idx),
+            Instruction::Jmp(instruction) => instruction.set_idx(idx),
+            Instruction::Label(instruction) => instruction.set_idx(idx),
+            Instruction::Lea(instruction) => instruction.set_idx(idx),
+            Instruction::Mov(instruction) => instruction.set_idx(idx),
+            Instruction::MovSx(instruction) => instruction.set_idx(idx),
+            Instruction::MovZx(instruction) => instruction.set_idx(idx),
+            Instruction::Phi(instruction) => instruction.set_idx(idx),
+            Instruction::Ret(instruction) => instruction.set_idx(idx),
+            Instruction::Sub(instruction) => instruction.set_idx(idx),
         }
     }
 }

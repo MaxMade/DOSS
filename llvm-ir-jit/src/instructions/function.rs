@@ -11,7 +11,7 @@ use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::basic_block::ENTRY_BASIC_BLOCK;
 use crate::instructions::basic_block::EXIT_BASIC_BLOCK;
 use crate::instructions::instruction::Instruction;
-use crate::instructions::instruction::Terminator;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::label::Label;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::VirtualRegister;

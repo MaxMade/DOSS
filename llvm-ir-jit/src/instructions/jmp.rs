@@ -2,12 +2,14 @@
 
 use core::fmt::Display;
 
-use crate::instructions::instruction::Terminator;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `JMPcc` instructions
 #[derive(Debug, Clone)]
 pub struct Jmp {
+    pub idx: usize,
+
     /// Jump target
     pub target: Operand,
     /// Optional condition.
@@ -65,8 +67,16 @@ impl Display for Jmp {
     }
 }
 
-impl Terminator for Jmp {
+impl LoweredInstruction for Jmp {
     fn is_terminator(&self) -> bool {
         true
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
     }
 }

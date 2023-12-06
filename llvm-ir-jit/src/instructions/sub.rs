@@ -2,12 +2,14 @@
 
 use core::fmt::Display;
 
-use crate::instructions::instruction::Terminator;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `SUB` instructions
 #[derive(Debug, Clone)]
 pub struct Sub {
+    pub idx: usize,
+
     /// Source operand.
     pub src: Operand,
     /// Destination operand.
@@ -20,8 +22,16 @@ impl Display for Sub {
     }
 }
 
-impl Terminator for Sub {
+impl LoweredInstruction for Sub {
     fn is_terminator(&self) -> bool {
         false
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
     }
 }
