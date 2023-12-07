@@ -9,6 +9,7 @@ use crate::instructions::jmp::Jmp;
 use crate::instructions::label::Label;
 use crate::instructions::lea::Lea;
 use crate::instructions::mov::{Mov, MovSx, MovZx};
+use crate::instructions::operand::Operand;
 use crate::instructions::phi::Phi;
 use crate::instructions::ret::Ret;
 use crate::instructions::sub::Sub;
@@ -63,11 +64,23 @@ impl Display for Instruction {
 
 /// Convinient trait covering lowered instructions.
 pub trait LoweredInstruction {
-    /// Return (0-based) index of instruction.
+    /// Return (0-based) index of instruction within the surrounding function.
     fn get_idx(&self) -> usize;
 
-    /// Set (0-based) index of instruction.
+    /// Set (0-based) index of instruction within the surrounding function..
     fn set_idx(&mut self, idx: usize);
+
+    /// Get destination operand (if any).
+    fn get_dst(&self) -> Option<Operand>;
+
+    /// Get left source operand (if any).
+    fn get_left_src(&self) -> Option<Operand>;
+
+    /// Get right source operand (if any).
+    fn get_right_src(&self) -> Option<Operand>;
+
+    /// Get source operand (if any).
+    fn get_src(&self) -> Option<Operand>;
 
     /// Return `true` if an instruction is a `Terminator`.
     fn is_terminator(&self) -> bool;
@@ -122,6 +135,74 @@ impl LoweredInstruction for Instruction {
             Instruction::Phi(instruction) => instruction.set_idx(idx),
             Instruction::Ret(instruction) => instruction.set_idx(idx),
             Instruction::Sub(instruction) => instruction.set_idx(idx),
+        }
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        match self {
+            Instruction::Add(instruction) => instruction.get_dst(),
+            Instruction::Call(instruction) => instruction.get_dst(),
+            Instruction::Cmp(instruction) => instruction.get_dst(),
+            Instruction::Jmp(instruction) => instruction.get_dst(),
+            Instruction::Label(instruction) => instruction.get_dst(),
+            Instruction::Lea(instruction) => instruction.get_dst(),
+            Instruction::Mov(instruction) => instruction.get_dst(),
+            Instruction::MovSx(instruction) => instruction.get_dst(),
+            Instruction::MovZx(instruction) => instruction.get_dst(),
+            Instruction::Phi(instruction) => instruction.get_dst(),
+            Instruction::Ret(instruction) => instruction.get_dst(),
+            Instruction::Sub(instruction) => instruction.get_dst(),
+        }
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        match self {
+            Instruction::Add(instruction) => instruction.get_left_src(),
+            Instruction::Call(instruction) => instruction.get_left_src(),
+            Instruction::Cmp(instruction) => instruction.get_left_src(),
+            Instruction::Jmp(instruction) => instruction.get_left_src(),
+            Instruction::Label(instruction) => instruction.get_left_src(),
+            Instruction::Lea(instruction) => instruction.get_left_src(),
+            Instruction::Mov(instruction) => instruction.get_left_src(),
+            Instruction::MovSx(instruction) => instruction.get_left_src(),
+            Instruction::MovZx(instruction) => instruction.get_left_src(),
+            Instruction::Phi(instruction) => instruction.get_left_src(),
+            Instruction::Ret(instruction) => instruction.get_left_src(),
+            Instruction::Sub(instruction) => instruction.get_left_src(),
+        }
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        match self {
+            Instruction::Add(instruction) => instruction.get_right_src(),
+            Instruction::Call(instruction) => instruction.get_right_src(),
+            Instruction::Cmp(instruction) => instruction.get_right_src(),
+            Instruction::Jmp(instruction) => instruction.get_right_src(),
+            Instruction::Label(instruction) => instruction.get_right_src(),
+            Instruction::Lea(instruction) => instruction.get_right_src(),
+            Instruction::Mov(instruction) => instruction.get_right_src(),
+            Instruction::MovSx(instruction) => instruction.get_right_src(),
+            Instruction::MovZx(instruction) => instruction.get_right_src(),
+            Instruction::Phi(instruction) => instruction.get_right_src(),
+            Instruction::Ret(instruction) => instruction.get_right_src(),
+            Instruction::Sub(instruction) => instruction.get_right_src(),
+        }
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        match self {
+            Instruction::Add(instruction) => instruction.get_right_src(),
+            Instruction::Call(instruction) => instruction.get_right_src(),
+            Instruction::Cmp(instruction) => instruction.get_right_src(),
+            Instruction::Jmp(instruction) => instruction.get_right_src(),
+            Instruction::Label(instruction) => instruction.get_right_src(),
+            Instruction::Lea(instruction) => instruction.get_right_src(),
+            Instruction::Mov(instruction) => instruction.get_right_src(),
+            Instruction::MovSx(instruction) => instruction.get_right_src(),
+            Instruction::MovZx(instruction) => instruction.get_right_src(),
+            Instruction::Phi(instruction) => instruction.get_right_src(),
+            Instruction::Ret(instruction) => instruction.get_right_src(),
+            Instruction::Sub(instruction) => instruction.get_right_src(),
         }
     }
 }
