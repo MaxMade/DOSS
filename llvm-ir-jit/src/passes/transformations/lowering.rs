@@ -235,7 +235,7 @@ impl Pass for LoweringPass {
                             let src = self.resolve_operand(store.src_operand.clone());
                             let dst = self.resolve_operand(store.dst_operand.clone());
 
-                            let mov = Instruction::Mov(Mov { src, dst });
+                            let mov = Instruction::Mov(Mov::new(src, dst ));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -249,7 +249,7 @@ impl Pass for LoweringPass {
                             let src = self.resolve_operand(instruction.src_operand.clone());
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                            let mov = Instruction::Mov(Mov { src, dst });
+                            let mov = Instruction::Mov(Mov::new(src, dst ));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -265,7 +265,7 @@ impl Pass for LoweringPass {
                                 let src = self.resolve_operand(operand.clone());
                                 let dst = Operand::PhysicalRegister(crate::instructions::operand::PhysicalRegister::RAX);
 
-                                let mov = Instruction::Mov(Mov { src, dst });
+                                let mov = Instruction::Mov(Mov::new(src, dst ));
 
                                 log::trace!(
                                     "Lowered '{}' to '{}' (as preparation)",
@@ -276,7 +276,7 @@ impl Pass for LoweringPass {
                                 self.curr_function_mut().append_instruction(mov);
                             }
 
-                            let instruction = Instruction::Ret(Ret { });
+                            let instruction = Instruction::Ret(Ret::new());
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -290,9 +290,10 @@ impl Pass for LoweringPass {
                             // Parse operands
                             let parameters: Vec<_> = instruction.parameters.iter().map(|operand| self.resolve_operand(operand.clone())).collect();
                             let target = self.resolve_operand(instruction.func.clone());
+                            let dst = instruction.dst_operand.clone().map(|operand| self.resolve_operand(operand));
 
                             // Generate call instruction
-                            let call = Instruction::Call(Call { target, parameters });
+                            let call = Instruction::Call(Call::new(parameters.into_iter(), target, dst));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -322,7 +323,7 @@ impl Pass for LoweringPass {
                             };
 
                             // Generate cmp instruction
-                            let cmp = Instruction::Cmp(Cmp { left_src, right_src, dst });
+                            let cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst ));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -336,7 +337,7 @@ impl Pass for LoweringPass {
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
 
                                 // Generate jmp instruction
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None, predicate: Predicate::Unconditional });
+                                let jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(label)));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -352,7 +353,7 @@ impl Pass for LoweringPass {
                                 let predicate = *condition_to_predicate.get(&condition).unwrap();
 
                                 // Generate first jmp instruction
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(true_label), condition: Some(condition), predicate });
+                                let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, predicate));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -361,7 +362,7 @@ impl Pass for LoweringPass {
                                 self.curr_function_mut().append_instruction(jmp);
 
                                 // Generate second jmp instruction
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(false_label), condition: None, predicate: Predicate::Unconditional });
+                                let jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(false_label)));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -382,7 +383,7 @@ impl Pass for LoweringPass {
                             let src = self.resolve_operand(instruction.left_src_operand.clone());
 
                             // Generate immediate mov instruction
-                            let mov = Instruction::Mov(Mov { src, dst: dst.clone() });
+                            let mov = Instruction::Mov(Mov::new(src, dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}' (as preparation)",
                                 instruction,
@@ -395,7 +396,7 @@ impl Pass for LoweringPass {
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
                                     // Generate add instruction
-                                    let add = Instruction::Add(Add { src, dst });
+                                    let add = Instruction::Add(Add::new(src, dst ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -405,7 +406,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
                                     // Generate add instruction
-                                    let sub = Instruction::Sub(Sub { src, dst });
+                                    let sub = Instruction::Sub(Sub::new(src, dst ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -433,7 +434,7 @@ impl Pass for LoweringPass {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    let mov = Instruction::MovZx(MovZx { src, dst });
+                                    let mov = Instruction::MovZx(MovZx::new(src, dst ));
 
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
@@ -447,7 +448,7 @@ impl Pass for LoweringPass {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    let mov = Instruction::MovSx(MovSx { src, dst });
+                                    let mov = Instruction::MovSx(MovSx::new(src, dst ));
 
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
@@ -480,7 +481,7 @@ impl Pass for LoweringPass {
                             }
 
                             // Generate phi instruction
-                            let phi = Instruction::Phi(Phi { srcs, dst });
+                            let phi = Instruction::Phi(Phi::new(srcs.into_iter(), dst));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -500,7 +501,7 @@ impl Pass for LoweringPass {
                                     .allocate_virtual_register(8 as u32));
 
                                 // Generate cmp instruction
-                                let cmp = Instruction::Cmp(Cmp { left_src: left_src.clone(), right_src, dst: dst.clone() });
+                                let cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone() ));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -511,7 +512,7 @@ impl Pass for LoweringPass {
 
                                 // Generate jmp instruction
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
-                                let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: Some(dst), predicate: Predicate::Eq });
+                                let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(label), dst, Predicate::Eq ));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -523,7 +524,7 @@ impl Pass for LoweringPass {
 
                             // Generate jmp instruction
                             let label = basic_block_id_to_label.get(&instruction.default_label).unwrap().clone();
-                            let jmp = Instruction::Jmp(Jmp { target: Operand::Label(label), condition: None, predicate: Predicate::Unconditional });
+                            let jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(label)));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,

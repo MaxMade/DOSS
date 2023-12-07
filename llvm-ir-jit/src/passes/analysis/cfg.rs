@@ -166,13 +166,13 @@ impl Pass for CFGPass {
 
                 match bb.instructions.last() {
                     Some(Instruction::Jmp(jmp)) => {
-                        if let Operand::Label(label) = &jmp.target {
-                            let to_bb_id = *label_to_basic_block_id.get(label).unwrap();
+                        if let Operand::Label(label) = jmp.get_target() {
+                            let to_bb_id = *label_to_basic_block_id.get(&label).unwrap();
                             log::trace!("{} -> {}", from_bb_id, to_bb_id);
                             cfg.add_edge(from_bb_id, to_bb_id);
                         };
 
-                        if let Some(_) = &jmp.condition {
+                        if let Some(_) = &jmp.get_condition() {
                             let next_bb = &func.basic_blocks[i + 2];
                             let to_bb_id = next_bb.id;
                             log::trace!("{} -> {}", from_bb_id, to_bb_id);

@@ -8,17 +8,34 @@ use crate::instructions::operand::Operand;
 /// `ADD` instructions
 #[derive(Debug, Clone)]
 pub struct Add {
-    pub idx: usize,
+    idx: usize,
 
     /// Source operand.
-    pub src: Operand,
+    src: Operand,
     /// Destination operand.
-    pub dst: Operand,
+    dst: Operand,
 }
 
 impl Display for Add {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "add {}, {}", self.src, self.dst)
+    }
+}
+
+impl Add {
+    /// Create a new lowered `Add` instruction.
+    pub const fn new(src: Operand, dst: Operand) -> Self {
+        Self { idx: 0, src, dst }
+    }
+
+    /// Set destination operand
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
+    }
+
+    /// Set source operand
+    pub fn set_src(&mut self, src: Operand) {
+        self.src = src;
     }
 }
 
@@ -33,5 +50,21 @@ impl LoweredInstruction for Add {
 
     fn set_idx(&mut self, idx: usize) {
         self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        Some(self.dst.clone())
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        Some(self.src.clone())
     }
 }

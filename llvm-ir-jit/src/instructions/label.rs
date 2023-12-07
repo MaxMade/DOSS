@@ -3,12 +3,15 @@
 use core::fmt::Display;
 
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::operand::Operand;
 
 /// Label pseudo-instruction/-operand
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Label {
+    pub(crate) idx: usize,
+
     /// Unique label identifier (within the scope of the function).
-    pub id: usize,
+    pub(crate) id: usize,
 }
 
 impl Display for Label {
@@ -20,5 +23,29 @@ impl Display for Label {
 impl LoweredInstruction for Label {
     fn is_terminator(&self) -> bool {
         false
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        None
     }
 }

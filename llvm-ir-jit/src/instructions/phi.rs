@@ -3,6 +3,7 @@
 use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::Display;
+use core::slice::Iter;
 
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::label::Label;
@@ -11,13 +12,13 @@ use crate::instructions::operand::Operand;
 /// `PHI` instructions
 #[derive(Debug, Clone)]
 pub struct Phi {
-    pub idx: usize,
+    idx: usize,
 
     /// Destination operand
-    pub dst: Operand,
+    dst: Operand,
 
     /// Source operands
-    pub srcs: Vec<(Label, Operand)>,
+    srcs: Vec<(Label, Operand)>,
 }
 
 impl Display for Phi {
@@ -28,6 +29,28 @@ impl Display for Phi {
             .map(|(id, src)| id.to_string() + " " + &src.to_string())
             .collect();
         write!(f, "phi [{}], {}", srcs.join(", "), self.dst)
+    }
+}
+
+impl Phi {
+    /// Create a new lowered `Phi` instruction.
+    pub fn new<Iter: Iterator<Item = (Label, Operand)>>(srcs: Iter, dst: Operand) -> Self {
+        Self {
+            idx: 0,
+            dst,
+            srcs: Vec::from_iter(srcs),
+        }
+    }
+
+    /// Get sources.
+    pub fn get_srcs(&self) -> Iter<'_, (Label, Operand)> {
+        self.srcs.iter()
+    }
+
+    /// Set sources.
+    pub fn set_srcs<Iter: Iterator<Item = (Label, Operand)>>(&mut self, srcs: Iter) {
+        self.srcs.clear();
+        self.srcs.extend(srcs);
     }
 }
 
@@ -42,5 +65,21 @@ impl LoweredInstruction for Phi {
 
     fn set_idx(&mut self, idx: usize) {
         self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        Some(self.dst.clone())
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        None
     }
 }

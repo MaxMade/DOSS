@@ -8,14 +8,14 @@ use crate::instructions::operand::Operand;
 /// `JMPcc` instructions
 #[derive(Debug, Clone)]
 pub struct Jmp {
-    pub idx: usize,
+    idx: usize,
 
     /// Jump target
-    pub target: Operand,
+    target: Operand,
     /// Optional condition.
-    pub condition: Option<Operand>,
+    condition: Option<Operand>,
     /// Jump Predicate
-    pub predicate: Predicate,
+    predicate: Predicate,
 }
 
 /// Jump predicate
@@ -67,6 +67,61 @@ impl Display for Jmp {
     }
 }
 
+impl Jmp {
+    /// Create a new lowered, unconditional `Jmp` instruction.
+    pub const fn new_unconditional(target: Operand) -> Self {
+        Self {
+            idx: 0,
+            target,
+            condition: None,
+            predicate: Predicate::Unconditional,
+        }
+    }
+
+    /// Create a new lowered, unconditional `Jmp` instruction.
+    pub const fn new_conditional(
+        target: Operand,
+        condition: Operand,
+        predicate: Predicate,
+    ) -> Self {
+        Self {
+            idx: 0,
+            target,
+            condition: Some(condition),
+            predicate,
+        }
+    }
+    /// Get target operand
+    pub fn get_target(&self) -> Operand {
+        self.target.clone()
+    }
+
+    /// Get condition operand
+    pub fn get_condition(&self) -> Option<Operand> {
+        self.condition.clone()
+    }
+
+    /// Get predicate
+    pub fn get_predicate(&self) -> Predicate {
+        self.predicate
+    }
+
+    /// Set target operand
+    pub fn set_target(&mut self, target: Operand) {
+        self.target = target;
+    }
+
+    /// Set condition operand
+    pub fn set_condition(&mut self, condition: Option<Operand>) {
+        self.condition = condition;
+    }
+
+    /// Set predicate
+    pub fn set_predicate(&mut self, predicate: Predicate) {
+        self.predicate = predicate;
+    }
+}
+
 impl LoweredInstruction for Jmp {
     fn is_terminator(&self) -> bool {
         true
@@ -78,5 +133,21 @@ impl LoweredInstruction for Jmp {
 
     fn set_idx(&mut self, idx: usize) {
         self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        self.condition.clone()
     }
 }
