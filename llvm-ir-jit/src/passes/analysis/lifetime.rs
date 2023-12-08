@@ -6,6 +6,7 @@ use core::fmt::Display;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::instructions::basic_block::BasicBlockID;
@@ -165,6 +166,16 @@ impl Pass for LifetimePass {
                         live.extend(live_in.iter().cloned());
                     }
                 }
+                if log::log_enabled!(log::Level::Trace) {
+                    log::trace!(
+                        "Step 1 for {}: Initial live set: [{}]",
+                        basic_block.id,
+                        live.iter()
+                            .map(|reg| reg.to_string())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    );
+                }
 
                 // Step 2:
                 //
@@ -184,10 +195,12 @@ impl Pass for LifetimePass {
                             for (src_label, src_operand) in phi.get_srcs() {
                                 if src_label == &label {
                                     if let Operand::VirtualRegister(src_virt_reg) = src_operand {
-                                        live_in
-                                            .get_mut(&basic_block.id)
-                                            .unwrap()
-                                            .insert(src_virt_reg.clone());
+                                        live.insert(src_virt_reg.clone());
+                                        log::trace!(
+                                            "Step 2 for {}: Added {} to live in set",
+                                            basic_block.id,
+                                            src_virt_reg
+                                        )
                                     }
                                 }
                             }
@@ -200,10 +213,16 @@ impl Pass for LifetimePass {
                 // added. This live range might be shortened later if the definition of the
                 // register is encountered.
                 for virt_reg in live.iter() {
-                    intervals.get_mut(virt_reg).unwrap().push(Range {
-                        from: basic_block.instructions.first().unwrap().get_idx(),
-                        to: basic_block.instructions.last().unwrap().get_idx(),
-                    });
+                    let from = basic_block.instructions.first().unwrap().get_idx();
+                    let to = basic_block.instructions.last().unwrap().get_idx();
+                    let range = Range { from, to };
+                    intervals.get_mut(virt_reg).unwrap().push(range);
+                    log::trace!(
+                        "Step 3 for {}: Set interval of {} to {}",
+                        basic_block.id,
+                        virt_reg,
+                        range
+                    )
                 }
 
                 // Step 4:
@@ -221,14 +240,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Call(call) => {
@@ -236,14 +276,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Cmp(cmp) => {
@@ -251,14 +312,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Jmp(_) => {
@@ -272,14 +354,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Mov(mov) => {
@@ -287,14 +390,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::MovSx(mov) => {
@@ -302,14 +426,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::MovZx(mov) => {
@@ -317,14 +462,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Phi(_) => {
@@ -338,14 +504,35 @@ impl Pass for LifetimePass {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
                                     interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
                                 } else {
-                                    intervals.get_mut(&dst).unwrap().push(Range {
+                                    let range = Range {
                                         from: instruction.get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
                                 }
 
                                 live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
                             }
                         }
                     }
@@ -361,7 +548,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(src);
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Call(call) => {
@@ -372,6 +565,12 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     });
                                     live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
                             }
                         }
@@ -381,7 +580,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(left_src);
+                                live.insert(left_src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    left_src,
+                                    instruction
+                                );
                             }
 
                             if let Some(Operand::VirtualRegister(right_src)) = cmp.get_right_src() {
@@ -389,7 +594,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(right_src);
+                                live.insert(right_src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    right_src,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Jmp(jmp) => {
@@ -398,7 +609,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(condition);
+                                live.insert(condition.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    condition,
+                                    instruction
+                                );
                             }
 
                             if let Operand::VirtualRegister(target) = jmp.get_target() {
@@ -406,7 +623,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(target);
+                                live.insert(target.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    target,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Label(_) => {
@@ -418,7 +641,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(src);
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Mov(mov) => {
@@ -427,7 +656,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(src);
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::MovSx(mov) => {
@@ -436,7 +671,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(src);
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::MovZx(mov) => {
@@ -445,7 +686,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(src);
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
                             }
                         }
                         Instruction::Phi(_) => {
@@ -460,7 +707,13 @@ impl Pass for LifetimePass {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
                                 });
-                                live.insert(src);
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
                             }
                         }
                     }
@@ -474,6 +727,11 @@ impl Pass for LifetimePass {
                     if let Instruction::Phi(instruction) = instruction {
                         if let Some(Operand::VirtualRegister(dst)) = instruction.get_dst() {
                             live.remove(&dst);
+                            log::trace!(
+                                "Step 5 of {}: Remove {} from live set",
+                                basic_block.id,
+                                dst
+                            );
                         }
                     }
                 }
@@ -502,10 +760,15 @@ impl Pass for LifetimePass {
                             .last()
                             .unwrap()
                             .get_idx();
-                        intervals
-                            .get_mut(virt_reg)
-                            .unwrap()
-                            .push(Range { from, to });
+                        let range = Range { from, to };
+                        intervals.get_mut(virt_reg).unwrap().push(range.clone());
+
+                        log::trace!(
+                            "Step 6 of {}: Extend interval of {} to {}",
+                            basic_block.id,
+                            virt_reg,
+                            range
+                        );
                     }
                 }
             }
