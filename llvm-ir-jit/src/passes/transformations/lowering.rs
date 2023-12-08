@@ -9,6 +9,7 @@ use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::jmp::Predicate;
 use crate::instructions::mov::Mov;
@@ -539,6 +540,15 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),
                     }
+                }
+            }
+
+            // Update index of each instruction
+            let mut idx = 0;
+            for basic_block in self.curr_function_mut().basic_blocks_mut() {
+                for instruction in basic_block.instructions.iter_mut() {
+                    instruction.set_idx(idx);
+                    idx += 1;
                 }
             }
 
