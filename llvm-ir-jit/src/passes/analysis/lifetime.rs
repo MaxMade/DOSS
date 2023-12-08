@@ -771,6 +771,12 @@ impl Pass for LifetimePass {
                         );
                     }
                 }
+
+                // Step 7:
+                //
+                // Finally, the current set of `live` registers is saved in the `live_in` field of
+                // the block.
+                *live_in.get_mut(&basic_block.id).unwrap() = live;
             }
 
             if log::log_enabled!(log::Level::Debug) {
