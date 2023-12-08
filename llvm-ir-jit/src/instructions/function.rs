@@ -120,12 +120,10 @@ impl Function {
 
     /// Append a new instruction to function.
     pub fn append_instruction(&mut self, instruction: Instruction) {
-        let mut instruction = instruction;
+        let instruction = instruction;
 
         // Special case: No blocks exists
         if self.basic_blocks.len() == 2 {
-            instruction.set_idx(0);
-
             let basic_block = BasicBlock {
                 id: BasicBlockID::from(1usize),
                 instructions: vec![instruction],
@@ -137,15 +135,6 @@ impl Function {
 
         // Special case: instruction is a label
         if let Instruction::Label(_) = instruction {
-            instruction.set_idx(
-                self.curr_basic_block()
-                    .instructions
-                    .last()
-                    .unwrap()
-                    .get_idx()
-                    + 1,
-            );
-
             let basic_block = BasicBlock {
                 id: BasicBlockID::from(self.basic_blocks.len() - 1),
                 instructions: vec![instruction],
@@ -158,9 +147,6 @@ impl Function {
 
         // Get current basic block
         let curr_basic_block = self.curr_basic_block_mut();
-
-        // Update idx
-        instruction.set_idx(curr_basic_block.instructions.last().unwrap().get_idx() + 1);
 
         // Check if current basic block is already terminated
         let terminated = curr_basic_block
