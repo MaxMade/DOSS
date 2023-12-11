@@ -1,12 +1,14 @@
 //! Abstraction of a function.
 
+use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
+use alloc::slice::Iter;
+use alloc::slice::IterMut;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::hash::Hash;
-use core::slice::Iter;
-use core::slice::IterMut;
 
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
@@ -27,6 +29,8 @@ pub struct Function {
     pub basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
+    flag_virt_regs: BTreeSet<VirtualRegister>,
+    parameter_virt_regs: BTreeMap<VirtualRegister, usize>,
     labels: Vec<Label>,
 }
 
@@ -80,6 +84,8 @@ impl Function {
             identifier,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
+            flag_virt_regs: BTreeSet::new(),
+            parameter_virt_regs: BTreeMap::new(),
             labels: Vec::new(),
             basic_blocks: alloc::vec![ENTRY_BASIC_BLOCK.clone(), EXIT_BASIC_BLOCK.clone()],
         }
@@ -188,6 +194,26 @@ impl Function {
     /// [`EXIT_BASIC_BLOCK`]).
     pub fn basic_blocks(&self) -> Iter<'_, BasicBlock> {
         self.basic_blocks.iter()
+    }
+
+    /// Mark `virt_reg` as special flag-register.
+    pub fn mark_as_flag_register(&mut self, virt_reg: VirtualRegister) {
+        self.flag_virt_regs.insert(virt_reg);
+    }
+
+    /// Check if `virt_reg` is a special flag-register.
+    pub fn is_flag_register(&self, virt_reg: VirtualRegister) -> bool {
+        self.flag_virt_regs.contains(&virt_reg)
+    }
+
+    /// Set (zero-based) `pos`ition of `virt_reg`.
+    pub fn mark_as_parameter_register(&mut self, virt_reg: VirtualRegister, pos: usize) {
+        self.parameter_virt_regs.insert(virt_reg, pos);
+    }
+
+    /// Get position `virt_reg` if it is a parameter.
+    pub fn get_pos_of_parameter(&self, virt_reg: VirtualRegister) -> Option<usize> {
+        self.parameter_virt_regs.get(&virt_reg).copied()
     }
 
     /// Get an (mutable) iterator over all basic_blocks in programm order (including

@@ -194,8 +194,15 @@ impl Pass for LoweringPass {
             let mut condition_to_predicate = BTreeMap::new();
 
             // Allocate a virtual register for each parameter
-            for parameter in function.parameters.iter() {
-                self.resolve_local_variable(parameter.clone());
+            for (i, parameter) in function.parameters.iter().enumerate() {
+                let virt_reg = self.resolve_local_variable(parameter.clone());
+                match virt_reg {
+                    Operand::VirtualRegister(virt_reg) => {
+                        self.curr_function_mut()
+                            .mark_as_parameter_register(virt_reg, i);
+                    }
+                    _ => panic!("Parameter operand must be a virtual register!"),
+                };
             }
 
             //
