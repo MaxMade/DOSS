@@ -15,6 +15,7 @@ use llvm_ir_jit::passes::analysis::dom::DomTreePass;
 use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
 use llvm_ir_jit::passes::analysis::loops::LoopsPass;
 use llvm_ir_jit::passes::manager::PassManager;
+use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
@@ -148,6 +149,9 @@ fn main() -> process::ExitCode {
 
     let lifetime_pass = LifetimePass::new();
     pass_manager.register_pass(lifetime_pass);
+
+    let linear_scan = LinearScanPass::new();
+    pass_manager.register_pass(linear_scan);
 
     // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);

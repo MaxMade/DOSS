@@ -3,6 +3,7 @@
 //! Based on `Linear Scan Register Allocation on SSA Form` of Wimmer et al.
 
 use core::fmt::Display;
+use core::slice::Iter;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
@@ -83,9 +84,14 @@ impl Range {
         self.to = to;
     }
 
-    /// Check if `Range` covers `Line`.
+    /// Check if `self` covers `line`.
     pub fn contains(&self, line: Line) -> bool {
         self.from <= line && line <= self.to
+    }
+
+    /// Check if `self` overlaps with `other`.
+    pub fn overlaps(&self, other: &Self) -> bool {
+        usize::max(self.from, other.from) <= usize::min(self.to, other.to)
     }
 }
 
@@ -102,6 +108,11 @@ impl Lifetime {
         Self {
             life_times: BTreeMap::new(),
         }
+    }
+
+    /// Get an iterator over all known lifetimes
+    pub fn life_times(&self, virt_reg: VirtualRegister) -> Iter<'_, Range> {
+        self.life_times.get(&virt_reg).unwrap().iter()
     }
 }
 
