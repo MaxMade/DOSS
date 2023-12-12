@@ -790,6 +790,43 @@ impl Pass for LifetimePass {
                 *live_in.get_mut(&basic_block.id).unwrap() = live;
             }
 
+            // Merge lifetimes
+            let mut merged_intervals = BTreeMap::new();
+            for (virt_reg, ranges) in intervals {
+                // Sort ranges
+                let mut merged_ranges: BTreeSet<_> = BTreeSet::new();
+                let mut ranges: BTreeSet<_> = BTreeSet::from_iter(ranges.into_iter());
+                loop {
+                    match (ranges.pop_first(), ranges.pop_first()) {
+                        (None, None) => {
+                            break;
+                        }
+                        (None, Some(second)) => {
+                            merged_ranges.insert(second);
+                            break;
+                        }
+                        (Some(first), None) => {
+                            merged_ranges.insert(first);
+                            break;
+                        }
+                        (Some(first), Some(second)) => {
+                            if first.overlaps(&second) {
+                                log::trace!("Merging {} and {}", first, second);
+                                let from = Line::min(first.from, second.from);
+                                let to = Line::max(first.to, second.to);
+                                ranges.insert(Range::new(from, to));
+                            } else {
+                                merged_ranges.insert(first);
+                                ranges.insert(second);
+                            }
+                        }
+                    }
+                }
+
+                merged_intervals.insert(virt_reg, Vec::from_iter(merged_ranges.into_iter()));
+            }
+            let intervals = merged_intervals;
+
             if log::log_enabled!(log::Level::Debug) {
                 for (virt_reg, ranges) in intervals.iter() {
                     for range in ranges {
