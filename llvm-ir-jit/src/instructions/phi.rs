@@ -42,6 +42,11 @@ impl Phi {
         }
     }
 
+    /// Set destination operand
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
+    }
+
     /// Get sources.
     pub fn get_srcs(&self) -> Iter<'_, (Label, Operand)> {
         self.srcs.iter()
