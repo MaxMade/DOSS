@@ -13,6 +13,8 @@ use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::instructions::function::Function;
+use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
@@ -139,12 +141,578 @@ impl Ord for Interval {
 
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
-pub struct LinearScanPass {}
+pub struct LinearScanPass {
+    intervals: BTreeMap<FunctionIdentifer, BTreeSet<Interval>>,
+}
 
 impl LinearScanPass {
     /// Create a new instance of the linear scan pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            intervals: BTreeMap::new(),
+        }
+    }
+
+    fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
+        let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
+
+        // Step 1 for Linear Scan: Prepare the required sets
+        log::debug!("Step 1 for Linear Scan: Prepare initial sets");
+
+        // Unhandled intervals start after position
+        let mut unhandled: BTreeSet<Interval> = BTreeSet::new();
+        for virt_reg in func.virtual_registers() {
+            let mut it = Interval::new(
+                virt_reg.clone(),
+                lifetimes.life_times(virt_reg.clone()).cloned(),
+            );
+            if let Some(pos) = func.get_pos_of_parameter(virt_reg.clone()) {
+                let parameter_phys_regs = [
+                    PhysicalRegister::RDI,
+                    PhysicalRegister::RSI,
+                    PhysicalRegister::RDX,
+                    PhysicalRegister::RCX,
+                    PhysicalRegister::R8,
+                    PhysicalRegister::R9,
+                ];
+                it.phys_reg = parameter_phys_regs.get(pos).copied();
+            }
+
+            log::trace!("Step 1 for Linear Scan: Adding {} to unhandled set", it);
+            unhandled.insert(it);
+        }
+
+        // Active intervals cover position and have a physical register assigned.
+        let mut active: BTreeSet<Interval> = BTreeSet::new();
+
+        // Inactive intervals start before and end after position but do not cover it because of a lifetime hole.
+        let mut inactive: BTreeSet<Interval> = BTreeSet::new();
+
+        // Handled intervals end before position or are spilled to memory.
+        let mut handled: BTreeSet<Interval> = BTreeSet::new();
+
+        // Step 2 for Linear Scan: Iterate over all unhandled intervals
+        log::debug!("Step 2 for Linear Scan: Iterate over all unhandled intervals");
+        while let Some(mut current) = unhandled.pop_first() {
+            log::trace!("Step 2 for Linear Scan: Handling interval {}", current);
+            let position = current.line_min();
+
+            // Step 2.1 for Linear Scan: Check for intervals in active that are handled or inactive:
+            log::debug!("Step 2.1 for Linear Scan: Check for active intervals which are handled or inactive");
+            let mut updated_active = BTreeSet::new();
+            while let Some(interval) = active.pop_first() {
+                // Step 2.1.1 for Linear Scan: If an interval within active ends before the current position, move
+                // it to handled.
+                if interval.line_max() < position {
+                    log::trace!(
+                        "Step 2.1.1 for Linear Scan: Move {} to handled set",
+                        interval
+                    );
+                    handled.insert(interval);
+
+                // Step 2.1.2 for Linear Scan:  If an interval within active does not cover the current position, move it to
+                // inactive.
+                } else if !interval.contains_line(position) {
+                    log::trace!(
+                        "Step 2.1.1 for Linear Scan: Move {} to inactive set",
+                        interval
+                    );
+                    inactive.insert(interval);
+
+                // Step 2.1.3 for Linear Scan: Otherwise, re-add it to the active set
+                } else {
+                    updated_active.insert(interval);
+                }
+            }
+            active = updated_active;
+
+            // Step 2.2 for Linear Scan: Check for intervals in inactive that are handled or active:
+            log::debug!("Step 2.2 for Linear Scan: Check for inactive intervals which are handled or active");
+            let mut updated_inactive = BTreeSet::new();
+            while let Some(interval) = inactive.pop_first() {
+                // Step 2.2.1 for Linear Scan: If an interval within inactive ends before the current position, move
+                // it to handled.
+                if interval.line_max() < position {
+                    log::trace!(
+                        "Step 2.2.1 for Linear Scan: Move {} to handled set",
+                        interval
+                    );
+                    handled.insert(interval);
+
+                // Step 2.2.2 for Linear Scan:  If an interval within inactive covers the current position, move it to
+                // active.
+                } else if interval.contains_line(position) {
+                    log::trace!(
+                        "Step 2.2.1 for Linear Scan: Move {} to active set",
+                        interval
+                    );
+                    active.insert(interval);
+
+                // Step 2.2.3 for Linear Scan: Otherwise, re-add it to the active set
+                } else {
+                    updated_inactive.insert(interval);
+                }
+            }
+            inactive = updated_inactive;
+
+            // Step 3 for Linear Scan: Try to allocate free register
+            log::debug!("Step 3 for Linear Scan: Try to allocate free register");
+            // XXX: If a physical registers is already assigned (due to being a parameter
+            // simply proceed.
+            if let Some(phys_reg) = current.phys_reg {
+                log::warn!(
+                    "Step 3 for Linear Scan: Physical register {} for {} already assigned!",
+                    phys_reg,
+                    current.virt_reg
+                );
+
+                // Step 4 for Linear Scan: Add current to active set
+                log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
+                active.insert(current);
+                continue;
+            }
+
+            // Step 3.1 for Linear Scan: Calculate free-until-position of each physical register
+            //
+            // IMPORTANT: The order of the `free_until_pos` is determined by the
+            // calling convention: Flags register first, preserved registers second and scratch registers last!
+            let mut free_until_pos = vec![
+                // Flags register
+                RegisterPosition::new(PhysicalRegister::RFLAGS, usize::MAX),
+                // Preserved registers
+                RegisterPosition::new(PhysicalRegister::RBX, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R12, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R13, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R14, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
+                // Scratch registers
+                RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::RDI, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::RSI, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::RDX, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::RCX, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R8, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R9, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
+            ];
+
+            // Step 3.2 for Linear Scan: If a register is already assigned to an active interval, it must be
+            // excluded from the allocation decision. This is represented by a free-until-position of 0.
+            for it in active.iter() {
+                if let Some(phys_reg) = it.phys_reg {
+                    if let Some(pos) = free_until_pos
+                        .iter_mut()
+                        .find(|pos| pos.phys_reg == phys_reg)
+                    {
+                        let prev_line = pos.line;
+                        pos.line = 0;
+                        log::trace!("Step 3.2 for Linear Scan: Lower priority of {} for allocation: {:#x} -> {:#x} (due to being within active set)", phys_reg, prev_line, 0);
+                    }
+                }
+            }
+
+            // Step 3.3 for Linear Scan: For inactive intervals, the free-until-position is set to the next intersection
+            // with current because the register is not available after this position
+            for it in inactive.iter() {
+                if let Some(phys_reg) = it.phys_reg {
+                    let mut intersection = None;
+                    'intersection_outer: for x in it.ranges.iter() {
+                        for y in current.ranges.iter() {
+                            let from = Line::max(x.from, y.from);
+                            let to = Line::min(x.to, y.to);
+                            if from <= to {
+                                intersection = Some(from);
+                                break 'intersection_outer;
+                            }
+                        }
+                    }
+
+                    if let Some(intersection) = intersection {
+                        if let Some(pos) = free_until_pos
+                            .iter_mut()
+                            .find(|pos| pos.phys_reg == phys_reg)
+                        {
+                            let prev_line = pos.line;
+                            pos.line = intersection;
+                            log::trace!("Step 3.3 for Linear Scan: Lower priority of {} for allocation: {:#x} -> {:#x} (due to being within inactive set)", phys_reg, prev_line, intersection);
+                        }
+                    }
+                }
+            }
+
+            // Step 3.4 for Linear Scan: The register with the highest free-until-position is searched and used for allocation.
+            let reg = match func.is_flag_register(current.virt_reg.clone()) {
+                true => &free_until_pos[0],
+                false => free_until_pos.iter().skip(1).max().unwrap(),
+            };
+
+            if reg.line == 0 {
+                log::trace!(
+                    "Step 3.4.1 for Linear Scan: No physical registers available for {} in line {}",
+                    current.virt_reg,
+                    position
+                );
+
+                todo!("TODO: Implement register spilling");
+            } else if current.line_max() < reg.line {
+                log::trace!(
+                    "Step 3.4.2 for Linear Scan: Physical registers {} for {} in line {}",
+                    reg.phys_reg,
+                    current.virt_reg,
+                    position
+                );
+
+                current.phys_reg = Some(reg.phys_reg.clone());
+            } else {
+                log::trace!(
+                        "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
+                        reg.phys_reg,
+                        current.virt_reg,
+                        position
+                    );
+
+                todo!("TODO: Implement Interval splitting");
+            }
+
+            // Step 4: Add current to active set
+            log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
+            active.insert(current);
+        }
+        assert!(unhandled.is_empty());
+        assert!(inactive.is_empty());
+
+        let mut intervals = BTreeSet::new();
+        intervals.extend(active.into_iter());
+        intervals.extend(handled.into_iter());
+        self.intervals.insert(func.identifier.clone(), intervals);
+    }
+
+    fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
+        let cfg = jit.cfgs.get(&func.identifier).unwrap();
+        let intervals = self.intervals.get(&func.identifier).unwrap();
+
+        // Step 1: Deconstruct SSA from
+        //
+        //  Visit every edge of the control flow graph and compare all intervals that are
+        //  live at the beginning of successor with the interval at the end of predecessor.
+        //  If they are different, a move operation is inserted.
+        log::debug!("Step 1: Deconstruct SSA form");
+        for (predecessor, successors) in cfg.successors.iter() {
+            for successor in successors {
+                // Step 2.1: Intervals of Phi functions of successor are live at the beginning
+                // of successor, but not at the end of predecessor. SSA form properties and the
+                // block order guarantee that these intervals start at the beginning of
+                // successor. This guarantee allows for a simple check whether an interval is
+                // defined by Phi function.
+                log::trace!(
+                    "Step 2.1: Find live intervals defined by Phi function in {}",
+                    successor
+                );
+                let successor = func.basic_block_by_id(*successor);
+                let predecessor = func.basic_block_by_id(*predecessor);
+
+                let first_line_successor = match successor.instructions.first() {
+                    Some(instruction) => instruction.get_idx(),
+                    None => continue,
+                };
+
+                let last_line_predecessor = match predecessor.instructions.last() {
+                    Some(instruction) => instruction.get_idx(),
+                    None => continue,
+                };
+
+                let label_predecessor = match predecessor.instructions.first() {
+                    Some(Instruction::Label(label)) => label.clone(),
+                    Some(_) => {
+                        panic!("Expected label as first instruction of each basic block!")
+                    }
+                    None => continue,
+                };
+
+                for interval in intervals.iter() {
+                    let virt_reg = &interval.virt_reg;
+                    for range in &interval.ranges {
+                        // Search for live range at begin of successor
+                        if range.contains(first_line_successor) {
+                            let mut move_from = None;
+
+                            // Check if range defined by Phi function
+                            if range.get_from() == first_line_successor {
+                                // Search for defining Phi function
+                                for instruction in successor.instructions.iter() {
+                                    if let Instruction::Phi(phi) = instruction {
+                                        // Skip unrelated Phi functions
+                                        if phi.get_dst().unwrap()
+                                            != Operand::VirtualRegister(virt_reg.clone())
+                                        {
+                                            continue;
+                                        }
+
+                                        // Found interval defined by Phi function
+                                        log::trace!("Step 2.1: Found live interval {}[{}] defined by {} (in {})", virt_reg, range, phi, successor.id);
+
+                                        // Find source operand corresponding to predecessor
+                                        let (_, src) = phi
+                                            .get_srcs()
+                                            .find(|(label, _)| label == &label_predecessor)
+                                            .unwrap();
+
+                                        if let Operand::Immediate(constant) = src {
+                                            // Step 2.1.1: If the input operand is a constant,
+                                            // no interval is present because constants can be
+                                            // directly used as the source of move operations.
+                                            let src = Operand::Immediate(*constant);
+                                            log::trace!("Step 2.1.1: Found Immediate {} as source of Phi function", src);
+                                            move_from = Some(src);
+                                        } else if let Operand::VirtualRegister(virt_reg) = src {
+                                            // Step 2.1.2: Otherwise, the input operand of the
+                                            // Phi function that belongs to block predecessor
+                                            // is retrieved.
+                                            let src = intervals
+                                                .iter()
+                                                .find(|interval| {
+                                                    interval.virt_reg == *virt_reg
+                                                        && interval
+                                                            .contains_line(last_line_predecessor)
+                                                })
+                                                .map(|interval| {
+                                                    Operand::PhysicalRegister(
+                                                        interval.phys_reg.unwrap(),
+                                                    )
+                                                })
+                                                .unwrap();
+                                            log::trace!("Step 2.1.2: Found physical register {} as source of Phi function", src);
+                                            move_from = Some(src);
+                                        } else {
+                                            panic!("Source operand of Phi function must be either constant or a virtual register!");
+                                        }
+                                    }
+                                }
+                            } else {
+                                let src = Operand::PhysicalRegister(interval.phys_reg.unwrap());
+                                log::trace!("Step 2.1.3: Found physical register {} as source of Phi function", src);
+                                move_from = Some(src);
+                            }
+
+                            // Step 6.2: Compute the source operand of the move operation
+                            // that resolves the phi function
+                            let move_from = move_from.unwrap();
+                            let move_to = Operand::PhysicalRegister(interval.phys_reg.unwrap());
+                            if move_from != move_to {
+                                todo!("Add move from {} to {}", move_from, move_to);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn update_func(&mut self, func: &mut Function) {
+        log::debug!("Step 1: Assign physical registers");
+        // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
+        let mut virt_to_phys = BTreeMap::new();
+        for virt_reg in func.virtual_registers() {
+            virt_to_phys.insert(virt_reg.clone(), Vec::new());
+        }
+        for interval in self.intervals.get(&func.identifier).unwrap().iter() {
+            let virt_reg = &interval.virt_reg;
+            let phys_reg = interval.phys_reg.unwrap();
+            let ranges = &interval.ranges;
+
+            let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
+            for range in ranges.into_iter() {
+                virt_to_phys.push((phys_reg, range));
+            }
+        }
+
+        // Update instructions
+        for basic_block in func.basic_blocks_mut() {
+            for instruction in basic_block.instructions.iter_mut() {
+                let line = instruction.get_idx();
+
+                match instruction {
+                    crate::instructions::instruction::Instruction::Add(add) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = add.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            add.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = add.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            add.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::Call(_) => todo!(),
+                    crate::instructions::instruction::Instruction::Cmp(cmp) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = cmp.get_left_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            cmp.set_left_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) =
+                            cmp.get_right_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            cmp.set_right_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = cmp.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            cmp.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::Jmp(jmp) => {
+                        if let Operand::VirtualRegister(virt_reg) = jmp.get_target().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            jmp.set_target(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) =
+                            jmp.get_condition().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            jmp.set_condition(Some(Operand::PhysicalRegister(phys_reg)));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::Label(_) => {
+                        // Nothing to do here!
+                    }
+                    crate::instructions::instruction::Instruction::Lea(_) => todo!(),
+                    crate::instructions::instruction::Instruction::Mov(mov) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::MovSx(mov) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::MovZx(mov) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::Phi(phi) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = phi.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            phi.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        // Source operands will be handled in Step 6
+                    }
+                    crate::instructions::instruction::Instruction::Ret(_) => {
+                        // Nothing to do here!
+                    }
+                    crate::instructions::instruction::Instruction::Sub(_) => todo!(),
+                }
+            }
+        }
     }
 }
 
@@ -170,562 +738,20 @@ impl Pass for LinearScanPass {
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         log::debug!("Perform Linear Scan Algorithm");
+
         let mut updated_functions = Vec::new();
         while let Some(mut func) = jit.lowered_functions.pop_first() {
             log::debug!("Running Linear Scan on \"{}\"", func.identifier);
+            self.linear_scan(jit, &mut func);
 
-            let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
-            let cfg = jit.cfgs.get(&func.identifier).unwrap();
+            log::debug!("Resolve SSA form of \"{}\"", func.identifier);
+            self.resolve_ssa(jit, &mut func);
 
-            // Step 1: Prepare the required sets
-            log::debug!("Step 1: Prepare initial sets");
-
-            // Unhandled intervals start after position
-            let mut unhandled: BTreeSet<Interval> = BTreeSet::new();
-            for virt_reg in func.virtual_registers() {
-                let mut it = Interval::new(
-                    virt_reg.clone(),
-                    lifetimes.life_times(virt_reg.clone()).cloned(),
-                );
-                if let Some(pos) = func.get_pos_of_parameter(virt_reg.clone()) {
-                    let parameter_phys_regs = [
-                        PhysicalRegister::RDI,
-                        PhysicalRegister::RSI,
-                        PhysicalRegister::RDX,
-                        PhysicalRegister::RCX,
-                        PhysicalRegister::R8,
-                        PhysicalRegister::R9,
-                    ];
-                    it.phys_reg = parameter_phys_regs.get(pos).copied();
-                }
-
-                log::trace!("Step 1: Adding {} to unhandled set", it);
-                unhandled.insert(it);
-            }
-
-            // Active intervals cover position and have a physical register assigned.
-            let mut active: BTreeSet<Interval> = BTreeSet::new();
-
-            // Inactive intervals start before and end after position but do not cover it because of a lifetime hole.
-            let mut inactive: BTreeSet<Interval> = BTreeSet::new();
-
-            // Handled intervals end before position or are spilled to memory.
-            let mut handled: BTreeSet<Interval> = BTreeSet::new();
-
-            // Step 2: Iterate over all unhandled intervals
-            log::debug!("Step 2: Iterate over all unhandled intervals");
-            while let Some(mut current) = unhandled.pop_first() {
-                log::trace!("Step 2: Handling interval {}", current);
-                let position = current.line_min();
-
-                // Step 2.1: Check for intervals in active that are handled or inactive:
-                log::debug!("Step 2.1: Check for active intervals which are handled or inactive");
-                let mut updated_active = BTreeSet::new();
-                while let Some(interval) = active.pop_first() {
-                    // Step 2.1.1: If an interval within active ends before the current position, move
-                    // it to handled.
-                    if interval.line_max() < position {
-                        log::trace!("Step 2.1.1: Move {} to handled set", interval);
-                        handled.insert(interval);
-
-                    // Step 2.1.2:  If an interval within active does not cover the current position, move it to
-                    // inactive.
-                    } else if !interval.contains_line(position) {
-                        log::trace!("Step 2.1.1: Move {} to inactive set", interval);
-                        inactive.insert(interval);
-
-                    // Step 2.1.3: Otherwise, re-add it to the active set
-                    } else {
-                        updated_active.insert(interval);
-                    }
-                }
-                active = updated_active;
-
-                // Step 2.2: Check for intervals in inactive that are handled or active:
-                log::debug!("Step 2.2: Check for inactive intervals which are handled or active");
-                let mut updated_inactive = BTreeSet::new();
-                while let Some(interval) = inactive.pop_first() {
-                    // Step 2.2.1: If an interval within inactive ends before the current position, move
-                    // it to handled.
-                    if interval.line_max() < position {
-                        log::trace!("Step 2.2.1: Move {} to handled set", interval);
-                        handled.insert(interval);
-
-                    // Step 2.2.2:  If an interval within inactive covers the current position, move it to
-                    // active.
-                    } else if interval.contains_line(position) {
-                        log::trace!("Step 2.2.1: Move {} to active set", interval);
-                        active.insert(interval);
-
-                    // Step 2.2.3: Otherwise, re-add it to the active set
-                    } else {
-                        updated_inactive.insert(interval);
-                    }
-                }
-                inactive = updated_inactive;
-
-                // Step 3: Try to allocate free register
-                log::debug!("Step 3: Try to allocate free register");
-                // XXX: If a physical registers is already assigned (due to being a parameter
-                // simply proceed.
-                if let Some(phys_reg) = current.phys_reg {
-                    log::warn!(
-                        "Step 3: Physical register {} for {} already assigned!",
-                        phys_reg,
-                        current.virt_reg
-                    );
-
-                    // Step 4: Add current to active set
-                    log::debug!("Step 4: Re-add {} to active set", current);
-                    active.insert(current);
-                    continue;
-                }
-
-                // Step 3.1: Calculate free-until-position of each physical register
-                //
-                // IMPORTANT: The order of the `free_until_pos` is determined by the
-                // calling convention: Flags register first, preserved registers second and scratch registers last!
-                let mut free_until_pos = vec![
-                    // Flags register
-                    RegisterPosition::new(PhysicalRegister::RFLAGS, usize::MAX),
-                    // Preserved registers
-                    RegisterPosition::new(PhysicalRegister::RBX, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R12, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R13, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R14, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
-                    // Scratch registers
-                    RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::RDI, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::RSI, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::RDX, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::RCX, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R8, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R9, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
-                    RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
-                ];
-
-                // Step 3.2: If a register is already assigned to an active interval, it must be
-                // excluded from the allocation decision. This is represented by a free-until-position of 0.
-                for it in active.iter() {
-                    if let Some(phys_reg) = it.phys_reg {
-                        if let Some(pos) = free_until_pos
-                            .iter_mut()
-                            .find(|pos| pos.phys_reg == phys_reg)
-                        {
-                            let prev_line = pos.line;
-                            pos.line = 0;
-                            log::trace!("Step 3.2: Lower priority of {} for allocation: {:#x} -> {:#x} (due to being within active set)", phys_reg, prev_line, 0);
-                        }
-                    }
-                }
-
-                // Step 3.3: For inactive intervals, the free-until-position is set to the next intersection
-                // with current because the register is not available after this position
-                for it in inactive.iter() {
-                    if let Some(phys_reg) = it.phys_reg {
-                        let mut intersection = None;
-                        'intersection_outer: for x in it.ranges.iter() {
-                            for y in current.ranges.iter() {
-                                let from = Line::max(x.from, y.from);
-                                let to = Line::min(x.to, y.to);
-                                if from <= to {
-                                    intersection = Some(from);
-                                    break 'intersection_outer;
-                                }
-                            }
-                        }
-
-                        if let Some(intersection) = intersection {
-                            if let Some(pos) = free_until_pos
-                                .iter_mut()
-                                .find(|pos| pos.phys_reg == phys_reg)
-                            {
-                                let prev_line = pos.line;
-                                pos.line = intersection;
-                                log::trace!("Step 3.3: Lower priority of {} for allocation: {:#x} -> {:#x} (due to being within inactive set)", phys_reg, prev_line, intersection);
-                            }
-                        }
-                    }
-                }
-
-                // Step 3.4: The register with the highest free-until-position is searched and used for allocation.
-                let reg = match func.is_flag_register(current.virt_reg.clone()) {
-                    true => &free_until_pos[0],
-                    false => free_until_pos.iter().skip(1).max().unwrap(),
-                };
-
-                if reg.line == 0 {
-                    log::trace!(
-                        "Step 3.4.1: No physical registers available for {} in line {}",
-                        current.virt_reg,
-                        position
-                    );
-
-                    todo!("TODO: Implement register spilling");
-                } else if current.line_max() < reg.line {
-                    log::trace!(
-                        "Step 3.4.2: Physical registers {} for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
-                    );
-
-                    current.phys_reg = Some(reg.phys_reg.clone());
-                } else {
-                    log::trace!(
-                        "Step 3.4.3: Physical registers {} available for first part of interval for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
-                    );
-
-                    todo!("TODO: Implement Interval splitting");
-                }
-
-                // Step 4: Add current to active set
-                log::debug!("Step 4: Re-add {} to active set", current);
-                active.insert(current);
-            }
-            assert!(unhandled.is_empty());
-            assert!(inactive.is_empty());
-
-            let mut intervals = BTreeSet::new();
-            intervals.extend(active.into_iter());
-            intervals.extend(handled.into_iter());
-
-            // Step 5: Deconstruct SSA from
-            //
-            //  Visit every edge of the control flow graph and compare all intervals that are
-            //  live at the beginning of successor with the interval at the end of predecessor.
-            //  If they are different, a move operation is inserted.
-            log::debug!("Step 6: Deconstruct SSA form");
-            for (predecessor, successors) in cfg.successors.iter() {
-                for successor in successors {
-                    // Step 5.1: Intervals of Phi functions of successor are live at the beginning
-                    // of successor, but not at the end of predecessor. SSA form properties and the
-                    // block order guarantee that these intervals start at the beginning of
-                    // successor. This guarantee allows for a simple check whether an interval is
-                    // defined by Phi function.
-                    log::trace!(
-                        "Step 6.1: Find live intervals defined by Phi function in {}",
-                        successor
-                    );
-                    let successor = func.basic_block_by_id(*successor);
-                    let predecessor = func.basic_block_by_id(*predecessor);
-
-                    let first_line_successor = match successor.instructions.first() {
-                        Some(instruction) => instruction.get_idx(),
-                        None => continue,
-                    };
-
-                    let last_line_predecessor = match predecessor.instructions.last() {
-                        Some(instruction) => instruction.get_idx(),
-                        None => continue,
-                    };
-
-                    let label_predecessor = match predecessor.instructions.first() {
-                        Some(Instruction::Label(label)) => label.clone(),
-                        Some(_) => {
-                            panic!("Expected label as first instruction of each basic block!")
-                        }
-                        None => continue,
-                    };
-
-                    for interval in intervals.iter() {
-                        let virt_reg = &interval.virt_reg;
-                        for range in &interval.ranges {
-                            // Search for live range at begin of successor
-                            if range.contains(first_line_successor) {
-                                let mut move_from = None;
-
-                                // Check if range defined by Phi function
-                                if range.get_from() == first_line_successor {
-                                    // Search for defining Phi function
-                                    for instruction in successor.instructions.iter() {
-                                        if let Instruction::Phi(phi) = instruction {
-                                            // Skip unrelated Phi functions
-                                            if phi.get_dst().unwrap()
-                                                != Operand::VirtualRegister(virt_reg.clone())
-                                            {
-                                                continue;
-                                            }
-
-                                            // Found interval defined by Phi function
-                                            log::trace!("Step 6.1: Found live interval {}[{}] defined by {} (in {})", virt_reg, range, phi, successor.id);
-
-                                            // Find source operand corresponding to predecessor
-                                            let (_, src) = phi
-                                                .get_srcs()
-                                                .find(|(label, _)| label == &label_predecessor)
-                                                .unwrap();
-
-                                            if let Operand::Immediate(constant) = src {
-                                                // Step 6.1.1: If the input operand is a constant,
-                                                // no interval is present because constants can be
-                                                // directly used as the source of move operations.
-                                                let src = Operand::Immediate(*constant);
-                                                log::trace!("Step 6.1.1: Found Immediate {} as source of Phi function", src);
-                                                move_from = Some(src);
-                                            } else if let Operand::VirtualRegister(virt_reg) = src {
-                                                // Step 6.1.2: Otherwise, the input operand of the
-                                                // Phi function that belongs to block predecessor
-                                                // is retrieved.
-                                                let src = intervals
-                                                    .iter()
-                                                    .find(|interval| {
-                                                        interval.virt_reg == *virt_reg
-                                                            && interval.contains_line(
-                                                                last_line_predecessor,
-                                                            )
-                                                    })
-                                                    .map(|interval| {
-                                                        Operand::PhysicalRegister(
-                                                            interval.phys_reg.unwrap(),
-                                                        )
-                                                    })
-                                                    .unwrap();
-                                                log::trace!("Step 6.1.2: Found physical register {} as source of Phi function", src);
-                                                move_from = Some(src);
-                                            } else {
-                                                panic!("Source operand of Phi function must be either constant or a virtual register!");
-                                            }
-                                        }
-                                    }
-                                } else {
-                                    let src = Operand::PhysicalRegister(interval.phys_reg.unwrap());
-                                    log::trace!("Step 6.1.3: Found physical register {} as source of Phi function", src);
-                                    move_from = Some(src);
-                                }
-
-                                // Step 6.2: Compute the source operand of the move operation
-                                // that resolves the phi function
-                                let move_from = move_from.unwrap();
-                                let move_to = Operand::PhysicalRegister(interval.phys_reg.unwrap());
-                                if move_from != move_to {
-                                    todo!("Add move from {} to {}", move_from, move_to);
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            log::debug!("Step 6: Assign physical registers");
-            // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
-            let mut virt_to_phys = BTreeMap::new();
-            for virt_reg in func.virtual_registers() {
-                virt_to_phys.insert(virt_reg.clone(), Vec::new());
-            }
-            for interval in intervals {
-                let virt_reg = interval.virt_reg;
-                let phys_reg = interval.phys_reg.unwrap();
-                let ranges = interval.ranges;
-
-                let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
-                for range in ranges.into_iter() {
-                    virt_to_phys.push((phys_reg, range));
-                }
-            }
-
-            // Update instructions
-            for basic_block in func.basic_blocks_mut() {
-                for instruction in basic_block.instructions.iter_mut() {
-                    let line = instruction.get_idx();
-
-                    match instruction {
-                        crate::instructions::instruction::Instruction::Add(add) => {
-                            if let Some(Operand::VirtualRegister(virt_reg)) = add.get_src().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                add.set_src(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) = add.get_dst().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                add.set_dst(Operand::PhysicalRegister(phys_reg));
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::Call(_) => todo!(),
-                        crate::instructions::instruction::Instruction::Cmp(cmp) => {
-                            if let Some(Operand::VirtualRegister(virt_reg)) =
-                                cmp.get_left_src().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                cmp.set_left_src(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) =
-                                cmp.get_right_src().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                cmp.set_right_src(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) = cmp.get_dst().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                cmp.set_dst(Operand::PhysicalRegister(phys_reg));
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::Jmp(jmp) => {
-                            if let Operand::VirtualRegister(virt_reg) = jmp.get_target().clone() {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                jmp.set_target(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) =
-                                jmp.get_condition().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                jmp.set_condition(Some(Operand::PhysicalRegister(phys_reg)));
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::Label(_) => {
-                            // Nothing to do here!
-                        }
-                        crate::instructions::instruction::Instruction::Lea(_) => todo!(),
-                        crate::instructions::instruction::Instruction::Mov(mov) => {
-                            if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                mov.set_src(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                mov.set_dst(Operand::PhysicalRegister(phys_reg));
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::MovSx(mov) => {
-                            if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                mov.set_src(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                mov.set_dst(Operand::PhysicalRegister(phys_reg));
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::MovZx(mov) => {
-                            if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                mov.set_src(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                mov.set_dst(Operand::PhysicalRegister(phys_reg));
-                            }
-                        }
-                        crate::instructions::instruction::Instruction::Phi(phi) => {
-                            if let Some(Operand::VirtualRegister(virt_reg)) = phi.get_dst().clone()
-                            {
-                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                                let (phys_reg, _) = phys_regs_per_range
-                                    .iter()
-                                    .find(|(_, range)| range.contains(line))
-                                    .unwrap()
-                                    .clone();
-
-                                phi.set_dst(Operand::PhysicalRegister(phys_reg));
-                            }
-
-                            // Source operands will be handled in Step 6
-                        }
-                        crate::instructions::instruction::Instruction::Ret(_) => {
-                            // Nothing to do here!
-                        }
-                        crate::instructions::instruction::Instruction::Sub(_) => todo!(),
-                    }
-                }
-            }
+            log::debug!(
+                "Assign allocated physical register to \"{}\"",
+                func.identifier
+            );
+            self.update_func(&mut func);
 
             // Mark function as processed
             updated_functions.push(func);
