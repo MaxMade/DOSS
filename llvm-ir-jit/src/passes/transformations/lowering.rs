@@ -315,9 +315,6 @@ impl Pass for LoweringPass {
                             let left_src = self.resolve_operand(instruction.left_src_operand.clone());
                             let right_src = self.resolve_operand(instruction.right_src_operand.clone());
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
-                            if let Operand::VirtualRegister(virt_reg) = &dst {
-                                self.curr_function_mut().mark_as_flag_register(virt_reg.clone());
-                            }
 
                             match instruction.kind {
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => condition_to_predicate.insert(dst.clone(), Predicate::Eq),
