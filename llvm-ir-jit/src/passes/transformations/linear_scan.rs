@@ -3,6 +3,7 @@
 //! For more information, see:
 //! - Wimmer et al. "Optimized Interval Splitting in a Linear Scan Register Allocator"
 //! - Wimmer et al. "Linear Scan Register Allocation on SSA Form"
+//! - Traub et al. "Quality and Speed in Linear-scan Register Allocation"
 
 use core::cmp::Ordering;
 use core::fmt::Display;
@@ -13,10 +14,12 @@ use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::mov::Mov;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::VirtualRegister;
@@ -26,6 +29,19 @@ use crate::passes::analysis::lifetime::Range;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+
+#[derive(Debug)]
+struct InsertedMov {
+    basic_block: BasicBlockID,
+    line: Line,
+    mov: Mov,
+}
+
+impl Display for InsertedMov {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{} @({}:{})", self.mov, self.basic_block, self.line)
+    }
+}
 
 #[derive(Debug, Eq, PartialEq)]
 struct RegisterPosition {
@@ -391,6 +407,7 @@ impl LinearScanPass {
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let cfg = jit.cfgs.get(&func.identifier).unwrap();
         let intervals = self.intervals.get(&func.identifier).unwrap();
+        let mut mappings = Vec::new();
 
         // Step 1: Deconstruct SSA from
         //
@@ -495,16 +512,104 @@ impl LinearScanPass {
                                 move_from = Some(src);
                             }
 
-                            // Step 6.2: Compute the source operand of the move operation
+                            // Step 2.2: Compute the source operand of the move operation
                             // that resolves the phi function
                             let move_from = move_from.unwrap();
                             let move_to = Operand::PhysicalRegister(interval.phys_reg.unwrap());
                             if move_from != move_to {
-                                todo!("Add move from {} to {}", move_from, move_to);
+                                let mov = InsertedMov {
+                                    basic_block: predecessor.id,
+                                    line: last_line_predecessor,
+                                    mov: Mov::new(move_from, move_to),
+                                };
+
+                                log::trace!("Step 2.2: Adding {}", mov);
+                                mappings.push(mov);
                             }
                         }
                     }
                 }
+
+                // Step 3: Apply move-mappings.
+
+                // Step 3.1: Sort mappings by target basic_block
+                mappings.sort_by(|mov_x, mov_y| mov_x.basic_block.cmp(&mov_y.basic_block));
+
+                // Step 3.2: Sort by topological order: Each Phi functions implements a parallel
+                // copy semantic which needs to be sequentialized, e.g.:
+                // ```
+                // # Input
+                // a2 = phi(a1, a3)
+                // b2 = phi(b1, a2)
+                // ```
+                //
+                // # Incorrect sequentialization:
+                // ```
+                // .predecessor A
+                // a2 = a1
+                // b2 = b1
+                // ...
+                // .predecessor B
+                // a2 = a3
+                // b2 = a2 # b2 will be updated with wrong value
+                // ```
+                //
+                // # Correct sequentialization:
+                // ```
+                // .predecessor A
+                // a2 = a1
+                // b2 = b1
+                // ...
+                // .predecessor B
+                // b2 = a2 # b2 will be updated with Correct value
+                // a2 = a3
+                // ```
+                let mut start = 0;
+                let mut end = 0;
+                loop {
+                    // Find basic block subrange
+                    // | BB0 | BB0 | BB1 BB1 |
+                    // ^           ^
+                    // start       end
+                    if start == mappings.len() {
+                        break;
+                    }
+
+                    if end != mappings.len()
+                        && mappings[start].basic_block == mappings[end].basic_block
+                    {
+                        end += 1;
+                        continue;
+                    }
+
+                    // Perform actual topological sort
+                    for i in start..end {
+                        for j in i + 1..end {
+                            if mappings[i].mov.get_dst().unwrap()
+                                == mappings[j].mov.get_src().unwrap()
+                            {
+                                mappings.swap(i, j);
+                            }
+                        }
+                    }
+
+                    // Check for cyclic dependencies
+                    for i in start..end {
+                        for j in i + 1..end {
+                            if mappings[i].mov.get_dst().unwrap()
+                                == mappings[j].mov.get_src().unwrap()
+                            {
+                                panic!("Detected cyclic dependency for inserted moves");
+                            }
+                        }
+                    }
+
+                    // Proceed with next subrange
+                    start = end;
+                }
+
+                // Step 3: Insert `mov`s
+                todo!();
             }
         }
     }
