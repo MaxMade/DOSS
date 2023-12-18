@@ -159,6 +159,7 @@ impl Ord for Interval {
 #[derive(Debug)]
 pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, BTreeSet<Interval>>,
+    hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, PhysicalRegister>>,
 }
 
 impl LinearScanPass {
@@ -166,10 +167,67 @@ impl LinearScanPass {
     pub fn new() -> Self {
         Self {
             intervals: BTreeMap::new(),
+            hints: BTreeMap::new(),
+        }
+    }
+
+    fn hints(&mut self, func: &mut Function) {
+        log::debug!("Get register hints for \"{}\"", func.identifier);
+
+        self.hints.insert(func.identifier.clone(), BTreeMap::new());
+        let hints = self.hints.get_mut(&func.identifier).unwrap();
+
+        for basic_block in func.basic_blocks() {
+            for instruction in basic_block.instructions.iter() {
+                match instruction {
+                    Instruction::Add(_) => { /* Nothing to do here! */ }
+                    Instruction::Call(call) => {
+                        const PARAMETER_REGISTER: [PhysicalRegister; 6] = [
+                            PhysicalRegister::RDI,
+                            PhysicalRegister::RSI,
+                            PhysicalRegister::RDX,
+                            PhysicalRegister::RCX,
+                            PhysicalRegister::R8,
+                            PhysicalRegister::R9,
+                        ];
+                        for (i, parameter) in call.get_parameters().enumerate() {
+                            if let Operand::VirtualRegister(virt_reg) = parameter {
+                                if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
+                                    log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                                    hints.insert(virt_reg.clone(), *phys_reg);
+                                }
+                            }
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
+                            let phys_reg = PhysicalRegister::RAX;
+                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            hints.insert(virt_reg.clone(), phys_reg);
+                        }
+                    }
+                    Instruction::Cmp(_) => { /* Nothing to do here! */ }
+                    Instruction::Jmp(jmp) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = jmp.get_condition() {
+                            let phys_reg = PhysicalRegister::RFLAGS;
+                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            hints.insert(virt_reg, phys_reg);
+                        }
+                    }
+                    Instruction::Label(_) => { /* Nothing to do here! */ }
+                    Instruction::Lea(_) => { /* Nothing to do here! */ }
+                    Instruction::Mov(_) => { /* Nothing to do here! */ }
+                    Instruction::MovSx(_) => { /* Nothing to do here! */ }
+                    Instruction::MovZx(_) => { /* Nothing to do here! */ }
+                    Instruction::Phi(_) => { /* Nothing to do here! */ }
+                    Instruction::Ret(_) => { /* Nothing to do here! */ }
+                    Instruction::Sub(_) => { /* Nothing to do here! */ }
+                }
+            }
         }
     }
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
+        let hints = self.hints.get(&func.identifier).unwrap();
         let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
 
         // Step 1 for Linear Scan: Prepare the required sets
@@ -358,9 +416,12 @@ impl LinearScanPass {
             }
 
             // Step 3.4 for Linear Scan: The register with the highest free-until-position is searched and used for allocation.
-            let reg = match func.is_flag_register(current.virt_reg.clone()) {
-                true => &free_until_pos[0],
-                false => free_until_pos.iter().skip(1).max().unwrap(),
+            let reg = match hints.get(&current.virt_reg) {
+                Some(hint) => free_until_pos
+                    .iter()
+                    .find(|pos| &pos.phys_reg == hint)
+                    .unwrap(),
+                None => free_until_pos.iter().skip(1).max().unwrap(),
             };
 
             if reg.line == 0 {
@@ -876,6 +937,9 @@ impl Pass for LinearScanPass {
 
         let mut updated_functions = Vec::new();
         while let Some(mut func) = jit.lowered_functions.pop_first() {
+            log::debug!("Get register hints for \"{}\"", func.identifier);
+            self.hints(&mut func);
+
             log::debug!("Running Linear Scan on \"{}\"", func.identifier);
             self.linear_scan(jit, &mut func);
 

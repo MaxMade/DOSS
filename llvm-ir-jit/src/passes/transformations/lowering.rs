@@ -360,10 +360,6 @@ impl Pass for LoweringPass {
                                 let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
                                 let predicate = *condition_to_predicate.get(&condition).unwrap();
 
-                                if let Operand::VirtualRegister(virt_reg) = &condition {
-                                    self.curr_function_mut().mark_as_flag_register(virt_reg.clone());
-                                }
-
                                 // Generate first jmp instruction
                                 let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, predicate));
                                 log::trace!(
@@ -511,10 +507,6 @@ impl Pass for LoweringPass {
                                 let dst = Operand::VirtualRegister(self
                                     .curr_function_mut()
                                     .allocate_virtual_register(8 as u32));
-
-                                if let Operand::VirtualRegister(virt_reg) = &dst {
-                                    self.curr_function_mut().mark_as_flag_register(virt_reg.clone());
-                                }
 
                                 // Generate cmp instruction
                                 let cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone() ));
