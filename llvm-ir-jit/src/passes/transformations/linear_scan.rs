@@ -414,7 +414,7 @@ impl LinearScanPass {
         //  Visit every edge of the control flow graph and compare all intervals that are
         //  live at the beginning of successor with the interval at the end of predecessor.
         //  If they are different, a move operation is inserted.
-        log::debug!("Step 1: Deconstruct SSA form");
+        log::debug!("Step 1 of Resolution: Deconstruct SSA form");
         for (predecessor, successors) in cfg.successors.iter() {
             for successor in successors {
                 // Step 2.1: Intervals of Phi functions of successor are live at the beginning
@@ -423,7 +423,7 @@ impl LinearScanPass {
                 // successor. This guarantee allows for a simple check whether an interval is
                 // defined by Phi function.
                 log::trace!(
-                    "Step 2.1: Find live intervals defined by Phi function in {}",
+                    "Step 2.1 of Resolution: Find live intervals defined by Phi function in {}",
                     successor
                 );
                 let successor = func.basic_block_by_id(*successor);
@@ -467,7 +467,7 @@ impl LinearScanPass {
                                         }
 
                                         // Found interval defined by Phi function
-                                        log::trace!("Step 2.1: Found live interval {}[{}] defined by {} (in {})", virt_reg, range, phi, successor.id);
+                                        log::trace!("Step 2.1 of Resolution: Found live interval {}[{}] defined by {} (in {})", virt_reg, range, phi, successor.id);
 
                                         // Find source operand corresponding to predecessor
                                         let (_, src) = phi
@@ -480,7 +480,7 @@ impl LinearScanPass {
                                             // no interval is present because constants can be
                                             // directly used as the source of move operations.
                                             let src = Operand::Immediate(*constant);
-                                            log::trace!("Step 2.1.1: Found Immediate {} as source of Phi function", src);
+                                            log::trace!("Step 2.1.1 of Resolution: Found Immediate {} as source of Phi function", src);
                                             move_from = Some(src);
                                         } else if let Operand::VirtualRegister(virt_reg) = src {
                                             // Step 2.1.2: Otherwise, the input operand of the
@@ -499,7 +499,7 @@ impl LinearScanPass {
                                                     )
                                                 })
                                                 .unwrap();
-                                            log::trace!("Step 2.1.2: Found physical register {} as source of Phi function", src);
+                                            log::trace!("Step 2.1.2 of Resolution: Found physical register {} as source of Phi function", src);
                                             move_from = Some(src);
                                         } else {
                                             panic!("Source operand of Phi function must be either constant or a virtual register!");
@@ -508,7 +508,7 @@ impl LinearScanPass {
                                 }
                             } else {
                                 let src = Operand::PhysicalRegister(interval.phys_reg.unwrap());
-                                log::trace!("Step 2.1.3: Found physical register {} as source of Phi function", src);
+                                log::trace!("Step 2.1.3 of Resolution: Found physical register {} as source of Phi function", src);
                                 move_from = Some(src);
                             }
 
@@ -523,7 +523,7 @@ impl LinearScanPass {
                                     mov: Mov::new(move_from, move_to),
                                 };
 
-                                log::trace!("Step 2.2: Adding {}", mov);
+                                log::trace!("Step 2.2 of Resolution: Adding {}", mov);
                                 mappings.push(mov);
                             }
                         }
@@ -531,6 +531,7 @@ impl LinearScanPass {
                 }
 
                 // Step 3: Apply move-mappings.
+                log::debug!("Step 3 of Resolution: Apply move mappings");
 
                 // Step 3.1: Sort mappings by target basic_block
                 mappings.sort_by(|mov_x, mov_y| mov_x.basic_block.cmp(&mov_y.basic_block));
@@ -609,8 +610,27 @@ impl LinearScanPass {
                 }
 
                 // Step 3: Insert `mov`s
-                todo!();
+                log::debug!("Step 3 of Resolution: Insert mov instruktions");
+                for mapping in &mappings {
+                    let basic_block = func.basic_block_by_id_mut(mapping.basic_block);
+                    basic_block.instructions.insert(
+                        basic_block.instructions.len() - 1,
+                        Instruction::Mov(mapping.mov.clone()),
+                    );
+                }
+                mappings.clear();
             }
+        }
+
+        // Step 4: Remove all Phi functions
+        log::debug!("Step 4 of Resolution: Remove all phi functions");
+        for basic_block in func.basic_blocks_mut() {
+            basic_block
+                .instructions
+                .retain(|instruction| match instruction {
+                    Instruction::Phi(_) => false,
+                    _ => true,
+                });
         }
     }
 
@@ -816,6 +836,16 @@ impl LinearScanPass {
                     }
                     crate::instructions::instruction::Instruction::Sub(_) => todo!(),
                 }
+            }
+        }
+
+        // Step 2: Update line numbering
+        log::debug!("Step 2 of Resolution: Remove all phi functions");
+        let mut line = 0;
+        for basic_block in func.basic_blocks_mut() {
+            for instruction in basic_block.instructions.iter_mut() {
+                instruction.set_idx(line);
+                line += 1;
             }
         }
     }
