@@ -742,7 +742,18 @@ impl LinearScanPass {
                             add.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
-                    crate::instructions::instruction::Instruction::Call(_) => todo!(),
+                    crate::instructions::instruction::Instruction::Call(call) => {
+                        if let Operand::VirtualRegister(virt_reg) = call.get_target() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            call.set_target(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
                     crate::instructions::instruction::Instruction::Cmp(cmp) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = cmp.get_left_src().clone()
                         {
@@ -895,7 +906,29 @@ impl LinearScanPass {
                     crate::instructions::instruction::Instruction::Ret(_) => {
                         // Nothing to do here!
                     }
-                    crate::instructions::instruction::Instruction::Sub(_) => todo!(),
+                    crate::instructions::instruction::Instruction::Sub(sub) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = sub.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            sub.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = sub.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            sub.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
                 }
             }
         }
