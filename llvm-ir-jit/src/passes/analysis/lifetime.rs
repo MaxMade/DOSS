@@ -546,6 +546,45 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
+                        Instruction::Push(_) => {
+                            // Nothing to do here!
+                        }
+                        Instruction::Pop(pop) => {
+                            if let Some(Operand::VirtualRegister(dst)) = pop.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
+                                } else {
+                                    let range = Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
+                                }
+
+                                live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
+                            }
+                        }
                     }
 
                     // Step 4.2
@@ -726,6 +765,24 @@ impl Pass for LifetimePass {
                                     instruction
                                 );
                             }
+                        }
+                        Instruction::Push(push) => {
+                            if let Some(Operand::VirtualRegister(src)) = push.get_src() {
+                                intervals.get_mut(&src).unwrap().push(Range {
+                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    to: instruction.get_idx(),
+                                });
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
+                            }
+                        }
+                        Instruction::Pop(_) => {
+                            // Nothing to do here!
                         }
                     }
                 }
