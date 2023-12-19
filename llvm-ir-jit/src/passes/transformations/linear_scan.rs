@@ -221,6 +221,8 @@ impl LinearScanPass {
                     Instruction::Phi(_) => { /* Nothing to do here! */ }
                     Instruction::Ret(_) => { /* Nothing to do here! */ }
                     Instruction::Sub(_) => { /* Nothing to do here! */ }
+                    Instruction::Push(_) => { /* Nothing to do here! */ }
+                    Instruction::Pop(_) => { /* Nothing to do here! */ }
                 }
             }
         }
@@ -929,6 +931,42 @@ impl LinearScanPass {
                             sub.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
+                    Instruction::Add(_) => todo!(),
+                    Instruction::Call(_) => todo!(),
+                    Instruction::Cmp(_) => todo!(),
+                    Instruction::Jmp(_) => todo!(),
+                    Instruction::Label(_) => todo!(),
+                    Instruction::Lea(_) => todo!(),
+                    Instruction::Mov(_) => todo!(),
+                    Instruction::MovSx(_) => todo!(),
+                    Instruction::MovZx(_) => todo!(),
+                    Instruction::Phi(_) => todo!(),
+                    Instruction::Push(push) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = push.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            push.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    Instruction::Pop(pop) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = pop.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            pop.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    Instruction::Ret(_) => todo!(),
+                    Instruction::Sub(_) => todo!(),
                 }
             }
         }

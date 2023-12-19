@@ -12,5 +12,7 @@ pub mod lea;
 pub mod mov;
 pub mod operand;
 pub mod phi;
+pub mod pop;
+pub mod push;
 pub mod ret;
 pub mod sub;
