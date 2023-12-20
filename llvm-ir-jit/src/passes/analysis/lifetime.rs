@@ -422,6 +422,7 @@ impl Pass for LifetimePass {
                                         instruction
                                     );
                                 }
+                                log::error!("{:?} after {}", intervals.get_mut(&dst).unwrap(), mov);
 
                                 live.remove(&dst);
                                 log::trace!(
@@ -594,10 +595,21 @@ impl Pass for LifetimePass {
                     match instruction {
                         Instruction::Add(add) => {
                             if let Some(Operand::VirtualRegister(src)) = add.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -610,10 +622,24 @@ impl Pass for LifetimePass {
                         Instruction::Call(call) => {
                             for parameter in call.get_parameters() {
                                 if let Operand::VirtualRegister(src) = parameter {
-                                    intervals.get_mut(&src).unwrap().push(Range {
+                                    let range = Range {
                                         from: basic_block.instructions.first().unwrap().get_idx(),
                                         to: instruction.get_idx(),
-                                    });
+                                    };
+
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) =
+                                        intervals.iter_mut().find(|other| other.overlaps(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
                                     live.insert(src.clone());
                                     log::trace!(
                                         "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -626,10 +652,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Cmp(cmp) => {
                             if let Some(Operand::VirtualRegister(left_src)) = cmp.get_left_src() {
-                                intervals.get_mut(&left_src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&left_src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(left_src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -640,10 +677,21 @@ impl Pass for LifetimePass {
                             }
 
                             if let Some(Operand::VirtualRegister(right_src)) = cmp.get_right_src() {
-                                intervals.get_mut(&right_src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&right_src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(right_src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -655,10 +703,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Jmp(jmp) => {
                             if let Some(Operand::VirtualRegister(condition)) = jmp.get_condition() {
-                                intervals.get_mut(&condition).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&condition).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(condition.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -669,10 +728,21 @@ impl Pass for LifetimePass {
                             }
 
                             if let Operand::VirtualRegister(target) = jmp.get_target() {
-                                intervals.get_mut(&target).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&target).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(target.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -687,10 +757,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Lea(lea) => {
                             if let Some(Operand::VirtualRegister(src)) = lea.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -702,10 +783,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Mov(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -717,10 +809,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::MovSx(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -732,10 +835,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::MovZx(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -753,10 +867,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Sub(sub) => {
                             if let Some(Operand::VirtualRegister(src)) = sub.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -768,10 +893,21 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Push(push) => {
                             if let Some(Operand::VirtualRegister(src)) = push.get_src() {
-                                intervals.get_mut(&src).unwrap().push(Range {
+                                let range = Range {
                                     from: basic_block.instructions.first().unwrap().get_idx(),
                                     to: instruction.get_idx(),
-                                });
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) =
+                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
                                 live.insert(src.clone());
                                 log::trace!(
                                     "Step 4.2 for {}: Add {} to set of live variables ({})",
@@ -846,43 +982,6 @@ impl Pass for LifetimePass {
                 // the block.
                 *live_in.get_mut(&basic_block.id).unwrap() = live;
             }
-
-            // Merge lifetimes
-            let mut merged_intervals = BTreeMap::new();
-            for (virt_reg, ranges) in intervals {
-                // Sort ranges
-                let mut merged_ranges: BTreeSet<_> = BTreeSet::new();
-                let mut ranges: BTreeSet<_> = BTreeSet::from_iter(ranges.into_iter());
-                loop {
-                    match (ranges.pop_first(), ranges.pop_first()) {
-                        (None, None) => {
-                            break;
-                        }
-                        (None, Some(second)) => {
-                            merged_ranges.insert(second);
-                            break;
-                        }
-                        (Some(first), None) => {
-                            merged_ranges.insert(first);
-                            break;
-                        }
-                        (Some(first), Some(second)) => {
-                            if first.overlaps(&second) {
-                                log::trace!("Merging {} and {}", first, second);
-                                let from = Line::min(first.from, second.from);
-                                let to = Line::max(first.to, second.to);
-                                ranges.insert(Range::new(from, to));
-                            } else {
-                                merged_ranges.insert(first);
-                                ranges.insert(second);
-                            }
-                        }
-                    }
-                }
-
-                merged_intervals.insert(virt_reg, Vec::from_iter(merged_ranges.into_iter()));
-            }
-            let intervals = merged_intervals;
 
             if log::log_enabled!(log::Level::Debug) {
                 for (virt_reg, ranges) in intervals.iter() {
