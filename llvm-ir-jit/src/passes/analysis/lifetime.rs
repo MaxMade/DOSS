@@ -93,6 +93,14 @@ impl Range {
     pub fn overlaps(&self, other: &Self) -> bool {
         usize::max(self.from, other.from) <= usize::min(self.to, other.to)
     }
+
+    /// Check if `self` overlaps with `other` or are at least adjecent.
+    pub fn overlaps_or_adjecent(&self, other: &Self) -> bool {
+        let max_from = isize::try_from(usize::max(self.from, other.from)).unwrap();
+        let min_to = isize::try_from(usize::min(self.to, other.to)).unwrap();
+
+        return max_from - min_to <= 1;
+    }
 }
 
 /// Abstraction of Lifetime information for virtual registers within a single function.
@@ -227,7 +235,18 @@ impl Pass for LifetimePass {
                     let from = basic_block.instructions.first().unwrap().get_idx();
                     let to = basic_block.instructions.last().unwrap().get_idx();
                     let range = Range { from, to };
-                    intervals.get_mut(virt_reg).unwrap().push(range);
+
+                    // Merge ranges
+                    let intervals = intervals.get_mut(&virt_reg).unwrap();
+                    if let Some(other) = intervals
+                        .iter_mut()
+                        .find(|other| other.overlaps_or_adjecent(&range))
+                    {
+                        other.set_from(Line::min(other.get_from(), range.get_from()));
+                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                    } else {
+                        intervals.push(range);
+                    }
                     log::trace!(
                         "Step 3 for {}: Set interval of {} to {}",
                         basic_block.id,
@@ -601,8 +620,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -628,8 +648,9 @@ impl Pass for LifetimePass {
                                     };
 
                                     let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) =
-                                        intervals.iter_mut().find(|other| other.overlaps(&range))
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
                                     {
                                         other.set_from(Line::min(
                                             other.get_from(),
@@ -658,8 +679,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&left_src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -683,8 +705,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&right_src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -709,8 +732,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&condition).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -734,8 +758,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&target).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -763,8 +788,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -789,8 +815,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -815,8 +842,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -841,8 +869,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -873,8 +902,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -899,8 +929,9 @@ impl Pass for LifetimePass {
                                 };
 
                                 let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) =
-                                    intervals.iter_mut().find(|other| other.overlaps(&range))
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
                                 {
                                     other.set_from(Line::min(other.get_from(), range.get_from()));
                                     other.set_to(Line::max(other.get_to(), range.get_to()));
@@ -965,7 +996,18 @@ impl Pass for LifetimePass {
                             .unwrap()
                             .get_idx();
                         let range = Range { from, to };
-                        intervals.get_mut(virt_reg).unwrap().push(range.clone());
+
+                        // Merge ranges
+                        let intervals = intervals.get_mut(&virt_reg).unwrap();
+                        if let Some(other) = intervals
+                            .iter_mut()
+                            .find(|other| other.overlaps_or_adjecent(&range))
+                        {
+                            other.set_from(Line::min(other.get_from(), range.get_from()));
+                            other.set_to(Line::max(other.get_to(), range.get_to()));
+                        } else {
+                            intervals.push(range);
+                        }
 
                         log::trace!(
                             "Step 6 of {}: Extend interval of {} to {}",
