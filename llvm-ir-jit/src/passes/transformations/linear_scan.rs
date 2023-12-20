@@ -10,6 +10,7 @@ use core::fmt::Display;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
+use alloc::collections::VecDeque;
 use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -31,15 +32,19 @@ use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
 #[derive(Debug)]
-struct InsertedMov {
+struct Updates {
     basic_block: BasicBlockID,
     line: Line,
-    mov: Mov,
+    instruction: Instruction,
 }
 
-impl Display for InsertedMov {
+impl Display for Updates {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{} @({}:{})", self.mov, self.basic_block, self.line)
+        write!(
+            f,
+            "{} @({}:{})",
+            self.instruction, self.basic_block, self.line
+        )
     }
 }
 
@@ -470,7 +475,6 @@ impl LinearScanPass {
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let cfg = jit.cfgs.get(&func.identifier).unwrap();
         let intervals = self.intervals.get(&func.identifier).unwrap();
-        let mut mappings = Vec::new();
 
         // Step 1: Deconstruct SSA from
         //
@@ -480,6 +484,8 @@ impl LinearScanPass {
         log::debug!("Step 1 of Resolution: Deconstruct SSA form");
         for (predecessor, successors) in cfg.successors.iter() {
             for successor in successors {
+                let mut mappings = Vec::new();
+
                 // Step 2.1: Intervals of Phi functions of successor are live at the beginning
                 // of successor, but not at the end of predecessor. SSA form properties and the
                 // block order guarantee that these intervals start at the beginning of
@@ -580,10 +586,10 @@ impl LinearScanPass {
                             let move_from = move_from.unwrap();
                             let move_to = Operand::PhysicalRegister(interval.phys_reg.unwrap());
                             if move_from != move_to {
-                                let mov = InsertedMov {
+                                let mov = Updates {
                                     basic_block: predecessor.id,
-                                    line: last_line_predecessor,
-                                    mov: Mov::new(move_from, move_to),
+                                    line: last_line_predecessor - 1,
+                                    instruction: Instruction::Mov(Mov::new(move_from, move_to)),
                                 };
 
                                 log::trace!("Step 2.2 of Resolution: Adding {}", mov);
@@ -649,8 +655,8 @@ impl LinearScanPass {
                     // Perform actual topological sort
                     for i in start..end {
                         for j in i + 1..end {
-                            if mappings[i].mov.get_dst().unwrap()
-                                == mappings[j].mov.get_src().unwrap()
+                            if mappings[i].instruction.get_dst().unwrap()
+                                == mappings[j].instruction.get_src().unwrap()
                             {
                                 mappings.swap(i, j);
                             }
@@ -660,8 +666,8 @@ impl LinearScanPass {
                     // Check for cyclic dependencies
                     for i in start..end {
                         for j in i + 1..end {
-                            if mappings[i].mov.get_dst().unwrap()
-                                == mappings[j].mov.get_src().unwrap()
+                            if mappings[i].instruction.get_dst().unwrap()
+                                == mappings[j].instruction.get_src().unwrap()
                             {
                                 panic!("Detected cyclic dependency for inserted moves");
                             }
@@ -672,21 +678,36 @@ impl LinearScanPass {
                     start = end;
                 }
 
-                // Step 3: Insert `mov`s
-                log::debug!("Step 3 of Resolution: Insert mov instruktions");
-                for mapping in &mappings {
-                    let basic_block = func.basic_block_by_id_mut(mapping.basic_block);
-                    basic_block.instructions.insert(
-                        basic_block.instructions.len() - 1,
-                        Instruction::Mov(mapping.mov.clone()),
-                    );
+                // Step 3.2: Update lines based on position in mappings array
+                log::debug!("Step 3.2 of Resolution: Correct lines of each individual update");
+                let mut mappings = VecDeque::from(mappings);
+                let mut updated_mappings = Vec::new();
+                while let Some(curr_mapping) = mappings.pop_front() {
+                    if let Some(next_mapping) = mappings.front_mut() {
+                        if next_mapping.basic_block == curr_mapping.basic_block {
+                            // If both instructions point to the same basic block, increment line
+                            // of following update.
+                            next_mapping.line += 1;
+                        }
+                    }
+
+                    updated_mappings.push(curr_mapping);
                 }
-                mappings.clear();
+                let mappings = updated_mappings;
+
+                // Step 4: Insert `mov`s
+                log::debug!("Step 4 of Resolution: Insert mov instructions");
+                for mapping in mappings {
+                    let basic_block = func.basic_block_by_id_mut(mapping.basic_block);
+                    basic_block
+                        .instructions
+                        .insert(basic_block.instructions.len() - 1, mapping.instruction);
+                }
             }
         }
 
-        // Step 4: Remove all Phi functions
-        log::debug!("Step 4 of Resolution: Remove all phi functions");
+        // Step 5: Remove all Phi functions
+        log::debug!("Step 5 of Resolution: Remove all phi functions");
         for basic_block in func.basic_blocks_mut() {
             basic_block
                 .instructions
