@@ -576,7 +576,14 @@ impl LinearScanPass {
                                     }
                                 }
                             } else {
-                                let src = Operand::PhysicalRegister(interval.phys_reg.unwrap());
+                                let it = intervals
+                                    .iter()
+                                    .find(|interval| {
+                                        interval.virt_reg == *virt_reg
+                                            && interval.contains_line(last_line_predecessor)
+                                    })
+                                    .unwrap();
+                                let src = Operand::PhysicalRegister(it.phys_reg.unwrap());
                                 log::trace!("Step 2.1.3 of Resolution: Found physical register {} as source of Phi function", src);
                                 move_from = Some(src);
                             }
