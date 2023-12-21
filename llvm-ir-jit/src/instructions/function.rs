@@ -5,7 +5,6 @@ use alloc::collections::BTreeSet;
 use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
-use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::hash::Hash;
@@ -15,18 +14,19 @@ use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::basic_block::ENTRY_BASIC_BLOCK;
 use crate::instructions::basic_block::EXIT_BASIC_BLOCK;
 use crate::instructions::instruction::Instruction;
-use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::label::Label;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::VirtualRegister;
+
+use crate::instructions::instruction::LoweredInstruction;
 
 /// Abstraction of a function.
 #[derive(Debug, Clone)]
 pub struct Function {
     /// Identifier of function (e.g. `main`)
     pub identifier: String,
-    /// List of basic blocks
-    pub basic_blocks: Vec<BasicBlock>,
+
+    basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
     flag_virt_regs: BTreeSet<VirtualRegister>,
@@ -63,13 +63,13 @@ impl Hash for Function {
 impl Display for Function {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         writeln!(f, "{}:", self.identifier)?;
-        for basic_block in &self.basic_blocks {
-            for instruction in &basic_block.instructions {
-                if let Instruction::Label(_) = instruction {
-                    writeln!(f, "  {}:", instruction)?;
-                } else {
-                    writeln!(f, "    {}", instruction)?;
-                }
+        for basic_block in self.regular_basic_blocks() {
+            writeln!(f, "  {}:", basic_block.label())?;
+            for phi in basic_block.phi() {
+                writeln!(f, "  {}", phi)?;
+            }
+            for instruction in basic_block.instructions() {
+                writeln!(f, "    {}", instruction)?;
             }
         }
 
@@ -116,68 +116,26 @@ impl Function {
 
     /// Allocate a new `Label` in the scope of the current function.
     pub fn allocate_label(&mut self) -> Label {
-        let label = Label {
-            idx: 0,
-            id: self.labels.len(),
-        };
+        let label = Label::new(self.labels.len());
         self.labels.push(label.clone());
         label
     }
 
-    /// Append a new instruction to function.
+    /// Create a new empty basic block and append it to the function.
+    pub fn create_basic_block(&mut self, label: Label) {
+        let basic_block = BasicBlock::new(BasicBlockID::from(self.basic_blocks.len() - 2), label);
+        self.basic_blocks
+            .insert(self.basic_blocks.len() - 1, basic_block);
+    }
+
+    /// Append a new instruction to last (non-exit) basic_block of function.
     pub fn append_instruction(&mut self, instruction: Instruction) {
-        let instruction = instruction;
-
-        // Special case: No blocks exists
-        if self.basic_blocks.len() == 2 {
-            let basic_block = BasicBlock {
-                id: BasicBlockID::from(1usize),
-                instructions: vec![instruction],
-            };
-
-            self.basic_blocks.insert(1, basic_block);
-            return;
-        }
-
-        // Special case: instruction is a label
-        if let Instruction::Label(_) = instruction {
-            let basic_block = BasicBlock {
-                id: BasicBlockID::from(self.basic_blocks.len() - 1),
-                instructions: vec![instruction],
-            };
-
-            self.basic_blocks
-                .insert(self.basic_blocks.len() - 1, basic_block);
-            return;
-        }
-
-        // Get current basic block
-        let curr_basic_block = self.curr_basic_block_mut();
-
-        // Check if current basic block is already terminated
-        let terminated = curr_basic_block
-            .instructions
-            .last()
-            .map_or(false, |instruction| instruction.is_terminator());
-
-        // If basic block is already terminated, start a new one
-        if terminated {
-            let mut basic_block = BasicBlock {
-                id: BasicBlockID::from(self.basic_blocks.len() - 1),
-                instructions: Vec::new(),
-            };
-
+        if let Some(prev_instruction) = self.curr_basic_block().terminator() {
+            // Create a new basic block
             let label = self.allocate_label();
-            basic_block.instructions.push(Instruction::Label(label));
-            basic_block.instructions.push(instruction);
-
-            self.basic_blocks
-                .insert(self.basic_blocks.len() - 1, basic_block);
-            return;
+            self.create_basic_block(label);
         }
-
-        // Otherwise append instruction to current one
-        curr_basic_block.instructions.push(instruction);
+        self.curr_basic_block_mut().append_instruction(instruction);
     }
 
     /// Get an iterator over all virtual registers associated with the function.
@@ -194,16 +152,6 @@ impl Function {
     /// [`EXIT_BASIC_BLOCK`]).
     pub fn basic_blocks(&self) -> Iter<'_, BasicBlock> {
         self.basic_blocks.iter()
-    }
-
-    /// Mark `virt_reg` as special flag-register.
-    pub fn mark_as_flag_register(&mut self, virt_reg: VirtualRegister) {
-        self.flag_virt_regs.insert(virt_reg);
-    }
-
-    /// Check if `virt_reg` is a special flag-register.
-    pub fn is_flag_register(&self, virt_reg: VirtualRegister) -> bool {
-        self.flag_virt_regs.contains(&virt_reg)
     }
 
     /// Set (zero-based) `pos`ition of `virt_reg`.
@@ -252,13 +200,21 @@ impl Function {
         self.basic_blocks.iter_mut().find(|bb| bb.id == id).unwrap()
     }
 
-    fn curr_basic_block(&self) -> &BasicBlock {
+    /// Get a shared reference to the latest basic block of the function.
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn curr_basic_block(&self) -> &BasicBlock {
         assert!(self.basic_blocks.len() > 2);
         let idx = self.basic_blocks.len() - 2;
         &self.basic_blocks[idx]
     }
 
-    fn curr_basic_block_mut(&mut self) -> &mut BasicBlock {
+    /// Get a mutable reference to the latest basic block of the function.
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn curr_basic_block_mut(&mut self) -> &mut BasicBlock {
         assert!(self.basic_blocks.len() > 2);
         let idx = self.basic_blocks.len() - 2;
         &mut self.basic_blocks[idx]

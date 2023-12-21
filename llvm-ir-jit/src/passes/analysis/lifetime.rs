@@ -173,7 +173,7 @@ impl Pass for LifetimePass {
             // Calculate lifetimes
 
             // Iterate over all basic block in reverse order
-            for basic_block in func.basic_blocks().rev() {
+            for basic_block in func.regular_basic_blocks().rev() {
                 // Step 1:
                 //
                 // The initial set of virtual registers that are live at the end of block b is the
@@ -201,26 +201,19 @@ impl Pass for LifetimePass {
                 // The Phi functions of the successors contribute to the initial live set. For each
                 // phi function, the input operand corresponding to `basic block` is added to the
                 // live set.
-                let label = match basic_block.instructions.get(0) {
-                    Some(Instruction::Label(label)) => *label,
-                    Some(_) => panic!("First instruction of a basic block must be a label!"),
-                    None => continue,
-                };
-
+                let label = basic_block.label();
                 for successor in cfg.successors.get(&basic_block.id).unwrap().iter() {
                     let successor = func.basic_block_by_id(*successor);
-                    for instruction in successor.instructions.iter() {
-                        if let Instruction::Phi(phi) = instruction {
-                            for (src_label, src_operand) in phi.get_srcs() {
-                                if src_label == &label {
-                                    if let Operand::VirtualRegister(src_virt_reg) = src_operand {
-                                        live.insert(src_virt_reg.clone());
-                                        log::trace!(
-                                            "Step 2 for {}: Added {} to live in set",
-                                            basic_block.id,
-                                            src_virt_reg
-                                        )
-                                    }
+                    for phi in successor.phi() {
+                        for (src_label, src_operand) in phi.get_srcs() {
+                            if src_label == label {
+                                if let Operand::VirtualRegister(src_virt_reg) = src_operand {
+                                    live.insert(src_virt_reg.clone());
+                                    log::trace!(
+                                        "Step 2 for {}: Added {} to live in set",
+                                        basic_block.id,
+                                        src_virt_reg
+                                    )
                                 }
                             }
                         }
@@ -232,8 +225,8 @@ impl Pass for LifetimePass {
                 // added. This live range might be shortened later if the definition of the
                 // register is encountered.
                 for virt_reg in live.iter() {
-                    let from = basic_block.instructions.first().unwrap().get_idx();
-                    let to = basic_block.instructions.last().unwrap().get_idx();
+                    let from = basic_block.first_line();
+                    let to = basic_block.last_line();
                     let range = Range { from, to };
 
                     // Merge ranges
@@ -258,7 +251,7 @@ impl Pass for LifetimePass {
                 // Step 4:
                 //
                 // All operations of `basic_block` are processed in reverse order.
-                for instruction in basic_block.instructions.iter().rev() {
+                for instruction in basic_block.instructions().rev() {
                     // Step 4.1:
                     //
                     // All operations of `basic_block` are processed in reverse order. A definition
@@ -374,9 +367,6 @@ impl Pass for LifetimePass {
                             }
                         }
                         Instruction::Jmp(_) => {
-                            // Nothing to do here!
-                        }
-                        Instruction::Label(_) => {
                             // Nothing to do here!
                         }
                         Instruction::Lea(lea) => {
@@ -524,9 +514,6 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
-                        Instruction::Phi(_) => {
-                            // Nothing to do here!
-                        }
                         Instruction::Ret(_) => {
                             // Nothing to here!
                         }
@@ -615,7 +602,7 @@ impl Pass for LifetimePass {
                         Instruction::Add(add) => {
                             if let Some(Operand::VirtualRegister(src)) = add.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -643,7 +630,7 @@ impl Pass for LifetimePass {
                             for parameter in call.get_parameters() {
                                 if let Operand::VirtualRegister(src) = parameter {
                                     let range = Range {
-                                        from: basic_block.instructions.first().unwrap().get_idx(),
+                                        from: basic_block.first_line(),
                                         to: instruction.get_idx(),
                                     };
 
@@ -674,7 +661,7 @@ impl Pass for LifetimePass {
                         Instruction::Cmp(cmp) => {
                             if let Some(Operand::VirtualRegister(left_src)) = cmp.get_left_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -700,7 +687,7 @@ impl Pass for LifetimePass {
 
                             if let Some(Operand::VirtualRegister(right_src)) = cmp.get_right_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -727,7 +714,7 @@ impl Pass for LifetimePass {
                         Instruction::Jmp(jmp) => {
                             if let Some(Operand::VirtualRegister(condition)) = jmp.get_condition() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -753,7 +740,7 @@ impl Pass for LifetimePass {
 
                             if let Operand::VirtualRegister(target) = jmp.get_target() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -777,13 +764,10 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
-                        Instruction::Label(_) => {
-                            // Nothing to do here!
-                        }
                         Instruction::Lea(lea) => {
                             if let Some(Operand::VirtualRegister(src)) = lea.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -810,7 +794,7 @@ impl Pass for LifetimePass {
                         Instruction::Mov(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -837,7 +821,7 @@ impl Pass for LifetimePass {
                         Instruction::MovSx(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -864,7 +848,7 @@ impl Pass for LifetimePass {
                         Instruction::MovZx(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -888,16 +872,13 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
-                        Instruction::Phi(_) => {
-                            // Nothing to do here!
-                        }
                         Instruction::Ret(_) => {
                             // Nothing to here!
                         }
                         Instruction::Sub(sub) => {
                             if let Some(Operand::VirtualRegister(src)) = sub.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -924,7 +905,7 @@ impl Pass for LifetimePass {
                         Instruction::Push(push) => {
                             if let Some(Operand::VirtualRegister(src)) = push.get_src() {
                                 let range = Range {
-                                    from: basic_block.instructions.first().unwrap().get_idx(),
+                                    from: basic_block.first_line(),
                                     to: instruction.get_idx(),
                                 };
 
@@ -958,16 +939,10 @@ impl Pass for LifetimePass {
                 //
                 // The output operand of every Phi function is only removed from the set of live
                 // registers.
-                for instruction in basic_block.instructions.iter() {
-                    if let Instruction::Phi(instruction) = instruction {
-                        if let Some(Operand::VirtualRegister(dst)) = instruction.get_dst() {
-                            live.remove(&dst);
-                            log::trace!(
-                                "Step 5 of {}: Remove {} from live set",
-                                basic_block.id,
-                                dst
-                            );
-                        }
+                for phi in basic_block.phi() {
+                    if let Some(Operand::VirtualRegister(dst)) = phi.get_dst() {
+                        live.remove(&dst);
+                        log::trace!("Step 5 of {}: Remove {} from live set", basic_block.id, dst);
                     }
                 }
 
@@ -988,13 +963,10 @@ impl Pass for LifetimePass {
                     }
 
                     for virt_reg in live.iter() {
-                        let from = basic_block.instructions.first().unwrap().get_idx();
+                        let from = basic_block.first_line();
                         let to = func
                             .basic_block_by_id(natural_loop.back_edge().from())
-                            .instructions
-                            .last()
-                            .unwrap()
-                            .get_idx();
+                            .last_line();
                         let range = Range { from, to };
 
                         // Merge ranges

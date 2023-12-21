@@ -210,14 +210,11 @@ impl Pass for LoweringPass {
             //
             log::debug!("Lower instructions");
             for basic_block in function.basic_blocks.iter() {
-                // Insert new label
-                self.curr_function_mut()
-                    .append_instruction(Instruction::Label(
-                        basic_block_id_to_label
-                            .get(&basic_block.get_id())
-                            .unwrap()
-                            .clone(),
-                    ));
+                // Get label of basic block
+                let label = *basic_block_id_to_label.get(&basic_block.get_id()).unwrap();
+
+                // Create a new basic block
+                self.curr_function_mut().create_basic_block(label);
 
                 for instruction in basic_block.instructions.iter() {
                     match &*instruction.as_ref() {
@@ -489,14 +486,14 @@ impl Pass for LoweringPass {
                             }
 
                             // Generate phi instruction
-                            let phi = Instruction::Phi(Phi::new(srcs.into_iter(), dst));
+                            let phi = Phi::new(srcs.into_iter(), dst);
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
                                 phi
                             );
 
-                            self.curr_function_mut().append_instruction(phi);
+                            self.curr_function_mut().curr_basic_block_mut().add_phi(phi);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
                             log::warn!("Unoptimized switch instruction");
@@ -553,7 +550,14 @@ impl Pass for LoweringPass {
             // Update index of each instruction
             let mut idx = 0;
             for basic_block in self.curr_function_mut().basic_blocks_mut() {
-                for instruction in basic_block.instructions.iter_mut() {
+                for phi in basic_block.phi_mut() {
+                    phi.set_idx(idx);
+                }
+
+                basic_block.label_mut().set_idx(idx);
+                idx += 1;
+
+                for instruction in basic_block.instructions_mut() {
                     instruction.set_idx(idx);
                     idx += 1;
                 }
