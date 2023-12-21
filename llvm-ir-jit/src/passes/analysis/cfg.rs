@@ -42,20 +42,6 @@ impl CFG {
         writeln!(writer, "  ENTRY [shape=Mdiamond];")?;
         writeln!(writer, "  EXIT [shape=Msquare];")?;
 
-        // while let Some(basic_block) = unprocessed_basic_blocks.pop_first() {
-
-        //     for successor in self.get_successors(basic_block.clone()) {
-        //         write!(writer, "  ")?;
-        //         write_basic_block_name(writer, basic_block.clone())?;
-        //         write!(writer, " -> ")?;
-        //         write_basic_block_name(writer, successor.clone())?;
-        //         writeln!(writer, ";")?;
-
-        //         if !processed_basic_blocks.contains(successor) {
-        //             unprocessed_basic_blocks.insert(successor.clone());
-        //         }
-        //     }
-        // }
         for (pred, succs) in self.successors.iter() {
             for succ in succs {
                 writeln!(writer, "{} -> {};", pred, succ)?;
@@ -149,19 +135,17 @@ impl Pass for CFGPass {
             // Create lookup map from Label to BasicBlockID
             let mut label_to_basic_block_id = BTreeMap::new();
             for basic_block in func.regular_basic_blocks() {
-                let label = match basic_block.instructions.first() {
-                    Some(Instruction::Label(label)) => label,
-                    _ => panic!("First instruction of basic block must be a label!"),
-                };
+                let label = basic_block.label();
 
                 log::trace!("{}: {}", basic_block.id, label);
                 label_to_basic_block_id.insert(label, basic_block.id);
             }
 
-            for (i, bb) in func.regular_basic_blocks().enumerate() {
+            let mut basic_blocks_iter = func.regular_basic_blocks().peekable();
+            while let Some(bb) = basic_blocks_iter.next() {
                 let from_bb_id = bb.id;
 
-                match bb.instructions.last() {
+                match bb.terminator() {
                     Some(Instruction::Jmp(jmp)) => {
                         if let Operand::Label(label) = jmp.get_target() {
                             let to_bb_id = *label_to_basic_block_id.get(&label).unwrap();
@@ -170,7 +154,7 @@ impl Pass for CFGPass {
                         };
 
                         if let Some(_) = &jmp.get_condition() {
-                            let next_bb = &func.basic_blocks[i + 2];
+                            let next_bb = basic_blocks_iter.peek().unwrap();
                             let to_bb_id = next_bb.id;
                             log::trace!("{} -> {}", from_bb_id, to_bb_id);
                             cfg.add_edge(from_bb_id, to_bb_id);
@@ -189,7 +173,7 @@ impl Pass for CFGPass {
                 }
             }
 
-            if let Some(bb) = func.basic_blocks.get(1) {
+            if let Some(bb) = func.regular_basic_blocks().next() {
                 log::trace!("{} -> {}", ENTRY_BASIC_BLOCK.id, bb.id);
                 cfg.add_edge(ENTRY_BASIC_BLOCK.id, bb.id);
             } else {

@@ -16,7 +16,6 @@ pub struct Phi {
 
     /// Destination operand
     dst: Operand,
-
     /// Source operands
     srcs: Vec<(Label, Operand)>,
 }

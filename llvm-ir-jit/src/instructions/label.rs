@@ -4,15 +4,26 @@ use core::fmt::Display;
 use core::hash::Hash;
 
 use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
 
 /// Label pseudo-instruction/-operand
 #[derive(Debug, Clone, Copy)]
 pub struct Label {
-    pub(crate) idx: usize,
+    idx: usize,
 
     /// Unique label identifier (within the scope of the function).
     pub(crate) id: usize,
+}
+
+impl Label {
+    /// Create an unique label (within the scope of the function).
+    pub const fn new(id: usize) -> Self {
+        Self { idx: 0, id }
+    }
+
+    /// Get label identifier
+    pub const fn get_id(&self) -> usize {
+        self.id
+    }
 }
 
 impl PartialEq for Label {
@@ -48,10 +59,6 @@ impl Hash for Label {
 }
 
 impl LoweredInstruction for Label {
-    fn is_terminator(&self) -> bool {
-        false
-    }
-
     fn get_idx(&self) -> usize {
         self.idx
     }
@@ -60,19 +67,23 @@ impl LoweredInstruction for Label {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
+    fn get_dst(&self) -> Option<super::operand::Operand> {
         None
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
+    fn get_left_src(&self) -> Option<super::operand::Operand> {
         None
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
+    fn get_right_src(&self) -> Option<super::operand::Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<Operand> {
+    fn get_src(&self) -> Option<super::operand::Operand> {
         None
+    }
+
+    fn is_terminator(&self) -> bool {
+        false
     }
 }

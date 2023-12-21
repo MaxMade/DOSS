@@ -1,5 +1,3 @@
-//! [TODO:description]
-
 //! Just-In-Time compiler.
 
 use crate::alloc::string::ToString;
@@ -137,20 +135,30 @@ impl<'a> JITCompiler {
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
-                let instructions = basic_block
-                    .instructions
-                    .iter()
-                    .map(|instr| {
-                        let result = alloc::format!("{:04} {}", instr.get_idx(), instr);
-                        result
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\\l");
+                let mut instructions = Vec::new();
+                instructions.push(alloc::format!(
+                    "{:04} {}:",
+                    basic_block.label().get_idx(),
+                    basic_block.label()
+                ));
+                for phi in basic_block.phi() {
+                    instructions.push(alloc::format!("{:04} {}:", phi.get_idx(), phi));
+                }
+                for instruction in basic_block.instructions() {
+                    instructions.push(alloc::format!(
+                        "{:04} {}",
+                        instruction.get_idx(),
+                        instruction
+                    ));
+                }
 
                 writeln!(
                     writer,
                     "    {}_{} [label=\"{}\\l | {}\\l\"];",
-                    function.identifier, basic_block.id, basic_block.id, instructions
+                    function.identifier,
+                    basic_block.id,
+                    basic_block.id,
+                    instructions.join("\\l")
                 )
                 .unwrap();
             }
@@ -202,24 +210,30 @@ impl<'a> JITCompiler {
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
-                let instructions = basic_block
-                    .instructions
-                    .iter()
-                    .map(|instr| {
-                        let result = alloc::format!("{:04} {}", instr.get_idx(), instr);
-                        result
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\\l");
+                let mut instructions = Vec::new();
+                instructions.push(alloc::format!(
+                    "{:04} {}:",
+                    basic_block.label().get_idx(),
+                    basic_block.label()
+                ));
+                for phi in basic_block.phi() {
+                    instructions.push(alloc::format!("{:04} {}:", phi.get_idx(), phi));
+                }
+                for instruction in basic_block.instructions() {
+                    instructions.push(alloc::format!(
+                        "{:04} {}",
+                        instruction.get_idx(),
+                        instruction
+                    ));
+                }
 
                 writeln!(
                     writer,
-                    "    {}_{} [label=\"{} (DFS: {})\\l | {}\\l\"];",
+                    "    {}_{} [label=\"{}\\l | {}\\l\"];",
                     function.identifier,
                     basic_block.id,
                     basic_block.id,
-                    dfs.get_in_order_num(basic_block.id),
-                    instructions
+                    instructions.join("\\l")
                 )
                 .unwrap();
             }
@@ -267,20 +281,30 @@ impl<'a> JITCompiler {
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
-                let instructions = basic_block
-                    .instructions
-                    .iter()
-                    .map(|instr| {
-                        let result = alloc::format!("{:04} {}", instr.get_idx(), instr);
-                        result
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\\l");
+                let mut instructions = Vec::new();
+                instructions.push(alloc::format!(
+                    "{:04} {}:",
+                    basic_block.label().get_idx(),
+                    basic_block.label()
+                ));
+                for phi in basic_block.phi() {
+                    instructions.push(alloc::format!("{:04} {}:", phi.get_idx(), phi));
+                }
+                for instruction in basic_block.instructions() {
+                    instructions.push(alloc::format!(
+                        "{:04} {}",
+                        instruction.get_idx(),
+                        instruction
+                    ));
+                }
 
                 writeln!(
                     writer,
                     "    {}_{} [label=\"{}\\l | {}\\l\"];",
-                    function.identifier, basic_block.id, basic_block.id, instructions
+                    function.identifier,
+                    basic_block.id,
+                    basic_block.id,
+                    instructions.join("\\l")
                 )
                 .unwrap();
             }
@@ -310,9 +334,55 @@ impl<'a> JITCompiler {
 
             let lifetime = self.lifetimes.get(&function.identifier).unwrap();
 
-            for basic_block in function.basic_blocks() {
-                for instruction in &basic_block.instructions {
-                    // Dump instruction
+            // Dump label and phi functions
+            for basic_block in function.regular_basic_blocks() {
+                // Dump label
+                writeln!(writer, "    <TR>").unwrap();
+                writeln!(
+                    writer,
+                    "      <TD align=\"left\">{:04} {}</TD>",
+                    basic_block.label().get_idx(),
+                    basic_block.label()
+                )
+                .unwrap();
+
+                // Dump live variables
+                let mut live_virt_regs = Vec::new();
+                for virt_reg in function.virtual_registers() {
+                    let ranges = lifetime.life_times.get(virt_reg).unwrap();
+                    if ranges
+                        .iter()
+                        .any(|range| range.contains(basic_block.first_line()))
+                    {
+                        live_virt_regs.push(virt_reg.clone());
+                    }
+                }
+                writeln!(
+                    writer,
+                    "      <TD>[{}]</TD>",
+                    live_virt_regs
+                        .iter()
+                        .map(|var| var.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+                .unwrap();
+
+                // Dump phi functions
+                writeln!(
+                    writer,
+                    "      <TD>[{}]</TD>",
+                    basic_block
+                        .phi()
+                        .map(|phi| phi.to_string())
+                        .collect::<Vec<_>>()
+                        .join("\\l")
+                )
+                .unwrap();
+                writeln!(writer, "    </TR>").unwrap();
+
+                // Dump instructions
+                for instruction in basic_block.instructions() {
                     writeln!(writer, "    <TR>").unwrap();
                     writeln!(
                         writer,
