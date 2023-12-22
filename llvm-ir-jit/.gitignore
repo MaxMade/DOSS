@@ -1,3 +1,4 @@
 /target
+/lowered_code
 *.o
 *.elf
