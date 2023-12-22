@@ -709,7 +709,7 @@ impl LinearScanPass {
         }
     }
 
-    fn update_func(&mut self, func: &mut Function) {
+    fn assign_phys_reg(&mut self, func: &mut Function) {
         log::debug!("Step 1: Assign physical registers");
         // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
         let mut virt_to_phys = BTreeMap::new();
@@ -963,23 +963,6 @@ impl LinearScanPass {
                 }
             }
         }
-
-        // Step 2: Update line numbering
-        log::debug!("Step 2 of Resolution: Remove all phi functions");
-        let mut line = 0;
-        for basic_block in func.basic_blocks_mut() {
-            for phi in basic_block.phi_mut() {
-                phi.set_idx(line);
-            }
-
-            basic_block.label_mut().set_idx(line);
-            line += 1;
-
-            for instruction in basic_block.instructions_mut() {
-                instruction.set_idx(line);
-                line += 1;
-            }
-        }
     }
 }
 
@@ -1021,7 +1004,10 @@ impl Pass for LinearScanPass {
                 "Assign allocated physical register to \"{}\"",
                 func.identifier
             );
-            self.update_func(&mut func);
+            self.assign_phys_reg(&mut func);
+
+            log::debug!("Update line numbering of \"{}\"", func.identifier);
+            func.update_line_numbers();
 
             // Mark function as processed
             updated_functions.push(func);

@@ -548,20 +548,7 @@ impl Pass for LoweringPass {
             }
 
             // Update index of each instruction
-            let mut idx = 0;
-            for basic_block in self.curr_function_mut().basic_blocks_mut() {
-                for phi in basic_block.phi_mut() {
-                    phi.set_idx(idx);
-                }
-
-                basic_block.label_mut().set_idx(idx);
-                idx += 1;
-
-                for instruction in basic_block.instructions_mut() {
-                    instruction.set_idx(idx);
-                    idx += 1;
-                }
-            }
+            self.curr_function_mut().update_line_numbers();
 
             self.reset_state();
         }
