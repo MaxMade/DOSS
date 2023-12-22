@@ -14,8 +14,8 @@ pub type InOrderNum = usize;
 
 /// Abstraction of stable Depth-First-Search Result.
 ///
-/// The [Control-Flow-Graph](crate::analysis::cfg::CFG) is processed in a top-down manner and
-/// strictly sorted by the basic block ID. This results in a stable DFS.
+/// The [Control-Flow-Graph](crate::passes::analysis::cfg::CFG) is processed in a top-down manner
+/// and strictly sorted by the basic block ID. This results in a stable DFS.
 #[derive(Debug)]
 pub struct DFS {
     pub(crate) list: vec::Vec<BasicBlockID>,

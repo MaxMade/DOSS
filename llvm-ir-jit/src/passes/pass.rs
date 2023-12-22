@@ -17,7 +17,7 @@ pub trait Pass: Debug {
     /// Get a list of required dependencies.
     ///
     /// `Pass`es are rarely stand-alone, but build on each other.
-    /// [`required_passes`](crate::passes::pass::required_passes) allows to state required passes
+    /// [`required_passes`](crate::passes::pass::Pass::required_passes) allows to state required passes
     /// which must have finished before. Each of those dependencies
     /// is represent as one item.
     fn required_passes(&self) -> &[PassIdentifier];
@@ -26,7 +26,7 @@ pub trait Pass: Debug {
     ///
     /// [Transformations](crate::passes::transformations) will inevitably change the internal state
     /// of the intermediate code. Thus, previous analysis results may be become invalid and must be
-    /// repeated. The [`requires_invalidation`](crate::passes::pass::requires_invalidation)
+    /// repeated. The [`requires_invalidation`](crate::passes::pass::Pass::requires_invalidation)
     /// function will return `true` if that is the case.
     fn requires_invalidation(&self) -> bool;
 
@@ -76,7 +76,7 @@ impl Display for PassIdentifier {
     }
 }
 
-/// Error associated with the [`Pass`] and [`PassManager`].
+/// Error associated with the [`Pass`] and [`PassManager`](crate::passes::manager::PassManager).
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum PassError {
     /// Multiple passes registered with same [`PassIdentifier`].
