@@ -120,6 +120,11 @@ impl BasicBlock {
     /// typically refer to its terminator instruction. Some passes rely on the
     /// existance of a terminator Instruction at the end of each basic block.
     ///
+    /// # Caution
+    /// This function will **not** update the line nubmering. An explicit call of
+    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers)
+    /// is necessary.
+    ///
     /// # Panics
     /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
     /// `panic!` will be triggered. `0` is reserved for the label associated with the basic block.
@@ -144,6 +149,11 @@ impl BasicBlock {
     /// refer to its terminator instruction. Some passes rely on the existance of a terminator
     /// Instruction at the end of each basic block.
     ///
+    /// # Caution
+    /// This function will **not** update the line nubmering. An explicit call of
+    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers)
+    /// is necessary.
+    ///
     /// # Panics
     /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
     /// `panic!` will be triggered. `0` is reserved for the label associated with the basic block.
@@ -162,6 +172,11 @@ impl BasicBlock {
     }
 
     /// Append instruction to basic block
+    ///
+    /// # Caution
+    /// This function will **not** update the line nubmering. An explicit call of
+    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers)
+    /// is necessary.
     ///
     /// # Safety
     /// This functions allows to update last instruction of the basic block which

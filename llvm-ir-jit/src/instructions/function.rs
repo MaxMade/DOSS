@@ -129,6 +129,11 @@ impl Function {
     }
 
     /// Append a new instruction to last (non-exit) basic_block of function.
+    ///
+    /// # Caution
+    ///
+    /// This function will **not** update the line nubmering. An explicit call of
+    /// `update_line_numbers` is necessary.
     pub fn append_instruction(&mut self, instruction: Instruction) {
         if let Some(prev_instruction) = self.curr_basic_block().terminator() {
             // Create a new basic block
@@ -218,6 +223,24 @@ impl Function {
         assert!(self.basic_blocks.len() > 2);
         let idx = self.basic_blocks.len() - 2;
         &mut self.basic_blocks[idx]
+    }
+
+    /// Explicitly update line numbering after insertion/deletion.
+    pub fn update_line_numbers(&mut self) {
+        let mut line = 0;
+        for basic_block in self.basic_blocks_mut() {
+            for phi in basic_block.phi_mut() {
+                phi.set_idx(line);
+            }
+
+            basic_block.label_mut().set_idx(line);
+            line += 1;
+
+            for instruction in basic_block.instructions_mut() {
+                instruction.set_idx(line);
+                line += 1;
+            }
+        }
     }
 }
 
