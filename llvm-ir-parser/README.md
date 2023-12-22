@@ -1,23 +1,38 @@
-# LLVM IR JIT
+# LLVM IR Parser
 
-An interpreter/just-in-time compiler<sup>1</sup> targeting LLVM IR with minimal dependencies written in Rust.
+A parser targeting LLVM IR with minimal dependencies written in Rust.
 
-TODO.
+The *LLVM IR Parser* reads an LLVM bitcode module and turns it into an addressable
+in-memory representation without linking against the LLVM project itself.
+The crate is `#![no_std]` and needs nothing beyond `alloc`, so it also runs in
+freestanding environments such as an operating-system kernel; the command-line binary
+is an optional convenience behind the `bin` feature.
 
-<sup>1</sup> Currently, the project is working on the LLVM IR interpreter. The JIT compiler will be part of future development.
+Reading a module proceeds in three stages.
+`src/parser/` walks the bit stream and decodes the abbreviations, blocks and records
+that make up the bitcode container.
+`src/internal_bitcode/` assembles those records into provisional entities whose
+operands are still numeric references.
+`src/resolve/` finally rewrites the references into direct links and yields the public
+representation in `src/bitcode/`: types, constants, global variables, functions, basic
+blocks, instructions, metadata and inline assembly.
+
+The decoded record layouts follow LLVM 15; modules emitted by later releases are read
+as far as they stay within the records the decoder knows, which has been exercised up
+to LLVM 18.1.6.
 
 ## Workflow
 
-The *LLVM IR JIT* relies heavily on `cargo` as being the default package manager for Rust.
+The *LLVM IR Parser* relies heavily on `cargo` as being the default package manager for Rust.
 `cargo` will cover almost every aspect of the development workflow.
 Therefore, the following should serve as a short introduction.
 
 ### Building the Project
 
-To comfortably build the *LLVM IR JIT* project, the `cargo build` subcommand may be invoked.
+To comfortably build the *LLVM IR Parser* project, the `cargo build` subcommand may be invoked.
 This may automatically create a new directory `target` in the project root.
 By default, `cargo` will compile the local package and all of its dependencies as a debug build.
-The final binary will be located at `target/debug/llvm-ir-jit`.
+The final binary will be located at `target/debug/llvm-ir-parser`.
 For an optimized build, the `--release` flag may be passed.
 
 ```sh
@@ -27,10 +42,10 @@ cargo build
 cargo build --release
 ```
 
-### Running `llvm-ir-jit`
+### Running `llvm-ir-parser`
 
 There exist primarily two methods for executing the built binary:
-Either the output file (e.g. `target/debug/llvm-ir-jit`) may be invoked directly, or the binary is started using `cargo run` as a convenient wrapper script.
+Either the output file (e.g. `target/debug/llvm-ir-parser`) may be invoked directly, or the binary is started using `cargo run` as a convenient wrapper script.
 The second approach has the major advantage that any change to the sources will automatically trigger a new build process.
 
 ```sh
@@ -39,7 +54,7 @@ cargo run -- -v --dump-ir tests_inputs/main_return_argc/test.bc
 
 ### Running the Tests
 
-The *LLVM IR JIT* project uses automated tests to ensure functionality and code quality.
+The *LLVM IR Parser* project uses automated tests to ensure functionality and code quality.
 The test input files are located at `tests_inputs/` and structured according to the tested crate (or file).
 Additionally, test cases may be directly embedded within the documentation comments to directly provide an example use case.
 Those test cases are checked if the `--doc` flag is passed to `cargo test`.
@@ -79,7 +94,7 @@ To start the debugging session, the debug-build should be used.
 **Caution**: Unlike `cargo`, `rust-gdb` will **not** recompile the package upon change.
 
 ```sh
-rust-gdb target/debug/llvm-ir-jit
+rust-gdb target/debug/llvm-ir-parser
 ```
 
 ## Resources
