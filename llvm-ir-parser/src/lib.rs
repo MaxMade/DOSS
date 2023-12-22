@@ -2,7 +2,9 @@
 
 #![no_std]
 #![warn(missing_docs)]
+#![allow(internal_features)]
 #![feature(error_in_core)]
+#![feature(lang_items)]
 
 extern crate alloc;
 
