@@ -1,7 +1,6 @@
 //! Abstraction of a function.
 
 use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
 use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
@@ -29,7 +28,6 @@ pub struct Function {
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
-    flag_virt_regs: BTreeSet<VirtualRegister>,
     parameter_virt_regs: BTreeMap<VirtualRegister, usize>,
     labels: Vec<Label>,
 }
@@ -84,7 +82,6 @@ impl Function {
             identifier,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
-            flag_virt_regs: BTreeSet::new(),
             parameter_virt_regs: BTreeMap::new(),
             labels: Vec::new(),
             basic_blocks: alloc::vec![ENTRY_BASIC_BLOCK.clone(), EXIT_BASIC_BLOCK.clone()],
@@ -135,7 +132,7 @@ impl Function {
     /// This function will **not** update the line nubmering. An explicit call of
     /// `update_line_numbers` is necessary.
     pub fn append_instruction(&mut self, instruction: Instruction) {
-        if let Some(prev_instruction) = self.curr_basic_block().terminator() {
+        if let Some(_) = self.curr_basic_block().terminator() {
             // Create a new basic block
             let label = self.allocate_label();
             self.create_basic_block(label);

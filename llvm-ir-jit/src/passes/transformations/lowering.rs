@@ -9,7 +9,6 @@ use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
-use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::jmp::Predicate;
 use crate::instructions::mov::Mov;
@@ -127,10 +126,6 @@ impl LoweringPass {
             llvm_ir_parser::bitcode::constant::Constant::Data { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => todo!(),
         }
-    }
-
-    fn curr_function(&self) -> &Function {
-        self.functions.last().unwrap()
     }
 
     fn curr_function_mut(&mut self) -> &mut Function {
