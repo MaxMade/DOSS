@@ -2,7 +2,7 @@
 
 use core::fmt::Display;
 
-use super::operand::Operand;
+use crate::assembly::operand::Operand;
 
 /// `PUSH` instruction
 pub struct Push {

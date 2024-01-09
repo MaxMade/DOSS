@@ -2,4 +2,5 @@
 
 pub mod operand;
 
+pub mod pop;
 pub mod push;
