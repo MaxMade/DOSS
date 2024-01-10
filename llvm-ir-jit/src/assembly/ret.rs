@@ -3,6 +3,7 @@
 use core::fmt::Display;
 
 /// `RET` instruction
+#[derive(Debug, Clone)]
 pub struct Ret {}
 
 impl Ret {

@@ -5,6 +5,7 @@ use core::fmt::Display;
 use crate::assembly::operand::Operand;
 
 /// `MOV` instruction
+#[derive(Debug, Clone)]
 pub struct Mov {
     src: Operand,
     dst: Operand,
