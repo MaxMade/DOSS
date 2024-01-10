@@ -1,5 +1,6 @@
 //! Abstractions for x86_64 assembly.
 
+pub mod instruction;
 pub mod operand;
 
 pub mod mov;
