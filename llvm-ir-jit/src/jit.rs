@@ -428,6 +428,17 @@ impl<'a> JITCompiler {
 
     /// Dump assembler (in AT&T syntax).
     pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
-        todo!();
+        // Add new global variable
+        for global_var in self.lowered_global_symbols.iter() {
+            todo!("Reserve new global variable \"{}\"", global_var);
+        }
+
+        for (func, assembly) in self.assembly.iter() {
+            writeln!(writer, "{}:", func).unwrap();
+
+            for instruction in assembly {
+                writeln!(writer, "  {}:", instruction).unwrap();
+            }
+        }
     }
 }
