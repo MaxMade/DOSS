@@ -346,9 +346,8 @@ impl Pass for AsmGenPass {
                         crate::instructions::instruction::Instruction::MovZx(_) => todo!(),
                         crate::instructions::instruction::Instruction::Push(_) => todo!(),
                         crate::instructions::instruction::Instruction::Pop(_) => todo!(),
-                        crate::instructions::instruction::Instruction::Ret(lir_ret) => {
-                            let asm_ret = AsmInstruction::Ret(AsmRet::new());
-                            asm_instructions.push(asm_ret);
+                        crate::instructions::instruction::Instruction::Ret(_) => {
+                            // Nothing to do here - RET is handled by function epilogue
                         }
                         crate::instructions::instruction::Instruction::Sub(_) => todo!(),
                     }
@@ -368,8 +367,13 @@ impl Pass for AsmGenPass {
                 AsmRegister::RBP,
             ))));
 
+            // ret
+            asm_instructions.push(AsmInstruction::Ret(AsmRet::new()));
+
             assembly.insert(identifier.clone(), asm_instructions);
         }
+
+        jit.assembly = assembly;
 
         Ok(())
     }
