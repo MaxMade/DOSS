@@ -186,6 +186,11 @@ impl Function {
         self.basic_blocks[range].iter_mut()
     }
 
+    /// Get an iterator over each [`LocalSymbol`] (aka. memory operands).
+    pub fn local_symbols(&self) -> Iter<'_, LocalSymbol> {
+        self.symbols.iter()
+    }
+
     /// Find [`BasicBlock`] by its [`BasicBlockID`].
     ///
     /// # Panics
