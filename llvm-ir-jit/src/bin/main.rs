@@ -15,6 +15,7 @@ use llvm_ir_jit::passes::analysis::dom::DomTreePass;
 use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
 use llvm_ir_jit::passes::analysis::loops::LoopsPass;
 use llvm_ir_jit::passes::manager::PassManager;
+use llvm_ir_jit::passes::transformations::asm_gen::AsmGenPass;
 use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -66,6 +67,10 @@ struct Cli {
     /// Dump dominator tree
     #[clap(long, value_parser, value_name = "dump-dom")]
     dump_dom: Option<String>,
+
+    /// Dump dominator tree
+    #[clap(long, value_parser, value_name = "dump-asm")]
+    dump_asm: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -152,6 +157,9 @@ fn main() -> process::ExitCode {
 
     let linear_scan = LinearScanPass::new();
     pass_manager.register_pass(linear_scan);
+
+    let asm_gen = AsmGenPass::new();
+    pass_manager.register_pass(asm_gen);
 
     // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);
@@ -254,6 +262,24 @@ fn main() -> process::ExitCode {
         };
         let mut file = WriteAdapter(file);
         jit.dump_lifetimes(&mut file);
+    }
+
+    // Dump Lifetimes (if necessary)
+    if let Some(file_name) = cli.dump_asm {
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .open(file_name.as_str())
+        {
+            Ok(file) => file,
+            Err(err) => {
+                log::error!("Unable to open file {}: {}", file_name, err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+        let mut file = WriteAdapter(file);
+        jit.dump_asm(&mut file);
     }
 
     // TODO: Start JIT

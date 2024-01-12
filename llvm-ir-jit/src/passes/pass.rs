@@ -59,6 +59,8 @@ pub enum PassIdentifier {
     RegisterAllocation,
     /// Transformation pass to deconstruct SSA form (elimination of Phi functions)
     SSADeconstruction,
+    /// Transformation pass to generate assembly output
+    AsmGeneration,
 }
 
 impl Display for PassIdentifier {
@@ -72,6 +74,7 @@ impl Display for PassIdentifier {
             PassIdentifier::Lifetime => write!(f, "Lifetime Analysis"),
             PassIdentifier::RegisterAllocation => write!(f, "Register Allocation"),
             PassIdentifier::SSADeconstruction => write!(f, "SSA Deconstruction"),
+            PassIdentifier::AsmGeneration => write!(f, "Assembler generation"),
         }
     }
 }
