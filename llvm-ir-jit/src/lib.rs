@@ -6,6 +6,7 @@
 
 extern crate alloc;
 
+pub mod arch;
 pub mod assembly;
 pub mod instructions;
 pub mod jit;

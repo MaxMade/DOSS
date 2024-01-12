@@ -9,6 +9,7 @@ use alloc::fmt;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
+use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::instructions::basic_block::{ENTRY_BASIC_BLOCK_ID, EXIT_BASIC_BLOCK_ID};
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
@@ -47,6 +48,9 @@ pub struct JITCompiler {
 
     /// Lifetime information for each function
     pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetime>,
+
+    /// Generated assembler
+    pub(crate) assembly: BTreeMap<FunctionIdentifer, Vec<AsmInstruction>>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -79,6 +83,7 @@ impl<'a> JITCompiler {
             doms: BTreeMap::new(),
             loops: BTreeMap::new(),
             lifetimes: BTreeMap::new(),
+            assembly: BTreeMap::new(),
         }
     }
 
@@ -419,5 +424,10 @@ impl<'a> JITCompiler {
             writeln!(writer, "  </TABLE>>];").unwrap();
         }
         writeln!(writer, "}}").unwrap();
+    }
+
+    /// Dump assembler (in AT&T syntax).
+    pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
+        todo!();
     }
 }
