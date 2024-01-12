@@ -324,6 +324,23 @@ impl Display for Memory {
     }
 }
 
+/// Label Pseudo-Operand
+#[derive(Debug, Clone, Copy)]
+pub struct Label(usize);
+
+impl Label {
+    /// Create a new label from unique identifier (in scope of current function).
+    pub const fn new(identifier: usize) -> Self {
+        Self(identifier)
+    }
+}
+
+impl Display for Label {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, ".L{}", self.0)
+    }
+}
+
 /// Scaling factor for memory operands
 #[derive(Debug, Clone, Copy)]
 pub enum Operand {
@@ -333,6 +350,8 @@ pub enum Operand {
     Immediate(Immediate),
     /// Memory operand
     Memory(Memory),
+    /// Label Pseudo-Operand
+    Label(Label),
 }
 
 impl Display for Operand {
@@ -341,6 +360,7 @@ impl Display for Operand {
             Operand::Register(register) => write!(f, "{}", register),
             Operand::Immediate(immediate) => write!(f, "{}", immediate),
             Operand::Memory(memory) => write!(f, "{}", memory),
+            Operand::Label(label) => write!(f, "{}", label),
         }
     }
 }

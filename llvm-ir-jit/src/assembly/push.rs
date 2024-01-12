@@ -5,6 +5,7 @@ use core::fmt::Display;
 use crate::assembly::operand::Operand;
 
 /// `PUSH` instruction
+#[derive(Debug, Clone)]
 pub struct Push {
     operand: Operand,
 }
