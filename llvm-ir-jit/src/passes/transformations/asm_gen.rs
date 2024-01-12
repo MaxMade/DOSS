@@ -252,16 +252,22 @@ impl Pass for AsmGenPass {
     }
 
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[]
+        &[
+            PassIdentifier::Lowering,
+            PassIdentifier::RegisterAllocation,
+            PassIdentifier::SSADeconstruction,
+        ]
     }
 
     fn requires_invalidation(&self) -> bool {
-        true
+        false
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         let mut assembly = BTreeMap::new();
         for func in jit.lowered_functions.iter() {
+            log::info!("Generate assembly for function \"{}\"", func.identifier);
+
             // Get function identifier
             let identifier = &func.identifier;
 
@@ -286,13 +292,15 @@ impl Pass for AsmGenPass {
                 let size = local_symbol.size;
 
                 // Meet required alignment
-                stack_frame_size = (stack_frame_size + alignment - 1) & (alignment - 1);
+                stack_frame_size = (stack_frame_size + alignment - 1) & !(alignment - 1);
+
+                log::trace!("Local Symbol \"{}\" (size: {}, alignment: {}) at -{}(%rbp)", local_symbol, size, alignment, stack_frame_size);
 
                 stack_frame.insert(*local_symbol, stack_frame_size);
                 stack_frame_size += size;
             }
             stack_frame_size = (stack_frame_size + arch::STACK_ALIGNMENT as u32 - 1)
-                & (arch::STACK_ALIGNMENT as u32 - 1);
+                & !(arch::STACK_ALIGNMENT as u32 - 1);
 
             // Generate function prologue:
             let mut asm_instructions = Vec::new();

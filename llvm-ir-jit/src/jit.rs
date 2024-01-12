@@ -437,7 +437,14 @@ impl<'a> JITCompiler {
             writeln!(writer, "{}:", func).unwrap();
 
             for instruction in assembly {
-                writeln!(writer, "  {}:", instruction).unwrap();
+                match instruction {
+                    AsmInstruction::Label(_) => {
+                        writeln!(writer, "  {}:", instruction).unwrap();
+                    }
+                    _ => {
+                        writeln!(writer, "    {}", instruction).unwrap();
+                    }
+                }
             }
         }
     }
