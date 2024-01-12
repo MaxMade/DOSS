@@ -5,6 +5,7 @@ use core::fmt::Display;
 use crate::assembly::operand::Operand;
 
 /// `POP` instruction
+#[derive(Debug, Clone)]
 pub struct Pop {
     operand: Operand,
 }
