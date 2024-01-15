@@ -244,6 +244,22 @@ pub enum PhysicalRegister {
     EBP,
     /// The 32-bit `ESP` register.
     ESP,
+    /// The 32-bit `R8D` register.
+    R8D,
+    /// The 32-bit `R9D` register.
+    R9D,
+    /// The 32-bit `R10D` register.
+    R10D,
+    /// The 32-bit `R11D` register.
+    R11D,
+    /// The 32-bit `R12D` register.
+    R12D,
+    /// The 32-bit `R13D` register.
+    R13D,
+    /// The 32-bit `R14D` register.
+    R14D,
+    /// The 32-bit `R15D` register.
+    R15D,
     /// The 32-bit `EIP` register.
     EIP,
     /// The 32-bit `EFLAGS` register.
@@ -265,78 +281,461 @@ pub enum PhysicalRegister {
     BP,
     /// The 16-bit `SP` register.
     SP,
-    /// The 32-bit `IP` register.
+    /// The 16-bit `R8W` register.
+    R8W,
+    /// The 16-bit `R9W` register.
+    R9W,
+    /// The 16-bit `R10W` register.
+    R10W,
+    /// The 16-bit `R11W` register.
+    R11W,
+    /// The 16-bit `R12W` register.
+    R12W,
+    /// The 16-bit `R13W` register.
+    R13W,
+    /// The 16-bit `R14W` register.
+    R14W,
+    /// The 16-bit `R15W` register.
+    R15W,
+    /// The 16-bit `IP` register.
     IP,
-    /// The 32-bit `FLAGS` register.
+    /// The 16-bit `FLAGS` register.
     FLAGS,
 
-    /// The 8-bit `AL` register.
-    AL,
-    /// The 8-bit `BL` register.
-    BL,
-    /// The 8-bit `CL` register.
-    CL,
-    /// The 8-bit `DL` register.
-    DL,
-    /// The 8-bit `AH` register.
+    /// The 8-bit `AH` register (upper 8-bit).
     AH,
-    /// The 8-bit `BH` register.
+    /// The 8-bit `BH` register (upper 8-bit).
     BH,
-    /// The 8-bit `CH` register.
+    /// The 8-bit `CH` register (upper 8-bit).
     CH,
-    /// The 8-bit `DH` register.
+    /// The 8-bit `DH` register (upper 8-bit).
     DH,
+    /// The 8-bit `AL` register (lower 8-bit).
+    AL,
+    /// The 8-bit `BL` register (lower 8-bit).
+    BL,
+    /// The 8-bit `CL` register (lower 8-bit).
+    CL,
+    /// The 8-bit `DL` register (lower 8-bit).
+    DL,
+    /// The 8-bit `SIL` register (lower 8-bit).
+    SIL,
+    /// The 8-bit `DIL` register (lower 8-bit).
+    DIL,
+    /// The 8-bit `BPL` register (lower 8-bit).
+    BPL,
+    /// The 8-bit `SPL` register (lower 8-bit).
+    SPL,
+    /// The 8-bit `R8B` register (lower 8-bit).
+    R8B,
+    /// The 8-bit `R9B` register (lower 8-bit).
+    R9B,
+    /// The 8-bit `R10B` register (lower 8-bit).
+    R10B,
+    /// The 8-bit `R11B` register (lower 8-bit).
+    R11B,
+    /// The 8-bit `R12B` register (lower 8-bit).
+    R12B,
+    /// The 8-bit `R13B` register (lower 8-bit).
+    R13B,
+    /// The 8-bit `R14B` register (lower 8-bit).
+    R14B,
+    /// The 8-bit `R15B` register (lower 8-bit).
+    R15B,
+}
+
+impl PhysicalRegister {
+    /// Return equivalent register of appropriate size.
+    pub fn resize(self, size: usize) -> PhysicalRegister {
+        match size {
+            1 => match self {
+                PhysicalRegister::RAX
+                | PhysicalRegister::EAX
+                | PhysicalRegister::AX
+                | PhysicalRegister::AH
+                | PhysicalRegister::AL => PhysicalRegister::AL,
+                PhysicalRegister::RBX
+                | PhysicalRegister::EBX
+                | PhysicalRegister::BX
+                | PhysicalRegister::BH
+                | PhysicalRegister::BL => PhysicalRegister::BL,
+                PhysicalRegister::RCX
+                | PhysicalRegister::ECX
+                | PhysicalRegister::CX
+                | PhysicalRegister::CH
+                | PhysicalRegister::CL => PhysicalRegister::CL,
+                PhysicalRegister::RDX
+                | PhysicalRegister::EDX
+                | PhysicalRegister::DX
+                | PhysicalRegister::DH
+                | PhysicalRegister::DL => PhysicalRegister::DL,
+                PhysicalRegister::RDI
+                | PhysicalRegister::EDI
+                | PhysicalRegister::DI
+                | PhysicalRegister::DIL => PhysicalRegister::DL,
+                PhysicalRegister::RSI
+                | PhysicalRegister::ESI
+                | PhysicalRegister::SI
+                | PhysicalRegister::SIL => PhysicalRegister::SIL,
+                PhysicalRegister::RBP
+                | PhysicalRegister::EBP
+                | PhysicalRegister::BP
+                | PhysicalRegister::BPL => PhysicalRegister::BPL,
+                PhysicalRegister::RSP
+                | PhysicalRegister::ESP
+                | PhysicalRegister::SP
+                | PhysicalRegister::SPL => PhysicalRegister::SPL,
+                PhysicalRegister::R8
+                | PhysicalRegister::R8D
+                | PhysicalRegister::R8W
+                | PhysicalRegister::R8B => PhysicalRegister::R8B,
+                PhysicalRegister::R9
+                | PhysicalRegister::R9D
+                | PhysicalRegister::R9W
+                | PhysicalRegister::R9B => PhysicalRegister::R9B,
+                PhysicalRegister::R10
+                | PhysicalRegister::R10D
+                | PhysicalRegister::R10W
+                | PhysicalRegister::R10B => PhysicalRegister::R10B,
+                PhysicalRegister::R11
+                | PhysicalRegister::R11D
+                | PhysicalRegister::R11W
+                | PhysicalRegister::R11B => PhysicalRegister::R11B,
+                PhysicalRegister::R12
+                | PhysicalRegister::R12D
+                | PhysicalRegister::R12W
+                | PhysicalRegister::R12B => PhysicalRegister::R12B,
+                PhysicalRegister::R13
+                | PhysicalRegister::R13D
+                | PhysicalRegister::R13W
+                | PhysicalRegister::R13B => PhysicalRegister::R13B,
+                PhysicalRegister::R14
+                | PhysicalRegister::R14D
+                | PhysicalRegister::R14W
+                | PhysicalRegister::R14B => PhysicalRegister::R14B,
+                PhysicalRegister::R15
+                | PhysicalRegister::R15D
+                | PhysicalRegister::R15W
+                | PhysicalRegister::R15B => PhysicalRegister::R15B,
+                PhysicalRegister::RIP | PhysicalRegister::EIP | PhysicalRegister::IP => {
+                    panic!("Unable to convert {} to 8-bit equivalent register", self)
+                }
+                PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
+                    panic!("Unable to convert {} to 8-bit equivalent register", self)
+                }
+            },
+            2 => match self {
+                PhysicalRegister::RAX
+                | PhysicalRegister::EAX
+                | PhysicalRegister::AX
+                | PhysicalRegister::AH
+                | PhysicalRegister::AL => PhysicalRegister::AX,
+                PhysicalRegister::RBX
+                | PhysicalRegister::EBX
+                | PhysicalRegister::BX
+                | PhysicalRegister::BH
+                | PhysicalRegister::BL => PhysicalRegister::BX,
+                PhysicalRegister::RCX
+                | PhysicalRegister::ECX
+                | PhysicalRegister::CX
+                | PhysicalRegister::CH
+                | PhysicalRegister::CL => PhysicalRegister::CX,
+                PhysicalRegister::RDX
+                | PhysicalRegister::EDX
+                | PhysicalRegister::DX
+                | PhysicalRegister::DH
+                | PhysicalRegister::DL => PhysicalRegister::DX,
+                PhysicalRegister::RDI
+                | PhysicalRegister::EDI
+                | PhysicalRegister::DI
+                | PhysicalRegister::DIL => PhysicalRegister::DI,
+                PhysicalRegister::RSI
+                | PhysicalRegister::ESI
+                | PhysicalRegister::SI
+                | PhysicalRegister::SIL => PhysicalRegister::SI,
+                PhysicalRegister::RBP
+                | PhysicalRegister::EBP
+                | PhysicalRegister::BP
+                | PhysicalRegister::BPL => PhysicalRegister::BP,
+                PhysicalRegister::RSP
+                | PhysicalRegister::ESP
+                | PhysicalRegister::SP
+                | PhysicalRegister::SPL => PhysicalRegister::SP,
+                PhysicalRegister::R8
+                | PhysicalRegister::R8D
+                | PhysicalRegister::R8W
+                | PhysicalRegister::R8B => PhysicalRegister::R8W,
+                PhysicalRegister::R9
+                | PhysicalRegister::R9D
+                | PhysicalRegister::R9W
+                | PhysicalRegister::R9B => PhysicalRegister::R9W,
+                PhysicalRegister::R10
+                | PhysicalRegister::R10D
+                | PhysicalRegister::R10W
+                | PhysicalRegister::R10B => PhysicalRegister::R10W,
+                PhysicalRegister::R11
+                | PhysicalRegister::R11D
+                | PhysicalRegister::R11W
+                | PhysicalRegister::R11B => PhysicalRegister::R11W,
+                PhysicalRegister::R12
+                | PhysicalRegister::R12D
+                | PhysicalRegister::R12W
+                | PhysicalRegister::R12B => PhysicalRegister::R12W,
+                PhysicalRegister::R13
+                | PhysicalRegister::R13D
+                | PhysicalRegister::R13W
+                | PhysicalRegister::R13B => PhysicalRegister::R13W,
+                PhysicalRegister::R14
+                | PhysicalRegister::R14D
+                | PhysicalRegister::R14W
+                | PhysicalRegister::R14B => PhysicalRegister::R14W,
+                PhysicalRegister::R15
+                | PhysicalRegister::R15D
+                | PhysicalRegister::R15W
+                | PhysicalRegister::R15B => PhysicalRegister::R15W,
+                PhysicalRegister::RIP | PhysicalRegister::EIP | PhysicalRegister::IP => {
+                    PhysicalRegister::IP
+                }
+                PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
+                    PhysicalRegister::FLAGS
+                }
+            },
+
+            4 => match self {
+                PhysicalRegister::RAX
+                | PhysicalRegister::EAX
+                | PhysicalRegister::AX
+                | PhysicalRegister::AH
+                | PhysicalRegister::AL => PhysicalRegister::EAX,
+                PhysicalRegister::RBX
+                | PhysicalRegister::EBX
+                | PhysicalRegister::BX
+                | PhysicalRegister::BH
+                | PhysicalRegister::BL => PhysicalRegister::EBX,
+                PhysicalRegister::RCX
+                | PhysicalRegister::ECX
+                | PhysicalRegister::CX
+                | PhysicalRegister::CH
+                | PhysicalRegister::CL => PhysicalRegister::ECX,
+                PhysicalRegister::RDX
+                | PhysicalRegister::EDX
+                | PhysicalRegister::DX
+                | PhysicalRegister::DH
+                | PhysicalRegister::DL => PhysicalRegister::EDX,
+                PhysicalRegister::RDI
+                | PhysicalRegister::EDI
+                | PhysicalRegister::DI
+                | PhysicalRegister::DIL => PhysicalRegister::EDI,
+                PhysicalRegister::RSI
+                | PhysicalRegister::ESI
+                | PhysicalRegister::SI
+                | PhysicalRegister::SIL => PhysicalRegister::ESI,
+                PhysicalRegister::RBP
+                | PhysicalRegister::EBP
+                | PhysicalRegister::BP
+                | PhysicalRegister::BPL => PhysicalRegister::EBP,
+                PhysicalRegister::RSP
+                | PhysicalRegister::ESP
+                | PhysicalRegister::SP
+                | PhysicalRegister::SPL => PhysicalRegister::ESP,
+                PhysicalRegister::R8
+                | PhysicalRegister::R8D
+                | PhysicalRegister::R8W
+                | PhysicalRegister::R8B => PhysicalRegister::R8D,
+                PhysicalRegister::R9
+                | PhysicalRegister::R9D
+                | PhysicalRegister::R9W
+                | PhysicalRegister::R9B => PhysicalRegister::R9D,
+                PhysicalRegister::R10
+                | PhysicalRegister::R10D
+                | PhysicalRegister::R10W
+                | PhysicalRegister::R10B => PhysicalRegister::R10D,
+                PhysicalRegister::R11
+                | PhysicalRegister::R11D
+                | PhysicalRegister::R11W
+                | PhysicalRegister::R11B => PhysicalRegister::R11D,
+                PhysicalRegister::R12
+                | PhysicalRegister::R12D
+                | PhysicalRegister::R12W
+                | PhysicalRegister::R12B => PhysicalRegister::R12D,
+                PhysicalRegister::R13
+                | PhysicalRegister::R13D
+                | PhysicalRegister::R13W
+                | PhysicalRegister::R13B => PhysicalRegister::R13D,
+                PhysicalRegister::R14
+                | PhysicalRegister::R14D
+                | PhysicalRegister::R14W
+                | PhysicalRegister::R14B => PhysicalRegister::R14D,
+                PhysicalRegister::R15
+                | PhysicalRegister::R15D
+                | PhysicalRegister::R15W
+                | PhysicalRegister::R15B => PhysicalRegister::R15D,
+                PhysicalRegister::RIP | PhysicalRegister::EIP | PhysicalRegister::IP => {
+                    PhysicalRegister::EIP
+                }
+                PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
+                    PhysicalRegister::EFLAGS
+                }
+            },
+            8 => match self {
+                PhysicalRegister::RAX
+                | PhysicalRegister::EAX
+                | PhysicalRegister::AX
+                | PhysicalRegister::AH
+                | PhysicalRegister::AL => PhysicalRegister::RAX,
+                PhysicalRegister::RBX
+                | PhysicalRegister::EBX
+                | PhysicalRegister::BX
+                | PhysicalRegister::BH
+                | PhysicalRegister::BL => PhysicalRegister::RBX,
+                PhysicalRegister::RCX
+                | PhysicalRegister::ECX
+                | PhysicalRegister::CX
+                | PhysicalRegister::CH
+                | PhysicalRegister::CL => PhysicalRegister::RCX,
+                PhysicalRegister::RDX
+                | PhysicalRegister::EDX
+                | PhysicalRegister::DX
+                | PhysicalRegister::DH
+                | PhysicalRegister::DL => PhysicalRegister::RDX,
+                PhysicalRegister::RDI
+                | PhysicalRegister::EDI
+                | PhysicalRegister::DI
+                | PhysicalRegister::DIL => PhysicalRegister::RDI,
+                PhysicalRegister::RSI
+                | PhysicalRegister::ESI
+                | PhysicalRegister::SI
+                | PhysicalRegister::SIL => PhysicalRegister::RSI,
+                PhysicalRegister::RBP
+                | PhysicalRegister::EBP
+                | PhysicalRegister::BP
+                | PhysicalRegister::BPL => PhysicalRegister::RBP,
+                PhysicalRegister::RSP
+                | PhysicalRegister::ESP
+                | PhysicalRegister::SP
+                | PhysicalRegister::SPL => PhysicalRegister::RSP,
+                PhysicalRegister::R8
+                | PhysicalRegister::R8D
+                | PhysicalRegister::R8W
+                | PhysicalRegister::R8B => PhysicalRegister::R8,
+                PhysicalRegister::R9
+                | PhysicalRegister::R9D
+                | PhysicalRegister::R9W
+                | PhysicalRegister::R9B => PhysicalRegister::R9,
+                PhysicalRegister::R10
+                | PhysicalRegister::R10D
+                | PhysicalRegister::R10W
+                | PhysicalRegister::R10B => PhysicalRegister::R10,
+                PhysicalRegister::R11
+                | PhysicalRegister::R11D
+                | PhysicalRegister::R11W
+                | PhysicalRegister::R11B => PhysicalRegister::R11,
+                PhysicalRegister::R12
+                | PhysicalRegister::R12D
+                | PhysicalRegister::R12W
+                | PhysicalRegister::R12B => PhysicalRegister::R12,
+                PhysicalRegister::R13
+                | PhysicalRegister::R13D
+                | PhysicalRegister::R13W
+                | PhysicalRegister::R13B => PhysicalRegister::R13,
+                PhysicalRegister::R14
+                | PhysicalRegister::R14D
+                | PhysicalRegister::R14W
+                | PhysicalRegister::R14B => PhysicalRegister::R14,
+                PhysicalRegister::R15
+                | PhysicalRegister::R15D
+                | PhysicalRegister::R15W
+                | PhysicalRegister::R15B => PhysicalRegister::R15,
+                PhysicalRegister::RIP | PhysicalRegister::EIP | PhysicalRegister::IP => {
+                    PhysicalRegister::RIP
+                }
+                PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
+                    PhysicalRegister::RFLAGS
+                }
+            },
+
+            size => panic!("Unable to convert {} to {}-bit register", self, size * 8),
+        }
+    }
 }
 
 impl Display for PhysicalRegister {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::RAX => write!(f, "%rax"),
-            Self::RBX => write!(f, "%rbx"),
-            Self::RCX => write!(f, "%rcx"),
-            Self::RDX => write!(f, "%rdx"),
-            Self::RDI => write!(f, "%rdi"),
-            Self::RSI => write!(f, "%rsi"),
-            Self::RBP => write!(f, "%rbp"),
-            Self::RSP => write!(f, "%rsp"),
-            Self::R8 => write!(f, "%r8"),
-            Self::R9 => write!(f, "%r9"),
-            Self::R10 => write!(f, "%r10"),
-            Self::R11 => write!(f, "%r11"),
-            Self::R12 => write!(f, "%r12"),
-            Self::R13 => write!(f, "%r13"),
-            Self::R14 => write!(f, "%r14"),
-            Self::R15 => write!(f, "%r15"),
-            Self::RIP => write!(f, "%rip"),
-            Self::RFLAGS => write!(f, "%rflags"),
-            Self::EAX => write!(f, "%eax"),
-            Self::EBX => write!(f, "%ebx"),
-            Self::ECX => write!(f, "%ecx"),
-            Self::EDX => write!(f, "%edx"),
-            Self::EDI => write!(f, "%edi"),
-            Self::ESI => write!(f, "%esi"),
-            Self::EBP => write!(f, "%ebp"),
-            Self::ESP => write!(f, "%esp"),
-            Self::EIP => write!(f, "%eip"),
-            Self::EFLAGS => write!(f, "%eflags"),
-            Self::AX => write!(f, "%ax"),
-            Self::BX => write!(f, "%bx"),
-            Self::CX => write!(f, "%cx"),
-            Self::DX => write!(f, "%dx"),
-            Self::DI => write!(f, "%di"),
-            Self::SI => write!(f, "%si"),
-            Self::BP => write!(f, "%bp"),
-            Self::SP => write!(f, "%sp"),
-            Self::IP => write!(f, "%ip"),
-            Self::FLAGS => write!(f, "%flags"),
-            Self::AL => write!(f, "%al"),
-            Self::BL => write!(f, "%bl"),
-            Self::CL => write!(f, "%cl"),
-            Self::DL => write!(f, "%dl"),
-            Self::AH => write!(f, "%ah"),
-            Self::BH => write!(f, "%bh"),
-            Self::CH => write!(f, "%ch"),
-            Self::DH => write!(f, "%dh"),
+            PhysicalRegister::RAX => write!(f, "%rax"),
+            PhysicalRegister::RBX => write!(f, "%rbx"),
+            PhysicalRegister::RCX => write!(f, "%rcx"),
+            PhysicalRegister::RDX => write!(f, "%rdx"),
+            PhysicalRegister::RDI => write!(f, "%rdi"),
+            PhysicalRegister::RSI => write!(f, "%rsi"),
+            PhysicalRegister::RBP => write!(f, "%rbp"),
+            PhysicalRegister::RSP => write!(f, "%rsp"),
+            PhysicalRegister::R8 => write!(f, "%r8"),
+            PhysicalRegister::R9 => write!(f, "%r9"),
+            PhysicalRegister::R10 => write!(f, "%r10"),
+            PhysicalRegister::R11 => write!(f, "%r11"),
+            PhysicalRegister::R12 => write!(f, "%r12"),
+            PhysicalRegister::R13 => write!(f, "%r13"),
+            PhysicalRegister::R14 => write!(f, "%r14"),
+            PhysicalRegister::R15 => write!(f, "%r15"),
+            PhysicalRegister::RIP => write!(f, "%rip"),
+            PhysicalRegister::RFLAGS => write!(f, "%rflags"),
+            PhysicalRegister::EAX => write!(f, "%eax"),
+            PhysicalRegister::EBX => write!(f, "%ebx"),
+            PhysicalRegister::ECX => write!(f, "%ecx"),
+            PhysicalRegister::EDX => write!(f, "%edx"),
+            PhysicalRegister::EDI => write!(f, "%edi"),
+            PhysicalRegister::ESI => write!(f, "%esi"),
+            PhysicalRegister::EBP => write!(f, "%ebp"),
+            PhysicalRegister::ESP => write!(f, "%esp"),
+            PhysicalRegister::R8D => write!(f, "%r8d"),
+            PhysicalRegister::R9D => write!(f, "%r9d"),
+            PhysicalRegister::R10D => write!(f, "%r10d"),
+            PhysicalRegister::R11D => write!(f, "%r11d"),
+            PhysicalRegister::R12D => write!(f, "%r12d"),
+            PhysicalRegister::R13D => write!(f, "%r13d"),
+            PhysicalRegister::R14D => write!(f, "%r14d"),
+            PhysicalRegister::R15D => write!(f, "%r15d"),
+            PhysicalRegister::EIP => write!(f, "%eip"),
+            PhysicalRegister::EFLAGS => write!(f, "%eflags"),
+            PhysicalRegister::AX => write!(f, "%ax"),
+            PhysicalRegister::BX => write!(f, "%bx"),
+            PhysicalRegister::CX => write!(f, "%cx"),
+            PhysicalRegister::DX => write!(f, "%dx"),
+            PhysicalRegister::DI => write!(f, "%di"),
+            PhysicalRegister::SI => write!(f, "%si"),
+            PhysicalRegister::BP => write!(f, "%bp"),
+            PhysicalRegister::SP => write!(f, "%sp"),
+            PhysicalRegister::R8W => write!(f, "%r8w"),
+            PhysicalRegister::R9W => write!(f, "%r9w"),
+            PhysicalRegister::R10W => write!(f, "%r10w"),
+            PhysicalRegister::R11W => write!(f, "%r11w"),
+            PhysicalRegister::R12W => write!(f, "%r12w"),
+            PhysicalRegister::R13W => write!(f, "%r13w"),
+            PhysicalRegister::R14W => write!(f, "%r14w"),
+            PhysicalRegister::R15W => write!(f, "%r15w"),
+            PhysicalRegister::IP => write!(f, "%ip"),
+            PhysicalRegister::FLAGS => write!(f, "%flags"),
+            PhysicalRegister::AH => write!(f, "%ah"),
+            PhysicalRegister::BH => write!(f, "%bh"),
+            PhysicalRegister::CH => write!(f, "%ch"),
+            PhysicalRegister::DH => write!(f, "%dh"),
+            PhysicalRegister::AL => write!(f, "%al"),
+            PhysicalRegister::BL => write!(f, "%bl"),
+            PhysicalRegister::CL => write!(f, "%cl"),
+            PhysicalRegister::DL => write!(f, "%dl"),
+            PhysicalRegister::SIL => write!(f, "%sil"),
+            PhysicalRegister::DIL => write!(f, "%dil"),
+            PhysicalRegister::BPL => write!(f, "%bpl"),
+            PhysicalRegister::SPL => write!(f, "%spl"),
+            PhysicalRegister::R8B => write!(f, "%r8b"),
+            PhysicalRegister::R9B => write!(f, "%r9b"),
+            PhysicalRegister::R10B => write!(f, "%r10b"),
+            PhysicalRegister::R11B => write!(f, "%r11b"),
+            PhysicalRegister::R12B => write!(f, "%r12b"),
+            PhysicalRegister::R13B => write!(f, "%r13b"),
+            PhysicalRegister::R14B => write!(f, "%r14b"),
+            PhysicalRegister::R15B => write!(f, "%r15b"),
         }
     }
 }

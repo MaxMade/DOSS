@@ -742,6 +742,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             add.set_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -753,6 +755,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             add.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -765,6 +769,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             call.set_target(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -778,6 +784,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             cmp.set_left_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -791,6 +799,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             cmp.set_right_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -802,6 +812,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             cmp.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -827,6 +839,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             jmp.set_condition(Some(Operand::PhysicalRegister(phys_reg)));
                         }
                     }
@@ -840,6 +854,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -851,6 +867,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -863,6 +881,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -874,6 +894,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -886,6 +908,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -897,6 +921,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -912,6 +938,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             sub.set_src(Operand::PhysicalRegister(phys_reg));
                         }
 
@@ -923,6 +951,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             sub.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -943,6 +973,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             push.set_src(Operand::PhysicalRegister(phys_reg));
                         }
                     }
@@ -955,6 +987,8 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             pop.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }

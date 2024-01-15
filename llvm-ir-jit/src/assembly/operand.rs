@@ -22,123 +22,170 @@ pub trait Operand {
 /// x86_64 General purpose registers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Register {
-    /// 64-bit `RAX` register.
+    /// The 64-bit `RAX` register.
     RAX,
-    /// 32-bit `EAX` register.
-    EAX,
-    /// 16-bit `AX` register (lower bits).
-    AX,
-    /// 8-bit `AH` register (Higher bits).
-    AH,
-    /// 8-bit `AL` register (lower bits).
-    AL,
-    /// 64-bit `RBX` register.
+    /// The 64-bit `RBX` register.
     RBX,
-    /// 32-bit `EBX` register.
-    EBX,
-    /// 16-bit `BX` register (lower bits).
-    BX,
-    /// 8-bit `BH` register (Higher bits).
-    BH,
-    /// 8-bit `BL` register (lower bits).
-    BL,
-    /// 64-bit `RCX` register.
+    /// The 64-bit `RCX` register.
     RCX,
-    /// 32-bit `ECX` register.
-    ECX,
-    /// 16-bit `CX` register (lower bits).
-    CX,
-    /// 8-bit `CH` register (Higher bits).
-    CH,
-    /// 8-bit `CL` register (lower bits).
-    CL,
-    /// 64-bit `RDX` register.
+    /// The 64-bit `RDX` register.
     RDX,
-    /// 32-bit `EDX` register.
-    EDX,
-    /// 16-bit `DX` register (lower bits).
-    DX,
-    /// 8-bit `DH` register (Higher bits).
-    DH,
-    /// 8-bit `DL` register (lower bits).
-    DL,
-    /// 64-bit `RSI` register.
-    RSI,
-    /// 32-bit `ESX` register.
-    ESI,
-    /// 16-bit `AX` register (lower bits).
-    SI,
-    /// 64-bit `RDI` register.
+    /// The 64-bit `RDI` register.
     RDI,
-    /// 32-bit `EDI` register.
-    EDI,
-    /// 16-bit `AX` register (lower bits).
-    DI,
-    /// 64-bit `RBP` register.
+    /// The 64-bit `RSI` register.
+    RSI,
+    /// The 64-bit `RBP` register.
     RBP,
-    /// 32-bit `EBP` register.
-    EBP,
-    /// 16-bit `AX` register (lower bits).
-    BP,
-    /// 64-bit `RSP` register.
+    /// The 64-bit `RSP` register.
     RSP,
-    /// 32-bit `ESP` register.
-    ESP,
-    /// 16-bit `AX` register (lower bits).
-    SP,
-    /// 64-bit `R8` register.
+    /// The 64-bit `R8` register.
     R8,
-    /// 64-bit `RX` register.
+    /// The 64-bit `R9` register.
     R9,
-    /// 64-bit `R10` register.
+    /// The 64-bit `R10` register.
     R10,
-    /// 64-bit `R11` register.
+    /// The 64-bit `R11` register.
     R11,
-    /// 64-bit `R12` register.
+    /// The 64-bit `R12` register.
     R12,
-    /// 64-bit `R13` register.
+    /// The 64-bit `R13` register.
     R13,
-    /// 64-bit `R14` register.
+    /// The 64-bit `R14` register.
     R14,
-    /// 64-bit `R15` register.
+    /// The 64-bit `R15` register.
     R15,
+    /// The 64-bit `RIP` register.
+    RIP,
+    /// The 64-bit `RFLAGS` register.
+    RFLAGS,
+
+    /// The 32-bit `EAX` register.
+    EAX,
+    /// The 32-bit `EBX` register.
+    EBX,
+    /// The 32-bit `ECX` register.
+    ECX,
+    /// The 32-bit `EDX` register.
+    EDX,
+    /// The 32-bit `EDI` register.
+    EDI,
+    /// The 32-bit `ESI` register.
+    ESI,
+    /// The 32-bit `EBP` register.
+    EBP,
+    /// The 32-bit `ESP` register.
+    ESP,
+    /// The 32-bit `R8D` register.
+    R8D,
+    /// The 32-bit `R9D` register.
+    R9D,
+    /// The 32-bit `R10D` register.
+    R10D,
+    /// The 32-bit `R11D` register.
+    R11D,
+    /// The 32-bit `R12D` register.
+    R12D,
+    /// The 32-bit `R13D` register.
+    R13D,
+    /// The 32-bit `R14D` register.
+    R14D,
+    /// The 32-bit `R15D` register.
+    R15D,
+    /// The 32-bit `EIP` register.
+    EIP,
+    /// The 32-bit `EFLAGS` register.
+    EFLAGS,
+
+    /// The 16-bit `AX` register.
+    AX,
+    /// The 16-bit `BX` register.
+    BX,
+    /// The 16-bit `CX` register.
+    CX,
+    /// The 16-bit `DX` register.
+    DX,
+    /// The 16-bit `DI` register.
+    DI,
+    /// The 16-bit `SI` register.
+    SI,
+    /// The 16-bit `BP` register.
+    BP,
+    /// The 16-bit `SP` register.
+    SP,
+    /// The 16-bit `R8W` register.
+    R8W,
+    /// The 16-bit `R9W` register.
+    R9W,
+    /// The 16-bit `R10W` register.
+    R10W,
+    ///WThe 16-bit `R11W` register.
+    R11W,
+    ///WThe 16-bit `R12W` register.
+    R12W,
+    ///WThe 16-bit `R13W` register.
+    R13W,
+    ///WThe 16-bit `R14W` register.
+    R14W,
+    ///WThe 16-bit `R15W` register.
+    R15W,
+    /// The 16-bit `IP` register.
+    IP,
+    /// The 16-bit `FLAGS` register.
+    FLAGS,
+
+    /// The 8-bit `AH` register (upper 8-bit).
+    AH,
+    /// The 8-bit `BH` register (upper 8-bit).
+    BH,
+    /// The 8-bit `CH` register (upper 8-bit).
+    CH,
+    /// The 8-bit `DH` register (upper 8-bit).
+    DH,
+    /// The 8-bit `AL` register (lower 8-bit).
+    AL,
+    /// The 8-bit `BL` register (lower 8-bit).
+    BL,
+    /// The 8-bit `CL` register (lower 8-bit).
+    CL,
+    /// The 8-bit `DL` register (lower 8-bit).
+    DL,
+    /// The 8-bit `SIL` register (lower 8-bit).
+    SIL,
+    /// The 8-bit `DIL` register (lower 8-bit).
+    DIL,
+    /// The 8-bit `BPL` register (lower 8-bit).
+    BPL,
+    /// The 8-bit `SPL` register (lower 8-bit).
+    SPL,
+    /// The 8-bit `R8B` register (lower 8-bit).
+    R8B,
+    /// The 8-bit `R9B` register (lower 8-bit).
+    R9B,
+    /// The 8-bit `R10B` register (lower 8-bit).
+    R10B,
+    /// The 8-bit `R11B` register (lower 8-bit).
+    R11B,
+    /// The 8-bit `R12B` register (lower 8-bit).
+    R12B,
+    /// The 8-bit `R13B` register (lower 8-bit).
+    R13B,
+    /// The 8-bit `R14B` register (lower 8-bit).
+    R14B,
+    /// The 8-bit `R15B` register (lower 8-bit).
+    R15B,
 }
 
 impl Display for Register {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Register::RAX => write!(f, "%rax"),
-            Register::EAX => write!(f, "%eax"),
-            Register::AX => write!(f, "%ax"),
-            Register::AH => write!(f, "%ah"),
-            Register::AL => write!(f, "%al"),
             Register::RBX => write!(f, "%rbx"),
-            Register::EBX => write!(f, "%ebx"),
-            Register::BX => write!(f, "%bx"),
-            Register::BH => write!(f, "%bh"),
-            Register::BL => write!(f, "%bl"),
             Register::RCX => write!(f, "%rcx"),
-            Register::ECX => write!(f, "%ecx"),
-            Register::CX => write!(f, "%cx"),
-            Register::CH => write!(f, "%ch"),
-            Register::CL => write!(f, "%cl"),
             Register::RDX => write!(f, "%rdx"),
-            Register::EDX => write!(f, "%edx"),
-            Register::DX => write!(f, "%dx"),
-            Register::DH => write!(f, "%dh"),
-            Register::DL => write!(f, "%dl"),
-            Register::RSI => write!(f, "%rsi"),
-            Register::ESI => write!(f, "%esi"),
-            Register::SI => write!(f, "%si"),
             Register::RDI => write!(f, "%rdi"),
-            Register::EDI => write!(f, "%edi"),
-            Register::DI => write!(f, "%di"),
+            Register::RSI => write!(f, "%rsi"),
             Register::RBP => write!(f, "%rbp"),
-            Register::EBP => write!(f, "%ebp"),
-            Register::BP => write!(f, "%bp"),
             Register::RSP => write!(f, "%rsp"),
-            Register::ESP => write!(f, "%esp"),
-            Register::SP => write!(f, "%sp"),
             Register::R8 => write!(f, "%r8"),
             Register::R9 => write!(f, "%r9"),
             Register::R10 => write!(f, "%r10"),
@@ -147,6 +194,64 @@ impl Display for Register {
             Register::R13 => write!(f, "%r13"),
             Register::R14 => write!(f, "%r14"),
             Register::R15 => write!(f, "%r15"),
+            Register::RIP => write!(f, "%rip"),
+            Register::RFLAGS => write!(f, "%rflags"),
+            Register::EAX => write!(f, "%eax"),
+            Register::EBX => write!(f, "%ebx"),
+            Register::ECX => write!(f, "%ecx"),
+            Register::EDX => write!(f, "%edx"),
+            Register::EDI => write!(f, "%edi"),
+            Register::ESI => write!(f, "%esi"),
+            Register::EBP => write!(f, "%ebp"),
+            Register::ESP => write!(f, "%esp"),
+            Register::R8D => write!(f, "%r8d"),
+            Register::R9D => write!(f, "%r9d"),
+            Register::R10D => write!(f, "%r10d"),
+            Register::R11D => write!(f, "%r11d"),
+            Register::R12D => write!(f, "%r12d"),
+            Register::R13D => write!(f, "%r13d"),
+            Register::R14D => write!(f, "%r14d"),
+            Register::R15D => write!(f, "%r15d"),
+            Register::EIP => write!(f, "%eip"),
+            Register::EFLAGS => write!(f, "%eflags"),
+            Register::AX => write!(f, "%ax"),
+            Register::BX => write!(f, "%bx"),
+            Register::CX => write!(f, "%cx"),
+            Register::DX => write!(f, "%dx"),
+            Register::DI => write!(f, "%di"),
+            Register::SI => write!(f, "%si"),
+            Register::BP => write!(f, "%bp"),
+            Register::SP => write!(f, "%sp"),
+            Register::R8W => write!(f, "%r8w"),
+            Register::R9W => write!(f, "%r9w"),
+            Register::R10W => write!(f, "%r10w"),
+            Register::R11W => write!(f, "%r11w"),
+            Register::R12W => write!(f, "%r12w"),
+            Register::R13W => write!(f, "%r13w"),
+            Register::R14W => write!(f, "%r14w"),
+            Register::R15W => write!(f, "%r15w"),
+            Register::IP => write!(f, "%ip"),
+            Register::FLAGS => write!(f, "%flags"),
+            Register::AH => write!(f, "%ah"),
+            Register::BH => write!(f, "%bh"),
+            Register::CH => write!(f, "%ch"),
+            Register::DH => write!(f, "%dh"),
+            Register::AL => write!(f, "%al"),
+            Register::BL => write!(f, "%bl"),
+            Register::CL => write!(f, "%cl"),
+            Register::DL => write!(f, "%dl"),
+            Register::SIL => write!(f, "%sil"),
+            Register::DIL => write!(f, "%dil"),
+            Register::BPL => write!(f, "%bpl"),
+            Register::SPL => write!(f, "%spl"),
+            Register::R8B => write!(f, "%r8b"),
+            Register::R9B => write!(f, "%r9b"),
+            Register::R10B => write!(f, "%r10b"),
+            Register::R11B => write!(f, "%r11b"),
+            Register::R12B => write!(f, "%r12b"),
+            Register::R13B => write!(f, "%r13b"),
+            Register::R14B => write!(f, "%r14b"),
+            Register::R15B => write!(f, "%r15b"),
         }
     }
 }
@@ -155,37 +260,13 @@ impl Operand for Register {
     fn size(&self) -> usize {
         match self {
             Register::RAX => 8,
-            Register::EAX => 4,
-            Register::AX => 2,
-            Register::AH => 1,
-            Register::AL => 1,
             Register::RBX => 8,
-            Register::EBX => 4,
-            Register::BX => 2,
-            Register::BH => 1,
-            Register::BL => 1,
             Register::RCX => 8,
-            Register::ECX => 4,
-            Register::CX => 2,
-            Register::CH => 1,
-            Register::CL => 1,
             Register::RDX => 8,
-            Register::EDX => 4,
-            Register::DX => 2,
-            Register::DH => 1,
-            Register::DL => 1,
-            Register::RSI => 8,
-            Register::ESI => 4,
-            Register::SI => 2,
             Register::RDI => 8,
-            Register::EDI => 4,
-            Register::DI => 2,
+            Register::RSI => 8,
             Register::RBP => 8,
-            Register::EBP => 4,
-            Register::BP => 2,
             Register::RSP => 8,
-            Register::ESP => 4,
-            Register::SP => 2,
             Register::R8 => 8,
             Register::R9 => 8,
             Register::R10 => 8,
@@ -194,6 +275,67 @@ impl Operand for Register {
             Register::R13 => 8,
             Register::R14 => 8,
             Register::R15 => 8,
+            Register::RIP => 8,
+            Register::RFLAGS => 8,
+
+            Register::EAX => 4,
+            Register::EBX => 4,
+            Register::ECX => 4,
+            Register::EDX => 4,
+            Register::EDI => 4,
+            Register::ESI => 4,
+            Register::EBP => 4,
+            Register::ESP => 4,
+            Register::R8D => 4,
+            Register::R9D => 4,
+            Register::R10D => 4,
+            Register::R11D => 4,
+            Register::R12D => 4,
+            Register::R13D => 4,
+            Register::R14D => 4,
+            Register::R15D => 4,
+            Register::EIP => 4,
+            Register::EFLAGS => 4,
+
+            Register::AX => 2,
+            Register::BX => 2,
+            Register::CX => 2,
+            Register::DX => 2,
+            Register::DI => 2,
+            Register::SI => 2,
+            Register::BP => 2,
+            Register::SP => 2,
+            Register::R8W => 2,
+            Register::R9W => 2,
+            Register::R10W => 2,
+            Register::R11W => 2,
+            Register::R12W => 2,
+            Register::R13W => 2,
+            Register::R14W => 2,
+            Register::R15W => 2,
+            Register::IP => 2,
+            Register::FLAGS => 2,
+
+            Register::AH => 1,
+            Register::BH => 1,
+            Register::CH => 1,
+            Register::DH => 1,
+            Register::AL => 1,
+            Register::BL => 1,
+            Register::CL => 1,
+            Register::DL => 1,
+            Register::SIL => 1,
+            Register::DIL => 1,
+            Register::BPL => 1,
+            Register::SPL => 1,
+            Register::R8B => 1,
+            Register::R9B => 1,
+            Register::R10B => 1,
+            Register::R11B => 1,
+            Register::R12B => 1,
+            Register::R13B => 1,
+            Register::R14B => 1,
+            Register::R15B => 1,
         }
     }
 }

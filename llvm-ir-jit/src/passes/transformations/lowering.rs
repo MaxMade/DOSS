@@ -18,6 +18,7 @@ use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
+use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::phi::Phi;
 use crate::instructions::ret::Ret;
 use crate::instructions::sub::Sub;
@@ -263,7 +264,9 @@ impl Pass for LoweringPass {
                             if let Some(operand) = &ret.operand {
                                 // Create additional mov instruction
                                 let src = self.resolve_operand(operand.clone());
-                                let dst = Operand::PhysicalRegister(crate::instructions::operand::PhysicalRegister::RAX);
+                                let phys_register = PhysicalRegister::RAX;
+                                let phys_register = phys_register.resize(operand.size());
+                                let dst = Operand::PhysicalRegister(phys_register);
 
                                 let mov = Instruction::Mov(Mov::new(src, dst ));
 
