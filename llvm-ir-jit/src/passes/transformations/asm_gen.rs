@@ -18,7 +18,7 @@ use crate::assembly::mov::Mov as AsmMov;
 use crate::assembly::operand::Immediate as AsmImmediate;
 use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
-use crate::assembly::operand::Operand as AsmOperand;
+use crate::assembly::operand::Operands as AsmOperand;
 use crate::assembly::operand::Register as AsmRegister;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
@@ -45,6 +45,7 @@ impl AsmGenPass {
             LirOperand::LocalSymbol(lir_local_symbol) => {
                 let offset = stack_frame.get(&lir_local_symbol).unwrap();
                 let asm_operand = AsmOperand::Memory(AsmMemory::base_displacement(
+                    lir_local_symbol.size as usize,
                     AsmRegister::RBP,
                     AsmImmediate::Immediate32(-i32::try_from(*offset).unwrap()),
                 ));
@@ -294,7 +295,13 @@ impl Pass for AsmGenPass {
                 // Meet required alignment
                 stack_frame_size = (stack_frame_size + alignment - 1) & !(alignment - 1);
 
-                log::trace!("Local Symbol \"{}\" (size: {}, alignment: {}) at -{}(%rbp)", local_symbol, size, alignment, stack_frame_size);
+                log::trace!(
+                    "Local Symbol \"{}\" (size: {}, alignment: {}) at -{}(%rbp)",
+                    local_symbol,
+                    size,
+                    alignment,
+                    stack_frame_size
+                );
 
                 stack_frame.insert(*local_symbol, stack_frame_size);
                 stack_frame_size += size;
