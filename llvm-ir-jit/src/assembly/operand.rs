@@ -2,6 +2,23 @@
 
 use core::fmt::Display;
 
+/// Generic abstraction
+pub trait Operand {
+    /// Get size of Operands in bytes.
+    fn size(&self) -> usize;
+
+    /// Get suitable instruction suffix, e.g. `q` for `movq $42, %(rbp)`.
+    fn instruction_suffix(&self) -> &str {
+        match self.size() {
+            1 => "b",
+            2 => "w",
+            4 => "l",
+            8 => "q",
+            bytes => panic!("Unsupported Operand size: {} byte(s)", bytes),
+        }
+    }
+}
+
 /// x86_64 General purpose registers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Register {
@@ -134,6 +151,53 @@ impl Display for Register {
     }
 }
 
+impl Operand for Register {
+    fn size(&self) -> usize {
+        match self {
+            Register::RAX => 8,
+            Register::EAX => 4,
+            Register::AX => 2,
+            Register::AH => 1,
+            Register::AL => 1,
+            Register::RBX => 8,
+            Register::EBX => 4,
+            Register::BX => 2,
+            Register::BH => 1,
+            Register::BL => 1,
+            Register::RCX => 8,
+            Register::ECX => 4,
+            Register::CX => 2,
+            Register::CH => 1,
+            Register::CL => 1,
+            Register::RDX => 8,
+            Register::EDX => 4,
+            Register::DX => 2,
+            Register::DH => 1,
+            Register::DL => 1,
+            Register::RSI => 8,
+            Register::ESI => 4,
+            Register::SI => 2,
+            Register::RDI => 8,
+            Register::EDI => 4,
+            Register::DI => 2,
+            Register::RBP => 8,
+            Register::EBP => 4,
+            Register::BP => 2,
+            Register::RSP => 8,
+            Register::ESP => 4,
+            Register::SP => 2,
+            Register::R8 => 8,
+            Register::R9 => 8,
+            Register::R10 => 8,
+            Register::R11 => 8,
+            Register::R12 => 8,
+            Register::R13 => 8,
+            Register::R14 => 8,
+            Register::R15 => 8,
+        }
+    }
+}
+
 /// Immediate value (e.g. `$42`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Immediate {
@@ -145,6 +209,17 @@ pub enum Immediate {
     Immediate32(i32),
     /// 64-bit Immediate value.
     Immediate64(i64),
+}
+
+impl Operand for Immediate {
+    fn size(&self) -> usize {
+        match self {
+            Immediate::Immediate8(_) => 1,
+            Immediate::Immediate16(_) => 2,
+            Immediate::Immediate32(_) => 4,
+            Immediate::Immediate64(_) => 8,
+        }
+    }
 }
 
 impl Display for Immediate {
@@ -185,16 +260,24 @@ impl Display for Scale {
 /// Memory operand
 #[derive(Debug, Clone, Copy)]
 pub struct Memory {
+    size: usize,
     base: Option<Register>,
     index: Option<Register>,
     scale: Option<Scale>,
     displacement: Option<Immediate>,
 }
 
+impl Operand for Memory {
+    fn size(&self) -> usize {
+        self.size
+    }
+}
+
 impl Memory {
     /// Get [`Memory`] operand for e.g. `mov %eax, ($42)`.
-    pub fn displacement(displacement: Immediate) -> Memory {
+    pub fn displacement(size: usize, displacement: Immediate) -> Memory {
         Self {
+            size,
             base: None,
             index: None,
             scale: None,
@@ -203,8 +286,9 @@ impl Memory {
     }
 
     /// Get [`Memory`] operand for e.g. `mov %eax, (%ebx)`.
-    pub fn base(base: Register) -> Memory {
+    pub fn base(size: usize, base: Register) -> Memory {
         Self {
+            size,
             base: Some(base),
             index: None,
             scale: None,
@@ -213,8 +297,9 @@ impl Memory {
     }
 
     /// Get [`Memory`] operand for e.g. `mov %eax, (%ebx, %ecx)`.
-    pub fn base_index(base: Register, index: Register) -> Memory {
+    pub fn base_index(size: usize, base: Register, index: Register) -> Memory {
         Self {
+            size,
             base: Some(base),
             index: Some(index),
             scale: Some(Scale::Scale1),
@@ -223,8 +308,9 @@ impl Memory {
     }
 
     /// Get [`Memory`] operand for e.g. `mov %eax, $42(%ebx)`.
-    pub fn base_displacement(base: Register, displacement: Immediate) -> Memory {
+    pub fn base_displacement(size: usize, base: Register, displacement: Immediate) -> Memory {
         Self {
+            size,
             base: Some(base),
             index: None,
             scale: Some(Scale::Scale1),
@@ -234,11 +320,13 @@ impl Memory {
 
     /// Get [`Memory`] operand for e.g. `mov %eax, 42(%ebx, %ecx)`.
     pub fn base_index_displacement(
+        size: usize,
         base: Register,
         index: Register,
         displacement: Immediate,
     ) -> Memory {
         Self {
+            size,
             base: Some(base),
             index: Some(index),
             scale: Some(Scale::Scale1),
@@ -247,8 +335,9 @@ impl Memory {
     }
 
     /// Get [`Memory`] operand for e.g. `mov %eax, (%ebx, %ecx, 8)`.
-    pub fn base_index_scale(base: Register, index: Register, scale: Scale) -> Memory {
+    pub fn base_index_scale(size: usize, base: Register, index: Register, scale: Scale) -> Memory {
         Self {
+            size,
             base: Some(base),
             index: Some(index),
             scale: Some(scale),
@@ -258,11 +347,13 @@ impl Memory {
 
     /// Get [`Memory`] operand for e.g. `mov %eax, 42(%ebx, 8)`.
     pub fn index_scale_displacement(
+        size: usize,
         index: Register,
         scale: Scale,
         displacement: Immediate,
     ) -> Memory {
         Self {
+            size,
             base: None,
             index: Some(index),
             scale: Some(scale),
@@ -272,12 +363,14 @@ impl Memory {
 
     /// Get [`Memory`] operand for e.g. `mov %eax, 42(%ebx, %ecx, 8)`.
     pub fn base_index_scale_displacement(
+        size: usize,
         base: Register,
         index: Register,
         scale: Scale,
         displacement: Immediate,
     ) -> Memory {
         Self {
+            size,
             base: Some(base),
             index: Some(index),
             scale: Some(scale),
@@ -341,9 +434,15 @@ impl Display for Label {
     }
 }
 
+impl Operand for Label {
+    fn size(&self) -> usize {
+        8
+    }
+}
+
 /// Scaling factor for memory operands
 #[derive(Debug, Clone, Copy)]
-pub enum Operand {
+pub enum Operands {
     /// General-purpose register.
     Register(Register),
     /// Immediate value.
@@ -354,13 +453,24 @@ pub enum Operand {
     Label(Label),
 }
 
-impl Display for Operand {
+impl Display for Operands {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Operand::Register(register) => write!(f, "{}", register),
-            Operand::Immediate(immediate) => write!(f, "{}", immediate),
-            Operand::Memory(memory) => write!(f, "{}", memory),
-            Operand::Label(label) => write!(f, "{}", label),
+            Operands::Register(register) => write!(f, "{}", register),
+            Operands::Immediate(immediate) => write!(f, "{}", immediate),
+            Operands::Memory(memory) => write!(f, "{}", memory),
+            Operands::Label(label) => write!(f, "{}", label),
+        }
+    }
+}
+
+impl Operand for Operands {
+    fn size(&self) -> usize {
+        match self {
+            Operands::Register(operand) => operand.size(),
+            Operands::Immediate(operand) => operand.size(),
+            Operands::Memory(operand) => operand.size(),
+            Operands::Label(operand) => operand.size(),
         }
     }
 }
