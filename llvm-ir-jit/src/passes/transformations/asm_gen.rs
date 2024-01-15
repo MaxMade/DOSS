@@ -322,8 +322,8 @@ impl Pass for AsmGenPass {
             )));
             // sub %rsp, $x
             asm_instructions.push(AsmInstruction::Sub(AsmSub::new(
-                AsmOperand::Immediate(AsmImmediate::Immediate32(
-                    i32::try_from(stack_frame_size).unwrap(),
+                AsmOperand::Immediate(AsmImmediate::Immediate64(
+                    i64::try_from(stack_frame_size).unwrap(),
                 )),
                 AsmOperand::Register(AsmRegister::RSP),
             )));
