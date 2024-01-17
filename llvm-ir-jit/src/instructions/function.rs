@@ -25,6 +25,7 @@ pub struct Function {
     /// Identifier of function (e.g. `main`)
     pub identifier: String,
 
+    global: bool,
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
@@ -80,6 +81,7 @@ impl Function {
     pub fn new(identifier: String) -> Self {
         Self {
             identifier,
+            global: false,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
             parameter_virt_regs: BTreeMap::new(),
@@ -243,6 +245,16 @@ impl Function {
                 line += 1;
             }
         }
+    }
+
+    /// Make function globally visible.
+    pub fn mark_as_global(&mut self, global: bool) {
+        self.global = global;
+    }
+
+    /// Check if function is globally visible
+    pub fn is_global(&self) -> bool {
+        self.global
     }
 }
 

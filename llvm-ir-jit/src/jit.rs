@@ -433,6 +433,14 @@ impl<'a> JITCompiler {
             todo!("Reserve new global variable \"{}\"", global_var);
         }
 
+        // Dump globally visible functions
+        for function in self.lowered_functions.iter() {
+            if function.is_global() {
+                writeln!(writer, ".global {}", function.identifier).unwrap();
+            }
+        }
+
+        // Dump functions
         for (func, assembly) in self.assembly.iter() {
             writeln!(writer, "{}:", func).unwrap();
 
