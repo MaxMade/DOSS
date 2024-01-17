@@ -421,7 +421,8 @@ impl PhysicalRegister {
                     panic!("Unable to convert {} to 8-bit equivalent register", self)
                 }
                 PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
-                    panic!("Unable to convert {} to 8-bit equivalent register", self)
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
                 }
             },
             2 => match self {
@@ -497,7 +498,8 @@ impl PhysicalRegister {
                     PhysicalRegister::IP
                 }
                 PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
-                    PhysicalRegister::FLAGS
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
                 }
             },
 
@@ -574,7 +576,8 @@ impl PhysicalRegister {
                     PhysicalRegister::EIP
                 }
                 PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
-                    PhysicalRegister::EFLAGS
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
                 }
             },
             8 => match self {
@@ -650,7 +653,8 @@ impl PhysicalRegister {
                     PhysicalRegister::RIP
                 }
                 PhysicalRegister::RFLAGS | PhysicalRegister::EFLAGS | PhysicalRegister::FLAGS => {
-                    PhysicalRegister::RFLAGS
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
                 }
             },
 
