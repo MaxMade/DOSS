@@ -3,6 +3,7 @@
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::r#type::Typed;
+use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode;
 
 use crate::instructions::add::Add;
 use crate::instructions::call::Call;
@@ -177,6 +178,10 @@ impl Pass for LoweringPass {
             // Create empty lowered function.
             let lowered_function = Function::new(function.as_ref().identifier.clone());
             self.functions.push(lowered_function);
+
+            // Update visibility of function
+            self.curr_function_mut()
+                .mark_as_global(function.visibility == VisibilityCode::Default);
 
             // Allocate a label for each basic block
             let mut basic_block_id_to_label = BTreeMap::from_iter(
