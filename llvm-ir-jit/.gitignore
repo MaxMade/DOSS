@@ -1,5 +1,4 @@
 /target
-/lowered_code
 /test_outputs
 *.o
 *.elf

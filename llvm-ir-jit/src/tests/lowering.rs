@@ -24,8 +24,8 @@ macro_rules! lowering {
             .unwrap();
 
             // Create output directory
-            let _ = std::fs::create_dir("./lowered_code");
-            let output = std::format!("./lowered_code/{}.lc", stringify!($test_name));
+            let _ = std::fs::create_dir("./test_outputs");
+            let output = std::format!("./test_outputs/{}.lc", stringify!($test_name));
 
             // Create bitstream reader
             let bit_reader = BitReader::new(&input[..]);
