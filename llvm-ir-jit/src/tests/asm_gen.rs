@@ -221,3 +221,11 @@ run_interpreter!(
     1,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+run_interpreter!(
+    main_switch,
+    main_switch,
+    ["test"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
