@@ -102,7 +102,7 @@ impl Jmp {
 impl Display for Jmp {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(condition) = self.condition {
-            write!(f, "jmp{} {}", condition, self.operand)
+            write!(f, "j{} {}", condition, self.operand)
         } else {
             write!(f, "jmp {}", self.operand)
         }
