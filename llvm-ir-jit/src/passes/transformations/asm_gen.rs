@@ -4,16 +4,19 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::arch;
+use crate::assembly::jmp::Condition;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
+use crate::instructions::label::Label as LirLabel;
 use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
 use crate::instructions::operand::Operand as LirOperand;
 
 use crate::assembly::instruction::Instruction as AsmInstruction;
+use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::mov::Mov as AsmMov;
 use crate::assembly::operand::Immediate as AsmImmediate;
 use crate::assembly::operand::Label as AsmLabel;
@@ -40,6 +43,7 @@ impl AsmGenPass {
     fn resolve_lir_operand(
         operand: LirOperand,
         stack_frame: &BTreeMap<&LirLocalSymbol, u32>,
+        labels: &BTreeMap<LirLabel, AsmLabel>,
     ) -> AsmOperand {
         match operand {
             LirOperand::LocalSymbol(lir_local_symbol) => {
@@ -53,7 +57,14 @@ impl AsmGenPass {
             }
             LirOperand::GlobalSymbol(_) => todo!(),
             LirOperand::FunctionSymbol(_) => todo!(),
-            LirOperand::Label(_) => todo!(),
+            LirOperand::Label(lir_label) => {
+                let asm_label = match labels.get(&lir_label) {
+                    Some(asm_label) => *asm_label,
+                    None => panic!("Unable to find associated label for \"{}\"", lir_label),
+                };
+                let asm_operand = AsmOperand::Label(asm_label);
+                return asm_operand;
+            }
             LirOperand::Immediate(lir_immediate) => match lir_immediate {
                 crate::instructions::operand::Immediate::Imm8(value) => {
                     let asm_operand = AsmOperand::Immediate(AsmImmediate::Immediate8(value as _));
@@ -236,6 +247,118 @@ impl AsmGenPass {
                     let asm_operand = AsmOperand::Register(AsmRegister::DH);
                     return asm_operand;
                 }
+                crate::instructions::operand::PhysicalRegister::R8D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R8D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R9D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R9D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R10D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R10D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R11D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R11D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R12D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R12D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R13D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R13D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R14D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R14D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R15D => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R15D);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R8W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R8W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R9W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R9W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R10W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R10W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R11W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R11W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R12W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R12W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R13W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R13W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R14W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R14W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R15W => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R15W);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::SIL => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::SIL);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::DIL => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::DIL);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::BPL => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::BPL);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::SPL => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::SPL);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R8B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R8B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R9B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R9B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R10B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R10B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R11B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R11B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R12B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R12B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R13B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R13B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R14B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R14B);
+                    return asm_operand;
+                }
+                crate::instructions::operand::PhysicalRegister::R15B => {
+                    let asm_operand = AsmOperand::Register(AsmRegister::R15B);
+                    return asm_operand;
+                }
                 _ => {
                     panic!(
                         "Address the {} directly is currently not supported!",
@@ -275,6 +398,16 @@ impl Pass for AsmGenPass {
             // Counter to get fresh label ID
             let mut label_count = 0;
             let mut label_map = BTreeMap::new();
+
+            // Allocate a fresh label per basic block
+            for lir_basic_block in func.basic_blocks() {
+                let asm_label = AsmLabel::new(label_count);
+                label_count += 1;
+
+                // Update map from LIR to Asm labels
+                let lir_label = lir_basic_block.label();
+                label_map.insert(lir_label.clone(), asm_label);
+            }
 
             // Sort local variables by alignment
             let mut local_symbols: Vec<_> = func.local_symbols().collect();
@@ -329,16 +462,10 @@ impl Pass for AsmGenPass {
             )));
 
             for lir_basic_block in func.basic_blocks() {
-                // Allocate a fresh label
-                let asm_label = AsmLabel::new(label_count);
-                label_count += 1;
-
-                // Update map from LIR to Asm labels
-                let lir_label = lir_basic_block.label();
-                label_map.insert(lir_label.clone(), asm_label);
-
                 // Insert assembly label
-                asm_instructions.push(AsmInstruction::Label(asm_label));
+                asm_instructions.push(AsmInstruction::Label(
+                    *label_map.get(lir_basic_block.label()).unwrap(),
+                ));
 
                 // Generate assemly sequence for each instruction
                 for lir_instruction in lir_basic_block.instructions() {
@@ -346,13 +473,36 @@ impl Pass for AsmGenPass {
                         crate::instructions::instruction::Instruction::Add(_) => todo!(),
                         crate::instructions::instruction::Instruction::Call(_) => todo!(),
                         crate::instructions::instruction::Instruction::Cmp(_) => todo!(),
-                        crate::instructions::instruction::Instruction::Jmp(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
+                            let target = Self::resolve_lir_operand(
+                                lir_jmp.get_target(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let condition = match lir_jmp.get_predicate() {
+                                crate::instructions::jmp::Predicate::Unconditional => None,
+                                crate::instructions::jmp::Predicate::Eq => Some(Condition::E),
+                                crate::instructions::jmp::Predicate::Ne => Some(Condition::NE),
+                                crate::instructions::jmp::Predicate::Gt => Some(Condition::G),
+                                crate::instructions::jmp::Predicate::Ge => Some(Condition::GE),
+                                crate::instructions::jmp::Predicate::Lt => Some(Condition::L),
+                                crate::instructions::jmp::Predicate::Le => Some(Condition::LE),
+                            };
+                            let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(target, condition));
+                            asm_instructions.push(asm_jmp);
+                        }
                         crate::instructions::instruction::Instruction::Lea(_) => todo!(),
                         crate::instructions::instruction::Instruction::Mov(lir_mov) => {
-                            let src =
-                                Self::resolve_lir_operand(lir_mov.get_src().unwrap(), &stack_frame);
-                            let dst =
-                                Self::resolve_lir_operand(lir_mov.get_dst().unwrap(), &stack_frame);
+                            let src = Self::resolve_lir_operand(
+                                lir_mov.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_mov.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
 
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_instructions.push(asm_mov);
