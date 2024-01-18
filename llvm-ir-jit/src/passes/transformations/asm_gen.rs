@@ -15,6 +15,7 @@ use crate::instructions::label::Label as LirLabel;
 use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
 use crate::instructions::operand::Operand as LirOperand;
 
+use crate::assembly::add::Add as AsmAdd;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
@@ -471,7 +472,20 @@ impl Pass for AsmGenPass {
                 // Generate assemly sequence for each instruction
                 for lir_instruction in lir_basic_block.instructions() {
                     match lir_instruction {
-                        crate::instructions::instruction::Instruction::Add(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Add(lir_add) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_add.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_add.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_cmp = AsmInstruction::Add(AsmAdd::new(src, dst));
+                            asm_instructions.push(asm_cmp);
+                        }
                         crate::instructions::instruction::Instruction::Call(_) => todo!(),
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
                             let left_src = Self::resolve_lir_operand(
@@ -528,7 +542,20 @@ impl Pass for AsmGenPass {
                         crate::instructions::instruction::Instruction::Ret(_) => {
                             // Nothing to do here - RET is handled by function epilogue
                         }
-                        crate::instructions::instruction::Instruction::Sub(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Sub(lir_sub) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_sub.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_sub.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_cmp = AsmInstruction::Sub(AsmSub::new(src, dst));
+                            asm_instructions.push(asm_cmp);
+                        }
                     }
                 }
             }
