@@ -205,3 +205,11 @@ run_interpreter!(
     42,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+run_interpreter!(
+    main_for_loop,
+    main_for_loop,
+    ["test"],
+    8,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
