@@ -366,12 +366,12 @@ impl LinearScanPass {
                 RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
                 // Scratch registers
                 RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::RDI, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::RSI, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::RDX, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::RCX, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R8, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R9, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::RDI, usize::MAX), // Parameter 0
+                RegisterPosition::new(PhysicalRegister::RSI, usize::MAX), // Parameter 1
+                RegisterPosition::new(PhysicalRegister::RDX, usize::MAX), // Parameter 2
+                RegisterPosition::new(PhysicalRegister::RCX, usize::MAX), // Parameter 3
+                RegisterPosition::new(PhysicalRegister::R8, usize::MAX),  // Parameter 4
+                RegisterPosition::new(PhysicalRegister::R9, usize::MAX),  // Parameter 5
                 RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
                 RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
             ];
@@ -456,6 +456,9 @@ impl LinearScanPass {
 
                 todo!("TODO: Implement Interval splitting");
             }
+
+            // TODO: Step 3.5 for Linear Scan: Spill unused but active caller-saved registers
+            log::warn!("TODO: Spill unused but active caller-saved registers");
 
             // Step 4: Add current to active set
             log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
