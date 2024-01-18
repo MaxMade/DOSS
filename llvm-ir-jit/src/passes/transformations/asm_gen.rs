@@ -15,6 +15,7 @@ use crate::instructions::label::Label as LirLabel;
 use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
 use crate::instructions::operand::Operand as LirOperand;
 
+use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::mov::Mov as AsmMov;
@@ -472,7 +473,20 @@ impl Pass for AsmGenPass {
                     match lir_instruction {
                         crate::instructions::instruction::Instruction::Add(_) => todo!(),
                         crate::instructions::instruction::Instruction::Call(_) => todo!(),
-                        crate::instructions::instruction::Instruction::Cmp(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
+                            let left_src = Self::resolve_lir_operand(
+                                lir_cmp.get_left_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let right_src = Self::resolve_lir_operand(
+                                lir_cmp.get_right_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
+                            asm_instructions.push(asm_cmp);
+                        }
                         crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
                             let target = Self::resolve_lir_operand(
                                 lir_jmp.get_target(),
