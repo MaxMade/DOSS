@@ -213,3 +213,11 @@ run_interpreter!(
     8,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+run_interpreter!(
+    main_if_else,
+    main_if_else,
+    ["test"],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
