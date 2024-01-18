@@ -199,7 +199,11 @@ impl LinearScanPass {
                             if let Operand::VirtualRegister(virt_reg) = parameter {
                                 if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
                                     log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                                    hints.insert(virt_reg.clone(), *phys_reg);
+                                    if hints.insert(virt_reg.clone(), *phys_reg) != None {
+                                        panic!(
+                                            "Only a single register hint is currently supported!"
+                                        );
+                                    }
                                 }
                             }
                         }
@@ -207,7 +211,9 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
                             let phys_reg = PhysicalRegister::RAX;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            hints.insert(virt_reg.clone(), phys_reg);
+                            if hints.insert(virt_reg.clone(), phys_reg) != None {
+                                panic!("Only a single register hint is currently supported!");
+                            }
                         }
                     }
                     Instruction::Cmp(_) => { /* Nothing to do here! */ }
@@ -215,7 +221,9 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = jmp.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            hints.insert(virt_reg, phys_reg);
+                            if hints.insert(virt_reg.clone(), phys_reg) != None {
+                                panic!("Only a single register hint is currently supported!");
+                            }
                         }
                     }
                     Instruction::Lea(_) => { /* Nothing to do here! */ }
@@ -366,14 +374,14 @@ impl LinearScanPass {
                 RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
                 // Scratch registers
                 RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
                 RegisterPosition::new(PhysicalRegister::RDI, usize::MAX), // Parameter 0
                 RegisterPosition::new(PhysicalRegister::RSI, usize::MAX), // Parameter 1
                 RegisterPosition::new(PhysicalRegister::RDX, usize::MAX), // Parameter 2
                 RegisterPosition::new(PhysicalRegister::RCX, usize::MAX), // Parameter 3
                 RegisterPosition::new(PhysicalRegister::R8, usize::MAX),  // Parameter 4
                 RegisterPosition::new(PhysicalRegister::R9, usize::MAX),  // Parameter 5
-                RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
             ];
 
             // Step 3.2 for Linear Scan: If a register is already assigned to an active interval, it must be
