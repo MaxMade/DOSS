@@ -180,6 +180,7 @@ fn main() -> process::ExitCode {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(true)
             .open(file_name.as_str())
         {
             Ok(file) => file,
@@ -198,6 +199,7 @@ fn main() -> process::ExitCode {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(true)
             .open(file_name.as_str())
         {
             Ok(file) => file,
@@ -216,6 +218,7 @@ fn main() -> process::ExitCode {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(true)
             .open(file_name.as_str())
         {
             Ok(file) => file,
@@ -234,6 +237,7 @@ fn main() -> process::ExitCode {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(true)
             .open(file_name.as_str())
         {
             Ok(file) => file,
@@ -252,6 +256,7 @@ fn main() -> process::ExitCode {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(true)
             .open(file_name.as_str())
         {
             Ok(file) => file,
@@ -270,6 +275,7 @@ fn main() -> process::ExitCode {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(true)
             .open(file_name.as_str())
         {
             Ok(file) => file,
