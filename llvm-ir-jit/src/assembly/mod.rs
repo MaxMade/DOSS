@@ -4,6 +4,7 @@ pub mod instruction;
 pub mod operand;
 
 pub mod add;
+pub mod jmp;
 pub mod mov;
 pub mod pop;
 pub mod push;
