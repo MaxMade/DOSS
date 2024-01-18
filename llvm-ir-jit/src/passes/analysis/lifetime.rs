@@ -295,6 +295,9 @@ impl Pass for LifetimePass {
                             }
                         }
                         Instruction::Call(call) => {
+                            // TODO: Mark caller-saved registers as alive
+                            log::warn!("TODO: Mark caller-saved registers as alive!");
+
                             if let Some(Operand::VirtualRegister(dst)) = call.get_dst() {
                                 if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
                                 {
