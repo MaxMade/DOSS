@@ -16,6 +16,7 @@ use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
 use crate::instructions::operand::Operand as LirOperand;
 
 use crate::assembly::add::Add as AsmAdd;
+use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
@@ -25,6 +26,7 @@ use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
 use crate::assembly::operand::Operands as AsmOperand;
 use crate::assembly::operand::Register as AsmRegister;
+use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
 use crate::assembly::ret::Ret as AsmRet;
@@ -49,16 +51,22 @@ impl AsmGenPass {
     ) -> AsmOperand {
         match operand {
             LirOperand::LocalSymbol(lir_local_symbol) => {
-                let offset = stack_frame.get(&lir_local_symbol).unwrap();
+                let mut offset = *stack_frame.get(&lir_local_symbol).unwrap();
+                // Skip base pointer
+                offset += 8;
                 let asm_operand = AsmOperand::Memory(AsmMemory::base_displacement(
                     lir_local_symbol.size as usize,
                     AsmRegister::RBP,
-                    AsmImmediate::Immediate32(-i32::try_from(*offset).unwrap()),
+                    AsmImmediate::Immediate32(-i32::try_from(offset).unwrap()),
                 ));
                 return asm_operand;
             }
             LirOperand::GlobalSymbol(_) => todo!(),
-            LirOperand::FunctionSymbol(_) => todo!(),
+            LirOperand::FunctionSymbol(lir_symbol) => {
+                let asm_operand =
+                    AsmOperand::Symbol(AsmSymbol::new_function(lir_symbol.identifier.clone(), 16));
+                return asm_operand;
+            }
             LirOperand::Label(lir_label) => {
                 let asm_label = match labels.get(&lir_label) {
                     Some(asm_label) => *asm_label,
@@ -391,6 +399,7 @@ impl Pass for AsmGenPass {
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         let mut assembly = BTreeMap::new();
+        let mut label_count = 0;
         for func in jit.lowered_functions.iter() {
             log::info!("Generate assembly for function \"{}\"", func.identifier);
 
@@ -398,7 +407,6 @@ impl Pass for AsmGenPass {
             let identifier = &func.identifier;
 
             // Counter to get fresh label ID
-            let mut label_count = 0;
             let mut label_map = BTreeMap::new();
 
             // Allocate a fresh label per basic block
@@ -486,7 +494,15 @@ impl Pass for AsmGenPass {
                             let asm_cmp = AsmInstruction::Add(AsmAdd::new(src, dst));
                             asm_instructions.push(asm_cmp);
                         }
-                        crate::instructions::instruction::Instruction::Call(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Call(lir_call) => {
+                            let target = Self::resolve_lir_operand(
+                                lir_call.get_target(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_call = AsmInstruction::Call(AsmCall::new(target));
+                            asm_instructions.push(asm_call);
+                        }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
                             let left_src = Self::resolve_lir_operand(
                                 lir_cmp.get_left_src().unwrap(),
