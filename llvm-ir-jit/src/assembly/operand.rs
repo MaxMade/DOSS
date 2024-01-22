@@ -2,6 +2,8 @@
 
 use core::fmt::Display;
 
+use alloc::string::String;
+
 /// Generic abstraction
 pub trait Operand {
     /// Get size of Operands in bytes.
@@ -582,8 +584,48 @@ impl Operand for Label {
     }
 }
 
+/// Symbolic operand
+#[derive(Debug, Clone)]
+pub struct Symbol {
+    identifier: String,
+    alignment: usize,
+    size: usize,
+}
+
+impl Symbol {
+    /// Create a new fixed-sized symbol (suitable for global variables).
+    pub fn new(identifier: String, size: usize, alignment: usize) -> Symbol {
+        Self {
+            identifier,
+            alignment,
+            size,
+        }
+    }
+
+    /// Create a new function symbol.
+    pub fn new_function(identifier: String, alignment: usize) -> Symbol {
+        Self {
+            identifier,
+            alignment,
+            size: 8,
+        }
+    }
+}
+
+impl Display for Symbol {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.identifier)
+    }
+}
+
+impl Operand for Symbol {
+    fn size(&self) -> usize {
+        self.size
+    }
+}
+
 /// Scaling factor for memory operands
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum Operands {
     /// General-purpose register.
     Register(Register),
@@ -593,6 +635,8 @@ pub enum Operands {
     Memory(Memory),
     /// Label Pseudo-Operand
     Label(Label),
+    /// Symbol operand
+    Symbol(Symbol),
 }
 
 impl Display for Operands {
@@ -602,6 +646,7 @@ impl Display for Operands {
             Operands::Immediate(immediate) => write!(f, "{}", immediate),
             Operands::Memory(memory) => write!(f, "{}", memory),
             Operands::Label(label) => write!(f, "{}", label),
+            Operands::Symbol(symbol) => write!(f, "{}", symbol),
         }
     }
 }
@@ -613,6 +658,7 @@ impl Operand for Operands {
             Operands::Immediate(operand) => operand.size(),
             Operands::Memory(operand) => operand.size(),
             Operands::Label(operand) => operand.size(),
+            Operands::Symbol(operand) => operand.size(),
         }
     }
 }
