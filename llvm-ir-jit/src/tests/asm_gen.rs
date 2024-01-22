@@ -229,3 +229,11 @@ run_interpreter!(
     42,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+run_interpreter!(
+    main_call,
+    main_call,
+    ["test"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
