@@ -6,6 +6,7 @@ use alloc::vec::Vec;
 use crate::arch;
 use crate::assembly::jmp::Condition;
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::predicate::Predicate;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -524,13 +525,13 @@ impl Pass for AsmGenPass {
                                 &label_map,
                             );
                             let condition = match lir_jmp.get_predicate() {
-                                crate::instructions::jmp::Predicate::Unconditional => None,
-                                crate::instructions::jmp::Predicate::Eq => Some(Condition::E),
-                                crate::instructions::jmp::Predicate::Ne => Some(Condition::NE),
-                                crate::instructions::jmp::Predicate::Gt => Some(Condition::G),
-                                crate::instructions::jmp::Predicate::Ge => Some(Condition::GE),
-                                crate::instructions::jmp::Predicate::Lt => Some(Condition::L),
-                                crate::instructions::jmp::Predicate::Le => Some(Condition::LE),
+                                Some(Predicate::Eq) => Some(Condition::E),
+                                Some(Predicate::Ne) => Some(Condition::NE),
+                                Some(Predicate::Gt) => Some(Condition::G),
+                                Some(Predicate::Ge) => Some(Condition::GE),
+                                Some(Predicate::Lt) => Some(Condition::L),
+                                Some(Predicate::Le) => Some(Condition::LE),
+                                None => None,
                             };
                             let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(target, condition));
                             asm_instructions.push(asm_jmp);
