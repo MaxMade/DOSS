@@ -11,6 +11,7 @@ use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::jmp::Jmp;
+use crate::instructions::mov::CMov;
 use crate::instructions::mov::Mov;
 use crate::instructions::mov::MovSx;
 use crate::instructions::mov::MovZx;
@@ -542,7 +543,57 @@ impl Pass for LoweringPass {
                             self.curr_function_mut().append_instruction(jmp);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => todo!(),
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(select) => {
+                            let dst = self.resolve_operand(select.dst_operand.clone());
+                            let condition = self.resolve_operand(select.condition.clone());
+                            let predicate = *condition_to_predicate.get(&condition).unwrap();
+
+                            let true_src = match self.resolve_operand(select.true_operand.clone()) {
+                                Operand::Immediate(imm) => {
+                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.true_operand.size() as u32));
+                                    let src = Operand::Immediate(imm);
+                                    let mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        select,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+                                    dst
+                                }
+                                operand => operand,
+                            };
+                            let cmov = Instruction::CMov(CMov::new(condition.clone(), predicate, true_src.clone(), dst.clone()));
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                select,
+                                cmov
+                            );
+                            self.curr_function_mut().append_instruction(cmov);
+
+                            let false_src = match self.resolve_operand(select.false_operand.clone()) {
+                                Operand::Immediate(imm) => {
+                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.false_operand.size() as u32));
+                                    let src = Operand::Immediate(imm);
+                                    let mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        select,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+                                    dst
+                                }
+                                operand => operand,
+                            };
+                            let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::negate(predicate), false_src, dst.clone()));
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                select,
+                                cmov
+                            );
+                            self.curr_function_mut().append_instruction(cmov);
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(_) => todo!(),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),

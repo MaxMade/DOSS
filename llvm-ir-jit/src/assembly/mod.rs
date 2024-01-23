@@ -5,7 +5,9 @@ pub mod operand;
 
 pub mod add;
 pub mod call;
+pub mod cmov;
 pub mod cmp;
+pub mod condition;
 pub mod jmp;
 pub mod mov;
 pub mod pop;
