@@ -256,6 +256,13 @@ pub enum Attribute {
     /// Prevent instrumentation based profiling.
     SkipProfile,
     /// Generic string attribute. For example: "thunk".
+    // TODO: Add documentation for AttributeKindCode::Memory
+    #[allow(missing_docs)]
+    Memory {
+        #[allow(missing_docs)]
+        value: String,
+    },
+    /// Generic string attribute. For example: `"thunk"`.
     StringAttribute {
         /// Name of string attribute. For example: "thunk".
         name: String,
@@ -360,6 +367,7 @@ impl Display for Attribute {
             Attribute::PresplitCoroutine => write!(f, "presplitcoroutine"),
             Attribute::FnRetThunkExtern => write!(f, "fnretthunkextern"),
             Attribute::SkipProfile => write!(f, "skipprofile"),
+            Attribute::Memory { value } => write!(f, "memory({})", value),
             Attribute::StringAttribute { name } => write!(f, "\"{}\"", name),
             Attribute::StringValueAttribute { name, value } => {
                 write!(f, "\"{}\"=\"{}\"", name, value)
