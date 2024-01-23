@@ -76,18 +76,26 @@ fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Pat
 }
 
 macro_rules! compile_and_execute {
-    ($fn_name:ident, $test_name:ident, $args:expr, $exit_value:expr, $symbol_map:expr) => {
+    ($fn_name:ident, $test_name:ident, $version:expr, $args:expr, $exit_value:expr, $symbol_map:expr) => {
         #[test]
         fn $fn_name() {
             // Prepare (optional) logging
             common::init();
 
             // Prepare input/output path
-            let input_bc_str = std::format!("./test_inputs/{}/test.bc", stringify!($test_name));
+            let suffix = match $version {
+                Some(suffix) => std::format!("-{}", suffix),
+                None => String::new(),
+            };
+            let input_bc_str =
+                std::format!("./test_inputs/{}/test{}.bc", stringify!($test_name), suffix);
             let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", stringify!($test_name));
-            let output_asm_str = std::format!("./test_outputs/{}.S", stringify!($test_name));
-            let output_elf_str = std::format!("./test_outputs/{}.elf", stringify!($test_name));
-            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($test_name));
+            let output_asm_str =
+                std::format!("./test_outputs/{}{}.S", stringify!($test_name), suffix);
+            let output_elf_str =
+                std::format!("./test_outputs/{}{}.elf", stringify!($test_name), suffix);
+            let output_txt_str =
+                std::format!("./test_outputs/{}{}.txt", stringify!($test_name), suffix);
             let input_bc_path = Path::new(input_bc_str.as_str());
             let input_txt_path = Path::new(input_txt_str.as_str());
             let output_asm_path = Path::new(output_asm_str.as_str());
@@ -101,7 +109,7 @@ macro_rules! compile_and_execute {
             let bit_reader = BitReader::new(&input[..]);
 
             // Parse bitcode file
-            let mut bitcode_reader = BitcodeReader::new(bit_reader, false);
+            let mut bitcode_reader = BitcodeReader::new(bit_reader, true);
             let bitcode = bitcode_reader.parse();
             assert!(bitcode.is_ok());
             let bitcode = bitcode.expect("Unable to process bitcode");
@@ -203,6 +211,25 @@ macro_rules! compile_and_execute {
 compile_and_execute!(
     main_return_42,
     main_return_42,
+    None::<&str>,
+    &[],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_42_dbg,
+    main_return_42,
+    Some("dbg"),
+    &[],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_42_opt,
+    main_return_42,
+    Some("opt"),
     &[],
     42,
     llvm_ir_symbol_map::SymbolMap::new()
@@ -211,6 +238,25 @@ compile_and_execute!(
 compile_and_execute!(
     main_for_loop,
     main_for_loop,
+    None::<&str>,
+    &[],
+    8,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_for_loop_dbg,
+    main_for_loop,
+    Some("dbg"),
+    &[],
+    8,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_for_loop_opt,
+    main_for_loop,
+    Some("opt"),
     &[],
     8,
     llvm_ir_symbol_map::SymbolMap::new()
@@ -219,6 +265,25 @@ compile_and_execute!(
 compile_and_execute!(
     main_if_else,
     main_if_else,
+    None::<&str>,
+    &[],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_dbg,
+    main_if_else,
+    Some("dbg"),
+    &[],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_opt,
+    main_if_else,
+    Some("opt"),
     &[],
     1,
     llvm_ir_symbol_map::SymbolMap::new()
@@ -227,6 +292,25 @@ compile_and_execute!(
 compile_and_execute!(
     main_switch,
     main_switch,
+    None::<&str>,
+    &[],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_switch_dbg,
+    main_switch,
+    Some("dbg"),
+    &[],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_switch_opt,
+    main_switch,
+    Some("opt"),
     &[],
     42,
     llvm_ir_symbol_map::SymbolMap::new()
@@ -235,6 +319,25 @@ compile_and_execute!(
 compile_and_execute!(
     main_call,
     main_call,
+    None::<&str>,
+    &[],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_call_dbg,
+    main_call,
+    Some("dbg"),
+    &[],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_call_opt,
+    main_call,
+    Some("opt"),
     &[],
     3,
     llvm_ir_symbol_map::SymbolMap::new()
@@ -243,6 +346,25 @@ compile_and_execute!(
 compile_and_execute!(
     main_return_argc,
     main_return_argc,
+    None::<&str>,
+    &["foo", "bar"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_argc_dbg,
+    main_return_argc,
+    Some("dbg"),
+    &["foo", "bar"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_argc_opt,
+    main_return_argc,
+    Some("opt"),
     &["foo", "bar"],
     3,
     llvm_ir_symbol_map::SymbolMap::new()
