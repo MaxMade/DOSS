@@ -324,6 +324,15 @@ impl LinearScanPass {
                     .map(|phys_reg| Location::PhysicalRegister(*phys_reg));
             }
 
+            // Skip every empty interval (e.g. as result of different optimization passes)
+            if it.ranges.is_empty() {
+                log::trace!(
+                    "Step 1 for Linear Scan: Skipping empyt interval of {}",
+                    virt_reg
+                );
+                continue;
+            }
+
             log::trace!("Step 1 for Linear Scan: Adding {} to unhandled set", it);
             unhandled.insert(it);
         }
