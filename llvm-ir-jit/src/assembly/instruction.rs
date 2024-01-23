@@ -6,6 +6,7 @@ use crate::assembly::operand::Label;
 
 use crate::assembly::add::Add;
 use crate::assembly::call::Call;
+use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::mov::Mov;
@@ -29,6 +30,8 @@ pub enum Instruction {
     Jmp(Jmp),
     /// `MOV` instruction.
     Mov(Mov),
+    /// `CMOVcc` instruction.
+    CMov(CMov),
     /// `POP` instruction.
     Pop(Pop),
     /// `PUSH` instruction.
@@ -48,6 +51,7 @@ impl Display for Instruction {
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
+            Instruction::CMov(instruction) => write!(f, "{}", instruction),
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),

@@ -4,9 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::arch;
-use crate::assembly::jmp::Condition;
 use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::predicate::Predicate;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -15,10 +13,13 @@ use crate::passes::pass::PassIdentifier;
 use crate::instructions::label::Label as LirLabel;
 use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
 use crate::instructions::operand::Operand as LirOperand;
+use crate::instructions::predicate::Predicate as LirPredicate;
 
 use crate::assembly::add::Add as AsmAdd;
 use crate::assembly::call::Call as AsmCall;
+use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
+use crate::assembly::condition::Condition as AsmCondition;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::mov::Mov as AsmMov;
@@ -379,6 +380,17 @@ impl AsmGenPass {
             },
         }
     }
+
+    fn resolve_predicate(lir_predicate: LirPredicate) -> AsmCondition {
+        match lir_predicate {
+            LirPredicate::Eq => AsmCondition::E,
+            LirPredicate::Ne => AsmCondition::NE,
+            LirPredicate::Gt => AsmCondition::G,
+            LirPredicate::Ge => AsmCondition::GE,
+            LirPredicate::Lt => AsmCondition::L,
+            LirPredicate::Le => AsmCondition::LE,
+        }
+    }
 }
 
 impl Pass for AsmGenPass {
@@ -525,12 +537,7 @@ impl Pass for AsmGenPass {
                                 &label_map,
                             );
                             let condition = match lir_jmp.get_predicate() {
-                                Some(Predicate::Eq) => Some(Condition::E),
-                                Some(Predicate::Ne) => Some(Condition::NE),
-                                Some(Predicate::Gt) => Some(Condition::G),
-                                Some(Predicate::Ge) => Some(Condition::GE),
-                                Some(Predicate::Lt) => Some(Condition::L),
-                                Some(Predicate::Le) => Some(Condition::LE),
+                                Some(predicate) => Some(Self::resolve_predicate(predicate)),
                                 None => None,
                             };
                             let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(target, condition));
@@ -554,6 +561,23 @@ impl Pass for AsmGenPass {
                         }
                         crate::instructions::instruction::Instruction::MovSx(_) => todo!(),
                         crate::instructions::instruction::Instruction::MovZx(_) => todo!(),
+                        crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_cmov.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_cmov.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+
+                            let condition = Self::resolve_predicate(lir_cmov.get_predicate());
+
+                            let asm_mov = AsmInstruction::CMov(AsmCMov::new(src, dst, condition));
+                            asm_instructions.push(asm_mov);
+                        }
                         crate::instructions::instruction::Instruction::Push(_) => todo!(),
                         crate::instructions::instruction::Instruction::Pop(_) => todo!(),
                         crate::instructions::instruction::Instruction::Ret(_) => {

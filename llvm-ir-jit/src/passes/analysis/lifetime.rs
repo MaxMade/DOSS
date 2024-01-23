@@ -517,6 +517,47 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
+                        Instruction::CMov(cmov) => {
+                            if let Some(Operand::VirtualRegister(dst)) = cmov.get_dst() {
+                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
+                                {
+                                    interval.from = instruction.get_idx();
+                                    log::trace!(
+                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        interval,
+                                        instruction
+                                    );
+                                } else {
+                                    let range = Range {
+                                        from: instruction.get_idx(),
+                                        to: instruction.get_idx(),
+                                    };
+                                    intervals.get_mut(&dst).unwrap().push(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        dst,
+                                        range,
+                                        instruction
+                                    );
+                                }
+                                log::error!(
+                                    "{:?} after {}",
+                                    intervals.get_mut(&dst).unwrap(),
+                                    cmov
+                                );
+
+                                live.remove(&dst);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    dst,
+                                    instruction
+                                );
+                            }
+                        }
                         Instruction::Ret(_) => {
                             // Nothing to here!
                         }
@@ -850,6 +891,59 @@ impl Pass for LifetimePass {
                         }
                         Instruction::MovZx(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
+                            }
+                        }
+                        Instruction::CMov(cmov) => {
+                            if let Operand::VirtualRegister(condition) = cmov.get_condition() {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let intervals = intervals.get_mut(&condition).unwrap();
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
+                                live.insert(condition.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    condition,
+                                    instruction
+                                );
+                            }
+
+                            if let Some(Operand::VirtualRegister(src)) = cmov.get_src() {
                                 let range = Range {
                                     from: basic_block.first_line(),
                                     to: instruction.get_idx(),

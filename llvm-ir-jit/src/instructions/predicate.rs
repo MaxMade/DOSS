@@ -19,6 +19,20 @@ pub enum Predicate {
     Le,
 }
 
+impl Predicate {
+    /// Get opposite [`Predicate`]
+    pub fn negate(self) -> Self {
+        match self {
+            Predicate::Eq => Predicate::Ne,
+            Predicate::Ne => Predicate::Eq,
+            Predicate::Gt => Predicate::Le,
+            Predicate::Ge => Predicate::Lt,
+            Predicate::Lt => Predicate::Ge,
+            Predicate::Le => Predicate::Gt,
+        }
+    }
+}
+
 impl Display for Predicate {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
