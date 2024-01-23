@@ -203,6 +203,8 @@ pub enum AttributeKindCode {
     FnRetThunkExtern = 84,
     /// Prevent instrumentation based profiling.
     SkipProfile = 85,
+    /// Memory.
+    Memory = 86,
 }
 
 impl Display for AttributeKindCode {
@@ -293,6 +295,7 @@ impl Display for AttributeKindCode {
             Self::PresplitCoroutine => write!(f, "presplit_coroutine"),
             Self::FnRetThunkExtern => write!(f, "fnretthunk_extern"),
             Self::SkipProfile => write!(f, "skip_profile"),
+            Self::Memory => write!(f, "Memory"),
         }
     }
 }
@@ -471,6 +474,8 @@ impl TryFrom<usize> for AttributeKindCode {
             Ok(Self::FnRetThunkExtern)
         } else if value == Self::SkipProfile as usize {
             Ok(Self::SkipProfile)
+        } else if value == Self::Memory as usize {
+            Ok(Self::Memory)
         } else {
             let error = error::ParserError::InvalidAttributeKindCode { code: value };
             log::error!("{}", error);
@@ -582,6 +587,7 @@ impl AttributeKindCode {
             }
             AttributeKindCode::FnRetThunkExtern => true,
             AttributeKindCode::SkipProfile => true,
+            AttributeKindCode::Memory => false,
         }
     }
 
@@ -687,6 +693,7 @@ impl AttributeKindCode {
             }
             AttributeKindCode::FnRetThunkExtern => false,
             AttributeKindCode::SkipProfile => false,
+            AttributeKindCode::Memory => true,
         }
     }
 }

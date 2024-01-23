@@ -285,6 +285,11 @@ impl BitcodeResolver {
                 name: name.clone(),
                 value: value.clone(),
             },
+            internal_bitcode::blocks::attribute::Attribute::Memory { value } => {
+                bitcode::attribute::Attribute::Memory {
+                    value: value.clone(),
+                }
+            }
         };
 
         return attribute;

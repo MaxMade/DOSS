@@ -273,6 +273,11 @@ pub enum Attribute {
         /// Value of string attribute. For example: "all".
         value: String,
     },
+    /// Memory.
+    Memory {
+        /// Memory property.
+        value: String,
+    },
 }
 
 impl Display for Attribute {
@@ -369,6 +374,9 @@ impl Display for Attribute {
             Attribute::StringAttribute { name } => write!(f, "\"{}\"", name),
             Attribute::StringValueAttribute { name, value } => {
                 write!(f, "\"{}\"=\"{}\"", name, value)
+            }
+            Attribute::Memory { value } => {
+                write!(f, "memory({})", value)
             }
         }
     }
@@ -733,6 +741,13 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                 codes::attribute_kind_code::AttributeKindCode::UwTable => {
                     let sync = (value & 0b1) != 0;
                     Ok(Self::UwTable { sync })
+                }
+                codes::attribute_kind_code::AttributeKindCode::Memory => {
+                    let value = match value {
+                        0 => String::from("none"),
+                        _ => todo!(""),
+                    };
+                    Ok(Self::Memory { value })
                 }
                 _ => {
                     let error = error::ParserError::InvalidAttributeKindCode {
