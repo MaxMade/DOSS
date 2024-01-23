@@ -7,6 +7,7 @@ use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::lea::Lea;
+use crate::instructions::mov::CMov;
 use crate::instructions::mov::{Mov, MovSx, MovZx};
 use crate::instructions::operand::Operand;
 use crate::instructions::pop::Pop;
@@ -31,6 +32,8 @@ pub enum Instruction {
     Mov(Mov),
     /// `MOVSX` instruction.
     MovSx(MovSx),
+    /// `CMOVcc` instruction.
+    CMov(CMov),
     /// `MOVZX` instruction.
     MovZx(MovZx),
     /// `PUSH` instruction.
@@ -54,6 +57,7 @@ impl Display for Instruction {
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::MovSx(instruction) => write!(f, "{}", instruction),
             Instruction::MovZx(instruction) => write!(f, "{}", instruction),
+            Instruction::CMov(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
@@ -97,6 +101,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.is_terminator(),
             Instruction::MovSx(instruction) => instruction.is_terminator(),
             Instruction::MovZx(instruction) => instruction.is_terminator(),
+            Instruction::CMov(instruction) => instruction.is_terminator(),
             Instruction::Push(instruction) => instruction.is_terminator(),
             Instruction::Pop(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),
@@ -114,6 +119,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_idx(),
             Instruction::MovSx(instruction) => instruction.get_idx(),
             Instruction::MovZx(instruction) => instruction.get_idx(),
+            Instruction::CMov(instruction) => instruction.get_idx(),
             Instruction::Push(instruction) => instruction.get_idx(),
             Instruction::Pop(instruction) => instruction.get_idx(),
             Instruction::Ret(instruction) => instruction.get_idx(),
@@ -131,6 +137,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.set_idx(idx),
             Instruction::MovSx(instruction) => instruction.set_idx(idx),
             Instruction::MovZx(instruction) => instruction.set_idx(idx),
+            Instruction::CMov(instruction) => instruction.set_idx(idx),
             Instruction::Push(instruction) => instruction.set_idx(idx),
             Instruction::Pop(instruction) => instruction.set_idx(idx),
             Instruction::Ret(instruction) => instruction.set_idx(idx),
@@ -148,6 +155,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_dst(),
             Instruction::MovSx(instruction) => instruction.get_dst(),
             Instruction::MovZx(instruction) => instruction.get_dst(),
+            Instruction::CMov(instruction) => instruction.get_dst(),
             Instruction::Push(instruction) => instruction.get_dst(),
             Instruction::Pop(instruction) => instruction.get_dst(),
             Instruction::Ret(instruction) => instruction.get_dst(),
@@ -165,6 +173,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_left_src(),
             Instruction::MovSx(instruction) => instruction.get_left_src(),
             Instruction::MovZx(instruction) => instruction.get_left_src(),
+            Instruction::CMov(instruction) => instruction.get_left_src(),
             Instruction::Push(instruction) => instruction.get_left_src(),
             Instruction::Pop(instruction) => instruction.get_left_src(),
             Instruction::Ret(instruction) => instruction.get_left_src(),
@@ -182,6 +191,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_right_src(),
             Instruction::MovSx(instruction) => instruction.get_right_src(),
             Instruction::MovZx(instruction) => instruction.get_right_src(),
+            Instruction::CMov(instruction) => instruction.get_right_src(),
             Instruction::Push(instruction) => instruction.get_right_src(),
             Instruction::Pop(instruction) => instruction.get_right_src(),
             Instruction::Ret(instruction) => instruction.get_right_src(),
@@ -199,6 +209,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Mov(instruction) => instruction.get_right_src(),
             Instruction::MovSx(instruction) => instruction.get_right_src(),
             Instruction::MovZx(instruction) => instruction.get_right_src(),
+            Instruction::CMov(instruction) => instruction.get_right_src(),
             Instruction::Push(instruction) => instruction.get_right_src(),
             Instruction::Pop(instruction) => instruction.get_right_src(),
             Instruction::Ret(instruction) => instruction.get_right_src(),

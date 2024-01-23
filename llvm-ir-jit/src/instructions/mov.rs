@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
+use crate::instructions::predicate::Predicate;
 
 /// `MOV` instructions
 #[derive(Debug, Clone)]
@@ -168,6 +169,100 @@ impl MovZx {
 }
 
 impl LoweredInstruction for MovZx {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        Some(self.dst.clone())
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        Some(self.src.clone())
+    }
+}
+
+/// `CMOVcc` instructions
+#[derive(Debug, Clone)]
+pub struct CMov {
+    idx: usize,
+
+    /// Condition operand.
+    condition: Operand,
+    /// Predicate for conditional execution
+    predicate: Predicate,
+    /// Source operand.
+    src: Operand,
+    /// Destination operand.
+    dst: Operand,
+}
+
+impl Display for CMov {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "cmov{} {}, {}", self.predicate, self.src, self.dst)
+    }
+}
+
+impl CMov {
+    /// Create a new lowered `CMov` instruction.
+    pub const fn new(condition: Operand, predicate: Predicate, src: Operand, dst: Operand) -> Self {
+        Self {
+            idx: 0,
+            condition,
+            predicate,
+            src,
+            dst,
+        }
+    }
+
+    /// Get condition operand
+    pub fn get_condition(&self) -> Operand {
+        self.condition.clone()
+    }
+
+    /// Set condition operand
+    pub fn set_condition(&mut self, condition: Operand) {
+        self.condition = condition;
+    }
+
+    /// Set predicate
+    pub fn set_predicate(&mut self, predicate: Predicate) {
+        self.predicate = predicate;
+    }
+
+    /// Get predicate
+    pub fn get_predicate(&self) -> Predicate {
+        self.predicate
+    }
+
+    /// Set destination operand
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
+    }
+
+    /// Set source operand
+    pub fn set_src(&mut self, src: Operand) {
+        self.src = src;
+    }
+}
+
+impl LoweredInstruction for CMov {
     fn is_terminator(&self) -> bool {
         false
     }

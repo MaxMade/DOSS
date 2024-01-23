@@ -66,3 +66,5 @@ lowering!(lowering_main_for_loop, main_for_loop);
 lowering!(lowering_main_fibonacci, main_fibonacci);
 lowering!(lowering_main_switch, main_switch);
 lowering!(lowering_main_phi, main_phi);
+lowering!(lowering_main_if_else, main_if_else);
+lowering!(lowering_main_return_argc, main_return_argc);

@@ -256,7 +256,8 @@ impl LinearScanPass {
                             if let Operand::VirtualRegister(virt_reg) = parameter {
                                 if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
                                     log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                                    if hints.insert(virt_reg.clone(), *phys_reg) != None {
+                                    if matches!(hints.insert(virt_reg.clone(), *phys_reg), Some(hint) if hint != PhysicalRegister::RFLAGS)
+                                    {
                                         panic!(
                                             "Only a single register hint is currently supported!"
                                         );
@@ -268,7 +269,8 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
                             let phys_reg = PhysicalRegister::RAX;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            if hints.insert(virt_reg.clone(), phys_reg) != None {
+                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::RAX)
+                            {
                                 panic!("Only a single register hint is currently supported!");
                             }
                         }
@@ -278,7 +280,8 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = jmp.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            if hints.insert(virt_reg.clone(), phys_reg) != None {
+                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::RFLAGS)
+                            {
                                 panic!("Only a single register hint is currently supported!");
                             }
                         }
@@ -287,6 +290,16 @@ impl LinearScanPass {
                     Instruction::Mov(_) => { /* Nothing to do here! */ }
                     Instruction::MovSx(_) => { /* Nothing to do here! */ }
                     Instruction::MovZx(_) => { /* Nothing to do here! */ }
+                    Instruction::CMov(cmov) => {
+                        if let Operand::VirtualRegister(virt_reg) = cmov.get_condition() {
+                            let phys_reg = PhysicalRegister::RFLAGS;
+                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::RFLAGS)
+                            {
+                                panic!("Only a single register hint is currently supported!");
+                            }
+                        }
+                    }
                     Instruction::Ret(_) => { /* Nothing to do here! */ }
                     Instruction::Sub(_) => { /* Nothing to do here! */ }
                     Instruction::Push(_) => { /* Nothing to do here! */ }
@@ -1005,6 +1018,46 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::CMov(cmov) => {
+                        if let Operand::VirtualRegister(virt_reg) = cmov.get_condition().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            cmov.set_condition(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = cmov.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            cmov.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = cmov.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            cmov.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
                     crate::instructions::instruction::Instruction::Ret(_) => {
