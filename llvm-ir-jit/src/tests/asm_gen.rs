@@ -75,7 +75,7 @@ fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Pat
     }
 }
 
-macro_rules! run_interpreter {
+macro_rules! compile_and_execute {
     ($fn_name:ident, $test_name:ident, $args:expr, $exit_value:expr, $symbol_map:expr) => {
         #[test]
         fn $fn_name() {
@@ -184,7 +184,9 @@ macro_rules! run_interpreter {
             }
 
             // Run ELF
+            let args: &[&str] = $args;
             let output = Command::new(output_elf_str.as_str())
+                .args(args)
                 .output()
                 .expect(&std::format!(
                     "Unable to invoke run {}",
@@ -198,42 +200,50 @@ macro_rules! run_interpreter {
     };
 }
 
-run_interpreter!(
+compile_and_execute!(
     main_return_42,
     main_return_42,
-    ["test"],
+    &[],
     42,
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-run_interpreter!(
+compile_and_execute!(
     main_for_loop,
     main_for_loop,
-    ["test"],
+    &[],
     8,
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-run_interpreter!(
+compile_and_execute!(
     main_if_else,
     main_if_else,
-    ["test"],
+    &[],
     1,
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-run_interpreter!(
+compile_and_execute!(
     main_switch,
     main_switch,
-    ["test"],
+    &[],
     42,
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-run_interpreter!(
+compile_and_execute!(
     main_call,
     main_call,
-    ["test"],
+    &[],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_argc,
+    main_return_argc,
+    &["foo", "bar"],
     3,
     llvm_ir_symbol_map::SymbolMap::new()
 );
