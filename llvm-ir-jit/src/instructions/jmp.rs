@@ -5,6 +5,8 @@ use core::fmt::Display;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
+use crate::instructions::predicate::Predicate;
+
 /// `JMPcc` instructions
 #[derive(Debug, Clone)]
 pub struct Jmp {
@@ -15,53 +17,22 @@ pub struct Jmp {
     /// Optional condition.
     condition: Option<Operand>,
     /// Jump Predicate
-    predicate: Predicate,
-}
-
-/// Jump predicate
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Predicate {
-    /// Unconditional.
-    Unconditional,
-    /// Equal.
-    Eq,
-    /// Not equal.
-    Ne,
-    /// Greater than.
-    Gt,
-    /// Greater or equal.
-    Ge,
-    /// Less than.
-    Lt,
-    /// Less or equal.
-    Le,
-}
-
-impl Display for Predicate {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Predicate::Unconditional => write!(f, "Unconditional"),
-            Predicate::Eq => write!(f, "e"),
-            Predicate::Ne => write!(f, "ne"),
-            Predicate::Gt => write!(f, "g"),
-            Predicate::Ge => write!(f, "ge"),
-            Predicate::Lt => write!(f, "l"),
-            Predicate::Le => write!(f, "le"),
-        }
-    }
+    predicate: Option<Predicate>,
 }
 
 impl Display for Jmp {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(condition) = &self.condition {
-            assert!(self.predicate != Predicate::Unconditional);
+            assert!(self.predicate.is_some());
             write!(
                 f,
                 "j{} {} (using {})",
-                self.predicate, self.target, condition
+                self.predicate.unwrap(),
+                self.target,
+                condition
             )
         } else {
-            assert!(self.predicate == Predicate::Unconditional);
+            assert!(self.predicate.is_none());
             write!(f, "jmp {}", self.target)
         }
     }
@@ -74,7 +45,7 @@ impl Jmp {
             idx: 0,
             target,
             condition: None,
-            predicate: Predicate::Unconditional,
+            predicate: None,
         }
     }
 
@@ -88,7 +59,7 @@ impl Jmp {
             idx: 0,
             target,
             condition: Some(condition),
-            predicate,
+            predicate: Some(predicate),
         }
     }
     /// Get target operand
@@ -102,7 +73,7 @@ impl Jmp {
     }
 
     /// Get predicate
-    pub fn get_predicate(&self) -> Predicate {
+    pub fn get_predicate(&self) -> Option<Predicate> {
         self.predicate
     }
 
@@ -117,7 +88,7 @@ impl Jmp {
     }
 
     /// Set predicate
-    pub fn set_predicate(&mut self, predicate: Predicate) {
+    pub fn set_predicate(&mut self, predicate: Option<Predicate>) {
         self.predicate = predicate;
     }
 }
