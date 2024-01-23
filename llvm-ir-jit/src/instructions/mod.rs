@@ -13,6 +13,7 @@ pub mod mov;
 pub mod operand;
 pub mod phi;
 pub mod pop;
+pub mod predicate;
 pub mod push;
 pub mod ret;
 pub mod sub;
