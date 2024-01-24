@@ -434,7 +434,6 @@ impl Pass for LifetimePass {
                                         instruction
                                     );
                                 }
-                                log::error!("{:?} after {}", intervals.get_mut(&dst).unwrap(), mov);
 
                                 live.remove(&dst);
                                 log::trace!(
@@ -543,11 +542,6 @@ impl Pass for LifetimePass {
                                         instruction
                                     );
                                 }
-                                log::error!(
-                                    "{:?} after {}",
-                                    intervals.get_mut(&dst).unwrap(),
-                                    cmov
-                                );
 
                                 live.remove(&dst);
                                 log::trace!(
