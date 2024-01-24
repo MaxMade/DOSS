@@ -15,13 +15,6 @@ pub struct Cmp {
 impl Cmp {
     /// Create a new `CMP` instruction.
     pub const fn new(left_src: Operands, right_src: Operands) -> Self {
-        if let Operands::Immediate(_) = right_src {
-            // XXX: Reverse operand order
-            return Self {
-                left_src: right_src,
-                right_src: left_src,
-            };
-        }
         Self {
             left_src,
             right_src,
@@ -35,8 +28,8 @@ impl Display for Cmp {
             f,
             "cmp{} {}, {}",
             self.left_src.instruction_suffix(),
+            self.right_src,
             self.left_src,
-            self.right_src
         )
     }
 }
