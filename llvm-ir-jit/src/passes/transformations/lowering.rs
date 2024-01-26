@@ -6,6 +6,7 @@ use llvm_ir_parser::bitcode::r#type::Typed;
 use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode;
 
 use crate::instructions::add::Add;
+use crate::instructions::and::And;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::function::Function;
@@ -384,9 +385,6 @@ impl Pass for LoweringPass {
                             panic!("Expected unconditional/conditional jump, got {}", instruction);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
-                            assert!(instruction.poison_signed_overflow, "No support for {}", instruction);
-                            assert!(!instruction.poison_unsigned_overflow, "No support for {}", instruction);
-
                             // Convert to two-operand mode
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
                             let src = self.resolve_operand(instruction.left_src_operand.clone());
@@ -404,6 +402,9 @@ impl Pass for LoweringPass {
 
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
+                                    assert!(instruction.poison_signed_overflow, "No support for {}", instruction);
+                                    assert!(!instruction.poison_unsigned_overflow, "No support for {}", instruction);
+
                                     // Generate add instruction
                                     let add = Instruction::Add(Add::new(src, dst ));
                                     log::trace!(
@@ -414,6 +415,9 @@ impl Pass for LoweringPass {
                                     self.curr_function_mut().append_instruction(add);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
+                                    assert!(instruction.poison_signed_overflow, "No support for {}", instruction);
+                                    assert!(!instruction.poison_unsigned_overflow, "No support for {}", instruction);
+
                                     // Generate add instruction
                                     let sub = Instruction::Sub(Sub::new(src, dst ));
                                     log::trace!(
@@ -431,7 +435,16 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
+                                    // Generate and instruction
+                                    let and = Instruction::And(And::new(src, dst ));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        and
+                                    );
+                                    self.curr_function_mut().append_instruction(and);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
                             }
