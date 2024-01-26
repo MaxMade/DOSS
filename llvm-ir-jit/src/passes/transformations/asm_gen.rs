@@ -16,6 +16,7 @@ use crate::instructions::operand::Operand as LirOperand;
 use crate::instructions::predicate::Predicate as LirPredicate;
 
 use crate::assembly::add::Add as AsmAdd;
+use crate::assembly::and::And as AsmAnd;
 use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
@@ -504,8 +505,22 @@ impl Pass for AsmGenPass {
                                 &stack_frame,
                                 &label_map,
                             );
-                            let asm_cmp = AsmInstruction::Add(AsmAdd::new(src, dst));
-                            asm_instructions.push(asm_cmp);
+                            let asm_add = AsmInstruction::Add(AsmAdd::new(src, dst));
+                            asm_instructions.push(asm_add);
+                        }
+                        crate::instructions::instruction::Instruction::And(lir_and) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_and.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_and.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_and = AsmInstruction::And(AsmAnd::new(src, dst));
+                            asm_instructions.push(asm_and);
                         }
                         crate::instructions::instruction::Instruction::Call(lir_call) => {
                             let target = Self::resolve_lir_operand(

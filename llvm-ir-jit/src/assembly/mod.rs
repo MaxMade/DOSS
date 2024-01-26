@@ -4,6 +4,7 @@ pub mod instruction;
 pub mod operand;
 
 pub mod add;
+pub mod and;
 pub mod call;
 pub mod cmov;
 pub mod cmp;

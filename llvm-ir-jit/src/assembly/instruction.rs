@@ -5,6 +5,7 @@ use core::fmt::Display;
 use crate::assembly::operand::Label;
 
 use crate::assembly::add::Add;
+use crate::assembly::and::And;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
@@ -22,6 +23,8 @@ pub enum Instruction {
     Label(Label),
     /// `ADD` instruction.
     Add(Add),
+    /// `AND` instruction.
+    And(And),
     /// `CALL` instruction.
     Call(Call),
     /// `CMP` instruction.
@@ -47,6 +50,7 @@ impl Display for Instruction {
         match self {
             Instruction::Label(instruction) => write!(f, "{}", instruction),
             Instruction::Add(instruction) => write!(f, "{}", instruction),
+            Instruction::And(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
