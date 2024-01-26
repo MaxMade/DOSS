@@ -243,6 +243,7 @@ impl LinearScanPass {
             for instruction in basic_block.instructions() {
                 match instruction {
                     Instruction::Add(_) => { /* Nothing to do here! */ }
+                    Instruction::And(_) => { /* Nothing to do here! */ }
                     Instruction::Call(call) => {
                         const PARAMETER_REGISTER: [PhysicalRegister; 6] = [
                             PhysicalRegister::RDI,
@@ -852,6 +853,33 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             add.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::And(and) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = and.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            and.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = and.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            and.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
                     crate::instructions::instruction::Instruction::Call(call) => {
