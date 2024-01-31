@@ -661,6 +661,11 @@ impl PhysicalRegister {
             size => panic!("Unable to convert {} to {}-bit register", self, size * 8),
         }
     }
+
+    /// Check if two registers belong to the same group, e.g. [`PhysicalRegister::RAX`], [`PhysicalRegister::EAX`], etc.
+    pub fn in_group(reg_a: PhysicalRegister, reg_b: PhysicalRegister) -> bool {
+        reg_a.resize(8) == reg_b.resize(8)
+    }
 }
 
 impl Display for PhysicalRegister {

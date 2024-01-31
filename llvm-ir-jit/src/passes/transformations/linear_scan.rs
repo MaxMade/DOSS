@@ -305,6 +305,16 @@ impl LinearScanPass {
                     Instruction::Sub(_) => { /* Nothing to do here! */ }
                     Instruction::Push(_) => { /* Nothing to do here! */ }
                     Instruction::Pop(_) => { /* Nothing to do here! */ }
+                    Instruction::Shift(shift) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_src() {
+                            let phys_reg = PhysicalRegister::CL;
+                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::CL)
+                            {
+                                panic!("Only a single register hint is currently supported!");
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -514,7 +524,7 @@ impl LinearScanPass {
             let reg = match hints.get(&current.virt_reg) {
                 Some(hint) => free_until_pos
                     .iter()
-                    .find(|pos| &pos.phys_reg == hint)
+                    .find(|pos| PhysicalRegister::in_group(pos.phys_reg, *hint))
                     .unwrap(),
                 None => free_until_pos.iter().skip(1).max().unwrap(),
             };
@@ -801,6 +811,8 @@ impl LinearScanPass {
     }
 
     fn assign_phys_reg(&mut self, func: &mut Function) {
+        let hints = self.hints.get(&func.identifier).unwrap();
+
         log::debug!("Step 1: Assign physical registers");
         // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
         let mut virt_to_phys = BTreeMap::new();
@@ -815,9 +827,16 @@ impl LinearScanPass {
                 None => continue,
             };
             let ranges = &interval.ranges;
-
             let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
             for range in ranges.into_iter() {
+                // Consider register hints
+                let phys_reg = match hints.get(virt_reg) {
+                    Some(hint) => {
+                        assert!(PhysicalRegister::in_group(phys_reg, *hint));
+                        *hint
+                    }
+                    None => phys_reg,
+                };
                 virt_to_phys.push((phys_reg, range));
             }
         }
@@ -1118,14 +1137,6 @@ impl LinearScanPass {
                             sub.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
-                    Instruction::Add(_) => todo!(),
-                    Instruction::Call(_) => todo!(),
-                    Instruction::Cmp(_) => todo!(),
-                    Instruction::Jmp(_) => todo!(),
-                    Instruction::Lea(_) => todo!(),
-                    Instruction::Mov(_) => todo!(),
-                    Instruction::MovSx(_) => todo!(),
-                    Instruction::MovZx(_) => todo!(),
                     Instruction::Push(push) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = push.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
@@ -1154,8 +1165,33 @@ impl LinearScanPass {
                             pop.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
-                    Instruction::Ret(_) => todo!(),
-                    Instruction::Sub(_) => todo!(),
+                    Instruction::Shift(shift) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            shift.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            shift.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
                 }
             }
         }

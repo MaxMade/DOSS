@@ -17,4 +17,5 @@ pub mod pop;
 pub mod predicate;
 pub mod push;
 pub mod ret;
+pub mod shift;
 pub mod sub;
