@@ -24,6 +24,8 @@ use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::phi::Phi;
 use crate::instructions::predicate::Predicate;
 use crate::instructions::ret::Ret;
+use crate::instructions::shift;
+use crate::instructions::shift::Shift;
 use crate::instructions::sub::Sub;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
@@ -402,9 +404,6 @@ impl Pass for LoweringPass {
 
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
-                                    assert!(instruction.poison_signed_overflow, "No support for {}", instruction);
-                                    assert!(!instruction.poison_unsigned_overflow, "No support for {}", instruction);
-
                                     // Generate add instruction
                                     let add = Instruction::Add(Add::new(src, dst ));
                                     log::trace!(
@@ -415,9 +414,6 @@ impl Pass for LoweringPass {
                                     self.curr_function_mut().append_instruction(add);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
-                                    assert!(instruction.poison_signed_overflow, "No support for {}", instruction);
-                                    assert!(!instruction.poison_unsigned_overflow, "No support for {}", instruction);
-
                                     // Generate add instruction
                                     let sub = Instruction::Sub(Sub::new(src, dst ));
                                     log::trace!(
@@ -432,9 +428,36 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
+                                    // Generate shift instruction
+                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Left, src, dst));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        shift
+                                    );
+                                    self.curr_function_mut().append_instruction(shift);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
+                                    // Generate shift instruction
+                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Right, src, dst));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        shift
+                                    );
+                                    self.curr_function_mut().append_instruction(shift);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => {
+                                    // Generate shift instruction
+                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Arithmtic, shift::Direction::Right, src, dst));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        shift
+                                    );
+                                    self.curr_function_mut().append_instruction(shift);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
                                     // Generate and instruction
                                     let and = Instruction::And(And::new(src, dst ));

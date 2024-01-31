@@ -5,6 +5,8 @@ use alloc::vec::Vec;
 
 use crate::arch;
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::shift::Direction as LirShiftDirection;
+use crate::instructions::shift::Mode as LirShiftMode;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -33,6 +35,10 @@ use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
 use crate::assembly::ret::Ret as AsmRet;
+use crate::assembly::shift::SAL as AsmSAL;
+use crate::assembly::shift::SAR as AsmSAR;
+use crate::assembly::shift::SHL as AsmSHL;
+use crate::assembly::shift::SHR as AsmSHR;
 use crate::assembly::sub::Sub as AsmSub;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
@@ -611,6 +617,36 @@ impl Pass for AsmGenPass {
                             );
                             let asm_cmp = AsmInstruction::Sub(AsmSub::new(src, dst));
                             asm_instructions.push(asm_cmp);
+                        }
+                        crate::instructions::instruction::Instruction::Shift(lir_shift) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_shift.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_shift.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+
+                            let asm_shift = match (lir_shift.get_mode(), lir_shift.get_direction())
+                            {
+                                (LirShiftMode::Arithmtic, LirShiftDirection::Left) => {
+                                    AsmInstruction::SAL(AsmSAL::new(src, dst))
+                                }
+                                (LirShiftMode::Arithmtic, LirShiftDirection::Right) => {
+                                    AsmInstruction::SAR(AsmSAR::new(src, dst))
+                                }
+                                (LirShiftMode::Logical, LirShiftDirection::Left) => {
+                                    AsmInstruction::SHL(AsmSHL::new(src, dst))
+                                }
+                                (LirShiftMode::Logical, LirShiftDirection::Right) => {
+                                    AsmInstruction::SHR(AsmSHR::new(src, dst))
+                                }
+                            };
+
+                            asm_instructions.push(asm_shift);
                         }
                     }
                 }

@@ -14,6 +14,10 @@ use crate::assembly::mov::Mov;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
+use crate::assembly::shift::SAL;
+use crate::assembly::shift::SAR;
+use crate::assembly::shift::SHL;
+use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 
 /// Abstraction of a x86_64 instruction.
@@ -43,6 +47,14 @@ pub enum Instruction {
     Ret(Ret),
     /// `SUB` instruction.
     Sub(Sub),
+    /// `SAL` instruction.
+    SAL(SAL),
+    /// `SAR` instruction.
+    SAR(SAR),
+    /// `SHL` instruction.
+    SHL(SHL),
+    /// `SHR` instruction.
+    SHR(SHR),
 }
 
 impl Display for Instruction {
@@ -60,6 +72,10 @@ impl Display for Instruction {
             Instruction::Push(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
             Instruction::Sub(instruction) => write!(f, "{}", instruction),
+            Instruction::SAL(instruction) => write!(f, "{}", instruction),
+            Instruction::SAR(instruction) => write!(f, "{}", instruction),
+            Instruction::SHL(instruction) => write!(f, "{}", instruction),
+            Instruction::SHR(instruction) => write!(f, "{}", instruction),
         }
     }
 }
