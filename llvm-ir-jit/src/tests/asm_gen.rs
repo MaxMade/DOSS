@@ -369,3 +369,30 @@ compile_and_execute!(
     3,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_add,
+    main_add,
+    None::<&str>,
+    &["foo", "bar"],
+    6,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_add_dbg,
+    main_add,
+    Some("dbg"),
+    &["foo", "bar"],
+    6,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_add_opt,
+    main_add,
+    Some("opt"),
+    &["foo", "bar"],
+    6,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
