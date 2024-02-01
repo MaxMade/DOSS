@@ -450,3 +450,30 @@ compile_and_execute!(
     11,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_xor,
+    main_xor,
+    None::<&str>,
+    &["foo"],
+    11,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_xor_dbg,
+    main_xor,
+    Some("dbg"),
+    &["foo"],
+    11,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_xor_opt,
+    main_xor,
+    Some("opt"),
+    &["foo"],
+    11,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
