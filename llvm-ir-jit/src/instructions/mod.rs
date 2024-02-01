@@ -20,3 +20,4 @@ pub mod push;
 pub mod ret;
 pub mod shift;
 pub mod sub;
+pub mod xor;

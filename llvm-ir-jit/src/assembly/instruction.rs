@@ -20,6 +20,7 @@ use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
+use crate::assembly::xor::Xor;
 
 /// Abstraction of a x86_64 instruction.
 #[derive(Debug, Clone)]
@@ -42,6 +43,8 @@ pub enum Instruction {
     CMov(CMov),
     /// `OR` instruction.
     Or(Or),
+    /// `XOR` instruction.
+    Xor(Xor),
     /// `POP` instruction.
     Pop(Pop),
     /// `PUSH` instruction.
@@ -66,6 +69,7 @@ impl Display for Instruction {
             Instruction::Label(instruction) => write!(f, "{}", instruction),
             Instruction::Add(instruction) => write!(f, "{}", instruction),
             Instruction::And(instruction) => write!(f, "{}", instruction),
+            Instruction::Xor(instruction) => write!(f, "{}", instruction),
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
