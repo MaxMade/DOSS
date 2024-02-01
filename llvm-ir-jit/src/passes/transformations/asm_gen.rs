@@ -41,6 +41,7 @@ use crate::assembly::shift::SAR as AsmSAR;
 use crate::assembly::shift::SHL as AsmSHL;
 use crate::assembly::shift::SHR as AsmSHR;
 use crate::assembly::sub::Sub as AsmSub;
+use crate::assembly::xor::Xor as AsmXor;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
@@ -662,6 +663,20 @@ impl Pass for AsmGenPass {
                             );
                             let asm_or = AsmInstruction::Or(AsmOr::new(src, dst));
                             asm_instructions.push(asm_or);
+                        }
+                        crate::instructions::instruction::Instruction::Xor(lir_xor) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_xor.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_xor.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
+                            asm_instructions.push(asm_and);
                         }
                     }
                 }

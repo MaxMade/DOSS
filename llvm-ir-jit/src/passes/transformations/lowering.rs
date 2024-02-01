@@ -28,6 +28,7 @@ use crate::instructions::ret::Ret;
 use crate::instructions::shift;
 use crate::instructions::shift::Shift;
 use crate::instructions::sub::Sub;
+use crate::instructions::xor::Xor;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -479,7 +480,16 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(and);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
+                                    // Generate and instruction
+                                    let and = Instruction::Xor(Xor::new(src, dst ));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        and
+                                    );
+                                    self.curr_function_mut().append_instruction(and);
+                                }
                             }
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
