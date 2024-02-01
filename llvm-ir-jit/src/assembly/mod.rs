@@ -11,6 +11,7 @@ pub mod cmp;
 pub mod condition;
 pub mod jmp;
 pub mod mov;
+pub mod or;
 pub mod pop;
 pub mod push;
 pub mod ret;

@@ -315,6 +315,7 @@ impl LinearScanPass {
                             }
                         }
                     }
+                    Instruction::Or(_) => { /* Nothing to do here! */ }
                 }
             }
         }
@@ -1190,6 +1191,33 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             shift.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    Instruction::Or(or) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = or.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            or.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = or.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            or.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
                 }
