@@ -17,6 +17,7 @@ use crate::instructions::push::Push;
 use crate::instructions::ret::Ret;
 use crate::instructions::shift::Shift;
 use crate::instructions::sub::Sub;
+use crate::instructions::xor::Xor;
 
 /// Abstraction of a single lowered instruction.
 #[derive(Debug, Clone)]
@@ -53,6 +54,8 @@ pub enum Instruction {
     Shift(Shift),
     /// `SUB` instruction.
     Sub(Sub),
+    /// `XOR` instruction.
+    Xor(Xor),
 }
 
 impl Display for Instruction {
@@ -60,6 +63,7 @@ impl Display for Instruction {
         match self {
             Instruction::Add(instruction) => write!(f, "{}", instruction),
             Instruction::And(instruction) => write!(f, "{}", instruction),
+            Instruction::Xor(instruction) => write!(f, "{}", instruction),
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
@@ -107,6 +111,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.is_terminator(),
             Instruction::And(instruction) => instruction.is_terminator(),
+            Instruction::Xor(instruction) => instruction.is_terminator(),
             Instruction::Or(instruction) => instruction.is_terminator(),
             Instruction::Call(instruction) => instruction.is_terminator(),
             Instruction::Cmp(instruction) => instruction.is_terminator(),
@@ -128,6 +133,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.get_idx(),
             Instruction::And(instruction) => instruction.get_idx(),
+            Instruction::Xor(instruction) => instruction.get_idx(),
             Instruction::Or(instruction) => instruction.get_idx(),
             Instruction::Call(instruction) => instruction.get_idx(),
             Instruction::Cmp(instruction) => instruction.get_idx(),
@@ -149,6 +155,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.set_idx(idx),
             Instruction::And(instruction) => instruction.set_idx(idx),
+            Instruction::Xor(instruction) => instruction.set_idx(idx),
             Instruction::Or(instruction) => instruction.set_idx(idx),
             Instruction::Call(instruction) => instruction.set_idx(idx),
             Instruction::Cmp(instruction) => instruction.set_idx(idx),
@@ -170,6 +177,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.get_dst(),
             Instruction::And(instruction) => instruction.get_dst(),
+            Instruction::Xor(instruction) => instruction.get_dst(),
             Instruction::Or(instruction) => instruction.get_dst(),
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
@@ -191,6 +199,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.get_left_src(),
             Instruction::And(instruction) => instruction.get_left_src(),
+            Instruction::Xor(instruction) => instruction.get_left_src(),
             Instruction::Or(instruction) => instruction.get_left_src(),
             Instruction::Call(instruction) => instruction.get_left_src(),
             Instruction::Cmp(instruction) => instruction.get_left_src(),
@@ -212,6 +221,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.get_right_src(),
             Instruction::And(instruction) => instruction.get_right_src(),
+            Instruction::Xor(instruction) => instruction.get_right_src(),
             Instruction::Or(instruction) => instruction.get_right_src(),
             Instruction::Call(instruction) => instruction.get_right_src(),
             Instruction::Cmp(instruction) => instruction.get_right_src(),
@@ -233,6 +243,7 @@ impl LoweredInstruction for Instruction {
         match self {
             Instruction::Add(instruction) => instruction.get_right_src(),
             Instruction::And(instruction) => instruction.get_right_src(),
+            Instruction::Xor(instruction) => instruction.get_right_src(),
             Instruction::Or(instruction) => instruction.get_right_src(),
             Instruction::Call(instruction) => instruction.get_right_src(),
             Instruction::Cmp(instruction) => instruction.get_right_src(),
