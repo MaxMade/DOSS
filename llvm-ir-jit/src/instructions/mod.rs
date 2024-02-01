@@ -12,6 +12,7 @@ pub mod label;
 pub mod lea;
 pub mod mov;
 pub mod operand;
+pub mod or;
 pub mod phi;
 pub mod pop;
 pub mod predicate;

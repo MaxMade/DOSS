@@ -21,6 +21,7 @@ use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
+use crate::instructions::or::Or;
 use crate::instructions::phi::Phi;
 use crate::instructions::predicate::Predicate;
 use crate::instructions::ret::Ret;
@@ -468,7 +469,16 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(and);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => {
+                                    // Generate and instruction
+                                    let and = Instruction::Or(Or::new(src, dst ));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        and
+                                    );
+                                    self.curr_function_mut().append_instruction(and);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
                             }
                         }

@@ -32,6 +32,7 @@ use crate::assembly::operand::Memory as AsmMemory;
 use crate::assembly::operand::Operands as AsmOperand;
 use crate::assembly::operand::Register as AsmRegister;
 use crate::assembly::operand::Symbol as AsmSymbol;
+use crate::assembly::or::Or as AsmOr;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
 use crate::assembly::ret::Ret as AsmRet;
@@ -647,6 +648,20 @@ impl Pass for AsmGenPass {
                             };
 
                             asm_instructions.push(asm_shift);
+                        }
+                        crate::instructions::instruction::Instruction::Or(lir_or) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_or.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_or.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let asm_or = AsmInstruction::Or(AsmOr::new(src, dst));
+                            asm_instructions.push(asm_or);
                         }
                     }
                 }
