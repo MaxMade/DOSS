@@ -494,7 +494,38 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
                             match instruction.opcode {
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => {
+                                    let src = self.resolve_operand(instruction.src_operand.clone());
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                                    // Generate immediate mov instruction
+                                    let mov = Instruction::Mov(Mov::new(src.clone(), dst.clone()));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+
+                                    // Generate source mask
+                                    let src = match instruction.dst_operand.size() {
+                                        1 => Operand::Immediate(Immediate::Imm8(0xff)),
+                                        2 => Operand::Immediate(Immediate::Imm16(0xffff)),
+                                        4 => Operand::Immediate(Immediate::Imm32(0xffff_ffff)),
+                                        8 => continue,
+                                        x => panic!("Invalid operand width: {}", x),
+                                    };
+
+                                    let and = Instruction::And(And::new(src, dst ));
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        and
+                                    );
+
+                                    self.curr_function_mut().append_instruction(and);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
