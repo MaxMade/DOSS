@@ -316,7 +316,7 @@ impl Pass for LoweringPass {
 
                             self.curr_function_mut().append_instruction(call);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => { /* Nothing to do here! */ }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
                             let left_src = self.resolve_operand(instruction.left_src_operand.clone());
                             let right_src = self.resolve_operand(instruction.right_src_operand.clone());
@@ -523,12 +523,24 @@ impl Pass for LoweringPass {
 
                                     self.curr_function_mut().append_instruction(mov);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToUi => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToSi => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::UiToFp => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::SiToFp => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToUi => {
+                                    panic!("Unsupported floating-pointer instruction!");
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToSi => {
+                                    panic!("Unsupported floating-pointer instruction!");
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::UiToFp => {
+                                    panic!("Unsupported floating-pointer instruction!");
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::SiToFp => {
+                                    panic!("Unsupported floating-pointer instruction!");
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpTrunc => {
+                                    panic!("Unsupported floating-pointer instruction!");
+                                }
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => {
+                                    panic!("Unsupported floating-pointer instruction!");
+                                }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
