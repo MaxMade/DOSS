@@ -1,4 +1,4 @@
-//! x86_64 `MOV` instruction
+//! x86_64 `MOV`/`MOVSX` instructions
 
 use core::fmt::Display;
 
@@ -24,6 +24,32 @@ impl Display for Mov {
         write!(
             f,
             "mov{} {}, {}",
+            self.src.instruction_suffix(),
+            self.src,
+            self.dst
+        )
+    }
+}
+
+/// `MOVSX` instruction
+#[derive(Debug, Clone)]
+pub struct MovSX {
+    src: Operands,
+    dst: Operands,
+}
+
+impl MovSX {
+    /// Create a new `MOVSX` instruction.
+    pub const fn new(src: Operands, dst: Operands) -> Self {
+        Self { src, dst }
+    }
+}
+
+impl Display for MovSX {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "movsx{} {}, {}",
             self.src.instruction_suffix(),
             self.src,
             self.dst
