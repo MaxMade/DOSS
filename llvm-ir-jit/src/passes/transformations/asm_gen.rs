@@ -26,6 +26,7 @@ use crate::assembly::condition::Condition as AsmCondition;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::mov::Mov as AsmMov;
+use crate::assembly::mov::MovSX as AsmMovSX;
 use crate::assembly::operand::Immediate as AsmImmediate;
 use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
@@ -582,7 +583,21 @@ impl Pass for AsmGenPass {
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_instructions.push(asm_mov);
                         }
-                        crate::instructions::instruction::Instruction::MovSx(_) => todo!(),
+                        crate::instructions::instruction::Instruction::MovSx(lir_movsx) => {
+                            let src = Self::resolve_lir_operand(
+                                lir_movsx.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_movsx.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+
+                            let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(src, dst));
+                            asm_instructions.push(asm_movsx);
+                        }
                         crate::instructions::instruction::Instruction::MovZx(_) => todo!(),
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
                             let src = Self::resolve_lir_operand(
