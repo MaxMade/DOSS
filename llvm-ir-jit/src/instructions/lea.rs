@@ -3,6 +3,7 @@
 use core::fmt::Display;
 
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
 
 /// `LEA` instructions
@@ -10,22 +11,55 @@ use crate::instructions::operand::Operand;
 pub struct Lea {
     idx: usize,
 
-    /// Source operand.
-    src: Operand,
     /// Destination operand.
     dst: Operand,
+    /// Source operand.
+    src: Operand,
+    /// (Optional) index within e.g. arrays.
+    index: Option<Operand>,
+    /// (Optional) scale for index e.g. arrays.
+    scale: Option<Operand>,
+    /// (Optional) offset for e.g. structs.
+    displacement: Option<Operand>,
 }
 
 impl Display for Lea {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "lea {}, {}", self.src, self.dst)
+        write!(
+            f,
+            "lea {}, {} + {} * {} + {}",
+            self.dst,
+            self.src,
+            self.index
+                .as_ref()
+                .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
+            self.scale
+                .as_ref()
+                .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
+            self.displacement
+                .as_ref()
+                .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
+        )
     }
 }
 
 impl Lea {
     /// Create a new lowered `Lea` instruction.
-    pub const fn new(src: Operand, dst: Operand) -> Self {
-        Self { idx: 0, src, dst }
+    pub const fn new(
+        src: Operand,
+        dst: Operand,
+        index: Option<Operand>,
+        scale: Option<Operand>,
+        displacement: Option<Operand>,
+    ) -> Self {
+        Self {
+            idx: 0,
+            src,
+            dst,
+            index,
+            scale,
+            displacement,
+        }
     }
 
     /// Set destination operand
@@ -36,6 +70,36 @@ impl Lea {
     /// Set source operand
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
+    }
+
+    /// Set `index`.
+    pub fn set_index(&mut self, index: Option<Operand>) {
+        self.index = index;
+    }
+
+    ///Get `index`.
+    pub fn get_index(&self) -> Option<Operand> {
+        self.index.clone()
+    }
+
+    /// Set `scale`.
+    pub fn set_scale(&mut self, scale: Option<Operand>) {
+        self.scale = scale;
+    }
+
+    ///Get `scale`.
+    pub fn get_scale(&self) -> Option<Operand> {
+        self.scale.clone()
+    }
+
+    /// Set `displacement`.
+    pub fn set_displacement(&mut self, displacement: Option<Operand>) {
+        self.displacement = displacement;
+    }
+
+    ///Get `displacement`.
+    pub fn get_displacement(&self) -> Option<Operand> {
+        self.displacement.clone()
     }
 }
 
