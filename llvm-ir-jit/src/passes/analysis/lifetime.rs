@@ -999,6 +999,84 @@ impl Pass for LifetimePass {
                                     instruction
                                 );
                             }
+
+                            if let Some(Operand::VirtualRegister(src)) = lea.get_index() {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
+                            }
+
+                            if let Some(Operand::VirtualRegister(src)) = lea.get_scale() {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
+                            }
+
+                            if let Some(Operand::VirtualRegister(src)) = lea.get_displacement() {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let intervals = intervals.get_mut(&src).unwrap();
+                                if let Some(other) = intervals
+                                    .iter_mut()
+                                    .find(|other| other.overlaps_or_adjecent(&range))
+                                {
+                                    other.set_from(Line::min(other.get_from(), range.get_from()));
+                                    other.set_to(Line::max(other.get_to(), range.get_to()));
+                                } else {
+                                    intervals.push(range);
+                                }
+
+                                live.insert(src.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    src,
+                                    instruction
+                                );
+                            }
                         }
                         Instruction::Mov(mov) => {
                             if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
