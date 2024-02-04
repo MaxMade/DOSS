@@ -35,7 +35,7 @@ impl Display for Lea {
                 .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
             self.scale
                 .as_ref()
-                .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
+                .unwrap_or(&Operand::Immediate(Immediate::Imm8(1))),
             self.displacement
                 .as_ref()
                 .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
