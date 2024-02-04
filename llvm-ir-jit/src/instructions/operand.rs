@@ -177,6 +177,38 @@ pub enum Immediate {
     Imm64(u64),
 }
 
+impl From<usize> for Immediate {
+    fn from(value: usize) -> Self {
+        if value < u8::MAX as usize {
+            return Immediate::Imm8(value as u8);
+        } else if value < u16::MAX as usize {
+            return Immediate::Imm16(value as u16);
+        } else if value < u32::MAX as usize {
+            return Immediate::Imm32(value as u32);
+        } else if value < u64::MAX as usize {
+            return Immediate::Imm64(value as u64);
+        }
+
+        panic!("Unable to convert {} to Immediate", value);
+    }
+}
+
+impl From<isize> for Immediate {
+    fn from(value: isize) -> Self {
+        if (value as usize) < u8::MAX as usize {
+            return Immediate::Imm8(value as u8);
+        } else if (value as usize) < u16::MAX as usize {
+            return Immediate::Imm16(value as u16);
+        } else if (value as usize) < u32::MAX as usize {
+            return Immediate::Imm32(value as u32);
+        } else if (value as usize) < u64::MAX as usize {
+            return Immediate::Imm64(value as u64);
+        }
+
+        panic!("Unable to convert {} to Immediate", value);
+    }
+}
+
 impl Display for Immediate {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
