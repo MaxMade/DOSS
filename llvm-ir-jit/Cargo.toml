@@ -29,3 +29,5 @@ panic = "abort"
 [profile.release]
 panic = "abort"
 
+[net]
+git-fetch-with-cli = true
