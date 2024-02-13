@@ -391,8 +391,8 @@ impl LinearScanPass {
                     );
                     handled.insert(interval);
 
-                // Step 2.1.2 for Linear Scan:  If an interval within active does not cover the current position, move it to
-                // inactive.
+                    // Step 2.1.2 for Linear Scan:  If an interval within active does not cover the current position, move it to
+                    // inactive.
                 } else if !interval.contains_line(position) {
                     log::trace!(
                         "Step 2.1.1 for Linear Scan: Move {} to inactive set",
@@ -400,7 +400,7 @@ impl LinearScanPass {
                     );
                     inactive.insert(interval);
 
-                // Step 2.1.3 for Linear Scan: Otherwise, re-add it to the active set
+                    // Step 2.1.3 for Linear Scan: Otherwise, re-add it to the active set
                 } else {
                     updated_active.insert(interval);
                 }
@@ -420,8 +420,8 @@ impl LinearScanPass {
                     );
                     handled.insert(interval);
 
-                // Step 2.2.2 for Linear Scan:  If an interval within inactive covers the current position, move it to
-                // active.
+                    // Step 2.2.2 for Linear Scan:  If an interval within inactive covers the current position, move it to
+                    // active.
                 } else if interval.contains_line(position) {
                     log::trace!(
                         "Step 2.2.1 for Linear Scan: Move {} to active set",
@@ -429,7 +429,7 @@ impl LinearScanPass {
                     );
                     active.insert(interval);
 
-                // Step 2.2.3 for Linear Scan: Otherwise, re-add it to the active set
+                    // Step 2.2.3 for Linear Scan: Otherwise, re-add it to the active set
                 } else {
                     updated_inactive.insert(interval);
                 }
@@ -550,10 +550,10 @@ impl LinearScanPass {
                 current.location = Some(Location::PhysicalRegister(reg.phys_reg.clone()));
             } else {
                 log::trace!(
-                        "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
+                    "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
+                    reg.phys_reg,
+                    current.virt_reg,
+                    position
                     );
 
                 todo!("TODO: Implement Interval splitting");
@@ -987,7 +987,72 @@ impl LinearScanPass {
                             jmp.set_condition(Some(Operand::PhysicalRegister(phys_reg)));
                         }
                     }
-                    crate::instructions::instruction::Instruction::Lea(_) => todo!(),
+                    crate::instructions::instruction::Instruction::Lea(lea) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_src() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_index() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_scale() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_displacement() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_dst(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
                     crate::instructions::instruction::Instruction::Mov(mov) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
