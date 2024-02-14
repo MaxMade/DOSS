@@ -388,6 +388,7 @@ impl AsmGenPass {
                     );
                 }
             },
+            LirOperand::VirtualRegisterIndirect(_) => todo!(),
         }
     }
 
