@@ -247,7 +247,10 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                             let src = self.resolve_operand(store.src_operand.clone());
-                            let dst = self.resolve_operand(store.dst_operand.clone());
+                            let dst = match self.resolve_operand(store.dst_operand.clone()) {
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(virt_reg),
+                                dst => dst,
+                            };
 
                             let mov = Instruction::Mov(Mov::new(src, dst ));
 
@@ -259,15 +262,18 @@ impl Pass for LoweringPass {
 
                             self.curr_function_mut().append_instruction(mov);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(instruction) => {
-                            let src = self.resolve_operand(instruction.src_operand.clone());
-                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
+                            let src = match self.resolve_operand(load.src_operand.clone()) {
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(virt_reg),
+                                src => src,
+                            };
+                            let dst = self.resolve_operand(load.dst_operand.clone());
 
                             let mov = Instruction::Mov(Mov::new(src, dst ));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
-                                instruction,
+                                load,
                                 mov
                             );
 
