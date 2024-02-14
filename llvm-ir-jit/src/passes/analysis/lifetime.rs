@@ -207,13 +207,17 @@ impl Pass for LifetimePass {
                     for phi in successor.phi() {
                         for (src_label, src_operand) in phi.get_srcs() {
                             if src_label == label {
-                                if let Operand::VirtualRegister(src_virt_reg) = src_operand {
-                                    live.insert(src_virt_reg.clone());
-                                    log::trace!(
-                                        "Step 2 for {}: Added {} to live in set",
-                                        basic_block.id,
-                                        src_virt_reg
-                                    )
+                                match src_operand {
+                                    Operand::VirtualRegister(src_virt_reg)
+                                    | Operand::VirtualRegisterIndirect(src_virt_reg) => {
+                                        live.insert(src_virt_reg.clone());
+                                        log::trace!(
+                                            "Step 2 for {}: Added {} to live in set",
+                                            basic_block.id,
+                                            src_virt_reg
+                                        )
+                                    }
+                                    _ => { /* Nothing to do here! */ }
                                 }
                             }
                         }
@@ -259,519 +263,589 @@ impl Pass for LifetimePass {
                     // the register’s lifetime interval.
                     match instruction {
                         Instruction::Add(add) => {
-                            if let Some(Operand::VirtualRegister(dst)) = add.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match add.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::And(and) => {
-                            if let Some(Operand::VirtualRegister(dst)) = and.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match and.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Call(call) => {
                             // TODO: Mark caller-saved registers as alive
                             log::warn!("TODO: Mark caller-saved registers as alive!");
 
-                            if let Some(Operand::VirtualRegister(dst)) = call.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match call.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Cmp(cmp) => {
-                            if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match cmp.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Jmp(_) => {
                             // Nothing to do here!
                         }
                         Instruction::Lea(lea) => {
-                            if let Some(Operand::VirtualRegister(dst)) = lea.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match lea.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Mov(mov) => {
-                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match mov.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::MovSx(mov) => {
-                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match mov.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::MovZx(mov) => {
-                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match mov.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::CMov(cmov) => {
-                            if let Some(Operand::VirtualRegister(dst)) = cmov.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match cmov.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Ret(_) => {
                             // Nothing to here!
                         }
                         Instruction::Sub(sub) => {
-                            if let Some(Operand::VirtualRegister(dst)) = sub.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match sub.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Push(_) => {
                             // Nothing to do here!
                         }
                         Instruction::Pop(pop) => {
-                            if let Some(Operand::VirtualRegister(dst)) = pop.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match pop.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Shift(shift) => {
-                            if let Some(Operand::VirtualRegister(dst)) = shift.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match shift.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Or(or) => {
-                            if let Some(Operand::VirtualRegister(dst)) = or.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match or.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
+                                    live.remove(&dst);
+                                    log::trace!(
                                     "Step 4.1 for {}: Remove {} from set of live variables ({})",
                                     basic_block.id,
                                     dst,
                                     instruction
-                                );
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Xor(xor) => {
-                            if let Some(Operand::VirtualRegister(dst)) = xor.get_dst() {
-                                if let Some(interval) = intervals.get_mut(&dst).unwrap().last_mut()
-                                {
-                                    interval.from = instruction.get_idx();
-                                    log::trace!(
-                                        "Step 4.1 for {}: Set interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        interval,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: instruction.get_idx(),
-                                        to: instruction.get_idx(),
-                                    };
-                                    intervals.get_mut(&dst).unwrap().push(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        dst,
-                                        range,
-                                        instruction
-                                    );
-                                }
+                            match xor.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                    if let Some(interval) =
+                                        intervals.get_mut(&dst).unwrap().last_mut()
+                                    {
+                                        interval.from = instruction.get_idx();
+                                        log::trace!(
+                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            interval,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: instruction.get_idx(),
+                                            to: instruction.get_idx(),
+                                        };
+                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
 
-                                live.remove(&dst);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    dst,
-                                    instruction
-                                );
+                                    live.remove(&dst);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                        basic_block.id,
+                                        dst,
+                                        instruction
+                                        );
+                                }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                     }
@@ -782,62 +856,9 @@ impl Pass for LifetimePass {
                     // lifetime interval.
                     match instruction {
                         Instruction::Add(add) => {
-                            if let Some(Operand::VirtualRegister(src)) = add.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
-
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
-                                }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
-                            }
-                        }
-                        Instruction::And(and) => {
-                            if let Some(Operand::VirtualRegister(src)) = and.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
-
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
-                                }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
-                            }
-                        }
-                        Instruction::Call(call) => {
-                            for parameter in call.get_parameters() {
-                                if let Operand::VirtualRegister(src) = parameter {
+                            match add.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -865,492 +886,689 @@ impl Pass for LifetimePass {
                                         instruction
                                     );
                                 }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
+                        Instruction::And(and) => {
+                            match and.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
+
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    )
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
+                        Instruction::Call(call) => {
+                            for parameter in call.get_parameters() {
+                                match parameter {
+                                    Operand::VirtualRegister(src)
+                                    | Operand::VirtualRegisterIndirect(src) => {
+                                        let range = Range {
+                                            from: basic_block.first_line(),
+                                            to: instruction.get_idx(),
+                                        };
+
+                                        let intervals = intervals.get_mut(&src).unwrap();
+                                        if let Some(other) = intervals
+                                            .iter_mut()
+                                            .find(|other| other.overlaps_or_adjecent(&range))
+                                        {
+                                            other.set_from(Line::min(
+                                                other.get_from(),
+                                                range.get_from(),
+                                            ));
+                                            other.set_to(Line::max(other.get_to(), range.get_to()));
+                                        } else {
+                                            intervals.push(range);
+                                        }
+
+                                        live.insert(src.clone());
+                                        log::trace!(
+                                            "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                            basic_block.id,
+                                            src,
+                                            instruction
+                                        );
+                                    }
+                                    _ => { /* Nothing to do here! */ }
+                                }
                             }
                         }
                         Instruction::Cmp(cmp) => {
-                            if let Some(Operand::VirtualRegister(left_src)) = cmp.get_left_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match cmp.get_left_src() {
+                                Some(Operand::VirtualRegister(left_src))
+                                | Some(Operand::VirtualRegisterIndirect(left_src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&left_src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&left_src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(left_src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        left_src,
+                                        instruction
+                                    );
                                 }
+                                _ => { /* Nothing to do here! */ }
+                            };
 
-                                live.insert(left_src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    left_src,
-                                    instruction
-                                );
-                            }
+                            match cmp.get_right_src() {
+                                Some(Operand::VirtualRegister(right_src))
+                                | Some(Operand::VirtualRegisterIndirect(right_src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                            if let Some(Operand::VirtualRegister(right_src)) = cmp.get_right_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                                    let intervals = intervals.get_mut(&right_src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
 
-                                let intervals = intervals.get_mut(&right_src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    live.insert(right_src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        right_src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(right_src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    right_src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Jmp(jmp) => {
-                            if let Some(Operand::VirtualRegister(condition)) = jmp.get_condition() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match jmp.get_condition() {
+                                Some(Operand::VirtualRegister(condition))
+                                | Some(Operand::VirtualRegisterIndirect(condition)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&condition).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&condition).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(condition.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        condition,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(condition.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    condition,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
 
-                            if let Operand::VirtualRegister(target) = jmp.get_target() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match jmp.get_target() {
+                                Operand::VirtualRegister(target)
+                                | Operand::VirtualRegisterIndirect(target) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&target).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&target).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(target.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        target,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(target.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    target,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Lea(lea) => {
-                            if let Some(Operand::VirtualRegister(src)) = lea.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match lea.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
 
-                            if let Some(Operand::VirtualRegister(src)) = lea.get_index() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match lea.get_index() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
 
-                            if let Some(Operand::VirtualRegister(src)) = lea.get_scale() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match lea.get_scale() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
 
-                            if let Some(Operand::VirtualRegister(src)) = lea.get_displacement() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match lea.get_displacement() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Mov(mov) => {
-                            if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match mov.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::MovSx(mov) => {
-                            if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match mov.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::MovZx(mov) => {
-                            if let Some(Operand::VirtualRegister(src)) = mov.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match mov.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::CMov(cmov) => {
-                            if let Operand::VirtualRegister(condition) = cmov.get_condition() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match cmov.get_condition() {
+                                Operand::VirtualRegister(condition)
+                                | Operand::VirtualRegisterIndirect(condition) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&condition).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&condition).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(condition.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        condition,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(condition.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    condition,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
 
-                            if let Some(Operand::VirtualRegister(src)) = cmov.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match cmov.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Ret(_) => {
                             // Nothing to here!
                         }
                         Instruction::Sub(sub) => {
-                            if let Some(Operand::VirtualRegister(src)) = sub.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match sub.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Push(push) => {
-                            if let Some(Operand::VirtualRegister(src)) = push.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match push.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Pop(_) => {
                             // Nothing to do here!
                         }
                         Instruction::Shift(shift) => {
-                            if let Some(Operand::VirtualRegister(src)) = shift.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match shift.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Or(or) => {
-                            if let Some(Operand::VirtualRegister(src)) = or.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match or.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::Xor(xor) => {
-                            if let Some(Operand::VirtualRegister(src)) = xor.get_src() {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
+                            match xor.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
 
-                                let intervals = intervals.get_mut(&src).unwrap();
-                                if let Some(other) = intervals
-                                    .iter_mut()
-                                    .find(|other| other.overlaps_or_adjecent(&range))
-                                {
-                                    other.set_from(Line::min(other.get_from(), range.get_from()));
-                                    other.set_to(Line::max(other.get_to(), range.get_to()));
-                                } else {
-                                    intervals.push(range);
+                                    let intervals = intervals.get_mut(&src).unwrap();
+                                    if let Some(other) = intervals
+                                        .iter_mut()
+                                        .find(|other| other.overlaps_or_adjecent(&range))
+                                    {
+                                        other.set_from(Line::min(
+                                            other.get_from(),
+                                            range.get_from(),
+                                        ));
+                                        other.set_to(Line::max(other.get_to(), range.get_to()));
+                                    } else {
+                                        intervals.push(range);
+                                    }
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
                                 }
-
-                                live.insert(src.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    src,
-                                    instruction
-                                );
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                     }
@@ -1361,9 +1579,17 @@ impl Pass for LifetimePass {
                 // The output operand of every Phi function is only removed from the set of live
                 // registers.
                 for phi in basic_block.phi() {
-                    if let Some(Operand::VirtualRegister(dst)) = phi.get_dst() {
-                        live.remove(&dst);
-                        log::trace!("Step 5 of {}: Remove {} from live set", basic_block.id, dst);
+                    match phi.get_dst() {
+                        Some(Operand::VirtualRegister(dst))
+                        | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                            live.remove(&dst);
+                            log::trace!(
+                                "Step 5 of {}: Remove {} from live set",
+                                basic_block.id,
+                                dst
+                            );
+                        }
+                        _ => { /* Nothing to do here! */ }
                     }
                 }
 
