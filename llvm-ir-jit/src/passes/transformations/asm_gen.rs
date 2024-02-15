@@ -25,6 +25,7 @@ use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::condition::Condition as AsmCondition;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
+use crate::assembly::lea::Lea as AsmLea;
 use crate::assembly::mov::Mov as AsmMov;
 use crate::assembly::mov::MovSX as AsmMovSX;
 use crate::assembly::operand::Immediate as AsmImmediate;
@@ -388,7 +389,9 @@ impl AsmGenPass {
                     );
                 }
             },
-            LirOperand::VirtualRegisterIndirect(_) => todo!(),
+            LirOperand::VirtualRegisterIndirect(_) => {
+                panic!("The input (lowered) code must not contain any virtual registers!")
+            }
         }
     }
 
@@ -568,7 +571,40 @@ impl Pass for AsmGenPass {
                             let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(target, condition));
                             asm_instructions.push(asm_jmp);
                         }
-                        crate::instructions::instruction::Instruction::Lea(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Lea(lir_lea) => {
+                            log::trace!("{}", lir_lea);
+                            let src = Self::resolve_lir_operand(
+                                lir_lea.get_src().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let dst = Self::resolve_lir_operand(
+                                lir_lea.get_dst().unwrap(),
+                                &stack_frame,
+                                &label_map,
+                            );
+                            let index = lir_lea.get_index().map(|index| {
+                                Self::resolve_lir_operand(index, &stack_frame, &label_map)
+                            });
+                            let scale = lir_lea.get_scale().map(|scale| {
+                                Self::resolve_lir_operand(scale, &stack_frame, &label_map)
+                            });
+                            let displacement = lir_lea.get_displacement().map(|displacement| {
+                                Self::resolve_lir_operand(displacement, &stack_frame, &label_map)
+                            });
+
+                            let asm_lea = match (index, scale, displacement) {
+                                (None, None, None) => todo!(),
+                                (None, None, Some(_)) => todo!(),
+                                (None, Some(_), None) => todo!(),
+                                (None, Some(_), Some(_)) => todo!(),
+                                (Some(_), None, None) => todo!(),
+                                (Some(_), None, Some(_)) => todo!(),
+                                (Some(_), Some(_), None) => todo!(),
+                                (Some(_), Some(_), Some(_)) => todo!(),
+                            };
+                            asm_instructions.push(asm_lea);
+                        }
                         crate::instructions::instruction::Instruction::Mov(lir_mov) => {
                             let src = Self::resolve_lir_operand(
                                 lir_mov.get_src().unwrap(),
