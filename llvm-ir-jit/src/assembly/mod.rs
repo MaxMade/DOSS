@@ -10,6 +10,7 @@ pub mod cmov;
 pub mod cmp;
 pub mod condition;
 pub mod jmp;
+pub mod lea;
 pub mod mov;
 pub mod or;
 pub mod pop;
