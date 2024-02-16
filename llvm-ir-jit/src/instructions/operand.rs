@@ -25,6 +25,8 @@ pub enum Operand {
     PhysicalRegister(PhysicalRegister),
     /// Indirect Virtual Register
     VirtualRegisterIndirect(VirtualRegister),
+    /// Indirect Physical Register
+    PhysicalRegisterIndirect(PhysicalRegister),
 }
 
 impl Display for Operand {
@@ -38,6 +40,7 @@ impl Display for Operand {
             Operand::VirtualRegister(operand) => write!(f, "{}", operand),
             Operand::PhysicalRegister(operand) => write!(f, "{}", operand),
             Operand::VirtualRegisterIndirect(operand) => write!(f, "({})", operand),
+            Operand::PhysicalRegisterIndirect(operand) => write!(f, "({})", operand),
         }
     }
 }
