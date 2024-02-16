@@ -72,13 +72,13 @@ impl AsmGenPass {
                     AsmRegister::RBP,
                     AsmImmediate::Immediate32(-i32::try_from(offset).unwrap()),
                 ));
-                return asm_operand;
+                asm_operand
             }
             LirOperand::GlobalSymbol(_) => todo!(),
             LirOperand::FunctionSymbol(lir_symbol) => {
                 let asm_operand =
                     AsmOperand::Symbol(AsmSymbol::new_function(lir_symbol.identifier.clone(), 16));
-                return asm_operand;
+                asm_operand
             }
             LirOperand::Label(lir_label) => {
                 let asm_label = match labels.get(&lir_label) {
@@ -86,24 +86,24 @@ impl AsmGenPass {
                     None => panic!("Unable to find associated label for \"{}\"", lir_label),
                 };
                 let asm_operand = AsmOperand::Label(asm_label);
-                return asm_operand;
+                asm_operand
             }
             LirOperand::Immediate(lir_immediate) => match lir_immediate {
                 crate::instructions::operand::Immediate::Imm8(value) => {
                     let asm_operand = AsmOperand::Immediate(AsmImmediate::Immediate8(value as _));
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::Immediate::Imm16(value) => {
                     let asm_operand = AsmOperand::Immediate(AsmImmediate::Immediate16(value as _));
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::Immediate::Imm32(value) => {
                     let asm_operand = AsmOperand::Immediate(AsmImmediate::Immediate32(value as _));
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::Immediate::Imm64(value) => {
                     let asm_operand = AsmOperand::Immediate(AsmImmediate::Immediate64(value as _));
-                    return asm_operand;
+                    asm_operand
                 }
             },
             LirOperand::VirtualRegister(_) => {
@@ -112,275 +112,275 @@ impl AsmGenPass {
             LirOperand::PhysicalRegister(lir_phys_reg) => match lir_phys_reg {
                 crate::instructions::operand::PhysicalRegister::RAX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RAX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RBX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RBX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RCX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RCX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RDX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RDX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RDI => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RDI);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RSI => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RSI);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RBP => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RBP);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::RSP => {
                     let asm_operand = AsmOperand::Register(AsmRegister::RSP);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R8 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R8);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R9 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R9);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R10 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R10);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R11 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R11);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R12 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R12);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R13 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R13);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R14 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R14);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R15 => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R15);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::EAX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::EAX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::EBX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::EBX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::ECX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::ECX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::EDX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::EDX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::EDI => {
                     let asm_operand = AsmOperand::Register(AsmRegister::EDI);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::ESI => {
                     let asm_operand = AsmOperand::Register(AsmRegister::ESI);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::EBP => {
                     let asm_operand = AsmOperand::Register(AsmRegister::EBP);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::ESP => {
                     let asm_operand = AsmOperand::Register(AsmRegister::ESP);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::AX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::AX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::BX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::BX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::CX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::CX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::DX => {
                     let asm_operand = AsmOperand::Register(AsmRegister::DX);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::DI => {
                     let asm_operand = AsmOperand::Register(AsmRegister::DI);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::SI => {
                     let asm_operand = AsmOperand::Register(AsmRegister::SI);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::BP => {
                     let asm_operand = AsmOperand::Register(AsmRegister::BP);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::SP => {
                     let asm_operand = AsmOperand::Register(AsmRegister::SP);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::AL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::AL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::BL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::BL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::CL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::CL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::DL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::DL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::AH => {
                     let asm_operand = AsmOperand::Register(AsmRegister::AH);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::BH => {
                     let asm_operand = AsmOperand::Register(AsmRegister::BH);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::CH => {
                     let asm_operand = AsmOperand::Register(AsmRegister::CH);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::DH => {
                     let asm_operand = AsmOperand::Register(AsmRegister::DH);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R8D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R8D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R9D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R9D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R10D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R10D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R11D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R11D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R12D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R12D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R13D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R13D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R14D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R14D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R15D => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R15D);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R8W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R8W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R9W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R9W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R10W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R10W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R11W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R11W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R12W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R12W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R13W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R13W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R14W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R14W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R15W => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R15W);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::SIL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::SIL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::DIL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::DIL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::BPL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::BPL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::SPL => {
                     let asm_operand = AsmOperand::Register(AsmRegister::SPL);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R8B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R8B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R9B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R9B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R10B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R10B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R11B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R11B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R12B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R12B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R13B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R13B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R14B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R14B);
-                    return asm_operand;
+                    asm_operand
                 }
                 crate::instructions::operand::PhysicalRegister::R15B => {
                     let asm_operand = AsmOperand::Register(AsmRegister::R15B);
-                    return asm_operand;
+                    asm_operand
                 }
                 _ => {
                     panic!(
@@ -391,6 +391,22 @@ impl AsmGenPass {
             },
             LirOperand::VirtualRegisterIndirect(_) => {
                 panic!("The input (lowered) code must not contain any virtual registers!")
+            }
+            LirOperand::PhysicalRegisterIndirect(lir_phys_indirect) => {
+                let asm_phys_reg = match Self::resolve_lir_operand(
+                    LirOperand::PhysicalRegister(lir_phys_indirect.phys_reg),
+                    stack_frame,
+                    labels,
+                ) {
+                    AsmOperand::Register(asm_phys_reg) => asm_phys_reg,
+                    _ => panic!("Expected physical register as part of PhysicalRegisterIndirect"),
+                };
+
+                let asm_operand = AsmOperand::Memory(AsmMemory::base(
+                    lir_phys_indirect.size as usize,
+                    asm_phys_reg,
+                ));
+                asm_operand
             }
         }
     }

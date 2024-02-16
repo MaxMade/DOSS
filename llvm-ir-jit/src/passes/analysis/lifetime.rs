@@ -15,6 +15,7 @@ use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::VirtualRegister;
+use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -99,7 +100,7 @@ impl Range {
         let max_from = isize::try_from(usize::max(self.from, other.from)).unwrap();
         let min_to = isize::try_from(usize::min(self.to, other.to)).unwrap();
 
-        return max_from - min_to <= 1;
+        max_from - min_to <= 1
     }
 }
 
@@ -137,7 +138,7 @@ impl LifetimePass {
 
 impl Pass for LifetimePass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
-        return &[PassIdentifier::Lifetime];
+        &[PassIdentifier::Lifetime]
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
@@ -209,7 +210,10 @@ impl Pass for LifetimePass {
                             if src_label == label {
                                 match src_operand {
                                     Operand::VirtualRegister(src_virt_reg)
-                                    | Operand::VirtualRegisterIndirect(src_virt_reg) => {
+                                    | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                        virt_reg: src_virt_reg,
+                                        size: _,
+                                    }) => {
                                         live.insert(src_virt_reg.clone());
                                         log::trace!(
                                             "Step 2 for {}: Added {} to live in set",
@@ -265,7 +269,12 @@ impl Pass for LifetimePass {
                         Instruction::Add(add) => {
                             match add.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -306,7 +315,12 @@ impl Pass for LifetimePass {
                         Instruction::And(and) => {
                             match and.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -350,7 +364,12 @@ impl Pass for LifetimePass {
 
                             match call.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -391,7 +410,12 @@ impl Pass for LifetimePass {
                         Instruction::Cmp(cmp) => {
                             match cmp.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -435,7 +459,12 @@ impl Pass for LifetimePass {
                         Instruction::Lea(lea) => {
                             match lea.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -476,7 +505,12 @@ impl Pass for LifetimePass {
                         Instruction::Mov(mov) => {
                             match mov.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -517,7 +551,12 @@ impl Pass for LifetimePass {
                         Instruction::MovSx(mov) => {
                             match mov.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -558,7 +597,12 @@ impl Pass for LifetimePass {
                         Instruction::MovZx(mov) => {
                             match mov.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -599,7 +643,12 @@ impl Pass for LifetimePass {
                         Instruction::CMov(cmov) => {
                             match cmov.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -643,7 +692,12 @@ impl Pass for LifetimePass {
                         Instruction::Sub(sub) => {
                             match sub.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -687,7 +741,12 @@ impl Pass for LifetimePass {
                         Instruction::Pop(pop) => {
                             match pop.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -728,7 +787,12 @@ impl Pass for LifetimePass {
                         Instruction::Shift(shift) => {
                             match shift.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -769,7 +833,12 @@ impl Pass for LifetimePass {
                         Instruction::Or(or) => {
                             match or.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -810,7 +879,12 @@ impl Pass for LifetimePass {
                         Instruction::Xor(xor) => {
                             match xor.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
                                     if let Some(interval) =
                                         intervals.get_mut(&dst).unwrap().last_mut()
                                     {
@@ -858,7 +932,12 @@ impl Pass for LifetimePass {
                         Instruction::Add(add) => {
                             match add.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -892,7 +971,12 @@ impl Pass for LifetimePass {
                         Instruction::And(and) => {
                             match and.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -927,7 +1011,10 @@ impl Pass for LifetimePass {
                             for parameter in call.get_parameters() {
                                 match parameter {
                                     Operand::VirtualRegister(src)
-                                    | Operand::VirtualRegisterIndirect(src) => {
+                                    | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    }) => {
                                         let range = Range {
                                             from: basic_block.first_line(),
                                             to: instruction.get_idx(),
@@ -962,7 +1049,12 @@ impl Pass for LifetimePass {
                         Instruction::Cmp(cmp) => {
                             match cmp.get_left_src() {
                                 Some(Operand::VirtualRegister(left_src))
-                                | Some(Operand::VirtualRegisterIndirect(left_src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: left_src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -995,7 +1087,12 @@ impl Pass for LifetimePass {
 
                             match cmp.get_right_src() {
                                 Some(Operand::VirtualRegister(right_src))
-                                | Some(Operand::VirtualRegisterIndirect(right_src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: right_src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1029,7 +1126,12 @@ impl Pass for LifetimePass {
                         Instruction::Jmp(jmp) => {
                             match jmp.get_condition() {
                                 Some(Operand::VirtualRegister(condition))
-                                | Some(Operand::VirtualRegisterIndirect(condition)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: condition,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1062,7 +1164,10 @@ impl Pass for LifetimePass {
 
                             match jmp.get_target() {
                                 Operand::VirtualRegister(target)
-                                | Operand::VirtualRegisterIndirect(target) => {
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: target,
+                                    size: _,
+                                }) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1096,7 +1201,12 @@ impl Pass for LifetimePass {
                         Instruction::Lea(lea) => {
                             match lea.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1129,7 +1239,12 @@ impl Pass for LifetimePass {
 
                             match lea.get_index() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1162,7 +1277,12 @@ impl Pass for LifetimePass {
 
                             match lea.get_scale() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1195,7 +1315,12 @@ impl Pass for LifetimePass {
 
                             match lea.get_displacement() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1229,7 +1354,12 @@ impl Pass for LifetimePass {
                         Instruction::Mov(mov) => {
                             match mov.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1263,7 +1393,12 @@ impl Pass for LifetimePass {
                         Instruction::MovSx(mov) => {
                             match mov.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1297,7 +1432,12 @@ impl Pass for LifetimePass {
                         Instruction::MovZx(mov) => {
                             match mov.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1331,7 +1471,10 @@ impl Pass for LifetimePass {
                         Instruction::CMov(cmov) => {
                             match cmov.get_condition() {
                                 Operand::VirtualRegister(condition)
-                                | Operand::VirtualRegisterIndirect(condition) => {
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: condition,
+                                    size: _,
+                                }) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1364,7 +1507,12 @@ impl Pass for LifetimePass {
 
                             match cmov.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1401,7 +1549,12 @@ impl Pass for LifetimePass {
                         Instruction::Sub(sub) => {
                             match sub.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1435,7 +1588,12 @@ impl Pass for LifetimePass {
                         Instruction::Push(push) => {
                             match push.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1472,7 +1630,12 @@ impl Pass for LifetimePass {
                         Instruction::Shift(shift) => {
                             match shift.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1506,7 +1669,12 @@ impl Pass for LifetimePass {
                         Instruction::Or(or) => {
                             match or.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1540,7 +1708,12 @@ impl Pass for LifetimePass {
                         Instruction::Xor(xor) => {
                             match xor.get_src() {
                                 Some(Operand::VirtualRegister(src))
-                                | Some(Operand::VirtualRegisterIndirect(src)) => {
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
                                     let range = Range {
                                         from: basic_block.first_line(),
                                         to: instruction.get_idx(),
@@ -1581,7 +1754,10 @@ impl Pass for LifetimePass {
                 for phi in basic_block.phi() {
                     match phi.get_dst() {
                         Some(Operand::VirtualRegister(dst))
-                        | Some(Operand::VirtualRegisterIndirect(dst)) => {
+                        | Some(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                            virt_reg: dst,
+                            size: _,
+                        })) => {
                             live.remove(&dst);
                             log::trace!(
                                 "Step 5 of {}: Remove {} from live set",
@@ -1658,6 +1834,6 @@ impl Pass for LifetimePass {
 
             jit.lifetimes.insert(func.identifier.clone(), lifetime);
         }
-        return Ok(());
+        Ok(())
     }
 }

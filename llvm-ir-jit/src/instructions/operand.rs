@@ -24,9 +24,9 @@ pub enum Operand {
     /// Physical Register.
     PhysicalRegister(PhysicalRegister),
     /// Indirect Virtual Register
-    VirtualRegisterIndirect(VirtualRegister),
+    VirtualRegisterIndirect(VirtualRegisterIndirect),
     /// Indirect Physical Register
-    PhysicalRegisterIndirect(PhysicalRegister),
+    PhysicalRegisterIndirect(PhysicalRegisterIndirect),
 }
 
 impl Display for Operand {
@@ -828,5 +828,87 @@ impl Ord for VirtualRegister {
 impl Hash for VirtualRegister {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state)
+    }
+}
+
+/// Memory accessed by virtual register.
+#[derive(Debug, Clone)]
+pub struct VirtualRegisterIndirect {
+    /// Virtual Register
+    pub virt_reg: VirtualRegister,
+    /// Size of .
+    pub size: u32,
+}
+
+impl Display for VirtualRegisterIndirect {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "({})", self.virt_reg)
+    }
+}
+
+impl PartialEq for VirtualRegisterIndirect {
+    fn eq(&self, _other: &Self) -> bool {
+        panic!("PartialEq is not supported by VirtualRegisterIndirect");
+    }
+}
+
+impl Eq for VirtualRegisterIndirect {}
+
+impl PartialOrd for VirtualRegisterIndirect {
+    fn partial_cmp(&self, _other: &Self) -> Option<core::cmp::Ordering> {
+        panic!("PartialEq is not supported by VirtualRegisterIndirect");
+    }
+}
+
+impl Ord for VirtualRegisterIndirect {
+    fn cmp(&self, _other: &Self) -> core::cmp::Ordering {
+        panic!("PartialEq is not supported by VirtualRegisterIndirect");
+    }
+}
+
+impl Hash for VirtualRegisterIndirect {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.virt_reg.hash(state)
+    }
+}
+
+/// Memory accessed by physical register.
+#[derive(Debug, Clone)]
+pub struct PhysicalRegisterIndirect {
+    /// Physical Register
+    pub phys_reg: PhysicalRegister,
+    /// Size of .
+    pub size: u32,
+}
+
+impl Display for PhysicalRegisterIndirect {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "({})", self.phys_reg)
+    }
+}
+
+impl PartialEq for PhysicalRegisterIndirect {
+    fn eq(&self, _other: &Self) -> bool {
+        panic!("PartialEq is not supported by PhysicalRegisterIndirect");
+    }
+}
+
+impl Eq for PhysicalRegisterIndirect {}
+
+impl PartialOrd for PhysicalRegisterIndirect {
+    fn partial_cmp(&self, _other: &Self) -> Option<core::cmp::Ordering> {
+        panic!("PartialEq is not supported by PhysicalRegisterIndirect");
+    }
+}
+
+impl Ord for PhysicalRegisterIndirect {
+    fn cmp(&self, _other: &Self) -> core::cmp::Ordering {
+        panic!("PartialEq is not supported by PhysicalRegisterIndirect");
+    }
+}
+
+impl Hash for PhysicalRegisterIndirect {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.phys_reg.hash(state)
     }
 }
