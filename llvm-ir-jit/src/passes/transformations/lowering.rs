@@ -20,6 +20,7 @@ use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
+use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::instructions::or::Or;
 use crate::instructions::phi::Phi;
 use crate::instructions::predicate::Predicate;
@@ -100,7 +101,7 @@ impl LoweringPass {
             local_var.clone(),
             Operand::VirtualRegister(virt_reg.clone()),
         );
-        return Operand::VirtualRegister(virt_reg);
+        Operand::VirtualRegister(virt_reg)
     }
 
     fn resolve_constant(&mut self, constant: LLVMConstantRef) -> Operand {
@@ -248,7 +249,7 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                             let src = self.resolve_operand(store.src_operand.clone());
                             let dst = match self.resolve_operand(store.dst_operand.clone()) {
-                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(virt_reg),
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: store.src_operand.size() as u32}),
                                 dst => dst,
                             };
 
@@ -264,7 +265,7 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
                             let src = match self.resolve_operand(load.src_operand.clone()) {
-                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(virt_reg),
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: load.dst_operand.size() as u32}),
                                 src => src,
                             };
                             let dst = self.resolve_operand(load.dst_operand.clone());
