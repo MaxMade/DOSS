@@ -30,7 +30,9 @@ use crate::instructions::mov::Mov;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
+use crate::instructions::operand::PhysicalRegisterIndirect;
 use crate::instructions::operand::VirtualRegister;
+use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::jit::JITCompiler;
 use crate::passes::analysis::lifetime::Line;
 use crate::passes::analysis::lifetime::Range;
@@ -1054,6 +1056,7 @@ impl LinearScanPass {
                         }
                     }
                     crate::instructions::instruction::Instruction::Mov(mov) => {
+                        log::error!("Before: {}", mov);
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
@@ -1065,6 +1068,22 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_src(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
@@ -1078,7 +1097,24 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
+                        log::error!("After: {}", mov);
                     }
                     crate::instructions::instruction::Instruction::MovSx(mov) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
@@ -1092,6 +1128,22 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_src(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
@@ -1105,6 +1157,22 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
                     }
                     crate::instructions::instruction::Instruction::MovZx(mov) => {
@@ -1119,6 +1187,22 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_src(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
@@ -1132,10 +1216,26 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
                     }
-                    crate::instructions::instruction::Instruction::CMov(cmov) => {
-                        if let Operand::VirtualRegister(virt_reg) = cmov.get_condition().clone() {
+                    crate::instructions::instruction::Instruction::CMov(mov) => {
+                        if let Operand::VirtualRegister(virt_reg) = mov.get_condition().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
@@ -1145,10 +1245,27 @@ impl LinearScanPass {
 
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            cmov.set_condition(Operand::PhysicalRegister(phys_reg));
+                            mov.set_condition(Operand::PhysicalRegister(phys_reg));
+                        } else if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                            virt_reg,
+                            size,
+                        }) = mov.get_condition().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_condition(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
 
-                        if let Some(Operand::VirtualRegister(virt_reg)) = cmov.get_src().clone() {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
@@ -1158,10 +1275,26 @@ impl LinearScanPass {
 
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            cmov.set_src(Operand::PhysicalRegister(phys_reg));
+                            mov.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_src(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
 
-                        if let Some(Operand::VirtualRegister(virt_reg)) = cmov.get_dst().clone() {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_dst().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
@@ -1171,7 +1304,23 @@ impl LinearScanPass {
 
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            cmov.set_dst(Operand::PhysicalRegister(phys_reg));
+                            mov.set_dst(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = mov.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mov.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
                     }
                     crate::instructions::instruction::Instruction::Ret(_) => {
