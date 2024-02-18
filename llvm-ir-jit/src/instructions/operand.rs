@@ -39,8 +39,8 @@ impl Display for Operand {
             Operand::Immediate(operand) => write!(f, "{}", operand),
             Operand::VirtualRegister(operand) => write!(f, "{}", operand),
             Operand::PhysicalRegister(operand) => write!(f, "{}", operand),
-            Operand::VirtualRegisterIndirect(operand) => write!(f, "({})", operand),
-            Operand::PhysicalRegisterIndirect(operand) => write!(f, "({})", operand),
+            Operand::VirtualRegisterIndirect(operand) => write!(f, "{}", operand),
+            Operand::PhysicalRegisterIndirect(operand) => write!(f, "{}", operand),
         }
     }
 }
