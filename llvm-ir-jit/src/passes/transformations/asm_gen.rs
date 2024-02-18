@@ -522,6 +522,7 @@ impl Pass for AsmGenPass {
 
                 // Generate assemly sequence for each instruction
                 for lir_instruction in lir_basic_block.instructions() {
+                    log::trace!("Processing: {}", lir_instruction);
                     match lir_instruction {
                         crate::instructions::instruction::Instruction::Add(lir_add) => {
                             let src = Self::resolve_lir_operand(
@@ -588,7 +589,6 @@ impl Pass for AsmGenPass {
                             asm_instructions.push(asm_jmp);
                         }
                         crate::instructions::instruction::Instruction::Lea(lir_lea) => {
-                            log::trace!("{}", lir_lea);
                             let src = Self::resolve_lir_operand(
                                 lir_lea.get_src().unwrap(),
                                 &stack_frame,
