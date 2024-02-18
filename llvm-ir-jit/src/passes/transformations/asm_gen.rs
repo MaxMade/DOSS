@@ -610,7 +610,9 @@ impl Pass for AsmGenPass {
                             });
 
                             let asm_lea = match (index, scale, displacement) {
-                                (None, None, None) => todo!(),
+                                (None, None, None) => {
+                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                }
                                 (None, None, Some(_)) => todo!(),
                                 (None, Some(_), None) => todo!(),
                                 (None, Some(_), Some(_)) => todo!(),
