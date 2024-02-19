@@ -1001,6 +1001,22 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             lea.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = lea.get_src()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_src(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_index() {
@@ -1013,7 +1029,7 @@ impl LinearScanPass {
 
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                            lea.set_index(Some(Operand::PhysicalRegister(phys_reg)));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_scale() {
@@ -1026,7 +1042,7 @@ impl LinearScanPass {
 
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                            lea.set_scale(Some(Operand::PhysicalRegister(phys_reg)));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_displacement() {
@@ -1039,7 +1055,7 @@ impl LinearScanPass {
 
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            lea.set_src(Operand::PhysicalRegister(phys_reg));
+                            lea.set_displacement(Some(Operand::PhysicalRegister(phys_reg)));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_dst().clone() {
@@ -1053,6 +1069,22 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             lea.set_dst(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = lea.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            lea.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
                         }
                     }
                     crate::instructions::instruction::Instruction::Mov(mov) => {
