@@ -404,11 +404,11 @@ impl Display for Scale {
 /// Memory operand
 #[derive(Debug, Clone, Copy)]
 pub struct Memory {
-    size: usize,
-    base: Option<Register>,
-    index: Option<Register>,
-    scale: Option<Scale>,
-    displacement: Option<Immediate>,
+    pub(crate) size: usize,
+    pub(crate) base: Option<Register>,
+    pub(crate) index: Option<Register>,
+    pub(crate) scale: Option<Scale>,
+    pub(crate) displacement: Option<Immediate>,
 }
 
 impl Operand for Memory {
