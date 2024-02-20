@@ -602,12 +602,12 @@ impl Pass for LoweringPass {
                             // Loop till all offsets are processed
                             let mut src = self.resolve_operand(instruction.src_operand.clone());
                             let mut index: Option<Operand> = None;
-                            let mut scale: Option<Operand> = None;
-                            let mut displacement: Option<Operand> = None;
+                            let mut scale: Option<Immediate> = None;
+                            let mut displacement: Option<Immediate> = None;
                             for (i, offset) in offsets.enumerate() {
                                 let mut next_index: Option<Operand> = None;
-                                let mut next_scale: Option<Operand> = None;
-                                let mut next_displacement: Option<Operand> = None;
+                                let mut next_scale: Option<Immediate> = None;
+                                let mut next_displacement: Option<Immediate> = None;
                                 match ty.as_ref() {
                                     LLVMType::Pointer { ty: next_ty, addr_space: _ } => {
                                         match offset {
@@ -619,7 +619,7 @@ impl Pass for LoweringPass {
                                                     }
                                                     LLVMConstant::Integer { ty: _, value } => {
                                                         next_index = Some(Operand::Immediate(Immediate::from(*value)));
-                                                        next_scale = Some(Operand::Immediate(Immediate::from(8isize)));
+                                                        next_scale = Some(Immediate::from(8isize));
                                                     }
                                                     _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
                                                 }
@@ -651,12 +651,12 @@ impl Pass for LoweringPass {
                                                         match element_size {
                                                             1 | 2 | 4 | 8 => {
                                                                 // Try to calculate scaled index
-                                                                next_scale = Some(Operand::Immediate(Immediate::from(next_ty.size())));
+                                                                next_scale = Some(Immediate::from(next_ty.size()));
                                                                 next_index = Some(Operand::Immediate(Immediate::from(index)));
                                                             }
                                                             _ => {
                                                                 // Try to calculate displacement
-                                                                next_displacement = Some(Operand::Immediate(Immediate::from(index * isize::try_from(element_size).unwrap())));
+                                                                next_displacement = Some(Immediate::from(index * isize::try_from(element_size).unwrap()));
                                                             }
                                                         }
                                                     }
@@ -674,7 +674,7 @@ impl Pass for LoweringPass {
                                                         match element_size {
                                                             1 | 2 | 4 | 8 => {
                                                                 // Try to calculate scaled index
-                                                                next_scale = Some(Operand::Immediate(Immediate::from(next_ty.size())));
+                                                                next_scale = Some(Immediate::from(next_ty.size()));
                                                                 next_index = Some(self.resolve_operand(LLVMOperand::LocalVariable(local_var.clone())));
                                                             }
                                                             _ => {

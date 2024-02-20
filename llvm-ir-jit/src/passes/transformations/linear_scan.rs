@@ -167,7 +167,7 @@ impl Interval {
             }
         }
 
-        return false;
+        false
     }
 
     fn line_min(&self) -> Line {
@@ -1030,32 +1030,6 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             lea.set_index(Some(Operand::PhysicalRegister(phys_reg)));
-                        }
-
-                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_scale() {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(line))
-                                .unwrap()
-                                .clone();
-
-                            let phys_reg =
-                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            lea.set_scale(Some(Operand::PhysicalRegister(phys_reg)));
-                        }
-
-                        if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_displacement() {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(line))
-                                .unwrap()
-                                .clone();
-
-                            let phys_reg =
-                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            lea.set_displacement(Some(Operand::PhysicalRegister(phys_reg)));
                         }
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = lea.get_dst().clone() {
