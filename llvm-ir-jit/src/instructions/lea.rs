@@ -18,9 +18,9 @@ pub struct Lea {
     /// (Optional) index within e.g. arrays.
     index: Option<Operand>,
     /// (Optional) scale for index e.g. arrays.
-    scale: Option<Operand>,
+    scale: Option<Immediate>,
     /// (Optional) offset for e.g. structs.
-    displacement: Option<Operand>,
+    displacement: Option<Immediate>,
 }
 
 impl Display for Lea {
@@ -33,12 +33,8 @@ impl Display for Lea {
             self.index
                 .as_ref()
                 .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
-            self.scale
-                .as_ref()
-                .unwrap_or(&Operand::Immediate(Immediate::Imm8(1))),
-            self.displacement
-                .as_ref()
-                .unwrap_or(&Operand::Immediate(Immediate::Imm8(0))),
+            self.scale.as_ref().unwrap_or(&Immediate::Imm8(1)),
+            self.displacement.as_ref().unwrap_or(&Immediate::Imm8(0)),
         )
     }
 }
@@ -49,8 +45,8 @@ impl Lea {
         src: Operand,
         dst: Operand,
         index: Option<Operand>,
-        scale: Option<Operand>,
-        displacement: Option<Operand>,
+        scale: Option<Immediate>,
+        displacement: Option<Immediate>,
     ) -> Self {
         Self {
             idx: 0,
@@ -83,22 +79,22 @@ impl Lea {
     }
 
     /// Set `scale`.
-    pub fn set_scale(&mut self, scale: Option<Operand>) {
+    pub fn set_scale(&mut self, scale: Option<Immediate>) {
         self.scale = scale;
     }
 
     ///Get `scale`.
-    pub fn get_scale(&self) -> Option<Operand> {
+    pub fn get_scale(&self) -> Option<Immediate> {
         self.scale.clone()
     }
 
     /// Set `displacement`.
-    pub fn set_displacement(&mut self, displacement: Option<Operand>) {
+    pub fn set_displacement(&mut self, displacement: Option<Immediate>) {
         self.displacement = displacement;
     }
 
     ///Get `displacement`.
-    pub fn get_displacement(&self) -> Option<Operand> {
+    pub fn get_displacement(&self) -> Option<Immediate> {
         self.displacement.clone()
     }
 }
