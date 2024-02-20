@@ -611,39 +611,15 @@ impl Pass for AsmGenPass {
 
                             let asm_lea = match (&src, &index, &scale, &displacement) {
                                 (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(*src), dst)),
-                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: Some(mem_displacement) }), Some(AsmOperand::Immediate(index)), Some(AsmOperand::Immediate(scale)), None) => {
-                                    let mem_displacement = match mem_displacement {
-                                        AsmImmediate::Immediate8(imm) => *imm as i64,
-                                        AsmImmediate::Immediate16(imm) => *imm as i64,
-                                        AsmImmediate::Immediate32(imm) => *imm as i64,
-                                        AsmImmediate::Immediate64(imm) => *imm as i64,
+                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), Some(AsmOperand::Immediate(index)), Some(AsmOperand::Immediate(scale)), None) => {
+                                    let mem_displacement: i64 = match mem_displacement {
+                                        Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
+                                        None => 0,
                                     };
-
-                                    let index = match index {
-                                        AsmImmediate::Immediate8(imm) => *imm as i64,
-                                        AsmImmediate::Immediate16(imm) => *imm as i64,
-                                        AsmImmediate::Immediate32(imm) => *imm as i64,
-                                        AsmImmediate::Immediate64(imm) => *imm as i64,
-                                    };
-
-                                    let scale = match scale {
-                                        AsmImmediate::Immediate8(imm) => *imm as i64,
-                                        AsmImmediate::Immediate16(imm) => *imm as i64,
-                                        AsmImmediate::Immediate32(imm) => *imm as i64,
-                                        AsmImmediate::Immediate64(imm) => *imm as i64,
-                                    };
-
+                                    let index: i64 = (*index).try_into().unwrap();
+                                    let scale: i64 = (*scale).try_into().unwrap();
                                     let displacement = mem_displacement + index * scale;
-                                    let displacement = if let Ok(displacement) = i8::try_from(displacement) {
-                                        AsmImmediate::Immediate8(displacement)
-                                    } else if let Ok(displacement) = i16::try_from(displacement) {
-                                        AsmImmediate::Immediate16(displacement)
-                                    } else if let Ok(displacement) = i32::try_from(displacement) {
-                                        AsmImmediate::Immediate32(displacement)
-                                    } else {
-                                        AsmImmediate::Immediate64(displacement)
-                                    };
-
+                                    let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
