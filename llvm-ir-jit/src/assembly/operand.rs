@@ -1,6 +1,6 @@
 //! x86_64 Operands
 
-use core::fmt::Display;
+use core::{fmt::Display, num::TryFromIntError};
 
 use alloc::string::String;
 
@@ -355,6 +355,25 @@ pub enum Immediate {
     Immediate64(i64),
 }
 
+impl Immediate {
+    /// Convert `i64` to smallest possible `Immediate`.
+    pub fn smallest_imm(value: i64) -> Self {
+        if let Ok(imm) = i8::try_from(value) {
+            return Immediate::Immediate8(imm);
+        }
+
+        if let Ok(imm) = i16::try_from(value) {
+            return Immediate::Immediate16(imm);
+        }
+
+        if let Ok(imm) = i32::try_from(value) {
+            return Immediate::Immediate32(imm);
+        }
+
+        Immediate::Immediate64(value)
+    }
+}
+
 impl Operand for Immediate {
     fn size(&self) -> usize {
         match self {
@@ -373,6 +392,58 @@ impl Display for Immediate {
             Immediate::Immediate16(value) => write!(f, "${}", value),
             Immediate::Immediate32(value) => write!(f, "${}", value),
             Immediate::Immediate64(value) => write!(f, "${}", value),
+        }
+    }
+}
+
+impl TryInto<i8> for Immediate {
+    type Error = TryFromIntError;
+
+    fn try_into(self) -> Result<i8, Self::Error> {
+        match self {
+            Immediate::Immediate8(imm) => Ok(imm),
+            Immediate::Immediate16(imm) => i8::try_from(imm),
+            Immediate::Immediate32(imm) => i8::try_from(imm),
+            Immediate::Immediate64(imm) => i8::try_from(imm),
+        }
+    }
+}
+
+impl TryInto<i16> for Immediate {
+    type Error = TryFromIntError;
+
+    fn try_into(self) -> Result<i16, Self::Error> {
+        match self {
+            Immediate::Immediate8(imm) => Ok(imm as i16),
+            Immediate::Immediate16(imm) => Ok(imm),
+            Immediate::Immediate32(imm) => i16::try_from(imm),
+            Immediate::Immediate64(imm) => i16::try_from(imm),
+        }
+    }
+}
+
+impl TryInto<i32> for Immediate {
+    type Error = TryFromIntError;
+
+    fn try_into(self) -> Result<i32, Self::Error> {
+        match self {
+            Immediate::Immediate8(imm) => Ok(imm as i32),
+            Immediate::Immediate16(imm) => Ok(imm as i32),
+            Immediate::Immediate32(imm) => Ok(imm),
+            Immediate::Immediate64(imm) => i32::try_from(imm),
+        }
+    }
+}
+
+impl TryInto<i64> for Immediate {
+    type Error = TryFromIntError;
+
+    fn try_into(self) -> Result<i64, Self::Error> {
+        match self {
+            Immediate::Immediate8(imm) => Ok(imm as i64),
+            Immediate::Immediate16(imm) => Ok(imm as i64),
+            Immediate::Immediate32(imm) => Ok(imm as i64),
+            Immediate::Immediate64(imm) => Ok(imm),
         }
     }
 }
