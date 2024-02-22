@@ -36,6 +36,7 @@ use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
 use crate::assembly::operand::Operands as AsmOperand;
 use crate::assembly::operand::Register as AsmRegister;
+use crate::assembly::operand::Scale as AsmScale;
 use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::or::Or as AsmOr;
 use crate::assembly::pop::Pop as AsmPop;
@@ -404,6 +405,22 @@ impl Pass for AsmGenPass {
                                     let displacement = mem_displacement + lea_displacement + lea_index * lea_scale;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
+                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                }
+                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
+                                    let mem_displacement: i64 = match mem_displacement {
+                                        Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
+                                        None => 0,
+                                    };
+                                    let lea_scale: i64 = lea_scale.try_into().unwrap();
+                                    let lea_scale = AsmScale::try_from(lea_scale).expect("Unable to convert");
+                                    let lea_displacement: i64 = match lea_displacement {
+                                        Some(lea_displacement) => lea_displacement.try_into().unwrap(),
+                                        None => 0,
+                                    };
+                                    let displacement = mem_displacement + lea_displacement;
+                                    let displacement = AsmImmediate::smallest_imm(displacement);
+                                    let src = AsmOperand::Memory(AsmMemory::base_index_scale_displacement(*size, *mem_base, *lea_index, lea_scale, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
                                 _ => todo!("Did not expect following as valid combination for LEA instruction: src: {:?}, dst: {:?}, index: {:?}, scale: {:?}, displacement: {:?}", src, dst, index, scale, displacement),
