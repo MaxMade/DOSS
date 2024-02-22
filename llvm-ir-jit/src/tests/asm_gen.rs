@@ -477,3 +477,30 @@ compile_and_execute!(
     11,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_array,
+    main_array,
+    None::<&str>,
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_array_dbg,
+    main_array,
+    Some("dbg"),
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// compile_and_execute!(
+//     main_array_opt,
+//     main_array,
+//     Some("opt"),
+//     &["foo"],
+//     3,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
