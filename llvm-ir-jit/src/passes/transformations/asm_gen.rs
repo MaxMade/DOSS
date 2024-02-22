@@ -113,9 +113,7 @@ impl<'a> AsmGenFnPass<'a> {
     }
 
     fn resolve_lir_local_symbol(&self, lir_local_symbol: LirLocalSymbol) -> AsmMemory {
-        let mut offset = *self.stack_frame.get(&lir_local_symbol).unwrap();
-        // Skip base pointer
-        offset += 8;
+        let offset = *self.stack_frame.get(&lir_local_symbol).unwrap();
         AsmMemory::base_displacement(
             lir_local_symbol.size as usize,
             AsmRegister::RBP,
@@ -296,6 +294,9 @@ impl Pass for AsmGenPass {
                 let alignment = local_symbol.alignment;
                 let size = local_symbol.size;
 
+                // Allocate memory
+                stack_frame_size += size;
+
                 // Meet required alignment
                 stack_frame_size = (stack_frame_size + alignment - 1) & !(alignment - 1);
 
@@ -308,7 +309,6 @@ impl Pass for AsmGenPass {
                 );
 
                 fn_pass.stack_frame.insert(*local_symbol, stack_frame_size);
-                stack_frame_size += size;
             }
             stack_frame_size = (stack_frame_size + arch::STACK_ALIGNMENT as u32 - 1)
                 & !(arch::STACK_ALIGNMENT as u32 - 1);
