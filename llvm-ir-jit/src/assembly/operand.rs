@@ -472,6 +472,62 @@ impl Display for Scale {
     }
 }
 
+impl TryFrom<i8> for Scale {
+    type Error = ();
+
+    fn try_from(value: i8) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::Scale1),
+            2 => Ok(Self::Scale2),
+            4 => Ok(Self::Scale4),
+            8 => Ok(Self::Scale8),
+            _ => Err(()),
+        }
+    }
+}
+
+impl TryFrom<i16> for Scale {
+    type Error = ();
+
+    fn try_from(value: i16) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::Scale1),
+            2 => Ok(Self::Scale2),
+            4 => Ok(Self::Scale4),
+            8 => Ok(Self::Scale8),
+            _ => Err(()),
+        }
+    }
+}
+
+impl TryFrom<i32> for Scale {
+    type Error = ();
+
+    fn try_from(value: i32) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::Scale1),
+            2 => Ok(Self::Scale2),
+            4 => Ok(Self::Scale4),
+            8 => Ok(Self::Scale8),
+            _ => Err(()),
+        }
+    }
+}
+
+impl TryFrom<i64> for Scale {
+    type Error = ();
+
+    fn try_from(value: i64) -> Result<Self, Self::Error> {
+        match value {
+            1 => Ok(Self::Scale1),
+            2 => Ok(Self::Scale2),
+            4 => Ok(Self::Scale4),
+            8 => Ok(Self::Scale8),
+            _ => Err(()),
+        }
+    }
+}
+
 /// Memory operand
 #[derive(Debug, Clone, Copy)]
 pub struct Memory {
