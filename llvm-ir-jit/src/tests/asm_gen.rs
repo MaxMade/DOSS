@@ -504,3 +504,30 @@ compile_and_execute!(
 //     3,
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
+
+compile_and_execute!(
+    main_struct,
+    main_struct,
+    None::<&str>,
+    &["foo"],
+    74,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_struct_dbg,
+    main_struct,
+    Some("dbg"),
+    &["foo"],
+    74,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_struct_opt,
+    main_struct,
+    Some("opt"),
+    &["foo"],
+    74,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
