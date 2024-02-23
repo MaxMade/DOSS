@@ -531,3 +531,30 @@ compile_and_execute!(
     74,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_trunc,
+    main_trunc,
+    None::<&str>,
+    &["foo"],
+    0xc2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_trunc_dbg,
+    main_trunc,
+    Some("dbg"),
+    &["foo"],
+    0xc2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_trunc_opt,
+    main_trunc,
+    Some("opt"),
+    &["foo"],
+    0xc2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
