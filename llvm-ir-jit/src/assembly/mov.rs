@@ -24,7 +24,7 @@ impl Display for Mov {
         write!(
             f,
             "mov{} {}, {}",
-            self.src.instruction_suffix(),
+            self.dst.instruction_suffix(),
             self.src,
             self.dst
         )
