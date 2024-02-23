@@ -407,6 +407,20 @@ impl Pass for AsmGenPass {
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
+                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), None, _, lea_displacement) => {
+                                    let mem_displacement: i64 = match mem_displacement {
+                                        Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
+                                        None => 0,
+                                    };
+                                    let lea_displacement: i64 = match lea_displacement {
+                                        Some(lea_displacement) => lea_displacement.try_into().unwrap(),
+                                        None => 0,
+                                    };
+                                    let displacement = mem_displacement + lea_displacement;
+                                    let displacement = AsmImmediate::smallest_imm(displacement);
+                                    let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
+                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                }
                                 (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
                                         Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
