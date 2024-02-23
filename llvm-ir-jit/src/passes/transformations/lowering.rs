@@ -689,7 +689,62 @@ impl Pass for LoweringPass {
                                         // Update type
                                         ty = next_ty.clone();
                                     }
-                                    LLVMType::Struct { name, packed, tys } => todo!(),
+                                    LLVMType::Struct { name: _, packed, tys } => {
+                                        let offset = match offset {
+                                            LLVMOperand::Constant(constant) => {
+                                                // Try to calculate scaled index
+                                                match constant.as_ref() {
+                                                    LLVMConstant::Null { ty: _ } => 0,
+                                                    LLVMConstant::Integer { ty: _, value } => usize::try_from(*value).unwrap(),
+                                                    _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
+                                                }
+                                            }
+                                            _ => panic!("Did not expect {} as operand of getelementptr instruction", offset),
+
+                                        };
+
+                                        let struct_size = ty.size();
+                                        let struct_alignment = ty.alignment();
+
+                                        // Skip preceeding struct members
+                                        let mut displacement = 0;
+                                        for i in 0..offset {
+                                            let size = tys[i].size();
+                                            let alignment = tys[i].alignment();
+
+                                            if !packed {
+                                                // Meet required alignment
+                                                assert!(alignment <= struct_alignment);
+                                                displacement = (displacement + alignment - 1) & !(alignment - 1);
+                                            }
+
+                                            // Skip member
+                                            displacement += size;
+                                        }
+
+                                        // Consider alignment of current member
+                                        let size = tys[offset].size();
+                                        let alignment = tys[offset].alignment();
+                                        if !packed {
+                                            // Meet required alignment
+                                            assert!(alignment <= struct_alignment);
+                                            displacement = (displacement + alignment - 1) & !(alignment - 1);
+                                        }
+                                        assert!(displacement + size <= struct_size);
+
+                                        next_displacement = match next_displacement {
+                                            Some(curr_displacement) => {
+                                                let curr_displacement = match curr_displacement {
+                                                    Immediate::Imm8(imm) => imm as usize,
+                                                    Immediate::Imm16(imm) => imm as usize,
+                                                    Immediate::Imm32(imm) => imm as usize,
+                                                    Immediate::Imm64(imm) => imm as usize,
+                                                };
+                                                Some(Immediate::from(displacement + curr_displacement))
+                                            }
+                                            None => Some(Immediate::from(displacement)),
+                                        };
+                                    }
                                     LLVMType::OpaquePointer { addr_space: _ } => todo!(),
                                     _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
                                 }
