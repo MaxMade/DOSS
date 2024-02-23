@@ -507,33 +507,24 @@ impl Pass for LoweringPass {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    // Generate immediate mov instruction
-                                    let mov = Instruction::Mov(Mov::new(src.clone(), dst.clone()));
+                                    let tmp = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(instruction.src_operand.size() as u32, instruction.src_operand.alignment() as u32));
+
+                                    // Generate mov instructions
+                                    let mov0 = Instruction::Mov(Mov::new(src.clone(), tmp.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
-                                        mov
+                                        mov0
                                     );
-                                    self.curr_function_mut().append_instruction(mov);
+                                    self.curr_function_mut().append_instruction(mov0);
 
-                                    // Generate source mask
-                                    let src = match instruction.dst_operand.size() {
-                                        1 => Operand::Immediate(Immediate::Imm8(0xff)),
-                                        2 => Operand::Immediate(Immediate::Imm16(0xffff)),
-                                        4 => Operand::Immediate(Immediate::Imm32(0xffff_ffff)),
-                                        8 => continue,
-                                        x => panic!("Invalid operand width: {}", x),
-                                    };
-
-                                    let and = Instruction::And(And::new(src, dst ));
-
+                                    let mov1 = Instruction::Mov(Mov::new(tmp.clone(), dst.clone()));
                                     log::trace!(
-                                        "Lowered '{}' to '{}'",
+                                        "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
-                                        and
+                                        mov1
                                     );
-
-                                    self.curr_function_mut().append_instruction(and);
+                                    self.curr_function_mut().append_instruction(mov1);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
