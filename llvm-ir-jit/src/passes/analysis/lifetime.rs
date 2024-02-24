@@ -168,22 +168,35 @@ impl Lifetime {
         }
     }
 
-    /// Add [`Range]` to `[Lifetime]`.
-    ///
-    /// # Panics
-    /// If an overlapping range is added, this function will trigger `panic`!
+    /// Add [`Range]` to `[Lifetime]` and merge if necessary.
     pub fn add_range(&mut self, range: Range) {
         self.ranges.push(range);
         self.ranges.sort();
 
-        // Sanity check
-        let mut iter = self.ranges.iter().peekable();
-        while let Some(curr) = iter.next() {
-            let next = iter.peek();
-            if let Some(next) = next {
-                if curr.get_to() < next.get_from() {
-                    panic!("Found overlapping range definition");
+        let mut i = 0;
+        while i < self.ranges.len() {
+            let to_be_removed = match (self.ranges.get(i), self.ranges.get(i + 1)) {
+                (None, None) => None,
+                (None, Some(_)) => None,
+                (Some(_), None) => None,
+                (Some(prev), Some(next)) => {
+                    if prev.overlaps_or_adjecent(next) {
+                        let from = Line::min(prev.get_from(), next.get_from());
+                        let to = Line::max(prev.get_to(), next.get_to());
+
+                        self.ranges[i].set_from(from);
+                        self.ranges[i].set_to(to);
+                        Some(i + 1)
+                    } else {
+                        None
+                    }
                 }
+            };
+
+            if let Some(idx) = to_be_removed {
+                self.ranges.remove(idx);
+            } else {
+                i += 1;
             }
         }
     }
