@@ -18,7 +18,7 @@ use crate::instructions::operand::GlobalSymbol;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::dfs::DFS;
 use crate::passes::analysis::dom::DomTree;
-use crate::passes::analysis::lifetime::Lifetime;
+use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
 use crate::passes::pass::PassError;
 
@@ -47,7 +47,7 @@ pub struct JITCompiler {
     pub(crate) loops: BTreeMap<FunctionIdentifer, Loops>,
 
     /// Lifetime information for each function
-    pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetime>,
+    pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetimes>,
 
     /// Generated assembler
     pub(crate) assembly: BTreeMap<FunctionIdentifer, Vec<AsmInstruction>>,
