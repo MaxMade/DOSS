@@ -2,6 +2,7 @@
 //!
 //! Based on `Linear Scan Register Allocation on SSA Form` of Wimmer et al.
 
+use core::borrow::Borrow;
 use core::fmt::Display;
 use core::slice::Iter;
 
@@ -106,12 +107,12 @@ impl Range {
 
 /// Abstraction of Lifetime information for virtual registers within a single function.
 #[derive(Debug)]
-pub struct Lifetime {
+pub struct Lifetimes {
     /// Lookup map for virtual registers to lifetime ranges.
     pub(crate) life_times: BTreeMap<VirtualRegister, Vec<Range>>,
 }
 
-impl Lifetime {
+impl Lifetimes {
     /// Create a empty Lifetime.
     pub fn new() -> Self {
         Self {
@@ -122,6 +123,161 @@ impl Lifetime {
     /// Get an iterator over all known lifetimes
     pub fn life_times(&self, virt_reg: VirtualRegister) -> Iter<'_, Range> {
         self.life_times.get(&virt_reg).unwrap().iter()
+    }
+}
+
+/// Lifetime information for [`VirtualRegister`].
+#[derive(Debug)]
+pub struct Lifetime {
+    virt_reg: VirtualRegister,
+    ranges: Vec<Range>,
+}
+
+impl PartialEq for Lifetime {
+    fn eq(&self, other: &Self) -> bool {
+        self.virt_reg.eq(&other.virt_reg)
+    }
+}
+
+impl Eq for Lifetime {}
+
+impl PartialOrd for Lifetime {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.virt_reg.partial_cmp(&other.virt_reg)
+    }
+}
+
+impl Ord for Lifetime {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.virt_reg.cmp(&other.virt_reg)
+    }
+}
+
+impl Borrow<VirtualRegister> for Lifetime {
+    fn borrow(&self) -> &VirtualRegister {
+        &self.virt_reg
+    }
+}
+
+impl Lifetime {
+    /// Create a new `[Lifetime]` instance.
+    pub fn new(virt_reg: VirtualRegister) -> Self {
+        Self {
+            virt_reg,
+            ranges: Vec::new(),
+        }
+    }
+
+    /// Add [`Range]` to `[Lifetime]`.
+    ///
+    /// # Panics
+    /// If an overlapping range is added, this function will trigger `panic`!
+    pub fn add_range(&mut self, range: Range) {
+        self.ranges.push(range);
+        self.ranges.sort();
+
+        // Sanity check
+        let mut iter = self.ranges.iter().peekable();
+        while let Some(curr) = iter.next() {
+            let next = iter.peek();
+            if let Some(next) = next {
+                if curr.get_to() < next.get_from() {
+                    panic!("Found overlapping range definition");
+                }
+            }
+        }
+    }
+
+    /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
+    pub fn ends_before(&self, position: Line) -> bool {
+        if let Some(last) = self.ranges.last() {
+            if last.get_from() < position {
+                return true;
+            }
+
+            return false;
+        }
+
+        true
+    }
+
+    /// Get next use of [`Lifetime`] after `position`.
+    pub fn next_use_after(&self, position: Line) -> Option<Line> {
+        for range in self.ranges.iter() {
+            let from = range.get_from();
+            if position < from {
+                //   +---+
+                // x |   |
+                //   +---+
+                return Some(from);
+            }
+
+            let to = range.get_to();
+            if position < to {
+                //   +---+
+                //   |  x|
+                //   +---+
+                return Some(position + 1);
+            }
+        }
+
+        None
+    }
+
+    /// Check if [`Lifetime`] covers `position`.
+    ///
+    /// # TODOs
+    /// Optimize search algorithm:
+    /// |           | worst case | avg. case | best case |
+    /// |:---------:|:----------:|:---------:|:---------:|
+    /// | current   | O(n)       | O(n)      | O(n)      |
+    /// | optimized | O(1)       | O(n)      | O(n)      |
+    pub fn covers(&self, position: Line) -> bool {
+        for range in self.ranges.iter() {
+            if range.contains(position) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Get next intersection of two [`Lifetime`] spans (if any).
+    pub fn next_intersection(&self, other: &Lifetime) -> Option<Line> {
+        let mut iter_a = self.ranges.iter().peekable();
+        let mut iter_b = other.ranges.iter().peekable();
+
+        loop {
+            match (iter_a.peek(), iter_b.peek()) {
+                (None, None) => {
+                    // Nothing left to do!
+                    return None;
+                }
+                (None, Some(_)) => {
+                    // Nothing left to do!
+                    return None;
+                }
+                (Some(_), None) => {
+                    // Nothing left to do!
+                    return None;
+                }
+                (Some(a), Some(b)) => {
+                    let from_max = Line::max(a.get_from(), b.get_from());
+                    let to_min = Line::min(a.get_to(), b.get_to());
+
+                    if from_max < to_min {
+                        // Found overlapping ranges
+                        return Some(from_max);
+                    }
+
+                    // Otherwise, check next bigger range
+                    if a.get_from() < b.get_from() {
+                        iter_a.next();
+                    } else {
+                        iter_b.next();
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1752,7 +1908,7 @@ impl Pass for LifetimePass {
                 }
             }
 
-            let lifetime = Lifetime {
+            let lifetime = Lifetimes {
                 life_times: intervals,
             };
 
