@@ -15,9 +15,7 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 
 use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
-use alloc::format;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -34,6 +32,7 @@ use crate::instructions::operand::PhysicalRegisterIndirect;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::jit::JITCompiler;
+use crate::passes::analysis::lifetime::Lifetime;
 use crate::passes::analysis::lifetime::Line;
 use crate::passes::analysis::lifetime::Range;
 use crate::passes::pass::Pass;
@@ -148,81 +147,119 @@ impl TryInto<LocalSymbol> for Location {
 struct Interval {
     virt_reg: VirtualRegister,
     location: Option<Location>,
-    ranges: BTreeSet<Range>,
+    lifetime: Lifetime,
 }
 
 impl Interval {
-    fn new<Iter: Iterator<Item = Range>>(virt_reg: VirtualRegister, ranges: Iter) -> Self {
+    /// Create a new [`Interval`].
+    pub fn new(virt_reg: VirtualRegister, lifetime: Lifetime) -> Self {
         Self {
             virt_reg,
             location: None,
-            ranges: BTreeSet::from_iter(ranges),
+            lifetime,
         }
     }
 
-    fn contains_line(&self, line: Line) -> bool {
-        for range in self.ranges.iter() {
-            if range.contains(line) {
-                return true;
+    /// Get minimum covered [`Line`]
+    pub fn line_min(&self) -> Line {
+        let line = self.ranges().first().unwrap().get_from();
+
+        if cfg!(debug_assertions) {
+            for range in self.ranges().iter() {
+                if range.get_from() < line {
+                    panic!();
+                }
             }
         }
 
-        false
+        line
     }
 
-    fn line_min(&self) -> Line {
-        self.ranges.first().unwrap().get_from()
+    /// Get maximum covered [`Line`]
+    pub fn line_max(&self) -> Line {
+        let line = self.ranges().last().unwrap().get_to();
+
+        if cfg!(debug_assertions) {
+            for range in self.ranges().iter() {
+                if range.get_to() > line {
+                    panic!();
+                }
+            }
+        }
+
+        line
     }
 
-    fn line_max(&self) -> Line {
-        self.ranges.first().unwrap().get_to()
+    /// Get associated virtual register
+    pub fn virt_reg(&self) -> &VirtualRegister {
+        &self.virt_reg
+    }
+
+    /// Get a slice of all ranges
+    pub fn ranges(&self) -> &[Range] {
+        self.lifetime.ranges()
+    }
+
+    /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
+    pub fn ends_before(&self, position: Line) -> bool {
+        self.lifetime.ends_before(position)
+    }
+
+    /// Get next use of [`Lifetime`] after `position`.
+    pub fn next_use_after(&self, position: Line) -> Option<Line> {
+        self.lifetime.next_use_after(position)
+    }
+
+    /// Check if [`Lifetime`] covers `position`.
+    pub fn covers(&self, position: Line) -> bool {
+        self.lifetime.covers(position)
+    }
+
+    /// Get next intersection of two [`Lifetime`] spans (if any).
+    pub fn next_intersection(&self, other: &Lifetime) -> Option<Line> {
+        self.lifetime.next_intersection(other)
     }
 }
 
 impl Display for Interval {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let ranges = self
-            .ranges
-            .iter()
-            .map(|range| format!("{}:{}", range.get_from(), range.get_to()))
-            .collect::<Vec<_>>()
-            .join(", ");
-
-        if let Some(phys_register) = &self.location {
-            write!(f, "{}/{}[{}]", self.virt_reg, phys_register, ranges,)
-        } else {
-            write!(f, "{}[{}]", self.virt_reg, ranges)
-        }
+        write!(f, "{}: ", self.virt_reg)?;
+        match &self.location {
+            Some(location) => write!(f, "{}", location)?,
+            None => write!(f, "None")?,
+        };
+        write!(f, "@{}", self.lifetime)
     }
 }
 
 impl PartialOrd for Interval {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        let self_first = self.ranges.first().unwrap();
-        let other_first = other.ranges.first().unwrap();
-        match self_first.partial_cmp(&other_first) {
-            Some(Ordering::Equal) => self.virt_reg.partial_cmp(&other.virt_reg),
-            Some(ordering) => Some(ordering),
-            None => None,
+        if let Some(a) = self.lifetime.ranges().first() {
+            if let Some(b) = other.lifetime.ranges().first() {
+                return a.get_from().partial_cmp(&b.get_from());
+            }
         }
+
+        None
     }
 }
 
 impl Ord for Interval {
     fn cmp(&self, other: &Self) -> Ordering {
-        let self_first = self.ranges.first().unwrap();
-        let other_first = other.ranges.first().unwrap();
-        match self_first.cmp(&other_first) {
-            Ordering::Equal => self.virt_reg.cmp(&other.virt_reg),
-            ordering => ordering,
+        if let Some(a) = self.lifetime.ranges().first() {
+            if let Some(b) = other.lifetime.ranges().first() {
+                return a.get_from().cmp(&b.get_from());
+            }
         }
+
+        panic!("Unable to compare invalid range(s)!");
     }
 }
 
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
 pub struct LinearScanPass {
-    intervals: BTreeMap<FunctionIdentifer, BTreeSet<Interval>>,
+    intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, PhysicalRegister>>,
 }
 
@@ -332,12 +369,9 @@ impl LinearScanPass {
         log::debug!("Step 1 for Linear Scan: Prepare initial sets");
 
         // Unhandled intervals start after position
-        let mut unhandled: BTreeSet<Interval> = BTreeSet::new();
+        let mut unhandled: VecDeque<Interval> = VecDeque::new();
         for virt_reg in func.virtual_registers() {
-            let mut it = Interval::new(
-                virt_reg.clone(),
-                lifetimes.life_times(virt_reg.clone()).cloned(),
-            );
+            let mut it = Interval::new(virt_reg.clone(), lifetimes.lifetime(virt_reg).clone());
             if let Some(pos) = func.get_pos_of_parameter(virt_reg.clone()) {
                 let parameter_phys_regs = [
                     PhysicalRegister::RDI,
@@ -353,7 +387,7 @@ impl LinearScanPass {
             }
 
             // Skip every empty interval (e.g. as result of different optimization passes)
-            if it.ranges.is_empty() {
+            if it.lifetime.ranges().is_empty() {
                 log::trace!(
                     "Step 1 for Linear Scan: Skipping empyt interval of {}",
                     virt_reg
@@ -362,78 +396,85 @@ impl LinearScanPass {
             }
 
             log::trace!("Step 1 for Linear Scan: Adding {} to unhandled set", it);
-            unhandled.insert(it);
+            unhandled.push_back(it);
+            unhandled.make_contiguous().sort();
         }
 
         // Active intervals cover position and have a physical register assigned.
-        let mut active: BTreeSet<Interval> = BTreeSet::new();
+        let mut active: VecDeque<Interval> = VecDeque::new();
 
         // Inactive intervals start before and end after position but do not cover it because of a lifetime hole.
-        let mut inactive: BTreeSet<Interval> = BTreeSet::new();
+        let mut inactive: VecDeque<Interval> = VecDeque::new();
 
         // Handled intervals end before position or are spilled to memory.
-        let mut handled: BTreeSet<Interval> = BTreeSet::new();
+        let mut handled: VecDeque<Interval> = VecDeque::new();
 
         // Step 2 for Linear Scan: Iterate over all unhandled intervals
         log::debug!("Step 2 for Linear Scan: Iterate over all unhandled intervals");
-        while let Some(mut current) = unhandled.pop_first() {
+        while let Some(mut current) = unhandled.pop_front() {
             log::trace!("Step 2 for Linear Scan: Handling interval {}", current);
             let position = current.line_min();
 
             // Step 2.1 for Linear Scan: Check for intervals in active that are handled or inactive:
             log::debug!("Step 2.1 for Linear Scan: Check for active intervals which are handled or inactive");
-            let mut updated_active = BTreeSet::new();
-            while let Some(interval) = active.pop_first() {
+            let mut updated_active = VecDeque::new();
+            while let Some(interval) = active.pop_front() {
                 // Step 2.1.1 for Linear Scan: If an interval within active ends before the current position, move
                 // it to handled.
-                if interval.line_max() < position {
+                if interval.ends_before(position) {
                     log::trace!(
                         "Step 2.1.1 for Linear Scan: Move {} to handled set",
                         interval
                     );
-                    handled.insert(interval);
+                    handled.push_back(interval);
+                    handled.make_contiguous().sort();
 
                     // Step 2.1.2 for Linear Scan:  If an interval within active does not cover the current position, move it to
                     // inactive.
-                } else if !interval.contains_line(position) {
+                } else if !interval.covers(position) {
                     log::trace!(
                         "Step 2.1.1 for Linear Scan: Move {} to inactive set",
                         interval
                     );
-                    inactive.insert(interval);
+                    inactive.push_back(interval);
+                    inactive.make_contiguous().sort();
 
                     // Step 2.1.3 for Linear Scan: Otherwise, re-add it to the active set
                 } else {
-                    updated_active.insert(interval);
+                    updated_active.push_back(interval);
+                    updated_active.make_contiguous().sort();
                 }
             }
             active = updated_active;
 
             // Step 2.2 for Linear Scan: Check for intervals in inactive that are handled or active:
             log::debug!("Step 2.2 for Linear Scan: Check for inactive intervals which are handled or active");
-            let mut updated_inactive = BTreeSet::new();
-            while let Some(interval) = inactive.pop_first() {
+            let mut updated_inactive = VecDeque::new();
+            while let Some(interval) = inactive.pop_front() {
                 // Step 2.2.1 for Linear Scan: If an interval within inactive ends before the current position, move
                 // it to handled.
-                if interval.line_max() < position {
+                if interval.ends_before(position) {
                     log::trace!(
                         "Step 2.2.1 for Linear Scan: Move {} to handled set",
                         interval
                     );
-                    handled.insert(interval);
+                    handled.push_back(interval);
+                    handled.make_contiguous().sort();
 
                     // Step 2.2.2 for Linear Scan:  If an interval within inactive covers the current position, move it to
                     // active.
-                } else if interval.contains_line(position) {
+                } else if interval.covers(position) {
                     log::trace!(
                         "Step 2.2.1 for Linear Scan: Move {} to active set",
                         interval
                     );
-                    active.insert(interval);
+                    active.push_back(interval);
+                    active.make_contiguous().sort();
 
                     // Step 2.2.3 for Linear Scan: Otherwise, re-add it to the active set
                 } else {
-                    updated_inactive.insert(interval);
+                    updated_inactive.push_back(interval);
+                    updated_inactive.make_contiguous().sort();
                 }
             }
             inactive = updated_inactive;
@@ -451,7 +492,8 @@ impl LinearScanPass {
 
                 // Step 4 for Linear Scan: Add current to active set
                 log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
-                active.insert(current);
+                active.push_back(current);
+                active.make_contiguous().sort();
                 continue;
             }
 
@@ -499,19 +541,7 @@ impl LinearScanPass {
             // with current because the register is not available after this position
             for it in inactive.iter() {
                 if let Some(Location::PhysicalRegister(phys_reg)) = it.location {
-                    let mut intersection = None;
-                    'intersection_outer: for x in it.ranges.iter() {
-                        for y in current.ranges.iter() {
-                            let from = Line::max(x.get_from(), y.get_from());
-                            let to = Line::min(x.get_to(), y.get_to());
-                            if from <= to {
-                                intersection = Some(from);
-                                break 'intersection_outer;
-                            }
-                        }
-                    }
-
-                    if let Some(intersection) = intersection {
+                    if let Some(intersection) = current.lifetime.next_intersection(&it.lifetime) {
                         if let Some(pos) = free_until_pos
                             .iter_mut()
                             .find(|pos| pos.phys_reg == phys_reg)
@@ -566,12 +596,21 @@ impl LinearScanPass {
 
             // Step 4: Add current to active set
             log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
-            active.insert(current);
+            active.push_back(current);
+            active.make_contiguous().sort();
         }
-        assert!(unhandled.is_empty());
-        assert!(inactive.is_empty());
+        assert!(
+            unhandled.is_empty(),
+            "Non-empty unhandled set: {:?}",
+            unhandled
+        );
+        assert!(
+            inactive.is_empty(),
+            "Non-empty inactive set: {:?}",
+            inactive
+        );
 
-        let mut intervals = BTreeSet::new();
+        let mut intervals = Vec::new();
         intervals.extend(active.into_iter());
         intervals.extend(handled.into_iter());
         self.intervals.insert(func.identifier.clone(), intervals);
@@ -618,7 +657,7 @@ impl LinearScanPass {
 
                 for interval in intervals.iter() {
                     let virt_reg = &interval.virt_reg;
-                    for range in &interval.ranges {
+                    for range in interval.lifetime.ranges() {
                         // Search for live range at begin of successor
                         if range.contains(first_line_successor) {
                             let mut move_from = None;
@@ -658,7 +697,7 @@ impl LinearScanPass {
                                             .iter()
                                             .find(|interval| {
                                                 interval.virt_reg == *virt_reg
-                                                    && interval.contains_line(last_line_predecessor)
+                                                    && interval.covers(last_line_predecessor)
                                             })
                                             .map(|interval| {
                                                 interval.location.clone().unwrap().into()
@@ -675,7 +714,7 @@ impl LinearScanPass {
                                     .iter()
                                     .find(|interval| {
                                         interval.virt_reg == *virt_reg
-                                            && interval.contains_line(last_line_predecessor)
+                                            && interval.covers(last_line_predecessor)
                                     })
                                     .unwrap();
                                 let src = it.location.clone().unwrap().into();
@@ -830,9 +869,9 @@ impl LinearScanPass {
                 Some(Location::SpillSlot(_)) => continue,
                 None => continue,
             };
-            let ranges = &interval.ranges;
+            let lifetime = &interval.lifetime;
             let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
-            for range in ranges.into_iter() {
+            for range in lifetime.ranges() {
                 // Consider register hints
                 let phys_reg = match hints.get(virt_reg) {
                     Some(hint) => {
