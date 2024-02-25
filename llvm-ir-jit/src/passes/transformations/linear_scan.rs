@@ -171,11 +171,11 @@ impl Interval {
     }
 
     fn line_min(&self) -> Line {
-        self.ranges.first().unwrap().from
+        self.ranges.first().unwrap().get_from()
     }
 
     fn line_max(&self) -> Line {
-        self.ranges.first().unwrap().to
+        self.ranges.first().unwrap().get_to()
     }
 }
 
@@ -184,7 +184,7 @@ impl Display for Interval {
         let ranges = self
             .ranges
             .iter()
-            .map(|range| format!("{}:{}", range.from, range.to))
+            .map(|range| format!("{}:{}", range.get_from(), range.get_to()))
             .collect::<Vec<_>>()
             .join(", ");
 
@@ -502,8 +502,8 @@ impl LinearScanPass {
                     let mut intersection = None;
                     'intersection_outer: for x in it.ranges.iter() {
                         for y in current.ranges.iter() {
-                            let from = Line::max(x.from, y.from);
-                            let to = Line::min(x.to, y.to);
+                            let from = Line::max(x.get_from(), y.get_from());
+                            let to = Line::min(x.get_to(), y.get_to());
                             if from <= to {
                                 intersection = Some(from);
                                 break 'intersection_outer;

@@ -29,9 +29,9 @@ pub type Line = usize;
 #[derive(Debug, Clone, Copy)]
 pub struct Range {
     /// Start of range (inclusive)
-    pub from: Line,
+    from: Line,
     /// End of range (inclusive)
-    pub to: Line,
+    to: Line,
 }
 
 impl Display for Range {
@@ -66,22 +66,22 @@ impl Range {
         Self { from, to }
     }
 
-    /// Get `from`.
+    /// Get (inclusive) `from`.
     pub fn get_from(&self) -> Line {
         self.from.clone()
     }
 
-    /// Set `from`.
+    /// Set (inclusive) `from`.
     pub fn set_from(&mut self, from: Line) {
         self.from = from;
     }
 
-    /// Get `to`.
+    /// Get (inclusive) `to`.
     pub fn get_to(&self) -> Line {
         self.to.clone()
     }
 
-    /// Set `to`.
+    /// Set (inclusive) `to`.
     pub fn set_to(&mut self, to: Line) {
         self.to = to;
     }
