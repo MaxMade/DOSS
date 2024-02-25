@@ -867,14 +867,6 @@ impl Pass for LoweringPass {
                                 }
                                 operand => operand,
                             };
-                            let cmov = Instruction::CMov(CMov::new(condition.clone(), predicate, true_src.clone(), dst.clone()));
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                select,
-                                cmov
-                            );
-                            self.curr_function_mut().append_instruction(cmov);
-
                             let false_src = match self.resolve_operand(select.false_operand.clone()) {
                                 Operand::Immediate(imm) => {
                                     let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.false_operand.size() as u32));
@@ -890,6 +882,15 @@ impl Pass for LoweringPass {
                                 }
                                 operand => operand,
                             };
+
+                            let cmov = Instruction::CMov(CMov::new(condition.clone(), predicate, true_src.clone(), dst.clone()));
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                select,
+                                cmov
+                            );
+                            self.curr_function_mut().append_instruction(cmov);
+
                             let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::negate(predicate), false_src, dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
