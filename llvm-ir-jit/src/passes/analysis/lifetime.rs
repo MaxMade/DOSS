@@ -133,6 +133,19 @@ pub struct Lifetime {
     ranges: Vec<Range>,
 }
 
+impl Display for Lifetime {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}: [", self.virt_reg)?;
+        for (i, range) in self.ranges.iter().enumerate() {
+            write!(f, "{}", range)?;
+            if i + 1 < self.ranges.len() {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "]")
+    }
+}
+
 impl PartialEq for Lifetime {
     fn eq(&self, other: &Self) -> bool {
         self.virt_reg.eq(&other.virt_reg)
