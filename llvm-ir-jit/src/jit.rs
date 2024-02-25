@@ -354,8 +354,9 @@ impl<'a> JITCompiler {
                 // Dump live variables
                 let mut live_virt_regs = Vec::new();
                 for virt_reg in function.virtual_registers() {
-                    let ranges = lifetime.life_times.get(virt_reg).unwrap();
-                    if ranges
+                    let lifetime = lifetime.lifetime(virt_reg);
+                    if lifetime
+                        .ranges()
                         .iter()
                         .any(|range| range.contains(basic_block.first_line()))
                     {
@@ -400,8 +401,9 @@ impl<'a> JITCompiler {
                     // Dump live variables
                     let mut live_virt_regs = Vec::new();
                     for virt_reg in function.virtual_registers() {
-                        let ranges = lifetime.life_times.get(virt_reg).unwrap();
-                        if ranges
+                        let lifetime = lifetime.lifetime(virt_reg);
+                        if lifetime
+                            .ranges()
                             .iter()
                             .any(|range| range.contains(instruction.get_idx()))
                         {

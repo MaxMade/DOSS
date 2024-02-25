@@ -4,7 +4,6 @@
 
 use core::borrow::Borrow;
 use core::fmt::Display;
-use core::slice::Iter;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
@@ -108,26 +107,33 @@ impl Range {
 /// Abstraction of Lifetime information for virtual registers within a single function.
 #[derive(Debug)]
 pub struct Lifetimes {
-    /// Lookup map for virtual registers to lifetime ranges.
-    pub(crate) life_times: BTreeMap<VirtualRegister, Vec<Range>>,
+    life_times: BTreeSet<Lifetime>,
 }
 
 impl Lifetimes {
-    /// Create a empty Lifetime.
+    /// Create a empty Lifetime set.
     pub fn new() -> Self {
         Self {
-            life_times: BTreeMap::new(),
+            life_times: BTreeSet::new(),
         }
     }
 
-    /// Get an iterator over all known lifetimes
-    pub fn life_times(&self, virt_reg: VirtualRegister) -> Iter<'_, Range> {
-        self.life_times.get(&virt_reg).unwrap().iter()
+    /// Add a new [`Lifetime`] information for a single [`VirtualRegister`].
+    pub fn add_lifetime(&mut self, lifetime: Lifetime) {
+        self.life_times.insert(lifetime);
+    }
+
+    /// Get a slice of all known lifetimes
+    pub fn lifetime(&self, virt_reg: &VirtualRegister) -> &Lifetime {
+        self.life_times.get(virt_reg).unwrap()
     }
 }
 
 /// Lifetime information for [`VirtualRegister`].
-#[derive(Debug)]
+///
+/// # TODOs
+/// To prevent bad design decision, the [`Clone`] trait should not be derived.
+#[derive(Debug, Clone)]
 pub struct Lifetime {
     virt_reg: VirtualRegister,
     ranges: Vec<Range>,
@@ -187,8 +193,8 @@ impl Lifetime {
     }
 
     /// Get iterator over all ranges
-    pub fn ranges(&self) -> Iter<'_, Range> {
-        self.ranges.iter()
+    pub fn ranges(&self) -> &[Range] {
+        &self.ranges[..]
     }
 
     /// Add [`Range]` to `[Lifetime]` and merge if necessary.
@@ -253,7 +259,7 @@ impl Lifetime {
     /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
     pub fn ends_before(&self, position: Line) -> bool {
         if let Some(last) = self.ranges.last() {
-            if last.get_from() < position {
+            if last.get_to() < position {
                 return true;
             }
 
@@ -379,9 +385,9 @@ impl Pass for LifetimePass {
             let loops = jit.loops.get(&func.identifier).unwrap();
 
             // Prepare sets
-            let mut intervals: BTreeMap<VirtualRegister, Vec<Range>> = BTreeMap::new();
+            let mut intervals = BTreeSet::new();
             for virt_register in func.virtual_registers() {
-                intervals.insert(virt_register.clone(), Vec::new());
+                intervals.insert(Lifetime::new(virt_register.clone()));
             }
 
             let mut live_in: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> = BTreeMap::new();
@@ -456,16 +462,9 @@ impl Pass for LifetimePass {
                     let range = Range { from, to };
 
                     // Merge ranges
-                    let intervals = intervals.get_mut(&virt_reg).unwrap();
-                    if let Some(other) = intervals
-                        .iter_mut()
-                        .find(|other| other.overlaps_or_adjecent(&range))
-                    {
-                        other.set_from(Line::min(other.get_from(), range.get_from()));
-                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                    } else {
-                        intervals.push(range);
-                    }
+                    let mut interval = intervals.take(virt_reg).unwrap();
+                    interval.add_range(range);
+                    intervals.insert(interval);
                     log::trace!(
                         "Step 3 for {}: Set interval of {} to {}",
                         basic_block.id,
@@ -493,23 +492,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -518,6 +516,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -539,23 +538,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -564,6 +562,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -588,23 +587,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -613,6 +611,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -634,23 +633,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -659,6 +657,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -683,23 +682,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -708,6 +706,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -729,23 +728,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -754,6 +752,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -775,23 +774,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -800,6 +798,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -821,23 +820,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -846,6 +844,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -867,23 +866,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -892,6 +890,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -916,23 +915,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -941,6 +939,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -965,23 +964,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -990,6 +988,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -1011,23 +1010,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -1036,6 +1034,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -1057,23 +1056,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -1082,6 +1080,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -1103,23 +1102,22 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    if let Some(interval) =
-                                        intervals.get_mut(&dst).unwrap().last_mut()
-                                    {
-                                        interval.from = instruction.get_idx();
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
                                         log::trace!(
-                                            "Step 4.1 for {}: Set interval for {} to {} ({})",
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
                                             basic_block.id,
                                             dst,
-                                            interval,
+                                            position,
                                             instruction
                                         );
                                     } else {
                                         let range = Range {
-                                            from: instruction.get_idx(),
-                                            to: instruction.get_idx(),
+                                            from: position,
+                                            to: position,
                                         };
-                                        intervals.get_mut(&dst).unwrap().push(range);
+                                        interval.add_range(range);
                                         log::trace!(
                                             "Step 4.1 for {}: Add interval for {} to {} ({})",
                                             basic_block.id,
@@ -1128,6 +1126,7 @@ impl Pass for LifetimePass {
                                             instruction
                                         );
                                     }
+                                    intervals.insert(interval);
 
                                     live.remove(&dst);
                                     log::trace!(
@@ -1161,19 +1160,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1200,19 +1189,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1238,19 +1217,9 @@ impl Pass for LifetimePass {
                                             to: instruction.get_idx(),
                                         };
 
-                                        let intervals = intervals.get_mut(&src).unwrap();
-                                        if let Some(other) = intervals
-                                            .iter_mut()
-                                            .find(|other| other.overlaps_or_adjecent(&range))
-                                        {
-                                            other.set_from(Line::min(
-                                                other.get_from(),
-                                                range.get_from(),
-                                            ));
-                                            other.set_to(Line::max(other.get_to(), range.get_to()));
-                                        } else {
-                                            intervals.push(range);
-                                        }
+                                        let mut interval = intervals.take(src).unwrap();
+                                        interval.add_range(range);
+                                        intervals.insert(interval);
 
                                         live.insert(src.clone());
                                         log::trace!(
@@ -1278,19 +1247,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&left_src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&left_src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(left_src.clone());
                                     log::trace!(
@@ -1316,19 +1275,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&right_src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&right_src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(right_src.clone());
                                     log::trace!(
@@ -1355,19 +1304,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&condition).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&condition).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(condition.clone());
                                     log::trace!(
@@ -1391,19 +1330,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&target).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&target).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(target.clone());
                                     log::trace!(
@@ -1430,19 +1359,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1468,19 +1387,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1507,19 +1416,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1546,19 +1445,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1585,19 +1474,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1622,19 +1501,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&condition).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&condition).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(condition.clone());
                                     log::trace!(
@@ -1660,19 +1529,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1702,19 +1561,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1741,19 +1590,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1783,19 +1622,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1822,19 +1651,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1861,19 +1680,9 @@ impl Pass for LifetimePass {
                                         to: instruction.get_idx(),
                                     };
 
-                                    let intervals = intervals.get_mut(&src).unwrap();
-                                    if let Some(other) = intervals
-                                        .iter_mut()
-                                        .find(|other| other.overlaps_or_adjecent(&range))
-                                    {
-                                        other.set_from(Line::min(
-                                            other.get_from(),
-                                            range.get_from(),
-                                        ));
-                                        other.set_to(Line::max(other.get_to(), range.get_to()));
-                                    } else {
-                                        intervals.push(range);
-                                    }
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
 
                                     live.insert(src.clone());
                                     log::trace!(
@@ -1935,16 +1744,9 @@ impl Pass for LifetimePass {
                         let range = Range { from, to };
 
                         // Merge ranges
-                        let intervals = intervals.get_mut(&virt_reg).unwrap();
-                        if let Some(other) = intervals
-                            .iter_mut()
-                            .find(|other| other.overlaps_or_adjecent(&range))
-                        {
-                            other.set_from(Line::min(other.get_from(), range.get_from()));
-                            other.set_to(Line::max(other.get_to(), range.get_to()));
-                        } else {
-                            intervals.push(range);
-                        }
+                        let mut interval = intervals.take(virt_reg).unwrap();
+                        interval.add_range(range);
+                        intervals.insert(interval);
 
                         log::trace!(
                             "Step 6 of {}: Extend interval of {} to {}",
@@ -1962,10 +1764,10 @@ impl Pass for LifetimePass {
                 *live_in.get_mut(&basic_block.id).unwrap() = live;
             }
 
-            if log::log_enabled!(log::Level::Debug) {
-                for (virt_reg, ranges) in intervals.iter() {
-                    for range in ranges {
-                        log::trace!("{}: {}", virt_reg, range);
+            if log::log_enabled!(log::Level::Trace) {
+                for interval in intervals.iter() {
+                    for range in interval.ranges() {
+                        log::trace!("{}", range);
                     }
                 }
             }
