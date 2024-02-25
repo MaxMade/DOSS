@@ -181,6 +181,16 @@ impl Lifetime {
         }
     }
 
+    /// Get associated virtual register
+    pub fn virt_reg(&self) -> &VirtualRegister {
+        &self.virt_reg
+    }
+
+    /// Get iterator over all ranges
+    pub fn ranges(&self) -> Iter<'_, Range> {
+        self.ranges.iter()
+    }
+
     /// Add [`Range]` to `[Lifetime]` and merge if necessary.
     pub fn add_range(&mut self, range: Range) {
         self.ranges.push(range);
@@ -212,6 +222,32 @@ impl Lifetime {
                 i += 1;
             }
         }
+    }
+
+    /// Try to short either first or last range by `position`
+    pub fn try_shorten(&mut self, position: Line) -> bool {
+        if let Some(first) = self.ranges.first_mut() {
+            if first.contains(position) {
+                first.set_from(position);
+                return true;
+            }
+        }
+
+        if let Some(last) = self.ranges.last_mut() {
+            if last.contains(position) {
+                last.set_to(position);
+                return true;
+            }
+        }
+
+        if cfg!(debug_assertions) {
+            // Sanity check for debug build: No other range should cover position
+            for range in self.ranges.iter() {
+                assert!(!range.contains(position));
+            }
+        }
+
+        false
     }
 
     /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
