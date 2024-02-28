@@ -4,6 +4,7 @@
 
 use core::borrow::Borrow;
 use core::fmt::Display;
+use core::mem;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
@@ -299,7 +300,7 @@ impl Lifetime {
     /// |           | worst case | avg. case | best case |
     /// |:---------:|:----------:|:---------:|:---------:|
     /// | current   | O(n)       | O(n)      | O(n)      |
-    /// | optimized | O(1)       | O(n)      | O(n)      |
+    /// | optimized | O(log(n))  | O(log(n)  | O(log(n)) |
     pub fn covers(&self, position: Line) -> bool {
         for range in self.ranges.iter() {
             if range.contains(position) {
@@ -345,6 +346,82 @@ impl Lifetime {
                     }
                 }
             }
+        }
+    }
+
+    /// Split [`Lifetime`] before `position`.
+    ///
+    /// # TODOs
+    /// Optimize search algorithm:
+    /// |           | worst case | avg. case | best case |
+    /// |:---------:|:----------:|:---------:|:---------:|
+    /// | current   | O(n)       | O(n)      | O(n)      |
+    /// | optimized | O(log(n))  | O(log(n)  | O(log(n)) |
+    pub fn split_before(&mut self, position: Line) -> Self {
+        // Handle edge case: position is before lifetime => Move lifetime
+        if let Some(first) = self.ranges.first() {
+            if position <= first.get_from() {
+                let mut other = Self {
+                    virt_reg: self.virt_reg.clone(),
+                    ranges: Vec::new(),
+                };
+                mem::swap(&mut self.ranges, &mut other.ranges);
+                return other;
+            }
+        }
+
+        // Handle edge case: position is after lifetime => Nothing to do
+        if let Some(last) = self.ranges.last() {
+            if position > last.get_to() {
+                let other = Self {
+                    virt_reg: self.virt_reg.clone(),
+                    ranges: Vec::new(),
+                };
+                return other;
+            }
+        }
+
+        // let mut index_to_be_removed = None;
+        let mut iter = self.ranges.iter().enumerate().peekable();
+        while let (Some((i_curr, curr)), next) = (iter.next(), iter.peek()) {
+            // Case 1: curr contains position
+            if curr.contains(position) {
+                // Case 1.1: curr starts at position
+                if curr.get_from() == position {
+                    let other = Self {
+                        virt_reg: self.virt_reg.clone(),
+                        ranges: self.ranges.split_off(i_curr),
+                    };
+                    return other;
+                }
+
+                // Case 1.2: position lies within curr
+                let mut other = Self {
+                    virt_reg: self.virt_reg.clone(),
+                    ranges: self.ranges.split_off(i_curr),
+                };
+                self.ranges.push(*other.ranges.first().unwrap());
+                other.ranges.first_mut().unwrap().set_from(position);
+                self.ranges.last_mut().unwrap().set_to(position - 1);
+                return other;
+            }
+
+            // Case 2: position is in between curr, next
+            if let Some((i_next, next)) = next {
+                if !next.contains(position) {
+                    let other = Self {
+                        virt_reg: self.virt_reg.clone(),
+                        ranges: self.ranges.split_off(*i_next),
+                    };
+                    return other;
+                }
+            }
+        }
+
+        // Otherwise: Return empty range
+        Self {
+            virt_reg: self.virt_reg.clone(),
+            ranges: Vec::new(),
         }
     }
 }
