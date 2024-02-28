@@ -214,6 +214,16 @@ impl Interval {
     pub fn next_intersection(&self, other: &Lifetime) -> Option<Line> {
         self.lifetime.next_intersection(other)
     }
+
+    /// Split [`lifetime`] before `position`.
+    pub fn split_before(&mut self, position: Line) -> Self {
+        let lifetime = self.lifetime.split_before(position);
+        Self {
+            virt_reg: self.virt_reg.clone(),
+            location: None,
+            lifetime,
+        }
+    }
 }
 
 impl Display for Interval {
