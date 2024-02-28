@@ -190,11 +190,6 @@ impl Interval {
         line
     }
 
-    /// Get associated virtual register
-    pub fn virt_reg(&self) -> &VirtualRegister {
-        &self.virt_reg
-    }
-
     /// Get a slice of all ranges
     pub fn ranges(&self) -> &[Range] {
         self.lifetime.ranges()
@@ -541,7 +536,7 @@ impl LinearScanPass {
             // with current because the register is not available after this position
             for it in inactive.iter() {
                 if let Some(Location::PhysicalRegister(phys_reg)) = it.location {
-                    if let Some(intersection) = current.lifetime.next_intersection(&it.lifetime) {
+                    if let Some(intersection) = current.next_intersection(&it.lifetime) {
                         if let Some(pos) = free_until_pos
                             .iter_mut()
                             .find(|pos| pos.phys_reg == phys_reg)
