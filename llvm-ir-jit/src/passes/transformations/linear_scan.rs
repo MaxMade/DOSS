@@ -15,6 +15,7 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 
 use alloc::collections::BTreeMap;
+use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -40,13 +41,13 @@ use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
 #[derive(Debug)]
-struct Updates {
+struct SSAResolveStep {
     basic_block: BasicBlockID,
     line: Line,
     instruction: Instruction,
 }
 
-impl Display for Updates {
+impl Display for SSAResolveStep {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
@@ -732,7 +733,7 @@ impl LinearScanPass {
                             let move_from = move_from.unwrap();
                             let move_to = interval.location.clone().unwrap().into();
                             if move_from != move_to {
-                                let mov = Updates {
+                                let mov = SSAResolveStep {
                                     basic_block: predecessor.id,
                                     line: last_line_predecessor - 1,
                                     instruction: Instruction::Mov(Mov::new(move_from, move_to)),
@@ -1516,6 +1517,58 @@ impl LinearScanPass {
             }
         }
     }
+
+    fn save_restore_callee_reg(&self, jit: &mut JITCompiler, func: &mut Function) {
+        // Skip routine for leaf functions!
+        if !func.basic_blocks().any(|bb| {
+            bb.instructions()
+                .any(|instr| matches!(instr, Instruction::Call(_)))
+        }) {
+            log::trace!(
+                "Function \"{}\" is leaf, skipping saving/restoring of callee-saved registers",
+                func.identifier
+            );
+            return;
+        }
+
+        let mut used_callee_reg = BTreeSet::new();
+        for interval in self.intervals.get(&func.identifier).unwrap().iter() {
+            if let Some(Location::PhysicalRegister(phys_reg)) = interval.location {
+                // Skip any non callee-saved registers
+                if !phys_reg.is_callee_saved() {
+                    continue;
+                }
+
+                let phys_reg = PhysicalRegister::resize(phys_reg, 8);
+                used_callee_reg.insert(phys_reg);
+            }
+        }
+
+        for phys_reg in used_callee_reg {
+            log::debug!(
+                "Save/restore {} for function \"{}\"",
+                phys_reg,
+                func.identifier
+            );
+
+            let symbol = Operand::LocalSymbol(func.allocate_symbol(8, 8));
+            let phys_reg = Operand::PhysicalRegister(phys_reg);
+            let saving_mov = Instruction::Mov(Mov::new(phys_reg.clone(), symbol.clone()));
+            let saving_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
+
+            // Add save routine for function entry
+            if let Some(_) = func.regular_basic_blocks_mut().next() {
+                todo!();
+            }
+
+            // Add restore routine for each function exit
+            for basic_block in func.regular_basic_blocks_mut() {
+                if matches!(basic_block.instructions().last(), Some(Instruction::Ret(_))) {
+                    todo!();
+                }
+            }
+        }
+    }
 }
 
 impl Pass for LinearScanPass {
@@ -1552,14 +1605,23 @@ impl Pass for LinearScanPass {
             log::debug!("Resolve SSA form of \"{}\"", func.identifier);
             self.resolve_ssa(jit, &mut func);
 
+            log::debug!("Update line numbering of \"{}\"", func.identifier);
+            func.update_line_numbers();
+
+            log::debug!(
+                "Add save/restore routine for callee-saved registers of \"{}\"",
+                func.identifier
+            );
+            self.save_restore_callee_reg(jit, &mut func);
+
+            log::debug!("Update line numbering of \"{}\"", func.identifier);
+            func.update_line_numbers();
+
             log::debug!(
                 "Assign allocated physical register to \"{}\"",
                 func.identifier
             );
             self.assign_phys_reg(&mut func);
-
-            log::debug!("Update line numbering of \"{}\"", func.identifier);
-            func.update_line_numbers();
 
             // Mark function as processed
             updated_functions.push(func);
