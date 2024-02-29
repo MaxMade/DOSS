@@ -468,7 +468,19 @@ impl Pass for AsmGenPass {
                         crate::instructions::instruction::Instruction::Push(_) => todo!(),
                         crate::instructions::instruction::Instruction::Pop(_) => todo!(),
                         crate::instructions::instruction::Instruction::Ret(_) => {
-                            // Nothing to do here - RET is handled by function epilogue
+                            // mov %rsp, %rbp
+                            asm_instructions.push(AsmInstruction::Mov(AsmMov::new(
+                                AsmOperand::Register(AsmRegister::RBP),
+                                AsmOperand::Register(AsmRegister::RSP),
+                            )));
+
+                            // push %rbp
+                            asm_instructions.push(AsmInstruction::Pop(AsmPop::new(
+                                AsmOperand::Register(AsmRegister::RBP),
+                            )));
+
+                            // ret
+                            asm_instructions.push(AsmInstruction::Ret(AsmRet::new()));
                         }
                         crate::instructions::instruction::Instruction::Sub(lir_sub) => {
                             let src = fn_pass.resolve_lir_operand(lir_sub.get_src().unwrap());
@@ -513,22 +525,6 @@ impl Pass for AsmGenPass {
                     }
                 }
             }
-
-            // Generate function epilogue
-
-            // mov %rsp, %rbp
-            asm_instructions.push(AsmInstruction::Mov(AsmMov::new(
-                AsmOperand::Register(AsmRegister::RBP),
-                AsmOperand::Register(AsmRegister::RSP),
-            )));
-
-            // push %rbp
-            asm_instructions.push(AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(
-                AsmRegister::RBP,
-            ))));
-
-            // ret
-            asm_instructions.push(AsmInstruction::Ret(AsmRet::new()));
 
             assembly.insert(identifier.clone(), asm_instructions);
         }
