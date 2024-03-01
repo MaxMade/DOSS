@@ -26,7 +26,6 @@ use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::mov::Mov;
-use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::PhysicalRegisterIndirect;
@@ -94,60 +93,10 @@ impl Ord for RegisterPosition {
     }
 }
 
-#[derive(Debug, Clone, Eq, PartialEq)]
-enum Location {
-    PhysicalRegister(PhysicalRegister),
-    SpillSlot(LocalSymbol),
-}
-
-impl Display for Location {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            Location::PhysicalRegister(phys_reg) => write!(f, "{}", phys_reg),
-            Location::SpillSlot(local_symbol) => write!(f, "{}", local_symbol),
-        }
-    }
-}
-
-impl Into<Operand> for Location {
-    fn into(self) -> Operand {
-        match self {
-            Location::PhysicalRegister(phys_reg) => Operand::PhysicalRegister(phys_reg),
-            Location::SpillSlot(local_symbol) => Operand::LocalSymbol(local_symbol),
-        }
-    }
-}
-
-impl TryInto<PhysicalRegister> for Location {
-    type Error = ();
-
-    fn try_into(self) -> Result<PhysicalRegister, Self::Error> {
-        let phys_reg = match self {
-            Location::PhysicalRegister(phys_reg) => phys_reg,
-            Location::SpillSlot(_) => return Err(()),
-        };
-
-        Ok(phys_reg)
-    }
-}
-
-impl TryInto<LocalSymbol> for Location {
-    type Error = ();
-
-    fn try_into(self) -> Result<LocalSymbol, Self::Error> {
-        let local_symbol = match self {
-            Location::SpillSlot(local_symbol) => local_symbol,
-            Location::PhysicalRegister(_) => return Err(()),
-        };
-
-        Ok(local_symbol)
-    }
-}
-
 #[derive(Debug, Eq, PartialEq)]
 struct Interval {
     virt_reg: VirtualRegister,
-    location: Option<Location>,
+    phys_reg: Option<PhysicalRegister>,
     lifetime: Lifetime,
 }
 
@@ -156,7 +105,7 @@ impl Interval {
     pub fn new(virt_reg: VirtualRegister, lifetime: Lifetime) -> Self {
         Self {
             virt_reg,
-            location: None,
+            phys_reg: None,
             lifetime,
         }
     }
@@ -221,7 +170,7 @@ impl Interval {
         let lifetime = self.lifetime.split_before(position);
         Self {
             virt_reg: self.virt_reg.clone(),
-            location: None,
+            phys_reg: None,
             lifetime,
         }
     }
@@ -230,7 +179,7 @@ impl Interval {
 impl Display for Interval {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}: ", self.virt_reg)?;
-        match &self.location {
+        match &self.phys_reg {
             Some(location) => write!(f, "{}", location)?,
             None => write!(f, "None")?,
         };
@@ -404,9 +353,7 @@ impl LinearScanPass {
                     PhysicalRegister::R8,
                     PhysicalRegister::R9,
                 ];
-                it.location = parameter_phys_regs
-                    .get(pos)
-                    .map(|phys_reg| Location::PhysicalRegister(*phys_reg));
+                it.phys_reg = parameter_phys_regs.get(pos).map(|phys_reg| *phys_reg);
             }
 
             // Skip every empty interval (e.g. as result of different optimization passes)
@@ -506,7 +453,7 @@ impl LinearScanPass {
             log::debug!("Step 3 for Linear Scan: Try to allocate free register");
             // XXX: If a physical registers is already assigned (due to being a parameter
             // simply proceed.
-            if let Some(phys_reg) = &current.location {
+            if let Some(phys_reg) = &current.phys_reg {
                 log::warn!(
                     "Step 3 for Linear Scan: Physical register {} for {} already assigned!",
                     phys_reg,
@@ -548,7 +495,7 @@ impl LinearScanPass {
             // Step 3.2 for Linear Scan: If a register is already assigned to an active interval, it must be
             // excluded from the allocation decision. This is represented by a free-until-position of 0.
             for it in active.iter() {
-                if let Some(Location::PhysicalRegister(phys_reg)) = it.location {
+                if let Some(phys_reg) = it.phys_reg {
                     if let Some(pos) = free_until_pos
                         .iter_mut()
                         .find(|pos| pos.phys_reg == phys_reg)
@@ -563,7 +510,7 @@ impl LinearScanPass {
             // Step 3.3 for Linear Scan: For inactive intervals, the free-until-position is set to the next intersection
             // with current because the register is not available after this position
             for it in inactive.iter() {
-                if let Some(Location::PhysicalRegister(phys_reg)) = it.location {
+                if let Some(phys_reg) = it.phys_reg {
                     if let Some(intersection) = current.next_intersection(&it.lifetime) {
                         if let Some(pos) = free_until_pos
                             .iter_mut()
@@ -602,7 +549,7 @@ impl LinearScanPass {
                     position
                 );
 
-                current.location = Some(Location::PhysicalRegister(reg.phys_reg.clone()));
+                current.phys_reg = Some(reg.phys_reg.clone());
             } else {
                 log::trace!(
                     "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
@@ -722,12 +669,10 @@ impl LinearScanPass {
                                                 interval.virt_reg == *virt_reg
                                                     && interval.covers(last_line_predecessor)
                                             })
-                                            .map(|interval| {
-                                                interval.location.clone().unwrap().into()
-                                            })
+                                            .map(|interval| interval.phys_reg.clone().unwrap())
                                             .unwrap();
                                         log::trace!("Step 2.1.2 of Resolution: Found physical register {} as source of Phi function", src);
-                                        move_from = Some(src);
+                                        move_from = Some(Operand::PhysicalRegister(src));
                                     } else {
                                         panic!("Source operand of Phi function must be either constant or a virtual register!");
                                     }
@@ -740,15 +685,16 @@ impl LinearScanPass {
                                             && interval.covers(last_line_predecessor)
                                     })
                                     .unwrap();
-                                let src = it.location.clone().unwrap().into();
+                                let src = it.phys_reg.clone().unwrap();
                                 log::trace!("Step 2.1.3 of Resolution: Found physical register {} as source of Phi function", src);
-                                move_from = Some(src);
+                                move_from = Some(Operand::PhysicalRegister(src));
                             }
 
                             // Step 2.2: Compute the source operand of the move operation
                             // that resolves the phi function
                             let move_from = move_from.unwrap();
-                            let move_to = interval.location.clone().unwrap().into();
+                            let move_to =
+                                Operand::PhysicalRegister(interval.phys_reg.clone().unwrap());
                             if move_from != move_to {
                                 let mov = SSAResolveStep {
                                     basic_block: predecessor.id,
@@ -887,9 +833,8 @@ impl LinearScanPass {
         }
         for interval in self.intervals.get(&func.identifier).unwrap().iter() {
             let virt_reg = &interval.virt_reg;
-            let phys_reg: PhysicalRegister = match interval.location.as_ref() {
-                Some(Location::PhysicalRegister(phys_reg)) => *phys_reg,
-                Some(Location::SpillSlot(_)) => continue,
+            let phys_reg: PhysicalRegister = match interval.phys_reg.as_ref() {
+                Some(phys_reg) => *phys_reg,
                 None => continue,
             };
             let lifetime = &interval.lifetime;
@@ -1535,7 +1480,7 @@ impl LinearScanPass {
         }
     }
 
-    fn save_restore_callee_reg(&self, jit: &mut JITCompiler, func: &mut Function) {
+    fn save_restore_callee_reg(&self, func: &mut Function) {
         // Skip routine for leaf functions!
         if !func.basic_blocks().any(|bb| {
             bb.instructions()
@@ -1550,7 +1495,7 @@ impl LinearScanPass {
 
         let mut used_callee_reg = BTreeSet::new();
         for interval in self.intervals.get(&func.identifier).unwrap().iter() {
-            if let Some(Location::PhysicalRegister(phys_reg)) = interval.location {
+            if let Some(phys_reg) = interval.phys_reg {
                 // Skip any non callee-saved registers
                 if !phys_reg.is_callee_saved() {
                     continue;
@@ -1632,7 +1577,7 @@ impl Pass for LinearScanPass {
                 "Add save/restore routine for callee-saved registers of \"{}\"",
                 func.identifier
             );
-            self.save_restore_callee_reg(jit, &mut func);
+            self.save_restore_callee_reg(&mut func);
 
             log::debug!("Update line numbering of \"{}\"", func.identifier);
             func.update_line_numbers();
