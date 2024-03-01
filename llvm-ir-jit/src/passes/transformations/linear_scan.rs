@@ -266,6 +266,7 @@ impl Ord for Interval {
 #[derive(Debug)]
 pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
+    call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
     hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, PhysicalRegister>>,
 }
 
@@ -274,6 +275,7 @@ impl LinearScanPass {
     pub fn new() -> Self {
         Self {
             intervals: BTreeMap::new(),
+            call_locations: BTreeMap::new(),
             hints: BTreeMap::new(),
         }
     }
@@ -365,6 +367,21 @@ impl LinearScanPass {
                 }
             }
         }
+    }
+
+    fn find_calls(&mut self, func: &mut Function) {
+        let mut call_locations = BTreeSet::new();
+
+        for basic_block in func.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                if matches!(instruction, Instruction::Call(_)) {
+                    call_locations.insert(instruction.get_idx());
+                }
+            }
+        }
+
+        self.call_locations
+            .insert(func.identifier.clone(), call_locations);
     }
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
@@ -1598,6 +1615,9 @@ impl Pass for LinearScanPass {
         while let Some(mut func) = jit.lowered_functions.pop_first() {
             log::debug!("Get register hints for \"{}\"", func.identifier);
             self.hints(&mut func);
+
+            log::debug!("Find call statements for \"{}\"", func.identifier);
+            self.find_calls(&mut func);
 
             log::debug!("Running Linear Scan on \"{}\"", func.identifier);
             self.linear_scan(jit, &mut func);
