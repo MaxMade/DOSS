@@ -137,6 +137,7 @@ impl Lifetimes {
 #[derive(Debug, Clone)]
 pub struct Lifetime {
     virt_reg: VirtualRegister,
+    reads: Vec<Line>,
     ranges: Vec<Range>,
 }
 
@@ -184,6 +185,7 @@ impl Lifetime {
     pub fn new(virt_reg: VirtualRegister) -> Self {
         Self {
             virt_reg,
+            reads: Vec::new(),
             ranges: Vec::new(),
         }
     }
@@ -191,6 +193,11 @@ impl Lifetime {
     /// Get associated virtual register
     pub fn virt_reg(&self) -> &VirtualRegister {
         &self.virt_reg
+    }
+
+    /// Get iterator over all read accesses
+    pub fn reads(&self) -> &[Line] {
+        &self.reads[..]
     }
 
     /// Get iterator over all ranges
@@ -229,6 +236,12 @@ impl Lifetime {
                 i += 1;
             }
         }
+    }
+
+    /// Add `position` as read access.
+    pub fn add_read_access(&mut self, position: Line) {
+        self.reads.push(position);
+        self.reads.sort();
     }
 
     /// Try to short either first or last range by `position`
@@ -272,25 +285,16 @@ impl Lifetime {
 
     /// Get next use of [`Lifetime`] after `position`.
     pub fn next_use_after(&self, position: Line) -> Option<Line> {
-        for range in self.ranges.iter() {
-            let from = range.get_from();
-            if position < from {
-                //   +---+
-                // x |   |
-                //   +---+
-                return Some(from);
-            }
-
-            let to = range.get_to();
-            if position < to {
-                //   +---+
-                //   |  x|
-                //   +---+
-                return Some(position + 1);
+        if let Some(first) = self.ranges.first() {
+            if position <= first.get_from() {
+                return Some(first.get_from());
             }
         }
 
-        None
+        match self.reads.binary_search(&position) {
+            Ok(idx) => Some(self.reads[idx]),
+            Err(idx) => self.reads.get(idx).cloned(),
+        }
     }
 
     /// Check if [`Lifetime`] covers `position`.
@@ -363,9 +367,11 @@ impl Lifetime {
             if position <= first.get_from() {
                 let mut other = Self {
                     virt_reg: self.virt_reg.clone(),
+                    reads: Vec::new(),
                     ranges: Vec::new(),
                 };
                 mem::swap(&mut self.ranges, &mut other.ranges);
+                mem::swap(&mut self.reads, &mut other.reads);
                 return other;
             }
         }
@@ -375,13 +381,19 @@ impl Lifetime {
             if position > last.get_to() {
                 let other = Self {
                     virt_reg: self.virt_reg.clone(),
+                    reads: Vec::new(),
                     ranges: Vec::new(),
                 };
                 return other;
             }
         }
 
-        // let mut index_to_be_removed = None;
+        // Get index for splitting read accesses
+        let i_read = match self.reads.binary_search(&position) {
+            Ok(idx) => idx,
+            Err(idx) => idx,
+        };
+
         let mut iter = self.ranges.iter().enumerate().peekable();
         while let (Some((i_curr, curr)), next) = (iter.next(), iter.peek()) {
             // Case 1: curr contains position
@@ -390,6 +402,7 @@ impl Lifetime {
                 if curr.get_from() == position {
                     let other = Self {
                         virt_reg: self.virt_reg.clone(),
+                        reads: self.reads.split_off(i_read),
                         ranges: self.ranges.split_off(i_curr),
                     };
                     return other;
@@ -398,6 +411,7 @@ impl Lifetime {
                 // Case 1.2: position lies within curr
                 let mut other = Self {
                     virt_reg: self.virt_reg.clone(),
+                    reads: self.reads.split_off(i_read),
                     ranges: self.ranges.split_off(i_curr),
                 };
                 self.ranges.push(*other.ranges.first().unwrap());
@@ -411,6 +425,7 @@ impl Lifetime {
                 if !next.contains(position) {
                     let other = Self {
                         virt_reg: self.virt_reg.clone(),
+                        reads: self.reads.split_off(i_read),
                         ranges: self.ranges.split_off(*i_next),
                     };
                     return other;
@@ -421,6 +436,7 @@ impl Lifetime {
         // Otherwise: Return empty range
         Self {
             virt_reg: self.virt_reg.clone(),
+            reads: Vec::new(),
             ranges: Vec::new(),
         }
     }
@@ -1238,6 +1254,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(add.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1267,6 +1284,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(and.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1295,6 +1313,7 @@ impl Pass for LifetimePass {
                                         };
 
                                         let mut interval = intervals.take(src).unwrap();
+                                        interval.add_read_access(call.get_idx());
                                         interval.add_range(range);
                                         intervals.insert(interval);
 
@@ -1325,6 +1344,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&left_src).unwrap();
+                                    interval.add_read_access(cmp.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1353,6 +1373,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&right_src).unwrap();
+                                    interval.add_read_access(cmp.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1382,6 +1403,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&condition).unwrap();
+                                    interval.add_read_access(jmp.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1408,6 +1430,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&target).unwrap();
+                                    interval.add_read_access(jmp.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1437,6 +1460,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(lea.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1465,6 +1489,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(lea.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1494,6 +1519,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(mov.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1523,6 +1549,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(mov.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1552,6 +1579,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(mov.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1579,6 +1607,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&condition).unwrap();
+                                    interval.add_read_access(cmov.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1607,6 +1636,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(cmov.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1639,6 +1669,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(sub.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1668,6 +1699,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(push.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1700,6 +1732,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(shift.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1729,6 +1762,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(or.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
@@ -1758,6 +1792,7 @@ impl Pass for LifetimePass {
                                     };
 
                                     let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_read_access(xor.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
