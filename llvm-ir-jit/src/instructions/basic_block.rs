@@ -126,20 +126,20 @@ impl BasicBlock {
     /// is necessary.
     ///
     /// # Panics
-    /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
-    /// `panic!` will be triggered. `0` is reserved for the label associated with the basic block.
+    /// If a line outside of `[self.first_line() + 1, self.first_line()] is specified, `panic!`
+    /// will be triggered.
     pub fn remove_instruction(&mut self, line: Line) -> Instruction {
-        let first_line = 1;
-        let last_line = self.instructions.last().unwrap().get_idx();
+        let first_line = self.first_line();
+        let last_line = self.last_line();
 
-        if line < first_line || line > last_line {
+        if line <= first_line || line > last_line {
             panic!(
                 "Unable to remove line {} from basic block containg lines {} - {}",
                 line, first_line, last_line
             );
         }
 
-        self.instructions.remove(line - first_line)
+        self.instructions.remove(line - first_line - 1)
     }
 
     /// Insert instruction into basic block
@@ -158,17 +158,17 @@ impl BasicBlock {
     /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
     /// `panic!` will be triggered. `0` is reserved for the label associated with the basic block.
     pub fn insert_instruction(&mut self, line: Line, instruction: Instruction) {
-        let first_line = 1;
-        let last_line = self.instructions.last().unwrap().get_idx();
+        let first_line = self.first_line();
+        let last_line = self.last_line();
 
-        if line < first_line || line > last_line + 1 {
+        if line <= first_line || line > last_line {
             panic!(
                 "Unable to insert line {} from basic block containg lines {} - {}",
                 line, first_line, last_line
             );
         }
 
-        self.instructions.insert(line - first_line, instruction)
+        self.instructions.insert(line - first_line - 1, instruction)
     }
 
     /// Append instruction to basic block

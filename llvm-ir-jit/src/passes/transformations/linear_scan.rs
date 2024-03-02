@@ -1127,6 +1127,7 @@ impl LinearScanPass {
                         }
                     }
                     crate::instructions::instruction::Instruction::Mov(mov) => {
+                        log::error!("{mov:?}");
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
@@ -1572,17 +1573,19 @@ impl LinearScanPass {
             let symbol = Operand::LocalSymbol(func.allocate_symbol(8, 8));
             let phys_reg = Operand::PhysicalRegister(phys_reg);
             let saving_mov = Instruction::Mov(Mov::new(phys_reg.clone(), symbol.clone()));
-            let saving_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
+            let restoring_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
 
             // Add save routine for function entry
-            if let Some(_) = func.regular_basic_blocks_mut().next() {
-                todo!();
+            if let Some(basic_block) = func.regular_basic_blocks_mut().next() {
+                let line = basic_block.first_line() + 1;
+                basic_block.insert_instruction(line, saving_mov);
             }
 
             // Add restore routine for each function exit
             for basic_block in func.regular_basic_blocks_mut() {
                 if matches!(basic_block.instructions().last(), Some(Instruction::Ret(_))) {
-                    todo!();
+                    let line = Line::checked_sub(basic_block.last_line(), 1).unwrap_or(0);
+                    basic_block.insert_instruction(line, restoring_mov.clone());
                 }
             }
         }
@@ -1630,6 +1633,12 @@ impl Pass for LinearScanPass {
             func.update_line_numbers();
 
             log::debug!(
+                "Assign allocated physical register to \"{}\"",
+                func.identifier
+            );
+            self.assign_phys_reg(&mut func);
+
+            log::debug!(
                 "Add save/restore routine for callee-saved registers of \"{}\"",
                 func.identifier
             );
@@ -1637,12 +1646,6 @@ impl Pass for LinearScanPass {
 
             log::debug!("Update line numbering of \"{}\"", func.identifier);
             func.update_line_numbers();
-
-            log::debug!(
-                "Assign allocated physical register to \"{}\"",
-                func.identifier
-            );
-            self.assign_phys_reg(&mut func);
 
             // Mark function as processed
             updated_functions.push(func);
