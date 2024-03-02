@@ -217,12 +217,28 @@ impl Ord for Interval {
     }
 }
 
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Hint {
+    line: Line,
+    phys_reg: PhysicalRegister,
+}
+
+impl Hint {
+    fn matches_interval(&self, interval: &Interval) -> bool {
+        interval.covers(self.line)
+    }
+
+    fn matches_range(&self, range: &Range) -> bool {
+        range.contains(self.line)
+    }
+}
+
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
 pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
-    hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, PhysicalRegister>>,
+    hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, BTreeSet<Hint>>>,
 }
 
 impl LinearScanPass {
@@ -238,8 +254,10 @@ impl LinearScanPass {
     fn hints(&mut self, func: &mut Function) {
         log::debug!("Get register hints for \"{}\"", func.identifier);
 
-        self.hints.insert(func.identifier.clone(), BTreeMap::new());
-        let hints = self.hints.get_mut(&func.identifier).unwrap();
+        let mut hints = BTreeMap::new();
+        for virt_reg in func.virtual_registers() {
+            hints.insert(virt_reg.clone(), BTreeSet::new());
+        }
 
         for basic_block in func.basic_blocks() {
             for instruction in basic_block.instructions() {
@@ -260,12 +278,12 @@ impl LinearScanPass {
                             if let Operand::VirtualRegister(virt_reg) = parameter {
                                 if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
                                     log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                                    if matches!(hints.insert(virt_reg.clone(), *phys_reg), Some(hint) if hint != PhysicalRegister::RFLAGS)
-                                    {
-                                        panic!(
-                                            "Only a single register hint is currently supported!"
-                                        );
-                                    }
+
+                                    let hint = Hint {
+                                        line: call.get_idx(),
+                                        phys_reg: *phys_reg,
+                                    };
+                                    hints.get_mut(virt_reg).unwrap().insert(hint);
                                 }
                             }
                         }
@@ -273,10 +291,11 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
                             let phys_reg = PhysicalRegister::RAX;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::RAX)
-                            {
-                                panic!("Only a single register hint is currently supported!");
-                            }
+                            let hint = Hint {
+                                line: call.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&virt_reg).unwrap().insert(hint);
                         }
                     }
                     Instruction::Cmp(_) => { /* Nothing to do here! */ }
@@ -284,10 +303,11 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = jmp.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::RFLAGS)
-                            {
-                                panic!("Only a single register hint is currently supported!");
-                            }
+                            let hint = Hint {
+                                line: jmp.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&virt_reg).unwrap().insert(hint);
                         }
                     }
                     Instruction::Lea(_) => { /* Nothing to do here! */ }
@@ -298,10 +318,11 @@ impl LinearScanPass {
                         if let Operand::VirtualRegister(virt_reg) = cmov.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::RFLAGS)
-                            {
-                                panic!("Only a single register hint is currently supported!");
-                            }
+                            let hint = Hint {
+                                line: cmov.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&virt_reg).unwrap().insert(hint);
                         }
                     }
                     Instruction::Ret(_) => { /* Nothing to do here! */ }
@@ -312,16 +333,18 @@ impl LinearScanPass {
                         if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_src() {
                             let phys_reg = PhysicalRegister::CL;
                             log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
-                            if matches!(hints.insert(virt_reg.clone(), phys_reg), Some(hint) if hint != PhysicalRegister::CL)
-                            {
-                                panic!("Only a single register hint is currently supported!");
-                            }
+                            let hint = Hint {
+                                line: shift.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&virt_reg).unwrap().insert(hint);
                         }
                     }
                     Instruction::Or(_) => { /* Nothing to do here! */ }
                 }
             }
         }
+        self.hints.insert(func.identifier.clone(), hints);
     }
 
     fn find_calls(&mut self, func: &mut Function) {
@@ -532,10 +555,15 @@ impl LinearScanPass {
             }
 
             // Step 3.4 for Linear Scan: The register with the highest free-until-position is searched and used for allocation.
-            let reg = match hints.get(&current.virt_reg) {
+            let reg = match hints
+                .get(&current.virt_reg)
+                .unwrap()
+                .iter()
+                .find(|hint| hint.matches_interval(&current))
+            {
                 Some(hint) => free_until_pos
                     .iter()
-                    .find(|pos| PhysicalRegister::in_group(pos.phys_reg, *hint))
+                    .find(|pos| PhysicalRegister::in_group(pos.phys_reg, hint.phys_reg))
                     .unwrap(),
                 None => free_until_pos.iter().skip(1).max().unwrap(),
             };
@@ -556,7 +584,7 @@ impl LinearScanPass {
                     position
                 );
 
-                current.phys_reg = Some(reg.phys_reg.clone());
+                current.phys_reg = Some(reg.phys_reg);
             } else {
                 log::trace!(
                     "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
@@ -866,10 +894,15 @@ impl LinearScanPass {
             let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
             for range in lifetime.ranges() {
                 // Consider register hints
-                let phys_reg = match hints.get(virt_reg) {
+                let phys_reg = match hints
+                    .get(virt_reg)
+                    .unwrap()
+                    .iter()
+                    .find(|hint| hint.matches_range(&range))
+                {
                     Some(hint) => {
-                        assert!(PhysicalRegister::in_group(phys_reg, *hint));
-                        *hint
+                        assert!(PhysicalRegister::in_group(phys_reg, hint.phys_reg));
+                        hint.phys_reg
                     }
                     None => phys_reg,
                 };
