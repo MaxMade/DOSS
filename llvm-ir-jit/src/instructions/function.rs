@@ -142,6 +142,19 @@ impl Function {
         self.curr_basic_block_mut().append_instruction(instruction);
     }
 
+    /// Get [`Instruction`] by index.
+    pub fn instruction(&self, idx: usize) -> &Instruction {
+        for basic_block in self.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                if instruction.get_idx() == idx {
+                    return instruction;
+                }
+            }
+        }
+
+        panic!("Out of bounds instruction");
+    }
+
     /// Get an iterator over all virtual registers associated with the function.
     pub fn virtual_registers(&self) -> Iter<'_, VirtualRegister> {
         self.virt_regs.iter()
