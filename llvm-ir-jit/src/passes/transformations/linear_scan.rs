@@ -96,6 +96,8 @@ impl Ord for RegisterPosition {
 #[derive(Debug, Eq, PartialEq)]
 struct Interval {
     virt_reg: VirtualRegister,
+    move_to_mem: bool,
+    move_from_mem: bool,
     phys_reg: Option<PhysicalRegister>,
     lifetime: Lifetime,
 }
@@ -107,6 +109,8 @@ impl Interval {
             virt_reg,
             phys_reg: None,
             lifetime,
+            move_to_mem: false,
+            move_from_mem: false,
         }
     }
 
@@ -172,6 +176,8 @@ impl Interval {
             virt_reg: self.virt_reg.clone(),
             phys_reg: None,
             lifetime,
+            move_to_mem: false,
+            move_from_mem: false,
         }
     }
 }
@@ -335,6 +341,7 @@ impl LinearScanPass {
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let hints = self.hints.get(&func.identifier).unwrap();
+        let call_locations = self.call_locations.get(&func.identifier).unwrap();
         let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
 
         // Step 1 for Linear Scan: Prepare the required sets
@@ -561,8 +568,26 @@ impl LinearScanPass {
                 todo!("TODO: Implement Interval splitting");
             }
 
-            // TODO: Step 3.5 for Linear Scan: Spill unused but active caller-saved registers
-            log::warn!("TODO: Spill unused but active caller-saved registers");
+            // Step 3.5 for Linear Scan: Spill unused but active caller-saved registers
+            log::trace!("Step 3.5 for Linear Scan: Spill unused but active caller-saved registers");
+            for call_location in call_locations.iter() {
+                if current.covers(*call_location) {
+                    if *call_location != current.line_min() && *call_location != current.line_max()
+                    {
+                        log::trace!("Step 3.5 for Linear Scan: Split {} as result of call instruction in line {}", current, call_location);
+                        let mut split = current.split_before(*call_location);
+                        log::trace!(
+                            "Step 3.5 for Linear Scan: Result of split {} & {}",
+                            current,
+                            split
+                        );
+                        current.move_to_mem = true;
+                        split.move_from_mem = true;
+                        unhandled.push_back(split);
+                        unhandled.make_contiguous().sort();
+                    }
+                }
+            }
 
             // Step 4: Add current to active set
             log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
@@ -1069,7 +1094,6 @@ impl LinearScanPass {
                         }
                     }
                     crate::instructions::instruction::Instruction::Mov(mov) => {
-                        log::error!("Before: {}", mov);
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
@@ -1127,7 +1151,6 @@ impl LinearScanPass {
                                 PhysicalRegisterIndirect { phys_reg, size },
                             ));
                         }
-                        log::error!("After: {}", mov);
                     }
                     crate::instructions::instruction::Instruction::MovSx(mov) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
