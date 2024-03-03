@@ -40,13 +40,47 @@ use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
 #[derive(Debug)]
-struct SSAResolveStep {
+struct Insertion {
     basic_block: BasicBlockID,
     line: Line,
     instruction: Instruction,
 }
 
-impl Display for SSAResolveStep {
+impl Eq for Insertion {}
+
+impl PartialEq for Insertion {
+    fn eq(&self, other: &Self) -> bool {
+        if self.basic_block == other.basic_block {
+            if self.line == other.line {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+impl Ord for Insertion {
+    fn cmp(&self, other: &Self) -> Ordering {
+        match self.basic_block.cmp(&other.basic_block) {
+            Ordering::Less => Ordering::Less,
+            Ordering::Greater => Ordering::Greater,
+            Ordering::Equal => self.line.cmp(&other.line),
+        }
+    }
+}
+
+impl PartialOrd for Insertion {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        match self.basic_block.partial_cmp(&other.basic_block) {
+            Some(Ordering::Less) => Some(Ordering::Less),
+            Some(Ordering::Greater) => Some(Ordering::Greater),
+            Some(Ordering::Equal) => self.line.partial_cmp(&other.line),
+            None => None,
+        }
+    }
+}
+
+impl Display for Insertion {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
@@ -239,6 +273,7 @@ pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
     hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, BTreeSet<Hint>>>,
+    insertions: BTreeMap<FunctionIdentifer, VecDeque<Insertion>>,
 }
 
 impl LinearScanPass {
@@ -248,6 +283,7 @@ impl LinearScanPass {
             intervals: BTreeMap::new(),
             call_locations: BTreeMap::new(),
             hints: BTreeMap::new(),
+            insertions: BTreeMap::new(),
         }
     }
 
@@ -642,6 +678,14 @@ impl LinearScanPass {
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let cfg = jit.cfgs.get(&func.identifier).unwrap();
         let intervals = self.intervals.get(&func.identifier).unwrap();
+        let insertions = match self.insertions.get_mut(&func.identifier) {
+            Some(insertions) => insertions,
+            None => {
+                let insertions = VecDeque::new();
+                self.insertions.insert(func.identifier.clone(), insertions);
+                self.insertions.get_mut(&func.identifier).unwrap()
+            }
+        };
 
         // Step 1: Deconstruct SSA from
         //
@@ -749,7 +793,7 @@ impl LinearScanPass {
                             let move_to =
                                 Operand::PhysicalRegister(interval.phys_reg.clone().unwrap());
                             if move_from != move_to {
-                                let mov = SSAResolveStep {
+                                let mov = Insertion {
                                     basic_block: predecessor.id,
                                     line: last_line_predecessor - 1,
                                     instruction: Instruction::Mov(Mov::new(move_from, move_to)),
@@ -762,8 +806,8 @@ impl LinearScanPass {
                     }
                 }
 
-                // Step 3: Apply move-mappings.
-                log::debug!("Step 3 of Resolution: Apply move mappings");
+                // Step 3: Sort move operations
+                log::debug!("Step 3 of Resolution: Sort move operations");
 
                 // Step 3.1: Sort mappings by target basic_block
                 mappings.sort_by(|mov_x, mov_y| mov_x.basic_block.cmp(&mov_y.basic_block));
@@ -841,37 +885,8 @@ impl LinearScanPass {
                     start = end;
                 }
 
-                // Step 3.2: Update lines based on position in mappings array
-                log::debug!("Step 3.2 of Resolution: Correct lines of each individual update");
-                let mut mappings = VecDeque::from(mappings);
-                let mut updated_mappings = Vec::new();
-                while let Some(curr_mapping) = mappings.pop_front() {
-                    if let Some(next_mapping) = mappings.front_mut() {
-                        if next_mapping.basic_block == curr_mapping.basic_block {
-                            // If both instructions point to the same basic block, increment line
-                            // of following update.
-                            next_mapping.line += 1;
-                        }
-                    }
-
-                    updated_mappings.push(curr_mapping);
-                }
-                let mappings = updated_mappings;
-
-                // Step 4: Insert `mov`s
-                log::debug!("Step 4 of Resolution: Insert mov instructions");
-                for mapping in mappings {
-                    let basic_block = func.basic_block_by_id_mut(mapping.basic_block);
-                    basic_block
-                        .insert_instruction(basic_block.num_instructions(), mapping.instruction);
-                }
+                insertions.extend(mappings.into_iter());
             }
-        }
-
-        // Step 5: Remove all Phi functions
-        log::debug!("Step 5 of Resolution: Remove all phi functions");
-        for basic_block in func.basic_blocks_mut() {
-            basic_block.resolve_phi();
         }
     }
 
@@ -1536,7 +1551,7 @@ impl LinearScanPass {
         }
     }
 
-    fn save_restore_callee_reg(&self, func: &mut Function) {
+    fn save_restore_callee_reg(&mut self, func: &mut Function) {
         // Skip routine for leaf functions!
         if !func.basic_blocks().any(|bb| {
             bb.instructions()
@@ -1548,6 +1563,15 @@ impl LinearScanPass {
             );
             return;
         }
+
+        let insertions = match self.insertions.get_mut(&func.identifier) {
+            Some(insertions) => insertions,
+            None => {
+                let insertions = VecDeque::new();
+                self.insertions.insert(func.identifier.clone(), insertions);
+                self.insertions.get_mut(&func.identifier).unwrap()
+            }
+        };
 
         let mut used_callee_reg = BTreeSet::new();
         for interval in self.intervals.get(&func.identifier).unwrap().iter() {
@@ -1577,21 +1601,39 @@ impl LinearScanPass {
             // Add save routine for function entry
             if let Some(basic_block) = func.regular_basic_blocks_mut().next() {
                 let line = basic_block.first_line() + 1;
-                basic_block.insert_instruction(line, saving_mov);
+                let insertion = Insertion {
+                    basic_block: basic_block.get_id(),
+                    line,
+                    instruction: saving_mov,
+                };
+                insertions.push_back(insertion);
             }
 
             // Add restore routine for each function exit
             for basic_block in func.regular_basic_blocks_mut() {
                 if matches!(basic_block.instructions().last(), Some(Instruction::Ret(_))) {
                     let line = Line::checked_sub(basic_block.last_line(), 1).unwrap_or(0);
-                    basic_block.insert_instruction(line, restoring_mov.clone());
+                    let insertion = Insertion {
+                        basic_block: basic_block.get_id(),
+                        line,
+                        instruction: restoring_mov.clone(),
+                    };
+                    insertions.push_back(insertion);
                 }
             }
         }
     }
 
-    fn insert_spill_moves(&self, func: &mut Function) {
+    fn insert_spill_moves(&mut self, func: &mut Function) {
         let intervals = self.intervals.get(&func.identifier).unwrap();
+        let insertions = match self.insertions.get_mut(&func.identifier) {
+            Some(insertions) => insertions,
+            None => {
+                let insertions = VecDeque::new();
+                self.insertions.insert(func.identifier.clone(), insertions);
+                self.insertions.get_mut(&func.identifier).unwrap()
+            }
+        };
 
         // Iterate over intervals and check for spill-slots
         let mut spill_slots = BTreeMap::new();
@@ -1600,16 +1642,17 @@ impl LinearScanPass {
             if !interval.move_to_mem && !interval.move_from_mem {
                 continue;
             }
+            let virt_reg = &interval.virt_reg;
             let phys_reg = interval.phys_reg.unwrap();
 
             // Get spill slot
-            let spill_slot = match spill_slots.get(&phys_reg) {
+            let spill_slot = match spill_slots.get(&virt_reg) {
                 Some(spill_slot) => spill_slot,
                 None => {
                     // Allocate fresh spill slot
                     let spill_slot = func.allocate_symbol(8, 8);
-                    spill_slots.insert(phys_reg, spill_slot);
-                    spill_slots.get(&phys_reg).unwrap()
+                    spill_slots.insert(virt_reg, spill_slot);
+                    spill_slots.get(&virt_reg).unwrap()
                 }
             };
 
@@ -1620,13 +1663,21 @@ impl LinearScanPass {
                     spill_slot,
                     interval.line_max()
                 );
-                // func.insert_instruction_after(
-                //     interval.line_max(),
-                //     Instruction::Mov(Mov::new(
-                //         Operand::PhysicalRegister(phys_reg),
-                //         Operand::LocalSymbol(spill_slot.clone()),
-                //     )),
-                // );
+
+                let instruction = Instruction::Mov(Mov::new(
+                    Operand::PhysicalRegister(phys_reg),
+                    Operand::LocalSymbol(spill_slot.clone()),
+                ));
+                let line = interval.line_max() + 1;
+                let basic_block = func.basic_block_by_line(line).get_id();
+
+                let insertion = Insertion {
+                    basic_block,
+                    line,
+                    instruction,
+                };
+
+                insertions.push_back(insertion);
             }
 
             if interval.move_from_mem {
@@ -1636,14 +1687,64 @@ impl LinearScanPass {
                     spill_slot,
                     interval.line_min()
                 );
-                // func.insert_instruction_before(
-                //     interval.line_min(),
-                //     Instruction::Mov(Mov::new(
-                //         Operand::LocalSymbol(spill_slot.clone()),
-                //         Operand::PhysicalRegister(phys_reg),
-                //     )),
-                // );
+
+                let instruction = Instruction::Mov(Mov::new(
+                    Operand::LocalSymbol(spill_slot.clone()),
+                    Operand::PhysicalRegister(phys_reg),
+                ));
+                let line = interval.line_min();
+                let basic_block = func.basic_block_by_line(line).get_id();
+
+                let insertion = Insertion {
+                    basic_block,
+                    line,
+                    instruction,
+                };
+
+                insertions.push_back(insertion);
             }
+        }
+    }
+
+    fn apply_movs(&mut self, func: &mut Function) {
+        let insertions = match self.insertions.get_mut(&func.identifier) {
+            Some(insertions) => insertions,
+            None => {
+                let insertions = VecDeque::new();
+                self.insertions.insert(func.identifier.clone(), insertions);
+                self.insertions.get_mut(&func.identifier).unwrap()
+            }
+        };
+        insertions.make_contiguous().sort();
+
+        // Step 1: Update lines based on position in mappings array
+        log::debug!("Step 1 of MOV insertions: Correct lines of each individual update");
+        let mut updated_insertions = Vec::new();
+        while let Some(curr_insertion) = insertions.pop_front() {
+            if let Some(next_insertion) = insertions.front_mut() {
+                if next_insertion.basic_block == curr_insertion.basic_block {
+                    // If both instructions point to the same basic block, increment line
+                    // of following update.
+                    next_insertion.line += 1;
+                }
+            }
+
+            updated_insertions.push(curr_insertion);
+        }
+        let insertions = updated_insertions;
+
+        // Step 2: Insert `mov`s
+        log::debug!("Step 2 of MOV Insertion: Insert mov instructions");
+        for insertion in insertions {
+            let basic_block = func.basic_block_by_id_mut(insertion.basic_block);
+            basic_block.insert_instruction(insertion.line, insertion.instruction);
+        }
+    }
+
+    fn remove_phis(&self, func: &mut Function) {
+        log::debug!("Step 1 of PHI Removeal: Remove all phi functions");
+        for basic_block in func.basic_blocks_mut() {
+            basic_block.resolve_phi();
         }
     }
 }
@@ -1673,44 +1774,49 @@ impl Pass for LinearScanPass {
 
         let mut updated_functions = Vec::new();
         while let Some(mut func) = jit.lowered_functions.pop_first() {
+            // Step 1: Get register hints
             log::debug!("Get register hints for \"{}\"", func.identifier);
             self.hints(&mut func);
 
+            // Step 2: Identify all call statements
             log::debug!("Find call statements for \"{}\"", func.identifier);
             self.find_calls(&mut func);
 
+            // Step 3: Run linear scan
             log::debug!("Running Linear Scan on \"{}\"", func.identifier);
             self.linear_scan(jit, &mut func);
 
-            log::debug!("Resolve SSA form of \"{}\"", func.identifier);
-            self.resolve_ssa(jit, &mut func);
-
-            log::debug!("Update line numbering of \"{}\"", func.identifier);
-            func.update_line_numbers();
-
+            // Step 4: Assign physical registers
             log::debug!(
                 "Assign allocated physical register to \"{}\"",
                 func.identifier
             );
             self.assign_phys_reg(&mut func);
 
+            // Step 5: Add movs to resolve SSA form
+            log::debug!("Add mov to resolve SSA form of \"{}\"", func.identifier);
+            self.resolve_ssa(jit, &mut func);
+
+            // Step 6: Add save/restore routine for callee-saved registers
             log::debug!(
                 "Add save/restore routine for callee-saved registers of \"{}\"",
                 func.identifier
             );
             self.save_restore_callee_reg(&mut func);
 
-            log::debug!("Update line numbering of \"{}\"", func.identifier);
-            func.update_line_numbers();
-
+            // Step 7: Add movs operations
             log::debug!(
                 "Insert required moves for spill operation in \"{}\"",
                 func.identifier
             );
             self.insert_spill_moves(&mut func);
 
-            log::debug!("Update line numbering of \"{}\"", func.identifier);
-            func.update_line_numbers();
+            // Step 8: Apply mov insertions
+            log::debug!("Apply mov insertions for \"{}\"", func.identifier);
+            self.apply_movs(&mut func);
+
+            // Step 9: Remove all phi instructions
+            self.remove_phis(&mut func);
 
             // Mark function as processed
             updated_functions.push(func);
