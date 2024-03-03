@@ -1127,7 +1127,6 @@ impl LinearScanPass {
                         }
                     }
                     crate::instructions::instruction::Instruction::Mov(mov) => {
-                        log::error!("{mov:?}");
                         if let Some(Operand::VirtualRegister(virt_reg)) = mov.get_src().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
@@ -1565,7 +1564,7 @@ impl LinearScanPass {
 
         for phys_reg in used_callee_reg {
             log::debug!(
-                "Save/restore {} for function \"{}\"",
+                "Step 1 for Save/restore routine: Add routines handling {} for function \"{}\"",
                 phys_reg,
                 func.identifier
             );
@@ -1587,6 +1586,63 @@ impl LinearScanPass {
                     let line = Line::checked_sub(basic_block.last_line(), 1).unwrap_or(0);
                     basic_block.insert_instruction(line, restoring_mov.clone());
                 }
+            }
+        }
+    }
+
+    fn insert_spill_moves(&self, func: &mut Function) {
+        let intervals = self.intervals.get(&func.identifier).unwrap();
+
+        // Iterate over intervals and check for spill-slots
+        let mut spill_slots = BTreeMap::new();
+        for interval in intervals.iter() {
+            // Skip every
+            if !interval.move_to_mem && !interval.move_from_mem {
+                continue;
+            }
+            let phys_reg = interval.phys_reg.unwrap();
+
+            // Get spill slot
+            let spill_slot = match spill_slots.get(&phys_reg) {
+                Some(spill_slot) => spill_slot,
+                None => {
+                    // Allocate fresh spill slot
+                    let spill_slot = func.allocate_symbol(8, 8);
+                    spill_slots.insert(phys_reg, spill_slot);
+                    spill_slots.get(&phys_reg).unwrap()
+                }
+            };
+
+            if interval.move_to_mem {
+                log::debug!(
+                    "Step 1 of Inserting Spill Moves: Store {} to {} after {}",
+                    phys_reg,
+                    spill_slot,
+                    interval.line_max()
+                );
+                // func.insert_instruction_after(
+                //     interval.line_max(),
+                //     Instruction::Mov(Mov::new(
+                //         Operand::PhysicalRegister(phys_reg),
+                //         Operand::LocalSymbol(spill_slot.clone()),
+                //     )),
+                // );
+            }
+
+            if interval.move_from_mem {
+                log::debug!(
+                    "Step 2 of Inserting Spill Moves: Store {} to {} after {}",
+                    phys_reg,
+                    spill_slot,
+                    interval.line_min()
+                );
+                // func.insert_instruction_before(
+                //     interval.line_min(),
+                //     Instruction::Mov(Mov::new(
+                //         Operand::LocalSymbol(spill_slot.clone()),
+                //         Operand::PhysicalRegister(phys_reg),
+                //     )),
+                // );
             }
         }
     }
@@ -1643,6 +1699,15 @@ impl Pass for LinearScanPass {
                 func.identifier
             );
             self.save_restore_callee_reg(&mut func);
+
+            log::debug!("Update line numbering of \"{}\"", func.identifier);
+            func.update_line_numbers();
+
+            log::debug!(
+                "Insert required moves for spill operation in \"{}\"",
+                func.identifier
+            );
+            self.insert_spill_moves(&mut func);
 
             log::debug!("Update line numbering of \"{}\"", func.identifier);
             func.update_line_numbers();
