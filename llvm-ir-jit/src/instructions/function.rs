@@ -5,7 +5,6 @@ use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::cmp::Ordering;
 use core::fmt::Display;
 use core::hash::Hash;
 
@@ -19,6 +18,7 @@ use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::VirtualRegister;
 
 use crate::instructions::instruction::LoweredInstruction;
+use crate::passes::analysis::lifetime::Line;
 
 /// Abstraction of a function.
 #[derive(Debug, Clone)]
@@ -247,6 +247,28 @@ impl Function {
     /// This function will `panic`, if no such basic block exits.
     pub fn basic_block_by_id_mut(&mut self, id: BasicBlockID) -> &mut BasicBlock {
         self.basic_blocks.iter_mut().find(|bb| bb.id == id).unwrap()
+    }
+
+    /// Find [`BasicBlock`] by its [`Line`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_line(&self, line: Line) -> &BasicBlock {
+        self.basic_blocks
+            .iter()
+            .find(|bb| bb.first_line() <= line && line <= bb.last_line())
+            .unwrap()
+    }
+
+    /// Find [`BasicBlock`] by its [`Line`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_line_mut(&mut self, line: Line) -> &mut BasicBlock {
+        self.basic_blocks
+            .iter_mut()
+            .find(|bb| bb.first_line() <= line && line <= bb.last_line())
+            .unwrap()
     }
 
     /// Get a shared reference to the latest basic block of the function.
