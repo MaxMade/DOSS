@@ -5,6 +5,7 @@ use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::cmp::Ordering;
 use core::fmt::Display;
 use core::hash::Hash;
 
@@ -153,6 +154,32 @@ impl Function {
         }
 
         panic!("Out of bounds instruction");
+    }
+
+    /// Insert instruction into function by its line number (`idx`).
+    pub fn insert_instruction_before(&mut self, idx: usize, instruction: Instruction) {
+        for bb in self.basic_blocks_mut() {
+            for instr in bb.instructions() {
+                if instr.get_idx() == idx {
+                    bb.insert_instruction(idx, instruction);
+                    return;
+                }
+            }
+        }
+        panic!();
+    }
+
+    /// Insert instruction into function by its line number (`idx`).
+    pub fn insert_instruction_after(&mut self, idx: usize, instruction: Instruction) {
+        for bb in self.basic_blocks_mut() {
+            for instr in bb.instructions() {
+                if instr.get_idx() == idx {
+                    bb.insert_instruction(idx + 1, instruction);
+                    return;
+                }
+            }
+        }
+        panic!();
     }
 
     /// Get an iterator over all virtual registers associated with the function.
