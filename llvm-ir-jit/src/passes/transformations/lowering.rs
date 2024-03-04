@@ -311,7 +311,30 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
                             // Parse operands
-                            let parameters: Vec<_> = instruction.parameters.iter().map(|operand| self.resolve_operand(operand.clone())).collect();
+                            let mut parameters = Vec::new();
+                            for parameter in instruction.parameters.iter() {
+                                match parameter {
+                                    LLVMOperand::Function(_) => todo!(),
+                                    LLVMOperand::Constant(_) => {
+                                        let src = self.resolve_operand(parameter.clone());
+                                        let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(parameter.size() as u32));
+
+                                        // Generate immediate mov instruction
+                                        let mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        self.curr_function_mut().append_instruction(mov);
+                                        parameters.push(dst);
+                                    }
+                                    LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
+                                        let parameter = self.resolve_operand(parameter.clone());
+                                        parameters.push(parameter);
+                                    }
+                                }
+                            }
                             let target = self.resolve_operand(instruction.func.clone());
                             let dst = instruction.dst_operand.clone().map(|operand| self.resolve_operand(operand));
 
