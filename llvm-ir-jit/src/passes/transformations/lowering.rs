@@ -78,14 +78,39 @@ impl LoweringPass {
                     identifier: function.upgrade().unwrap().identifier.clone(),
                 })
             }
-            llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(_) => todo!(),
+            llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(global_var) => {
+                self.resolve_global_variable(global_var)
+            }
             llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => {
                 self.resolve_local_variable(local_var)
             }
         }
     }
 
-    /// Resolve a local local.
+    /// Resolve a global variable.
+    fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
+        // Fast path: Global symbol already exists
+        if let Some(global_symbol) = self.global_var_to_global_symbol.get(&global_var) {
+            return Operand::GlobalSymbol(global_symbol.clone());
+        }
+
+        // Create new global variable
+        let identifier = global_var.identifier.clone();
+        let size = global_var.typed().as_ref().size().try_into().unwrap();
+        let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+        let global_symbol = GlobalSymbol {
+            identifier,
+            size,
+            alignment,
+        };
+
+        // Slow path: Cache global symbol
+        self.global_var_to_global_symbol
+            .insert(global_var.clone(), global_symbol.clone());
+        Operand::GlobalSymbol(global_symbol)
+    }
+
+    /// Resolve a local variable.
     fn resolve_local_variable(&mut self, local_var: LLVMLocalVariableRef) -> Operand {
         if let Some(virt_reg) = self.local_var_to_operand.get(&local_var) {
             return virt_reg.clone();
@@ -164,19 +189,7 @@ impl Pass for LoweringPass {
         log::debug!("Lower global variable to global symbols");
         let global_vars: Vec<_> = jit.bitcode.global_variables.iter().cloned().collect();
         for global_var in global_vars {
-            let global_symbol = jit.allocate_new_global_symbol(
-                u32::try_from(global_var.as_ref().size()).unwrap(),
-                u32::try_from(global_var.as_ref().alignment()).unwrap(),
-            );
-
-            log::trace!(
-                "Lowered global variable '{}' to global symbol '{}'",
-                global_var,
-                global_symbol
-            );
-
-            self.global_var_to_global_symbol
-                .insert(global_var, global_symbol);
+            self.resolve_global_variable(global_var.clone());
         }
 
         //
@@ -937,6 +950,10 @@ impl Pass for LoweringPass {
 
         while let Some(function) = self.functions.pop() {
             jit.add_function(function);
+        }
+
+        while let Some((_, global_symbol)) = self.global_var_to_global_symbol.pop_first() {
+            jit.add_global_symbol(global_symbol);
         }
 
         Ok(())

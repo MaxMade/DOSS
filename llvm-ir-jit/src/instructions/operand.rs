@@ -91,8 +91,8 @@ impl Hash for LocalSymbol {
 /// Unresolved memory operand in the scope of the compilation unit.
 #[derive(Debug, Clone)]
 pub struct GlobalSymbol {
-    /// Actual symbol of the register.
-    pub identifier: u32,
+    /// Identifier of global symbol.
+    pub identifier: String,
     /// Size of symbol in bytes.
     pub size: u32,
     /// Alignment of symbol in bytes.
@@ -101,7 +101,7 @@ pub struct GlobalSymbol {
 
 impl Display for GlobalSymbol {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, ".global_{}", self.identifier)
+        write!(f, "{}", self.identifier)
     }
 }
 
