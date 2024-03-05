@@ -87,15 +87,9 @@ impl<'a> JITCompiler {
         }
     }
 
-    /// Allocate a new [`GlobalSymbol`].
-    pub fn allocate_new_global_symbol(&mut self, size: u32, alignment: u32) -> GlobalSymbol {
-        let symbol = GlobalSymbol {
-            identifier: u32::try_from(self.lowered_global_symbols.len()).unwrap(),
-            size,
-            alignment,
-        };
-
-        self.lowered_global_symbols.push(symbol);
+    /// Add a new [`GlobalSymbol`].
+    pub fn add_global_symbol(&mut self, global_symbol: GlobalSymbol) -> GlobalSymbol {
+        self.lowered_global_symbols.push(global_symbol);
         self.lowered_global_symbols.last().unwrap().clone()
     }
 
