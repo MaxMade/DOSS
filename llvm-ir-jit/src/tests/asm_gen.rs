@@ -558,3 +558,30 @@ compile_and_execute!(
     0xc2,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_fibonacci,
+    main_fibonacci,
+    None::<&str>,
+    &["foo"],
+    55,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_fibonacci_dbg,
+    main_fibonacci,
+    Some("dbg"),
+    &["foo"],
+    55,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// compile_and_execute!(
+//     main_fibonacci_opt,
+//     main_fibonacci,
+//     Some("opt"),
+//     &["foo"],
+//     55,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
