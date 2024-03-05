@@ -1612,7 +1612,7 @@ impl LinearScanPass {
             // Add restore routine for each function exit
             for basic_block in func.regular_basic_blocks_mut() {
                 if matches!(basic_block.instructions().last(), Some(Instruction::Ret(_))) {
-                    let line = Line::checked_sub(basic_block.last_line(), 1).unwrap_or(0);
+                    let line = basic_block.last_line();
                     let insertion = Insertion {
                         basic_block: basic_block.get_id(),
                         line,

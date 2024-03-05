@@ -161,9 +161,16 @@ impl BasicBlock {
         let first_line = self.first_line();
         let last_line = self.last_line();
 
-        if line <= first_line || line > last_line {
+        if line <= first_line {
             panic!(
                 "Unable to insert line {} from basic block containg lines {} - {}",
+                line, first_line, last_line
+            );
+        }
+
+        if line > last_line {
+            log::warn!(
+                "Potential out-of-bounds access to insert line {} from basic block containg lines {} - {}",
                 line, first_line, last_line
             );
         }
