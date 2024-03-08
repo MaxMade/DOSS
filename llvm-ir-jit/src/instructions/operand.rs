@@ -1,6 +1,6 @@
 //! Lowered instructions.
 
-use alloc::string::String;
+use alloc::{string::String, vec::Vec};
 
 use crate::instructions::label::Label;
 
@@ -27,6 +27,8 @@ pub enum Operand {
     VirtualRegisterIndirect(VirtualRegisterIndirect),
     /// Indirect Physical Register
     PhysicalRegisterIndirect(PhysicalRegisterIndirect),
+    /// Blob operand for composite operands (e.g. array initializer of global variables).
+    Blob(Vec<Operand>),
 }
 
 impl Display for Operand {
@@ -41,6 +43,17 @@ impl Display for Operand {
             Operand::PhysicalRegister(operand) => write!(f, "{}", operand),
             Operand::VirtualRegisterIndirect(operand) => write!(f, "{}", operand),
             Operand::PhysicalRegisterIndirect(operand) => write!(f, "{}", operand),
+            Operand::Blob(operands) => {
+                write!(f, "[")?;
+                let len = operands.len();
+                for (i, operand) in operands.iter().enumerate() {
+                    write!(f, "{}", operand)?;
+                    if i + 1 < len {
+                        write!(f, ", ")?;
+                    }
+                }
+                write!(f, "]")
+            }
         }
     }
 }
@@ -97,6 +110,8 @@ pub struct GlobalSymbol {
     pub size: u32,
     /// Alignment of symbol in bytes.
     pub alignment: u32,
+    /// initializer
+    pub initializer: Vec<Operand>,
 }
 
 impl Display for GlobalSymbol {

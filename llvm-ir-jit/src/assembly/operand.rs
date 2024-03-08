@@ -1,8 +1,8 @@
 //! x86_64 Operands
 
-use core::{fmt::Display, num::TryFromIntError};
+use core::{borrow::Borrow, fmt::Display, num::TryFromIntError};
 
-use alloc::string::String;
+use alloc::{string::String, vec::Vec};
 
 /// Generic abstraction
 pub trait Operand {
@@ -717,15 +717,22 @@ pub struct Symbol {
     identifier: String,
     alignment: usize,
     size: usize,
+    initializer: Vec<Operands>,
 }
 
 impl Symbol {
     /// Create a new fixed-sized symbol (suitable for global variables).
-    pub fn new(identifier: String, size: usize, alignment: usize) -> Symbol {
+    pub fn new_global_var(
+        identifier: String,
+        size: usize,
+        alignment: usize,
+        initializer: Vec<Operands>,
+    ) -> Symbol {
         Self {
             identifier,
             alignment,
             size,
+            initializer,
         }
     }
 
@@ -735,13 +742,60 @@ impl Symbol {
             identifier,
             alignment,
             size: 8,
+            initializer: Vec::new(),
         }
+    }
+
+    /// Get alignment of [`Symbol`]
+    pub fn alignment(&self) -> usize {
+        self.alignment
+    }
+
+    /// Get size of [`Symbol`]
+    pub fn size(&self) -> usize {
+        self.size
+    }
+
+    /// Get idententifier of [`Symbol`]
+    pub fn identifier(&self) -> &str {
+        self.identifier.as_ref()
+    }
+
+    /// Get initializer values of [`Symbol`]
+    pub fn initializer(&self) -> &[Operands] {
+        &self.initializer[..]
     }
 }
 
 impl Display for Symbol {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.identifier)
+    }
+}
+
+impl Borrow<str> for Symbol {
+    fn borrow(&self) -> &str {
+        self.identifier.as_str()
+    }
+}
+
+impl Eq for Symbol {}
+
+impl PartialEq for Symbol {
+    fn eq(&self, other: &Self) -> bool {
+        self.identifier == other.identifier
+    }
+}
+
+impl Ord for Symbol {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.identifier.cmp(&other.identifier)
+    }
+}
+
+impl PartialOrd for Symbol {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.identifier.partial_cmp(&other.identifier)
     }
 }
 

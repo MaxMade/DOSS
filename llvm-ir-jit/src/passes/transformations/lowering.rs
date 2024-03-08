@@ -94,6 +94,15 @@ impl LoweringPass {
             return Operand::GlobalSymbol(global_symbol.clone());
         }
 
+        let initializer = match self.resolve_operand(global_var.initializer.clone().unwrap()) {
+            Operand::Blob(operands) => operands,
+            operand => {
+                let mut operands = Vec::new();
+                operands.push(operand);
+                operands
+            }
+        };
+
         // Create new global variable
         let identifier = global_var.identifier.clone();
         let size = global_var.typed().as_ref().size().try_into().unwrap();
@@ -102,6 +111,7 @@ impl LoweringPass {
             identifier,
             size,
             alignment,
+            initializer,
         };
 
         // Slow path: Cache global symbol
