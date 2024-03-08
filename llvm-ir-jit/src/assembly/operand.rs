@@ -769,7 +769,13 @@ impl Symbol {
 
 impl Display for Symbol {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.identifier)
+        // XXX: Functions (global symbols without an initializer) do not need position-independent
+        // addressing
+        if self.initializer.is_empty() {
+            write!(f, "{}", self.identifier)
+        } else {
+            write!(f, "{}(%rip)", self.identifier)
+        }
     }
 }
 
