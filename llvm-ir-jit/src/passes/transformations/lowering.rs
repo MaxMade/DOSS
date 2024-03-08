@@ -89,35 +89,46 @@ impl LoweringPass {
 
     /// Resolve a global variable.
     fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
-        // Fast path: Global symbol already exists
-        if let Some(global_symbol) = self.global_var_to_global_symbol.get(&global_var) {
-            return Operand::GlobalSymbol(global_symbol.clone());
-        }
+        let virt_reg =
+            Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
 
-        let initializer = match self.resolve_operand(global_var.initializer.clone().unwrap()) {
-            Operand::Blob(operands) => operands,
-            operand => {
-                let mut operands = Vec::new();
-                operands.push(operand);
-                operands
+        let global_symbol = match self.global_var_to_global_symbol.get(&global_var) {
+            Some(global_symbol) => {
+                // Fast path: Global symbol already exists
+                Operand::GlobalSymbol(global_symbol.clone())
+            }
+            None => {
+                // Slow path: Cache global symbol
+                let initializer =
+                    match self.resolve_operand(global_var.initializer.clone().unwrap()) {
+                        Operand::Blob(operands) => operands,
+                        operand => {
+                            let mut operands = Vec::new();
+                            operands.push(operand);
+                            operands
+                        }
+                    };
+
+                // Create new global variable
+                let identifier = global_var.identifier.clone();
+                let size = global_var.typed().as_ref().size().try_into().unwrap();
+                let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let global_symbol = GlobalSymbol {
+                    identifier,
+                    size,
+                    alignment,
+                    initializer,
+                };
+
+                self.global_var_to_global_symbol
+                    .insert(global_var.clone(), global_symbol.clone());
+                Operand::GlobalSymbol(global_symbol)
             }
         };
 
-        // Create new global variable
-        let identifier = global_var.identifier.clone();
-        let size = global_var.typed().as_ref().size().try_into().unwrap();
-        let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
-        let global_symbol = GlobalSymbol {
-            identifier,
-            size,
-            alignment,
-            initializer,
-        };
-
-        // Slow path: Cache global symbol
-        self.global_var_to_global_symbol
-            .insert(global_var.clone(), global_symbol.clone());
-        Operand::GlobalSymbol(global_symbol)
+        let lea = Instruction::Lea(Lea::new(global_symbol, virt_reg.clone(), None, None, None));
+        self.curr_function_mut().append_instruction(lea);
+        virt_reg
     }
 
     /// Resolve a local variable.
@@ -200,16 +211,7 @@ impl Pass for LoweringPass {
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         //
-        // Step 1: Lower global variables to global symbols
-        //
-        log::debug!("Lower global variable to global symbols");
-        let global_vars: Vec<_> = jit.bitcode.global_variables.iter().cloned().collect();
-        for global_var in global_vars {
-            self.resolve_global_variable(global_var.clone());
-        }
-
-        //
-        // Step 2: Lower functions
+        // Step 1: Lower functions
         //
         log::debug!("Lower functions");
         for function in jit.bitcode.functions.iter() {
@@ -960,6 +962,38 @@ impl Pass for LoweringPass {
 
             // Update index of each instruction
             self.curr_function_mut().update_line_numbers();
+
+            //
+            // Step 2: Lower global variables to global symbols
+            //
+            log::debug!("Lower global variable to global symbols");
+            for global_var in jit.bitcode.global_variables.iter() {
+                if !self.global_var_to_global_symbol.contains_key(global_var) {
+                    let initializer =
+                        match self.resolve_operand(global_var.initializer.clone().unwrap()) {
+                            Operand::Blob(operands) => operands,
+                            operand => {
+                                let mut operands = Vec::new();
+                                operands.push(operand);
+                                operands
+                            }
+                        };
+
+                    // Create new global variable
+                    let identifier = global_var.identifier.clone();
+                    let size = global_var.typed().as_ref().size().try_into().unwrap();
+                    let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                    let global_symbol = GlobalSymbol {
+                        identifier,
+                        size,
+                        alignment,
+                        initializer,
+                    };
+
+                    self.global_var_to_global_symbol
+                        .insert(global_var.clone(), global_symbol.clone());
+                }
+            }
 
             self.reset_state();
         }

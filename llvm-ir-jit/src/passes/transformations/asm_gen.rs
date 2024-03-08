@@ -427,8 +427,8 @@ impl Pass for AsmGenPass {
                             });
 
                             let asm_lea = match (&src, &index, scale, displacement) {
-                                (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(*src), dst)),
-                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
+                                (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(src.clone()), dst)),
+                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
                                         Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                         None => 0,
@@ -444,7 +444,7 @@ impl Pass for AsmGenPass {
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
-                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), None, _, lea_displacement) => {
+                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), None, _, lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
                                         Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                         None => 0,
@@ -458,7 +458,7 @@ impl Pass for AsmGenPass {
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
-                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement }), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
+                                (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
                                         Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
                                         None => 0,
@@ -472,6 +472,10 @@ impl Pass for AsmGenPass {
                                     let displacement = mem_displacement + lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_index_scale_displacement(*size, *mem_base, *lea_index, lea_scale, displacement));
+                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                }
+                                (AsmOperand::Symbol(symbol) , None, None, None) => {
+                                    let src = AsmOperand::Memory(AsmMemory::symbol(symbol.size(), symbol.clone()));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
                                 _ => todo!("Did not expect following as valid combination for LEA instruction: src: {:?}, dst: {:?}, index: {:?}, scale: {:?}, displacement: {:?}", src, dst, index, scale, displacement),
