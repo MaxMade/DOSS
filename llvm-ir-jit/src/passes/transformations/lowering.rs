@@ -169,7 +169,13 @@ impl LoweringPass {
             llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep { .. } => todo!(),
-            llvm_ir_parser::bitcode::constant::Constant::Data { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Data { values, .. } => {
+                let blob = values
+                    .iter()
+                    .map(|value| self.resolve_operand(value.clone()))
+                    .collect();
+                Operand::Blob(blob)
+            }
             llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => todo!(),
         }
     }
