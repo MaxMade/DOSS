@@ -529,10 +529,11 @@ impl TryFrom<i64> for Scale {
 }
 
 /// Memory operand
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Memory {
     pub(crate) size: usize,
     pub(crate) base: Option<Register>,
+    pub(crate) symbol: Option<Symbol>,
     pub(crate) index: Option<Register>,
     pub(crate) scale: Option<Scale>,
     pub(crate) displacement: Option<Immediate>,
@@ -546,10 +547,22 @@ impl Operand for Memory {
 
 impl Memory {
     /// Get [`Memory`] operand for e.g. `mov %eax, ($42)`.
+    pub fn symbol(size: usize, symbol: Symbol) -> Memory {
+        Self {
+            size,
+            base: None,
+            symbol: Some(symbol),
+            index: None,
+            scale: None,
+            displacement: None,
+        }
+    }
+    /// Get [`Memory`] operand for e.g. `mov %eax, ($42)`.
     pub fn displacement(size: usize, displacement: Immediate) -> Memory {
         Self {
             size,
             base: None,
+            symbol: None,
             index: None,
             scale: None,
             displacement: Some(displacement),
@@ -561,6 +574,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            symbol: None,
             index: None,
             scale: None,
             displacement: None,
@@ -572,6 +586,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            symbol: None,
             index: Some(index),
             scale: Some(Scale::Scale1),
             displacement: None,
@@ -583,6 +598,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            symbol: None,
             index: None,
             scale: Some(Scale::Scale1),
             displacement: Some(displacement),
@@ -599,6 +615,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            symbol: None,
             index: Some(index),
             scale: Some(Scale::Scale1),
             displacement: Some(displacement),
@@ -610,6 +627,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            symbol: None,
             index: Some(index),
             scale: Some(scale),
             displacement: None,
@@ -626,6 +644,7 @@ impl Memory {
         Self {
             size,
             base: None,
+            symbol: None,
             index: Some(index),
             scale: Some(scale),
             displacement: Some(displacement),
@@ -643,6 +662,7 @@ impl Memory {
         Self {
             size,
             base: Some(base),
+            symbol: None,
             index: Some(index),
             scale: Some(scale),
             displacement: Some(displacement),
@@ -652,6 +672,10 @@ impl Memory {
 
 impl Display for Memory {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(symbol) = &self.symbol {
+            return write!(f, "{}(%rip)", symbol.identifier);
+        }
+
         if let Some(displacement) = self.displacement {
             let value = match displacement {
                 Immediate::Immediate8(value) => value as i64,
@@ -769,13 +793,7 @@ impl Symbol {
 
 impl Display for Symbol {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        // XXX: Functions (global symbols without an initializer) do not need position-independent
-        // addressing
-        if self.initializer.is_empty() {
-            write!(f, "{}", self.identifier)
-        } else {
-            write!(f, "{}(%rip)", self.identifier)
-        }
+        write!(f, "{}", self.identifier)
     }
 }
 
