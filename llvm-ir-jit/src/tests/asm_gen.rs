@@ -585,3 +585,30 @@ compile_and_execute!(
 //     55,
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
+
+compile_and_execute!(
+    main_global_var,
+    main_global_var,
+    None::<&str>,
+    &["foo"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_global_var_dbg,
+    main_global_var,
+    Some("dbg"),
+    &["foo"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// compile_and_execute!(
+//     main_global_var_opt,
+//     main_global_var,
+//     Some("opt"),
+//     &["foo"],
+//     42,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
