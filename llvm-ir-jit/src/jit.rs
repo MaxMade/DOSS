@@ -10,6 +10,7 @@ use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
 use crate::assembly::instruction::Instruction as AsmInstruction;
+use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::instructions::basic_block::{ENTRY_BASIC_BLOCK_ID, EXIT_BASIC_BLOCK_ID};
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
@@ -50,7 +51,10 @@ pub struct JITCompiler {
     pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetimes>,
 
     /// Generated assembler
-    pub(crate) assembly: BTreeMap<FunctionIdentifer, Vec<AsmInstruction>>,
+    pub(crate) assembly_functions: BTreeMap<FunctionIdentifer, Vec<AsmInstruction>>,
+
+    /// Generated assembler
+    pub(crate) assembly_global_symbols: BTreeSet<AsmSymbol>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -83,7 +87,8 @@ impl<'a> JITCompiler {
             doms: BTreeMap::new(),
             loops: BTreeMap::new(),
             lifetimes: BTreeMap::new(),
-            assembly: BTreeMap::new(),
+            assembly_functions: BTreeMap::new(),
+            assembly_global_symbols: BTreeSet::new(),
         }
     }
 
@@ -424,11 +429,6 @@ impl<'a> JITCompiler {
 
     /// Dump assembler (in AT&T syntax).
     pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
-        // Add new global variable
-        for global_var in self.lowered_global_symbols.iter() {
-            todo!("Reserve new global variable \"{}\"", global_var);
-        }
-
         // Dump globally visible functions
         for function in self.lowered_functions.iter() {
             if function.is_global() {
@@ -436,8 +436,39 @@ impl<'a> JITCompiler {
             }
         }
 
+        // Dump global symbols
+        writeln!(writer, ".data").unwrap();
+        for global_var in self.assembly_global_symbols.iter() {
+            writeln!(writer, ".align {}", global_var.alignment()).unwrap();
+            writeln!(writer, "{}:", global_var.identifier()).unwrap();
+            for operand in global_var.initializer() {
+                match operand {
+                    crate::assembly::operand::Operands::Immediate(immediate) => match immediate {
+                        crate::assembly::operand::Immediate::Immediate8(immediate) => {
+                            writeln!(writer, ".byte {}", immediate).unwrap()
+                        }
+                        crate::assembly::operand::Immediate::Immediate16(immediate) => {
+                            writeln!(writer, ".value {}", immediate).unwrap()
+                        }
+                        crate::assembly::operand::Immediate::Immediate32(immediate) => {
+                            writeln!(writer, ".long {}", immediate).unwrap()
+                        }
+                        crate::assembly::operand::Immediate::Immediate64(immediate) => {
+                            writeln!(writer, ".quad {}", immediate).unwrap()
+                        }
+                    },
+                    crate::assembly::operand::Operands::Memory(_) => todo!(),
+                    crate::assembly::operand::Operands::Symbol(_) => todo!(),
+                    _ => panic!(
+                        "Expected immediate, memory, or symbol as initializer of global variable"
+                    ),
+                }
+            }
+        }
+
         // Dump functions
-        for (func, assembly) in self.assembly.iter() {
+        writeln!(writer, ".text").unwrap();
+        for (func, assembly) in self.assembly_functions.iter() {
             writeln!(writer, "{}:", func).unwrap();
 
             for instruction in assembly {

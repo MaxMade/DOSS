@@ -73,32 +73,38 @@ impl<'a> AsmGenFnPass<'a> {
         }
     }
 
-    fn resolve_lir_operand(&self, operand: LirOperand) -> AsmOperand {
+    fn resolve_lir_operand(&self, jit: &JITCompiler, operand: LirOperand) -> AsmOperand {
         match operand {
             LirOperand::LocalSymbol(lir_local_symbol) => {
                 AsmOperand::Memory(self.resolve_lir_local_symbol(lir_local_symbol.clone()))
             }
-            LirOperand::GlobalSymbol(_) => todo!(),
-            LirOperand::FunctionSymbol(lir_function_symbol) => {
-                AsmOperand::Symbol(self.resolve_lir_function_symbol(lir_function_symbol.clone()))
-            }
+            LirOperand::GlobalSymbol(lir_global_symbol) => AsmOperand::Symbol(
+                jit.assembly_global_symbols
+                    .get(lir_global_symbol.identifier.as_str())
+                    .unwrap()
+                    .clone(),
+            ),
+            LirOperand::FunctionSymbol(lir_function_symbol) => AsmOperand::Symbol(
+                Self::resolve_lir_function_symbol(lir_function_symbol.clone()),
+            ),
             LirOperand::Label(lir_label) => AsmOperand::Label(self.resolve_lir_label(lir_label)),
             LirOperand::Immediate(lir_immediate) => {
-                AsmOperand::Immediate(self.resolve_lir_immediate(lir_immediate))
+                AsmOperand::Immediate(Self::resolve_lir_immediate(lir_immediate))
             }
             LirOperand::VirtualRegister(_) => {
                 panic!("The input (lowered) code must not contain any virtual registers!")
             }
             LirOperand::PhysicalRegister(lir_phys_reg) => {
-                AsmOperand::Register(self.resolve_lir_phys_reg(lir_phys_reg))
+                AsmOperand::Register(Self::resolve_lir_phys_reg(lir_phys_reg))
             }
             LirOperand::VirtualRegisterIndirect(_) => {
                 panic!("The input (lowered) code must not contain any virtual registers!")
             }
             LirOperand::PhysicalRegisterIndirect(lir_phys_indirect) => {
-                let asm_phys_reg = match self
-                    .resolve_lir_operand(LirOperand::PhysicalRegister(lir_phys_indirect.phys_reg))
-                {
+                let asm_phys_reg = match self.resolve_lir_operand(
+                    jit,
+                    LirOperand::PhysicalRegister(lir_phys_indirect.phys_reg),
+                ) {
                     AsmOperand::Register(asm_phys_reg) => asm_phys_reg,
                     _ => panic!("Expected physical register as part of PhysicalRegisterIndirect"),
                 };
@@ -109,6 +115,7 @@ impl<'a> AsmGenFnPass<'a> {
                 ));
                 asm_operand
             }
+            LirOperand::Blob(_) => todo!(),
         }
     }
 
@@ -121,7 +128,7 @@ impl<'a> AsmGenFnPass<'a> {
         )
     }
 
-    fn resolve_lir_function_symbol(&self, lir_function_symbol: LirFunctionSymbol) -> AsmSymbol {
+    fn resolve_lir_function_symbol(lir_function_symbol: LirFunctionSymbol) -> AsmSymbol {
         AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16)
     }
 
@@ -132,7 +139,7 @@ impl<'a> AsmGenFnPass<'a> {
         }
     }
 
-    fn resolve_lir_immediate(&self, lir_immediate: LirImmediate) -> AsmImmediate {
+    fn resolve_lir_immediate(lir_immediate: LirImmediate) -> AsmImmediate {
         match lir_immediate {
             crate::instructions::operand::Immediate::Imm8(value) => {
                 AsmImmediate::Immediate8(value as _)
@@ -149,7 +156,7 @@ impl<'a> AsmGenFnPass<'a> {
         }
     }
 
-    fn resolve_lir_phys_reg(&self, lir_phys_reg: LirPhysRegister) -> AsmRegister {
+    fn resolve_lir_phys_reg(lir_phys_reg: LirPhysRegister) -> AsmRegister {
         match lir_phys_reg {
             crate::instructions::operand::PhysicalRegister::RAX => AsmRegister::RAX,
             crate::instructions::operand::PhysicalRegister::RBX => AsmRegister::RBX,
@@ -258,6 +265,36 @@ impl Pass for AsmGenPass {
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+        for lir_global_symbol in jit.lowered_global_symbols.iter() {
+            log::info!(
+                "Generate assembly for global symbol \"{}\"",
+                lir_global_symbol.identifier
+            );
+
+            let asm_initializer = lir_global_symbol
+                .initializer
+                .iter()
+                .map(|operand| match operand {
+                    LirOperand::GlobalSymbol(_) => todo!(),
+                    LirOperand::Immediate(immediate) => {
+                        AsmOperand::Immediate(AsmGenFnPass::resolve_lir_immediate(*immediate))
+                    }
+                    _ => panic!(
+                        "Expected global symbol or immediate as initializer of global symbol!"
+                    ),
+                })
+                .collect();
+
+            let asm_symbol = AsmSymbol::new_global_var(
+                lir_global_symbol.identifier.clone(),
+                lir_global_symbol.size as usize,
+                lir_global_symbol.alignment as usize,
+                asm_initializer,
+            );
+
+            jit.assembly_global_symbols.insert(asm_symbol);
+        }
+
         let mut assembly = BTreeMap::new();
         let mut label_count = 0;
         for func in jit.lowered_functions.iter() {
@@ -343,32 +380,32 @@ impl Pass for AsmGenPass {
                     log::trace!("Processing: {}", lir_instruction);
                     match lir_instruction {
                         crate::instructions::instruction::Instruction::Add(lir_add) => {
-                            let src = fn_pass.resolve_lir_operand(lir_add.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_add.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_add.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_add.get_dst().unwrap());
                             let asm_add = AsmInstruction::Add(AsmAdd::new(src, dst));
                             asm_instructions.push(asm_add);
                         }
                         crate::instructions::instruction::Instruction::And(lir_and) => {
-                            let src = fn_pass.resolve_lir_operand(lir_and.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_and.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_and.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_and.get_dst().unwrap());
                             let asm_and = AsmInstruction::And(AsmAnd::new(src, dst));
                             asm_instructions.push(asm_and);
                         }
                         crate::instructions::instruction::Instruction::Call(lir_call) => {
-                            let target = fn_pass.resolve_lir_operand(lir_call.get_target());
+                            let target = fn_pass.resolve_lir_operand(jit, lir_call.get_target());
                             let asm_call = AsmInstruction::Call(AsmCall::new(target));
                             asm_instructions.push(asm_call);
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
                             let left_src =
-                                fn_pass.resolve_lir_operand(lir_cmp.get_left_src().unwrap());
+                                fn_pass.resolve_lir_operand(jit, lir_cmp.get_left_src().unwrap());
                             let right_src =
-                                fn_pass.resolve_lir_operand(lir_cmp.get_right_src().unwrap());
+                                fn_pass.resolve_lir_operand(jit, lir_cmp.get_right_src().unwrap());
                             let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
                             asm_instructions.push(asm_cmp);
                         }
                         crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
-                            let target = fn_pass.resolve_lir_operand(lir_jmp.get_target());
+                            let target = fn_pass.resolve_lir_operand(jit, lir_jmp.get_target());
                             let condition = match lir_jmp.get_predicate() {
                                 Some(predicate) => Some(fn_pass.resolve_predicate(predicate)),
                                 None => None,
@@ -377,17 +414,17 @@ impl Pass for AsmGenPass {
                             asm_instructions.push(asm_jmp);
                         }
                         crate::instructions::instruction::Instruction::Lea(lir_lea) => {
-                            let src = fn_pass.resolve_lir_operand(lir_lea.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_lea.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_lea.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_lea.get_dst().unwrap());
                             let index = lir_lea
                                 .get_index()
-                                .map(|index| fn_pass.resolve_lir_operand(index));
+                                .map(|index| fn_pass.resolve_lir_operand(jit, index));
                             let scale = lir_lea
                                 .get_scale()
-                                .map(|scale| fn_pass.resolve_lir_immediate(scale));
-                            let displacement = lir_lea
-                                .get_displacement()
-                                .map(|displacement| fn_pass.resolve_lir_immediate(displacement));
+                                .map(|scale| AsmGenFnPass::resolve_lir_immediate(scale));
+                            let displacement = lir_lea.get_displacement().map(|displacement| {
+                                AsmGenFnPass::resolve_lir_immediate(displacement)
+                            });
 
                             let asm_lea = match (&src, &index, scale, displacement) {
                                 (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(*src), dst)),
@@ -442,23 +479,25 @@ impl Pass for AsmGenPass {
                             asm_instructions.push(asm_lea);
                         }
                         crate::instructions::instruction::Instruction::Mov(lir_mov) => {
-                            let src = fn_pass.resolve_lir_operand(lir_mov.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_mov.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_mov.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_mov.get_dst().unwrap());
 
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_instructions.push(asm_mov);
                         }
                         crate::instructions::instruction::Instruction::MovSx(lir_movsx) => {
-                            let src = fn_pass.resolve_lir_operand(lir_movsx.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_movsx.get_dst().unwrap());
+                            let src =
+                                fn_pass.resolve_lir_operand(jit, lir_movsx.get_src().unwrap());
+                            let dst =
+                                fn_pass.resolve_lir_operand(jit, lir_movsx.get_dst().unwrap());
 
                             let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(src, dst));
                             asm_instructions.push(asm_movsx);
                         }
                         crate::instructions::instruction::Instruction::MovZx(_) => todo!(),
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
-                            let src = fn_pass.resolve_lir_operand(lir_cmov.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_cmov.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_cmov.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_cmov.get_dst().unwrap());
 
                             let condition = fn_pass.resolve_predicate(lir_cmov.get_predicate());
 
@@ -483,14 +522,16 @@ impl Pass for AsmGenPass {
                             asm_instructions.push(AsmInstruction::Ret(AsmRet::new()));
                         }
                         crate::instructions::instruction::Instruction::Sub(lir_sub) => {
-                            let src = fn_pass.resolve_lir_operand(lir_sub.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_sub.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_sub.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_sub.get_dst().unwrap());
                             let asm_cmp = AsmInstruction::Sub(AsmSub::new(src, dst));
                             asm_instructions.push(asm_cmp);
                         }
                         crate::instructions::instruction::Instruction::Shift(lir_shift) => {
-                            let src = fn_pass.resolve_lir_operand(lir_shift.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_shift.get_dst().unwrap());
+                            let src =
+                                fn_pass.resolve_lir_operand(jit, lir_shift.get_src().unwrap());
+                            let dst =
+                                fn_pass.resolve_lir_operand(jit, lir_shift.get_dst().unwrap());
 
                             let asm_shift = match (lir_shift.get_mode(), lir_shift.get_direction())
                             {
@@ -511,14 +552,14 @@ impl Pass for AsmGenPass {
                             asm_instructions.push(asm_shift);
                         }
                         crate::instructions::instruction::Instruction::Or(lir_or) => {
-                            let src = fn_pass.resolve_lir_operand(lir_or.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_or.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_or.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_or.get_dst().unwrap());
                             let asm_or = AsmInstruction::Or(AsmOr::new(src, dst));
                             asm_instructions.push(asm_or);
                         }
                         crate::instructions::instruction::Instruction::Xor(lir_xor) => {
-                            let src = fn_pass.resolve_lir_operand(lir_xor.get_src().unwrap());
-                            let dst = fn_pass.resolve_lir_operand(lir_xor.get_dst().unwrap());
+                            let src = fn_pass.resolve_lir_operand(jit, lir_xor.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_xor.get_dst().unwrap());
                             let asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
                             asm_instructions.push(asm_and);
                         }
@@ -529,7 +570,7 @@ impl Pass for AsmGenPass {
             assembly.insert(identifier.clone(), asm_instructions);
         }
 
-        jit.assembly = assembly;
+        jit.assembly_functions = assembly;
 
         Ok(())
     }
