@@ -202,7 +202,12 @@ impl LoweringPass {
             llvm_ir_parser::bitcode::constant::Constant::String { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => todo!(),
-            llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep {
+                base_ty,
+                src_operand,
+                offsets,
+                ..
+            } => self.resolve_gep(base_ty.clone(), src_operand.clone(), None, &offsets[..]),
             llvm_ir_parser::bitcode::constant::Constant::Data { values, .. } => {
                 let blob = values
                     .iter()
@@ -212,6 +217,284 @@ impl LoweringPass {
             }
             llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => todo!(),
         }
+    }
+
+    fn resolve_gep(
+        &mut self,
+        base_ty: LLVMTypeRef,
+        src_operand: LLVMOperand,
+        dst_operand: Option<Operand>,
+        offsets: &[LLVMOperand],
+    ) -> Operand {
+        let num_offsets = offsets.len();
+
+        // Get more accurate representation of the type
+        let mut ty = match src_operand.typed().as_ref() {
+            LLVMType::Pointer { .. } => LLVMTypeRef::new(LLVMType::Pointer {
+                ty: base_ty.clone(),
+                addr_space: 0,
+            }),
+            LLVMType::OpaquePointer { .. } => LLVMTypeRef::new(LLVMType::Pointer {
+                ty: base_ty.clone(),
+                addr_space: 0,
+            }),
+            _ => base_ty.clone(),
+        };
+
+        // Loop till all offsets are processed
+        let mut src = self.resolve_operand(src_operand.clone());
+        let mut index: Option<Operand> = None;
+        let mut scale: Option<Immediate> = None;
+        let mut displacement: Option<Immediate> = None;
+        for (i, offset) in offsets.iter().enumerate() {
+            let mut next_index: Option<Operand> = None;
+            let mut next_scale: Option<Immediate> = None;
+            let mut next_displacement: Option<Immediate> = None;
+            match ty.as_ref() {
+                LLVMType::Pointer {
+                    ty: next_ty,
+                    addr_space: _,
+                } => {
+                    match offset {
+                        LLVMOperand::Constant(constant) => {
+                            // Try to calculate scaled index
+                            match constant.as_ref() {
+                                LLVMConstant::Null { ty: _ } => {
+                                    // Nothing to do here!
+                                }
+                                LLVMConstant::Integer { ty: _, value } => {
+                                    next_index = Some(Operand::Immediate(Immediate::from(*value)));
+                                    next_scale = Some(Immediate::from(8isize));
+                                }
+                                _ => panic!(
+                                    "Did not expect {} as input type of getelementptr instruction",
+                                    ty
+                                ),
+                            }
+                        }
+                        LLVMOperand::GlobalVariable(_) => todo!(),
+                        LLVMOperand::LocalVariable(_) => todo!(),
+                        _ => panic!(
+                            "Did not expect {} as operand of getelementptr instruction",
+                            offset
+                        ),
+                    }
+
+                    // Update type
+                    ty = next_ty.clone();
+                }
+                LLVMType::Array {
+                    len: _,
+                    ty: next_ty,
+                } => {
+                    match offset {
+                        LLVMOperand::Constant(constant) => {
+                            // Try to calculate index
+                            match constant.as_ref() {
+                                LLVMConstant::Null { ty: _ } => {
+                                    // Nothing to do here!
+                                }
+                                LLVMConstant::Integer { ty: _, value } => {
+                                    let index = *value;
+
+                                    // Implement array accesss either as scaled index
+                                    // or as displacement
+                                    let element_size = next_ty.size();
+                                    match element_size {
+                                        1 | 2 | 4 | 8 => {
+                                            // Try to calculate scaled index
+                                            next_scale = Some(Immediate::from(next_ty.size()));
+                                            next_index =
+                                                Some(Operand::Immediate(Immediate::from(index)));
+                                        }
+                                        _ => {
+                                            // Try to calculate displacement
+                                            next_displacement = Some(Immediate::from(
+                                                index * isize::try_from(element_size).unwrap(),
+                                            ));
+                                        }
+                                    }
+                                }
+                                _ => panic!(
+                                    "Did not expect {} as input type of getelementptr instruction",
+                                    ty
+                                ),
+                            };
+                        }
+                        LLVMOperand::GlobalVariable(_) => todo!(),
+                        LLVMOperand::LocalVariable(local_var) => {
+                            // Implement array accesss either as scaled index
+                            // or using addition/multiplications
+                            let element_size = next_ty.size();
+                            match element_size {
+                                1 | 2 | 4 | 8 => {
+                                    // Try to calculate scaled index
+                                    next_scale = Some(Immediate::from(next_ty.size()));
+                                    next_index = Some(self.resolve_operand(
+                                        LLVMOperand::LocalVariable(local_var.clone()),
+                                    ));
+                                }
+                                _ => {
+                                    todo!("TODO: Implement getelementptr instruction using addition/multiplication");
+                                }
+                            }
+                        }
+                        _ => panic!(
+                            "Did not expect {} as operand of getelementptr instruction",
+                            offset
+                        ),
+                    }
+
+                    // Update type
+                    ty = next_ty.clone();
+                }
+                LLVMType::Struct {
+                    name: _,
+                    packed,
+                    tys,
+                } => {
+                    let mut next_ty = ty.clone();
+                    let offset = match offset {
+                        LLVMOperand::Constant(constant) => {
+                            // Try to calculate scaled index
+                            match constant.as_ref() {
+                                LLVMConstant::Null { ty: _ } => 0,
+                                LLVMConstant::Integer { ty: _, value } => {
+                                    usize::try_from(*value).unwrap()
+                                }
+                                _ => panic!(
+                                    "Did not expect {} as input type of getelementptr instruction",
+                                    ty
+                                ),
+                            }
+                        }
+                        _ => panic!(
+                            "Did not expect {} as operand of getelementptr instruction",
+                            offset
+                        ),
+                    };
+
+                    let struct_size = ty.size();
+                    let struct_alignment = ty.alignment();
+
+                    // Skip preceeding struct members
+                    let mut displacement = 0;
+                    for i in 0..offset {
+                        // Update ty
+                        next_ty = tys[i].clone();
+
+                        let size = next_ty.size();
+                        let alignment = next_ty.alignment();
+
+                        if !packed {
+                            // Meet required alignment
+                            assert!(alignment <= struct_alignment);
+                            displacement = (displacement + alignment - 1) & !(alignment - 1);
+                        }
+
+                        // Skip member
+                        displacement += size;
+                    }
+
+                    // Consider alignment of current member
+                    let size = tys[offset].size();
+                    let alignment = tys[offset].alignment();
+                    if !packed {
+                        // Meet required alignment
+                        assert!(alignment <= struct_alignment);
+                        displacement = (displacement + alignment - 1) & !(alignment - 1);
+                    }
+                    assert!(displacement + size <= struct_size);
+
+                    next_displacement = match next_displacement {
+                        Some(curr_displacement) => {
+                            let curr_displacement = match curr_displacement {
+                                Immediate::Imm8(imm) => imm as usize,
+                                Immediate::Imm16(imm) => imm as usize,
+                                Immediate::Imm32(imm) => imm as usize,
+                                Immediate::Imm64(imm) => imm as usize,
+                            };
+                            Some(Immediate::from(displacement + curr_displacement))
+                        }
+                        None => Some(Immediate::from(displacement)),
+                    };
+
+                    ty = next_ty.clone();
+                }
+                LLVMType::OpaquePointer { addr_space: _ } => todo!(),
+                _ => panic!(
+                    "Did not expect {} as input type of getelementptr instruction",
+                    ty
+                ),
+            }
+
+            // Check if a new `lea` instruction is necessary
+            if index.is_some() && next_index.is_some()
+                || scale.is_some() && next_scale.is_some()
+                || displacement.is_some() && next_displacement.is_some()
+            {
+                let dst = Operand::VirtualRegister(
+                    self.curr_function_mut().allocate_virtual_register(8u32),
+                );
+
+                // Generate lea instruction
+                let lea = Lea::new(
+                    src.clone(),
+                    dst.clone(),
+                    index.clone(),
+                    scale.clone(),
+                    displacement.clone(),
+                );
+                log::trace!(
+                    "Lowered getelementptr instruction (based on {}) to '{}'",
+                    src_operand,
+                    lea
+                );
+
+                self.curr_function_mut()
+                    .curr_basic_block_mut()
+                    .append_instruction(Instruction::Lea(lea));
+
+                // Upddate src
+                src = dst;
+            }
+
+            // Check if final `lea` instruction is necessary
+            if i == num_offsets - 1 {
+                let dst = match dst_operand {
+                    Some(dst) => dst,
+                    None => Operand::VirtualRegister(
+                        self.curr_function_mut()
+                            .allocate_virtual_register(ty.size() as u32),
+                    ),
+                };
+                // Generate lea instruction
+                let lea = Lea::new(
+                    src.clone(),
+                    dst.clone(),
+                    next_index,
+                    next_scale,
+                    next_displacement,
+                );
+                log::trace!(
+                    "Lowered getelementptr instruction (based on {}) to '{}'",
+                    src_operand,
+                    lea
+                );
+
+                self.curr_function_mut()
+                    .curr_basic_block_mut()
+                    .append_instruction(Instruction::Lea(lea));
+                return dst;
+            }
+
+            // Update state
+            index = next_index;
+            scale = next_scale;
+            displacement = next_displacement;
+        }
+
+        panic!("Unexpected getelementptr instructions without a single offset");
     }
 
     fn curr_function_mut(&mut self) -> &mut Function {
@@ -656,210 +939,11 @@ impl Pass for LoweringPass {
                             }
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Gep(instruction) => {
-                            // Get iterator over all offsets
-                            let offsets = instruction.offsets.iter().peekable();
-                            let num_offsets = instruction.offsets.len();
-
-                            // Get more accurate representation of the type
-                            let mut ty = match instruction.src_operand.typed().as_ref() {
-                                LLVMType::Pointer { .. } => LLVMTypeRef::new(LLVMType::Pointer { ty: instruction.base_ty.clone(), addr_space: 0 }),
-                                LLVMType::OpaquePointer {..} => LLVMTypeRef::new(LLVMType::Pointer { ty: instruction.base_ty.clone(), addr_space: 0 }),
-                                _ => instruction.base_ty.clone(),
-                            };
-
-                            // Loop till all offsets are processed
-                            let mut src = self.resolve_operand(instruction.src_operand.clone());
-                            let mut index: Option<Operand> = None;
-                            let mut scale: Option<Immediate> = None;
-                            let mut displacement: Option<Immediate> = None;
-                            for (i, offset) in offsets.enumerate() {
-                                let mut next_index: Option<Operand> = None;
-                                let mut next_scale: Option<Immediate> = None;
-                                let mut next_displacement: Option<Immediate> = None;
-                                match ty.as_ref() {
-                                    LLVMType::Pointer { ty: next_ty, addr_space: _ } => {
-                                        match offset {
-                                            LLVMOperand::Constant(constant) => {
-                                                // Try to calculate scaled index
-                                                match constant.as_ref() {
-                                                    LLVMConstant::Null { ty: _ } => {
-                                                        // Nothing to do here!
-                                                    }
-                                                    LLVMConstant::Integer { ty: _, value } => {
-                                                        next_index = Some(Operand::Immediate(Immediate::from(*value)));
-                                                        next_scale = Some(Immediate::from(8isize));
-                                                    }
-                                                    _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
-                                                }
-
-                                            }
-                                            LLVMOperand::GlobalVariable(_) => todo!(),
-                                            LLVMOperand::LocalVariable(_) => todo!(),
-                                            _ => panic!("Did not expect {} as operand of getelementptr instruction", offset),
-
-                                        }
-
-                                        // Update type
-                                        ty = next_ty.clone();
-                                    }
-                                    LLVMType::Array { len: _, ty: next_ty } => {
-                                        match offset {
-                                            LLVMOperand::Constant(constant) => {
-                                                // Try to calculate index
-                                                match constant.as_ref() {
-                                                    LLVMConstant::Null { ty: _ } => {
-                                                        // Nothing to do here!
-                                                    }
-                                                    LLVMConstant::Integer { ty: _, value } => {
-                                                        let index = *value;
-
-                                                        // Implement array accesss either as scaled index
-                                                        // or as displacement
-                                                        let element_size = next_ty.size();
-                                                        match element_size {
-                                                            1 | 2 | 4 | 8 => {
-                                                                // Try to calculate scaled index
-                                                                next_scale = Some(Immediate::from(next_ty.size()));
-                                                                next_index = Some(Operand::Immediate(Immediate::from(index)));
-                                                            }
-                                                            _ => {
-                                                                // Try to calculate displacement
-                                                                next_displacement = Some(Immediate::from(index * isize::try_from(element_size).unwrap()));
-                                                            }
-                                                        }
-                                                    }
-                                                    _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
-                                                };
-
-
-                                            }
-                                            LLVMOperand::GlobalVariable(_) => todo!(),
-                                            LLVMOperand::LocalVariable(local_var) => {
-
-                                                        // Implement array accesss either as scaled index
-                                                        // or using addition/multiplications
-                                                        let element_size = next_ty.size();
-                                                        match element_size {
-                                                            1 | 2 | 4 | 8 => {
-                                                                // Try to calculate scaled index
-                                                                next_scale = Some(Immediate::from(next_ty.size()));
-                                                                next_index = Some(self.resolve_operand(LLVMOperand::LocalVariable(local_var.clone())));
-                                                            }
-                                                            _ => {
-                                                                todo!("TODO: Implement getelementptr instruction using addition/multiplication");
-                                                            }
-                                                        }
-                                            }
-                                            _ => panic!("Did not expect {} as operand of getelementptr instruction", offset),
-
-                                        }
-
-                                        // Update type
-                                        ty = next_ty.clone();
-                                    }
-                                    LLVMType::Struct { name: _, packed, tys } => {
-                                        let offset = match offset {
-                                            LLVMOperand::Constant(constant) => {
-                                                // Try to calculate scaled index
-                                                match constant.as_ref() {
-                                                    LLVMConstant::Null { ty: _ } => 0,
-                                                    LLVMConstant::Integer { ty: _, value } => usize::try_from(*value).unwrap(),
-                                                    _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
-                                                }
-                                            }
-                                            _ => panic!("Did not expect {} as operand of getelementptr instruction", offset),
-
-                                        };
-
-                                        let struct_size = ty.size();
-                                        let struct_alignment = ty.alignment();
-
-                                        // Skip preceeding struct members
-                                        let mut displacement = 0;
-                                        for i in 0..offset {
-                                            let size = tys[i].size();
-                                            let alignment = tys[i].alignment();
-
-                                            if !packed {
-                                                // Meet required alignment
-                                                assert!(alignment <= struct_alignment);
-                                                displacement = (displacement + alignment - 1) & !(alignment - 1);
-                                            }
-
-                                            // Skip member
-                                            displacement += size;
-                                        }
-
-                                        // Consider alignment of current member
-                                        let size = tys[offset].size();
-                                        let alignment = tys[offset].alignment();
-                                        if !packed {
-                                            // Meet required alignment
-                                            assert!(alignment <= struct_alignment);
-                                            displacement = (displacement + alignment - 1) & !(alignment - 1);
-                                        }
-                                        assert!(displacement + size <= struct_size);
-
-                                        next_displacement = match next_displacement {
-                                            Some(curr_displacement) => {
-                                                let curr_displacement = match curr_displacement {
-                                                    Immediate::Imm8(imm) => imm as usize,
-                                                    Immediate::Imm16(imm) => imm as usize,
-                                                    Immediate::Imm32(imm) => imm as usize,
-                                                    Immediate::Imm64(imm) => imm as usize,
-                                                };
-                                                Some(Immediate::from(displacement + curr_displacement))
-                                            }
-                                            None => Some(Immediate::from(displacement)),
-                                        };
-                                    }
-                                    LLVMType::OpaquePointer { addr_space: _ } => todo!(),
-                                    _ => panic!("Did not expect {} as input type of getelementptr instruction", ty),
-                                }
-
-                                // Check if a new `lea` instruction is necessary
-                                if index.is_some() && next_index.is_some() ||
-                                    scale.is_some() && next_scale.is_some() ||
-                                        displacement.is_some() && next_displacement.is_some()
-                                {
-                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8u32));
-
-                                    // Generate lea instruction
-                                    let lea = Lea::new(src.clone(), dst.clone(), index.clone(), scale.clone(), displacement.clone());
-                                    log::trace!(
-                                        "Lowered '{}' to '{}'",
-                                        instruction,
-                                        lea
-                                    );
-
-                                    self.curr_function_mut().curr_basic_block_mut().append_instruction(Instruction::Lea(lea));
-
-                                    // Upddate src
-                                    src = dst;
-                                }
-
-                                // Check if final `lea` instruction is necessary
-                                if i == num_offsets - 1 {
-                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
-
-                                    // Generate lea instruction
-                                    let lea = Lea::new(src.clone(), dst, next_index, next_scale, next_displacement);
-                                    log::trace!(
-                                        "Lowered '{}' to '{}'",
-                                        instruction,
-                                        lea
-                                    );
-
-                                    self.curr_function_mut().curr_basic_block_mut().append_instruction(Instruction::Lea(lea));
-                                    break;
-                                }
-
-                                // Update state
-                                index = next_index;
-                                scale = next_scale;
-                                displacement = next_displacement;
-
-                            }
+                            let base_ty = instruction.base_ty.clone();
+                            let offset = &instruction.offsets[..];
+                            let src = instruction.src_operand.clone();
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                            self.resolve_gep(base_ty, src, Some(dst), offset);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(instruction) => {
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
