@@ -175,7 +175,30 @@ impl LoweringPass {
                 panic!("Unable to resolve constant NULL value of type '{}'", ty);
             }
             llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
-            llvm_ir_parser::bitcode::constant::Constant::Aggregate { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
+                let mut offset = 0;
+                let mut blob = Vec::new();
+
+                for value in values {
+                    let size = value.size();
+                    let alignment = value.alignment();
+
+                    let operand = self.resolve_operand(value.clone());
+
+                    let rem = offset % alignment;
+                    if rem != 0 {
+                        for _ in 0..alignment - rem {
+                            blob.push(Operand::Immediate(Immediate::Imm8(0)));
+                            offset += 1;
+                        }
+                    };
+
+                    blob.push(operand);
+                    offset += size;
+                }
+
+                Operand::Blob(blob)
+            }
             llvm_ir_parser::bitcode::constant::Constant::String { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => todo!(),
