@@ -464,8 +464,7 @@ impl LoweringPass {
                 let dst = match dst_operand {
                     Some(dst) => dst,
                     None => Operand::VirtualRegister(
-                        self.curr_function_mut()
-                            .allocate_virtual_register(ty.size() as u32),
+                        self.curr_function_mut().allocate_virtual_register(8),
                     ),
                 };
                 // Generate lea instruction
