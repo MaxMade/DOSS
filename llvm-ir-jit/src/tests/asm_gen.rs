@@ -666,3 +666,31 @@ compile_and_execute!(
 //     6,
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
+//
+
+compile_and_execute!(
+    main_fn_ptr,
+    main_fn_ptr,
+    None::<&str>,
+    &["foo"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_fn_ptr_dbg,
+    main_fn_ptr,
+    Some("dbg"),
+    &["foo"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// compile_and_execute!(
+//     main_fn_ptr_opt,
+//     main_fn_ptr,
+//     Some("opt"),
+//     &["foo"],
+//     42,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
