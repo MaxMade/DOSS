@@ -1068,40 +1068,39 @@ impl Pass for LoweringPass {
 
             // Update index of each instruction
             self.curr_function_mut().update_line_numbers();
+            self.reset_state();
+        }
 
-            //
-            // Step 2: Lower global variables to global symbols
-            //
-            log::debug!("Lower global variable to global symbols");
-            for global_var in jit.bitcode.global_variables.iter() {
-                if !self.global_var_to_global_symbol.contains_key(global_var) {
-                    let initializer =
-                        match self.resolve_operand(global_var.initializer.clone().unwrap()) {
-                            Operand::Blob(operands) => operands,
-                            operand => {
-                                let mut operands = Vec::new();
-                                operands.push(operand);
-                                operands
-                            }
-                        };
-
-                    // Create new global variable
-                    let identifier = global_var.identifier.clone();
-                    let size = global_var.typed().as_ref().size().try_into().unwrap();
-                    let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
-                    let global_symbol = GlobalSymbol {
-                        identifier,
-                        size,
-                        alignment,
-                        initializer,
+        //
+        // Step 2: Lower global variables to global symbols
+        //
+        log::debug!("Lower global variable to global symbols");
+        for global_var in jit.bitcode.global_variables.iter() {
+            if !self.global_var_to_global_symbol.contains_key(global_var) {
+                let initializer =
+                    match self.resolve_operand(global_var.initializer.clone().unwrap()) {
+                        Operand::Blob(operands) => operands,
+                        operand => {
+                            let mut operands = Vec::new();
+                            operands.push(operand);
+                            operands
+                        }
                     };
 
-                    self.global_var_to_global_symbol
-                        .insert(global_var.clone(), global_symbol.clone());
-                }
-            }
+                // Create new global variable
+                let identifier = global_var.identifier.clone();
+                let size = global_var.typed().as_ref().size().try_into().unwrap();
+                let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let global_symbol = GlobalSymbol {
+                    identifier,
+                    size,
+                    alignment,
+                    initializer,
+                };
 
-            self.reset_state();
+                self.global_var_to_global_symbol
+                    .insert(global_var.clone(), global_symbol.clone());
+            }
         }
 
         while let Some(function) = self.functions.pop() {
