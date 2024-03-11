@@ -650,7 +650,19 @@ impl Pass for LoweringPass {
                             let mut parameters = Vec::new();
                             for parameter in instruction.parameters.iter() {
                                 match parameter {
-                                    LLVMOperand::Function(_) => todo!(),
+                                    LLVMOperand::Function(func) => {
+                                        // Generate immediate mov instruction
+                                        let src = self.resolve_operand(LLVMOperand::Function(func.clone()));
+                                        let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
+                                        let lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            lea
+                                        );
+                                        self.curr_function_mut().append_instruction(lea);
+                                        parameters.push(dst);
+                                    }
                                     LLVMOperand::Constant(_) => {
                                         let src = self.resolve_operand(parameter.clone());
                                         let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(parameter.size() as u32));
