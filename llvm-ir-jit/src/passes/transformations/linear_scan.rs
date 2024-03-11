@@ -687,6 +687,7 @@ impl LinearScanPass {
         self.intervals.insert(func.identifier.clone(), intervals);
     }
 
+    #[allow(unused_labels)]
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let cfg = jit.cfgs.get(&func.identifier).unwrap();
         let intervals = self.intervals.get(&func.identifier).unwrap();
@@ -705,12 +706,12 @@ impl LinearScanPass {
         //  live at the beginning of successor with the interval at the end of predecessor.
         //  If they are different, a move operation is inserted.
         log::debug!("Step 1 of Resolution: Deconstruct SSA form");
-        for (predecessor, successors) in cfg.successors.iter() {
+        'predecessor_loop: for (predecessor, successors) in cfg.successors.iter() {
             if predecessor.is_entry() {
                 continue;
             }
 
-            for successor in successors {
+            'successor_loop: for successor in successors {
                 if successor.is_exit() {
                     continue;
                 }
@@ -756,10 +757,13 @@ impl LinearScanPass {
                                     log::trace!("Step 2.1 of Resolution: Found live interval {}[{}] defined by {} (in {})", virt_reg, range, phi, successor.id);
 
                                     // Find source operand corresponding to predecessor
-                                    let (_, src) = phi
+                                    let src = match phi
                                         .get_srcs()
                                         .find(|(label, _)| label == label_predecessor)
-                                        .unwrap();
+                                    {
+                                        Some((_, src)) => src,
+                                        None => continue 'successor_loop,
+                                    };
 
                                     if let Operand::Immediate(constant) = src {
                                         // Step 2.1.1: If the input operand is a constant,
