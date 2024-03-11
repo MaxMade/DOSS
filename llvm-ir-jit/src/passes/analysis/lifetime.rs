@@ -746,6 +746,50 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            match call.get_target() {
+                                Operand::VirtualRegister(dst)
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: dst,
+                                    size: _,
+                                }) => {
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
+                                        log::trace!(
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            position,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: position,
+                                            to: position,
+                                        };
+                                        interval.add_range(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
+                                    interval.add_access(call.get_idx());
+                                    intervals.insert(interval);
+
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
                         }
                         Instruction::Cmp(cmp) => {
                             match cmp.get_dst() {

@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `CALL` instruction
@@ -20,11 +19,10 @@ impl Call {
 
 impl Display for Call {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "call{} {}",
-            self.target.instruction_suffix(),
-            self.target
-        )
+        if let Operands::Register(phys_reg) = self.target {
+            write!(f, "call *{}", phys_reg)
+        } else {
+            write!(f, "call {}", self.target)
+        }
     }
 }
