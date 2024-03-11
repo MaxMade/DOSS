@@ -4,12 +4,6 @@
 //! - Wimmer et al. "Optimized Interval Splitting in a Linear Scan Register Allocator"
 //! - Wimmer et al. "Linear Scan Register Allocation on SSA Form"
 //! - Traub et al. "Quality and Speed in Linear-scan Register Allocation"
-//!
-//! # TODOs
-//!
-//! - Fix `main_fibonacci`: Currently, both (recursive) invocations of `fibonacci` will use the
-//! `%rax` register. Unfortunately, their lifetimes overlap. Idea: Before restoring the
-//! caller-saved registers after function call, assign spill slot to second usage of `%rax`.
 
 use core::cmp::Ordering;
 use core::fmt::Display;
