@@ -127,7 +127,7 @@ impl Ord for RegisterPosition {
     }
 }
 
-#[derive(Debug, Eq, PartialEq)]
+#[derive(Debug)]
 struct Interval {
     virt_reg: VirtualRegister,
     move_to_mem: bool,
@@ -224,6 +224,29 @@ impl Display for Interval {
             None => write!(f, "None")?,
         };
         write!(f, "@{}", self.lifetime)
+    }
+}
+
+impl Eq for Interval {}
+
+impl PartialEq for Interval {
+    fn eq(&self, other: &Self) -> bool {
+        if self.virt_reg == other.virt_reg {
+            if self.ranges().len() == other.ranges().len() {
+                if self
+                    .ranges()
+                    .iter()
+                    .zip(other.ranges().iter())
+                    .all(|(range_a, range_b)| {
+                        range_a.get_from() == range_b.get_from()
+                            && range_a.get_to() == range_b.get_to()
+                    })
+                {
+                    return true;
+                }
+            }
+        }
+        false
     }
 }
 
