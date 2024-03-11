@@ -39,7 +39,9 @@ impl Display for BasicBlockID {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if self.0 == usize::MAX - 2 {
             return write!(f, "ENTRY");
-        } else if self.0 == usize::MAX - 1 {
+        }
+
+        if self.0 == usize::MAX - 1 {
             return write!(f, "EXIT");
         }
 
@@ -151,8 +153,8 @@ impl BasicBlock {
     ///
     /// # Caution
     /// This function will **not** update the line nubmering. An explicit call of
-    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers)
-    /// is necessary.
+    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers) or
+    /// [`update_line_numbers`] is necessary.
     ///
     /// # Panics
     /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
@@ -161,16 +163,9 @@ impl BasicBlock {
         let first_line = self.first_line();
         let last_line = self.last_line();
 
-        if line <= first_line {
+        if line <= first_line || line > last_line {
             panic!(
                 "Unable to insert line {} from basic block containg lines {} - {}",
-                line, first_line, last_line
-            );
-        }
-
-        if line > last_line {
-            log::warn!(
-                "Potential out-of-bounds access to insert line {} from basic block containg lines {} - {}",
                 line, first_line, last_line
             );
         }
@@ -182,8 +177,8 @@ impl BasicBlock {
     ///
     /// # Caution
     /// This function will **not** update the line nubmering. An explicit call of
-    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers)
-    /// is necessary.
+    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers) or
+    /// [`update_line_numbers`] is necessary.
     ///
     /// # Safety
     /// This functions allows to update last instruction of the basic block which
@@ -238,7 +233,7 @@ impl BasicBlock {
                 return Some(instruction.clone());
             }
         }
-        return None;
+        None
     }
 
     /// Add a new `Phi` function to basic block.
@@ -259,5 +254,19 @@ impl BasicBlock {
     /// Mark all phi functions as resolved.
     pub fn resolve_phi(&mut self) {
         self.phi_functions.clear();
+    }
+
+    /// Explicitly update line numbering after insertion/deletion.
+    pub fn update_line_numbers(&mut self) {
+        let mut line = self.label.get_idx();
+        for phi in self.phi_functions.iter_mut() {
+            phi.set_idx(line);
+        }
+        line += 1;
+
+        for instruction in self.instructions.iter_mut() {
+            instruction.set_idx(line);
+            line += 1;
+        }
     }
 }
