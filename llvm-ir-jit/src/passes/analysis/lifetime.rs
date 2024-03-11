@@ -558,6 +558,10 @@ impl Pass for LifetimePass {
                                         virt_reg: src_virt_reg,
                                         size: _,
                                     }) => {
+                                        let mut interval = intervals.take(src_virt_reg).unwrap();
+                                        interval.add_access(phi.get_idx());
+                                        intervals.insert(interval);
+
                                         live.insert(src_virt_reg.clone());
                                         log::trace!(
                                             "Step 2 for {}: Added {} to live in set",
@@ -1906,6 +1910,10 @@ impl Pass for LifetimePass {
                             virt_reg: dst,
                             size: _,
                         })) => {
+                            let mut interval = intervals.take(&dst).unwrap();
+                            interval.add_access(phi.get_idx());
+                            intervals.insert(interval);
+
                             live.remove(&dst);
                             log::trace!(
                                 "Step 5 of {}: Remove {} from live set",
