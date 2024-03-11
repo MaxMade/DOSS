@@ -1629,8 +1629,8 @@ impl LinearScanPass {
 
             // Add restore routine for each function exit
             for basic_block in func.regular_basic_blocks_mut() {
-                if matches!(basic_block.instructions().last(), Some(Instruction::Ret(_))) {
-                    let line = basic_block.last_line();
+                if let Some(Instruction::Ret(ret)) = basic_block.instructions().last() {
+                    let line = ret.get_idx();
                     let insertion = Insertion {
                         basic_block: basic_block.get_id(),
                         line,
@@ -1725,37 +1725,44 @@ impl LinearScanPass {
     }
 
     fn apply_movs(&mut self, func: &mut Function) {
-        let insertions = match self.insertions.get_mut(&func.identifier) {
+        let mut insertions = match self.insertions.remove(&func.identifier) {
             Some(insertions) => insertions,
-            None => {
-                let insertions = VecDeque::new();
-                self.insertions.insert(func.identifier.clone(), insertions);
-                self.insertions.get_mut(&func.identifier).unwrap()
-            }
+            None => return,
         };
         insertions.make_contiguous().sort();
 
         // Step 1: Update lines based on position in mappings array
         log::debug!("Step 1 of MOV insertions: Correct lines of each individual update");
-        let mut updated_insertions = Vec::new();
-        while let Some(curr_insertion) = insertions.pop_front() {
-            if let Some(next_insertion) = insertions.front_mut() {
-                if next_insertion.basic_block == curr_insertion.basic_block {
-                    // If both instructions point to the same basic block, increment line
-                    // of following update.
-                    next_insertion.line += 1;
+        let num_insertions = insertions.len();
+        let mut outer_loop_idx = 0;
+        while outer_loop_idx < num_insertions {
+            let curr_basic_block = insertions[outer_loop_idx].basic_block;
+
+            let mut offset = 1;
+            let mut inner_loop_idx = outer_loop_idx + 1;
+            while inner_loop_idx < num_insertions {
+                let next_basic_block = insertions[inner_loop_idx].basic_block;
+                if curr_basic_block == next_basic_block {
+                    insertions[inner_loop_idx].line += offset;
+                    offset += 1;
+                } else {
+                    break;
                 }
+
+                inner_loop_idx += 1;
+                outer_loop_idx += 1;
             }
 
-            updated_insertions.push(curr_insertion);
+            outer_loop_idx += 1;
         }
-        let insertions = updated_insertions;
 
         // Step 2: Insert `mov`s
         log::debug!("Step 2 of MOV Insertion: Insert mov instructions");
-        for insertion in insertions {
+        for (i, insertion) in insertions.into_iter().enumerate() {
+            log::trace!("Step 2.{} of MOV Insertion: Insert {}", i, insertion);
             let basic_block = func.basic_block_by_id_mut(insertion.basic_block);
             basic_block.insert_instruction(insertion.line, insertion.instruction);
+            basic_block.update_line_numbers();
         }
     }
 
@@ -1792,6 +1799,9 @@ impl Pass for LinearScanPass {
 
         let mut updated_functions = Vec::new();
         while let Some(mut func) = jit.lowered_functions.pop_first() {
+            // Step 0: Reset state
+            *self = LinearScanPass::new();
+
             // Step 1: Get register hints
             log::debug!("Get register hints for \"{}\"", func.identifier);
             self.hints(&mut func);
