@@ -188,11 +188,6 @@ impl Interval {
         self.lifetime.ends_before(position)
     }
 
-    /// Get next use of [`Lifetime`] after `position`.
-    pub fn next_use_after(&self, position: Line) -> Option<Line> {
-        self.lifetime.next_use_after(position)
-    }
-
     /// Check if [`Lifetime`] covers `position`.
     pub fn covers(&self, position: Line) -> bool {
         self.lifetime.covers(position)
