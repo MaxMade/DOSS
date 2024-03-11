@@ -154,7 +154,7 @@ impl BasicBlock {
     /// # Caution
     /// This function will **not** update the line nubmering. An explicit call of
     /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers) or
-    /// [`update_line_numbers`] is necessary.
+    /// [`Self::update_line_numbers`] is necessary.
     ///
     /// # Panics
     /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
@@ -178,7 +178,7 @@ impl BasicBlock {
     /// # Caution
     /// This function will **not** update the line nubmering. An explicit call of
     /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers) or
-    /// [`update_line_numbers`] is necessary.
+    /// [`Self::update_line_numbers`] is necessary.
     ///
     /// # Safety
     /// This functions allows to update last instruction of the basic block which
