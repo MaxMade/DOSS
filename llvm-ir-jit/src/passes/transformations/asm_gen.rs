@@ -4,7 +4,6 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::arch;
-use crate::assembly::operand::Operand as _;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
