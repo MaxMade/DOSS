@@ -56,3 +56,29 @@ impl Display for MovSX {
         )
     }
 }
+
+/// `MOVZX` instruction
+#[derive(Debug, Clone)]
+pub struct MovZX {
+    src: Operands,
+    dst: Operands,
+}
+
+impl MovZX {
+    /// Create a new `MOVZX` instruction.
+    pub const fn new(src: Operands, dst: Operands) -> Self {
+        Self { src, dst }
+    }
+}
+
+impl Display for MovZX {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "movzx{} {}, {}",
+            self.dst.instruction_suffix(),
+            self.src,
+            self.dst
+        )
+    }
+}

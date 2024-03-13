@@ -4,6 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::arch;
+use crate::assembly::operand::Operand as _;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
@@ -31,6 +32,7 @@ use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::lea::Lea as AsmLea;
 use crate::assembly::mov::Mov as AsmMov;
 use crate::assembly::mov::MovSX as AsmMovSX;
+use crate::assembly::mov::MovZX as AsmMovZX;
 use crate::assembly::operand::Immediate as AsmImmediate;
 use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
@@ -520,7 +522,15 @@ impl Pass for AsmGenPass {
                             let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(src, dst));
                             asm_instructions.push(asm_movsx);
                         }
-                        crate::instructions::instruction::Instruction::MovZx(_) => todo!(),
+                        crate::instructions::instruction::Instruction::MovZx(lir_movzx) => {
+                            let src =
+                                fn_pass.resolve_lir_operand(jit, lir_movzx.get_src().unwrap());
+                            let dst =
+                                fn_pass.resolve_lir_operand(jit, lir_movzx.get_dst().unwrap());
+
+                            let asm_movsx = AsmInstruction::MovZX(AsmMovZX::new(src, dst));
+                            asm_instructions.push(asm_movsx);
+                        }
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
                             let src = fn_pass.resolve_lir_operand(jit, lir_cmov.get_src().unwrap());
                             let dst = fn_pass.resolve_lir_operand(jit, lir_cmov.get_dst().unwrap());

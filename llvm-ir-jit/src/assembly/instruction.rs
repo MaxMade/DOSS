@@ -13,6 +13,7 @@ use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSX;
+use crate::assembly::mov::MovZX;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
@@ -45,6 +46,8 @@ pub enum Instruction {
     Mov(Mov),
     /// `MOVSX` instruction.
     MovSX(MovSX),
+    /// `MOVZX` instruction.
+    MovZX(MovZX),
     /// `CMOVcc` instruction.
     CMov(CMov),
     /// `OR` instruction.
@@ -83,6 +86,7 @@ impl Display for Instruction {
             Instruction::Lea(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::MovSX(instruction) => write!(f, "{}", instruction),
+            Instruction::MovZX(instruction) => write!(f, "{}", instruction),
             Instruction::CMov(instruction) => write!(f, "{}", instruction),
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
