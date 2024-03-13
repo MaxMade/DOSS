@@ -746,6 +746,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                     let value = match value {
                         0 => String::from("none"),
                         3 => String::from("argmen: readwrite"),
+                        16 => String::from("read, argmem: none, inaccessiblemem: none"),
                         x => todo!("Implement memory attribute: {}", x),
                     };
                     Ok(Self::Memory { value })
