@@ -21,13 +21,20 @@ impl Mov {
 
 impl Display for Mov {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "mov{} {}, {}",
-            self.dst.instruction_suffix(),
-            self.src,
-            self.dst
-        )
+        match self.src {
+            Operands::Register(_) => {
+                write!(f, "mov {}, {}", self.src, self.dst)
+            }
+            _ => {
+                write!(
+                    f,
+                    "mov{} {}, {}",
+                    self.dst.instruction_suffix(),
+                    self.src,
+                    self.dst
+                )
+            }
+        }
     }
 }
 

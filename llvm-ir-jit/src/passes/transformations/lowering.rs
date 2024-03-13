@@ -898,18 +898,48 @@ impl Pass for LoweringPass {
                                     self.curr_function_mut().append_instruction(mov1);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
+                                    let src_size = instruction.src_operand.size();
+                                    let src_alignment = instruction.src_operand.alignment();
                                     let src = self.resolve_operand(instruction.src_operand.clone());
+
+                                    let dst_size = instruction.dst_operand.size();
+                                    let dst_alignment = instruction.dst_operand.alignment();
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    let mov = Instruction::MovZx(MovZx::new(src, dst ));
+                                    if src_size < 4 {
 
-                                    log::trace!(
-                                        "Lowered '{}' to '{}'",
-                                        instruction,
-                                        mov
-                                    );
+                                        let mov = Instruction::MovZx(MovZx::new(src, dst ));
 
-                                    self.curr_function_mut().append_instruction(mov);
+                                        log::trace!(
+                                            "Lowered '{}' to '{}'",
+                                            instruction,
+                                            mov
+                                            );
+
+                                        self.curr_function_mut().append_instruction(mov);
+                                    } else {
+                                        let size = usize::max(src_size, dst_size);
+                                        let alignment = usize::max(src_alignment, dst_alignment);
+                                        let tmp = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(size as u32, alignment as u32));
+
+                                        let mov = Instruction::Mov(Mov::new(src, tmp.clone() ));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}'",
+                                            instruction,
+                                            mov
+                                            );
+
+                                        self.curr_function_mut().append_instruction(mov);
+
+                                        let mov = Instruction::Mov(Mov::new(tmp, dst ));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}'",
+                                            instruction,
+                                            mov
+                                            );
+
+                                        self.curr_function_mut().append_instruction(mov);
+                                    }
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
