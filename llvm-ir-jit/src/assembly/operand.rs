@@ -177,6 +177,143 @@ pub enum Register {
     R15B,
 }
 
+impl Register {
+    /// Return equivalent register of appropriate size.
+    pub fn resize(self, size: usize) -> Register {
+        match size {
+            1 => match self {
+                Register::RAX | Register::EAX | Register::AX | Register::AH | Register::AL => {
+                    Register::AL
+                }
+                Register::RBX | Register::EBX | Register::BX | Register::BH | Register::BL => {
+                    Register::BL
+                }
+                Register::RCX | Register::ECX | Register::CX | Register::CH | Register::CL => {
+                    Register::CL
+                }
+                Register::RDX | Register::EDX | Register::DX | Register::DH | Register::DL => {
+                    Register::DL
+                }
+                Register::RDI | Register::EDI | Register::DI | Register::DIL => Register::DL,
+                Register::RSI | Register::ESI | Register::SI | Register::SIL => Register::SIL,
+                Register::RBP | Register::EBP | Register::BP | Register::BPL => Register::BPL,
+                Register::RSP | Register::ESP | Register::SP | Register::SPL => Register::SPL,
+                Register::R8 | Register::R8D | Register::R8W | Register::R8B => Register::R8B,
+                Register::R9 | Register::R9D | Register::R9W | Register::R9B => Register::R9B,
+                Register::R10 | Register::R10D | Register::R10W | Register::R10B => Register::R10B,
+                Register::R11 | Register::R11D | Register::R11W | Register::R11B => Register::R11B,
+                Register::R12 | Register::R12D | Register::R12W | Register::R12B => Register::R12B,
+                Register::R13 | Register::R13D | Register::R13W | Register::R13B => Register::R13B,
+                Register::R14 | Register::R14D | Register::R14W | Register::R14B => Register::R14B,
+                Register::R15 | Register::R15D | Register::R15W | Register::R15B => Register::R15B,
+                Register::RIP | Register::EIP | Register::IP => {
+                    panic!("Unable to convert {} to 8-bit equivalent register", self)
+                }
+                Register::RFLAGS | Register::EFLAGS | Register::FLAGS => {
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
+                }
+            },
+            2 => match self {
+                Register::RAX | Register::EAX | Register::AX | Register::AH | Register::AL => {
+                    Register::AX
+                }
+                Register::RBX | Register::EBX | Register::BX | Register::BH | Register::BL => {
+                    Register::BX
+                }
+                Register::RCX | Register::ECX | Register::CX | Register::CH | Register::CL => {
+                    Register::CX
+                }
+                Register::RDX | Register::EDX | Register::DX | Register::DH | Register::DL => {
+                    Register::DX
+                }
+                Register::RDI | Register::EDI | Register::DI | Register::DIL => Register::DI,
+                Register::RSI | Register::ESI | Register::SI | Register::SIL => Register::SI,
+                Register::RBP | Register::EBP | Register::BP | Register::BPL => Register::BP,
+                Register::RSP | Register::ESP | Register::SP | Register::SPL => Register::SP,
+                Register::R8 | Register::R8D | Register::R8W | Register::R8B => Register::R8W,
+                Register::R9 | Register::R9D | Register::R9W | Register::R9B => Register::R9W,
+                Register::R10 | Register::R10D | Register::R10W | Register::R10B => Register::R10W,
+                Register::R11 | Register::R11D | Register::R11W | Register::R11B => Register::R11W,
+                Register::R12 | Register::R12D | Register::R12W | Register::R12B => Register::R12W,
+                Register::R13 | Register::R13D | Register::R13W | Register::R13B => Register::R13W,
+                Register::R14 | Register::R14D | Register::R14W | Register::R14B => Register::R14W,
+                Register::R15 | Register::R15D | Register::R15W | Register::R15B => Register::R15W,
+                Register::RIP | Register::EIP | Register::IP => Register::IP,
+                Register::RFLAGS | Register::EFLAGS | Register::FLAGS => {
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
+                }
+            },
+
+            4 => match self {
+                Register::RAX | Register::EAX | Register::AX | Register::AH | Register::AL => {
+                    Register::EAX
+                }
+                Register::RBX | Register::EBX | Register::BX | Register::BH | Register::BL => {
+                    Register::EBX
+                }
+                Register::RCX | Register::ECX | Register::CX | Register::CH | Register::CL => {
+                    Register::ECX
+                }
+                Register::RDX | Register::EDX | Register::DX | Register::DH | Register::DL => {
+                    Register::EDX
+                }
+                Register::RDI | Register::EDI | Register::DI | Register::DIL => Register::EDI,
+                Register::RSI | Register::ESI | Register::SI | Register::SIL => Register::ESI,
+                Register::RBP | Register::EBP | Register::BP | Register::BPL => Register::EBP,
+                Register::RSP | Register::ESP | Register::SP | Register::SPL => Register::ESP,
+                Register::R8 | Register::R8D | Register::R8W | Register::R8B => Register::R8D,
+                Register::R9 | Register::R9D | Register::R9W | Register::R9B => Register::R9D,
+                Register::R10 | Register::R10D | Register::R10W | Register::R10B => Register::R10D,
+                Register::R11 | Register::R11D | Register::R11W | Register::R11B => Register::R11D,
+                Register::R12 | Register::R12D | Register::R12W | Register::R12B => Register::R12D,
+                Register::R13 | Register::R13D | Register::R13W | Register::R13B => Register::R13D,
+                Register::R14 | Register::R14D | Register::R14W | Register::R14B => Register::R14D,
+                Register::R15 | Register::R15D | Register::R15W | Register::R15B => Register::R15D,
+                Register::RIP | Register::EIP | Register::IP => Register::EIP,
+                Register::RFLAGS | Register::EFLAGS | Register::FLAGS => {
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
+                }
+            },
+            8 => match self {
+                Register::RAX | Register::EAX | Register::AX | Register::AH | Register::AL => {
+                    Register::RAX
+                }
+                Register::RBX | Register::EBX | Register::BX | Register::BH | Register::BL => {
+                    Register::RBX
+                }
+                Register::RCX | Register::ECX | Register::CX | Register::CH | Register::CL => {
+                    Register::RCX
+                }
+                Register::RDX | Register::EDX | Register::DX | Register::DH | Register::DL => {
+                    Register::RDX
+                }
+                Register::RDI | Register::EDI | Register::DI | Register::DIL => Register::RDI,
+                Register::RSI | Register::ESI | Register::SI | Register::SIL => Register::RSI,
+                Register::RBP | Register::EBP | Register::BP | Register::BPL => Register::RBP,
+                Register::RSP | Register::ESP | Register::SP | Register::SPL => Register::RSP,
+                Register::R8 | Register::R8D | Register::R8W | Register::R8B => Register::R8,
+                Register::R9 | Register::R9D | Register::R9W | Register::R9B => Register::R9,
+                Register::R10 | Register::R10D | Register::R10W | Register::R10B => Register::R10,
+                Register::R11 | Register::R11D | Register::R11W | Register::R11B => Register::R11,
+                Register::R12 | Register::R12D | Register::R12W | Register::R12B => Register::R12,
+                Register::R13 | Register::R13D | Register::R13W | Register::R13B => Register::R13,
+                Register::R14 | Register::R14D | Register::R14W | Register::R14B => Register::R14,
+                Register::R15 | Register::R15D | Register::R15W | Register::R15B => Register::R15,
+                Register::RIP | Register::EIP | Register::IP => Register::RIP,
+                Register::RFLAGS | Register::EFLAGS | Register::FLAGS => {
+                    // There is no need to resize the %rflags/%eflags/%flags register
+                    self
+                }
+            },
+
+            size => panic!("Unable to convert {} to {}-bit register", self, size * 8),
+        }
+    }
+}
+
 impl Display for Register {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
