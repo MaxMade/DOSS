@@ -658,15 +658,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// compile_and_execute!(
-//     main_global_var_struct_opt,
-//     main_global_var_struct,
-//     Some("opt"),
-//     &["foo"],
-//     6,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
-//
+compile_and_execute!(
+    main_global_var_struct_opt,
+    main_global_var_struct,
+    Some("opt"),
+    &["foo"],
+    6,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     main_fn_ptr,
