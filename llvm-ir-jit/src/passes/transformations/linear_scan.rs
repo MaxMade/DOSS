@@ -11,6 +11,7 @@ use core::fmt::Display;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
+use alloc::string::ToString as _;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -285,6 +286,7 @@ pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
     hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, BTreeSet<Hint>>>,
+    phi_hints: BTreeMap<FunctionIdentifer, Vec<BTreeSet<VirtualRegister>>>,
     insertions: BTreeMap<FunctionIdentifer, VecDeque<Insertion>>,
 }
 
@@ -295,6 +297,7 @@ impl LinearScanPass {
             intervals: BTreeMap::new(),
             call_locations: BTreeMap::new(),
             hints: BTreeMap::new(),
+            phi_hints: BTreeMap::new(),
             insertions: BTreeMap::new(),
         }
     }
@@ -302,6 +305,8 @@ impl LinearScanPass {
     fn hints(&mut self, func: &mut Function) {
         log::debug!("Get register hints for \"{}\"", func.identifier);
 
+        // Step 1: Get instruction-specific hints
+        log::debug!("Step 1 of Hints: Get instruction-specific hints");
         let mut hints = BTreeMap::new();
         for virt_reg in func.virtual_registers() {
             hints.insert(virt_reg.clone(), BTreeSet::new());
@@ -325,7 +330,11 @@ impl LinearScanPass {
                         for (i, parameter) in call.get_parameters().enumerate() {
                             if let Operand::VirtualRegister(virt_reg) = parameter {
                                 if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
-                                    log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                                    log::trace!(
+                                        "Step 1 of Hints: Add {} -> {}",
+                                        virt_reg,
+                                        phys_reg
+                                    );
 
                                     let hint = Hint {
                                         line: call.get_idx(),
@@ -338,7 +347,7 @@ impl LinearScanPass {
 
                         if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
                             let phys_reg = PhysicalRegister::RAX;
-                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
                             let hint = Hint {
                                 line: call.get_idx(),
                                 phys_reg,
@@ -350,7 +359,7 @@ impl LinearScanPass {
                     Instruction::Jmp(jmp) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = jmp.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
-                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
                             let hint = Hint {
                                 line: jmp.get_idx(),
                                 phys_reg,
@@ -365,7 +374,7 @@ impl LinearScanPass {
                     Instruction::CMov(cmov) => {
                         if let Operand::VirtualRegister(virt_reg) = cmov.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
-                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
                             let hint = Hint {
                                 line: cmov.get_idx(),
                                 phys_reg,
@@ -380,7 +389,7 @@ impl LinearScanPass {
                     Instruction::Shift(shift) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_src() {
                             let phys_reg = PhysicalRegister::CL;
-                            log::trace!("Hint: {} -> {}", virt_reg, phys_reg);
+                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
                             let hint = Hint {
                                 line: shift.get_idx(),
                                 phys_reg,
@@ -393,6 +402,65 @@ impl LinearScanPass {
             }
         }
         self.hints.insert(func.identifier.clone(), hints);
+
+        // Step 2: Add PHI hints
+        log::debug!("Step 2 of Hints: Get PHI hints");
+        let mut phi_hints: Vec<(BTreeSet<VirtualRegister>, BTreeSet<VirtualRegister>)> = Vec::new();
+        for basic_block in func.basic_blocks() {
+            'phi_loop: for phi in basic_block.phi() {
+                for (input_operands, output_operands) in phi_hints.iter_mut() {
+                    let phi_output_operand = phi.get_dst().unwrap();
+
+                    let mut overlapping = false;
+                    for (_, phi_input_operand) in phi.get_srcs() {
+                        if let Operand::VirtualRegister(phi_input_operand) = phi_input_operand {
+                            overlapping |= input_operands.contains(phi_input_operand);
+                        }
+                    }
+
+                    // Fast path: Extend existing hint
+                    if overlapping {
+                        if let Operand::VirtualRegister(phi_output_operand) = phi_output_operand {
+                            log::trace!(
+                                "Step 2 of Hints: Add {} to overlapping output operands {}",
+                                phi_output_operand,
+                                output_operands
+                                    .iter()
+                                    .map(|operand| operand.to_string())
+                                    .collect::<Vec<_>>()
+                                    .join(", ")
+                            );
+                            for (_, phi_input_operand) in phi.get_srcs() {
+                                if let Operand::VirtualRegister(phi_input_operand) =
+                                    phi_input_operand
+                                {
+                                    input_operands.insert(phi_input_operand.clone());
+                                }
+                            }
+                            output_operands.insert(phi_output_operand);
+                            continue 'phi_loop;
+                        }
+                    }
+                }
+
+                // Slow path: Create new hint
+                let mut hint = (BTreeSet::new(), BTreeSet::new());
+                for (_, phi_input_operand) in phi.get_srcs() {
+                    if let Operand::VirtualRegister(phi_input_operand) = phi_input_operand {
+                        hint.0.insert(phi_input_operand.clone());
+                    }
+                }
+                if let Operand::VirtualRegister(phi_output_operand) = phi.get_dst().unwrap() {
+                    log::trace!("Step 2 of Hints: Add {} to new group", phi_output_operand);
+                    hint.1.insert(phi_output_operand);
+                }
+                phi_hints.push(hint);
+            }
+        }
+        self.phi_hints.insert(
+            func.identifier.clone(),
+            Vec::from_iter(phi_hints.into_iter().map(|(_, hints)| hints)),
+        );
     }
 
     fn find_calls(&mut self, func: &mut Function) {
