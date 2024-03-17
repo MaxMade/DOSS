@@ -675,7 +675,7 @@ impl LinearScanPass {
             let mut phi_hint_reg = None;
             for group in phi_hints {
                 if group.contains(&current.virt_reg) {
-                    for interval in active.iter() {
+                    for interval in active.iter().chain(handled.iter()).chain(inactive.iter()) {
                         if group.contains(&interval.virt_reg) {
                             if let Some(phys_reg) = interval.phys_reg {
                                 phi_hint_reg = Some(phys_reg);
