@@ -480,6 +480,7 @@ impl LinearScanPass {
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let hints = self.hints.get(&func.identifier).unwrap();
+        let phi_hints = self.phi_hints.get(&func.identifier).unwrap();
         let call_locations = self.call_locations.get(&func.identifier).unwrap();
         let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
 
@@ -671,17 +672,41 @@ impl LinearScanPass {
             }
 
             // Step 3.4 for Linear Scan: The register with the highest free-until-position is searched and used for allocation.
-            let reg = match hints
-                .get(&current.virt_reg)
-                .unwrap()
-                .iter()
-                .find(|hint| hint.matches_interval(&current))
-            {
-                Some(hint) => free_until_pos
+            let mut phi_hint_reg = None;
+            for group in phi_hints {
+                if group.contains(&current.virt_reg) {
+                    for interval in active.iter() {
+                        if group.contains(&interval.virt_reg) {
+                            if let Some(phys_reg) = interval.phys_reg {
+                                phi_hint_reg = Some(phys_reg);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            let mut hint_reg = None;
+            for hint in hints.get(&current.virt_reg).unwrap().iter() {
+                if hint.matches_interval(&current) {
+                    hint_reg = Some(hint.phys_reg);
+                    break;
+                }
+            }
+
+            let reg = match (hint_reg, phi_hint_reg) {
+                (None, None) => free_until_pos.iter().skip(1).max().unwrap(),
+                (None, Some(phys_reg)) | (Some(phys_reg), None) => free_until_pos
                     .iter()
-                    .find(|pos| PhysicalRegister::in_group(pos.phys_reg, hint.phys_reg))
+                    .find(|pos| PhysicalRegister::in_group(pos.phys_reg, phys_reg))
                     .unwrap(),
-                None => free_until_pos.iter().skip(1).max().unwrap(),
+                (Some(hint_reg), Some(phi_hint_register)) => {
+                    assert!(PhysicalRegister::in_group(hint_reg, phi_hint_register));
+                    free_until_pos
+                        .iter()
+                        .find(|pos| PhysicalRegister::in_group(pos.phys_reg, hint_reg))
+                        .unwrap()
+                }
             };
 
             if reg.line == 0 {
