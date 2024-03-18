@@ -496,6 +496,7 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
+// TODO: REQUIRES working register spilling
 // compile_and_execute!(
 //     main_array_opt,
 //     main_array,
@@ -577,6 +578,7 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
+// TODO: REQUIRES working register spilling
 // compile_and_execute!(
 //     main_fibonacci_opt,
 //     main_fibonacci,
