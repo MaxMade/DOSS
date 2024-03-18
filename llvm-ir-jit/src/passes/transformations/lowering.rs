@@ -273,7 +273,21 @@ impl LoweringPass {
                             }
                         }
                         LLVMOperand::GlobalVariable(_) => todo!(),
-                        LLVMOperand::LocalVariable(_) => todo!(),
+                        LLVMOperand::LocalVariable(local_var) => {
+                            let element_size = next_ty.size();
+                            match element_size {
+                                1 | 2 | 4 | 8 => {
+                                    // Implement array accesss either as scaled index
+                                    next_scale = Some(Immediate::from(next_ty.size()));
+                                    next_index = Some(self.resolve_operand(
+                                        LLVMOperand::LocalVariable(local_var.clone()),
+                                    ));
+                                }
+                                _ => {
+                                    todo!("TODO: Implement getelementptr instruction using addition/multiplication");
+                                }
+                            }
+                        }
                         _ => panic!(
                             "Did not expect {} as operand of getelementptr instruction",
                             offset
