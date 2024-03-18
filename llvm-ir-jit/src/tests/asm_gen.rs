@@ -697,6 +697,33 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
+    intrinsic_memcpy,
+    intrinsic_memcpy,
+    None::<&str>,
+    &["foo"],
+    4,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    intrinsic_memcpy_dbg,
+    intrinsic_memcpy,
+    Some("dbg"),
+    &["foo"],
+    4,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    intrinsic_memcpy_opt,
+    intrinsic_memcpy,
+    Some("opt"),
+    &["foo"],
+    4,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
     bubble_sort_generic,
     bubble_sort_generic,
     None::<&str>,
