@@ -695,3 +695,31 @@ compile_and_execute!(
     42,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    bubble_sort_generic,
+    bubble_sort_generic,
+    None::<&str>,
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    bubble_sort_generic_dbg,
+    bubble_sort_generic,
+    Some("dbg"),
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: REQUIRES vector instructions
+// compile_and_execute!(
+//     bubble_sort_generic_opt,
+//     bubble_sort_generic,
+//     Some("opt"),
+//     &["foo"],
+//     2,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
