@@ -16,6 +16,7 @@ use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
 use llvm_ir_jit::passes::analysis::loops::LoopsPass;
 use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_jit::passes::transformations::asm_gen::AsmGenPass;
+use llvm_ir_jit::passes::transformations::intrinsics::IntrinsicPass;
 use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -160,6 +161,9 @@ fn main() -> process::ExitCode {
 
     let asm_gen = AsmGenPass::new();
     pass_manager.register_pass(asm_gen);
+
+    let intrinsic_pass = IntrinsicPass::new();
+    pass_manager.register_pass(intrinsic_pass);
 
     // Prepare JIT
     let mut jit = JITCompiler::new(bitcode);
