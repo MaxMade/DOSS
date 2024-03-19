@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `POP` instruction
@@ -23,7 +22,7 @@ impl Display for Pop {
         write!(
             f,
             "pop{} {}",
-            self.operand.instruction_suffix(),
+            Operands::unary_instruction_suffix(&self.operand),
             self.operand
         )
     }
