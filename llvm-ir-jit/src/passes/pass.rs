@@ -55,6 +55,8 @@ pub enum PassIdentifier {
     Loops,
     /// Analysis pass to identify lifetime of variables
     Lifetime,
+    /// Transformation pass to resolve LLVM intrinsics.
+    Intrinsics,
     /// Transformation pass to assign physical registers to virtual registers
     RegisterAllocation,
     /// Transformation pass to deconstruct SSA form (elimination of Phi functions)
@@ -72,6 +74,7 @@ impl Display for PassIdentifier {
             PassIdentifier::DOM => write!(f, "Dominator Analysis"),
             PassIdentifier::Loops => write!(f, "Loops Analysis"),
             PassIdentifier::Lifetime => write!(f, "Lifetime Analysis"),
+            PassIdentifier::Intrinsics => write!(f, "Intrinsics Transformation"),
             PassIdentifier::RegisterAllocation => write!(f, "Register Allocation"),
             PassIdentifier::SSADeconstruction => write!(f, "SSA Deconstruction"),
             PassIdentifier::AsmGeneration => write!(f, "Assembler generation"),

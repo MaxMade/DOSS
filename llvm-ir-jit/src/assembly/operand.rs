@@ -860,6 +860,12 @@ impl Label {
     }
 }
 
+impl Into<usize> for Label {
+    fn into(self) -> usize {
+        self.0
+    }
+}
+
 impl Display for Label {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, ".L{}", self.0)
