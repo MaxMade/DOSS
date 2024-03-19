@@ -693,6 +693,31 @@ impl Pass for LoweringPass {
                                     }
                                     LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
                                         let parameter = self.resolve_operand(parameter.clone());
+                                        let parameter = match parameter {
+                                            Operand::LocalSymbol(_) => {
+                                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
+                                                    let src = parameter;
+
+                                                    // Generate immediate mov instruction
+                                                    let lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
+                                                    log::trace!(
+                                                        "Lowered '{}' to '{}' (as preparation)",
+                                                        instruction,
+                                                        lea
+                                                    );
+                                                    self.curr_function_mut().append_instruction(lea);
+                                                    dst
+                                            }
+                                            Operand::GlobalSymbol(_) => todo!(),
+                                            Operand::FunctionSymbol(_) => todo!(),
+                                            Operand::Label(_) => todo!(),
+                                            Operand::Immediate(_) => todo!(),
+                                            Operand::VirtualRegister(_) => parameter,
+                                            Operand::PhysicalRegister(_) => todo!(),
+                                            Operand::VirtualRegisterIndirect(_) => todo!(),
+                                            Operand::PhysicalRegisterIndirect(_) => todo!(),
+                                            Operand::Blob(_) => todo!(),
+                                        };
                                         parameters.push(parameter);
                                     }
                                 }
