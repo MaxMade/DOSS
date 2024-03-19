@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `AND` instruction
@@ -24,7 +23,7 @@ impl Display for And {
         write!(
             f,
             "and{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )

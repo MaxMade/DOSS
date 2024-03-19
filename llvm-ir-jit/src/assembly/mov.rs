@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `MOV` instruction
@@ -29,7 +28,7 @@ impl Display for Mov {
                 write!(
                     f,
                     "mov{} {}, {}",
-                    self.dst.instruction_suffix(),
+                    Operands::binary_instruction_suffix(&self.src, &self.dst),
                     self.src,
                     self.dst
                 )
@@ -57,7 +56,7 @@ impl Display for MovSX {
         write!(
             f,
             "movsx{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -83,7 +82,7 @@ impl Display for MovZX {
         write!(
             f,
             "movzx{} {}, {}",
-            self.dst.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )

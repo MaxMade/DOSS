@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `SAL` instruction
@@ -24,7 +23,7 @@ impl Display for SAL {
         write!(
             f,
             "sal{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -50,7 +49,7 @@ impl Display for SAR {
         write!(
             f,
             "sar{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -76,7 +75,7 @@ impl Display for SHL {
         write!(
             f,
             "shl{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -102,7 +101,7 @@ impl Display for SHR {
         write!(
             f,
             "shr{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
