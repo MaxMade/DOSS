@@ -19,6 +19,7 @@ use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::manager::PassManager;
 use crate::passes::transformations::asm_gen::AsmGenPass;
+use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::tests::common;
@@ -167,6 +168,9 @@ macro_rules! compile_and_execute {
 
             let asm_gen = AsmGenPass::new();
             pass_manager.register_pass(asm_gen);
+
+            let intrinsic_pass = IntrinsicPass::new();
+            pass_manager.register_pass(intrinsic_pass);
 
             // Run passes
             pass_manager
