@@ -3,7 +3,6 @@
 use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `CMOVcc` instruction
@@ -31,7 +30,7 @@ impl Display for CMov {
             f,
             "cmov{}{} {}, {}",
             self.condition,
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )

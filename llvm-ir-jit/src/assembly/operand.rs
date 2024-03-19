@@ -8,17 +8,6 @@ use alloc::{string::String, vec::Vec};
 pub trait Operand {
     /// Get size of Operands in bytes.
     fn size(&self) -> usize;
-
-    /// Get suitable instruction suffix, e.g. `q` for `movq $42, %(rbp)`.
-    fn instruction_suffix(&self) -> &str {
-        match self.size() {
-            1 => "b",
-            2 => "w",
-            4 => "l",
-            8 => "q",
-            bytes => panic!("Unsupported Operand size: {} byte(s)", bytes),
-        }
-    }
 }
 
 /// x86_64 General purpose registers.
@@ -985,6 +974,42 @@ pub enum Operands {
     Label(Label),
     /// Symbol operand
     Symbol(Symbol),
+}
+
+impl Operands {
+    /// Get instruction suffix for binary operations (if needed)
+    pub fn binary_instruction_suffix(src: &Operands, dst: &Operands) -> &'static str {
+        if let Operands::Memory(_) = dst {
+            if let Operands::Immediate(_) = src {
+                match src.size() {
+                    1 => return "b",
+                    2 => return "w",
+                    4 => return "l",
+                    8 => return "q",
+                    x => panic!("Unexpected Immediate Size: {x:#x}"),
+                }
+            }
+        }
+
+        // Otherwise, no suffix is needed
+        ""
+    }
+
+    /// Get instruction suffix for unary operations (if needed)
+    pub fn unary_instruction_suffix(operand: &Operands) -> &'static str {
+        if matches!(operand, Operands::Memory(_) | Operands::Immediate(_)) {
+            match operand.size() {
+                1 => return "b",
+                2 => return "w",
+                4 => return "l",
+                8 => return "q",
+                x => panic!("Unexpected Operand Size: {x:#x}"),
+            }
+        }
+
+        // Otherwise, no suffix is needed
+        ""
+    }
 }
 
 impl Display for Operands {

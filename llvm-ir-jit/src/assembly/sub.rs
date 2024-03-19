@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `SUB` instruction
@@ -24,7 +23,7 @@ impl Display for Sub {
         write!(
             f,
             "sub{} {}, {}",
-            self.src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )

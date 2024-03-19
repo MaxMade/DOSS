@@ -2,7 +2,6 @@
 
 use core::fmt::Display;
 
-use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 
 /// `CMP` instruction
@@ -27,7 +26,7 @@ impl Display for Cmp {
         write!(
             f,
             "cmp{} {}, {}",
-            self.left_src.instruction_suffix(),
+            Operands::binary_instruction_suffix(&self.left_src, &self.left_src),
             self.right_src,
             self.left_src,
         )
