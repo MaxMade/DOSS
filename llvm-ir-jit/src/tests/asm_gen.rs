@@ -781,3 +781,31 @@ compile_and_execute!(
     3,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_strlen_extended,
+    main_strlen_extended,
+    None::<&str>,
+    &["foo", "bar", "baz"],
+    9,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strlen_extended_dbg,
+    main_strlen_extended,
+    Some("dbg"),
+    &["foo", "bar", "baz"],
+    9,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: REQUIRES special Memory Attribute
+// compile_and_execute!(
+//     main_strlen_extended_opt,
+//     main_strlen_extended,
+//     Some("opt"),
+//     &["foo", "bar", "baz"],
+//     9,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
