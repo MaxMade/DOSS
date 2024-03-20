@@ -199,7 +199,14 @@ impl LoweringPass {
 
                 Operand::Blob(blob)
             }
-            llvm_ir_parser::bitcode::constant::Constant::String { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
+                let mut blob: Vec<_> = value
+                    .chars()
+                    .map(|character| Operand::Immediate(Immediate::Imm8(character as u8)))
+                    .collect();
+                blob.push(Operand::Immediate(Immediate::Imm8(0)));
+                Operand::Blob(blob)
+            }
             llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep {
