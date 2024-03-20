@@ -754,3 +754,30 @@ compile_and_execute!(
 //     2,
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
+
+compile_and_execute!(
+    main_strlen,
+    main_strlen,
+    None::<&str>,
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strlen_dbg,
+    main_strlen,
+    Some("dbg"),
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strlen_opt,
+    main_strlen,
+    Some("opt"),
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
