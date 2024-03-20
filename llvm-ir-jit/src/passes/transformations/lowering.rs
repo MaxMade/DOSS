@@ -271,7 +271,7 @@ impl LoweringPass {
                                 }
                                 LLVMConstant::Integer { ty: _, value } => {
                                     next_index = Some(Operand::Immediate(Immediate::from(*value)));
-                                    next_scale = Some(Immediate::from(8isize));
+                                    next_scale = Some(Immediate::from(next_ty.size()));
                                 }
                                 _ => panic!(
                                     "Did not expect {} as input type of getelementptr instruction",
