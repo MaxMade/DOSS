@@ -348,7 +348,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_switch,
+    main_switch_0,
     main_switch,
     None::<&str>,
     &[],
@@ -357,7 +357,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_switch_dbg,
+    main_switch_dbg_0,
     main_switch,
     Some("dbg"),
     &[],
@@ -366,11 +366,38 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_switch_opt,
+    main_switch_opt_0,
     main_switch,
     Some("opt"),
     &[],
     42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_switch_1,
+    main_switch,
+    None::<&str>,
+    &["foo"],
+    64,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_switch_dbg_1,
+    main_switch,
+    Some("dbg"),
+    &["foo"],
+    64,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_switch_opt_1,
+    main_switch,
+    Some("opt"),
+    &["foo"],
+    64,
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
