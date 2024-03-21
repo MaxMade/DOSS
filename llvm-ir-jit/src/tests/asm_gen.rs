@@ -429,7 +429,34 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
+    main_return_argc_0,
     main_return_argc,
+    None::<&str>,
+    &[],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_argc_dbg_0,
+    main_return_argc,
+    Some("dbg"),
+    &[],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_argc_opt_0,
+    main_return_argc,
+    Some("opt"),
+    &[],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_return_argc_1,
     main_return_argc,
     None::<&str>,
     &["foo", "bar"],
@@ -438,7 +465,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_return_argc_dbg,
+    main_return_argc_dbg_1,
     main_return_argc,
     Some("dbg"),
     &["foo", "bar"],
@@ -447,7 +474,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_return_argc_opt,
+    main_return_argc_opt_1,
     main_return_argc,
     Some("opt"),
     &["foo", "bar"],
