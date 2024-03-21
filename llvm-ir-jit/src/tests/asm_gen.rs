@@ -267,7 +267,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_if_else,
+    main_if_else_0,
     main_if_else,
     None::<&str>,
     &[],
@@ -276,7 +276,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_if_else_dbg,
+    main_if_else_dbg_0,
     main_if_else,
     Some("dbg"),
     &[],
@@ -285,11 +285,65 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_if_else_opt,
+    main_if_else_opt_0,
     main_if_else,
     Some("opt"),
     &[],
     1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_1,
+    main_if_else,
+    None::<&str>,
+    &["foo"],
+    2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_dbg_1,
+    main_if_else,
+    Some("dbg"),
+    &["foo"],
+    2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_opt_1,
+    main_if_else,
+    Some("opt"),
+    &["foo"],
+    2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_2,
+    main_if_else,
+    None::<&str>,
+    &["foo", "bar"],
+    2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_dbg_2,
+    main_if_else,
+    Some("dbg"),
+    &["foo", "bar"],
+    2,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_if_else_opt_2,
+    main_if_else,
+    Some("opt"),
+    &["foo", "bar"],
+    2,
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
