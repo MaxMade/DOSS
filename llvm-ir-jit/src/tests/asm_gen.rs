@@ -809,3 +809,115 @@ compile_and_execute!(
 //     9,
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
+
+compile_and_execute!(
+    main_strcmp_0,
+    main_strcmp,
+    None::<&str>,
+    &[],
+    254,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strcmp_0_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &[],
+    254,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: REQUIRES special Memory Attribute
+// compile_and_execute!(
+//     main_strcmp_0_opt,
+//     main_strcmp,
+//     Some("opt"),
+//     &[],
+//     254,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
+
+compile_and_execute!(
+    main_strcmp_1,
+    main_strcmp,
+    None::<&str>,
+    &["123", "321"],
+    255,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strcmp_1_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &["123", "321"],
+    255,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: REQUIRES special Memory Attribute
+// compile_and_execute!(
+//     main_strcmp_1_opt,
+//     main_strcmp,
+//     Some("opt"),
+//     &["123", "321"],
+//     255,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
+
+compile_and_execute!(
+    main_strcmp_2,
+    main_strcmp,
+    None::<&str>,
+    &["321", "123"],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strcmp_2_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &["321", "123"],
+    1,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: REQUIRES special Memory Attribute
+// compile_and_execute!(
+//     main_strcmp_2_opt,
+//     main_strcmp,
+//     Some("opt"),
+//     &["321", "123"],
+//     1,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
+
+compile_and_execute!(
+    main_strcmp_3,
+    main_strcmp,
+    None::<&str>,
+    &["123", "123"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_strcmp_3_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &["123", "123"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: REQUIRES special Memory Attribute
+// compile_and_execute!(
+//     main_strcmp_3_opt,
+//     main_strcmp,
+//     Some("opt"),
+//     &["123", "123"],
+//     0,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
