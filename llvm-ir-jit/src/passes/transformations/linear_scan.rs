@@ -371,6 +371,7 @@ impl LinearScanPass {
                     Instruction::Mov(_) => { /* Nothing to do here! */ }
                     Instruction::MovSx(_) => { /* Nothing to do here! */ }
                     Instruction::MovZx(_) => { /* Nothing to do here! */ }
+                    Instruction::Mul(_) => { /* Nothing to do here! */ }
                     Instruction::CMov(cmov) => {
                         if let Operand::VirtualRegister(virt_reg) = cmov.get_condition() {
                             let phys_reg = PhysicalRegister::RFLAGS;
@@ -1425,6 +1426,33 @@ impl LinearScanPass {
                             mov.set_dst(Operand::PhysicalRegisterIndirect(
                                 PhysicalRegisterIndirect { phys_reg, size },
                             ));
+                        }
+                    }
+                    crate::instructions::instruction::Instruction::Mul(mul) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mul.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mul.set_src(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = mul.get_dst().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            mul.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
                     crate::instructions::instruction::Instruction::CMov(mov) => {

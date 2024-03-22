@@ -11,6 +11,7 @@ pub mod jmp;
 pub mod label;
 pub mod lea;
 pub mod mov;
+pub mod mul;
 pub mod operand;
 pub mod or;
 pub mod phi;

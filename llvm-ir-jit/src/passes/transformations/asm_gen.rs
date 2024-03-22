@@ -26,6 +26,7 @@ use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::condition::Condition as AsmCondition;
+use crate::assembly::imul::IMul as AsmIMul;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::lea::Lea as AsmLea;
@@ -541,6 +542,13 @@ impl Pass for AsmGenPass {
 
                             let asm_movsx = AsmInstruction::MovZX(AsmMovZX::new(src, dst));
                             asm_instructions.push(asm_movsx);
+                        }
+                        crate::instructions::instruction::Instruction::Mul(lir_mul) => {
+                            let src = fn_pass.resolve_lir_operand(jit, lir_mul.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_mul.get_dst().unwrap());
+
+                            let asm_imul = AsmInstruction::IMul(AsmIMul::new(src, dst));
+                            asm_instructions.push(asm_imul);
                         }
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
                             let src = fn_pass.resolve_lir_operand(jit, lir_cmov.get_src().unwrap());
