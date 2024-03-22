@@ -15,6 +15,7 @@ use crate::instructions::mov::CMov;
 use crate::instructions::mov::Mov;
 use crate::instructions::mov::MovSx;
 use crate::instructions::mov::MovZx;
+use crate::instructions::mul::Mul;
 use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
@@ -815,7 +816,6 @@ impl Pass for LoweringPass {
                             panic!("Expected unconditional/conditional jump, got {}", instruction);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
-                            // Convert to two-operand mode
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
                             let src = self.resolve_operand(instruction.left_src_operand.clone());
 
@@ -851,7 +851,16 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(sub);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => {
+                                    // Generate add instruction
+                                    let mul = Instruction::Mul(Mul::new(src, dst));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        mul
+                                    );
+                                    self.curr_function_mut().append_instruction(mul);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),

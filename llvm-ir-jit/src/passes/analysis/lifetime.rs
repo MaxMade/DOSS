@@ -1033,6 +1033,53 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
+                        Instruction::Mul(mul) => {
+                            match mul.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
+                                    let mut interval = intervals.take(&dst).unwrap();
+                                    let position = instruction.get_idx();
+                                    if interval.try_shorten(position) {
+                                        log::trace!(
+                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            position,
+                                            instruction
+                                        );
+                                    } else {
+                                        let range = Range {
+                                            from: position,
+                                            to: position,
+                                        };
+                                        interval.add_range(range);
+                                        log::trace!(
+                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                            basic_block.id,
+                                            dst,
+                                            range,
+                                            instruction
+                                        );
+                                    }
+                                    interval.add_access(mul.get_idx());
+                                    intervals.insert(interval);
+
+                                    live.remove(&dst);
+                                    log::trace!(
+                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                            basic_block.id,
+                                            dst,
+                                            instruction
+                                            );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
                         Instruction::CMov(cmov) => {
                             match cmov.get_dst() {
                                 Some(Operand::VirtualRegister(dst))
@@ -1669,6 +1716,36 @@ impl Pass for LifetimePass {
 
                                     let mut interval = intervals.take(&src).unwrap();
                                     interval.add_access(mov.get_idx());
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
+
+                                    live.insert(src.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        src,
+                                        instruction
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
+                        Instruction::Mul(mul) => {
+                            match mul.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
+
+                                    let mut interval = intervals.take(&src).unwrap();
+                                    interval.add_access(mul.get_idx());
                                     interval.add_range(range);
                                     intervals.insert(interval);
 
