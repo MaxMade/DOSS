@@ -9,6 +9,7 @@ pub mod call;
 pub mod cmov;
 pub mod cmp;
 pub mod condition;
+pub mod imul;
 pub mod jmp;
 pub mod lea;
 pub mod mov;

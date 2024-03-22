@@ -154,7 +154,10 @@ impl Pass for IntrinsicPass {
         instructions.push(Instruction::Label(raw_label_2));
         instructions.push(Instruction::Mov(Mov::new(local_3.clone(), rax.clone())));
         instructions.push(Instruction::Cmp(Cmp::new(rax.clone(), local_2.clone())));
-        instructions.push(Instruction::Jmp(Jmp::new(label_3.clone(), Some(Condition::L))));
+        instructions.push(Instruction::Jmp(Jmp::new(
+            label_3.clone(),
+            Some(Condition::L),
+        )));
         instructions.push(Instruction::Mov(Mov::new(local_0.clone(), rax.clone())));
         instructions.push(Instruction::Mov(Mov::new(rbp.clone(), rsp.clone())));
         instructions.push(Instruction::Pop(Pop::new(rbp.clone())));

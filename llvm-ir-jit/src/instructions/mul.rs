@@ -1,0 +1,70 @@
+//! `MUL` instruction
+
+use core::fmt::Display;
+
+use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::operand::Operand;
+
+/// `MUL` instructions
+#[derive(Debug, Clone)]
+pub struct Mul {
+    idx: usize,
+
+    /// Source operand.
+    src: Operand,
+    /// Destination operand.
+    dst: Operand,
+}
+
+impl Display for Mul {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "imul {}, {}", self.src, self.dst)
+    }
+}
+
+impl Mul {
+    /// Create a new lowered `Mul` instruction.
+    pub const fn new(src: Operand, dst: Operand) -> Self {
+        Self { idx: 0, src, dst }
+    }
+
+    /// Set destination operand
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
+    }
+
+    /// Set source operand
+    pub fn set_src(&mut self, src: Operand) {
+        self.src = src;
+    }
+}
+
+impl LoweredInstruction for Mul {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        Some(self.dst.clone())
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        Some(self.src.clone())
+    }
+}
