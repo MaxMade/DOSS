@@ -1029,3 +1029,30 @@ compile_and_execute!(
 //     0,
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
+
+compile_and_execute!(
+    atoi,
+    atoi,
+    None::<&str>,
+    &["0"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_dbg,
+    atoi,
+    Some("dbg"),
+    &["0"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_opt,
+    atoi,
+    Some("opt"),
+    &["0"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
