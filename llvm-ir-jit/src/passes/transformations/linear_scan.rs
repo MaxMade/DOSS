@@ -783,7 +783,7 @@ impl LinearScanPass {
 
     #[allow(unused_labels)]
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
-        let cfg = jit.cfgs.get(&func.identifier).unwrap();
+        let _ = jit;
         let intervals = self.intervals.get(&func.identifier).unwrap();
         let insertions = match self.insertions.get_mut(&func.identifier) {
             Some(insertions) => insertions,
@@ -794,208 +794,125 @@ impl LinearScanPass {
             }
         };
 
-        // Step 1: Deconstruct SSA from
-        //
-        //  Visit every edge of the control flow graph and compare all intervals that are
-        //  live at the beginning of successor with the interval at the end of predecessor.
-        //  If they are different, a move operation is inserted.
-        log::debug!("Step 1 of Resolution: Deconstruct SSA form");
-        'predecessor_loop: for (predecessor, successors) in cfg.successors.iter() {
-            if predecessor.is_entry() {
-                continue;
-            }
+        let mut used_regs_successors = BTreeMap::new();
+        let mut used_regs_predecessors = BTreeMap::new();
 
-            'successor_loop: for successor in successors {
-                if successor.is_exit() {
-                    continue;
-                }
+        // Iterate over all basic blocks and consider them as a potential successor
+        for successor in func.basic_blocks() {
+            // Iterate over every PHI function associated with successor
+            for phi in successor.phi() {
+                let dst = intervals.iter().find(|interval| {
+                    matches!(phi.get_dst().unwrap(), Operand::VirtualRegister(virt_reg) if virt_reg == interval.virt_reg) &&
+                    interval.covers(successor.first_line())
+                }).map(|interval| interval.phys_reg.unwrap()).unwrap();
 
-                let mut mappings = Vec::new();
+                // Prepare set of caller-saved registers of caller-saved registers for potential copy
+                // operations.
+                let mut available_regs = vec![
+                    PhysicalRegister::RAX,
+                    PhysicalRegister::RDI,
+                    PhysicalRegister::RSI,
+                    PhysicalRegister::RDX,
+                    PhysicalRegister::RCX,
+                    PhysicalRegister::R8,
+                    PhysicalRegister::R9,
+                    PhysicalRegister::R10,
+                    PhysicalRegister::R11,
+                    dst.resize(8),
+                ];
 
-                // Step 2.1: Intervals of Phi functions of successor are live at the beginning
-                // of successor, but not at the end of predecessor. SSA form properties and the
-                // block order guarantee that these intervals start at the beginning of
-                // successor. This guarantee allows for a simple check whether an interval is
-                // defined by Phi function.
-                log::trace!(
-                    "Step 2.1 of Resolution: Find live intervals defined by Phi function in {}",
-                    successor
-                );
-                let successor = func.basic_block_by_id(*successor);
-                let predecessor = func.basic_block_by_id(*predecessor);
+                // Get set of used registers at the beginning of the successor
+                let used_regs_successor = match used_regs_successors.get_mut(&successor.get_id()) {
+                    Some(used_regs_successor) => used_regs_successor,
+                    None => {
+                        let mut used_regs_successor = BTreeSet::new();
+                        for used_reg in intervals
+                            .iter()
+                            .filter(|interval| interval.covers(successor.first_line()))
+                            .map(|interval| interval.phys_reg.unwrap())
+                        {
+                            used_regs_successor.insert(used_reg.clone());
+                        }
+                        used_regs_successors.insert(successor.get_id(), used_regs_successor);
+                        used_regs_successors.get_mut(&successor.get_id()).unwrap()
+                    }
+                };
+                available_regs.retain(|reg| !used_regs_successor.contains(reg));
 
-                let first_line_successor = successor.first_line();
-                let last_line_predecessor = predecessor.last_line();
+                // Try to find registers are available for every edge
+                for (label, _) in phi.get_srcs() {
+                    let predecessor = func.basic_block_by_label(label);
 
-                let label_predecessor = predecessor.label();
-
-                for interval in intervals.iter() {
-                    let virt_reg = &interval.virt_reg;
-                    for range in interval.lifetime.ranges() {
-                        // Search for live range at begin of successor
-                        if range.contains(first_line_successor) {
-                            let mut move_from = None;
-
-                            // Check if range defined by Phi function
-                            if range.get_from() == first_line_successor {
-                                // Search for defining Phi function
-                                for phi in successor.phi() {
-                                    // Skip unrelated Phi functions
-                                    if phi.get_dst().unwrap()
-                                        != Operand::VirtualRegister(virt_reg.clone())
-                                    {
-                                        continue;
-                                    }
-
-                                    // Found interval defined by Phi function
-                                    log::trace!("Step 2.1 of Resolution: Found live interval {}[{}] defined by {} (in {})", virt_reg, range, phi, successor.id);
-
-                                    // Find source operand corresponding to predecessor
-                                    let src = match phi
-                                        .get_srcs()
-                                        .find(|(label, _)| label == label_predecessor)
-                                    {
-                                        Some((_, src)) => src,
-                                        None => continue 'successor_loop,
-                                    };
-
-                                    if let Operand::Immediate(constant) = src {
-                                        // Step 2.1.1: If the input operand is a constant,
-                                        // no interval is present because constants can be
-                                        // directly used as the source of move operations.
-                                        let src = Operand::Immediate(*constant);
-                                        log::trace!("Step 2.1.1 of Resolution: Found Immediate {} as source of Phi function", src);
-                                        move_from = Some(src);
-                                    } else if let Operand::VirtualRegister(virt_reg) = src {
-                                        // Step 2.1.2: Otherwise, the input operand of the
-                                        // Phi function that belongs to block predecessor
-                                        // is retrieved.
-                                        let src = intervals
-                                            .iter()
-                                            .find(|interval| {
-                                                interval.virt_reg == *virt_reg
-                                                    && interval.covers(last_line_predecessor)
-                                            })
-                                            .map(|interval| interval.phys_reg.clone().unwrap())
-                                            .unwrap();
-                                        log::trace!("Step 2.1.2 of Resolution: Found physical register {} as source of Phi function", src);
-                                        move_from = Some(Operand::PhysicalRegister(src));
-                                    } else {
-                                        panic!("Source operand of Phi function must be either constant or a virtual register!");
-                                    }
-                                }
-                            } else {
-                                let it = intervals
+                    let used_regs_predecessor =
+                        match used_regs_predecessors.get_mut(&predecessor.get_id()) {
+                            Some(used_regs_predecessor) => used_regs_predecessor,
+                            None => {
+                                let mut used_regs_predecessor = BTreeSet::new();
+                                for used_reg in intervals
                                     .iter()
-                                    .find(|interval| {
-                                        interval.virt_reg == *virt_reg
-                                            && interval.covers(last_line_predecessor)
-                                    })
-                                    .unwrap();
-                                let src = it.phys_reg.clone().unwrap();
-                                log::trace!("Step 2.1.3 of Resolution: Found physical register {} as source of Phi function", src);
-                                move_from = Some(Operand::PhysicalRegister(src));
+                                    .filter(|interval| interval.covers(predecessor.last_line()))
+                                    .map(|interval| interval.phys_reg.unwrap())
+                                {
+                                    used_regs_predecessor.insert(used_reg.clone());
+                                }
+                                used_regs_predecessors
+                                    .insert(predecessor.get_id(), used_regs_predecessor);
+                                used_regs_predecessors
+                                    .get_mut(&predecessor.get_id())
+                                    .unwrap()
                             }
-
-                            // Step 2.2: Compute the source operand of the move operation
-                            // that resolves the phi function
-                            let move_from = move_from.unwrap();
-                            let move_to =
-                                Operand::PhysicalRegister(interval.phys_reg.clone().unwrap());
-                            if move_from != move_to {
-                                let mov = Insertion {
-                                    basic_block: predecessor.id,
-                                    line: last_line_predecessor - 1,
-                                    instruction: Instruction::Mov(Mov::new(move_from, move_to)),
-                                };
-
-                                log::trace!("Step 2.2 of Resolution: Adding {}", mov);
-                                mappings.push(mov);
-                            }
-                        }
-                    }
+                        };
+                    available_regs.retain(|reg| !used_regs_predecessor.contains(reg));
                 }
 
-                // Step 3: Sort move operations
-                log::debug!("Step 3 of Resolution: Sort move operations");
+                // Use remaining registers as available register
+                let available_reg = available_regs.pop().unwrap();
 
-                // Step 3.1: Sort mappings by target basic_block
-                mappings.sort_by(|mov_x, mov_y| mov_x.basic_block.cmp(&mov_y.basic_block));
-
-                // Step 3.2: Sort by topological order: Each Phi functions implements a parallel
-                // copy semantic which needs to be sequentialized, e.g.:
-                // ```
-                // # Input
-                // a2 = phi(a1, a3)
-                // b2 = phi(b1, a2)
-                // ```
-                //
-                // # Incorrect sequentialization:
-                // ```
-                // .predecessor A
-                // a2 = a1
-                // b2 = b1
-                // ...
-                // .predecessor B
-                // a2 = a3
-                // b2 = a2 # b2 will be updated with wrong value
-                // ```
-                //
-                // # Correct sequentialization:
-                // ```
-                // .predecessor A
-                // a2 = a1
-                // b2 = b1
-                // ...
-                // .predecessor B
-                // b2 = a2 # b2 will be updated with Correct value
-                // a2 = a3
-                // ```
-                let mut start = 0;
-                let mut end = 0;
-                loop {
-                    // Find basic block subrange
-                    // | BB0 | BB0 | BB1 BB1 |
-                    // ^           ^
-                    // start       end
-                    if start == mappings.len() {
-                        break;
-                    }
-
-                    if end != mappings.len()
-                        && mappings[start].basic_block == mappings[end].basic_block
-                    {
-                        end += 1;
-                        continue;
-                    }
-
-                    // Perform actual topological sort
-                    for i in start..end {
-                        for j in i + 1..end {
-                            if mappings[i].instruction.get_dst().unwrap()
-                                == mappings[j].instruction.get_src().unwrap()
-                            {
-                                mappings.swap(i, j);
-                            }
-                        }
-                    }
-
-                    // Check for cyclic dependencies
-                    for i in start..end {
-                        for j in i + 1..end {
-                            if mappings[i].instruction.get_dst().unwrap()
-                                == mappings[j].instruction.get_src().unwrap()
-                            {
-                                panic!("Detected cyclic dependency for inserted moves");
-                            }
-                        }
-                    }
-
-                    // Proceed with next subrange
-                    start = end;
+                // Mark register as used
+                used_regs_successor.insert(available_reg.clone());
+                for (label, _) in phi.get_srcs() {
+                    let predecessor = func.basic_block_by_label(label);
+                    let used_regs_predecessor = used_regs_predecessors
+                        .get_mut(&predecessor.get_id())
+                        .unwrap();
+                    used_regs_predecessor.insert(available_reg.clone());
                 }
 
-                insertions.extend(mappings.into_iter());
+                // Insert move into predecessor
+                for (label, src) in phi.get_srcs() {
+                    let predecessor = func.basic_block_by_label(label);
+
+                    let src = match src {
+                        Operand::Immediate(immediate) => Operand::Immediate(*immediate),
+                        Operand::VirtualRegister(src) => intervals
+                            .iter()
+                            .find(|interval| src == &interval.virt_reg)
+                            .map(|interval| Operand::PhysicalRegister(interval.phys_reg.unwrap()))
+                            .unwrap(),
+                        _ => panic!(),
+                    };
+
+                    let insertion = Insertion {
+                        basic_block: predecessor.get_id(),
+                        line: predecessor.last_line(),
+                        instruction: Instruction::Mov(Mov::new(
+                            src,
+                            Operand::PhysicalRegister(available_reg),
+                        )),
+                    };
+                    insertions.push_back(insertion);
+                }
+
+                // Insert mov into successor
+                let insertion = Insertion {
+                    basic_block: successor.get_id(),
+                    line: successor.first_line() + 1,
+                    instruction: Instruction::Mov(Mov::new(
+                        Operand::PhysicalRegister(available_reg),
+                        Operand::PhysicalRegister(dst),
+                    )),
+                };
+                insertions.push_back(insertion);
             }
         }
     }
