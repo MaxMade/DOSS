@@ -271,6 +271,28 @@ impl Function {
             .unwrap()
     }
 
+    /// Find [`BasicBlock`] by its [`Label`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_label(&self, label: &Label) -> &BasicBlock {
+        self.basic_blocks
+            .iter()
+            .find(|bb| bb.label() == label)
+            .unwrap()
+    }
+
+    /// Find [`BasicBlock`] by its [`Label`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_label_mut(&mut self, label: &Label) -> &mut BasicBlock {
+        self.basic_blocks
+            .iter_mut()
+            .find(|bb| bb.label() == label)
+            .unwrap()
+    }
+
     /// Get a shared reference to the latest basic block of the function.
     ///
     /// # Panics
