@@ -745,23 +745,37 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => { /* Nothing to do here! */ }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
-                            let left_src = self.resolve_operand(instruction.left_src_operand.clone());
-                            let right_src = self.resolve_operand(instruction.right_src_operand.clone());
+                            // XXX: x86_64 does not support immediate operands as left source operand
+                            let mut swaped_operands = false;
+                            let (left_src, right_src) = match (instruction.left_src_operand.clone(), instruction.right_src_operand.clone()) {
+                                (LLVMOperand::Constant(left_src), right_src) => {
+                                    swaped_operands = true;
+                                    (self.resolve_operand(right_src), self.resolve_constant(left_src))
+                                }
+                                (left_src, right_src) => {
+                                    (self.resolve_operand(left_src), self.resolve_operand(right_src))
+                                }
+                            };
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                            match instruction.kind {
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => condition_to_predicate.insert(dst.clone(), Predicate::Eq),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => condition_to_predicate.insert(dst.clone(), Predicate::Ne),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => condition_to_predicate.insert(dst.clone(), Predicate::Gt),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => condition_to_predicate.insert(dst.clone(), Predicate::Ge),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => condition_to_predicate.insert(dst.clone(), Predicate::Lt),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => condition_to_predicate.insert(dst.clone(), Predicate::Le),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => condition_to_predicate.insert(dst.clone(), Predicate::Gt),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => condition_to_predicate.insert(dst.clone(), Predicate::Ge),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => condition_to_predicate.insert(dst.clone(), Predicate::Lt),
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => condition_to_predicate.insert(dst.clone(), Predicate::Le),
+
+                            let mut predicate = match instruction.kind {
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => Predicate::Eq,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => Predicate::Ne,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => Predicate::Gt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => Predicate::Ge,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => Predicate::Lt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => Predicate::Le,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => Predicate::Gt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => Predicate::Ge,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => Predicate::Lt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => Predicate::Le,
                                 _ => panic!(),
                             };
+                            if swaped_operands {
+                                predicate = predicate.negate();
+                            }
+                            condition_to_predicate.insert(dst.clone(), predicate);
 
                             // Generate cmp instruction
                             let cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst ));
