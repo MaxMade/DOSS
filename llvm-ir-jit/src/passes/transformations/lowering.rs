@@ -160,7 +160,13 @@ impl LoweringPass {
                 8 => Operand::Immediate(Immediate::Imm64(0)),
                 _ => panic!("Unable to resolve constant NULL value of type '{}'", ty),
             },
-            llvm_ir_parser::bitcode::constant::Constant::Undef { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => match ty.as_ref().size() {
+                1 => Operand::Immediate(Immediate::Imm8(0)),
+                2 => Operand::Immediate(Immediate::Imm16(0)),
+                4 => Operand::Immediate(Immediate::Imm32(0)),
+                8 => Operand::Immediate(Immediate::Imm64(0)),
+                _ => panic!("Unable to resolve constant UNDEF value of type '{}'", ty),
+            },
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
                 if let llvm_ir_parser::bitcode::r#type::Type::Integer { width } = ty.as_ref() {
                     match width {
