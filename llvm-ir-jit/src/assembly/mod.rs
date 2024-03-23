@@ -19,7 +19,7 @@ pub mod or;
 pub mod pop;
 pub mod push;
 pub mod ret;
+pub mod setcc;
 pub mod shift;
 pub mod sub;
 pub mod xor;
-pub mod setcc;

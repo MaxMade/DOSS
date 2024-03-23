@@ -788,7 +788,7 @@ impl Pass for LoweringPass {
                             self.curr_function_mut().mark_as_flag(VirtualRegister::try_from(dst.clone()).unwrap(), predicate.clone());
 
                             // Generate cmp instruction
-                            let cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst ));
+                            let cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst, predicate));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -1095,7 +1095,7 @@ impl Pass for LoweringPass {
                                     .allocate_virtual_register(8 as u32));
 
                                 // Generate cmp instruction
-                                let cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone() ));
+                                let cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone(), Predicate::Eq));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,

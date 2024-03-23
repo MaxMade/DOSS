@@ -357,33 +357,13 @@ impl LinearScanPass {
                         }
                     }
                     Instruction::Cmp(_) => { /* Nothing to do here! */ }
-                    Instruction::Jmp(jmp) => {
-                        if let Some(Operand::VirtualRegister(virt_reg)) = jmp.get_condition() {
-                            let phys_reg = PhysicalRegister::RFLAGS;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
-                            let hint = Hint {
-                                line: jmp.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&virt_reg).unwrap().insert(hint);
-                        }
-                    }
+                    Instruction::Jmp(_) => { /* Nothing to do here! */ }
                     Instruction::Lea(_) => { /* Nothing to do here! */ }
                     Instruction::Mov(_) => { /* Nothing to do here! */ }
                     Instruction::MovSx(_) => { /* Nothing to do here! */ }
                     Instruction::MovZx(_) => { /* Nothing to do here! */ }
                     Instruction::Mul(_) => { /* Nothing to do here! */ }
-                    Instruction::CMov(cmov) => {
-                        if let Operand::VirtualRegister(virt_reg) = cmov.get_condition() {
-                            let phys_reg = PhysicalRegister::RFLAGS;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
-                            let hint = Hint {
-                                line: cmov.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&virt_reg).unwrap().insert(hint);
-                        }
-                    }
+                    Instruction::CMov(_) => { /* Nothing to do here! */ }
                     Instruction::Ret(_) => { /* Nothing to do here! */ }
                     Instruction::Sub(_) => { /* Nothing to do here! */ }
                     Instruction::Push(_) => { /* Nothing to do here! */ }
@@ -619,10 +599,8 @@ impl LinearScanPass {
             // Step 3.1 for Linear Scan: Calculate free-until-position of each physical register
             //
             // IMPORTANT: The order of the `free_until_pos` is determined by the
-            // calling convention: Flags register first, preserved registers second and scratch registers last!
+            // calling convention: Preserved registers first and scratch registers second!
             let mut free_until_pos = vec![
-                // Flags register
-                RegisterPosition::new(PhysicalRegister::RFLAGS, usize::MAX),
                 // Preserved registers
                 RegisterPosition::new(PhysicalRegister::RBX, usize::MAX),
                 RegisterPosition::new(PhysicalRegister::R12, usize::MAX),
