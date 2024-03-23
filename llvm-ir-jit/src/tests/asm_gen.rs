@@ -1041,15 +1041,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: REQUIRES special Memory Attribute
-// compile_and_execute!(
-//     main_strcmp_3_opt,
-//     main_strcmp,
-//     Some("opt"),
-//     &["123", "123"],
-//     0,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    main_strcmp_3_opt,
+    main_strcmp,
+    Some("opt"),
+    &["123", "123"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     atoi_0,
