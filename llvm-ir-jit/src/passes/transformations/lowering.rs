@@ -21,6 +21,7 @@ use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
+use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::instructions::or::Or;
 use crate::instructions::phi::Phi;
@@ -782,6 +783,9 @@ impl Pass for LoweringPass {
                                 predicate = predicate.negate();
                             }
                             condition_to_predicate.insert(dst.clone(), predicate);
+
+                            // Mark dst as flags register
+                            self.curr_function_mut().mark_as_flag(VirtualRegister::try_from(dst.clone()).unwrap(), predicate.clone());
 
                             // Generate cmp instruction
                             let cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst ));

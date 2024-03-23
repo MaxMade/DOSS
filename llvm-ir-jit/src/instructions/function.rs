@@ -16,6 +16,7 @@ use crate::instructions::instruction::Instruction;
 use crate::instructions::label::Label;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::VirtualRegister;
+use crate::instructions::predicate::Predicate;
 
 use crate::instructions::instruction::LoweredInstruction;
 use crate::passes::analysis::lifetime::Line;
@@ -31,6 +32,7 @@ pub struct Function {
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
     parameter_virt_regs: BTreeMap<VirtualRegister, usize>,
+    predicate_virt_regs: BTreeMap<VirtualRegister, Predicate>,
     labels: Vec<Label>,
 }
 
@@ -86,6 +88,7 @@ impl Function {
             symbols: Vec::new(),
             virt_regs: Vec::new(),
             parameter_virt_regs: BTreeMap::new(),
+            predicate_virt_regs: BTreeMap::new(),
             labels: Vec::new(),
             basic_blocks: alloc::vec![ENTRY_BASIC_BLOCK.clone(), EXIT_BASIC_BLOCK.clone()],
         }
@@ -206,6 +209,18 @@ impl Function {
     /// Get position `virt_reg` if it is a parameter.
     pub fn get_pos_of_parameter(&self, virt_reg: VirtualRegister) -> Option<usize> {
         self.parameter_virt_regs.get(&virt_reg).copied()
+    }
+
+    /// Mark `virt_reg` als flags register for `predicate`.
+    pub fn mark_as_flag(&mut self, virt_reg: VirtualRegister, predicate: Predicate) {
+        if let Some(_) = self.predicate_virt_regs.insert(virt_reg, predicate) {
+            panic!("Same virtual register must not be associated with two different predicates");
+        }
+    }
+
+    /// Get [`Predicate`] for `virt_reg` (if it is a flags register).
+    pub fn get_flag(&mut self, virt_reg: &VirtualRegister) -> Option<Predicate> {
+        self.predicate_virt_regs.get(&virt_reg).cloned()
     }
 
     /// Get an (mutable) iterator over all basic_blocks in programm order (including
