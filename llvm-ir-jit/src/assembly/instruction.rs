@@ -19,6 +19,7 @@ use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
+use crate::assembly::setcc::SetCC;
 use crate::assembly::shift::SAL;
 use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
@@ -69,6 +70,8 @@ pub enum Instruction {
     SAL(SAL),
     /// `SAR` instruction.
     SAR(SAR),
+    /// `SETcc` instruction.
+    SetCC(SetCC),
     /// `SHL` instruction.
     SHL(SHL),
     /// `SHR` instruction.
@@ -98,6 +101,7 @@ impl Display for Instruction {
             Instruction::Sub(instruction) => write!(f, "{}", instruction),
             Instruction::SAL(instruction) => write!(f, "{}", instruction),
             Instruction::SAR(instruction) => write!(f, "{}", instruction),
+            Instruction::SetCC(instruction) => write!(f, "{}", instruction),
             Instruction::SHL(instruction) => write!(f, "{}", instruction),
             Instruction::SHR(instruction) => write!(f, "{}", instruction),
         }
