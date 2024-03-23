@@ -60,215 +60,10 @@ impl AsmGenPass {
     pub fn new() -> Self {
         Self {}
     }
-}
 
-struct AsmGenFnPass<'a> {
-    stack_frame: BTreeMap<&'a LirLocalSymbol, u32>,
-    labels: BTreeMap<LirLabel, AsmLabel>,
-}
-
-impl<'a> AsmGenFnPass<'a> {
-    fn new() -> Self {
-        Self {
-            stack_frame: BTreeMap::new(),
-            labels: BTreeMap::new(),
-        }
-    }
-
-    fn resolve_lir_operand(&self, jit: &JITCompiler, operand: LirOperand) -> AsmOperand {
-        match operand {
-            LirOperand::LocalSymbol(lir_local_symbol) => {
-                AsmOperand::Memory(self.resolve_lir_local_symbol(lir_local_symbol.clone()))
-            }
-            LirOperand::GlobalSymbol(lir_global_symbol) => AsmOperand::Symbol(
-                jit.assembly_global_symbols
-                    .get(lir_global_symbol.identifier.as_str())
-                    .unwrap()
-                    .clone(),
-            ),
-            LirOperand::FunctionSymbol(lir_function_symbol) => AsmOperand::Symbol(
-                Self::resolve_lir_function_symbol(lir_function_symbol.clone()),
-            ),
-            LirOperand::Label(lir_label) => AsmOperand::Label(self.resolve_lir_label(lir_label)),
-            LirOperand::Immediate(lir_immediate) => {
-                AsmOperand::Immediate(Self::resolve_lir_immediate(lir_immediate))
-            }
-            LirOperand::VirtualRegister(_) => {
-                panic!("The input (lowered) code must not contain any virtual registers!")
-            }
-            LirOperand::PhysicalRegister(lir_phys_reg) => {
-                AsmOperand::Register(Self::resolve_lir_phys_reg(lir_phys_reg))
-            }
-            LirOperand::VirtualRegisterIndirect(_) => {
-                panic!("The input (lowered) code must not contain any virtual registers!")
-            }
-            LirOperand::PhysicalRegisterIndirect(lir_phys_indirect) => {
-                let asm_phys_reg = match self.resolve_lir_operand(
-                    jit,
-                    LirOperand::PhysicalRegister(lir_phys_indirect.phys_reg),
-                ) {
-                    AsmOperand::Register(asm_phys_reg) => asm_phys_reg,
-                    _ => panic!("Expected physical register as part of PhysicalRegisterIndirect"),
-                };
-
-                let asm_operand = AsmOperand::Memory(AsmMemory::base(
-                    lir_phys_indirect.size as usize,
-                    asm_phys_reg,
-                ));
-                asm_operand
-            }
-            LirOperand::Blob(_) => todo!(),
-        }
-    }
-
-    fn resolve_lir_local_symbol(&self, lir_local_symbol: LirLocalSymbol) -> AsmMemory {
-        let offset = *self.stack_frame.get(&lir_local_symbol).unwrap();
-        AsmMemory::base_displacement(
-            lir_local_symbol.size as usize,
-            AsmRegister::RBP,
-            AsmImmediate::Immediate32(-i32::try_from(offset).unwrap()),
-        )
-    }
-
-    fn resolve_lir_function_symbol(lir_function_symbol: LirFunctionSymbol) -> AsmSymbol {
-        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16)
-    }
-
-    fn resolve_lir_label(&self, lir_label: LirLabel) -> AsmLabel {
-        match self.labels.get(&lir_label) {
-            Some(asm_label) => *asm_label,
-            None => panic!("Unable to find associated label for \"{}\"", lir_label),
-        }
-    }
-
-    fn resolve_lir_immediate(lir_immediate: LirImmediate) -> AsmImmediate {
-        match lir_immediate {
-            crate::instructions::operand::Immediate::Imm8(value) => {
-                AsmImmediate::Immediate8(value as _)
-            }
-            crate::instructions::operand::Immediate::Imm16(value) => {
-                AsmImmediate::Immediate16(value as _)
-            }
-            crate::instructions::operand::Immediate::Imm32(value) => {
-                AsmImmediate::Immediate32(value as _)
-            }
-            crate::instructions::operand::Immediate::Imm64(value) => {
-                AsmImmediate::Immediate64(value as _)
-            }
-        }
-    }
-
-    fn resolve_lir_phys_reg(lir_phys_reg: LirPhysRegister) -> AsmRegister {
-        match lir_phys_reg {
-            crate::instructions::operand::PhysicalRegister::RAX => AsmRegister::RAX,
-            crate::instructions::operand::PhysicalRegister::RBX => AsmRegister::RBX,
-            crate::instructions::operand::PhysicalRegister::RCX => AsmRegister::RCX,
-            crate::instructions::operand::PhysicalRegister::RDX => AsmRegister::RDX,
-            crate::instructions::operand::PhysicalRegister::RDI => AsmRegister::RDI,
-            crate::instructions::operand::PhysicalRegister::RSI => AsmRegister::RSI,
-            crate::instructions::operand::PhysicalRegister::RBP => AsmRegister::RBP,
-            crate::instructions::operand::PhysicalRegister::RSP => AsmRegister::RSP,
-            crate::instructions::operand::PhysicalRegister::R8 => AsmRegister::R8,
-            crate::instructions::operand::PhysicalRegister::R9 => AsmRegister::R9,
-            crate::instructions::operand::PhysicalRegister::R10 => AsmRegister::R10,
-            crate::instructions::operand::PhysicalRegister::R11 => AsmRegister::R11,
-            crate::instructions::operand::PhysicalRegister::R12 => AsmRegister::R12,
-            crate::instructions::operand::PhysicalRegister::R13 => AsmRegister::R13,
-            crate::instructions::operand::PhysicalRegister::R14 => AsmRegister::R14,
-            crate::instructions::operand::PhysicalRegister::R15 => AsmRegister::R15,
-            crate::instructions::operand::PhysicalRegister::EAX => AsmRegister::EAX,
-            crate::instructions::operand::PhysicalRegister::EBX => AsmRegister::EBX,
-            crate::instructions::operand::PhysicalRegister::ECX => AsmRegister::ECX,
-            crate::instructions::operand::PhysicalRegister::EDX => AsmRegister::EDX,
-            crate::instructions::operand::PhysicalRegister::EDI => AsmRegister::EDI,
-            crate::instructions::operand::PhysicalRegister::ESI => AsmRegister::ESI,
-            crate::instructions::operand::PhysicalRegister::EBP => AsmRegister::EBP,
-            crate::instructions::operand::PhysicalRegister::ESP => AsmRegister::ESP,
-            crate::instructions::operand::PhysicalRegister::AX => AsmRegister::AX,
-            crate::instructions::operand::PhysicalRegister::BX => AsmRegister::BX,
-            crate::instructions::operand::PhysicalRegister::CX => AsmRegister::CX,
-            crate::instructions::operand::PhysicalRegister::DX => AsmRegister::DX,
-            crate::instructions::operand::PhysicalRegister::DI => AsmRegister::DI,
-            crate::instructions::operand::PhysicalRegister::SI => AsmRegister::SI,
-            crate::instructions::operand::PhysicalRegister::BP => AsmRegister::BP,
-            crate::instructions::operand::PhysicalRegister::SP => AsmRegister::SP,
-            crate::instructions::operand::PhysicalRegister::AL => AsmRegister::AL,
-            crate::instructions::operand::PhysicalRegister::BL => AsmRegister::BL,
-            crate::instructions::operand::PhysicalRegister::CL => AsmRegister::CL,
-            crate::instructions::operand::PhysicalRegister::DL => AsmRegister::DL,
-            crate::instructions::operand::PhysicalRegister::AH => AsmRegister::AH,
-            crate::instructions::operand::PhysicalRegister::BH => AsmRegister::BH,
-            crate::instructions::operand::PhysicalRegister::CH => AsmRegister::CH,
-            crate::instructions::operand::PhysicalRegister::DH => AsmRegister::DH,
-            crate::instructions::operand::PhysicalRegister::R8D => AsmRegister::R8D,
-            crate::instructions::operand::PhysicalRegister::R9D => AsmRegister::R9D,
-            crate::instructions::operand::PhysicalRegister::R10D => AsmRegister::R10D,
-            crate::instructions::operand::PhysicalRegister::R11D => AsmRegister::R11D,
-            crate::instructions::operand::PhysicalRegister::R12D => AsmRegister::R12D,
-            crate::instructions::operand::PhysicalRegister::R13D => AsmRegister::R13D,
-            crate::instructions::operand::PhysicalRegister::R14D => AsmRegister::R14D,
-            crate::instructions::operand::PhysicalRegister::R15D => AsmRegister::R15D,
-            crate::instructions::operand::PhysicalRegister::R8W => AsmRegister::R8W,
-            crate::instructions::operand::PhysicalRegister::R9W => AsmRegister::R9W,
-            crate::instructions::operand::PhysicalRegister::R10W => AsmRegister::R10W,
-            crate::instructions::operand::PhysicalRegister::R11W => AsmRegister::R11W,
-            crate::instructions::operand::PhysicalRegister::R12W => AsmRegister::R12W,
-            crate::instructions::operand::PhysicalRegister::R13W => AsmRegister::R13W,
-            crate::instructions::operand::PhysicalRegister::R14W => AsmRegister::R14W,
-            crate::instructions::operand::PhysicalRegister::R15W => AsmRegister::R15W,
-            crate::instructions::operand::PhysicalRegister::SIL => AsmRegister::SIL,
-            crate::instructions::operand::PhysicalRegister::DIL => AsmRegister::DIL,
-            crate::instructions::operand::PhysicalRegister::BPL => AsmRegister::BPL,
-            crate::instructions::operand::PhysicalRegister::SPL => AsmRegister::SPL,
-            crate::instructions::operand::PhysicalRegister::R8B => AsmRegister::R8B,
-            crate::instructions::operand::PhysicalRegister::R9B => AsmRegister::R9B,
-            crate::instructions::operand::PhysicalRegister::R10B => AsmRegister::R10B,
-            crate::instructions::operand::PhysicalRegister::R11B => AsmRegister::R11B,
-            crate::instructions::operand::PhysicalRegister::R12B => AsmRegister::R12B,
-            crate::instructions::operand::PhysicalRegister::R13B => AsmRegister::R13B,
-            crate::instructions::operand::PhysicalRegister::R14B => AsmRegister::R14B,
-            crate::instructions::operand::PhysicalRegister::R15B => AsmRegister::R15B,
-            _ => {
-                panic!(
-                    "Address the {} directly is currently not supported!",
-                    lir_phys_reg
-                );
-            }
-        }
-    }
-
-    fn resolve_predicate(&self, lir_predicate: LirPredicate) -> AsmCondition {
-        match lir_predicate {
-            LirPredicate::Eq => AsmCondition::E,
-            LirPredicate::Ne => AsmCondition::NE,
-            LirPredicate::Gt => AsmCondition::G,
-            LirPredicate::Ge => AsmCondition::GE,
-            LirPredicate::Lt => AsmCondition::L,
-            LirPredicate::Le => AsmCondition::LE,
-        }
-    }
-}
-
-impl Pass for AsmGenPass {
-    fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[PassIdentifier::AsmGeneration]
-    }
-
-    fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[
-            PassIdentifier::Lowering,
-            PassIdentifier::RegisterAllocation,
-            PassIdentifier::SSADeconstruction,
-        ]
-    }
-
-    fn requires_invalidation(&self) -> bool {
-        false
-    }
-
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn generate_asm_global_symbols(&self, jit: &mut JITCompiler) {
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
-            log::info!(
+            log::debug!(
                 "Generate assembly for global symbol \"{}\"",
                 lir_global_symbol.identifier
             );
@@ -296,11 +91,13 @@ impl Pass for AsmGenPass {
 
             jit.assembly_global_symbols.insert(asm_symbol);
         }
+    }
 
+    fn generate_asm_global_functions(&self, jit: &mut JITCompiler) {
         let mut assembly = BTreeMap::new();
         let mut label_count = 0;
         for func in jit.lowered_functions.iter() {
-            log::info!("Generate assembly for function \"{}\"", func.identifier);
+            log::debug!("Generate assembly for function \"{}\"", func.identifier);
 
             // Generate function specific `AsmGenFnPass`
             let mut fn_pass = AsmGenFnPass::new();
@@ -626,6 +423,221 @@ impl Pass for AsmGenPass {
         }
 
         jit.assembly_functions = assembly;
+    }
+}
+
+struct AsmGenFnPass<'a> {
+    stack_frame: BTreeMap<&'a LirLocalSymbol, u32>,
+    labels: BTreeMap<LirLabel, AsmLabel>,
+}
+
+impl<'a> AsmGenFnPass<'a> {
+    fn new() -> Self {
+        Self {
+            stack_frame: BTreeMap::new(),
+            labels: BTreeMap::new(),
+        }
+    }
+
+    fn resolve_lir_operand(&self, jit: &JITCompiler, operand: LirOperand) -> AsmOperand {
+        match operand {
+            LirOperand::LocalSymbol(lir_local_symbol) => {
+                AsmOperand::Memory(self.resolve_lir_local_symbol(lir_local_symbol.clone()))
+            }
+            LirOperand::GlobalSymbol(lir_global_symbol) => AsmOperand::Symbol(
+                jit.assembly_global_symbols
+                    .get(lir_global_symbol.identifier.as_str())
+                    .unwrap()
+                    .clone(),
+            ),
+            LirOperand::FunctionSymbol(lir_function_symbol) => AsmOperand::Symbol(
+                Self::resolve_lir_function_symbol(lir_function_symbol.clone()),
+            ),
+            LirOperand::Label(lir_label) => AsmOperand::Label(self.resolve_lir_label(lir_label)),
+            LirOperand::Immediate(lir_immediate) => {
+                AsmOperand::Immediate(Self::resolve_lir_immediate(lir_immediate))
+            }
+            LirOperand::VirtualRegister(_) => {
+                panic!("The input (lowered) code must not contain any virtual registers!")
+            }
+            LirOperand::PhysicalRegister(lir_phys_reg) => {
+                AsmOperand::Register(Self::resolve_lir_phys_reg(lir_phys_reg))
+            }
+            LirOperand::VirtualRegisterIndirect(_) => {
+                panic!("The input (lowered) code must not contain any virtual registers!")
+            }
+            LirOperand::PhysicalRegisterIndirect(lir_phys_indirect) => {
+                let asm_phys_reg = match self.resolve_lir_operand(
+                    jit,
+                    LirOperand::PhysicalRegister(lir_phys_indirect.phys_reg),
+                ) {
+                    AsmOperand::Register(asm_phys_reg) => asm_phys_reg,
+                    _ => panic!("Expected physical register as part of PhysicalRegisterIndirect"),
+                };
+
+                let asm_operand = AsmOperand::Memory(AsmMemory::base(
+                    lir_phys_indirect.size as usize,
+                    asm_phys_reg,
+                ));
+                asm_operand
+            }
+            LirOperand::Blob(_) => todo!(),
+        }
+    }
+
+    fn resolve_lir_local_symbol(&self, lir_local_symbol: LirLocalSymbol) -> AsmMemory {
+        let offset = *self.stack_frame.get(&lir_local_symbol).unwrap();
+        AsmMemory::base_displacement(
+            lir_local_symbol.size as usize,
+            AsmRegister::RBP,
+            AsmImmediate::Immediate32(-i32::try_from(offset).unwrap()),
+        )
+    }
+
+    fn resolve_lir_function_symbol(lir_function_symbol: LirFunctionSymbol) -> AsmSymbol {
+        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16)
+    }
+
+    fn resolve_lir_label(&self, lir_label: LirLabel) -> AsmLabel {
+        match self.labels.get(&lir_label) {
+            Some(asm_label) => *asm_label,
+            None => panic!("Unable to find associated label for \"{}\"", lir_label),
+        }
+    }
+
+    fn resolve_lir_immediate(lir_immediate: LirImmediate) -> AsmImmediate {
+        match lir_immediate {
+            crate::instructions::operand::Immediate::Imm8(value) => {
+                AsmImmediate::Immediate8(value as _)
+            }
+            crate::instructions::operand::Immediate::Imm16(value) => {
+                AsmImmediate::Immediate16(value as _)
+            }
+            crate::instructions::operand::Immediate::Imm32(value) => {
+                AsmImmediate::Immediate32(value as _)
+            }
+            crate::instructions::operand::Immediate::Imm64(value) => {
+                AsmImmediate::Immediate64(value as _)
+            }
+        }
+    }
+
+    fn resolve_lir_phys_reg(lir_phys_reg: LirPhysRegister) -> AsmRegister {
+        match lir_phys_reg {
+            crate::instructions::operand::PhysicalRegister::RAX => AsmRegister::RAX,
+            crate::instructions::operand::PhysicalRegister::RBX => AsmRegister::RBX,
+            crate::instructions::operand::PhysicalRegister::RCX => AsmRegister::RCX,
+            crate::instructions::operand::PhysicalRegister::RDX => AsmRegister::RDX,
+            crate::instructions::operand::PhysicalRegister::RDI => AsmRegister::RDI,
+            crate::instructions::operand::PhysicalRegister::RSI => AsmRegister::RSI,
+            crate::instructions::operand::PhysicalRegister::RBP => AsmRegister::RBP,
+            crate::instructions::operand::PhysicalRegister::RSP => AsmRegister::RSP,
+            crate::instructions::operand::PhysicalRegister::R8 => AsmRegister::R8,
+            crate::instructions::operand::PhysicalRegister::R9 => AsmRegister::R9,
+            crate::instructions::operand::PhysicalRegister::R10 => AsmRegister::R10,
+            crate::instructions::operand::PhysicalRegister::R11 => AsmRegister::R11,
+            crate::instructions::operand::PhysicalRegister::R12 => AsmRegister::R12,
+            crate::instructions::operand::PhysicalRegister::R13 => AsmRegister::R13,
+            crate::instructions::operand::PhysicalRegister::R14 => AsmRegister::R14,
+            crate::instructions::operand::PhysicalRegister::R15 => AsmRegister::R15,
+            crate::instructions::operand::PhysicalRegister::EAX => AsmRegister::EAX,
+            crate::instructions::operand::PhysicalRegister::EBX => AsmRegister::EBX,
+            crate::instructions::operand::PhysicalRegister::ECX => AsmRegister::ECX,
+            crate::instructions::operand::PhysicalRegister::EDX => AsmRegister::EDX,
+            crate::instructions::operand::PhysicalRegister::EDI => AsmRegister::EDI,
+            crate::instructions::operand::PhysicalRegister::ESI => AsmRegister::ESI,
+            crate::instructions::operand::PhysicalRegister::EBP => AsmRegister::EBP,
+            crate::instructions::operand::PhysicalRegister::ESP => AsmRegister::ESP,
+            crate::instructions::operand::PhysicalRegister::AX => AsmRegister::AX,
+            crate::instructions::operand::PhysicalRegister::BX => AsmRegister::BX,
+            crate::instructions::operand::PhysicalRegister::CX => AsmRegister::CX,
+            crate::instructions::operand::PhysicalRegister::DX => AsmRegister::DX,
+            crate::instructions::operand::PhysicalRegister::DI => AsmRegister::DI,
+            crate::instructions::operand::PhysicalRegister::SI => AsmRegister::SI,
+            crate::instructions::operand::PhysicalRegister::BP => AsmRegister::BP,
+            crate::instructions::operand::PhysicalRegister::SP => AsmRegister::SP,
+            crate::instructions::operand::PhysicalRegister::AL => AsmRegister::AL,
+            crate::instructions::operand::PhysicalRegister::BL => AsmRegister::BL,
+            crate::instructions::operand::PhysicalRegister::CL => AsmRegister::CL,
+            crate::instructions::operand::PhysicalRegister::DL => AsmRegister::DL,
+            crate::instructions::operand::PhysicalRegister::AH => AsmRegister::AH,
+            crate::instructions::operand::PhysicalRegister::BH => AsmRegister::BH,
+            crate::instructions::operand::PhysicalRegister::CH => AsmRegister::CH,
+            crate::instructions::operand::PhysicalRegister::DH => AsmRegister::DH,
+            crate::instructions::operand::PhysicalRegister::R8D => AsmRegister::R8D,
+            crate::instructions::operand::PhysicalRegister::R9D => AsmRegister::R9D,
+            crate::instructions::operand::PhysicalRegister::R10D => AsmRegister::R10D,
+            crate::instructions::operand::PhysicalRegister::R11D => AsmRegister::R11D,
+            crate::instructions::operand::PhysicalRegister::R12D => AsmRegister::R12D,
+            crate::instructions::operand::PhysicalRegister::R13D => AsmRegister::R13D,
+            crate::instructions::operand::PhysicalRegister::R14D => AsmRegister::R14D,
+            crate::instructions::operand::PhysicalRegister::R15D => AsmRegister::R15D,
+            crate::instructions::operand::PhysicalRegister::R8W => AsmRegister::R8W,
+            crate::instructions::operand::PhysicalRegister::R9W => AsmRegister::R9W,
+            crate::instructions::operand::PhysicalRegister::R10W => AsmRegister::R10W,
+            crate::instructions::operand::PhysicalRegister::R11W => AsmRegister::R11W,
+            crate::instructions::operand::PhysicalRegister::R12W => AsmRegister::R12W,
+            crate::instructions::operand::PhysicalRegister::R13W => AsmRegister::R13W,
+            crate::instructions::operand::PhysicalRegister::R14W => AsmRegister::R14W,
+            crate::instructions::operand::PhysicalRegister::R15W => AsmRegister::R15W,
+            crate::instructions::operand::PhysicalRegister::SIL => AsmRegister::SIL,
+            crate::instructions::operand::PhysicalRegister::DIL => AsmRegister::DIL,
+            crate::instructions::operand::PhysicalRegister::BPL => AsmRegister::BPL,
+            crate::instructions::operand::PhysicalRegister::SPL => AsmRegister::SPL,
+            crate::instructions::operand::PhysicalRegister::R8B => AsmRegister::R8B,
+            crate::instructions::operand::PhysicalRegister::R9B => AsmRegister::R9B,
+            crate::instructions::operand::PhysicalRegister::R10B => AsmRegister::R10B,
+            crate::instructions::operand::PhysicalRegister::R11B => AsmRegister::R11B,
+            crate::instructions::operand::PhysicalRegister::R12B => AsmRegister::R12B,
+            crate::instructions::operand::PhysicalRegister::R13B => AsmRegister::R13B,
+            crate::instructions::operand::PhysicalRegister::R14B => AsmRegister::R14B,
+            crate::instructions::operand::PhysicalRegister::R15B => AsmRegister::R15B,
+            _ => {
+                panic!(
+                    "Address the {} directly is currently not supported!",
+                    lir_phys_reg
+                );
+            }
+        }
+    }
+
+    fn resolve_predicate(&self, lir_predicate: LirPredicate) -> AsmCondition {
+        match lir_predicate {
+            LirPredicate::Eq => AsmCondition::E,
+            LirPredicate::Ne => AsmCondition::NE,
+            LirPredicate::Gt => AsmCondition::G,
+            LirPredicate::Ge => AsmCondition::GE,
+            LirPredicate::Lt => AsmCondition::L,
+            LirPredicate::Le => AsmCondition::LE,
+        }
+    }
+}
+
+impl Pass for AsmGenPass {
+    fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
+        &[PassIdentifier::AsmGeneration]
+    }
+
+    fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
+        &[
+            PassIdentifier::Lowering,
+            PassIdentifier::RegisterAllocation,
+            PassIdentifier::SSADeconstruction,
+        ]
+    }
+
+    fn requires_invalidation(&self) -> bool {
+        false
+    }
+
+    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+        // Step 1: Generate assembly for global symbols
+        log::info!("Generate assembly for global symbols");
+        self.generate_asm_global_symbols(jit);
+
+        // Step 2: Generate assembly for functions
+        log::info!("Generate assembly for global functions");
+        self.generate_asm_global_functions(jit);
 
         Ok(())
     }
