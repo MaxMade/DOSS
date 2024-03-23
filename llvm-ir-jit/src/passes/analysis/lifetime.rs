@@ -532,10 +532,13 @@ impl Pass for LifetimePass {
                 // The Phi functions of the successors contribute to the initial live set. For each
                 // phi function, the input operand corresponding to `basic block` is added to the
                 // live set.
+                //
+                // XXX: If a branch is not taken, an additional basic block with an JMP instruction to
+                // the subsequent basic block is inserted. This breaks the original others
+                // assumption of phi functions. Thus, a work-around is used...
                 let label = basic_block.label();
-                for successor in cfg.successors.get(&basic_block.id).unwrap().iter() {
-                    let successor = func.basic_block_by_id(*successor);
-                    for phi in successor.phi() {
+                for basic_block in func.regular_basic_blocks() {
+                    for phi in basic_block.phi() {
                         for (src_label, src_operand) in phi.get_srcs() {
                             if src_label == label {
                                 match src_operand {
