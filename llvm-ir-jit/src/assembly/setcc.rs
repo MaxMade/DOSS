@@ -1,0 +1,26 @@
+//! x86_64 `SETCC` instructions
+
+use core::fmt::Display;
+
+use crate::assembly::condition::Condition;
+use crate::assembly::operand::Operands;
+
+/// `SETCC` instruction
+#[derive(Debug, Clone)]
+pub struct SetCC {
+    dst: Operands,
+    condition: Condition,
+}
+
+impl SetCC {
+    /// Create a new `SETCC` instruction.
+    pub const fn new(condition: Condition, dst: Operands) -> Self {
+        Self { dst, condition }
+    }
+}
+
+impl Display for SetCC {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "set{} {}", self.condition, self.dst)
+    }
+}
