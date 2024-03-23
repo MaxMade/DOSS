@@ -69,6 +69,25 @@ pub struct LocalSymbol {
     pub alignment: u32,
 }
 
+impl TryFrom<Operand> for LocalSymbol {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(local_symbol) => Ok(local_symbol.clone()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
+}
+
 impl Display for LocalSymbol {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, ".local_{}", self.identifier)
@@ -114,6 +133,25 @@ pub struct GlobalSymbol {
     pub initializer: Vec<Operand>,
 }
 
+impl TryFrom<Operand> for GlobalSymbol {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(global_symbol) => Ok(global_symbol.clone()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
+}
+
 impl Display for GlobalSymbol {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.identifier)
@@ -151,6 +189,25 @@ impl Hash for GlobalSymbol {
 pub struct FunctionSymbol {
     /// Actual symbol of the register.
     pub identifier: String,
+}
+
+impl TryFrom<Operand> for FunctionSymbol {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(function_symbol) => Ok(function_symbol.clone()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
 }
 
 impl Display for FunctionSymbol {
@@ -196,6 +253,25 @@ pub enum Immediate {
     Imm32(u32),
     /// 64-bit immediate value.
     Imm64(u64),
+}
+
+impl TryFrom<Operand> for Immediate {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(immediate) => Ok(immediate.clone()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
 }
 
 impl From<usize> for Immediate {
@@ -801,6 +877,25 @@ impl PhysicalRegister {
     }
 }
 
+impl TryFrom<Operand> for PhysicalRegister {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(phys_reg) => Ok(phys_reg),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
+}
+
 impl Display for PhysicalRegister {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
@@ -1056,6 +1151,25 @@ pub struct VirtualRegister {
     pub size: u32,
 }
 
+impl TryFrom<Operand> for VirtualRegister {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(virt_reg) => Ok(virt_reg),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
+}
+
 impl Display for VirtualRegister {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "%v{}", self.identifier)
@@ -1097,6 +1211,25 @@ pub struct VirtualRegisterIndirect {
     pub size: u32,
 }
 
+impl TryFrom<Operand> for VirtualRegisterIndirect {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(virt_reg_indir) => Ok(virt_reg_indir),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
+}
+
 impl Display for VirtualRegisterIndirect {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "({})", self.virt_reg)
@@ -1136,6 +1269,25 @@ pub struct PhysicalRegisterIndirect {
     pub phys_reg: PhysicalRegister,
     /// Size of .
     pub size: u32,
+}
+
+impl TryFrom<Operand> for PhysicalRegisterIndirect {
+    type Error = ();
+
+    fn try_from(value: Operand) -> Result<Self, Self::Error> {
+        match value {
+            Operand::LocalSymbol(_) => Err(()),
+            Operand::GlobalSymbol(_) => Err(()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(_) => Err(()),
+            Operand::VirtualRegister(_) => Err(()),
+            Operand::PhysicalRegister(_) => Err(()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(phys_reg_indir) => Ok(phys_reg_indir.clone()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
 }
 
 impl Display for PhysicalRegisterIndirect {
