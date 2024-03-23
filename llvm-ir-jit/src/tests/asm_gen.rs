@@ -1028,7 +1028,7 @@ compile_and_execute!(
 // );
 
 compile_and_execute!(
-    atoi,
+    atoi_0,
     atoi,
     None::<&str>,
     &["0"],
@@ -1037,7 +1037,7 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    atoi_dbg,
+    atoi_0_dbg,
     atoi,
     Some("dbg"),
     &["0"],
@@ -1046,10 +1046,64 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    atoi_opt,
+    atoi_0_opt,
     atoi,
     Some("opt"),
     &["0"],
     0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_1,
+    atoi,
+    None::<&str>,
+    &["42"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_1_dbg,
+    atoi,
+    Some("dbg"),
+    &["42"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_1_opt,
+    atoi,
+    Some("opt"),
+    &["42"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_2,
+    atoi,
+    None::<&str>,
+    &["-2"],
+    254,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_2_dbg,
+    atoi,
+    Some("dbg"),
+    &["-2"],
+    254,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    atoi_2_opt,
+    atoi,
+    Some("opt"),
+    &["-2"],
+    254,
     llvm_ir_symbol_map::SymbolMap::new()
 );
