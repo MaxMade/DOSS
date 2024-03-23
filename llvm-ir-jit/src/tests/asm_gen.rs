@@ -91,12 +91,9 @@ macro_rules! compile_and_execute {
             let input_bc_str =
                 std::format!("./test_inputs/{}/test{}.bc", stringify!($test_name), suffix);
             let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", stringify!($test_name));
-            let output_asm_str =
-                std::format!("./test_outputs/{}.S", stringify!($fn_name));
-            let output_elf_str =
-                std::format!("./test_outputs/{}.elf", stringify!($fn_name));
-            let output_txt_str =
-                std::format!("./test_outputs/{}.txt", stringify!($fn_name));
+            let output_asm_str = std::format!("./test_outputs/{}.S", stringify!($fn_name));
+            let output_elf_str = std::format!("./test_outputs/{}.elf", stringify!($fn_name));
+            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
             let input_bc_path = Path::new(input_bc_str.as_str());
             let input_txt_path = Path::new(input_txt_str.as_str());
             let output_asm_path = Path::new(output_asm_str.as_str());

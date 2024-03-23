@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
+use crate::instructions::predicate::Predicate;
 
 /// `CMP` instructions
 #[derive(Debug, Clone)]
@@ -16,6 +17,8 @@ pub struct Cmp {
     right_src: Operand,
     /// Destination operand.
     dst: Operand,
+    /// Predicate
+    predicate: Predicate,
 }
 
 impl Display for Cmp {
@@ -30,13 +33,29 @@ impl Display for Cmp {
 
 impl Cmp {
     /// Create a new lowered `Add` instruction.
-    pub const fn new(left_src: Operand, right_src: Operand, dst: Operand) -> Self {
+    pub const fn new(
+        left_src: Operand,
+        right_src: Operand,
+        dst: Operand,
+        predicate: Predicate,
+    ) -> Self {
         Self {
             idx: 0,
             left_src,
             right_src,
             dst,
+            predicate,
         }
+    }
+
+    /// Get requested [`Predicate`].
+    pub fn get_predicate(&self) -> Predicate {
+        self.predicate
+    }
+
+    /// Set requested `predicate`.
+    pub fn set_predicate(&mut self, predicate: Predicate) {
+        self.predicate = predicate
     }
 
     /// Set destination operand
