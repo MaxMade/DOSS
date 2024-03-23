@@ -2,11 +2,12 @@
 //! `@llvm.memset`, etc.
 
 use alloc::string::ToString;
-use alloc::vec::Vec;
 
 use crate::assembly::add::Add;
+use crate::assembly::basic_block::BasicBlock;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
+use crate::assembly::function::Function;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::mov::Mov;
@@ -51,15 +52,21 @@ impl Pass for IntrinsicPass {
         &mut self,
         jit: &mut crate::jit::JITCompiler,
     ) -> Result<(), crate::passes::pass::PassError> {
+        // Get total number of labels
         let mut num_labels = 0;
-        for func in jit.assembly_functions.values() {
-            for inst in func {
-                if let Instruction::Label(label) = inst {
-                    num_labels = usize::max(num_labels, (*label).into());
+        for func in jit.assembly_functions.iter() {
+            for basic_block in func.basic_blocks() {
+                for instruction in basic_block.instructions() {
+                    if let Instruction::Label(label) = instruction {
+                        num_labels = usize::max(num_labels, (*label).into());
+                    }
                 }
             }
         }
         num_labels += 1;
+
+        // Create empty function
+        let mut function = Function::new("llvm.memcpy.p0.p0.i64".to_string(), false);
 
         // TODO: Optimize me based on collected runtime knowledge
         // memcpy:
@@ -130,43 +137,48 @@ impl Pass for IntrinsicPass {
         let mem_rax = Operands::Memory(Memory::base(8, Register::RAX));
         let mem_rdx = Operands::Memory(Memory::base(8, Register::RDX));
 
-        let mut instructions = Vec::new();
-        instructions.push(Instruction::Push(Push::new(rbp.clone())));
-        instructions.push(Instruction::Mov(Mov::new(rsp.clone(), rbp.clone())));
-        instructions.push(Instruction::Sub(Sub::new(imm_neg_40.clone(), rsp.clone())));
-        instructions.push(Instruction::Mov(Mov::new(rdi.clone(), local_0.clone())));
-        instructions.push(Instruction::Mov(Mov::new(rsi.clone(), local_1.clone())));
-        instructions.push(Instruction::Mov(Mov::new(rdx.clone(), local_2.clone())));
-        instructions.push(Instruction::Mov(Mov::new(imm_0.clone(), local_3.clone())));
-        instructions.push(Instruction::Jmp(Jmp::new(label_2.clone(), None)));
+        let mut basic_block = BasicBlock::new();
+        basic_block.append_instruction(Instruction::Push(Push::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rsp.clone(), rbp.clone())));
+        basic_block.append_instruction(Instruction::Sub(Sub::new(imm_neg_40.clone(), rsp.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rdi.clone(), local_0.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rsi.clone(), local_1.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rdx.clone(), local_2.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(imm_0.clone(), local_3.clone())));
+        basic_block.append_instruction(Instruction::Jmp(Jmp::new(label_2.clone(), None)));
+        function.append_basic_block(basic_block);
 
-        instructions.push(Instruction::Label(raw_label_3));
-        instructions.push(Instruction::Mov(Mov::new(local_1.clone(), rdx.clone())));
-        instructions.push(Instruction::Mov(Mov::new(local_3.clone(), rax.clone())));
-        instructions.push(Instruction::Add(Add::new(rdx.clone(), rax.clone())));
-        instructions.push(Instruction::Mov(Mov::new(local_0.clone(), rcx.clone())));
-        instructions.push(Instruction::Mov(Mov::new(local_3.clone(), rdx.clone())));
-        instructions.push(Instruction::Add(Add::new(rcx.clone(), rdx.clone())));
-        instructions.push(Instruction::MovZX(MovZX::new(mem_rax, eax.clone())));
-        instructions.push(Instruction::Mov(Mov::new(al.clone(), mem_rdx.clone())));
-        instructions.push(Instruction::Add(Add::new(imm_1.clone(), local_3.clone())));
+        let mut basic_block = BasicBlock::new();
+        basic_block.append_instruction(Instruction::Push(Push::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Label(raw_label_3));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(local_1.clone(), rdx.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(local_3.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Add(Add::new(rdx.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(local_0.clone(), rcx.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(local_3.clone(), rdx.clone())));
+        basic_block.append_instruction(Instruction::Add(Add::new(rcx.clone(), rdx.clone())));
+        basic_block.append_instruction(Instruction::MovZX(MovZX::new(mem_rax, eax.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(al.clone(), mem_rdx.clone())));
+        basic_block.append_instruction(Instruction::Add(Add::new(imm_1.clone(), local_3.clone())));
+        function.append_basic_block(basic_block);
 
-        instructions.push(Instruction::Label(raw_label_2));
-        instructions.push(Instruction::Mov(Mov::new(local_3.clone(), rax.clone())));
-        instructions.push(Instruction::Cmp(Cmp::new(rax.clone(), local_2.clone())));
-        instructions.push(Instruction::Jmp(Jmp::new(
+        let mut basic_block = BasicBlock::new();
+        basic_block.append_instruction(Instruction::Label(raw_label_2));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(local_3.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Cmp(Cmp::new(rax.clone(), local_2.clone())));
+        basic_block.append_instruction(Instruction::Jmp(Jmp::new(
             label_3.clone(),
             Some(Condition::L),
         )));
-        instructions.push(Instruction::Mov(Mov::new(local_0.clone(), rax.clone())));
-        instructions.push(Instruction::Mov(Mov::new(rbp.clone(), rsp.clone())));
-        instructions.push(Instruction::Pop(Pop::new(rbp.clone())));
-        instructions.push(Instruction::Ret(Ret::new()));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(local_0.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rbp.clone(), rsp.clone())));
+        basic_block.append_instruction(Instruction::Pop(Pop::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Ret(Ret::new()));
+        function.append_basic_block(basic_block);
 
         _ = num_labels;
 
-        jit.assembly_functions
-            .insert("llvm.memcpy.p0.p0.i64".to_string(), instructions.clone());
+        jit.assembly_functions.insert(function);
 
         Ok(())
     }

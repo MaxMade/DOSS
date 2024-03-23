@@ -5,10 +5,12 @@ pub mod operand;
 
 pub mod add;
 pub mod and;
+pub mod basic_block;
 pub mod call;
 pub mod cmov;
 pub mod cmp;
 pub mod condition;
+pub mod function;
 pub mod imul;
 pub mod jmp;
 pub mod lea;

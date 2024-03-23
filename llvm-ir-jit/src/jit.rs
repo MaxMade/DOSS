@@ -9,6 +9,7 @@ use alloc::fmt;
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
+use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::instructions::basic_block::{ENTRY_BASIC_BLOCK_ID, EXIT_BASIC_BLOCK_ID};
@@ -51,7 +52,7 @@ pub struct JITCompiler {
     pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetimes>,
 
     /// Generated assembler
-    pub(crate) assembly_functions: BTreeMap<FunctionIdentifer, Vec<AsmInstruction>>,
+    pub(crate) assembly_functions: BTreeSet<AsmFunction>,
 
     /// Generated assembler
     pub(crate) assembly_global_symbols: BTreeSet<AsmSymbol>,
@@ -87,7 +88,7 @@ impl<'a> JITCompiler {
             doms: BTreeMap::new(),
             loops: BTreeMap::new(),
             lifetimes: BTreeMap::new(),
-            assembly_functions: BTreeMap::new(),
+            assembly_functions: BTreeSet::new(),
             assembly_global_symbols: BTreeSet::new(),
         }
     }
@@ -468,16 +469,18 @@ impl<'a> JITCompiler {
 
         // Dump functions
         writeln!(writer, ".text").unwrap();
-        for (func, assembly) in self.assembly_functions.iter() {
-            writeln!(writer, "{}:", func).unwrap();
+        for func in self.assembly_functions.iter() {
+            writeln!(writer, "{}:", func.identifier()).unwrap();
 
-            for instruction in assembly {
-                match instruction {
-                    AsmInstruction::Label(_) => {
-                        writeln!(writer, "  {}:", instruction).unwrap();
-                    }
-                    _ => {
-                        writeln!(writer, "    {}", instruction).unwrap();
+            for basic_block in func.basic_blocks() {
+                for instruction in basic_block.instructions() {
+                    match instruction {
+                        AsmInstruction::Label(_) => {
+                            writeln!(writer, "  {}:", instruction).unwrap();
+                        }
+                        _ => {
+                            writeln!(writer, "    {}", instruction).unwrap();
+                        }
                     }
                 }
             }
