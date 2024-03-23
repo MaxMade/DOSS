@@ -537,6 +537,33 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
+    main_mul,
+    main_mul,
+    None::<&str>,
+    &["foo", "bar"],
+    189,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_mul_dbg,
+    main_mul,
+    Some("dbg"),
+    &["foo", "bar"],
+    189,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_mul_opt,
+    main_mul,
+    Some("opt"),
+    &["foo", "bar"],
+    189,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
     main_or,
     main_or,
     None::<&str>,
