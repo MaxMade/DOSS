@@ -805,12 +805,10 @@ impl LinearScanPass {
                     Some(used_regs_successor) => used_regs_successor,
                     None => {
                         let mut used_regs_successor = BTreeSet::new();
-                        for used_reg in intervals
-                            .iter()
-                            .filter(|interval| interval.covers(successor.first_line()))
-                            .map(|interval| interval.phys_reg.unwrap())
-                        {
-                            used_regs_successor.insert(used_reg.clone());
+                        for interval in intervals.iter() {
+                            if interval.covers(successor.first_line()) {
+                                used_regs_successor.insert(interval.phys_reg.unwrap());
+                            }
                         }
                         used_regs_successors.insert(successor.get_id(), used_regs_successor);
                         used_regs_successors.get_mut(&successor.get_id()).unwrap()
@@ -827,12 +825,10 @@ impl LinearScanPass {
                             Some(used_regs_predecessor) => used_regs_predecessor,
                             None => {
                                 let mut used_regs_predecessor = BTreeSet::new();
-                                for used_reg in intervals
-                                    .iter()
-                                    .filter(|interval| interval.covers(predecessor.last_line()))
-                                    .map(|interval| interval.phys_reg.unwrap())
-                                {
-                                    used_regs_predecessor.insert(used_reg.clone());
+                                for interval in intervals.iter() {
+                                    if interval.covers(predecessor.last_line()) {
+                                        used_regs_predecessor.insert(interval.phys_reg.unwrap());
+                                    }
                                 }
                                 used_regs_predecessors
                                     .insert(predecessor.get_id(), used_regs_predecessor);
