@@ -47,6 +47,7 @@ use crate::assembly::or::Or as AsmOr;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
 use crate::assembly::ret::Ret as AsmRet;
+use crate::assembly::setcc::SetCC as AsmSetCC;
 use crate::assembly::shift::SAL as AsmSAL;
 use crate::assembly::shift::SAR as AsmSAR;
 use crate::assembly::shift::SHL as AsmSHL;
@@ -209,6 +210,15 @@ impl AsmGenPass {
                                 fn_pass.resolve_lir_operand(jit, lir_cmp.get_right_src().unwrap());
                             let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
                             asm_basic_block.append_instruction(asm_cmp);
+
+                            let mut dst =
+                                fn_pass.resolve_lir_operand(jit, lir_cmp.get_dst().unwrap());
+                            if let AsmOperand::Register(dst) = &mut dst {
+                                *dst = dst.resize(1);
+                            };
+                            let condition = fn_pass.resolve_predicate(lir_cmp.get_predicate());
+                            let asm_setcc = AsmInstruction::SetCC(AsmSetCC::new(condition, dst));
+                            asm_basic_block.append_instruction(asm_setcc);
                         }
                         crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
                             let target = fn_pass.resolve_lir_operand(jit, lir_jmp.get_target());
@@ -383,8 +393,8 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::Sub(lir_sub) => {
                             let src = fn_pass.resolve_lir_operand(jit, lir_sub.get_src().unwrap());
                             let dst = fn_pass.resolve_lir_operand(jit, lir_sub.get_dst().unwrap());
-                            let asm_cmp = AsmInstruction::Sub(AsmSub::new(src, dst));
-                            asm_basic_block.append_instruction(asm_cmp);
+                            let asm_sub = AsmInstruction::Sub(AsmSub::new(src, dst));
+                            asm_basic_block.append_instruction(asm_sub);
                         }
                         crate::instructions::instruction::Instruction::Shift(lir_shift) => {
                             let src =
