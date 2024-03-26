@@ -1,11 +1,9 @@
 #![feature(c_size_t)]
 
 use std::fs::OpenOptions;
-use std::io;
 use std::path;
 use std::process;
 
-use std::io::Write;
 use std::process::ExitCode;
 
 use llvm_ir_jit::jit::JITCompiler;
