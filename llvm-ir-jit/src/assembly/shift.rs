@@ -2,7 +2,10 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlag;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `SAL` instruction
 #[derive(Debug, Clone)]
@@ -27,6 +30,20 @@ impl Display for SAL {
             self.src,
             self.dst
         )
+    }
+}
+
+impl AssemblyInstruction for SAL {
+    fn modified_flags(&self) -> StatusFlags {
+        let flags = [
+            StatusFlag::Overflow,
+            StatusFlag::Sign,
+            StatusFlag::Zero,
+            StatusFlag::Auxiliary,
+            StatusFlag::Carry,
+            StatusFlag::Parity,
+        ];
+        StatusFlags::new(flags.into_iter())
     }
 }
 
@@ -56,6 +73,20 @@ impl Display for SAR {
     }
 }
 
+impl AssemblyInstruction for SAR {
+    fn modified_flags(&self) -> StatusFlags {
+        let flags = [
+            StatusFlag::Overflow,
+            StatusFlag::Sign,
+            StatusFlag::Zero,
+            StatusFlag::Auxiliary,
+            StatusFlag::Carry,
+            StatusFlag::Parity,
+        ];
+        StatusFlags::new(flags.into_iter())
+    }
+}
+
 /// `SHL` instruction
 #[derive(Debug, Clone)]
 pub struct SHL {
@@ -82,6 +113,19 @@ impl Display for SHL {
     }
 }
 
+impl AssemblyInstruction for SHL {
+    fn modified_flags(&self) -> StatusFlags {
+        let flags = [
+            StatusFlag::Overflow,
+            StatusFlag::Sign,
+            StatusFlag::Zero,
+            StatusFlag::Auxiliary,
+            StatusFlag::Carry,
+            StatusFlag::Parity,
+        ];
+        StatusFlags::new(flags.into_iter())
+    }
+}
 /// `SHR` instruction
 #[derive(Debug, Clone)]
 pub struct SHR {
@@ -105,5 +149,19 @@ impl Display for SHR {
             self.src,
             self.dst
         )
+    }
+}
+
+impl AssemblyInstruction for SHR {
+    fn modified_flags(&self) -> StatusFlags {
+        let flags = [
+            StatusFlag::Overflow,
+            StatusFlag::Sign,
+            StatusFlag::Zero,
+            StatusFlag::Auxiliary,
+            StatusFlag::Carry,
+            StatusFlag::Parity,
+        ];
+        StatusFlags::new(flags.into_iter())
     }
 }

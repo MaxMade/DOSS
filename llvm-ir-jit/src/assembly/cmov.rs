@@ -3,7 +3,9 @@
 use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `CMOVcc` instruction
 #[derive(Debug, Clone)]
@@ -34,5 +36,11 @@ impl Display for CMov {
             self.src,
             self.dst
         )
+    }
+}
+
+impl AssemblyInstruction for CMov {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }
