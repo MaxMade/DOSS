@@ -34,15 +34,16 @@ impl Display for Or {
 }
 
 impl AssemblyInstruction for Or {
-    fn modified_flags(&self) -> StatusFlags {
-        let flags = [
-            StatusFlag::Overflow,
-            StatusFlag::Sign,
-            StatusFlag::Zero,
-            StatusFlag::Auxiliary,
-            StatusFlag::Carry,
-            StatusFlag::Parity,
-        ];
-        StatusFlags::new(flags.into_iter())
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlag::Overflow
+            | StatusFlag::Sign
+            | StatusFlag::Zero
+            | StatusFlag::Auxiliary
+            | StatusFlag::Carry
+            | StatusFlag::Parity
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

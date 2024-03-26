@@ -40,7 +40,11 @@ impl Display for Mov {
 }
 
 impl AssemblyInstruction for Mov {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }
@@ -72,7 +76,11 @@ impl Display for MovSX {
 }
 
 impl AssemblyInstruction for MovSX {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }
@@ -104,7 +112,11 @@ impl Display for MovZX {
 }
 
 impl AssemblyInstruction for MovZX {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }
