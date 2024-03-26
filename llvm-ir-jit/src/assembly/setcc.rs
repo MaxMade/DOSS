@@ -3,7 +3,9 @@
 use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `SETCC` instruction
 #[derive(Debug, Clone)]
@@ -22,5 +24,11 @@ impl SetCC {
 impl Display for SetCC {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "set{} {}", self.condition, self.dst)
+    }
+}
+
+impl AssemblyInstruction for SetCC {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

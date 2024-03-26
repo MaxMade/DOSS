@@ -21,6 +21,6 @@ pub mod push;
 pub mod ret;
 pub mod setcc;
 pub mod shift;
+pub mod status_flags;
 pub mod sub;
 pub mod xor;
-pub mod status_flags;

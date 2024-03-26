@@ -2,7 +2,10 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlag;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `CMP` instruction
 #[derive(Debug, Clone)]
@@ -30,5 +33,19 @@ impl Display for Cmp {
             self.right_src,
             self.left_src,
         )
+    }
+}
+
+impl AssemblyInstruction for Cmp {
+    fn modified_flags(&self) -> StatusFlags {
+        let flags = [
+            StatusFlag::Overflow,
+            StatusFlag::Sign,
+            StatusFlag::Zero,
+            StatusFlag::Auxiliary,
+            StatusFlag::Carry,
+            StatusFlag::Parity,
+        ];
+        StatusFlags::new(flags.into_iter())
     }
 }

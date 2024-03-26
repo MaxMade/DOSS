@@ -2,7 +2,9 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `POP` instruction
 #[derive(Debug, Clone)]
@@ -25,5 +27,11 @@ impl Display for Pop {
             Operands::unary_instruction_suffix(&self.operand),
             self.operand
         )
+    }
+}
+
+impl AssemblyInstruction for Pop {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }
