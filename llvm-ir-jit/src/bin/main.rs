@@ -81,18 +81,6 @@ struct Cli {
     args: Vec<String>,
 }
 
-/// Wrapper for `std::io::Stdout` to implement `core::fmt::write`.
-struct StdioWrapper {}
-impl core::fmt::Write for StdioWrapper {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        let mut stdout = io::stdout();
-        match stdout.write(s.as_bytes()) {
-            Ok(_) => Ok(()),
-            Err(error) => panic!("Unable to write to stdout: {}", error),
-        }
-    }
-}
-
 fn main() -> process::ExitCode {
     // Process command line arguments
     let cli = Cli::parse();
