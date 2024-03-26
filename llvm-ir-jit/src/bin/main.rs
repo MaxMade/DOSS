@@ -23,7 +23,6 @@ use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
 use clap::Parser;
-use env_logger;
 
 #[allow(dead_code)]
 const STACK_SIZE: usize = 16 * 1024 * 1024;
