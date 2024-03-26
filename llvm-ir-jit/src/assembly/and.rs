@@ -34,15 +34,16 @@ impl Display for And {
 }
 
 impl AssemblyInstruction for And {
-    fn modified_flags(&self) -> StatusFlags {
-        let flags = [
-            StatusFlag::Overflow,
-            StatusFlag::Carry,
-            StatusFlag::Sign,
-            StatusFlag::Zero,
-            StatusFlag::Auxiliary,
-            StatusFlag::Parity,
-        ];
-        StatusFlags::new(flags.into_iter())
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlag::Overflow
+            | StatusFlag::Carry
+            | StatusFlag::Sign
+            | StatusFlag::Zero
+            | StatusFlag::Auxiliary
+            | StatusFlag::Parity
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

@@ -34,16 +34,17 @@ impl Display for SAL {
 }
 
 impl AssemblyInstruction for SAL {
-    fn modified_flags(&self) -> StatusFlags {
-        let flags = [
-            StatusFlag::Overflow,
-            StatusFlag::Sign,
-            StatusFlag::Zero,
-            StatusFlag::Auxiliary,
-            StatusFlag::Carry,
-            StatusFlag::Parity,
-        ];
-        StatusFlags::new(flags.into_iter())
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlag::Overflow
+            | StatusFlag::Sign
+            | StatusFlag::Zero
+            | StatusFlag::Auxiliary
+            | StatusFlag::Carry
+            | StatusFlag::Parity
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }
 
@@ -74,16 +75,17 @@ impl Display for SAR {
 }
 
 impl AssemblyInstruction for SAR {
-    fn modified_flags(&self) -> StatusFlags {
-        let flags = [
-            StatusFlag::Overflow,
-            StatusFlag::Sign,
-            StatusFlag::Zero,
-            StatusFlag::Auxiliary,
-            StatusFlag::Carry,
-            StatusFlag::Parity,
-        ];
-        StatusFlags::new(flags.into_iter())
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlag::Overflow
+            | StatusFlag::Sign
+            | StatusFlag::Zero
+            | StatusFlag::Auxiliary
+            | StatusFlag::Carry
+            | StatusFlag::Parity
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }
 
@@ -114,7 +116,7 @@ impl Display for SHL {
 }
 
 impl AssemblyInstruction for SHL {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
         let flags = [
             StatusFlag::Overflow,
             StatusFlag::Sign,
@@ -124,6 +126,10 @@ impl AssemblyInstruction for SHL {
             StatusFlag::Parity,
         ];
         StatusFlags::new(flags.into_iter())
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }
 /// `SHR` instruction
@@ -153,15 +159,16 @@ impl Display for SHR {
 }
 
 impl AssemblyInstruction for SHR {
-    fn modified_flags(&self) -> StatusFlags {
-        let flags = [
-            StatusFlag::Overflow,
-            StatusFlag::Sign,
-            StatusFlag::Zero,
-            StatusFlag::Auxiliary,
-            StatusFlag::Carry,
-            StatusFlag::Parity,
-        ];
-        StatusFlags::new(flags.into_iter())
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlag::Overflow
+            | StatusFlag::Sign
+            | StatusFlag::Zero
+            | StatusFlag::Auxiliary
+            | StatusFlag::Carry
+            | StatusFlag::Parity
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

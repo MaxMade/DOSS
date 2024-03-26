@@ -31,7 +31,11 @@ impl Display for Pop {
 }
 
 impl AssemblyInstruction for Pop {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }

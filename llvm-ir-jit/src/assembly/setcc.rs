@@ -28,7 +28,11 @@ impl Display for SetCC {
 }
 
 impl AssemblyInstruction for SetCC {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::from(self.condition)
     }
 }

@@ -871,7 +871,11 @@ impl Operand for Label {
 }
 
 impl AssemblyInstruction for Label {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }

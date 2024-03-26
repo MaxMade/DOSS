@@ -32,7 +32,15 @@ impl Display for Jmp {
 }
 
 impl AssemblyInstruction for Jmp {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        if let Some(condition) = self.condition {
+            return StatusFlags::from(condition);
+        }
+
         StatusFlags::empty()
     }
 }
