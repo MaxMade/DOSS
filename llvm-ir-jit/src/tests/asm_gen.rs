@@ -1068,15 +1068,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: Requires working save/restore of RFLAGS (ICMP ... SELECT sequence)
-// compile_and_execute!(
-//     atoi_0_opt,
-//     atoi,
-//     Some("opt"),
-//     &["0"],
-//     0,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    atoi_0_opt,
+    atoi,
+    Some("opt"),
+    &["0"],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     atoi_1,
@@ -1096,15 +1095,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: Requires working save/restore of RFLAGS (ICMP ... SELECT sequence)
-// compile_and_execute!(
-//     atoi_1_opt,
-//     atoi,
-//     Some("opt"),
-//     &["42"],
-//     42,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    atoi_1_opt,
+    atoi,
+    Some("opt"),
+    &["42"],
+    42,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     atoi_2,
