@@ -7,12 +7,6 @@ pub fn init() {
 
 pub struct WriteAdapter<T: std::io::Write>(T);
 
-impl<T: std::io::Write> WriteAdapter<T> {
-    pub fn new(t: T) -> Self {
-        Self(t)
-    }
-}
-
 impl<T: std::io::Write> core::fmt::Write for WriteAdapter<T> {
     fn write_str(&mut self, s: &str) -> core::fmt::Result {
         write!(self.0, "{}", s).unwrap();
