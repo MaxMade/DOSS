@@ -31,7 +31,11 @@ impl Display for Push {
 }
 
 impl AssemblyInstruction for Push {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }

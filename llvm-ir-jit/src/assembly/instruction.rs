@@ -113,35 +113,66 @@ impl Display for Instruction {
 /// Common helper functions for assembly instruction.
 pub trait AssemblyInstruction {
     /// Get modified flags.
-    fn modified_flags(&self) -> StatusFlags;
+    fn modifies_flags(&self) -> StatusFlags;
+
+    /// Get required flags.
+    fn requires_flags(&self) -> StatusFlags;
 }
 
 impl AssemblyInstruction for Instruction {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
         match self {
-            Instruction::Label(instruction) => instruction.modified_flags(),
-            Instruction::Add(instruction) => instruction.modified_flags(),
-            Instruction::And(instruction) => instruction.modified_flags(),
-            Instruction::Call(instruction) => instruction.modified_flags(),
-            Instruction::Cmp(instruction) => instruction.modified_flags(),
-            Instruction::IMul(instruction) => instruction.modified_flags(),
-            Instruction::Jmp(instruction) => instruction.modified_flags(),
-            Instruction::Lea(instruction) => instruction.modified_flags(),
-            Instruction::Mov(instruction) => instruction.modified_flags(),
-            Instruction::MovSX(instruction) => instruction.modified_flags(),
-            Instruction::MovZX(instruction) => instruction.modified_flags(),
-            Instruction::CMov(instruction) => instruction.modified_flags(),
-            Instruction::Or(instruction) => instruction.modified_flags(),
-            Instruction::Xor(instruction) => instruction.modified_flags(),
-            Instruction::Pop(instruction) => instruction.modified_flags(),
-            Instruction::Push(instruction) => instruction.modified_flags(),
-            Instruction::Ret(instruction) => instruction.modified_flags(),
-            Instruction::Sub(instruction) => instruction.modified_flags(),
-            Instruction::SAL(instruction) => instruction.modified_flags(),
-            Instruction::SAR(instruction) => instruction.modified_flags(),
-            Instruction::SetCC(instruction) => instruction.modified_flags(),
-            Instruction::SHL(instruction) => instruction.modified_flags(),
-            Instruction::SHR(instruction) => instruction.modified_flags(),
+            Instruction::Label(instruction) => instruction.modifies_flags(),
+            Instruction::Add(instruction) => instruction.modifies_flags(),
+            Instruction::And(instruction) => instruction.modifies_flags(),
+            Instruction::Call(instruction) => instruction.modifies_flags(),
+            Instruction::Cmp(instruction) => instruction.modifies_flags(),
+            Instruction::IMul(instruction) => instruction.modifies_flags(),
+            Instruction::Jmp(instruction) => instruction.modifies_flags(),
+            Instruction::Lea(instruction) => instruction.modifies_flags(),
+            Instruction::Mov(instruction) => instruction.modifies_flags(),
+            Instruction::MovSX(instruction) => instruction.modifies_flags(),
+            Instruction::MovZX(instruction) => instruction.modifies_flags(),
+            Instruction::CMov(instruction) => instruction.modifies_flags(),
+            Instruction::Or(instruction) => instruction.modifies_flags(),
+            Instruction::Xor(instruction) => instruction.modifies_flags(),
+            Instruction::Pop(instruction) => instruction.modifies_flags(),
+            Instruction::Push(instruction) => instruction.modifies_flags(),
+            Instruction::Ret(instruction) => instruction.modifies_flags(),
+            Instruction::Sub(instruction) => instruction.modifies_flags(),
+            Instruction::SAL(instruction) => instruction.modifies_flags(),
+            Instruction::SAR(instruction) => instruction.modifies_flags(),
+            Instruction::SetCC(instruction) => instruction.modifies_flags(),
+            Instruction::SHL(instruction) => instruction.modifies_flags(),
+            Instruction::SHR(instruction) => instruction.modifies_flags(),
+        }
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        match self {
+            Instruction::Label(instruction) => instruction.modifies_flags(),
+            Instruction::Add(instruction) => instruction.modifies_flags(),
+            Instruction::And(instruction) => instruction.modifies_flags(),
+            Instruction::Call(instruction) => instruction.modifies_flags(),
+            Instruction::Cmp(instruction) => instruction.modifies_flags(),
+            Instruction::IMul(instruction) => instruction.modifies_flags(),
+            Instruction::Jmp(instruction) => instruction.modifies_flags(),
+            Instruction::Lea(instruction) => instruction.modifies_flags(),
+            Instruction::Mov(instruction) => instruction.modifies_flags(),
+            Instruction::MovSX(instruction) => instruction.modifies_flags(),
+            Instruction::MovZX(instruction) => instruction.modifies_flags(),
+            Instruction::CMov(instruction) => instruction.modifies_flags(),
+            Instruction::Or(instruction) => instruction.modifies_flags(),
+            Instruction::Xor(instruction) => instruction.modifies_flags(),
+            Instruction::Pop(instruction) => instruction.modifies_flags(),
+            Instruction::Push(instruction) => instruction.modifies_flags(),
+            Instruction::Ret(instruction) => instruction.modifies_flags(),
+            Instruction::Sub(instruction) => instruction.modifies_flags(),
+            Instruction::SAL(instruction) => instruction.modifies_flags(),
+            Instruction::SAR(instruction) => instruction.modifies_flags(),
+            Instruction::SetCC(instruction) => instruction.modifies_flags(),
+            Instruction::SHL(instruction) => instruction.modifies_flags(),
+            Instruction::SHR(instruction) => instruction.modifies_flags(),
         }
     }
 }

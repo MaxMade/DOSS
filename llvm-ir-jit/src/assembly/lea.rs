@@ -27,7 +27,11 @@ impl Display for Lea {
 }
 
 impl AssemblyInstruction for Lea {
-    fn modified_flags(&self) -> StatusFlags {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
 }

@@ -3,7 +3,7 @@
 use core::fmt::Display;
 use core::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, Not};
 
-use crate::instructions::predicate::Predicate;
+use crate::assembly::condition::Condition;
 
 /// Status bits within the `FLAGS`/`EFLAGS`/`RFLAGS` registers
 #[repr(u16)]
@@ -194,15 +194,32 @@ impl Not for StatusFlags {
     }
 }
 
-impl From<Predicate> for StatusFlags {
-    fn from(value: Predicate) -> Self {
+impl From<Condition> for StatusFlags {
+    fn from(value: Condition) -> Self {
         match value {
-            Predicate::Eq => StatusFlags::from(StatusFlag::Zero),
-            Predicate::Ne => StatusFlags::from(StatusFlag::Zero),
-            Predicate::Gt => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
-            Predicate::Ge => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
-            Predicate::Lt => StatusFlag::Sign | StatusFlag::Overflow,
-            Predicate::Le => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::E => StatusFlags::from(StatusFlag::Zero),
+            Condition::NE => StatusFlags::from(StatusFlag::Zero),
+            Condition::G => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::GE => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::L => StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::LE => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::NG => StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::NGE => StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::NL => StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::NLE => StatusFlag::Zero | StatusFlag::Sign | StatusFlag::Overflow,
+            Condition::C => StatusFlags::from(StatusFlag::Carry),
+            Condition::NC => StatusFlags::from(StatusFlag::Carry),
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+            Condition::NO => StatusFlags::from(StatusFlag::Overflow),
+            Condition::NP => StatusFlags::from(StatusFlag::Parity),
+            Condition::NS => StatusFlags::from(StatusFlag::Sign),
+            Condition::NZ => StatusFlags::from(StatusFlag::Zero),
+            Condition::O => StatusFlags::from(StatusFlag::Overflow),
+            Condition::PE => StatusFlags::from(StatusFlag::Parity),
+            Condition::PO => StatusFlags::from(StatusFlag::Parity),
+            Condition::S => StatusFlags::from(StatusFlag::Sign),
+            Condition::Z => StatusFlags::from(StatusFlag::Zero),
         }
     }
 }
