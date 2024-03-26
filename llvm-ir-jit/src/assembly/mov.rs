@@ -2,7 +2,9 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `MOV` instruction
 #[derive(Debug, Clone)]
@@ -37,6 +39,12 @@ impl Display for Mov {
     }
 }
 
+impl AssemblyInstruction for Mov {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+}
+
 /// `MOVSX` instruction
 #[derive(Debug, Clone)]
 pub struct MovSX {
@@ -63,6 +71,12 @@ impl Display for MovSX {
     }
 }
 
+impl AssemblyInstruction for MovSX {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+}
+
 /// `MOVZX` instruction
 #[derive(Debug, Clone)]
 pub struct MovZX {
@@ -86,5 +100,11 @@ impl Display for MovZX {
             self.src,
             self.dst
         )
+    }
+}
+
+impl AssemblyInstruction for MovZX {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

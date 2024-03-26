@@ -2,7 +2,9 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `LEA` instruction
 #[derive(Debug, Clone)]
@@ -21,5 +23,11 @@ impl Lea {
 impl Display for Lea {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "lea {}, {}", self.src, self.dst)
+    }
+}
+
+impl AssemblyInstruction for Lea {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

@@ -3,7 +3,9 @@
 use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `JMP`/`JMPcc` instruction
 #[derive(Debug, Clone)]
@@ -26,5 +28,11 @@ impl Display for Jmp {
         } else {
             write!(f, "jmp {}", self.operand)
         }
+    }
+}
+
+impl AssemblyInstruction for Jmp {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

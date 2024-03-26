@@ -2,7 +2,9 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `CALL` instruction
 #[derive(Debug, Clone)]
@@ -24,5 +26,11 @@ impl Display for Call {
         } else {
             write!(f, "call {}", self.target)
         }
+    }
+}
+
+impl AssemblyInstruction for Call {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }

@@ -27,6 +27,8 @@ use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 use crate::assembly::xor::Xor;
 
+use super::status_flags::StatusFlags;
+
 /// Abstraction of a x86_64 instruction.
 #[derive(Debug, Clone)]
 pub enum Instruction {
@@ -104,6 +106,42 @@ impl Display for Instruction {
             Instruction::SetCC(instruction) => write!(f, "{}", instruction),
             Instruction::SHL(instruction) => write!(f, "{}", instruction),
             Instruction::SHR(instruction) => write!(f, "{}", instruction),
+        }
+    }
+}
+
+/// Common helper functions for assembly instruction.
+pub trait AssemblyInstruction {
+    /// Get modified flags.
+    fn modified_flags(&self) -> StatusFlags;
+}
+
+impl AssemblyInstruction for Instruction {
+    fn modified_flags(&self) -> StatusFlags {
+        match self {
+            Instruction::Label(instruction) => instruction.modified_flags(),
+            Instruction::Add(instruction) => instruction.modified_flags(),
+            Instruction::And(instruction) => instruction.modified_flags(),
+            Instruction::Call(instruction) => instruction.modified_flags(),
+            Instruction::Cmp(instruction) => instruction.modified_flags(),
+            Instruction::IMul(instruction) => instruction.modified_flags(),
+            Instruction::Jmp(instruction) => instruction.modified_flags(),
+            Instruction::Lea(instruction) => instruction.modified_flags(),
+            Instruction::Mov(instruction) => instruction.modified_flags(),
+            Instruction::MovSX(instruction) => instruction.modified_flags(),
+            Instruction::MovZX(instruction) => instruction.modified_flags(),
+            Instruction::CMov(instruction) => instruction.modified_flags(),
+            Instruction::Or(instruction) => instruction.modified_flags(),
+            Instruction::Xor(instruction) => instruction.modified_flags(),
+            Instruction::Pop(instruction) => instruction.modified_flags(),
+            Instruction::Push(instruction) => instruction.modified_flags(),
+            Instruction::Ret(instruction) => instruction.modified_flags(),
+            Instruction::Sub(instruction) => instruction.modified_flags(),
+            Instruction::SAL(instruction) => instruction.modified_flags(),
+            Instruction::SAR(instruction) => instruction.modified_flags(),
+            Instruction::SetCC(instruction) => instruction.modified_flags(),
+            Instruction::SHL(instruction) => instruction.modified_flags(),
+            Instruction::SHR(instruction) => instruction.modified_flags(),
         }
     }
 }

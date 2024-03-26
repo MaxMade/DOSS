@@ -4,6 +4,9 @@ use core::{borrow::Borrow, fmt::Display, num::TryFromIntError};
 
 use alloc::{string::String, vec::Vec};
 
+use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::status_flags::StatusFlags;
+
 /// Generic abstraction
 pub trait Operand {
     /// Get size of Operands in bytes.
@@ -864,6 +867,12 @@ impl Display for Label {
 impl Operand for Label {
     fn size(&self) -> usize {
         8
+    }
+}
+
+impl AssemblyInstruction for Label {
+    fn modified_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
     }
 }
 

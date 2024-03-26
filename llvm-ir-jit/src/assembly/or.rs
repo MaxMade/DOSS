@@ -2,7 +2,10 @@
 
 use core::fmt::Display;
 
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
+use crate::assembly::status_flags::StatusFlag;
+use crate::assembly::status_flags::StatusFlags;
 
 /// `OR` instruction
 #[derive(Debug, Clone)]
@@ -27,5 +30,19 @@ impl Display for Or {
             self.src,
             self.dst
         )
+    }
+}
+
+impl AssemblyInstruction for Or {
+    fn modified_flags(&self) -> StatusFlags {
+        let flags = [
+            StatusFlag::Overflow,
+            StatusFlag::Sign,
+            StatusFlag::Zero,
+            StatusFlag::Auxiliary,
+            StatusFlag::Carry,
+            StatusFlag::Parity,
+        ];
+        StatusFlags::new(flags.into_iter())
     }
 }
