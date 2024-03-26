@@ -23,3 +23,4 @@ pub mod setcc;
 pub mod shift;
 pub mod sub;
 pub mod xor;
+pub mod status_flags;
