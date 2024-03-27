@@ -5,6 +5,8 @@ use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::arch;
+use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::status_flags::StatusFlags;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
@@ -443,6 +445,54 @@ impl AsmGenPass {
 
         jit.assembly_functions = assembly;
     }
+
+    fn fix_overlapping_flags_modifications(&self, jit: &mut JITCompiler) {
+        let mut updated_functions = BTreeSet::new();
+        // Iterate over each function
+        while let Some(mut function) = jit.assembly_functions.pop_first() {
+            // Iterate over each basic block for every function
+            //
+            // XXX: This does only hold if the following assumption holds: Every flag (predicate)
+            // is only valid within its defining basic block.
+            // generating
+            for basic_block in function.basic_blocks_mut() {
+                let mut flags = StatusFlags::empty();
+
+                // Iterate over each instruction (within the basic block) in reverse order.
+                'outer: for curr_idx in
+                    (0..=basic_block.instructions().len().saturating_sub(1)).rev()
+                {
+                    let curr_instruction = &basic_block.instructions()[curr_idx];
+                    flags = curr_instruction.requires_flags();
+                    if flags == 0 {
+                        continue 'outer;
+                    }
+
+                    for drag_idx in (0..=curr_idx.saturating_sub(1)).rev() {
+                        let drag_instruction = &basic_block.instructions()[drag_idx];
+
+                        // The CMP instructions resets the analysis
+                        if let AsmInstruction::Cmp(_) = drag_instruction {
+                            continue 'outer;
+                        }
+
+                        // Check for overwritten flags
+                        if flags & drag_instruction.modifies_flags() != 0 {
+                            todo!(
+                                "Overwritten FLAGS: Required flags {} ({}) and modified flags {} ({})",
+                                flags,
+                                curr_instruction,
+                                drag_instruction.modifies_flags(),
+                                drag_instruction
+                            );
+                        }
+                    }
+                }
+            }
+            updated_functions.insert(function);
+        }
+        jit.assembly_functions = updated_functions;
+    }
 }
 
 struct AsmGenFnPass<'a> {
@@ -657,6 +707,10 @@ impl Pass for AsmGenPass {
         // Step 2: Generate assembly for functions
         log::info!("Generate assembly for global functions");
         self.generate_asm_global_functions(jit);
+
+        // Step 3: Fix overlapping FLAGS register modifications
+        log::info!("Fix overlapping FLAGS register modifications");
+        self.fix_overlapping_flags_modifications(jit);
 
         Ok(())
     }
