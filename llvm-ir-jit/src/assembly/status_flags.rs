@@ -85,10 +85,10 @@ impl Display for StatusFlags {
 
         let mut not_empty = false;
         for flag in flags {
-            write!(f, "{}", flag)?;
             if not_empty {
                 write!(f, ", ")?;
             }
+            write!(f, "{}", flag)?;
             not_empty = true;
         }
         Ok(())
