@@ -4,3 +4,4 @@ pub mod analysis;
 pub mod manager;
 pub mod pass;
 pub mod transformations;
+pub mod assembly_update;
