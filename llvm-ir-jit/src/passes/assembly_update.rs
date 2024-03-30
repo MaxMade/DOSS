@@ -2,6 +2,8 @@
 
 use alloc::string::String;
 
+use crate::assembly::instruction::Instruction;
+
 /// Basic block offset within a function.
 pub type BasicBlockOffset = usize;
 
@@ -14,7 +16,7 @@ pub type FunctionIdentifier = String;
 /// Common trait for all update operations.
 pub trait UpdateOperation {
     /// Get [`FunctionIdentifier`]
-    fn get_identifier(&self) -> FunctionIdentifier;
+    fn get_identifier(&self) -> &FunctionIdentifier;
     /// Get [`BasicBlockOffset`]
     fn get_basic_block(&self) -> BasicBlockOffset;
     /// Get [`LineOffset`]
@@ -75,8 +77,8 @@ pub struct Removal {
     line: LineOffset,
 }
 
-
 impl Removal {
+    /// Create a new [`Removal`] operation.
     pub fn new(
         identifier: FunctionIdentifier,
         basic_block: BasicBlockOffset,
@@ -86,6 +88,133 @@ impl Removal {
             identifier,
             basic_block,
             line,
+        }
+    }
+}
+
+impl UpdateOperation for Removal {
+    fn get_identifier(&self) -> &FunctionIdentifier {
+        &self.identifier
+    }
+
+    fn get_basic_block(&self) -> BasicBlockOffset {
+        self.basic_block
+    }
+
+    fn get_line(&self) -> LineOffset {
+        self.line
+    }
+}
+
+/// Abstraction of an inserted instruction
+#[derive(Debug)]
+pub struct Insertion {
+    identifier: FunctionIdentifier,
+    basic_block: BasicBlockOffset,
+    line: LineOffset,
+    instruction: Instruction,
+}
+
+impl Insertion {
+    /// Create a new [`Insertion`] operation.
+    pub fn new(
+        identifier: FunctionIdentifier,
+        basic_block: BasicBlockOffset,
+        line: LineOffset,
+        instruction: Instruction,
+    ) -> Self {
+        Self {
+            identifier,
+            basic_block,
+            line,
+            instruction,
+        }
+    }
+}
+
+impl UpdateOperation for Insertion {
+    fn get_identifier(&self) -> &FunctionIdentifier {
+        &self.identifier
+    }
+
+    fn get_basic_block(&self) -> BasicBlockOffset {
+        self.basic_block
+    }
+
+    fn get_line(&self) -> LineOffset {
+        self.line
+    }
+}
+
+/// Abstraction of an updated instruction
+#[derive(Debug)]
+pub struct Replacement {
+    identifier: FunctionIdentifier,
+    basic_block: BasicBlockOffset,
+    line: LineOffset,
+    instruction: Instruction,
+}
+
+impl Replacement {
+    /// Create a new [`Replacement`] operation.
+    pub fn new(
+        identifier: FunctionIdentifier,
+        basic_block: BasicBlockOffset,
+        line: LineOffset,
+        instruction: Instruction,
+    ) -> Self {
+        Self {
+            identifier,
+            basic_block,
+            line,
+            instruction,
+        }
+    }
+}
+
+impl UpdateOperation for Replacement {
+    fn get_identifier(&self) -> &FunctionIdentifier {
+        &self.identifier
+    }
+
+    fn get_basic_block(&self) -> BasicBlockOffset {
+        self.basic_block
+    }
+
+    fn get_line(&self) -> LineOffset {
+        self.line
+    }
+}
+
+#[derive(Debug)]
+pub enum Update {
+    Removal(Removal),
+    Insertion(Insertion),
+    Replacement(Replacement),
+}
+
+impl UpdateOperation for Update {
+    fn get_identifier(&self) -> &FunctionIdentifier {
+        match self {
+            Update::Removal(operation) => operation.get_identifier(),
+            Update::Insertion(operation) => operation.get_identifier(),
+            Update::Replacement(operation) => operation.get_identifier(),
+        }
+    }
+
+    fn get_basic_block(&self) -> BasicBlockOffset {
+        match self {
+            Update::Removal(operation) => operation.get_basic_block(),
+            Update::Insertion(operation) => operation.get_basic_block(),
+            Update::Replacement(operation) => operation.get_basic_block(),
+        }
+    }
+
+    fn get_line(&self) -> LineOffset {
+        match self {
+            Update::Removal(operation) => operation.get_line(),
+            Update::Insertion(operation) => operation.get_line(),
+            Update::Replacement(operation) => operation.get_line(),
         }
     }
 }
