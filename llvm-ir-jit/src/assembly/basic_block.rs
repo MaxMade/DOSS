@@ -1,5 +1,7 @@
 //! Abstraction of a Basic Block
 
+use core::mem;
+
 use alloc::vec::Vec;
 
 use crate::assembly::instruction::Instruction;
@@ -42,5 +44,12 @@ impl BasicBlock {
     /// Remove an `instruction` at zero-index `pos`.
     pub fn remove_instruction(&mut self, pos: usize) {
         self.instructions.remove(pos);
+    }
+
+    /// Replace an `instruction` at zero-index `pos`.
+    pub fn replace_instruction(&mut self, pos: usize, instruction: Instruction) -> Instruction {
+        let mut instruction = instruction;
+        mem::swap(&mut self.instructions[pos], &mut instruction);
+        instruction
     }
 }
