@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
 /// `RET` instruction
@@ -34,6 +35,14 @@ impl AssemblyInstruction for Ret {
     }
 
     fn get_condition(&self) -> Option<Condition> {
+        None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
         None
     }
 }

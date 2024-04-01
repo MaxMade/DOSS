@@ -52,6 +52,14 @@ impl AssemblyInstruction for Mov {
     fn get_condition(&self) -> Option<Condition> {
         None
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
+    }
 }
 
 /// `MOVSX` instruction
@@ -92,6 +100,14 @@ impl AssemblyInstruction for MovSX {
     fn get_condition(&self) -> Option<Condition> {
         None
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
+    }
 }
 
 /// `MOVZX` instruction
@@ -131,5 +147,13 @@ impl AssemblyInstruction for MovZX {
 
     fn get_condition(&self) -> Option<Condition> {
         None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
     }
 }
