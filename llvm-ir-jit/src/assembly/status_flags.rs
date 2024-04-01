@@ -85,6 +85,11 @@ impl Display for StatusFlags {
 
         let mut not_empty = false;
         for flag in flags {
+            // Skip irrelevant parts
+            if *self & *flag == 0 {
+                continue;
+            }
+
             if not_empty {
                 write!(f, ", ")?;
             }
