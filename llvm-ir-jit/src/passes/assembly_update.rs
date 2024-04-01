@@ -1,6 +1,5 @@
 //! Framework for updating assembly.
 
-use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::assembly::function::Function;
@@ -220,37 +219,16 @@ impl UpdateOperation for Update {
 }
 
 /// Abstraction of appliable updates.
-pub struct Updates<Information> {
-    information: BTreeMap<(BasicBlockOffset, LineOffset), Information>,
+pub struct Updates {
     updates: Vec<Update>,
 }
 
-impl<Information> Updates<Information> {
+impl Updates {
     /// Create a new [`Updates`] instance.
     pub fn new() -> Self {
         Self {
-            information: BTreeMap::new(),
             updates: Vec::new(),
         }
-    }
-
-    /// Store context specific information
-    pub fn store_information(
-        &mut self,
-        basic_block: BasicBlockOffset,
-        line: LineOffset,
-        information: Information,
-    ) -> Option<Information> {
-        self.information.insert((basic_block, line), information)
-    }
-
-    /// Get stored context specific information
-    pub fn get_information(
-        &self,
-        basic_block: BasicBlockOffset,
-        line: LineOffset,
-    ) -> Option<&Information> {
-        self.information.get(&(basic_block, line))
     }
 
     /// Add update to be applied in future.
@@ -300,6 +278,5 @@ impl<Information> Updates<Information> {
 
         // Mark updates as processed
         self.updates.clear();
-        self.information.clear();
     }
 }

@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
@@ -33,5 +34,9 @@ impl AssemblyInstruction for Lea {
 
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
     }
 }

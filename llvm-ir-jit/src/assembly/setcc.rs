@@ -35,4 +35,8 @@ impl AssemblyInstruction for SetCC {
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::from(self.condition)
     }
+
+    fn get_condition(&self) -> Option<Condition> {
+        Some(self.condition)
+    }
 }

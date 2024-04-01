@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
@@ -46,6 +47,10 @@ impl AssemblyInstruction for SAL {
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
 }
 
 /// `SAR` instruction
@@ -86,6 +91,10 @@ impl AssemblyInstruction for SAR {
 
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
     }
 }
 
@@ -131,6 +140,10 @@ impl AssemblyInstruction for SHL {
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
 }
 /// `SHR` instruction
 #[derive(Debug, Clone)]
@@ -170,5 +183,9 @@ impl AssemblyInstruction for SHR {
 
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
     }
 }
