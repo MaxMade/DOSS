@@ -43,4 +43,8 @@ impl AssemblyInstruction for Jmp {
 
         StatusFlags::empty()
     }
+
+    fn get_condition(&self) -> Option<Condition> {
+        self.condition
+    }
 }

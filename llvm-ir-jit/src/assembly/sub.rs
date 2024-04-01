@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
@@ -45,5 +46,9 @@ impl AssemblyInstruction for Sub {
 
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
     }
 }
