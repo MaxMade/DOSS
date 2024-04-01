@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::assembly::condition::Condition;
 use crate::assembly::operand::Label;
 
 use crate::assembly::add::Add;
@@ -117,6 +118,9 @@ pub trait AssemblyInstruction {
 
     /// Get required flags.
     fn requires_flags(&self) -> StatusFlags;
+
+    /// Get condtion.
+    fn get_condition(&self) -> Option<Condition>;
 }
 
 impl AssemblyInstruction for Instruction {
@@ -173,6 +177,34 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.requires_flags(),
             Instruction::SHL(instruction) => instruction.requires_flags(),
             Instruction::SHR(instruction) => instruction.requires_flags(),
+        }
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        match self {
+            Instruction::Label(instruction) => instruction.get_condition(),
+            Instruction::Add(instruction) => instruction.get_condition(),
+            Instruction::And(instruction) => instruction.get_condition(),
+            Instruction::Call(instruction) => instruction.get_condition(),
+            Instruction::Cmp(instruction) => instruction.get_condition(),
+            Instruction::IMul(instruction) => instruction.get_condition(),
+            Instruction::Jmp(instruction) => instruction.get_condition(),
+            Instruction::Lea(instruction) => instruction.get_condition(),
+            Instruction::Mov(instruction) => instruction.get_condition(),
+            Instruction::MovSX(instruction) => instruction.get_condition(),
+            Instruction::MovZX(instruction) => instruction.get_condition(),
+            Instruction::CMov(instruction) => instruction.get_condition(),
+            Instruction::Or(instruction) => instruction.get_condition(),
+            Instruction::Xor(instruction) => instruction.get_condition(),
+            Instruction::Pop(instruction) => instruction.get_condition(),
+            Instruction::Push(instruction) => instruction.get_condition(),
+            Instruction::Ret(instruction) => instruction.get_condition(),
+            Instruction::Sub(instruction) => instruction.get_condition(),
+            Instruction::SAL(instruction) => instruction.get_condition(),
+            Instruction::SAR(instruction) => instruction.get_condition(),
+            Instruction::SetCC(instruction) => instruction.get_condition(),
+            Instruction::SHL(instruction) => instruction.get_condition(),
+            Instruction::SHR(instruction) => instruction.get_condition(),
         }
     }
 }

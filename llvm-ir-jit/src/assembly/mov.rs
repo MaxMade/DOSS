@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
@@ -47,6 +48,10 @@ impl AssemblyInstruction for Mov {
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
 }
 
 /// `MOVSX` instruction
@@ -83,6 +88,10 @@ impl AssemblyInstruction for MovSX {
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
 }
 
 /// `MOVZX` instruction
@@ -118,5 +127,9 @@ impl AssemblyInstruction for MovZX {
 
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
     }
 }
