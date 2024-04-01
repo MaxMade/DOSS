@@ -39,4 +39,12 @@ impl AssemblyInstruction for SetCC {
     fn get_condition(&self) -> Option<Condition> {
         Some(self.condition)
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
 }
