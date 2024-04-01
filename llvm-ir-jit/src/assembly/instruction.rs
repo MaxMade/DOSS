@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::operand::Label;
+use crate::assembly::operand::Operands;
 
 use crate::assembly::add::Add;
 use crate::assembly::and::And;
@@ -121,6 +122,12 @@ pub trait AssemblyInstruction {
 
     /// Get condtion.
     fn get_condition(&self) -> Option<Condition>;
+
+    /// Get destintation operand.
+    fn get_dst(&self) -> Option<Operands>;
+
+    /// Get source operand.
+    fn get_src(&self) -> Option<Operands>;
 }
 
 impl AssemblyInstruction for Instruction {
@@ -205,6 +212,62 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.get_condition(),
             Instruction::SHL(instruction) => instruction.get_condition(),
             Instruction::SHR(instruction) => instruction.get_condition(),
+        }
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        match self {
+            Instruction::Label(instruction) => instruction.get_dst(),
+            Instruction::Add(instruction) => instruction.get_dst(),
+            Instruction::And(instruction) => instruction.get_dst(),
+            Instruction::Call(instruction) => instruction.get_dst(),
+            Instruction::Cmp(instruction) => instruction.get_dst(),
+            Instruction::IMul(instruction) => instruction.get_dst(),
+            Instruction::Jmp(instruction) => instruction.get_dst(),
+            Instruction::Lea(instruction) => instruction.get_dst(),
+            Instruction::Mov(instruction) => instruction.get_dst(),
+            Instruction::MovSX(instruction) => instruction.get_dst(),
+            Instruction::MovZX(instruction) => instruction.get_dst(),
+            Instruction::CMov(instruction) => instruction.get_dst(),
+            Instruction::Or(instruction) => instruction.get_dst(),
+            Instruction::Xor(instruction) => instruction.get_dst(),
+            Instruction::Pop(instruction) => instruction.get_dst(),
+            Instruction::Push(instruction) => instruction.get_dst(),
+            Instruction::Ret(instruction) => instruction.get_dst(),
+            Instruction::Sub(instruction) => instruction.get_dst(),
+            Instruction::SAL(instruction) => instruction.get_dst(),
+            Instruction::SAR(instruction) => instruction.get_dst(),
+            Instruction::SetCC(instruction) => instruction.get_dst(),
+            Instruction::SHL(instruction) => instruction.get_dst(),
+            Instruction::SHR(instruction) => instruction.get_dst(),
+        }
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        match self {
+            Instruction::Label(instruction) => instruction.get_src(),
+            Instruction::Add(instruction) => instruction.get_src(),
+            Instruction::And(instruction) => instruction.get_src(),
+            Instruction::Call(instruction) => instruction.get_src(),
+            Instruction::Cmp(instruction) => instruction.get_src(),
+            Instruction::IMul(instruction) => instruction.get_src(),
+            Instruction::Jmp(instruction) => instruction.get_src(),
+            Instruction::Lea(instruction) => instruction.get_src(),
+            Instruction::Mov(instruction) => instruction.get_src(),
+            Instruction::MovSX(instruction) => instruction.get_src(),
+            Instruction::MovZX(instruction) => instruction.get_src(),
+            Instruction::CMov(instruction) => instruction.get_src(),
+            Instruction::Or(instruction) => instruction.get_src(),
+            Instruction::Xor(instruction) => instruction.get_src(),
+            Instruction::Pop(instruction) => instruction.get_src(),
+            Instruction::Push(instruction) => instruction.get_src(),
+            Instruction::Ret(instruction) => instruction.get_src(),
+            Instruction::Sub(instruction) => instruction.get_src(),
+            Instruction::SAL(instruction) => instruction.get_src(),
+            Instruction::SAR(instruction) => instruction.get_src(),
+            Instruction::SetCC(instruction) => instruction.get_src(),
+            Instruction::SHL(instruction) => instruction.get_src(),
+            Instruction::SHR(instruction) => instruction.get_src(),
         }
     }
 }

@@ -51,6 +51,14 @@ impl AssemblyInstruction for SAL {
     fn get_condition(&self) -> Option<Condition> {
         None
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
+    }
 }
 
 /// `SAR` instruction
@@ -95,6 +103,14 @@ impl AssemblyInstruction for SAR {
 
     fn get_condition(&self) -> Option<Condition> {
         None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
     }
 }
 
@@ -144,6 +160,14 @@ impl AssemblyInstruction for SHL {
     fn get_condition(&self) -> Option<Condition> {
         None
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
+    }
 }
 /// `SHR` instruction
 #[derive(Debug, Clone)]
@@ -187,5 +211,13 @@ impl AssemblyInstruction for SHR {
 
     fn get_condition(&self) -> Option<Condition> {
         None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
     }
 }

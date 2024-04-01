@@ -61,4 +61,12 @@ impl AssemblyInstruction for IMul {
     fn get_condition(&self) -> Option<Condition> {
         None
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        Some(self.dst.clone())
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        Some(self.src.clone())
+    }
 }

@@ -42,4 +42,12 @@ impl AssemblyInstruction for Call {
     fn get_condition(&self) -> Option<Condition> {
         None
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
 }

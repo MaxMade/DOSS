@@ -47,4 +47,12 @@ impl AssemblyInstruction for Jmp {
     fn get_condition(&self) -> Option<Condition> {
         self.condition
     }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
 }
