@@ -6,11 +6,14 @@ use alloc::vec::Vec;
 
 use crate::arch;
 use crate::assembly::instruction::AssemblyInstruction;
-use crate::assembly::status_flags::StatusFlags;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
 use crate::jit::JITCompiler;
+use crate::passes::assembly_update::Insertion;
+use crate::passes::assembly_update::Replacement;
+use crate::passes::assembly_update::Update;
+use crate::passes::assembly_update::Updates;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -450,24 +453,28 @@ impl AsmGenPass {
         let mut updated_functions = BTreeSet::new();
         // Iterate over each function
         while let Some(mut function) = jit.assembly_functions.pop_first() {
+            let mut updates = Updates::new();
+
             // Iterate over each basic block for every function
             //
             // XXX: This does only hold if the following assumption holds: Every flag (predicate)
             // is only valid within its defining basic block.
             // generating
+            let mut basic_block_offset = 0;
             for basic_block in function.basic_blocks_mut() {
-                let mut flags = StatusFlags::empty();
 
                 // Iterate over each instruction (within the basic block) in reverse order.
                 'outer: for curr_idx in
                     (0..=basic_block.instructions().len().saturating_sub(1)).rev()
                 {
                     let curr_instruction = &basic_block.instructions()[curr_idx];
-                    flags = curr_instruction.requires_flags();
+                    // Skip all "non-flags-consuming" instructions
+                    let flags = curr_instruction.requires_flags();
                     if flags == 0 {
                         continue 'outer;
                     }
 
+                    // Check previous instructions
                     for drag_idx in (0..=curr_idx.saturating_sub(1)).rev() {
                         let drag_instruction = &basic_block.instructions()[drag_idx];
 
@@ -478,17 +485,73 @@ impl AsmGenPass {
 
                         // Check for overwritten flags
                         if flags & drag_instruction.modifies_flags() != 0 {
-                            todo!(
+                            log::debug!(
                                 "Overwritten FLAGS: Required flags {} ({}) and modified flags {} ({})",
                                 flags,
                                 curr_instruction,
                                 drag_instruction.modifies_flags(),
                                 drag_instruction
                             );
+
+                            // Search for prior "flags-saving" instruction
+                            for prev_idx in (0..drag_idx.saturating_sub(1)).rev() {
+                                let prev_instruction = &basic_block.instructions()[prev_idx];
+                                if let AsmInstruction::SetCC(setcc) = prev_instruction {
+                                    if let AsmInstruction::CMov(cmov) = curr_instruction {
+                                        let matching_condition =
+                                            cmov.get_condition() == setcc.get_condition();
+                                        let compare = match matching_condition {
+                                            true => {
+                                                AsmOperand::Immediate(AsmImmediate::Immediate8(1))
+                                            }
+                                            false => {
+                                                AsmOperand::Immediate(AsmImmediate::Immediate8(0))
+                                            }
+                                        };
+                                        let insertion = Insertion::new(
+                                            basic_block_offset,
+                                            curr_idx,
+                                            AsmInstruction::Cmp(AsmCmp::new(
+                                                setcc.get_dst().unwrap(),
+                                                compare,
+                                            )),
+                                        );
+                                        updates.add_update(Update::Insertion(insertion));
+
+                                        let replacement = match matching_condition {
+                                            true => Replacement::new(
+                                                basic_block_offset,
+                                                curr_idx,
+                                                AsmInstruction::CMov(AsmCMov::new(
+                                                    cmov.get_src().unwrap(),
+                                                    cmov.get_dst().unwrap(),
+                                                    AsmCondition::E,
+                                                )),
+                                            ),
+                                            false => Replacement::new(
+                                                basic_block_offset,
+                                                curr_idx,
+                                                AsmInstruction::CMov(AsmCMov::new(
+                                                    cmov.get_src().unwrap(),
+                                                    cmov.get_dst().unwrap(),
+                                                    AsmCondition::NE,
+                                                )),
+                                            ),
+                                        };
+                                        updates.add_update(Update::Replacement(replacement));
+                                    }
+
+                                    continue 'outer;
+                                }
+                            }
+                            panic!("Found overwritten flags with prior SETcc instruction!");
                         }
                     }
                 }
+                basic_block_offset += 1;
             }
+
+            updates.apply_updates(&mut function);
             updated_functions.insert(function);
         }
         jit.assembly_functions = updated_functions;
