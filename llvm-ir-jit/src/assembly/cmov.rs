@@ -49,7 +49,7 @@ impl AssemblyInstruction for CMov {
     }
 
     fn get_condition(&self) -> Option<Condition> {
-        None
+        Some(self.condition)
     }
 
     fn get_dst(&self) -> Option<Operands> {
