@@ -769,14 +769,14 @@ impl Pass for LoweringPass {
                             let mut predicate = match instruction.kind {
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => Predicate::Eq,
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => Predicate::Ne,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => Predicate::Gt,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => Predicate::Ge,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => Predicate::Lt,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => Predicate::Le,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => Predicate::Gt,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => Predicate::Ge,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => Predicate::Lt,
-                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => Predicate::Le,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => Predicate::UGt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUge => Predicate::UGe,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUlt => Predicate::ULt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUle => Predicate::ULe,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSgt => Predicate::SGt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSge => Predicate::SGe,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSlt => Predicate::SLt,
+                                llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => Predicate::SLe,
                                 _ => panic!(),
                             };
                             if swaped_operands {
