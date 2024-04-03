@@ -225,6 +225,10 @@ impl From<Condition> for StatusFlags {
             Condition::PO => StatusFlags::from(StatusFlag::Parity),
             Condition::S => StatusFlags::from(StatusFlag::Sign),
             Condition::Z => StatusFlags::from(StatusFlag::Zero),
+            Condition::A => StatusFlag::Carry | StatusFlag::Zero,
+            Condition::AE => StatusFlags::from(StatusFlag::Carry),
+            Condition::B => StatusFlag::Carry | StatusFlag::Zero,
+            Condition::BE => StatusFlags::from(StatusFlag::Carry),
         }
     }
 }

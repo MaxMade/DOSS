@@ -6,6 +6,14 @@ use core::fmt::Display;
 /// (Optional) Condition Flag for [`Jmp`](crate::assembly::jmp::Jmp)/[`CMov`](crate::assembly::cmov::CMov)/...
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
 pub enum Condition {
+    /// Jump short if above (`FLAGS.CF == 0` and `FLAGS.ZF == 0`).
+    A,
+    /// Jump short if above or equal (`FLAGS.CF == 0`).
+    AE,
+    /// Jump short if below (`FLAGS.CF == 1`).
+    B,
+    /// Jump short if below or equal (`FLAGS.CF == 1` or `FLAGS.ZF == 1`).
+    BE,
     /// Jump if equal (`FLAGS.ZF == 1`).
     E,
     /// Jump if not equal (`FLAGS.ZF == 0`).
@@ -81,6 +89,10 @@ impl Condition {
             Condition::PO => Condition::PE,
             Condition::S => Condition::NS,
             Condition::Z => Condition::NZ,
+            Condition::A => Condition::BE,
+            Condition::AE => Condition::B,
+            Condition::B => Condition::AE,
+            Condition::BE => Condition::A,
         }
     }
 }
@@ -111,6 +123,10 @@ impl Display for Condition {
             Condition::Z => write!(f, "z"),
             Condition::L => write!(f, "l"),
             Condition::LE => write!(f, "le"),
+            Condition::A => write!(f, "a"),
+            Condition::AE => write!(f, "ae"),
+            Condition::B => write!(f, "b"),
+            Condition::BE => write!(f, "be"),
         }
     }
 }

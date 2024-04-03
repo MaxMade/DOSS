@@ -462,7 +462,6 @@ impl AsmGenPass {
             // generating
             let mut basic_block_offset = 0;
             for basic_block in function.basic_blocks_mut() {
-
                 // Iterate over each instruction (within the basic block) in reverse order.
                 'outer: for curr_idx in
                     (0..=basic_block.instructions().len().saturating_sub(1)).rev()
@@ -737,10 +736,14 @@ impl<'a> AsmGenFnPass<'a> {
         match lir_predicate {
             LirPredicate::Eq => AsmCondition::E,
             LirPredicate::Ne => AsmCondition::NE,
-            LirPredicate::Gt => AsmCondition::G,
-            LirPredicate::Ge => AsmCondition::GE,
-            LirPredicate::Lt => AsmCondition::L,
-            LirPredicate::Le => AsmCondition::LE,
+            LirPredicate::SGt => AsmCondition::G,
+            LirPredicate::SGe => AsmCondition::GE,
+            LirPredicate::SLt => AsmCondition::L,
+            LirPredicate::SLe => AsmCondition::LE,
+            LirPredicate::UGt => AsmCondition::A,
+            LirPredicate::UGe => AsmCondition::AE,
+            LirPredicate::ULt => AsmCondition::B,
+            LirPredicate::ULe => AsmCondition::AE,
         }
     }
 }
