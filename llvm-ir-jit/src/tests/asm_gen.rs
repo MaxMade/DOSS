@@ -1122,12 +1122,11 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: Requires working save/restore of RFLAGS (ICMP ... SELECT sequence)
-// compile_and_execute!(
-//     atoi_2_opt,
-//     atoi,
-//     Some("opt"),
-//     &["-2"],
-//     254,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    atoi_2_opt,
+    atoi,
+    Some("opt"),
+    &["-2"],
+    254,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
