@@ -9,14 +9,22 @@ pub enum Predicate {
     Eq,
     /// Not equal.
     Ne,
-    /// Greater than.
-    Gt,
-    /// Greater or equal.
-    Ge,
-    /// Less than.
-    Lt,
-    /// Less or equal.
-    Le,
+    /// (Signed) Greater than.
+    SGt,
+    /// (Signed) Greater or equal.
+    SGe,
+    /// (Signed) Less than.
+    SLt,
+    /// (Signed) Less or equal.
+    SLe,
+    /// (Unsigned) Greater than.
+    UGt,
+    /// (Unsigned) Greater or equal.
+    UGe,
+    /// (Unsigned) Less than.
+    ULt,
+    /// (Unsigned) Less or equal.
+    ULe,
 }
 
 impl Predicate {
@@ -25,10 +33,14 @@ impl Predicate {
         match self {
             Predicate::Eq => Predicate::Ne,
             Predicate::Ne => Predicate::Eq,
-            Predicate::Gt => Predicate::Le,
-            Predicate::Ge => Predicate::Lt,
-            Predicate::Lt => Predicate::Ge,
-            Predicate::Le => Predicate::Gt,
+            Predicate::SGt => Predicate::SLe,
+            Predicate::SGe => Predicate::SLt,
+            Predicate::SLt => Predicate::SGe,
+            Predicate::SLe => Predicate::SGt,
+            Predicate::UGt => Predicate::ULe,
+            Predicate::UGe => Predicate::ULt,
+            Predicate::ULt => Predicate::UGe,
+            Predicate::ULe => Predicate::UGt,
         }
     }
 }
@@ -38,10 +50,14 @@ impl Display for Predicate {
         match self {
             Predicate::Eq => write!(f, "e"),
             Predicate::Ne => write!(f, "ne"),
-            Predicate::Gt => write!(f, "g"),
-            Predicate::Ge => write!(f, "ge"),
-            Predicate::Lt => write!(f, "l"),
-            Predicate::Le => write!(f, "le"),
+            Predicate::SGt => write!(f, "sg"),
+            Predicate::SGe => write!(f, "sge"),
+            Predicate::SLt => write!(f, "sl"),
+            Predicate::SLe => write!(f, "sle"),
+            Predicate::UGt => write!(f, "ugt"),
+            Predicate::UGe => write!(f, "uge"),
+            Predicate::ULt => write!(f, "ul"),
+            Predicate::ULe => write!(f, "ule"),
         }
     }
 }
