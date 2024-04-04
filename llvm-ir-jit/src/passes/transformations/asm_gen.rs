@@ -458,10 +458,12 @@ impl AsmGenPass {
             // Iterate over each basic block for every function
             //
             // XXX: This does only hold if the following assumption holds: Every flag (predicate)
-            // is only valid within its defining basic block.
-            // generating
+            // is only valid within its defining basic block and no two compare instructions
+            // overlap!
             let mut basic_block_offset = 0;
             for basic_block in function.basic_blocks_mut() {
+                log::warn!("Check for non-overlapping CMP/SETcc instructions!");
+
                 // Iterate over each instruction (within the basic block) in reverse order.
                 'outer: for curr_idx in
                     (0..=basic_block.instructions().len().saturating_sub(1)).rev()
@@ -517,26 +519,15 @@ impl AsmGenPass {
                                         );
                                         updates.add_update(Update::Insertion(insertion));
 
-                                        let replacement = match matching_condition {
-                                            true => Replacement::new(
-                                                basic_block_offset,
-                                                curr_idx,
-                                                AsmInstruction::CMov(AsmCMov::new(
-                                                    cmov.get_src().unwrap(),
-                                                    cmov.get_dst().unwrap(),
-                                                    AsmCondition::E,
-                                                )),
-                                            ),
-                                            false => Replacement::new(
-                                                basic_block_offset,
-                                                curr_idx,
-                                                AsmInstruction::CMov(AsmCMov::new(
-                                                    cmov.get_src().unwrap(),
-                                                    cmov.get_dst().unwrap(),
-                                                    AsmCondition::NE,
-                                                )),
-                                            ),
-                                        };
+                                        let replacement = Replacement::new(
+                                            basic_block_offset,
+                                            curr_idx,
+                                            AsmInstruction::CMov(AsmCMov::new(
+                                                cmov.get_src().unwrap(),
+                                                cmov.get_dst().unwrap(),
+                                                AsmCondition::E,
+                                            )),
+                                        );
                                         updates.add_update(Update::Replacement(replacement));
                                     }
 
