@@ -19,38 +19,6 @@ pub trait UpdateOperation {
     fn get_line(&self) -> LineOffset;
 }
 
-impl Eq for dyn UpdateOperation {}
-
-impl PartialEq for dyn UpdateOperation {
-    fn eq(&self, other: &Self) -> bool {
-        self.get_basic_block() == other.get_basic_block() && self.get_line() == other.get_line()
-    }
-}
-
-impl Ord for dyn UpdateOperation {
-    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        match self.get_basic_block().cmp(&other.get_basic_block()) {
-            core::cmp::Ordering::Less => return core::cmp::Ordering::Less,
-            core::cmp::Ordering::Equal => return core::cmp::Ordering::Equal,
-            core::cmp::Ordering::Greater => { /* Check next member */ }
-        }
-
-        self.get_line().cmp(&other.get_line())
-    }
-}
-
-impl PartialOrd for dyn UpdateOperation {
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        match self.get_basic_block().partial_cmp(&other.get_basic_block()) {
-            Some(core::cmp::Ordering::Less) => return Some(core::cmp::Ordering::Less),
-            Some(core::cmp::Ordering::Equal) => return Some(core::cmp::Ordering::Equal),
-            _ => { /* Check next member */ }
-        }
-
-        self.get_line().partial_cmp(&other.get_line())
-    }
-}
-
 /// Abstraction of a removed instruction
 #[derive(Debug)]
 pub struct Removal {
@@ -144,62 +112,6 @@ pub enum Update {
     Replacement(Replacement),
 }
 
-impl Eq for Update {}
-
-impl PartialEq for Update {
-    fn eq(&self, other: &Self) -> bool {
-        let a = match self {
-            Update::Removal(operation) => operation as &dyn UpdateOperation,
-            Update::Insertion(operation) => operation as &dyn UpdateOperation,
-            Update::Replacement(operation) => operation as &dyn UpdateOperation,
-        };
-
-        let b = match other {
-            Update::Removal(operation) => operation as &dyn UpdateOperation,
-            Update::Insertion(operation) => operation as &dyn UpdateOperation,
-            Update::Replacement(operation) => operation as &dyn UpdateOperation,
-        };
-
-        a.eq(b)
-    }
-}
-
-impl PartialOrd for Update {
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        let a = match self {
-            Update::Removal(operation) => operation as &dyn UpdateOperation,
-            Update::Insertion(operation) => operation as &dyn UpdateOperation,
-            Update::Replacement(operation) => operation as &dyn UpdateOperation,
-        };
-
-        let b = match other {
-            Update::Removal(operation) => operation as &dyn UpdateOperation,
-            Update::Insertion(operation) => operation as &dyn UpdateOperation,
-            Update::Replacement(operation) => operation as &dyn UpdateOperation,
-        };
-
-        a.partial_cmp(b)
-    }
-}
-
-impl Ord for Update {
-    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        let a = match self {
-            Update::Removal(operation) => operation as &dyn UpdateOperation,
-            Update::Insertion(operation) => operation as &dyn UpdateOperation,
-            Update::Replacement(operation) => operation as &dyn UpdateOperation,
-        };
-
-        let b = match other {
-            Update::Removal(operation) => operation as &dyn UpdateOperation,
-            Update::Insertion(operation) => operation as &dyn UpdateOperation,
-            Update::Replacement(operation) => operation as &dyn UpdateOperation,
-        };
-
-        a.cmp(b)
-    }
-}
-
 impl UpdateOperation for Update {
     fn get_basic_block(&self) -> BasicBlockOffset {
         match self {
@@ -239,7 +151,14 @@ impl Updates {
     /// Apply updates
     pub fn apply_updates(&mut self, function: &mut Function) {
         // Sort updates stably
-        self.updates.sort();
+        self.updates.sort_by(|a, b| {
+            match a.get_basic_block().cmp(&b.get_basic_block()) {
+                core::cmp::Ordering::Less => return core::cmp::Ordering::Less,
+                core::cmp::Ordering::Greater => return core::cmp::Ordering::Greater,
+                core::cmp::Ordering::Equal => { /* Nothing to do here! */ }
+            }
+            a.get_line().cmp(&b.get_line())
+        });
 
         let mut offset: isize = 0;
         let mut prior_basic_block = None;
