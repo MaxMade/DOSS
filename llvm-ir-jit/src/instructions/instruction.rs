@@ -6,6 +6,8 @@ use crate::instructions::add::Add;
 use crate::instructions::and::And;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
+use crate::instructions::div::SDiv;
+use crate::instructions::div::UDiv;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::lea::Lea;
 use crate::instructions::mov::CMov;
@@ -31,6 +33,10 @@ pub enum Instruction {
     Call(Call),
     /// `CMP` instruction.
     Cmp(Cmp),
+    /// `UDIV` instruction.
+    UDiv(UDiv),
+    /// `SDIV` instruction.
+    SDiv(SDiv),
     /// `JMPcc` instruction.
     Jmp(Jmp),
     /// `LEA` instruction,.
@@ -70,6 +76,8 @@ impl Display for Instruction {
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
+            Instruction::UDiv(instruction) => write!(f, "{}", instruction),
+            Instruction::SDiv(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
             Instruction::Lea(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
@@ -119,6 +127,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.is_terminator(),
             Instruction::Call(instruction) => instruction.is_terminator(),
             Instruction::Cmp(instruction) => instruction.is_terminator(),
+            Instruction::UDiv(instruction) => instruction.is_terminator(),
+            Instruction::SDiv(instruction) => instruction.is_terminator(),
             Instruction::Jmp(instruction) => instruction.is_terminator(),
             Instruction::Lea(instruction) => instruction.is_terminator(),
             Instruction::Mov(instruction) => instruction.is_terminator(),
@@ -142,6 +152,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_idx(),
             Instruction::Call(instruction) => instruction.get_idx(),
             Instruction::Cmp(instruction) => instruction.get_idx(),
+            Instruction::UDiv(instruction) => instruction.get_idx(),
+            Instruction::SDiv(instruction) => instruction.get_idx(),
             Instruction::Jmp(instruction) => instruction.get_idx(),
             Instruction::Lea(instruction) => instruction.get_idx(),
             Instruction::Mov(instruction) => instruction.get_idx(),
@@ -165,6 +177,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.set_idx(idx),
             Instruction::Call(instruction) => instruction.set_idx(idx),
             Instruction::Cmp(instruction) => instruction.set_idx(idx),
+            Instruction::UDiv(instruction) => instruction.set_idx(idx),
+            Instruction::SDiv(instruction) => instruction.set_idx(idx),
             Instruction::Jmp(instruction) => instruction.set_idx(idx),
             Instruction::Lea(instruction) => instruction.set_idx(idx),
             Instruction::Mov(instruction) => instruction.set_idx(idx),
@@ -188,6 +202,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_dst(),
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
+            Instruction::UDiv(instruction) => instruction.get_dst(),
+            Instruction::SDiv(instruction) => instruction.get_dst(),
             Instruction::Jmp(instruction) => instruction.get_dst(),
             Instruction::Lea(instruction) => instruction.get_dst(),
             Instruction::Mov(instruction) => instruction.get_dst(),
@@ -211,6 +227,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_left_src(),
             Instruction::Call(instruction) => instruction.get_left_src(),
             Instruction::Cmp(instruction) => instruction.get_left_src(),
+            Instruction::UDiv(instruction) => instruction.get_left_src(),
+            Instruction::SDiv(instruction) => instruction.get_left_src(),
             Instruction::Jmp(instruction) => instruction.get_left_src(),
             Instruction::Lea(instruction) => instruction.get_left_src(),
             Instruction::Mov(instruction) => instruction.get_left_src(),
@@ -234,6 +252,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_right_src(),
             Instruction::Call(instruction) => instruction.get_right_src(),
             Instruction::Cmp(instruction) => instruction.get_right_src(),
+            Instruction::UDiv(instruction) => instruction.get_right_src(),
+            Instruction::SDiv(instruction) => instruction.get_right_src(),
             Instruction::Jmp(instruction) => instruction.get_right_src(),
             Instruction::Lea(instruction) => instruction.get_right_src(),
             Instruction::Mov(instruction) => instruction.get_right_src(),
@@ -257,6 +277,8 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_src(),
             Instruction::Call(instruction) => instruction.get_src(),
             Instruction::Cmp(instruction) => instruction.get_src(),
+            Instruction::UDiv(instruction) => instruction.get_src(),
+            Instruction::SDiv(instruction) => instruction.get_src(),
             Instruction::Jmp(instruction) => instruction.get_src(),
             Instruction::Lea(instruction) => instruction.get_src(),
             Instruction::Mov(instruction) => instruction.get_src(),

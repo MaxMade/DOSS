@@ -5,6 +5,7 @@ pub mod and;
 pub mod basic_block;
 pub mod call;
 pub mod cmp;
+pub mod div;
 pub mod function;
 pub mod instruction;
 pub mod jmp;

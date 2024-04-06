@@ -380,6 +380,8 @@ impl LinearScanPass {
                         }
                     }
                     Instruction::Or(_) => { /* Nothing to do here! */ }
+                    Instruction::UDiv(_) => todo!(),
+                    Instruction::SDiv(_) => todo!(),
                 }
             }
         }
@@ -1575,6 +1577,21 @@ impl LinearScanPass {
                             xor.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
+                    Instruction::Add(_) => todo!(),
+                    Instruction::And(_) => todo!(),
+                    Instruction::Call(_) => todo!(),
+                    Instruction::Cmp(_) => todo!(),
+                    Instruction::UDiv(_) => todo!(),
+                    Instruction::SDiv(_) => todo!(),
+                    Instruction::Jmp(_) => todo!(),
+                    Instruction::Lea(_) => todo!(),
+                    Instruction::Mov(_) => todo!(),
+                    Instruction::MovSx(_) => todo!(),
+                    Instruction::CMov(_) => todo!(),
+                    Instruction::MovZx(_) => todo!(),
+                    Instruction::Mul(_) => todo!(),
+                    Instruction::Ret(_) => todo!(),
+                    Instruction::Sub(_) => todo!(),
                 }
             }
         }
