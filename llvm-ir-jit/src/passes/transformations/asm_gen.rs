@@ -476,6 +476,8 @@ impl AsmGenPass {
                             let asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
                             asm_basic_block.append_instruction(asm_and);
                         }
+                        crate::instructions::instruction::Instruction::UDiv(_) => todo!(),
+                        crate::instructions::instruction::Instruction::SDiv(_) => todo!(),
                     }
                 }
 
