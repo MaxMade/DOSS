@@ -1357,6 +1357,8 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
+                        Instruction::UDiv(_) => todo!(),
+                        Instruction::SDiv(_) => todo!(),
                     }
 
                     // Step 4.2
@@ -1962,6 +1964,8 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
+                        Instruction::UDiv(_) => todo!(),
+                        Instruction::SDiv(_) => todo!(),
                     }
                 }
 
