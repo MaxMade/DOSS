@@ -5,15 +5,10 @@ use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::arch;
-use crate::assembly::instruction::AssemblyInstruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
 use crate::jit::JITCompiler;
-use crate::passes::assembly_update::Insertion;
-use crate::passes::assembly_update::Replacement;
-use crate::passes::assembly_update::Update;
-use crate::passes::assembly_update::Updates;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -227,12 +222,44 @@ impl AsmGenPass {
                         }
                         crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
                             let target = fn_pass.resolve_lir_operand(jit, lir_jmp.get_target());
-                            let condition = match lir_jmp.get_predicate() {
-                                Some(predicate) => Some(fn_pass.resolve_predicate(predicate)),
-                                None => None,
-                            };
-                            let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(target, condition));
-                            asm_basic_block.append_instruction(asm_jmp);
+                            match lir_jmp.get_predicate() {
+                                Some(LirPredicate::True) => {
+                                    let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
+                                    let condition = fn_pass
+                                        .resolve_lir_operand(jit, lir_jmp.get_condition().unwrap());
+                                    let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
+                                    asm_basic_block.append_instruction(asm_cmp);
+
+                                    let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(
+                                        target,
+                                        Some(AsmCondition::E),
+                                    ));
+                                    asm_basic_block.append_instruction(asm_jmp);
+                                }
+                                Some(LirPredicate::False) => {
+                                    let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
+                                    let condition = fn_pass
+                                        .resolve_lir_operand(jit, lir_jmp.get_condition().unwrap());
+                                    let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
+                                    asm_basic_block.append_instruction(asm_cmp);
+
+                                    let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(
+                                        target,
+                                        Some(AsmCondition::NE),
+                                    ));
+                                    asm_basic_block.append_instruction(asm_jmp);
+                                }
+                                Some(lir_predicate) => {
+                                    let condition = fn_pass.resolve_predicate(lir_predicate);
+                                    let asm_jmp =
+                                        AsmInstruction::Jmp(AsmJmp::new(target, Some(condition)));
+                                    asm_basic_block.append_instruction(asm_jmp);
+                                }
+                                None => {
+                                    let asm_jmp = AsmInstruction::Jmp(AsmJmp::new(target, None));
+                                    asm_basic_block.append_instruction(asm_jmp);
+                                }
+                            }
                         }
                         crate::instructions::instruction::Instruction::Lea(lir_lea) => {
                             let src = fn_pass.resolve_lir_operand(jit, lir_lea.get_src().unwrap());
@@ -373,8 +400,20 @@ impl AsmGenPass {
                             let src = fn_pass.resolve_lir_operand(jit, lir_cmov.get_src().unwrap());
                             let dst = fn_pass.resolve_lir_operand(jit, lir_cmov.get_dst().unwrap());
 
-                            let condition = fn_pass.resolve_predicate(lir_cmov.get_predicate());
+                            let condition =
+                                fn_pass.resolve_lir_operand(jit, lir_cmov.get_condition());
+                            let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
+                            let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
+                            asm_basic_block.append_instruction(asm_cmp);
 
+                            let condition = match lir_cmov.get_predicate() {
+                                LirPredicate::True => AsmCondition::E,
+                                LirPredicate::False => AsmCondition::NE,
+                                _ => panic!(
+                                    "Did not expectd {:?} as condition of (LIR) CMOV instruction",
+                                    lir_cmov.get_predicate()
+                                ),
+                            };
                             let asm_mov = AsmInstruction::CMov(AsmCMov::new(src, dst, condition));
                             asm_basic_block.append_instruction(asm_mov);
                         }
@@ -447,104 +486,6 @@ impl AsmGenPass {
         }
 
         jit.assembly_functions = assembly;
-    }
-
-    fn fix_overlapping_flags_modifications(&self, jit: &mut JITCompiler) {
-        let mut updated_functions = BTreeSet::new();
-        // Iterate over each function
-        while let Some(mut function) = jit.assembly_functions.pop_first() {
-            let mut updates = Updates::new();
-
-            // Iterate over each basic block for every function
-            //
-            // XXX: This does only hold if the following assumption holds: Every flag (predicate)
-            // is only valid within its defining basic block and no two compare instructions
-            // overlap!
-            let mut basic_block_offset = 0;
-            for basic_block in function.basic_blocks_mut() {
-                log::warn!("Check for non-overlapping CMP/SETcc instructions!");
-
-                // Iterate over each instruction (within the basic block) in reverse order.
-                'outer: for curr_idx in
-                    (0..=basic_block.instructions().len().saturating_sub(1)).rev()
-                {
-                    let curr_instruction = &basic_block.instructions()[curr_idx];
-                    // Skip all "non-flags-consuming" instructions
-                    let flags = curr_instruction.requires_flags();
-                    if flags == 0 {
-                        continue 'outer;
-                    }
-
-                    // Check previous instructions
-                    for drag_idx in (0..=curr_idx.saturating_sub(1)).rev() {
-                        let drag_instruction = &basic_block.instructions()[drag_idx];
-
-                        // The CMP instructions resets the analysis
-                        if let AsmInstruction::Cmp(_) = drag_instruction {
-                            continue 'outer;
-                        }
-
-                        // Check for overwritten flags
-                        if flags & drag_instruction.modifies_flags() != 0 {
-                            log::debug!(
-                                "Overwritten FLAGS: Required flags {} ({}) and modified flags {} ({})",
-                                flags,
-                                curr_instruction,
-                                drag_instruction.modifies_flags(),
-                                drag_instruction
-                            );
-
-                            // Search for prior "flags-saving" instruction
-                            for prev_idx in (0..drag_idx.saturating_sub(1)).rev() {
-                                let prev_instruction = &basic_block.instructions()[prev_idx];
-                                if let AsmInstruction::SetCC(setcc) = prev_instruction {
-                                    if let AsmInstruction::CMov(cmov) = curr_instruction {
-                                        let matching_condition =
-                                            cmov.get_condition() == setcc.get_condition();
-                                        let compare = match matching_condition {
-                                            true => {
-                                                AsmOperand::Immediate(AsmImmediate::Immediate8(1))
-                                            }
-                                            false => {
-                                                AsmOperand::Immediate(AsmImmediate::Immediate8(0))
-                                            }
-                                        };
-                                        let insertion = Insertion::new(
-                                            basic_block_offset,
-                                            curr_idx,
-                                            AsmInstruction::Cmp(AsmCmp::new(
-                                                setcc.get_dst().unwrap(),
-                                                compare,
-                                            )),
-                                        );
-                                        updates.add_update(Update::Insertion(insertion));
-
-                                        let replacement = Replacement::new(
-                                            basic_block_offset,
-                                            curr_idx,
-                                            AsmInstruction::CMov(AsmCMov::new(
-                                                cmov.get_src().unwrap(),
-                                                cmov.get_dst().unwrap(),
-                                                AsmCondition::E,
-                                            )),
-                                        );
-                                        updates.add_update(Update::Replacement(replacement));
-                                    }
-
-                                    continue 'outer;
-                                }
-                            }
-                            panic!("Found overwritten flags with prior SETcc instruction!");
-                        }
-                    }
-                }
-                basic_block_offset += 1;
-            }
-
-            updates.apply_updates(&mut function);
-            updated_functions.insert(function);
-        }
-        jit.assembly_functions = updated_functions;
     }
 }
 
@@ -735,6 +676,8 @@ impl<'a> AsmGenFnPass<'a> {
             LirPredicate::UGe => AsmCondition::AE,
             LirPredicate::ULt => AsmCondition::B,
             LirPredicate::ULe => AsmCondition::AE,
+            LirPredicate::True => panic!("LirPredicate::True is not supported for resolving"),
+            LirPredicate::False => panic!("LirPredicate::False is not supported for resolving"),
         }
     }
 }
@@ -764,10 +707,6 @@ impl Pass for AsmGenPass {
         // Step 2: Generate assembly for functions
         log::info!("Generate assembly for global functions");
         self.generate_asm_global_functions(jit);
-
-        // Step 3: Fix overlapping FLAGS register modifications
-        log::info!("Fix overlapping FLAGS register modifications");
-        self.fix_overlapping_flags_modifications(jit);
 
         Ok(())
     }

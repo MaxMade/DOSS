@@ -5,6 +5,10 @@ use core::fmt::Display;
 /// Predicate
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Predicate {
+    /// True.
+    True,
+    /// False.
+    False,
     /// Equal.
     Eq,
     /// Not equal.
@@ -31,6 +35,8 @@ impl Predicate {
     /// Get opposite [`Predicate`]
     pub fn negate(self) -> Self {
         match self {
+            Predicate::True => Predicate::False,
+            Predicate::False => Predicate::True,
             Predicate::Eq => Predicate::Ne,
             Predicate::Ne => Predicate::Eq,
             Predicate::SGt => Predicate::SLe,
@@ -58,6 +64,8 @@ impl Display for Predicate {
             Predicate::UGe => write!(f, "uge"),
             Predicate::ULt => write!(f, "ul"),
             Predicate::ULe => write!(f, "ule"),
+            Predicate::True => write!(f, "true"),
+            Predicate::False => write!(f, "false"),
         }
     }
 }
