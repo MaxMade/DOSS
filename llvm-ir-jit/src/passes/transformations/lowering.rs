@@ -565,9 +565,6 @@ impl Pass for LoweringPass {
                     .map(|bb| (bb.get_id(), self.curr_function_mut().allocate_label())),
             );
 
-            // Lookup map for virtual register to condition (used by BR instruction)
-            let mut condition_to_predicate = BTreeMap::new();
-
             // Allocate a virtual register for each parameter
             for (i, parameter) in function.parameters.iter().enumerate() {
                 let virt_reg = self.resolve_local_variable(parameter.clone());
@@ -782,7 +779,6 @@ impl Pass for LoweringPass {
                             if swaped_operands {
                                 predicate = predicate.negate();
                             }
-                            condition_to_predicate.insert(dst.clone(), predicate);
 
                             // Mark dst as flags register
                             self.curr_function_mut().mark_as_flag(VirtualRegister::try_from(dst.clone()).unwrap(), predicate.clone());
@@ -815,10 +811,9 @@ impl Pass for LoweringPass {
                                 let condition = self.resolve_operand(condition);
                                 let true_label = basic_block_id_to_label.get_mut(&true_basic_block_id).unwrap().clone();
                                 let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
-                                let predicate = *condition_to_predicate.get(&condition).unwrap();
 
                                 // Generate first jmp instruction
-                                let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, predicate));
+                                let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, Predicate::True));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -1131,7 +1126,6 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(select) => {
                             let dst = self.resolve_operand(select.dst_operand.clone());
                             let condition = self.resolve_operand(select.condition.clone());
-                            let predicate = *condition_to_predicate.get(&condition).unwrap();
 
                             let true_src = match self.resolve_operand(select.true_operand.clone()) {
                                 Operand::Immediate(imm) => {
@@ -1164,7 +1158,7 @@ impl Pass for LoweringPass {
                                 operand => operand,
                             };
 
-                            let cmov = Instruction::CMov(CMov::new(condition.clone(), predicate, true_src.clone(), dst.clone()));
+                            let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::True, true_src.clone(), dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 select,
@@ -1172,7 +1166,7 @@ impl Pass for LoweringPass {
                             );
                             self.curr_function_mut().append_instruction(cmov);
 
-                            let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::negate(predicate), false_src, dst.clone()));
+                            let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::False, false_src, dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 select,
