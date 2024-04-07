@@ -7,6 +7,8 @@ use crate::instructions::add::Add;
 use crate::instructions::and::And;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
+use crate::instructions::div::SDiv;
+use crate::instructions::div::UDiv;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::jmp::Jmp;
@@ -835,6 +837,72 @@ impl Pass for LoweringPass {
                             panic!("Expected unconditional/conditional jump, got {}", instruction);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
+                            if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv {
+                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let upper_dividend = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let quotient = self.resolve_operand(instruction.dst_operand.clone());
+                                let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+
+                                let sdiv = Instruction::SDiv(SDiv::new(lower_dividend, upper_dividend, divisor, quotient, remainder));
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    sdiv
+                                );
+                                self.curr_function_mut().append_instruction(sdiv);
+
+                                continue;
+                            } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv {
+                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let upper_dividend = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let quotient = self.resolve_operand(instruction.dst_operand.clone());
+                                let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+
+                                let udiv = Instruction::UDiv(UDiv::new(lower_dividend, upper_dividend, divisor, quotient, remainder));
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    udiv
+                                );
+                                self.curr_function_mut().append_instruction(udiv);
+
+                                continue;
+                            } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
+                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let upper_dividend = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let remainder = self.resolve_operand(instruction.dst_operand.clone());
+
+                                let sdiv = Instruction::SDiv(SDiv::new(lower_dividend, upper_dividend, divisor, quotient, remainder));
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    sdiv
+                                );
+                                self.curr_function_mut().append_instruction(sdiv);
+
+                                continue;
+                            } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
+                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let upper_dividend = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let remainder = self.resolve_operand(instruction.dst_operand.clone());
+
+                                let udiv = Instruction::UDiv(UDiv::new(lower_dividend, upper_dividend, divisor, quotient, remainder));
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    udiv
+                                );
+                                self.curr_function_mut().append_instruction(udiv);
+
+                                continue;
+                            }
+
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
                             let src = self.resolve_operand(instruction.left_src_operand.clone());
 
@@ -880,10 +948,10 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(mul);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => panic!("Udiv requires special handling due to being three-address instruction"),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => panic!("Sdiv requires special handling due to being three-address instruction"),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => panic!("Urem requires special handling due to being three-address instruction"),
+                                llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => panic!("Urem requires special handling due to being three-address instruction"),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
                                     // Generate shift instruction
                                     let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Left, src, dst));
