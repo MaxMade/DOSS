@@ -25,3 +25,4 @@ pub mod shift;
 pub mod status_flags;
 pub mod sub;
 pub mod xor;
+pub mod convert;
