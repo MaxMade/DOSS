@@ -10,6 +10,7 @@ pub mod call;
 pub mod cmov;
 pub mod cmp;
 pub mod condition;
+pub mod div;
 pub mod function;
 pub mod imul;
 pub mod jmp;

@@ -28,6 +28,8 @@ use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::condition::Condition as AsmCondition;
+use crate::assembly::div::Div as AsmDiv;
+use crate::assembly::div::IDiv as AsmIDiv;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::imul::IMul as AsmIMul;
 use crate::assembly::instruction::Instruction as AsmInstruction;
@@ -476,8 +478,18 @@ impl AsmGenPass {
                             let asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
                             asm_basic_block.append_instruction(asm_and);
                         }
-                        crate::instructions::instruction::Instruction::UDiv(_) => todo!(),
-                        crate::instructions::instruction::Instruction::SDiv(_) => todo!(),
+                        crate::instructions::instruction::Instruction::UDiv(lir_udiv) => {
+                            let divisor =
+                                fn_pass.resolve_lir_operand(jit, lir_udiv.get_divisor().clone());
+                            let asm_div = AsmInstruction::Div(AsmDiv::new(divisor));
+                            asm_basic_block.append_instruction(asm_div);
+                        }
+                        crate::instructions::instruction::Instruction::SDiv(lir_sdiv) => {
+                            let divisor =
+                                fn_pass.resolve_lir_operand(jit, lir_sdiv.get_divisor().clone());
+                            let asm_idiv = AsmInstruction::IDiv(AsmIDiv::new(divisor));
+                            asm_basic_block.append_instruction(asm_idiv);
+                        }
                     }
                 }
 
