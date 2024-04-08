@@ -11,6 +11,9 @@ use crate::assembly::and::And;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
+use crate::assembly::convert::CDQ;
+use crate::assembly::convert::CQO;
+use crate::assembly::convert::CWD;
 use crate::assembly::div::Div;
 use crate::assembly::div::IDiv;
 use crate::assembly::imul::IMul;
@@ -46,6 +49,12 @@ pub enum Instruction {
     Call(Call),
     /// `CMP` instruction.
     Cmp(Cmp),
+    /// `CWD` instruction.
+    CWD(CWD),
+    /// `CDQ` instruction.
+    CDQ(CDQ),
+    /// `CQO` instruction.
+    CQO(CQO),
     /// `DIV` instruction.
     Div(Div),
     /// `IDIV` instruction.
@@ -97,6 +106,9 @@ impl Display for Instruction {
             Instruction::Xor(instruction) => write!(f, "{}", instruction),
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
+            Instruction::CWD(instruction) => write!(f, "{}", instruction),
+            Instruction::CDQ(instruction) => write!(f, "{}", instruction),
+            Instruction::CQO(instruction) => write!(f, "{}", instruction),
             Instruction::Div(instruction) => write!(f, "{}", instruction),
             Instruction::IDiv(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
@@ -146,6 +158,9 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.modifies_flags(),
             Instruction::Call(instruction) => instruction.modifies_flags(),
             Instruction::Cmp(instruction) => instruction.modifies_flags(),
+            Instruction::CWD(instruction) => instruction.modifies_flags(),
+            Instruction::CDQ(instruction) => instruction.modifies_flags(),
+            Instruction::CQO(instruction) => instruction.modifies_flags(),
             Instruction::Div(instruction) => instruction.modifies_flags(),
             Instruction::IDiv(instruction) => instruction.modifies_flags(),
             Instruction::IMul(instruction) => instruction.modifies_flags(),
@@ -177,6 +192,9 @@ impl AssemblyInstruction for Instruction {
             Instruction::Call(instruction) => instruction.requires_flags(),
             Instruction::Cmp(instruction) => instruction.requires_flags(),
             Instruction::Div(instruction) => instruction.requires_flags(),
+            Instruction::CWD(instruction) => instruction.requires_flags(),
+            Instruction::CDQ(instruction) => instruction.requires_flags(),
+            Instruction::CQO(instruction) => instruction.requires_flags(),
             Instruction::IDiv(instruction) => instruction.requires_flags(),
             Instruction::IMul(instruction) => instruction.requires_flags(),
             Instruction::Jmp(instruction) => instruction.requires_flags(),
@@ -206,6 +224,9 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.get_condition(),
             Instruction::Call(instruction) => instruction.get_condition(),
             Instruction::Cmp(instruction) => instruction.get_condition(),
+            Instruction::CWD(instruction) => instruction.get_condition(),
+            Instruction::CDQ(instruction) => instruction.get_condition(),
+            Instruction::CQO(instruction) => instruction.get_condition(),
             Instruction::Div(instruction) => instruction.get_condition(),
             Instruction::IDiv(instruction) => instruction.get_condition(),
             Instruction::IMul(instruction) => instruction.get_condition(),
@@ -236,6 +257,9 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.get_dst(),
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
+            Instruction::CWD(instruction) => instruction.get_dst(),
+            Instruction::CDQ(instruction) => instruction.get_dst(),
+            Instruction::CQO(instruction) => instruction.get_dst(),
             Instruction::Div(instruction) => instruction.get_dst(),
             Instruction::IDiv(instruction) => instruction.get_dst(),
             Instruction::IMul(instruction) => instruction.get_dst(),
@@ -266,6 +290,9 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.get_src(),
             Instruction::Call(instruction) => instruction.get_src(),
             Instruction::Cmp(instruction) => instruction.get_src(),
+            Instruction::CWD(instruction) => instruction.get_src(),
+            Instruction::CDQ(instruction) => instruction.get_src(),
+            Instruction::CQO(instruction) => instruction.get_src(),
             Instruction::Div(instruction) => instruction.get_src(),
             Instruction::IDiv(instruction) => instruction.get_src(),
             Instruction::IMul(instruction) => instruction.get_src(),
