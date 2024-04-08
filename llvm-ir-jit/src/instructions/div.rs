@@ -73,6 +73,16 @@ impl UDiv {
         self.upper_dividend = operand;
     }
 
+    /// Get divisor
+    pub fn get_divisor(&self) -> &Operand {
+        &self.divisor
+    }
+
+    /// Set divisor
+    pub fn set_divisor(&mut self, operand: Operand) {
+        self.divisor = operand;
+    }
+
     /// Get quotient
     pub fn get_quotient(&self) -> &Operand {
         &self.quotient
@@ -190,6 +200,16 @@ impl SDiv {
     /// Set upper dividend
     pub fn set_upper_dividend(&mut self, operand: Operand) {
         self.upper_dividend = operand;
+    }
+
+    /// Get divisor
+    pub fn get_divisor(&self) -> &Operand {
+        &self.divisor
+    }
+
+    /// Set divisor
+    pub fn set_divisor(&mut self, operand: Operand) {
+        self.divisor = operand;
     }
 
     /// Get quotient
