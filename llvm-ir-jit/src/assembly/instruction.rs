@@ -11,6 +11,8 @@ use crate::assembly::and::And;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
+use crate::assembly::div::Div;
+use crate::assembly::div::IDiv;
 use crate::assembly::imul::IMul;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
@@ -44,6 +46,10 @@ pub enum Instruction {
     Call(Call),
     /// `CMP` instruction.
     Cmp(Cmp),
+    /// `DIV` instruction.
+    Div(Div),
+    /// `IDIV` instruction.
+    IDiv(IDiv),
     /// `IMUL` instruction.
     IMul(IMul),
     /// `JMP`/`JMPcc` instruction.
@@ -91,6 +97,8 @@ impl Display for Instruction {
             Instruction::Xor(instruction) => write!(f, "{}", instruction),
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
+            Instruction::Div(instruction) => write!(f, "{}", instruction),
+            Instruction::IDiv(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::IMul(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
@@ -138,6 +146,8 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.modifies_flags(),
             Instruction::Call(instruction) => instruction.modifies_flags(),
             Instruction::Cmp(instruction) => instruction.modifies_flags(),
+            Instruction::Div(instruction) => instruction.modifies_flags(),
+            Instruction::IDiv(instruction) => instruction.modifies_flags(),
             Instruction::IMul(instruction) => instruction.modifies_flags(),
             Instruction::Jmp(instruction) => instruction.modifies_flags(),
             Instruction::Lea(instruction) => instruction.modifies_flags(),
@@ -166,6 +176,8 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.requires_flags(),
             Instruction::Call(instruction) => instruction.requires_flags(),
             Instruction::Cmp(instruction) => instruction.requires_flags(),
+            Instruction::Div(instruction) => instruction.requires_flags(),
+            Instruction::IDiv(instruction) => instruction.requires_flags(),
             Instruction::IMul(instruction) => instruction.requires_flags(),
             Instruction::Jmp(instruction) => instruction.requires_flags(),
             Instruction::Lea(instruction) => instruction.requires_flags(),
@@ -194,6 +206,8 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.get_condition(),
             Instruction::Call(instruction) => instruction.get_condition(),
             Instruction::Cmp(instruction) => instruction.get_condition(),
+            Instruction::Div(instruction) => instruction.get_condition(),
+            Instruction::IDiv(instruction) => instruction.get_condition(),
             Instruction::IMul(instruction) => instruction.get_condition(),
             Instruction::Jmp(instruction) => instruction.get_condition(),
             Instruction::Lea(instruction) => instruction.get_condition(),
@@ -222,6 +236,8 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.get_dst(),
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
+            Instruction::Div(instruction) => instruction.get_dst(),
+            Instruction::IDiv(instruction) => instruction.get_dst(),
             Instruction::IMul(instruction) => instruction.get_dst(),
             Instruction::Jmp(instruction) => instruction.get_dst(),
             Instruction::Lea(instruction) => instruction.get_dst(),
@@ -250,6 +266,8 @@ impl AssemblyInstruction for Instruction {
             Instruction::And(instruction) => instruction.get_src(),
             Instruction::Call(instruction) => instruction.get_src(),
             Instruction::Cmp(instruction) => instruction.get_src(),
+            Instruction::Div(instruction) => instruction.get_src(),
+            Instruction::IDiv(instruction) => instruction.get_src(),
             Instruction::IMul(instruction) => instruction.get_src(),
             Instruction::Jmp(instruction) => instruction.get_src(),
             Instruction::Lea(instruction) => instruction.get_src(),

@@ -380,8 +380,88 @@ impl LinearScanPass {
                         }
                     }
                     Instruction::Or(_) => { /* Nothing to do here! */ }
-                    Instruction::UDiv(_) => todo!(),
-                    Instruction::SDiv(_) => todo!(),
+                    Instruction::UDiv(div) => {
+                        if let Operand::VirtualRegister(lower_dividend) = div.get_lower_dividend() {
+                            let phys_reg = PhysicalRegister::RAX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", lower_dividend, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&lower_dividend).unwrap().insert(hint);
+                        }
+
+                        if let Operand::VirtualRegister(upper_dividend) = div.get_upper_dividend() {
+                            let phys_reg = PhysicalRegister::RDX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", upper_dividend, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&upper_dividend).unwrap().insert(hint);
+                        }
+
+                        if let Operand::VirtualRegister(quotient) = div.get_quotient() {
+                            let phys_reg = PhysicalRegister::RAX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", quotient, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&quotient).unwrap().insert(hint);
+                        }
+
+                        if let Operand::VirtualRegister(remainder) = div.get_remainder() {
+                            let phys_reg = PhysicalRegister::RDX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", remainder, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&remainder).unwrap().insert(hint);
+                        }
+                    }
+                    Instruction::SDiv(div) => {
+                        if let Operand::VirtualRegister(lower_dividend) = div.get_lower_dividend() {
+                            let phys_reg = PhysicalRegister::RAX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", lower_dividend, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&lower_dividend).unwrap().insert(hint);
+                        }
+
+                        if let Operand::VirtualRegister(upper_dividend) = div.get_upper_dividend() {
+                            let phys_reg = PhysicalRegister::RDX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", upper_dividend, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&upper_dividend).unwrap().insert(hint);
+                        }
+
+                        if let Operand::VirtualRegister(quotient) = div.get_quotient() {
+                            let phys_reg = PhysicalRegister::RAX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", quotient, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&quotient).unwrap().insert(hint);
+                        }
+
+                        if let Operand::VirtualRegister(remainder) = div.get_remainder() {
+                            let phys_reg = PhysicalRegister::RDX;
+                            log::trace!("Step 1 of Hints: Add {} -> {}", remainder, phys_reg);
+                            let hint = Hint {
+                                line: div.get_idx(),
+                                phys_reg,
+                            };
+                            hints.get_mut(&remainder).unwrap().insert(hint);
+                        }
+                    }
                 }
             }
         }
@@ -1577,21 +1657,124 @@ impl LinearScanPass {
                             xor.set_dst(Operand::PhysicalRegister(phys_reg));
                         }
                     }
-                    Instruction::Add(_) => todo!(),
-                    Instruction::And(_) => todo!(),
-                    Instruction::Call(_) => todo!(),
-                    Instruction::Cmp(_) => todo!(),
-                    Instruction::UDiv(_) => todo!(),
-                    Instruction::SDiv(_) => todo!(),
-                    Instruction::Jmp(_) => todo!(),
-                    Instruction::Lea(_) => todo!(),
-                    Instruction::Mov(_) => todo!(),
-                    Instruction::MovSx(_) => todo!(),
-                    Instruction::CMov(_) => todo!(),
-                    Instruction::MovZx(_) => todo!(),
-                    Instruction::Mul(_) => todo!(),
-                    Instruction::Ret(_) => todo!(),
-                    Instruction::Sub(_) => todo!(),
+                    Instruction::UDiv(div) => {
+                        if let Operand::VirtualRegister(virt_reg) = div.get_lower_dividend().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_lower_dividend(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_upper_dividend().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_upper_dividend(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_divisor() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            div.set_divisor(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_quotient().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_quotient(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_remainder().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_remainder(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
+                    Instruction::SDiv(div) => {
+                        if let Operand::VirtualRegister(virt_reg) = div.get_lower_dividend().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_lower_dividend(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_upper_dividend().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_upper_dividend(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_divisor() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_divisor(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_quotient().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_quotient(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = div.get_remainder().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            div.set_remainder(Operand::PhysicalRegister(phys_reg));
+                        }
+                    }
                 }
             }
         }

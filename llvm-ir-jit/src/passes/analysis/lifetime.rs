@@ -1357,8 +1357,154 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
-                        Instruction::UDiv(_) => todo!(),
-                        Instruction::SDiv(_) => todo!(),
+                        Instruction::UDiv(div) => {
+                            if let Operand::VirtualRegister(quotient) = div.get_quotient() {
+                                let mut interval = intervals.take(quotient).unwrap();
+                                let position = instruction.get_idx();
+                                if interval.try_shorten(position) {
+                                    log::trace!(
+                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
+                                        basic_block.id,
+                                        quotient,
+                                        position,
+                                        instruction
+                                    );
+                                } else {
+                                    let range = Range {
+                                        from: position,
+                                        to: position,
+                                    };
+                                    interval.add_range(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        quotient,
+                                        range,
+                                        instruction
+                                    );
+                                }
+                                interval.add_access(div.get_idx());
+                                intervals.insert(interval);
+
+                                live.remove(&quotient);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    quotient,
+                                    instruction
+                                );
+                            }
+                            if let Operand::VirtualRegister(remainder) = div.get_remainder() {
+                                let mut interval = intervals.take(remainder).unwrap();
+                                let position = instruction.get_idx();
+                                if interval.try_shorten(position) {
+                                    log::trace!(
+                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
+                                        basic_block.id,
+                                        remainder,
+                                        position,
+                                        instruction
+                                    );
+                                } else {
+                                    let range = Range {
+                                        from: position,
+                                        to: position,
+                                    };
+                                    interval.add_range(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        remainder,
+                                        range,
+                                        instruction
+                                    );
+                                }
+                                interval.add_access(div.get_idx());
+                                intervals.insert(interval);
+
+                                live.remove(&remainder);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    remainder,
+                                    instruction
+                                );
+                            }
+                        }
+                        Instruction::SDiv(div) => {
+                            if let Operand::VirtualRegister(quotient) = div.get_quotient() {
+                                let mut interval = intervals.take(quotient).unwrap();
+                                let position = instruction.get_idx();
+                                if interval.try_shorten(position) {
+                                    log::trace!(
+                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
+                                        basic_block.id,
+                                        quotient,
+                                        position,
+                                        instruction
+                                    );
+                                } else {
+                                    let range = Range {
+                                        from: position,
+                                        to: position,
+                                    };
+                                    interval.add_range(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        quotient,
+                                        range,
+                                        instruction
+                                    );
+                                }
+                                interval.add_access(div.get_idx());
+                                intervals.insert(interval);
+
+                                live.remove(&quotient);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    quotient,
+                                    instruction
+                                );
+                            }
+                            if let Operand::VirtualRegister(remainder) = div.get_remainder() {
+                                let mut interval = intervals.take(remainder).unwrap();
+                                let position = instruction.get_idx();
+                                if interval.try_shorten(position) {
+                                    log::trace!(
+                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
+                                        basic_block.id,
+                                        remainder,
+                                        position,
+                                        instruction
+                                    );
+                                } else {
+                                    let range = Range {
+                                        from: position,
+                                        to: position,
+                                    };
+                                    interval.add_range(range);
+                                    log::trace!(
+                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
+                                        basic_block.id,
+                                        remainder,
+                                        range,
+                                        instruction
+                                    );
+                                }
+                                interval.add_access(div.get_idx());
+                                intervals.insert(interval);
+
+                                live.remove(&remainder);
+                                log::trace!(
+                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
+                                    basic_block.id,
+                                    remainder,
+                                    instruction
+                                );
+                            }
+                        }
                     }
 
                     // Step 4.2
@@ -1964,8 +2110,146 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
-                        Instruction::UDiv(_) => todo!(),
-                        Instruction::SDiv(_) => todo!(),
+                        Instruction::UDiv(div) => {
+                            if let Operand::VirtualRegister(lower_dividend) =
+                                div.get_lower_dividend()
+                            {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let mut interval = intervals.take(lower_dividend).unwrap();
+                                interval.add_access(div.get_idx());
+                                interval.add_range(range);
+                                intervals.insert(interval);
+
+                                live.insert(lower_dividend.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    lower_dividend,
+                                    instruction
+                                );
+                            }
+                            if let Operand::VirtualRegister(upper_dividend) =
+                                div.get_upper_dividend()
+                            {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let mut interval = intervals.take(upper_dividend).unwrap();
+                                interval.add_access(div.get_idx());
+                                interval.add_range(range);
+                                intervals.insert(interval);
+
+                                live.insert(upper_dividend.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    upper_dividend,
+                                    instruction
+                                );
+                            }
+                            match div.get_divisor() {
+                                Operand::VirtualRegister(divisor)
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: divisor,
+                                    size: _,
+                                }) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
+
+                                    let mut interval = intervals.take(divisor).unwrap();
+                                    interval.add_access(div.get_idx());
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
+
+                                    live.insert(divisor.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        divisor,
+                                        instruction
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
+                        Instruction::SDiv(div) => {
+                            if let Operand::VirtualRegister(lower_dividend) =
+                                div.get_lower_dividend()
+                            {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let mut interval = intervals.take(lower_dividend).unwrap();
+                                interval.add_access(div.get_idx());
+                                interval.add_range(range);
+                                intervals.insert(interval);
+
+                                live.insert(lower_dividend.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    lower_dividend,
+                                    instruction
+                                );
+                            }
+                            if let Operand::VirtualRegister(upper_dividend) =
+                                div.get_upper_dividend()
+                            {
+                                let range = Range {
+                                    from: basic_block.first_line(),
+                                    to: instruction.get_idx(),
+                                };
+
+                                let mut interval = intervals.take(upper_dividend).unwrap();
+                                interval.add_access(div.get_idx());
+                                interval.add_range(range);
+                                intervals.insert(interval);
+
+                                live.insert(upper_dividend.clone());
+                                log::trace!(
+                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                    basic_block.id,
+                                    upper_dividend,
+                                    instruction
+                                );
+                            }
+                            match div.get_divisor() {
+                                Operand::VirtualRegister(divisor)
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: divisor,
+                                    size: _,
+                                }) => {
+                                    let range = Range {
+                                        from: basic_block.first_line(),
+                                        to: instruction.get_idx(),
+                                    };
+
+                                    let mut interval = intervals.take(divisor).unwrap();
+                                    interval.add_access(div.get_idx());
+                                    interval.add_range(range);
+                                    intervals.insert(interval);
+
+                                    live.insert(divisor.clone());
+                                    log::trace!(
+                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
+                                        basic_block.id,
+                                        divisor,
+                                        instruction
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
                     }
                 }
 
