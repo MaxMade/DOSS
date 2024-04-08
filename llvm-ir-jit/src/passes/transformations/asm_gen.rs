@@ -28,6 +28,9 @@ use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
 use crate::assembly::condition::Condition as AsmCondition;
+use crate::assembly::convert::CDQ as AsmCDQ;
+use crate::assembly::convert::CQO as AsmCQO;
+use crate::assembly::convert::CWD as AsmCWD;
 use crate::assembly::div::Div as AsmDiv;
 use crate::assembly::div::IDiv as AsmIDiv;
 use crate::assembly::function::Function as AsmFunction;
@@ -485,6 +488,18 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_div);
                         }
                         crate::instructions::instruction::Instruction::SDiv(lir_sdiv) => {
+                            if let LirOperand::PhysicalRegister(phys_reg) = lir_sdiv.get_quotient()
+                            {
+                                match phys_reg.size() {
+                                    2 => asm_basic_block
+                                        .append_instruction(AsmInstruction::CWD(AsmCWD::new())),
+                                    4 => asm_basic_block
+                                        .append_instruction(AsmInstruction::CDQ(AsmCDQ::new())),
+                                    8 => asm_basic_block
+                                        .append_instruction(AsmInstruction::CQO(AsmCQO::new())),
+                                    size => panic!("Unexpected quotient size: {size:#x}"),
+                                };
+                            }
                             let divisor =
                                 fn_pass.resolve_lir_operand(jit, lir_sdiv.get_divisor().clone());
                             let asm_idiv = AsmInstruction::IDiv(AsmIDiv::new(divisor));
