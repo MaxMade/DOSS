@@ -1130,3 +1130,30 @@ compile_and_execute!(
     254,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_div,
+    main_div,
+    None::<&str>,
+    &["1", "2", "3",],
+    8,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_div_dbg,
+    main_div,
+    Some("dbg"),
+    &["1", "2", "3",],
+    8,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    main_div_opt,
+    main_div,
+    Some("opt"),
+    &["1", "2", "3",],
+    8,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
