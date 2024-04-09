@@ -838,7 +838,21 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
                             if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv {
-                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        self.curr_function_mut().append_instruction(mov);
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let upper_dividend = match instruction.left_src_operand.size() {
                                     1 => Operand::Immediate(Immediate::Imm8(0)),
                                     2 => Operand::Immediate(Immediate::Imm16(0)),
@@ -846,7 +860,21 @@ impl Pass for LoweringPass {
                                     8 => Operand::Immediate(Immediate::Imm64(0)),
                                     size => panic!("Unexpected operand size: {size:#x}"),
                                 };
-                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        self.curr_function_mut().append_instruction(mov);
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let quotient = self.resolve_operand(instruction.dst_operand.clone());
                                 let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
 
@@ -877,7 +905,20 @@ impl Pass for LoweringPass {
 
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv {
-                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let upper_dividend = match instruction.left_src_operand.size() {
                                     1 => Operand::Immediate(Immediate::Imm8(0)),
                                     2 => Operand::Immediate(Immediate::Imm16(0)),
@@ -885,7 +926,21 @@ impl Pass for LoweringPass {
                                     8 => Operand::Immediate(Immediate::Imm64(0)),
                                     size => panic!("Unexpected operand size: {size:#x}"),
                                 };
-                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        self.curr_function_mut().append_instruction(mov);
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let quotient = self.resolve_operand(instruction.dst_operand.clone());
                                 let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
 
@@ -916,7 +971,21 @@ impl Pass for LoweringPass {
 
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
-                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        self.curr_function_mut().append_instruction(mov);
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let upper_dividend = match instruction.left_src_operand.size() {
                                     1 => Operand::Immediate(Immediate::Imm8(0)),
                                     2 => Operand::Immediate(Immediate::Imm16(0)),
@@ -924,7 +993,20 @@ impl Pass for LoweringPass {
                                     8 => Operand::Immediate(Immediate::Imm64(0)),
                                     size => panic!("Unexpected operand size: {size:#x}"),
                                 };
-                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
                                 let remainder = self.resolve_operand(instruction.dst_operand.clone());
 
@@ -955,7 +1037,20 @@ impl Pass for LoweringPass {
 
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
-                                let lower_dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let upper_dividend = match instruction.left_src_operand.size() {
                                     1 => Operand::Immediate(Immediate::Imm8(0)),
                                     2 => Operand::Immediate(Immediate::Imm16(0)),
@@ -963,7 +1058,20 @@ impl Pass for LoweringPass {
                                     8 => Operand::Immediate(Immediate::Imm64(0)),
                                     size => panic!("Unexpected operand size: {size:#x}"),
                                 };
-                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
+                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
+                                    Operand::Immediate(immediate) => {
+                                        // Generate immediate mov instruction
+                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
+                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        operand
+                                    }
+                                    operand => operand,
+                                };
                                 let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
                                 let remainder = self.resolve_operand(instruction.dst_operand.clone());
 
