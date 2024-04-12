@@ -2,7 +2,12 @@
 
 extern crate std;
 
-use std::fs;
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
+use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io;
 use std::io::BufRead;
@@ -10,6 +15,8 @@ use std::path;
 use std::path::Path;
 use std::process::Command;
 use std::string::String;
+use std::sync::{Condvar, Mutex};
+use std::{fs, thread};
 
 use crate::jit::JITCompiler;
 use crate::passes::analysis::cfg::CFGPass;
@@ -26,6 +33,136 @@ use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
+
+static QUERY_EXECUTOR: QueryExecutor = QueryExecutor::new();
+
+struct Query {
+    function: Option<Box<dyn FnOnce() -> bool + Send + Sync>>,
+    output: OsString,
+    pending: AtomicBool,
+    condition: Condvar,
+}
+
+impl Query {
+    pub fn new<F: FnOnce() -> bool + Send + Sync + 'static>(function: F, output: OsString) -> Self {
+        Self {
+            function: Some(Box::new(function)),
+            output,
+            pending: AtomicBool::new(false),
+            condition: Condvar::new(),
+        }
+    }
+}
+
+impl Eq for Query {}
+
+impl PartialEq for Query {
+    fn eq(&self, other: &Self) -> bool {
+        self.output.eq(&other.output)
+    }
+}
+
+impl Ord for Query {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.output.cmp(&other.output)
+    }
+}
+
+impl PartialOrd for Query {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        self.output.partial_cmp(&other.output)
+    }
+}
+
+struct QueryExecutor {
+    state: Mutex<Vec<Arc<Query>>>,
+}
+
+impl QueryExecutor {
+    const fn new() -> Self {
+        Self {
+            state: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn compile(&self, query: Query) -> Option<OsString> {
+        let mut query = query;
+        let output = query.output.clone();
+
+        // Lock state: Enter critical section
+        let mut state = self.state.lock().unwrap();
+
+        // Check if an other threads already executues command
+        while let Some(previous) = state.iter().find(|drag| ***drag == query).cloned() {
+            if previous.pending.load(Ordering::Relaxed) {
+                // Wait for other thread
+                log::info!("Thread with {:?}: Waiting", thread::current().id());
+                let (new_state, timeout) = previous
+                    .condition
+                    .wait_timeout(state, Duration::new(60 /* seconds */, 0))
+                    .unwrap();
+                log::debug!("Thread with {:?}: Waking up", thread::current().id());
+                if timeout.timed_out() {
+                    log::error!("Pending command timed out!");
+                    return None;
+                }
+                state = new_state;
+            } else {
+                log::info!(
+                    "Thread with {:?}: Returning cached result",
+                    thread::current().id()
+                );
+                return Some(output);
+            }
+        }
+
+        // Otherwise: Mark request as pending
+        query.pending.store(true, Ordering::Relaxed);
+
+        // Get underlying function
+        let function = query.function.take().unwrap();
+
+        state.push(Arc::new(query));
+
+        // (Manually) Unlock state: Leave critical section
+        core::mem::drop(state);
+
+        // Run command
+        log::info!(
+            "Thread with {:?}: Executing command",
+            thread::current().id()
+        );
+        if !function() {
+            log::error!("Execution of command failed!",);
+            return None;
+        }
+        log::info!(
+            "Thread with {:?}: Finishing execution",
+            thread::current().id()
+        );
+
+        // Lock state: Enter critical section
+        let state = self.state.lock().unwrap();
+
+        // Notify all waiting threads
+        let query = state
+            .iter()
+            .find(|drag| drag.output == output)
+            .unwrap()
+            .clone();
+
+        // Update state
+        query.pending.store(false, Ordering::Relaxed);
+
+        query.condition.notify_all();
+
+        // Manually unlock state
+        core::mem::drop(state);
+
+        log::info!("Thread with {:?}: Producing result", thread::current().id());
+        return Some(output);
+    }
+}
 
 struct WriteAdapter<T: std::io::Write>(T);
 
@@ -83,127 +220,145 @@ macro_rules! compile_and_execute {
             // Prepare (optional) logging
             common::init();
 
-            // Prepare input/output path
+            // Get suffix based on version(dbg/opt/...)
             let suffix = match $version {
                 Some(suffix) => std::format!("-{}", suffix),
                 None => String::new(),
             };
-            let input_bc_str =
-                std::format!("./test_inputs/{}/test{}.bc", stringify!($test_name), suffix);
-            let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", stringify!($test_name));
-            let output_asm_str = std::format!("./test_outputs/{}.S", stringify!($fn_name));
-            let output_elf_str = std::format!("./test_outputs/{}.elf", stringify!($fn_name));
-            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
-            let input_bc_path = Path::new(input_bc_str.as_str());
-            let input_txt_path = Path::new(input_txt_str.as_str());
-            let output_asm_path = Path::new(output_asm_str.as_str());
-            let output_elf_path = Path::new(output_elf_str.as_str());
-            let output_txt_path = Path::new(output_txt_str.as_str());
-
-            // Read input file
-            let input = fs::read(input_bc_path).expect("Unable to read input file");
-
-            // Create bitstream reader
-            let bit_reader = BitReader::new(&input[..]);
-
-            // Parse bitcode file
-            let mut bitcode_reader = BitcodeReader::new(bit_reader, true);
-            let bitcode = bitcode_reader.parse();
-            assert!(bitcode.is_ok());
-            let bitcode = bitcode.expect("Unable to process bitcode");
-
-            // Open output file
-            let _ = fs::create_dir_all(
-                output_asm_path
-                    .parent()
-                    .expect("Unable to create output directory"),
-            );
-            let _ = fs::create_dir_all(
-                output_elf_path
-                    .parent()
-                    .expect("Unable to create output directory"),
-            );
-            let _ = fs::create_dir_all(
-                output_txt_path
-                    .parent()
-                    .expect("Unable to create output directory"),
-            );
-            let output = OpenOptions::new()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .open(output_asm_path)
-                .expect("Unable to open output file");
-
-            // Create JIT
-            let mut jit = JITCompiler::new(bitcode);
-
-            // Register passes
-            let mut pass_manager = PassManager::new();
-
-            let lowering_pass = LoweringPass::new();
-            pass_manager.register_pass(lowering_pass);
-
-            let cfg_pass = CFGPass::new();
-            pass_manager.register_pass(cfg_pass);
-
-            let dfs_pass = DFSPass::new();
-            pass_manager.register_pass(dfs_pass);
-
-            let dom_pass = DomTreePass::new();
-            pass_manager.register_pass(dom_pass);
-
-            let loop_pass = LoopsPass::new();
-            pass_manager.register_pass(loop_pass);
-
-            let lifetime_pass = LifetimePass::new();
-            pass_manager.register_pass(lifetime_pass);
-
-            let linear_scan = LinearScanPass::new();
-            pass_manager.register_pass(linear_scan);
-
-            let asm_gen = AsmGenPass::new();
-            pass_manager.register_pass(asm_gen);
-
-            let intrinsic_pass = IntrinsicPass::new();
-            pass_manager.register_pass(intrinsic_pass);
-
-            // Run passes
-            pass_manager
-                .run_passes(&mut jit)
-                .expect("Unable to run JIT");
-
-            // Generate assembly file
-            let mut output_writer = WriteAdapter(output);
-            jit.dump_asm(&mut output_writer);
 
             // Compile assembly file
-            let output = Command::new("gcc")
-                .arg(output_asm_str.as_str())
-                .arg("-o")
-                .arg(output_elf_str.as_str())
-                .output()
-                .expect("Unable to invoke gcc");
-            if !output.status.success() {
-                panic!(
-                    "Compiler invocation failed: {}",
-                    String::from_utf8_lossy(&*output.stderr)
+            let output = OsString::from(std::format!(
+                "./test_outputs/{}{}.elf",
+                stringify!($test_name),
+                suffix
+            ));
+            let function = move || {
+                let input_bc_str =
+                    std::format!("./test_inputs/{}/test{}.bc", stringify!($test_name), suffix);
+                let input_bc_path = Path::new(input_bc_str.as_str());
+
+                let output_asm_str =
+                    std::format!("./test_outputs/{}{}.S", stringify!($test_name), suffix);
+                let output_asm_path = Path::new(output_asm_str.as_str());
+
+                let output_elf_str =
+                    std::format!("./test_outputs/{}{}.elf", stringify!($test_name), suffix);
+                let output_elf_path = Path::new(output_elf_str.as_str());
+
+                let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
+                let output_txt_path = Path::new(output_txt_str.as_str());
+
+                // Read input file
+                log::info!("{}: Read input file {}", stringify!($fn_name), input_bc_str);
+                let input = fs::read(input_bc_path).expect("Unable to read input file");
+
+                // Create bitstream reader
+                log::info!("{}: Create bitstream reader", stringify!($fn_name));
+                let bit_reader = BitReader::new(&input[..]);
+
+                // Parse bitcode file
+                log::info!("{}: Parse bitcode", stringify!($fn_name));
+                let mut bitcode_reader = BitcodeReader::new(bit_reader, true);
+                let bitcode = bitcode_reader.parse();
+                assert!(bitcode.is_ok());
+                let bitcode = bitcode.expect("Unable to process bitcode");
+
+                // Open output file
+                log::info!("{}: Open output file", stringify!($fn_name));
+                let _ = fs::create_dir_all(
+                    output_asm_path
+                        .parent()
+                        .expect("Unable to create output directory"),
                 );
-            }
+                let _ = fs::create_dir_all(
+                    output_elf_path
+                        .parent()
+                        .expect("Unable to create output directory"),
+                );
+                let _ = fs::create_dir_all(
+                    output_txt_path
+                        .parent()
+                        .expect("Unable to create output directory"),
+                );
+                let output = OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .create(true)
+                    .truncate(true)
+                    .open(output_asm_path)
+                    .expect("Unable to open output file");
+
+                // Create JIT
+                log::info!("{}: Prepare JITCompiler instance", stringify!($fn_name));
+                let mut jit = JITCompiler::new(bitcode);
+
+                // Register passes
+                let mut pass_manager = PassManager::new();
+
+                let lowering_pass = LoweringPass::new();
+                pass_manager.register_pass(lowering_pass);
+
+                let cfg_pass = CFGPass::new();
+                pass_manager.register_pass(cfg_pass);
+
+                let dfs_pass = DFSPass::new();
+                pass_manager.register_pass(dfs_pass);
+
+                let dom_pass = DomTreePass::new();
+                pass_manager.register_pass(dom_pass);
+
+                let loop_pass = LoopsPass::new();
+                pass_manager.register_pass(loop_pass);
+
+                let lifetime_pass = LifetimePass::new();
+                pass_manager.register_pass(lifetime_pass);
+
+                let linear_scan = LinearScanPass::new();
+                pass_manager.register_pass(linear_scan);
+
+                let asm_gen = AsmGenPass::new();
+                pass_manager.register_pass(asm_gen);
+
+                let intrinsic_pass = IntrinsicPass::new();
+                pass_manager.register_pass(intrinsic_pass);
+
+                // Run passes
+                pass_manager
+                    .run_passes(&mut jit)
+                    .expect("Unable to run JIT");
+
+                // Generate assembly file
+                let mut output_writer = WriteAdapter(output);
+                jit.dump_asm(&mut output_writer);
+
+                let mut command = Command::new("gcc");
+                command.arg(OsString::from(output_asm_str));
+                command.arg(OsString::from("-o"));
+                command.arg(OsString::from(output_elf_str));
+                match command.status() {
+                    Ok(result) if result.success() => true,
+                    _ => false,
+                }
+            };
+            let compile_query = Query::new(function, output);
+            let elf = match QUERY_EXECUTOR.compile(compile_query) {
+                Some(elf) => elf,
+                None => panic!("Compiler invocation failed!"),
+            };
 
             // Run ELF
             let args: &[&str] = $args;
-            let output = Command::new(output_elf_str.as_str())
+            let output = Command::new(elf)
                 .args(args)
                 .output()
-                .expect(&std::format!(
-                    "Unable to invoke run {}",
-                    output_elf_str.as_str()
-                ));
+                .expect("Unable to run command");
             assert!(output.status.code().unwrap() == $exit_value);
 
             // Compare output
+            let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", stringify!($test_name));
+            let input_txt_path = Path::new(input_txt_str.as_str());
+            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
+            let output_txt_path = Path::new(output_txt_str.as_str());
             compare_output(output_txt_path, input_txt_path);
         }
     };
