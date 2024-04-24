@@ -597,3 +597,10 @@ compile_and_execute_ir!(
     Vec::<String>::new(),
     42
 );
+
+compile_and_execute_ir!(
+    validate_ir_main_atomic_load,
+    main_atomic_load,
+    Vec::<String>::new(),
+    42 * 3
+);
