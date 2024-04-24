@@ -1,6 +1,7 @@
 //! Abstraction of LLVM 15 Instructions.
 
 pub mod alloca;
+pub mod atomicload;
 pub mod atomicrmw;
 pub mod bin_op;
 pub mod br;
