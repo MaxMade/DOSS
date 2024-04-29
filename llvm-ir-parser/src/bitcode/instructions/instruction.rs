@@ -5,6 +5,7 @@ use core::fmt::Display;
 use crate::bitcode::instructions::alloca;
 use crate::bitcode::instructions::atomicload;
 use crate::bitcode::instructions::atomicrmw;
+use crate::bitcode::instructions::atomicstore;
 use crate::bitcode::instructions::bin_op;
 use crate::bitcode::instructions::br;
 use crate::bitcode::instructions::call;
@@ -305,6 +306,17 @@ pub enum Instruction {
     ///
     /// See [`load` Instruction](https://llvm.org/docs/LangRef.html#load-instruction).
     AtomicLoad(atomicload::AtomicLoad),
+    /// Atomic Store Instruction.
+    ///
+    /// The `store atomic` instruction is used to atomically write memory.
+    ///
+    /// # Syntax
+    /// ```llvm
+    /// store atomic [volatile] <ty> <value>, ptr <pointer> [syncscope("<target-scope>")] <ordering>, align <alignment> [, !invariant.group !<empty_node>] ; yields void
+    /// ```
+    ///
+    /// See [`store` Instruction](https://llvm.org/docs/LangRef.html#store-instruction).
+    AtomicStore(atomicstore::AtomicStore),
 }
 
 impl Display for Instruction {
@@ -329,6 +341,7 @@ impl Display for Instruction {
             Instruction::CompareExchange(entry) => write!(f, "{}", entry),
             Instruction::AtomicRMW(entry) => write!(f, "{}", entry),
             Instruction::AtomicLoad(entry) => write!(f, "{}", entry),
+            Instruction::AtomicStore(entry) => write!(f, "{}", entry),
         }
     }
 }
@@ -409,6 +422,7 @@ impl ProgramCounter for Instruction {
             Instruction::CompareExchange(instr) => instr.get_pc(),
             Instruction::AtomicRMW(instr) => instr.get_pc(),
             Instruction::AtomicLoad(instr) => instr.get_pc(),
+            Instruction::AtomicStore(instr) => instr.get_pc(),
         }
     }
 }
@@ -435,6 +449,7 @@ impl TerminatorInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.is_terminator(),
             Instruction::AtomicRMW(instr) => instr.is_terminator(),
             Instruction::AtomicLoad(instr) => instr.is_terminator(),
+            Instruction::AtomicStore(instr) => instr.is_terminator(),
         }
     }
 }
@@ -461,6 +476,7 @@ impl AtomicInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.is_terminator(),
             Instruction::AtomicRMW(instr) => instr.is_terminator(),
             Instruction::AtomicLoad(instr) => instr.is_terminator(),
+            Instruction::AtomicStore(instr) => instr.is_terminator(),
         }
     }
 }
@@ -487,6 +503,7 @@ impl UnaryInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.is_unary(),
             Instruction::AtomicRMW(instr) => instr.is_unary(),
             Instruction::AtomicLoad(instr) => instr.is_unary(),
+            Instruction::AtomicStore(instr) => instr.is_unary(),
         }
     }
 
@@ -511,6 +528,7 @@ impl UnaryInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.get_src_operand(),
             Instruction::AtomicRMW(instr) => instr.get_src_operand(),
             Instruction::AtomicLoad(instr) => instr.get_src_operand(),
+            Instruction::AtomicStore(instr) => instr.get_src_operand(),
         }
     }
 }
@@ -537,6 +555,7 @@ impl BinaryInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.is_binary(),
             Instruction::AtomicRMW(instr) => instr.is_binary(),
             Instruction::AtomicLoad(instr) => instr.is_binary(),
+            Instruction::AtomicStore(instr) => instr.is_binary(),
         }
     }
 
@@ -561,6 +580,7 @@ impl BinaryInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.get_left_operand(),
             Instruction::AtomicRMW(instr) => instr.get_left_operand(),
             Instruction::AtomicLoad(instr) => instr.get_left_operand(),
+            Instruction::AtomicStore(instr) => instr.get_left_operand(),
         }
     }
 
@@ -585,6 +605,7 @@ impl BinaryInstruction for Instruction {
             Instruction::CompareExchange(instr) => instr.get_right_operand(),
             Instruction::AtomicRMW(instr) => instr.get_right_operand(),
             Instruction::AtomicLoad(instr) => instr.get_right_operand(),
+            Instruction::AtomicStore(instr) => instr.get_right_operand(),
         }
     }
 }
@@ -611,6 +632,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::CompareExchange(instr) => instr.has_result(),
             Instruction::AtomicRMW(instr) => instr.has_result(),
             Instruction::AtomicLoad(instr) => instr.has_result(),
+            Instruction::AtomicStore(instr) => instr.has_result(),
         }
     }
 
@@ -635,6 +657,7 @@ impl HasDestinationOperand for Instruction {
             Instruction::CompareExchange(instr) => instr.get_destination_operand(),
             Instruction::AtomicRMW(instr) => instr.get_destination_operand(),
             Instruction::AtomicLoad(instr) => instr.get_destination_operand(),
+            Instruction::AtomicStore(instr) => instr.get_destination_operand(),
         }
     }
 }

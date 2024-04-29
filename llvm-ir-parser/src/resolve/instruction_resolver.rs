@@ -85,6 +85,9 @@ impl BitcodeResolver {
             crate::internal_bitcode::instructions::instruction::Instruction::AtomicLoad(
                 atomic_load,
             ) => self.create_and_resolve_instruction_atomic_load(atomic_load),
+            crate::internal_bitcode::instructions::instruction::Instruction::AtomicStore(
+                atomic_store,
+            ) => self.create_and_resolve_instruction_atomic_store(atomic_store),
         };
 
         if let Some(_) = self.instructions.insert(
@@ -435,5 +438,24 @@ impl BitcodeResolver {
                 ordering: atomic_load.ordering.clone(),
             },
         ))
+    }
+
+    fn create_and_resolve_instruction_atomic_store(
+        &mut self,
+        atomic_store: &internal_bitcode::instructions::atomicstore::AtomicStore,
+    ) -> InstructionRef {
+        Reference::new(
+            bitcode::instructions::instruction::Instruction::AtomicStore(
+                bitcode::instructions::atomicstore::AtomicStore {
+                    pc: atomic_store.pc.clone(),
+                    dst_operand: self.create_and_resolve_operand(atomic_store.dst_operand.clone()),
+                    src_operand: self.create_and_resolve_operand(atomic_store.src_operand.clone()),
+                    alignment: atomic_store.alignment.clone(),
+                    volatile: atomic_store.volatile.clone(),
+                    ssid: atomic_store.ssid.clone(),
+                    ordering: atomic_store.ordering.clone(),
+                },
+            ),
+        )
     }
 }
