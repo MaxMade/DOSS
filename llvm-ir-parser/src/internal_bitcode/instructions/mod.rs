@@ -3,6 +3,7 @@
 pub mod alloca;
 pub mod atomicload;
 pub mod atomicrmw;
+pub mod atomicstore;
 pub mod bin_op;
 pub mod br;
 pub mod call;
