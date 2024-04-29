@@ -487,6 +487,10 @@ impl<'a> BitcodeReader<'a> {
             }
         }
 
+        for instruction in self.instructions.iter() {
+            log::error!("{}", instruction);
+        }
+
         if let Err(error) = self.sanitize() {
             log::error!("Unable to sanize parsed LLVM IR: {}", error);
             return Err(error);
