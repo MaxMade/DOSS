@@ -690,6 +690,13 @@ impl Pass for LoweringPass {
                             self.curr_function_mut().append_instruction(instruction);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
+                            // Skip LLVM lifetime intrinsics
+                            if let LLVMOperand::Function(function) = &instruction.func {
+                                if function.upgrade().unwrap().identifier.starts_with("llvm.lifetime") {
+                                    continue;
+                                }
+                            }
+
                             // Parse operands
                             let mut parameters = Vec::new();
                             for parameter in instruction.parameters.iter() {
