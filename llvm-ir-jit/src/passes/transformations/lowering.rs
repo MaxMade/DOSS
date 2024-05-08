@@ -5,6 +5,9 @@ use alloc::vec::Vec;
 
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
+use crate::instructions::atomics::Exchange as AtomicExchange;
+use crate::instructions::atomics::Ordering;
+use crate::instructions::atomics::Store as AtomicStore;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::div::SDiv;
@@ -46,6 +49,7 @@ use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 use llvm_ir_parser::bitcode::r#type::TypeRef as LLVMTypeRef;
 use llvm_ir_parser::bitcode::r#type::Typed;
+use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMOrdering;
 use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode as LLVMVisibilityCode;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
@@ -525,6 +529,18 @@ impl LoweringPass {
         }
 
         panic!("Unexpected getelementptr instructions without a single offset");
+    }
+
+    fn reslove_ordering(ordering: LLVMOrdering) -> Ordering {
+        match ordering {
+            LLVMOrdering::NotAtomic => todo!(),
+            LLVMOrdering::Unordered => Ordering::Relaxed,
+            LLVMOrdering::Monotonic => Ordering::Relaxed,
+            LLVMOrdering::Acquire => Ordering::Acquire,
+            LLVMOrdering::Release => Ordering::Release,
+            LLVMOrdering::AcqRel => Ordering::AcquireRelease,
+            LLVMOrdering::SeqCst => Ordering::SeqentialConsistency,
+        }
     }
 
     fn curr_function_mut(&mut self) -> &mut Function {
@@ -1442,9 +1458,79 @@ impl Pass for LoweringPass {
                             );
                             self.curr_function_mut().append_instruction(cmov);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(_) => todo!(),
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(_) => todo!(),
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => todo!("Lower {}", instruction),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => todo!("Lower {}", instruction),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(instruction) => {
+                            match instruction.opcode {
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Xchg => {
+                                    // Resolve source, next value, destination and ordering
+                                    let ordering = Self::reslove_ordering(instruction.ordering);
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+                                    let src = match self.resolve_operand(instruction.src_operand.clone()) {
+                                        Operand::VirtualRegister(operand) => {
+                                            let virtual_reg_indirect= VirtualRegisterIndirect {
+                                                virt_reg: operand,
+                                                size: instruction.next_value.size() as u32,
+                                            };
+                                            Operand::VirtualRegisterIndirect(virtual_reg_indirect)
+                                        }
+                                        _ => todo!(),
+                                    };
+                                    let next_value = self.resolve_operand(instruction.next_value.clone());
+
+                                    // Generate immediate mov instruction
+                                    let mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+                                    let next_value = dst.clone();
+
+                                    let exchange = Instruction::AtomicExchange(AtomicExchange::new(src, next_value, dst, ordering));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        exchange
+                                    );
+                                    self.curr_function_mut().append_instruction(exchange);
+                                }
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Add => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Sub => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::And => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Nand => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Or => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Xor => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Max => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Min => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Umax => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Umin => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Fadd => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Fsub => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Fmax => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Fmin => todo!(),
+                            }
+                        }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicLoad(instruction) => todo!("Lower {}", instruction),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicStore(instruction) => {
+                            let ordering = Self::reslove_ordering(instruction.ordering);
+                            let src = self.resolve_operand(instruction.src_operand.clone());
+                            let dst = match self.resolve_operand(instruction.dst_operand.clone()) {
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: instruction.src_operand.size() as u32}),
+                                dst => dst,
+                            };
+
+                            let atomic_store = Instruction::AtomicStore(AtomicStore::new(src, dst, ordering));
+
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                atomic_store
+                            );
+
+                            self.curr_function_mut().append_instruction(atomic_store);
+                        }
                     }
                 }
             }

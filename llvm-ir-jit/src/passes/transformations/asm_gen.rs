@@ -13,6 +13,7 @@ use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
+use crate::instructions::atomics::Ordering as LirOrdering;
 use crate::instructions::label::Label as LirLabel;
 use crate::instructions::operand::FunctionSymbol as LirFunctionSymbol;
 use crate::instructions::operand::Immediate as LirImmediate;
@@ -38,6 +39,7 @@ use crate::assembly::imul::IMul as AsmIMul;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::lea::Lea as AsmLea;
+use crate::assembly::mfence::MFence as AsmMFence;
 use crate::assembly::mov::Mov as AsmMov;
 use crate::assembly::mov::MovSX as AsmMovSX;
 use crate::assembly::mov::MovZX as AsmMovZX;
@@ -58,6 +60,7 @@ use crate::assembly::shift::SAR as AsmSAR;
 use crate::assembly::shift::SHL as AsmSHL;
 use crate::assembly::shift::SHR as AsmSHR;
 use crate::assembly::sub::Sub as AsmSub;
+use crate::assembly::xchg::XChg as AsmXChg;
 use crate::assembly::xor::Xor as AsmXor;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
@@ -504,6 +507,44 @@ impl AsmGenPass {
                                 fn_pass.resolve_lir_operand(jit, lir_sdiv.get_divisor().clone());
                             let asm_idiv = AsmInstruction::IDiv(AsmIDiv::new(divisor));
                             asm_basic_block.append_instruction(asm_idiv);
+                        }
+                        crate::instructions::instruction::Instruction::AtomicExchange(
+                            lir_exchange,
+                        ) => {
+                            let src =
+                                fn_pass.resolve_lir_operand(jit, lir_exchange.get_src().unwrap());
+                            let dst =
+                                fn_pass.resolve_lir_operand(jit, lir_exchange.get_dst().unwrap());
+
+                            let asm_xchg = AsmInstruction::XChg(AsmXChg::new(src, dst));
+                            asm_basic_block.append_instruction(asm_xchg);
+                        }
+                        crate::instructions::instruction::Instruction::AtomicLoad(lir_load) => {
+                            let src = fn_pass.resolve_lir_operand(jit, lir_load.get_src().unwrap());
+                            let dst = fn_pass.resolve_lir_operand(jit, lir_load.get_dst().unwrap());
+
+                            let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
+                            asm_basic_block.append_instruction(asm_mov);
+
+                            // XXX: No fence instruction is required here! x86_64 only allows
+                            // Store-Load reodering, which are already addressed by
+                            // `store`/`mfence` combination.
+                        }
+                        crate::instructions::instruction::Instruction::AtomicStore(lir_store) => {
+                            let src =
+                                fn_pass.resolve_lir_operand(jit, lir_store.get_src().unwrap());
+                            let dst =
+                                fn_pass.resolve_lir_operand(jit, lir_store.get_dst().unwrap());
+
+                            let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
+                            asm_basic_block.append_instruction(asm_mov);
+
+                            if lir_store.get_ordering() == LirOrdering::SeqentialConsistency {
+                                // XXX: For more details, see:
+                                // https://makemeengr.com/why-does-a-stdatomic-store-with-sequential-consistency-use-xchg/
+                                let asm_mfence = AsmInstruction::MFence(AsmMFence::new());
+                                asm_basic_block.append_instruction(asm_mfence);
+                            }
                         }
                     }
                 }

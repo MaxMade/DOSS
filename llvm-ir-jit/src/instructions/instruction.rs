@@ -4,6 +4,9 @@ use core::fmt::Display;
 
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
+use crate::instructions::atomics::Exchange as AtomicExchange;
+use crate::instructions::atomics::Load as AtomicLoad;
+use crate::instructions::atomics::Store as AtomicStore;
 use crate::instructions::call::Call;
 use crate::instructions::cmp::Cmp;
 use crate::instructions::div::SDiv;
@@ -33,6 +36,12 @@ pub enum Instruction {
     Call(Call),
     /// `CMP` instruction.
     Cmp(Cmp),
+    /// `EXCHANGE` instruction
+    AtomicExchange(AtomicExchange),
+    /// `ATOMIC LOAD` instruction
+    AtomicLoad(AtomicLoad),
+    /// `ATOMIC STORE` instruction
+    AtomicStore(AtomicStore),
     /// `UDIV` instruction.
     UDiv(UDiv),
     /// `SDIV` instruction.
@@ -76,6 +85,9 @@ impl Display for Instruction {
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
+            Instruction::AtomicExchange(instruction) => write!(f, "{}", instruction),
+            Instruction::AtomicLoad(instruction) => write!(f, "{}", instruction),
+            Instruction::AtomicStore(instruction) => write!(f, "{}", instruction),
             Instruction::UDiv(instruction) => write!(f, "{}", instruction),
             Instruction::SDiv(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
@@ -127,6 +139,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.is_terminator(),
             Instruction::Call(instruction) => instruction.is_terminator(),
             Instruction::Cmp(instruction) => instruction.is_terminator(),
+            Instruction::AtomicExchange(instruction) => instruction.is_terminator(),
+            Instruction::AtomicLoad(instruction) => instruction.is_terminator(),
+            Instruction::AtomicStore(instruction) => instruction.is_terminator(),
             Instruction::UDiv(instruction) => instruction.is_terminator(),
             Instruction::SDiv(instruction) => instruction.is_terminator(),
             Instruction::Jmp(instruction) => instruction.is_terminator(),
@@ -152,6 +167,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_idx(),
             Instruction::Call(instruction) => instruction.get_idx(),
             Instruction::Cmp(instruction) => instruction.get_idx(),
+            Instruction::AtomicExchange(instruction) => instruction.get_idx(),
+            Instruction::AtomicLoad(instruction) => instruction.get_idx(),
+            Instruction::AtomicStore(instruction) => instruction.get_idx(),
             Instruction::UDiv(instruction) => instruction.get_idx(),
             Instruction::SDiv(instruction) => instruction.get_idx(),
             Instruction::Jmp(instruction) => instruction.get_idx(),
@@ -177,6 +195,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.set_idx(idx),
             Instruction::Call(instruction) => instruction.set_idx(idx),
             Instruction::Cmp(instruction) => instruction.set_idx(idx),
+            Instruction::AtomicExchange(instruction) => instruction.set_idx(idx),
+            Instruction::AtomicLoad(instruction) => instruction.set_idx(idx),
+            Instruction::AtomicStore(instruction) => instruction.set_idx(idx),
             Instruction::UDiv(instruction) => instruction.set_idx(idx),
             Instruction::SDiv(instruction) => instruction.set_idx(idx),
             Instruction::Jmp(instruction) => instruction.set_idx(idx),
@@ -202,6 +223,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_dst(),
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
+            Instruction::AtomicExchange(instruction) => instruction.get_dst(),
+            Instruction::AtomicLoad(instruction) => instruction.get_dst(),
+            Instruction::AtomicStore(instruction) => instruction.get_dst(),
             Instruction::UDiv(instruction) => instruction.get_dst(),
             Instruction::SDiv(instruction) => instruction.get_dst(),
             Instruction::Jmp(instruction) => instruction.get_dst(),
@@ -227,6 +251,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_left_src(),
             Instruction::Call(instruction) => instruction.get_left_src(),
             Instruction::Cmp(instruction) => instruction.get_left_src(),
+            Instruction::AtomicExchange(instruction) => instruction.get_left_src(),
+            Instruction::AtomicLoad(instruction) => instruction.get_left_src(),
+            Instruction::AtomicStore(instruction) => instruction.get_left_src(),
             Instruction::UDiv(instruction) => instruction.get_left_src(),
             Instruction::SDiv(instruction) => instruction.get_left_src(),
             Instruction::Jmp(instruction) => instruction.get_left_src(),
@@ -252,6 +279,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_right_src(),
             Instruction::Call(instruction) => instruction.get_right_src(),
             Instruction::Cmp(instruction) => instruction.get_right_src(),
+            Instruction::AtomicExchange(instruction) => instruction.get_right_src(),
+            Instruction::AtomicLoad(instruction) => instruction.get_right_src(),
+            Instruction::AtomicStore(instruction) => instruction.get_right_src(),
             Instruction::UDiv(instruction) => instruction.get_right_src(),
             Instruction::SDiv(instruction) => instruction.get_right_src(),
             Instruction::Jmp(instruction) => instruction.get_right_src(),
@@ -277,6 +307,9 @@ impl LoweredInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_src(),
             Instruction::Call(instruction) => instruction.get_src(),
             Instruction::Cmp(instruction) => instruction.get_src(),
+            Instruction::AtomicExchange(instruction) => instruction.get_src(),
+            Instruction::AtomicLoad(instruction) => instruction.get_src(),
+            Instruction::AtomicStore(instruction) => instruction.get_src(),
             Instruction::UDiv(instruction) => instruction.get_src(),
             Instruction::SDiv(instruction) => instruction.get_src(),
             Instruction::Jmp(instruction) => instruction.get_src(),
