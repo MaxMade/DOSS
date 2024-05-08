@@ -1312,3 +1312,30 @@ compile_and_execute!(
     8,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    spinlock,
+    spinlock,
+    None::<&str>,
+    &[],
+    156,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    spinlock_dbg,
+    spinlock,
+    Some("dbg"),
+    &[],
+    156,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    spinlock_opt,
+    spinlock,
+    Some("opt"),
+    &[],
+    156,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
