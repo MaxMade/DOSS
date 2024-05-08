@@ -2,6 +2,7 @@
 
 pub mod add;
 pub mod and;
+pub mod atomics;
 pub mod basic_block;
 pub mod call;
 pub mod cmp;

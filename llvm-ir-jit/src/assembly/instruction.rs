@@ -19,6 +19,7 @@ use crate::assembly::div::IDiv;
 use crate::assembly::imul::IMul;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
+use crate::assembly::mfence::MFence;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSX;
 use crate::assembly::mov::MovZX;
@@ -32,6 +33,7 @@ use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
+use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 
 use super::status_flags::StatusFlags;
@@ -65,6 +67,8 @@ pub enum Instruction {
     Jmp(Jmp),
     /// `LEA` instruction.
     Lea(Lea),
+    /// `MFENCE` instruction.
+    MFence(MFence),
     /// `MOV` instruction.
     Mov(Mov),
     /// `MOVSX` instruction.
@@ -95,6 +99,8 @@ pub enum Instruction {
     SHL(SHL),
     /// `SHR` instruction.
     SHR(SHR),
+    /// `XCHG` instruction.
+    XChg(XChg),
 }
 
 impl Display for Instruction {
@@ -115,6 +121,7 @@ impl Display for Instruction {
             Instruction::IMul(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
             Instruction::Lea(instruction) => write!(f, "{}", instruction),
+            Instruction::MFence(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
             Instruction::MovSX(instruction) => write!(f, "{}", instruction),
             Instruction::MovZX(instruction) => write!(f, "{}", instruction),
@@ -128,6 +135,7 @@ impl Display for Instruction {
             Instruction::SetCC(instruction) => write!(f, "{}", instruction),
             Instruction::SHL(instruction) => write!(f, "{}", instruction),
             Instruction::SHR(instruction) => write!(f, "{}", instruction),
+            Instruction::XChg(instruction) => write!(f, "{}", instruction),
         }
     }
 }
@@ -166,6 +174,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::IMul(instruction) => instruction.modifies_flags(),
             Instruction::Jmp(instruction) => instruction.modifies_flags(),
             Instruction::Lea(instruction) => instruction.modifies_flags(),
+            Instruction::MFence(instruction) => instruction.modifies_flags(),
             Instruction::Mov(instruction) => instruction.modifies_flags(),
             Instruction::MovSX(instruction) => instruction.modifies_flags(),
             Instruction::MovZX(instruction) => instruction.modifies_flags(),
@@ -181,6 +190,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.modifies_flags(),
             Instruction::SHL(instruction) => instruction.modifies_flags(),
             Instruction::SHR(instruction) => instruction.modifies_flags(),
+            Instruction::XChg(instruction) => instruction.modifies_flags(),
         }
     }
 
@@ -199,6 +209,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::IMul(instruction) => instruction.requires_flags(),
             Instruction::Jmp(instruction) => instruction.requires_flags(),
             Instruction::Lea(instruction) => instruction.requires_flags(),
+            Instruction::MFence(instruction) => instruction.requires_flags(),
             Instruction::Mov(instruction) => instruction.requires_flags(),
             Instruction::MovSX(instruction) => instruction.requires_flags(),
             Instruction::MovZX(instruction) => instruction.requires_flags(),
@@ -214,6 +225,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.requires_flags(),
             Instruction::SHL(instruction) => instruction.requires_flags(),
             Instruction::SHR(instruction) => instruction.requires_flags(),
+            Instruction::XChg(instruction) => instruction.requires_flags(),
         }
     }
 
@@ -232,6 +244,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::IMul(instruction) => instruction.get_condition(),
             Instruction::Jmp(instruction) => instruction.get_condition(),
             Instruction::Lea(instruction) => instruction.get_condition(),
+            Instruction::MFence(instruction) => instruction.get_condition(),
             Instruction::Mov(instruction) => instruction.get_condition(),
             Instruction::MovSX(instruction) => instruction.get_condition(),
             Instruction::MovZX(instruction) => instruction.get_condition(),
@@ -247,6 +260,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.get_condition(),
             Instruction::SHL(instruction) => instruction.get_condition(),
             Instruction::SHR(instruction) => instruction.get_condition(),
+            Instruction::XChg(instruction) => instruction.get_condition(),
         }
     }
 
@@ -265,6 +279,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::IMul(instruction) => instruction.get_dst(),
             Instruction::Jmp(instruction) => instruction.get_dst(),
             Instruction::Lea(instruction) => instruction.get_dst(),
+            Instruction::MFence(instruction) => instruction.get_dst(),
             Instruction::Mov(instruction) => instruction.get_dst(),
             Instruction::MovSX(instruction) => instruction.get_dst(),
             Instruction::MovZX(instruction) => instruction.get_dst(),
@@ -280,6 +295,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.get_dst(),
             Instruction::SHL(instruction) => instruction.get_dst(),
             Instruction::SHR(instruction) => instruction.get_dst(),
+            Instruction::XChg(instruction) => instruction.get_dst(),
         }
     }
 
@@ -298,6 +314,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::IMul(instruction) => instruction.get_src(),
             Instruction::Jmp(instruction) => instruction.get_src(),
             Instruction::Lea(instruction) => instruction.get_src(),
+            Instruction::MFence(instruction) => instruction.get_src(),
             Instruction::Mov(instruction) => instruction.get_src(),
             Instruction::MovSX(instruction) => instruction.get_src(),
             Instruction::MovZX(instruction) => instruction.get_src(),
@@ -313,6 +330,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SetCC(instruction) => instruction.get_src(),
             Instruction::SHL(instruction) => instruction.get_src(),
             Instruction::SHR(instruction) => instruction.get_src(),
+            Instruction::XChg(instruction) => instruction.get_src(),
         }
     }
 }
