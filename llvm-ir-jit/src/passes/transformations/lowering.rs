@@ -1287,6 +1287,23 @@ impl Pass for LoweringPass {
                                         let alignment = usize::max(src_alignment, dst_alignment);
                                         let tmp = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(size as u32, alignment as u32));
 
+                                        // XXX:Optimize me to omit additional memory access
+                                        let zero = match dst_size {
+                                            1 => Operand::Immediate(Immediate::Imm8(0)),
+                                            2 => Operand::Immediate(Immediate::Imm16(0)),
+                                            4 => Operand::Immediate(Immediate::Imm32(0)),
+                                            8 => Operand::Immediate(Immediate::Imm64(0)),
+                                            _ => panic!(),
+                                        };
+                                        let mov = Instruction::Mov(Mov::new(zero, tmp.clone() ));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}'",
+                                            instruction,
+                                            mov
+                                            );
+
+                                        self.curr_function_mut().append_instruction(mov);
+
                                         let mov = Instruction::Mov(Mov::new(src, tmp.clone() ));
                                         log::trace!(
                                             "Lowered '{}' to '{}'",
