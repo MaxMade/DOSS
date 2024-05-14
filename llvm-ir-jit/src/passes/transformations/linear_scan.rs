@@ -759,32 +759,214 @@ impl LinearScanPass {
                 }
             }
 
-            let reg = match (hint_reg, phi_hint_reg) {
-                (None, None) => free_until_pos.iter().skip(1).max().unwrap(),
-                (None, Some(phys_reg)) | (Some(phys_reg), None) => free_until_pos
-                    .iter()
-                    .find(|pos| PhysicalRegister::in_group(pos.phys_reg, phys_reg))
-                    .unwrap(),
+            let (reg, hint) = match (hint_reg, phi_hint_reg) {
+                (None, None) => {
+                    let reg = free_until_pos.iter().max().unwrap();
+                    (reg, false)
+                }
+                (None, Some(phys_reg)) | (Some(phys_reg), None) => {
+                    let reg = free_until_pos
+                        .iter()
+                        .find(|pos| PhysicalRegister::in_group(pos.phys_reg, phys_reg))
+                        .unwrap();
+                    (reg, true)
+                }
                 (Some(hint_reg), Some(phi_hint_register)) => {
                     assert!(PhysicalRegister::in_group(hint_reg, phi_hint_register));
-                    free_until_pos
+                    let reg = free_until_pos
                         .iter()
                         .find(|pos| PhysicalRegister::in_group(pos.phys_reg, hint_reg))
-                        .unwrap()
+                        .unwrap();
+                    (reg, true)
                 }
             };
 
-            if reg.line == 0 {
+            if reg.line == 0 && !hint {
                 log::trace!(
                     "Step 3.4.1 for Linear Scan: No physical registers available for {} in line {}",
                     current.virt_reg,
                     position
                 );
 
-                todo!("TODO: Implement register spilling");
+                let mut next_use_pos = vec![
+                    (
+                        RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::RBX, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::RCX, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::RDI, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::RDX, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::RSI, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R8, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R9, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R12, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R13, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R14, usize::MAX),
+                        None,
+                    ),
+                    (
+                        RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
+                        None,
+                    ),
+                ];
+
+                // Set next use pos of each register accordingly to next use by active set
+                for it in active.iter() {
+                    let phys_reg = it.phys_reg.unwrap();
+
+                    log::error!("{} & {}", current, it);
+                    let next_use_after_current = it
+                        .lifetime
+                        .accesses()
+                        .iter()
+                        .filter(|access| **access >= current.line_min())
+                        .min()
+                        .unwrap();
+
+                    let (pos, interval) = next_use_pos
+                        .iter_mut()
+                        .find(|(pos, _)| pos.phys_reg == phys_reg)
+                        .unwrap();
+
+                    pos.line = *next_use_after_current;
+                    *interval = Some(it);
+                }
+
+                // Set next use pos of each register accordingly to next use by inactive set
+                for it in inactive.iter() {
+                    if let Some(phys_reg) = it.phys_reg {
+                        if current.next_intersection(&it.lifetime).is_some() {
+                            let next_use_after_current = it
+                                .lifetime
+                                .accesses()
+                                .iter()
+                                .filter(|access| **access >= current.line_min())
+                                .min()
+                                .unwrap();
+
+                            let (pos, interval) = next_use_pos
+                                .iter_mut()
+                                .find(|(pos, _)| pos.phys_reg == phys_reg)
+                                .unwrap();
+
+                            pos.line = *next_use_after_current;
+                            *interval = Some(it);
+                        }
+                    }
+                }
+
+                // Choose register based on hightest next_use_pos
+                next_use_pos.sort_by(|(a, _), (b, _)| a.line.cmp(&b.line));
+                let (pos, it) = next_use_pos.last().unwrap();
+                let phys_reg = pos.phys_reg;
+                let it = it.unwrap();
+
+                // Split interval
+                if let Some((idx, _)) = active.iter().enumerate().find(|(_, active)| *active == it)
+                {
+                    log::trace!(
+                        "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
+                        it,
+                        current.line_min()
+                    );
+                    let mut it_first = active.remove(idx).unwrap();
+                    let mut it_second = it_first.split_before(current.line_min());
+
+                    it_first.move_to_mem = true;
+                    it_second.move_from_mem = true;
+
+                    unhandled.push_back(it_first);
+                    unhandled.push_back(it_second);
+                    unhandled.make_contiguous().sort();
+
+                    current.phys_reg = Some(phys_reg);
+
+                    log::trace!(
+                        "Step 3.4.1.2 for Linear Scan: Physical registers {} for {} in line {}",
+                        reg.phys_reg,
+                        current.virt_reg,
+                        position
+                    );
+                } else if let Some((idx, _)) = inactive
+                    .iter()
+                    .enumerate()
+                    .find(|(_, active)| *active == it)
+                {
+                    log::trace!(
+                        "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
+                        it,
+                        current.line_min()
+                    );
+                    let mut it_first = inactive.remove(idx).unwrap();
+                    let mut it_second = it_first.split_before(current.line_min());
+
+                    it_first.move_to_mem = true;
+                    it_second.move_from_mem = true;
+
+                    unhandled.push_back(it_first);
+                    unhandled.push_back(it_second);
+                    unhandled.make_contiguous().sort();
+
+                    current.phys_reg = Some(phys_reg);
+
+                    log::trace!(
+                        "Step 3.4.1.2 for Linear Scan: Physical registers {} for {} in line {}",
+                        reg.phys_reg,
+                        current.virt_reg,
+                        position
+                    );
+                } else {
+                    panic!();
+                }
+            } else if reg.line == 0 && hint {
+                log::trace!(
+                    "Step 3.4.2 for Linear Scan: Unavailable {} for {} in line {}",
+                    reg.phys_reg,
+                    current.virt_reg,
+                    position
+                );
+
+                todo!();
             } else if current.line_max() < reg.line {
                 log::trace!(
-                    "Step 3.4.2 for Linear Scan: Physical registers {} for {} in line {}",
+                    "Step 3.4.3 for Linear Scan: Physical registers {} for {} in line {}",
                     reg.phys_reg,
                     current.virt_reg,
                     position
@@ -793,7 +975,7 @@ impl LinearScanPass {
                 current.phys_reg = Some(reg.phys_reg);
             } else {
                 log::trace!(
-                    "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
+                    "Step 3.4.4 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
                     reg.phys_reg,
                     current.virt_reg,
                     position
