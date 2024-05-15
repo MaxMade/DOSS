@@ -787,15 +787,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: REQUIRES working register spilling
-// compile_and_execute!(
-//     main_array_opt,
-//     main_array,
-//     Some("opt"),
-//     &["foo"],
-//     3,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    main_array_opt,
+    main_array,
+    Some("opt"),
+    &["foo"],
+    3,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     main_struct,
