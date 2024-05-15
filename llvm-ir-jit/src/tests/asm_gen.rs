@@ -1339,3 +1339,12 @@ compile_and_execute!(
     156,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    main_spilling_0,
+    main_spilling_0,
+    None::<&str>,
+    &[],
+    120,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
