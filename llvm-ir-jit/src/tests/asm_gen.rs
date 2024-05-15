@@ -868,15 +868,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: REQUIRES working register spilling
-// compile_and_execute!(
-//     main_fibonacci_opt,
-//     main_fibonacci,
-//     Some("opt"),
-//     &["foo"],
-//     55,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    main_fibonacci_opt,
+    main_fibonacci,
+    Some("opt"),
+    &["foo"],
+    55,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     main_global_var,
