@@ -12,7 +12,6 @@ use core::fmt::Display;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
-use alloc::string::ToString as _;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -287,7 +286,6 @@ pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
     hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, BTreeSet<Hint>>>,
-    phi_hints: BTreeMap<FunctionIdentifer, Vec<BTreeSet<VirtualRegister>>>,
     insertions: BTreeMap<FunctionIdentifer, VecDeque<Insertion>>,
 }
 
@@ -298,7 +296,6 @@ impl LinearScanPass {
             intervals: BTreeMap::new(),
             call_locations: BTreeMap::new(),
             hints: BTreeMap::new(),
-            phi_hints: BTreeMap::new(),
             insertions: BTreeMap::new(),
         }
     }
@@ -469,65 +466,6 @@ impl LinearScanPass {
             }
         }
         self.hints.insert(func.identifier.clone(), hints);
-
-        // Step 2: Add PHI hints
-        log::debug!("Step 2 of Hints: Get PHI hints");
-        let mut phi_hints: Vec<(BTreeSet<VirtualRegister>, BTreeSet<VirtualRegister>)> = Vec::new();
-        for basic_block in func.basic_blocks() {
-            'phi_loop: for phi in basic_block.phi() {
-                for (input_operands, output_operands) in phi_hints.iter_mut() {
-                    let phi_output_operand = phi.get_dst().unwrap();
-
-                    let mut overlapping = false;
-                    for (_, phi_input_operand) in phi.get_srcs() {
-                        if let Operand::VirtualRegister(phi_input_operand) = phi_input_operand {
-                            overlapping |= input_operands.contains(phi_input_operand);
-                        }
-                    }
-
-                    // Fast path: Extend existing hint
-                    if overlapping {
-                        if let Operand::VirtualRegister(phi_output_operand) = phi_output_operand {
-                            log::trace!(
-                                "Step 2 of Hints: Add {} to overlapping output operands {}",
-                                phi_output_operand,
-                                output_operands
-                                    .iter()
-                                    .map(|operand| operand.to_string())
-                                    .collect::<Vec<_>>()
-                                    .join(", ")
-                            );
-                            for (_, phi_input_operand) in phi.get_srcs() {
-                                if let Operand::VirtualRegister(phi_input_operand) =
-                                    phi_input_operand
-                                {
-                                    input_operands.insert(phi_input_operand.clone());
-                                }
-                            }
-                            output_operands.insert(phi_output_operand);
-                            continue 'phi_loop;
-                        }
-                    }
-                }
-
-                // Slow path: Create new hint
-                let mut hint = (BTreeSet::new(), BTreeSet::new());
-                for (_, phi_input_operand) in phi.get_srcs() {
-                    if let Operand::VirtualRegister(phi_input_operand) = phi_input_operand {
-                        hint.0.insert(phi_input_operand.clone());
-                    }
-                }
-                if let Operand::VirtualRegister(phi_output_operand) = phi.get_dst().unwrap() {
-                    log::trace!("Step 2 of Hints: Add {} to new group", phi_output_operand);
-                    hint.1.insert(phi_output_operand);
-                }
-                phi_hints.push(hint);
-            }
-        }
-        self.phi_hints.insert(
-            func.identifier.clone(),
-            Vec::from_iter(phi_hints.into_iter().map(|(_, hints)| hints)),
-        );
     }
 
     fn find_calls(&mut self, func: &mut Function) {
@@ -547,7 +485,6 @@ impl LinearScanPass {
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let hints = self.hints.get(&func.identifier).unwrap();
-        let phi_hints = self.phi_hints.get(&func.identifier).unwrap();
         let call_locations = self.call_locations.get(&func.identifier).unwrap();
         let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
 
@@ -736,21 +673,6 @@ impl LinearScanPass {
                 }
             }
 
-            // Step 3.4 for Linear Scan: The register with the highest free-until-position is searched and used for allocation.
-            let mut phi_hint_reg = None;
-            for group in phi_hints {
-                if group.contains(&current.virt_reg) {
-                    for interval in active.iter().chain(handled.iter()).chain(inactive.iter()) {
-                        if group.contains(&interval.virt_reg) {
-                            if let Some(phys_reg) = interval.phys_reg {
-                                phi_hint_reg = Some(phys_reg);
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
             let mut hint_reg = None;
             for hint in hints.get(&current.virt_reg).unwrap().iter() {
                 if hint.matches_interval(&current) {
@@ -759,20 +681,12 @@ impl LinearScanPass {
                 }
             }
 
-            let (reg, hint) = match (hint_reg, phi_hint_reg) {
-                (None, None) => {
+            let (reg, hint) = match hint_reg {
+                None => {
                     let reg = free_until_pos.iter().max().unwrap();
                     (reg, false)
                 }
-                (None, Some(phys_reg)) | (Some(phys_reg), None) => {
-                    let reg = free_until_pos
-                        .iter()
-                        .find(|pos| PhysicalRegister::in_group(pos.phys_reg, phys_reg))
-                        .unwrap();
-                    (reg, true)
-                }
-                (Some(hint_reg), Some(phi_hint_register)) => {
-                    assert!(PhysicalRegister::in_group(hint_reg, phi_hint_register));
+                Some(hint_reg) => {
                     let reg = free_until_pos
                         .iter()
                         .find(|pos| PhysicalRegister::in_group(pos.phys_reg, hint_reg))
@@ -1030,108 +944,68 @@ impl LinearScanPass {
     #[allow(unused_labels)]
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let _ = jit;
-        let intervals = self.intervals.get(&func.identifier).unwrap();
-        let insertions = match self.insertions.get_mut(&func.identifier) {
-            Some(insertions) => insertions,
-            None => {
-                let insertions = VecDeque::new();
-                self.insertions.insert(func.identifier.clone(), insertions);
-                self.insertions.get_mut(&func.identifier).unwrap()
-            }
-        };
 
-        let mut used_regs_successors = BTreeMap::new();
-        let mut used_regs_predecessors = BTreeMap::new();
+        // Collect size/alignment information for each PHI destination operand
+        let mut size_alignment_regs = Vec::new();
+        for basic_block in func.basic_blocks() {
+            for phi in basic_block.phi() {
+                let dst = match phi.get_dst().unwrap() {
+                    Operand::VirtualRegister(reg) => reg,
+                    _ => panic!(),
+                };
+
+                let tmp = (dst.size, dst.size);
+                size_alignment_regs.push(tmp);
+            }
+        }
+
+        // Allocate a new temporary value for each PHI destination operand
+        let mut tmps = Vec::new();
+        for (size, alignment) in size_alignment_regs {
+            let tmp = func.allocate_symbol(size, alignment);
+            tmps.push(tmp);
+        }
+        tmps.reverse();
 
         // Iterate over all basic blocks and consider them as a potential successor
+        let mut insertions = Vec::new();
+        let intervals = self.intervals.get(&func.identifier).unwrap();
         for successor in func.basic_blocks() {
             // Iterate over every PHI function associated with successor
             for phi in successor.phi() {
-                let dst = intervals.iter().find(|interval| {
-                    matches!(phi.get_dst().unwrap(), Operand::VirtualRegister(virt_reg) if virt_reg == interval.virt_reg) &&
-                    interval.covers(successor.first_line())
-                }).map(|interval| interval.phys_reg.unwrap()).unwrap();
-
-                // Prepare set of caller-saved registers of caller-saved registers for potential copy
-                // operations.
-                let mut available_regs = vec![
-                    PhysicalRegister::RAX,
-                    PhysicalRegister::RDI,
-                    PhysicalRegister::RSI,
-                    PhysicalRegister::RDX,
-                    PhysicalRegister::RCX,
-                    PhysicalRegister::R8,
-                    PhysicalRegister::R9,
-                    PhysicalRegister::R10,
-                    PhysicalRegister::R11,
-                    dst.resize(8),
-                ];
-
-                // Get set of used registers at the beginning of the successor
-                let used_regs_successor = match used_regs_successors.get_mut(&successor.get_id()) {
-                    Some(used_regs_successor) => used_regs_successor,
-                    None => {
-                        let mut used_regs_successor = BTreeSet::new();
-                        for interval in intervals.iter() {
-                            if interval.covers(successor.first_line()) {
-                                used_regs_successor.insert(interval.phys_reg.unwrap());
-                            }
-                        }
-                        used_regs_successors.insert(successor.get_id(), used_regs_successor);
-                        used_regs_successors.get_mut(&successor.get_id()).unwrap()
-                    }
+                let dst = phi.get_dst().unwrap();
+                let dst_virt = match dst {
+                    Operand::VirtualRegister(reg) => reg,
+                    _ => panic!(),
                 };
-                available_regs.retain(|reg| !used_regs_successor.contains(reg));
+                let dst_phys = intervals
+                    .iter()
+                    .find(|interval| {
+                        dst_virt == interval.virt_reg && interval.covers(successor.first_line())
+                    })
+                    .map(|interval| interval.phys_reg.unwrap())
+                    .unwrap();
+                let dst_phys = dst_phys.resize(dst_virt.size as usize);
 
-                // Try to find registers are available for every edge
-                for (label, _) in phi.get_srcs() {
-                    let predecessor = func.basic_block_by_label(label);
+                let tmp = tmps.pop().unwrap();
 
-                    let used_regs_predecessor =
-                        match used_regs_predecessors.get_mut(&predecessor.get_id()) {
-                            Some(used_regs_predecessor) => used_regs_predecessor,
-                            None => {
-                                let mut used_regs_predecessor = BTreeSet::new();
-                                for interval in intervals.iter() {
-                                    if interval.covers(predecessor.last_line()) {
-                                        used_regs_predecessor.insert(interval.phys_reg.unwrap());
-                                    }
-                                }
-                                used_regs_predecessors
-                                    .insert(predecessor.get_id(), used_regs_predecessor);
-                                used_regs_predecessors
-                                    .get_mut(&predecessor.get_id())
-                                    .unwrap()
-                            }
-                        };
-                    available_regs.retain(|reg| !used_regs_predecessor.contains(reg));
-                }
-
-                // Use remaining registers as available register
-                let available_reg = available_regs.pop().unwrap();
-
-                // Mark register as used
-                used_regs_successor.insert(available_reg.clone());
-                for (label, _) in phi.get_srcs() {
-                    let predecessor = func.basic_block_by_label(label);
-                    let used_regs_predecessor = used_regs_predecessors
-                        .get_mut(&predecessor.get_id())
-                        .unwrap();
-                    used_regs_predecessor.insert(available_reg.clone());
-                }
-
-                // Insert move into predecessor
-                for (label, src) in phi.get_srcs() {
-                    let predecessor = func.basic_block_by_label(label);
+                for (predecessor_label, src) in phi.get_srcs() {
+                    let predecessor = func.basic_block_by_label(predecessor_label);
 
                     let src = match src {
-                        Operand::Immediate(immediate) => Operand::Immediate(*immediate),
-                        Operand::VirtualRegister(src) => intervals
-                            .iter()
-                            .find(|interval| src == &interval.virt_reg)
-                            .map(|interval| Operand::PhysicalRegister(interval.phys_reg.unwrap()))
-                            .unwrap(),
-                        _ => panic!(),
+                        Operand::VirtualRegister(src_virt) => {
+                            let src_phys = intervals
+                                .iter()
+                                .find(|interval| {
+                                    *src_virt == interval.virt_reg
+                                        && interval.covers(predecessor.last_line())
+                                })
+                                .map(|interval| interval.phys_reg.unwrap())
+                                .unwrap();
+                            let src_phys = src_phys.resize(src_virt.size as usize);
+                            Operand::PhysicalRegister(src_phys)
+                        }
+                        x => x.clone(),
                     };
 
                     let insertion = Insertion {
@@ -1139,24 +1013,33 @@ impl LinearScanPass {
                         line: predecessor.last_line(),
                         instruction: Instruction::Mov(Mov::new(
                             src,
-                            Operand::PhysicalRegister(available_reg),
+                            Operand::LocalSymbol(tmp.clone()),
                         )),
                     };
-                    insertions.push_back(insertion);
+                    insertions.push(insertion);
                 }
 
-                // Insert mov into successor
                 let insertion = Insertion {
                     basic_block: successor.get_id(),
                     line: successor.first_line() + 1,
                     instruction: Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(available_reg),
-                        Operand::PhysicalRegister(dst),
+                        Operand::LocalSymbol(tmp.clone()),
+                        Operand::PhysicalRegister(dst_phys),
                     )),
                 };
-                insertions.push_back(insertion);
+                insertions.push(insertion);
             }
         }
+
+        match self.insertions.get_mut(&func.identifier) {
+            Some(i) => {
+                i.extend(insertions.into_iter());
+            }
+            None => {
+                let insertions = VecDeque::from(insertions);
+                self.insertions.insert(func.identifier.clone(), insertions);
+            }
+        };
     }
 
     fn assign_phys_reg(&mut self, func: &mut Function) {
