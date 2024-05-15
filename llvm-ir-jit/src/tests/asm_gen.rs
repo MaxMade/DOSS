@@ -1085,15 +1085,14 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: REQUIRES working register spilling
-// compile_and_execute!(
-//     main_strlen_extended_opt,
-//     main_strlen_extended,
-//     Some("opt"),
-//     &["foo", "bar", "baz"],
-//     9,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    main_strlen_extended_opt,
+    main_strlen_extended,
+    Some("opt"),
+    &["foo", "bar", "baz"],
+    9,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
 
 compile_and_execute!(
     main_strcmp_0,
