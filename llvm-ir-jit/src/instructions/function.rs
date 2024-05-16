@@ -15,6 +15,7 @@ use crate::instructions::basic_block::EXIT_BASIC_BLOCK;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::label::Label;
 use crate::instructions::operand::LocalSymbol;
+use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::predicate::Predicate;
 
@@ -31,7 +32,8 @@ pub struct Function {
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
-    parameter_virt_regs: BTreeMap<VirtualRegister, usize>,
+    parameter_virt_regs: Vec<Option<VirtualRegister>>,
+    parameter_phys_regs: Vec<Option<PhysicalRegister>>,
     predicate_virt_regs: BTreeMap<VirtualRegister, Predicate>,
     labels: Vec<Label>,
 }
@@ -87,7 +89,8 @@ impl Function {
             global: false,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
-            parameter_virt_regs: BTreeMap::new(),
+            parameter_virt_regs: Vec::new(),
+            parameter_phys_regs: Vec::new(),
             predicate_virt_regs: BTreeMap::new(),
             labels: Vec::new(),
             basic_blocks: alloc::vec![ENTRY_BASIC_BLOCK.clone(), EXIT_BASIC_BLOCK.clone()],
@@ -202,13 +205,40 @@ impl Function {
     }
 
     /// Set (zero-based) `pos`ition of `virt_reg`.
-    pub fn mark_as_parameter_register(&mut self, virt_reg: VirtualRegister, pos: usize) {
-        self.parameter_virt_regs.insert(virt_reg, pos);
+    pub fn mark_as_virt_parameter_register(&mut self, virt_reg: VirtualRegister, pos: usize) {
+        if pos > self.parameter_virt_regs.len() {
+            self.parameter_virt_regs.resize(pos, None);
+        }
+        self.parameter_virt_regs.insert(pos, Some(virt_reg));
+    }
+
+    /// Set (zero-based) `pos`ition of `phys_reg` corresponding to the associated `virt_reg` (even
+    /// if the actual value is passed via the stack and later loaded into a register).
+    pub fn mark_as_phys_parameter_register(&mut self, phys_reg: PhysicalRegister, pos: usize) {
+        if pos > self.parameter_phys_regs.len() {
+            self.parameter_phys_regs.resize(pos, None);
+        }
+        self.parameter_phys_regs.insert(pos, Some(phys_reg));
     }
 
     /// Get position `virt_reg` if it is a parameter.
-    pub fn get_pos_of_parameter(&self, virt_reg: VirtualRegister) -> Option<usize> {
-        self.parameter_virt_regs.get(&virt_reg).copied()
+    pub fn get_pos_of_virt_parameter(&self, virt_reg: VirtualRegister) -> Option<usize> {
+        self.parameter_virt_regs
+            .iter()
+            .enumerate()
+            .find(|(_, drag)| (**drag).as_ref() == Some(&virt_reg))
+            .map(|(i, _)| i)
+    }
+
+    /// Iterate over every virtual register used to store a parameter (even if the actual value is
+    /// passed via the stack and later loaded into a register).
+    pub fn virt_parameter_iter(&self) -> Iter<'_, Option<VirtualRegister>> {
+        self.parameter_virt_regs.iter()
+    }
+
+    /// Iterate over every physical register used to store a parameter.
+    pub fn phys_parameter_iter(&self) -> Iter<'_, Option<PhysicalRegister>> {
+        self.parameter_phys_regs.iter()
     }
 
     /// Mark `virt_reg` als flags register for `predicate`.
