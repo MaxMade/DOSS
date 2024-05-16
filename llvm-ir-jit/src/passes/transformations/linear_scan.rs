@@ -2000,76 +2000,59 @@ impl LinearScanPass {
     }
 
     fn save_restore_callee_reg(&mut self, func: &mut Function) {
-        // Skip routine for leaf functions!
-        if !func.basic_blocks().any(|bb| {
-            bb.instructions()
-                .any(|instr| matches!(instr, Instruction::Call(_)))
-        }) {
-            log::trace!(
-                "Function \"{}\" is leaf, skipping saving/restoring of callee-saved registers",
-                func.identifier
-            );
-            return;
-        }
+        let intervals = self.intervals.get(&func.identifier).unwrap();
 
-        let insertions = match self.insertions.get_mut(&func.identifier) {
-            Some(insertions) => insertions,
-            None => {
-                let insertions = VecDeque::new();
-                self.insertions.insert(func.identifier.clone(), insertions);
-                self.insertions.get_mut(&func.identifier).unwrap()
-            }
-        };
-
-        let mut used_callee_reg = BTreeSet::new();
-        for interval in self.intervals.get(&func.identifier).unwrap().iter() {
+        // Determine used registers
+        let mut used_registers = BTreeSet::new();
+        for interval in intervals.iter() {
             if let Some(phys_reg) = interval.phys_reg {
-                // Skip any non callee-saved registers
-                if !phys_reg.is_callee_saved() {
-                    continue;
+                if phys_reg.is_callee_saved() {
+                    used_registers.insert(Operand::PhysicalRegister(phys_reg.resize(8)));
                 }
-
-                let phys_reg = PhysicalRegister::resize(phys_reg, 8);
-                used_callee_reg.insert(phys_reg);
             }
         }
 
-        for phys_reg in used_callee_reg {
-            log::debug!(
-                "Step 1 for Save/restore routine: Add routines handling {} for function \"{}\"",
-                phys_reg,
-                func.identifier
-            );
+        // Allocate corresponding temporary values
+        let mut tmps = Vec::new();
+        for _ in 0..used_registers.len() {
+            let tmp = Operand::LocalSymbol(func.allocate_symbol(8, 8));
+            tmps.push(tmp);
+        }
 
-            let symbol = Operand::LocalSymbol(func.allocate_symbol(8, 8));
-            let phys_reg = Operand::PhysicalRegister(phys_reg);
-            let saving_mov = Instruction::Mov(Mov::new(phys_reg.clone(), symbol.clone()));
-            let restoring_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
+        // Generate corresponding insertions for saving used callee-saved registers
+        let entry_bb = func.regular_basic_blocks().next().unwrap();
+        let mut insertions = VecDeque::new();
+        for (used_register, tmp) in used_registers.iter().zip(tmps.iter()) {
+            let insertion = Insertion {
+                basic_block: entry_bb.get_id(),
+                line: entry_bb.first_line() + 1,
+                instruction: Instruction::Mov(Mov::new(used_register.clone(), tmp.clone())),
+            };
+            insertions.push_back(insertion);
+        }
 
-            // Add save routine for function entry
-            if let Some(basic_block) = func.regular_basic_blocks_mut().next() {
-                let line = basic_block.first_line() + 1;
-                let insertion = Insertion {
-                    basic_block: basic_block.get_id(),
-                    line,
-                    instruction: saving_mov,
-                };
-                insertions.push_back(insertion);
-            }
-
-            // Add restore routine for each function exit
-            for basic_block in func.regular_basic_blocks_mut() {
-                if let Some(Instruction::Ret(ret)) = basic_block.instructions().last() {
-                    let line = ret.get_idx();
+        // Generate corresponding insertions for restoring used callee-saved registers
+        for exit_bb in func.regular_basic_blocks() {
+            if let Some(Instruction::Ret(_)) = exit_bb.terminator() {
+                for (used_register, tmp) in used_registers.iter().zip(tmps.iter()) {
                     let insertion = Insertion {
-                        basic_block: basic_block.get_id(),
-                        line,
-                        instruction: restoring_mov.clone(),
+                        basic_block: exit_bb.get_id(),
+                        line: exit_bb.last_line(),
+                        instruction: Instruction::Mov(Mov::new(tmp.clone(), used_register.clone())),
                     };
                     insertions.push_back(insertion);
                 }
             }
         }
+
+        match self.insertions.get_mut(&func.identifier) {
+            Some(i) => {
+                i.extend(insertions.into_iter());
+            }
+            None => {
+                self.insertions.insert(func.identifier.clone(), insertions);
+            }
+        };
     }
 
     fn insert_spill_moves(&mut self, func: &mut Function) {
