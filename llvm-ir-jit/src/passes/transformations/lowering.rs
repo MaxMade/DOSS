@@ -589,7 +589,7 @@ impl Pass for LoweringPass {
                 match virt_reg {
                     Operand::VirtualRegister(virt_reg) => {
                         self.curr_function_mut()
-                            .mark_as_parameter_register(virt_reg, i);
+                            .mark_as_virt_parameter_register(virt_reg, i);
                     }
                     _ => panic!("Parameter operand must be a virtual register!"),
                 };
@@ -747,13 +747,10 @@ impl Pass for LoweringPass {
                                             }
                                             Operand::GlobalSymbol(_) => todo!(),
                                             Operand::FunctionSymbol(_) => todo!(),
-                                            Operand::Label(_) => todo!(),
                                             Operand::Immediate(_) => todo!(),
                                             Operand::VirtualRegister(_) => parameter,
-                                            Operand::PhysicalRegister(_) => todo!(),
                                             Operand::VirtualRegisterIndirect(_) => todo!(),
-                                            Operand::PhysicalRegisterIndirect(_) => todo!(),
-                                            Operand::Blob(_) => todo!(),
+                                            _ => panic!(),
                                         };
                                         parameters.push(parameter);
                                     }

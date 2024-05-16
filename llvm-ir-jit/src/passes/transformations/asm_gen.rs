@@ -108,17 +108,27 @@ impl AsmGenPass {
     fn generate_asm_global_functions(&self, jit: &mut JITCompiler) {
         let mut assembly = BTreeSet::new();
         let mut label_count = 0;
-        for func in jit.lowered_functions.iter() {
-            log::debug!("Generate assembly for function \"{}\"", func.identifier);
+        for lir_function in jit.lowered_functions.iter() {
+            log::debug!(
+                "Generate assembly for function \"{}\"",
+                lir_function.identifier
+            );
 
+            //
             // Create empty fucntion
-            let mut asm_function = AsmFunction::new(func.identifier.clone(), func.is_global());
+            //
+            let mut asm_function =
+                AsmFunction::new(lir_function.identifier.clone(), lir_function.is_global());
 
+            //
             // Generate function specific `AsmGenFnPass`
+            //
             let mut fn_pass = AsmGenFnPass::new();
 
+            //
             // Allocate a fresh label per basic block
-            for lir_basic_block in func.basic_blocks() {
+            //
+            for lir_basic_block in lir_function.basic_blocks() {
                 let asm_label = AsmLabel::new(label_count);
                 label_count += 1;
 
@@ -127,8 +137,10 @@ impl AsmGenPass {
                 fn_pass.labels.insert(lir_label.clone(), asm_label);
             }
 
+            //
             // Sort local variables by alignment
-            let mut local_symbols: Vec<_> = func.local_symbols().collect();
+            //
+            let mut local_symbols: Vec<_> = lir_function.local_symbols().collect();
             local_symbols.sort_by(|x, y| y.alignment.cmp(&x.alignment));
             if let Some(local_symbol) = local_symbols.first() {
                 if local_symbol.alignment as usize > arch::STACK_ALIGNMENT {
@@ -136,7 +148,9 @@ impl AsmGenPass {
                 }
             }
 
+            //
             // Calculate stack layout based on required alignment/size
+            //
             let mut stack_frame_size = 0;
             for local_symbol in local_symbols.iter() {
                 let alignment = local_symbol.alignment;
@@ -161,7 +175,9 @@ impl AsmGenPass {
             stack_frame_size = (stack_frame_size + arch::STACK_ALIGNMENT as u32 - 1)
                 & !(arch::STACK_ALIGNMENT as u32 - 1);
 
+            //
             // Generate function prologue:
+            //
             let mut asm_basic_block = AsmBasicBlock::new();
 
             // push %rbp
@@ -180,9 +196,34 @@ impl AsmGenPass {
                 )),
                 AsmOperand::Register(AsmRegister::RSP),
             )));
+
+            // Move instruction for receiving stack parameter (starting at seventh parameter)
+            let mut i = 0;
+            let mut lir_virt_reg_iter = lir_function.virt_parameter_iter().skip(6);
+            let mut lir_phys_reg_iter = lir_function.phys_parameter_iter().skip(6);
+            while let (Some(_), Some(lir_phys_reg)) =
+                (lir_virt_reg_iter.next(), lir_phys_reg_iter.next())
+            {
+                if let Some(lir_phys_reg) = lir_phys_reg {
+                    let asm_src = AsmOperand::Memory(AsmMemory::base_displacement(
+                        8,
+                        AsmRegister::RSP,
+                        AsmImmediate::Immediate64(stack_frame_size as i64 + 16 + i * 8),
+                    ));
+                    let asm_dst = fn_pass
+                        .resolve_lir_operand(jit, LirOperand::PhysicalRegister(*lir_phys_reg));
+                    let asm_mov = AsmInstruction::Mov(AsmMov::new(asm_src, asm_dst));
+                    asm_basic_block.append_instruction(asm_mov);
+                }
+
+                i += 1;
+            }
             asm_function.append_basic_block(asm_basic_block);
 
-            for lir_basic_block in func.basic_blocks() {
+            //
+            // Update instructions
+            //
+            for lir_basic_block in lir_function.basic_blocks() {
                 let mut asm_basic_block = AsmBasicBlock::new();
 
                 // Insert assembly label
@@ -207,9 +248,58 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_and);
                         }
                         crate::instructions::instruction::Instruction::Call(lir_call) => {
+                            const NUM_REG_PARAMETER: usize = 6;
+                            for lir_parameter in
+                                lir_call.get_parameters().skip(NUM_REG_PARAMETER).rev()
+                            {
+                                let asm_parameter =
+                                    match fn_pass.resolve_lir_operand(jit, lir_parameter.clone()) {
+                                        AsmOperand::Register(register) => {
+                                            AsmOperand::Register(register.resize(8))
+                                        }
+                                        AsmOperand::Immediate(AsmImmediate::Immediate8(
+                                            immediate,
+                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
+                                            immediate as i64,
+                                        )),
+                                        AsmOperand::Immediate(AsmImmediate::Immediate16(
+                                            immediate,
+                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
+                                            immediate as i64,
+                                        )),
+                                        AsmOperand::Immediate(AsmImmediate::Immediate32(
+                                            immediate,
+                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
+                                            immediate as i64,
+                                        )),
+                                        AsmOperand::Immediate(AsmImmediate::Immediate64(
+                                            immediate,
+                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
+                                            immediate as i64,
+                                        )),
+                                        _ => panic!(),
+                                    };
+                                let asm_push = AsmInstruction::Push(AsmPush::new(asm_parameter));
+                                asm_basic_block.append_instruction(asm_push);
+                            }
+
                             let target = fn_pass.resolve_lir_operand(jit, lir_call.get_target());
                             let asm_call = AsmInstruction::Call(AsmCall::new(target));
                             asm_basic_block.append_instruction(asm_call);
+
+                            if let Some(num_stack_parameter) = lir_call
+                                .get_parameters()
+                                .len()
+                                .checked_sub(NUM_REG_PARAMETER)
+                            {
+                                let asm_add = AsmInstruction::Add(AsmAdd::new(
+                                    AsmOperand::Immediate(AsmImmediate::Immediate64(
+                                        (num_stack_parameter * 8) as i64,
+                                    )),
+                                    AsmOperand::Register(AsmRegister::RSP),
+                                ));
+                                asm_basic_block.append_instruction(asm_add);
+                            }
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
                             let left_src =
@@ -428,13 +518,13 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::Push(_) => todo!(),
                         crate::instructions::instruction::Instruction::Pop(_) => todo!(),
                         crate::instructions::instruction::Instruction::Ret(_) => {
-                            // mov %rsp, %rbp
+                            // mov %rbp, %rsp
                             asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
                                 AsmOperand::Register(AsmRegister::RBP),
                                 AsmOperand::Register(AsmRegister::RSP),
                             )));
 
-                            // push %rbp
+                            // pop %rbp
                             asm_basic_block.append_instruction(AsmInstruction::Pop(AsmPop::new(
                                 AsmOperand::Register(AsmRegister::RBP),
                             )));
