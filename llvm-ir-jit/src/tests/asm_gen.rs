@@ -1345,3 +1345,30 @@ compile_and_execute!(
     120,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    parameter_on_stack,
+    parameter_on_stack,
+    None::<&str>,
+    &[],
+    36,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    parameter_on_stack_dbg,
+    parameter_on_stack,
+    Some("dbg"),
+    &[],
+    36,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    parameter_on_stack_opt,
+    parameter_on_stack,
+    Some("opt"),
+    &[],
+    36,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
