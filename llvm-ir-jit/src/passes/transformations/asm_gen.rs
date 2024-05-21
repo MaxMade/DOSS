@@ -5,6 +5,7 @@ use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::arch;
+use crate::assembly::operand::Operand as _;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
@@ -437,9 +438,18 @@ impl AsmGenPass {
                                         Some(lea_displacement) => lea_displacement.try_into().unwrap(),
                                         None => 0,
                                     };
+                                    let lea_index = match lea_index.size() == 8 {
+                                        true => *lea_index,
+                                        false => {
+                                            let new_reg = lea_index.resize(8);
+                                            let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(AsmOperand::Register(*lea_index), AsmOperand::Register(new_reg)));
+                                            asm_basic_block.append_instruction(asm_movsx);
+                                            new_reg
+                                        }
+                                    };
                                     let displacement = lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
-                                    let src = AsmOperand::Memory(AsmMemory::base_index_scale_displacement(8, *reg, *lea_index, lea_scale, displacement));
+                                    let src = AsmOperand::Memory(AsmMemory::base_index_scale_displacement(8, *reg, lea_index, lea_scale, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst))
                                 }
                                 (AsmOperand::Register(reg), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
