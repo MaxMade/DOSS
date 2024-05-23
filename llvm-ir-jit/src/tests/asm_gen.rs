@@ -1372,3 +1372,31 @@ compile_and_execute!(
     36,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    var_args,
+    var_args,
+    None::<&str>,
+    &[],
+    36,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    var_args_dbg,
+    var_args,
+    Some("dbg"),
+    &[],
+    36,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+// TODO: Requires Register Splitting with hints
+// compile_and_execute!(
+//     var_args_opt,
+//     var_args,
+//     Some("opt"),
+//     &[],
+//     36,
+//     llvm_ir_symbol_map::SymbolMap::new()
+// );
