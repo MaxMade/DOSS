@@ -116,7 +116,7 @@ impl AsmGenPass {
             );
 
             //
-            // Create empty fucntion
+            // Create empty function
             //
             let mut asm_function =
                 AsmFunction::new(lir_function.identifier.clone(), lir_function.is_global());
@@ -139,9 +139,23 @@ impl AsmGenPass {
             }
 
             //
+            // Check for variadic functions and prepare necessary structs
+            //
+            let is_variadic = lir_function.is_variadic();
+            const LIR_VA_REG_SAVE_AREA_IDENTIFIER: u32 = u32::MAX - 1;
+            let lir_va_reg_save_area = LirLocalSymbol {
+                identifier: LIR_VA_REG_SAVE_AREA_IDENTIFIER,
+                size: 48,
+                alignment: 8,
+            };
+
+            //
             // Sort local variables by alignment
             //
             let mut local_symbols: Vec<_> = lir_function.local_symbols().collect();
+            if is_variadic {
+                local_symbols.push(&lir_va_reg_save_area);
+            }
             local_symbols.sort_by(|x, y| y.alignment.cmp(&x.alignment));
             if let Some(local_symbol) = local_symbols.first() {
                 if local_symbol.alignment as usize > arch::STACK_ALIGNMENT {
@@ -197,6 +211,59 @@ impl AsmGenPass {
                 )),
                 AsmOperand::Register(AsmRegister::RSP),
             )));
+            // XXX: Inline first part of llvm.va_start
+            if is_variadic {
+                // Store parameter, that are passed in registers, in register save area
+                let asm_reg_save = fn_pass.resolve_lir_operand(
+                    jit,
+                    LirOperand::LocalSymbol(lir_va_reg_save_area.clone()),
+                );
+                let asm_registers = &[
+                    AsmOperand::Register(AsmRegister::RDI),
+                    AsmOperand::Register(AsmRegister::RSI),
+                    AsmOperand::Register(AsmRegister::RDX),
+                    AsmOperand::Register(AsmRegister::RCX),
+                    AsmOperand::Register(AsmRegister::R8),
+                    AsmOperand::Register(AsmRegister::R9),
+                ];
+
+                for (i, asm_src) in asm_registers.into_iter().enumerate() {
+                    let asm_dst = match asm_reg_save {
+                        AsmOperand::Memory(AsmMemory {
+                            size,
+                            base: Some(base),
+                            symbol: None,
+                            index: None,
+                            scale: _,
+                            displacement: Some(displacement),
+                        }) => {
+                            let displacement = match displacement {
+                                AsmImmediate::Immediate8(immediate) => {
+                                    AsmImmediate::Immediate8(immediate + 8 * i as i8)
+                                }
+                                AsmImmediate::Immediate16(immediate) => {
+                                    AsmImmediate::Immediate16(immediate + 8 * i as i16)
+                                }
+                                AsmImmediate::Immediate32(immediate) => {
+                                    AsmImmediate::Immediate32(immediate + 8 * i as i32)
+                                }
+                                AsmImmediate::Immediate64(immediate) => {
+                                    AsmImmediate::Immediate64(immediate + 8 * i as i64)
+                                }
+                            };
+                            AsmOperand::Memory(AsmMemory::base_displacement(
+                                size,
+                                base,
+                                displacement,
+                            ))
+                        }
+                        _ => panic!(),
+                    };
+
+                    let asm_mov = AsmInstruction::Mov(AsmMov::new(asm_src.clone(), asm_dst));
+                    asm_basic_block.append_instruction(asm_mov);
+                }
+            }
 
             // Move instruction for receiving stack parameter (starting at seventh parameter)
             let mut i = 0;
@@ -249,6 +316,98 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_and);
                         }
                         crate::instructions::instruction::Instruction::Call(lir_call) => {
+                            // XXX: Inline second part of llvm.va_start
+                            if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier }) if identifier == "llvm.va_start" )
+                            {
+                                let (
+                                    asm_dst_gp_offset,
+                                    asm_dst_fp_offset,
+                                    asm_dst_overflow_arg_area,
+                                    asm_dst_reg_save_area,
+                                ) = match lir_call.get_parameters().next().unwrap() {
+                                    LirOperand::PhysicalRegister(lir_base) => {
+                                        let asm_base =
+                                            AsmGenFnPass::resolve_lir_phys_reg(*lir_base);
+                                        let asm_dst_gp_offset =
+                                            AsmOperand::Memory(AsmMemory::base_displacement(
+                                                4,
+                                                asm_base,
+                                                AsmImmediate::Immediate8(0),
+                                            ));
+                                        let asm_dst_fp_offset =
+                                            AsmOperand::Memory(AsmMemory::base_displacement(
+                                                4,
+                                                asm_base,
+                                                AsmImmediate::Immediate8(4),
+                                            ));
+                                        let asm_dst_overflow_arg_area =
+                                            AsmOperand::Memory(AsmMemory::base_displacement(
+                                                8,
+                                                asm_base,
+                                                AsmImmediate::Immediate8(8),
+                                            ));
+                                        let asm_dst_reg_save_area =
+                                            AsmOperand::Memory(AsmMemory::base_displacement(
+                                                8,
+                                                asm_base,
+                                                AsmImmediate::Immediate8(16),
+                                            ));
+                                        (
+                                            asm_dst_gp_offset,
+                                            asm_dst_fp_offset,
+                                            asm_dst_overflow_arg_area,
+                                            asm_dst_reg_save_area,
+                                        )
+                                    }
+                                    _ => panic!(),
+                                };
+
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                    AsmOperand::Immediate(AsmImmediate::Immediate32(8)),
+                                    asm_dst_gp_offset,
+                                ));
+                                asm_basic_block.append_instruction(asm_mov);
+
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                    AsmOperand::Immediate(AsmImmediate::Immediate32(0)),
+                                    asm_dst_fp_offset,
+                                ));
+                                asm_basic_block.append_instruction(asm_mov);
+
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                    AsmOperand::Register(AsmRegister::RBP),
+                                    asm_dst_overflow_arg_area.clone(),
+                                ));
+                                asm_basic_block.append_instruction(asm_mov);
+                                let asm_sub = AsmInstruction::Add(AsmAdd::new(
+                                    AsmOperand::Immediate(AsmImmediate::Immediate32(16)),
+                                    asm_dst_overflow_arg_area,
+                                ));
+                                asm_basic_block.append_instruction(asm_sub);
+
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                    AsmOperand::Register(AsmRegister::RBP),
+                                    asm_dst_reg_save_area.clone(),
+                                ));
+                                asm_basic_block.append_instruction(asm_mov);
+                                let asm_sub = AsmInstruction::Sub(AsmSub::new(
+                                    AsmOperand::Immediate(AsmImmediate::Immediate32(
+                                        *fn_pass.stack_frame.get(&lir_va_reg_save_area).unwrap()
+                                            as i32,
+                                    )),
+                                    asm_dst_reg_save_area,
+                                ));
+                                asm_basic_block.append_instruction(asm_sub);
+
+                                continue;
+                            }
+
+                            // XXX: Ignore llvm.va_end
+                            if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier }) if identifier == "llvm.va_end" )
+                            {
+                                continue;
+                            }
+
                             const NUM_REG_PARAMETER: usize = 6;
                             for lir_parameter in
                                 lir_call.get_parameters().skip(NUM_REG_PARAMETER).rev()
