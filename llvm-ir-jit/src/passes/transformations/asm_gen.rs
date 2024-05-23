@@ -1004,7 +1004,7 @@ impl<'a> AsmGenFnPass<'a> {
             LirPredicate::UGt => AsmCondition::A,
             LirPredicate::UGe => AsmCondition::AE,
             LirPredicate::ULt => AsmCondition::B,
-            LirPredicate::ULe => AsmCondition::AE,
+            LirPredicate::ULe => AsmCondition::BE,
             LirPredicate::True => panic!("LirPredicate::True is not supported for resolving"),
             LirPredicate::False => panic!("LirPredicate::False is not supported for resolving"),
         }
