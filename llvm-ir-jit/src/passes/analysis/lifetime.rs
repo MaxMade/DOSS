@@ -906,6 +906,11 @@ impl Pass for LifetimePass {
                     //
                     // All use of a virtual register (as an input operand), adds a new range to the
                     // lifetime interval.
+                    log::trace!(
+                        "Step 4.2 for {}: Process use of virtual registers for {}",
+                        basic_block.get_id(),
+                        instruction
+                    );
                     match instruction {
                         Instruction::Add(add) => {
                             match add.get_src() {
@@ -925,6 +930,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = add.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::And(and) => {
@@ -946,6 +964,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = and.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Call(call) => {
                             for parameter in call.get_parameters() {
@@ -965,6 +996,32 @@ impl Pass for LifetimePass {
                                     }
                                     _ => { /* Nothing to do here! */ }
                                 }
+                            }
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = call.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
+
+                            if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                virt_reg: dst,
+                                ..
+                            }) = call.get_target()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Cmp(cmp) => {
@@ -1004,6 +1061,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = cmp.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Jmp(jmp) => {
@@ -1081,6 +1151,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = lea.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Mov(mov) => {
                             match mov.get_src() {
@@ -1100,6 +1183,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = mov.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::MovSx(mov) => {
@@ -1121,6 +1217,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = mov.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::MovZx(mov) => {
                             match mov.get_src() {
@@ -1141,6 +1250,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = mov.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Mul(mul) => {
                             match mul.get_src() {
@@ -1160,6 +1282,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = mul.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::CMov(cmov) => {
@@ -1198,6 +1333,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = cmov.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Ret(_) => {
                             // Nothing to here!
@@ -1221,6 +1369,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = sub.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Push(push) => {
                             match push.get_src() {
@@ -1242,8 +1403,19 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
-                        Instruction::Pop(_) => {
-                            // Nothing to do here!
+                        Instruction::Pop(pop) => {
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = pop.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Shift(shift) => {
                             match shift.get_src() {
@@ -1263,6 +1435,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = shift.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Or(or) => {
@@ -1284,6 +1469,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = or.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::Xor(xor) => {
                             match xor.get_src() {
@@ -1303,6 +1501,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = xor.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::UDiv(div) => {
@@ -1344,6 +1555,31 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                virt_reg: quotient,
+                                ..
+                            }) = div.get_quotient()
+                            {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    quotient.clone(),
+                                );
+                            }
+                            if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                virt_reg: remainder,
+                                ..
+                            }) = div.get_remainder()
+                            {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    remainder.clone(),
+                                );
+                            }
                         }
                         Instruction::SDiv(div) => {
                             if let Operand::VirtualRegister(lower_dividend) =
@@ -1384,6 +1620,31 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                virt_reg: quotient,
+                                ..
+                            }) = div.get_quotient()
+                            {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    quotient.clone(),
+                                );
+                            }
+                            if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                virt_reg: remainder,
+                                ..
+                            }) = div.get_remainder()
+                            {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    remainder.clone(),
+                                );
+                            }
                         }
                         Instruction::AtomicExchange(exchange) => {
                             match exchange.get_src() {
@@ -1421,6 +1682,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = exchange.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::AtomicLoad(load) => {
                             match load.get_src() {
@@ -1441,6 +1715,19 @@ impl Pass for LifetimePass {
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = load.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
                         }
                         Instruction::AtomicStore(store) => {
                             match store.get_src() {
@@ -1460,6 +1747,19 @@ impl Pass for LifetimePass {
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = store.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                     }
