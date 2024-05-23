@@ -575,6 +575,9 @@ impl Pass for LoweringPass {
             self.curr_function_mut()
                 .mark_as_global(function.visibility == LLVMVisibilityCode::Default);
 
+            // Mark function as (if necessary)
+            self.curr_function_mut().mark_as_variadic(function.variadic);
+
             // Allocate a label for each basic block
             let mut basic_block_id_to_label = BTreeMap::from_iter(
                 function
