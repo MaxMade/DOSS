@@ -11,6 +11,7 @@ use alloc::collections::BTreeSet;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
+use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
@@ -464,6 +465,61 @@ impl LifetimePass {
     pub fn new() -> Self {
         Self {}
     }
+
+    fn define_register(
+        live: &mut BTreeSet<VirtualRegister>,
+        intervals: &mut BTreeSet<Lifetime>,
+        instruction: &Instruction,
+        reg: VirtualRegister,
+    ) {
+        let mut interval = intervals.take(&reg).unwrap();
+        let position = instruction.get_idx();
+        if interval.try_shorten(position) {
+            log::trace!(
+                "Shorten interval for {} to {} ({})",
+                reg,
+                position,
+                instruction
+            );
+        } else {
+            let range = Range {
+                from: position,
+                to: position,
+            };
+            interval.add_range(range);
+            log::trace!("Add interval for {} to {} ({})", reg, range, instruction);
+        }
+        interval.add_access(instruction.get_idx());
+        intervals.insert(interval);
+
+        live.remove(&reg);
+        log::trace!(
+            "Remove {} from set of live variables ({})",
+            reg,
+            instruction
+        );
+    }
+
+    fn use_register(
+        live: &mut BTreeSet<VirtualRegister>,
+        intervals: &mut BTreeSet<Lifetime>,
+        basic_block: &BasicBlock,
+        instruction: &Instruction,
+        reg: VirtualRegister,
+    ) {
+        let range = Range {
+            from: basic_block.first_line(),
+            to: instruction.get_idx(),
+        };
+
+        let mut interval = intervals.take(&reg).unwrap();
+        interval.add_access(instruction.get_idx());
+        interval.add_range(range);
+        intervals.insert(interval);
+
+        live.insert(reg.clone());
+        log::trace!("Add {} to set of live variables ({})", reg, instruction);
+    }
 }
 
 impl Pass for LifetimePass {
@@ -595,913 +651,213 @@ impl Pass for LifetimePass {
                     // All operations of `basic_block` are processed in reverse order. A definition
                     // of a virtual register (as an output operand), shortens the curent range of
                     // the register’s lifetime interval.
+                    log::trace!(
+                        "Step 4.1 for {}: Process definition of virtual registers for {}",
+                        basic_block.get_id(),
+                        instruction
+                    );
                     match instruction {
                         Instruction::Add(add) => {
-                            match add.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(add.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = add.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::And(and) => {
-                            match and.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(and.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = and.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Call(call) => {
-                            // TODO: Mark caller-saved registers as alive
-                            log::warn!("TODO: Mark caller-saved registers as alive!");
-
-                            match call.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(call.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = call.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
 
-                            match call.get_target() {
-                                Operand::VirtualRegister(dst)
-                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
-                                    virt_reg: dst,
-                                    size: _,
-                                }) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(call.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Operand::VirtualRegister(dst) = call.get_target() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Cmp(cmp) => {
-                            match cmp.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(cmp.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Jmp(_) => {
                             // Nothing to do here!
                         }
                         Instruction::Lea(lea) => {
-                            match lea.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(lea.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = lea.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Mov(mov) => {
-                            match mov.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(mov.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::MovSx(mov) => {
-                            match mov.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(mov.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::MovZx(mov) => {
-                            match mov.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(mov.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = mov.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Mul(mul) => {
-                            match mul.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(mul.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = mul.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::CMov(cmov) => {
-                            match cmov.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(cmov.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = cmov.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Ret(_) => {
                             // Nothing to here!
                         }
                         Instruction::Sub(sub) => {
-                            match sub.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(sub.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = sub.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Push(_) => {
                             // Nothing to do here!
                         }
                         Instruction::Pop(pop) => {
-                            match pop.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(pop.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = pop.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Shift(shift) => {
-                            match shift.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(shift.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = shift.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::Or(or) => {
-                            match or.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(or.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
+                            if let Some(Operand::VirtualRegister(dst)) = or.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
                                     dst,
-                                    instruction
-                                    );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                                );
                             }
                         }
                         Instruction::Xor(xor) => {
-                            match xor.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(xor.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                        basic_block.id,
-                                        dst,
-                                        instruction
-                                        );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = xor.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::UDiv(div) => {
                             if let Operand::VirtualRegister(quotient) = div.get_quotient() {
-                                let mut interval = intervals.take(quotient).unwrap();
-                                let position = instruction.get_idx();
-                                if interval.try_shorten(position) {
-                                    log::trace!(
-                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                        basic_block.id,
-                                        quotient,
-                                        position,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: position,
-                                        to: position,
-                                    };
-                                    interval.add_range(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        quotient,
-                                        range,
-                                        instruction
-                                    );
-                                }
-                                interval.add_access(div.get_idx());
-                                intervals.insert(interval);
-
-                                live.remove(&quotient);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    quotient,
-                                    instruction
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    quotient.clone(),
                                 );
                             }
                             if let Operand::VirtualRegister(remainder) = div.get_remainder() {
-                                let mut interval = intervals.take(remainder).unwrap();
-                                let position = instruction.get_idx();
-                                if interval.try_shorten(position) {
-                                    log::trace!(
-                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                        basic_block.id,
-                                        remainder,
-                                        position,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: position,
-                                        to: position,
-                                    };
-                                    interval.add_range(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        remainder,
-                                        range,
-                                        instruction
-                                    );
-                                }
-                                interval.add_access(div.get_idx());
-                                intervals.insert(interval);
-
-                                live.remove(&remainder);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    remainder,
-                                    instruction
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    remainder.clone(),
                                 );
                             }
                         }
                         Instruction::SDiv(div) => {
                             if let Operand::VirtualRegister(quotient) = div.get_quotient() {
-                                let mut interval = intervals.take(quotient).unwrap();
-                                let position = instruction.get_idx();
-                                if interval.try_shorten(position) {
-                                    log::trace!(
-                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                        basic_block.id,
-                                        quotient,
-                                        position,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: position,
-                                        to: position,
-                                    };
-                                    interval.add_range(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        quotient,
-                                        range,
-                                        instruction
-                                    );
-                                }
-                                interval.add_access(div.get_idx());
-                                intervals.insert(interval);
-
-                                live.remove(&quotient);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    quotient,
-                                    instruction
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    quotient.clone(),
                                 );
                             }
                             if let Operand::VirtualRegister(remainder) = div.get_remainder() {
-                                let mut interval = intervals.take(remainder).unwrap();
-                                let position = instruction.get_idx();
-                                if interval.try_shorten(position) {
-                                    log::trace!(
-                                        "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                        basic_block.id,
-                                        remainder,
-                                        position,
-                                        instruction
-                                    );
-                                } else {
-                                    let range = Range {
-                                        from: position,
-                                        to: position,
-                                    };
-                                    interval.add_range(range);
-                                    log::trace!(
-                                        "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                        basic_block.id,
-                                        remainder,
-                                        range,
-                                        instruction
-                                    );
-                                }
-                                interval.add_access(div.get_idx());
-                                intervals.insert(interval);
-
-                                live.remove(&remainder);
-                                log::trace!(
-                                    "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                    basic_block.id,
-                                    remainder,
-                                    instruction
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    remainder.clone(),
                                 );
                             }
                         }
@@ -1514,136 +870,34 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(exchange.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
+                                    LifetimePass::define_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        instruction,
+                                        dst,
+                                    );
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
                         Instruction::AtomicLoad(load) => {
-                            match load.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(load.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = load.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                         Instruction::AtomicStore(store) => {
-                            match store.get_dst() {
-                                Some(Operand::VirtualRegister(dst))
-                                | Some(Operand::VirtualRegisterIndirect(
-                                    VirtualRegisterIndirect {
-                                        virt_reg: dst,
-                                        size: _,
-                                    },
-                                )) => {
-                                    let mut interval = intervals.take(&dst).unwrap();
-                                    let position = instruction.get_idx();
-                                    if interval.try_shorten(position) {
-                                        log::trace!(
-                                            "Step 4.1 for {}: Shorten interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            position,
-                                            instruction
-                                        );
-                                    } else {
-                                        let range = Range {
-                                            from: position,
-                                            to: position,
-                                        };
-                                        interval.add_range(range);
-                                        log::trace!(
-                                            "Step 4.1 for {}: Add interval for {} to {} ({})",
-                                            basic_block.id,
-                                            dst,
-                                            range,
-                                            instruction
-                                        );
-                                    }
-                                    interval.add_access(store.get_idx());
-                                    intervals.insert(interval);
-
-                                    live.remove(&dst);
-                                    log::trace!(
-                                            "Step 4.1 for {}: Remove {} from set of live variables ({})",
-                                            basic_block.id,
-                                            dst,
-                                            instruction
-                                            );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            if let Some(Operand::VirtualRegister(dst)) = store.get_dst() {
+                                LifetimePass::define_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    instruction,
+                                    dst,
+                                );
                             }
                         }
                     }
@@ -1662,22 +916,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(add.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1692,23 +936,13 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(and.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
-                                    )
+                                    );
                                 }
                                 _ => { /* Nothing to do here! */ }
                             }
@@ -1721,22 +955,12 @@ impl Pass for LifetimePass {
                                         virt_reg: src,
                                         size: _,
                                     }) => {
-                                        let range = Range {
-                                            from: basic_block.first_line(),
-                                            to: instruction.get_idx(),
-                                        };
-
-                                        let mut interval = intervals.take(src).unwrap();
-                                        interval.add_access(call.get_idx());
-                                        interval.add_range(range);
-                                        intervals.insert(interval);
-
-                                        live.insert(src.clone());
-                                        log::trace!(
-                                            "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                            basic_block.id,
-                                            src,
-                                            instruction
+                                        LifetimePass::use_register(
+                                            &mut live,
+                                            &mut intervals,
+                                            basic_block,
+                                            instruction,
+                                            src.clone(),
                                         );
                                     }
                                     _ => { /* Nothing to do here! */ }
@@ -1745,58 +969,38 @@ impl Pass for LifetimePass {
                         }
                         Instruction::Cmp(cmp) => {
                             match cmp.get_left_src() {
-                                Some(Operand::VirtualRegister(left_src))
+                                Some(Operand::VirtualRegister(src))
                                 | Some(Operand::VirtualRegisterIndirect(
                                     VirtualRegisterIndirect {
-                                        virt_reg: left_src,
+                                        virt_reg: src,
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&left_src).unwrap();
-                                    interval.add_access(cmp.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(left_src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
-                                        left_src,
-                                        instruction
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src,
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
                             };
 
                             match cmp.get_right_src() {
-                                Some(Operand::VirtualRegister(right_src))
+                                Some(Operand::VirtualRegister(src))
                                 | Some(Operand::VirtualRegisterIndirect(
                                     VirtualRegisterIndirect {
-                                        virt_reg: right_src,
+                                        virt_reg: src,
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&right_src).unwrap();
-                                    interval.add_access(cmp.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(right_src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
-                                        right_src,
-                                        instruction
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src,
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1811,22 +1015,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&condition).unwrap();
-                                    interval.add_access(jmp.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(condition.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         condition,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1838,22 +1032,12 @@ impl Pass for LifetimePass {
                                     virt_reg: target,
                                     size: _,
                                 }) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&target).unwrap();
-                                    interval.add_access(jmp.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(target.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         target,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1868,22 +1052,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(lea.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1897,22 +1071,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(lea.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1927,22 +1091,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(mov.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1957,22 +1111,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(mov.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1987,22 +1131,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(mov.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2017,22 +1151,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(mul.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2045,22 +1169,12 @@ impl Pass for LifetimePass {
                                     virt_reg: condition,
                                     size: _,
                                 }) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&condition).unwrap();
-                                    interval.add_access(cmov.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(condition.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         condition,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2074,22 +1188,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(cmov.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2107,22 +1211,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(sub.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2137,22 +1231,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(push.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2170,22 +1254,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(shift.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2200,22 +1274,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(or.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2230,22 +1294,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(xor.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2255,43 +1309,23 @@ impl Pass for LifetimePass {
                             if let Operand::VirtualRegister(lower_dividend) =
                                 div.get_lower_dividend()
                             {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
-
-                                let mut interval = intervals.take(lower_dividend).unwrap();
-                                interval.add_access(div.get_idx());
-                                interval.add_range(range);
-                                intervals.insert(interval);
-
-                                live.insert(lower_dividend.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    lower_dividend,
-                                    instruction
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    lower_dividend.clone(),
                                 );
                             }
                             if let Operand::VirtualRegister(upper_dividend) =
                                 div.get_upper_dividend()
                             {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
-
-                                let mut interval = intervals.take(upper_dividend).unwrap();
-                                interval.add_access(div.get_idx());
-                                interval.add_range(range);
-                                intervals.insert(interval);
-
-                                live.insert(upper_dividend.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    upper_dividend,
-                                    instruction
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    upper_dividend.clone(),
                                 );
                             }
                             match div.get_divisor() {
@@ -2300,22 +1334,12 @@ impl Pass for LifetimePass {
                                     virt_reg: divisor,
                                     size: _,
                                 }) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(divisor).unwrap();
-                                    interval.add_access(div.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(divisor.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
-                                        divisor,
-                                        instruction
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        divisor.clone(),
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2325,43 +1349,23 @@ impl Pass for LifetimePass {
                             if let Operand::VirtualRegister(lower_dividend) =
                                 div.get_lower_dividend()
                             {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
-
-                                let mut interval = intervals.take(lower_dividend).unwrap();
-                                interval.add_access(div.get_idx());
-                                interval.add_range(range);
-                                intervals.insert(interval);
-
-                                live.insert(lower_dividend.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    lower_dividend,
-                                    instruction
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    lower_dividend.clone(),
                                 );
                             }
                             if let Operand::VirtualRegister(upper_dividend) =
                                 div.get_upper_dividend()
                             {
-                                let range = Range {
-                                    from: basic_block.first_line(),
-                                    to: instruction.get_idx(),
-                                };
-
-                                let mut interval = intervals.take(upper_dividend).unwrap();
-                                interval.add_access(div.get_idx());
-                                interval.add_range(range);
-                                intervals.insert(interval);
-
-                                live.insert(upper_dividend.clone());
-                                log::trace!(
-                                    "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                    basic_block.id,
-                                    upper_dividend,
-                                    instruction
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    upper_dividend.clone(),
                                 );
                             }
                             match div.get_divisor() {
@@ -2370,22 +1374,12 @@ impl Pass for LifetimePass {
                                     virt_reg: divisor,
                                     size: _,
                                 }) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(divisor).unwrap();
-                                    interval.add_access(div.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(divisor.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
-                                        divisor,
-                                        instruction
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        divisor.clone(),
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2400,22 +1394,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(exchange.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2427,22 +1411,12 @@ impl Pass for LifetimePass {
                                     virt_reg: target,
                                     size: _,
                                 }) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&target).unwrap();
-                                    interval.add_access(exchange.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(target.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         target,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2457,22 +1431,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(load.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -2487,22 +1451,12 @@ impl Pass for LifetimePass {
                                         size: _,
                                     },
                                 )) => {
-                                    let range = Range {
-                                        from: basic_block.first_line(),
-                                        to: instruction.get_idx(),
-                                    };
-
-                                    let mut interval = intervals.take(&src).unwrap();
-                                    interval.add_access(store.get_idx());
-                                    interval.add_range(range);
-                                    intervals.insert(interval);
-
-                                    live.insert(src.clone());
-                                    log::trace!(
-                                        "Step 4.2 for {}: Add {} to set of live variables ({})",
-                                        basic_block.id,
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
                                         src,
-                                        instruction
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }

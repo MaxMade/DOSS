@@ -29,6 +29,7 @@ pub struct Function {
     pub identifier: String,
 
     global: bool,
+    variadic: bool,
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
@@ -87,6 +88,7 @@ impl Function {
         Self {
             identifier,
             global: false,
+            variadic: false,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
             parameter_virt_regs: Vec::new(),
@@ -384,6 +386,16 @@ impl Function {
     /// Check if function is globally visible
     pub fn is_global(&self) -> bool {
         self.global
+    }
+
+    /// Make function as variadic.
+    pub fn mark_as_variadic(&mut self, variadic: bool) {
+        self.variadic = variadic;
+    }
+
+    /// Check if function is variadicly visible
+    pub fn is_variadic(&self) -> bool {
+        self.variadic
     }
 }
 
