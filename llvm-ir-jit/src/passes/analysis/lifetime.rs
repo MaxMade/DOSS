@@ -384,8 +384,7 @@ impl Lifetime {
         // Case 1: position lies between two continous ranges
         let mut iter = self.ranges.iter().enumerate().peekable();
         while let (Some((_, curr)), Some((i_next, next))) = (iter.next(), iter.next()) {
-            if !curr.contains(position) && (!next.contains(position) || next.get_from() == position)
-            {
+            if curr.get_to() < position && position < next.get_from() {
                 // Split off other
                 let mut other = Self {
                     virt_reg: self.virt_reg.clone(),
@@ -424,9 +423,11 @@ impl Lifetime {
                 let mut other = Self {
                     virt_reg: self.virt_reg.clone(),
                     accesses: self.accesses.split_off(i_read),
-                    ranges: self.ranges.split_off(i_curr),
+                    ranges: self.ranges.clone(),
                 };
-                self.ranges.push(other.ranges.last().cloned().unwrap());
+                self.ranges
+                    .drain(usize::min(i_curr + 1, self.ranges.len())..);
+                other.ranges.drain(0..i_curr.saturating_sub(1));
 
                 // Shorten ranges
                 self.ranges
@@ -549,7 +550,14 @@ impl Pass for LifetimePass {
             // Prepare sets
             let mut intervals = BTreeSet::new();
             for virt_register in func.virtual_registers() {
-                intervals.insert(Lifetime::new(virt_register.clone()));
+                let mut lifetime = Lifetime::new(virt_register.clone());
+                if func
+                    .get_pos_of_virt_parameter(virt_register.clone())
+                    .is_some()
+                {
+                    lifetime.add_access(1);
+                }
+                intervals.insert(lifetime);
             }
 
             let mut live_in: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> = BTreeMap::new();

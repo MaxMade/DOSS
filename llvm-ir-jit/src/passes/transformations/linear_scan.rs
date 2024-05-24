@@ -876,8 +876,67 @@ impl LinearScanPass {
                     current.virt_reg,
                     position
                 );
+                let phys_reg = reg.phys_reg;
 
-                todo!();
+                if let Some((idx, it)) = active
+                    .iter()
+                    .enumerate()
+                    .find(|(_, active)| active.phys_reg.unwrap() == phys_reg)
+                {
+                    log::trace!(
+                        "Step 3.4.2.1 for Linear Scan: Split interval {} at {}",
+                        it,
+                        current.line_min()
+                    );
+                    let mut it_first = active.remove(idx).unwrap();
+                    let mut it_second = it_first.split_before(current.line_min());
+
+                    it_first.move_to_mem = true;
+                    it_second.move_from_mem = true;
+
+                    unhandled.push_back(it_first);
+                    unhandled.push_back(it_second);
+                    unhandled.make_contiguous().sort();
+
+                    current.phys_reg = Some(phys_reg);
+
+                    log::trace!(
+                        "Step 3.4.2.2 for Linear Scan: Physical registers {} for {} in line {}",
+                        reg.phys_reg,
+                        current.virt_reg,
+                        position
+                    );
+                } else if let Some((idx, it)) = inactive
+                    .iter()
+                    .enumerate()
+                    .find(|(_, inactive)| inactive.phys_reg.unwrap() == phys_reg)
+                {
+                    log::trace!(
+                        "Step 3.4.2.1 for Linear Scan: Split interval {} at {}",
+                        it,
+                        current.line_min()
+                    );
+                    let mut it_first = inactive.remove(idx).unwrap();
+                    let mut it_second = it_first.split_before(current.line_min());
+
+                    it_first.move_to_mem = true;
+                    it_second.move_from_mem = true;
+
+                    unhandled.push_back(it_first);
+                    unhandled.push_back(it_second);
+                    unhandled.make_contiguous().sort();
+
+                    current.phys_reg = Some(phys_reg);
+
+                    log::trace!(
+                        "Step 3.4.2.2 for Linear Scan: Physical registers {} for {} in line {}",
+                        reg.phys_reg,
+                        current.virt_reg,
+                        position
+                    );
+                } else {
+                    panic!();
+                }
             } else if current.line_max() < reg.line {
                 log::trace!(
                     "Step 3.4.3 for Linear Scan: Physical registers {} for {} in line {}",
