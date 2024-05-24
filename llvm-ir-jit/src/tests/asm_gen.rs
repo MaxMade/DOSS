@@ -1391,12 +1391,11 @@ compile_and_execute!(
     llvm_ir_symbol_map::SymbolMap::new()
 );
 
-// TODO: Requires Register Splitting with hints
-// compile_and_execute!(
-//     var_args_opt,
-//     var_args,
-//     Some("opt"),
-//     &[],
-//     36,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    var_args_opt,
+    var_args,
+    Some("opt"),
+    &[],
+    36,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
