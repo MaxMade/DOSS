@@ -33,6 +33,7 @@ use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
+use crate::assembly::xadd::XAdd;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 
@@ -101,6 +102,8 @@ pub enum Instruction {
     SHR(SHR),
     /// `XCHG` instruction.
     XChg(XChg),
+    /// `XADD` instruction.
+    XAdd(XAdd),
 }
 
 impl Display for Instruction {
@@ -136,6 +139,7 @@ impl Display for Instruction {
             Instruction::SHL(instruction) => write!(f, "{}", instruction),
             Instruction::SHR(instruction) => write!(f, "{}", instruction),
             Instruction::XChg(instruction) => write!(f, "{}", instruction),
+            Instruction::XAdd(instruction) => write!(f, "{}", instruction),
         }
     }
 }
@@ -191,6 +195,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHL(instruction) => instruction.modifies_flags(),
             Instruction::SHR(instruction) => instruction.modifies_flags(),
             Instruction::XChg(instruction) => instruction.modifies_flags(),
+            Instruction::XAdd(instruction) => instruction.modifies_flags(),
         }
     }
 
@@ -226,6 +231,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHL(instruction) => instruction.requires_flags(),
             Instruction::SHR(instruction) => instruction.requires_flags(),
             Instruction::XChg(instruction) => instruction.requires_flags(),
+            Instruction::XAdd(instruction) => instruction.requires_flags(),
         }
     }
 
@@ -261,6 +267,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHL(instruction) => instruction.get_condition(),
             Instruction::SHR(instruction) => instruction.get_condition(),
             Instruction::XChg(instruction) => instruction.get_condition(),
+            Instruction::XAdd(instruction) => instruction.get_condition(),
         }
     }
 
@@ -296,6 +303,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHL(instruction) => instruction.get_dst(),
             Instruction::SHR(instruction) => instruction.get_dst(),
             Instruction::XChg(instruction) => instruction.get_dst(),
+            Instruction::XAdd(instruction) => instruction.get_dst(),
         }
     }
 
@@ -331,6 +339,22 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHL(instruction) => instruction.get_src(),
             Instruction::SHR(instruction) => instruction.get_src(),
             Instruction::XChg(instruction) => instruction.get_src(),
+            Instruction::XAdd(instruction) => instruction.get_src(),
+        }
+    }
+}
+
+/// Instruction Prefix
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Prefix {
+    /// Assert `LOCK#` signal prefix
+    Lock,
+}
+
+impl Display for Prefix {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Prefix::Lock => write!(f, "lock"),
         }
     }
 }
