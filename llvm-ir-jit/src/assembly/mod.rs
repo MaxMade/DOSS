@@ -26,5 +26,6 @@ pub mod setcc;
 pub mod shift;
 pub mod status_flags;
 pub mod sub;
+pub mod xadd;
 pub mod xchg;
 pub mod xor;
