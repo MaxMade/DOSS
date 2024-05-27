@@ -1399,3 +1399,30 @@ compile_and_execute!(
     36,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    ticketlock,
+    ticketlock,
+    None::<&str>,
+    &[],
+    156,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    ticketlock_dbg,
+    ticketlock,
+    Some("dbg"),
+    &[],
+    156,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    ticketlock_opt,
+    ticketlock,
+    Some("opt"),
+    &[],
+    156,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
