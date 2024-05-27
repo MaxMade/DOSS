@@ -460,6 +460,7 @@ impl LinearScanPass {
                         }
                     }
                     Instruction::AtomicExchange(_) => { /* Nothing to do here! */ }
+                    Instruction::AtomicExchangeAdd(_) => { /* Nothing to do here! */ }
                     Instruction::AtomicLoad(_) => { /* Nothing to do here! */ }
                     Instruction::AtomicStore(_) => { /* Nothing to do here! */ }
                 }
@@ -2010,6 +2011,97 @@ impl LinearScanPass {
                             ));
                         }
                     }
+                    Instruction::AtomicExchangeAdd(exchange) => {
+                        if let Some(Operand::VirtualRegister(virt_reg)) = exchange.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            exchange.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = exchange.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            exchange.set_src(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = exchange.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            exchange.set_dst(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = exchange.get_dst().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            exchange.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
+                        }
+
+                        if let Operand::VirtualRegister(virt_reg) = exchange.get_target().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            exchange.set_target(Operand::PhysicalRegister(phys_reg));
+                        } else if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                            virt_reg,
+                            size,
+                        }) = exchange.get_target().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            exchange.set_target(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
+                        }
+                    }
                     Instruction::AtomicLoad(load) => {
                         if let Some(Operand::VirtualRegister(virt_reg)) = load.get_dst().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
@@ -2036,6 +2128,35 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             load.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = load.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            load.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = load.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            load.set_src(Operand::PhysicalRegisterIndirect(
                                 PhysicalRegisterIndirect { phys_reg, size },
                             ));
                         }
@@ -2066,6 +2187,35 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             store.set_dst(Operand::PhysicalRegisterIndirect(
+                                PhysicalRegisterIndirect { phys_reg, size },
+                            ));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = store.get_src().clone() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            store.set_src(Operand::PhysicalRegister(phys_reg));
+                        } else if let Some(Operand::VirtualRegisterIndirect(
+                            VirtualRegisterIndirect { virt_reg, size },
+                        )) = store.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            store.set_src(Operand::PhysicalRegisterIndirect(
                                 PhysicalRegisterIndirect { phys_reg, size },
                             ));
                         }

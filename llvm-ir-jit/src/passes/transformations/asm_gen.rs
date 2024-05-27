@@ -38,6 +38,7 @@ use crate::assembly::div::IDiv as AsmIDiv;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::imul::IMul as AsmIMul;
 use crate::assembly::instruction::Instruction as AsmInstruction;
+use crate::assembly::instruction::Prefix as AsmPrefix;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::lea::Lea as AsmLea;
 use crate::assembly::mfence::MFence as AsmMFence;
@@ -61,6 +62,7 @@ use crate::assembly::shift::SAR as AsmSAR;
 use crate::assembly::shift::SHL as AsmSHL;
 use crate::assembly::shift::SHR as AsmSHR;
 use crate::assembly::sub::Sub as AsmSub;
+use crate::assembly::xadd::XAdd as AsmXAdd;
 use crate::assembly::xchg::XChg as AsmXChg;
 use crate::assembly::xor::Xor as AsmXor;
 
@@ -777,6 +779,17 @@ impl AsmGenPass {
 
                             let asm_xchg = AsmInstruction::XChg(AsmXChg::new(src, dst));
                             asm_basic_block.append_instruction(asm_xchg);
+                        }
+                        crate::instructions::instruction::Instruction::AtomicExchangeAdd(
+                            lir_exchange,
+                        ) => {
+                            let src =
+                                fn_pass.resolve_lir_operand(jit, lir_exchange.get_src().unwrap());
+                            let dst =
+                                fn_pass.resolve_lir_operand(jit, lir_exchange.get_dst().unwrap());
+
+                            let asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(src, dst, AsmPrefix::Lock));
+                            asm_basic_block.append_instruction(asm_xadd);
                         }
                         crate::instructions::instruction::Instruction::AtomicLoad(lir_load) => {
                             let src = fn_pass.resolve_lir_operand(jit, lir_load.get_src().unwrap());
