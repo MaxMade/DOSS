@@ -5,18 +5,22 @@ extern crate std;
 use alloc::boxed::Box;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering;
 use core::time::Duration;
 use std::ffi::OsString;
+use std::fs;
 use std::fs::OpenOptions;
 use std::io;
 use std::io::BufRead;
 use std::path;
 use std::path::Path;
 use std::process::Command;
+use std::process::Stdio;
 use std::string::String;
-use std::sync::{Condvar, Mutex};
-use std::{fs, thread};
+use std::sync::Condvar;
+use std::sync::Mutex;
+use std::thread;
 
 use crate::jit::JITCompiler;
 use crate::passes::analysis::cfg::CFGPass;
@@ -29,6 +33,7 @@ use crate::passes::transformations::asm_gen::AsmGenPass;
 use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
+use crate::tests::asm_gen::std::io::Write;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -214,7 +219,7 @@ fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Pat
 }
 
 macro_rules! compile_and_execute {
-    ($fn_name:ident, $test_name:ident, $version:expr, $args:expr, $exit_value:expr, $symbol_map:expr) => {
+    ($fn_name:ident, $test_name:ident, $version:expr, $args:expr, $exit_value:expr) => {
         #[test]
         fn $fn_name() {
             // Prepare (optional) logging
@@ -350,135 +355,66 @@ macro_rules! compile_and_execute {
             let args: &[&str] = $args;
             let output = Command::new(elf)
                 .args(args)
+                .stdout(Stdio::piped())
                 .output()
                 .expect("Unable to run command");
             assert!(output.status.code().unwrap() == $exit_value);
 
+            // Write output to file
+            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
+            let output_txt_path = Path::new(output_txt_str.as_str());
+            let mut output_txt_file = OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .open(output_txt_path)
+                .unwrap();
+            write!(
+                output_txt_file,
+                "{}",
+                String::from_utf8(output.stdout).unwrap()
+            )
+            .unwrap();
+            drop(output_txt_file);
+
             // Compare output
             let input_txt_str = std::format!("./test_inputs/{}/stdout.txt", stringify!($test_name));
             let input_txt_path = Path::new(input_txt_str.as_str());
-            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
-            let output_txt_path = Path::new(output_txt_str.as_str());
             compare_output(output_txt_path, input_txt_path);
         }
     };
 }
 
-compile_and_execute!(
-    main_return_42,
-    main_return_42,
-    None::<&str>,
-    &[],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_return_42, main_return_42, None::<&str>, &[], 42);
 
-compile_and_execute!(
-    main_return_42_dbg,
-    main_return_42,
-    Some("dbg"),
-    &[],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_return_42_dbg, main_return_42, Some("dbg"), &[], 42);
 
-compile_and_execute!(
-    main_return_42_opt,
-    main_return_42,
-    Some("opt"),
-    &[],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_return_42_opt, main_return_42, Some("opt"), &[], 42);
 
-compile_and_execute!(
-    main_for_loop,
-    main_for_loop,
-    None::<&str>,
-    &[],
-    8,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_for_loop, main_for_loop, None::<&str>, &[], 8);
 
-compile_and_execute!(
-    main_for_loop_dbg,
-    main_for_loop,
-    Some("dbg"),
-    &[],
-    8,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_for_loop_dbg, main_for_loop, Some("dbg"), &[], 8);
 
-compile_and_execute!(
-    main_for_loop_opt,
-    main_for_loop,
-    Some("opt"),
-    &[],
-    8,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_for_loop_opt, main_for_loop, Some("opt"), &[], 8);
 
-compile_and_execute!(
-    main_if_else_0,
-    main_if_else,
-    None::<&str>,
-    &[],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_if_else_0, main_if_else, None::<&str>, &[], 1);
 
-compile_and_execute!(
-    main_if_else_dbg_0,
-    main_if_else,
-    Some("dbg"),
-    &[],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_if_else_dbg_0, main_if_else, Some("dbg"), &[], 1);
 
-compile_and_execute!(
-    main_if_else_opt_0,
-    main_if_else,
-    Some("opt"),
-    &[],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_if_else_opt_0, main_if_else, Some("opt"), &[], 1);
 
-compile_and_execute!(
-    main_if_else_1,
-    main_if_else,
-    None::<&str>,
-    &["foo"],
-    2,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_if_else_1, main_if_else, None::<&str>, &["foo"], 2);
 
-compile_and_execute!(
-    main_if_else_dbg_1,
-    main_if_else,
-    Some("dbg"),
-    &["foo"],
-    2,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_if_else_dbg_1, main_if_else, Some("dbg"), &["foo"], 2);
 
-compile_and_execute!(
-    main_if_else_opt_1,
-    main_if_else,
-    Some("opt"),
-    &["foo"],
-    2,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_if_else_opt_1, main_if_else, Some("opt"), &["foo"], 2);
 
 compile_and_execute!(
     main_if_else_2,
     main_if_else,
     None::<&str>,
     &["foo", "bar"],
-    2,
-    llvm_ir_symbol_map::SymbolMap::new()
+    2
 );
 
 compile_and_execute!(
@@ -486,8 +422,7 @@ compile_and_execute!(
     main_if_else,
     Some("dbg"),
     &["foo", "bar"],
-    2,
-    llvm_ir_symbol_map::SymbolMap::new()
+    2
 );
 
 compile_and_execute!(
@@ -495,107 +430,35 @@ compile_and_execute!(
     main_if_else,
     Some("opt"),
     &["foo", "bar"],
-    2,
-    llvm_ir_symbol_map::SymbolMap::new()
+    2
 );
 
-compile_and_execute!(
-    main_switch_0,
-    main_switch,
-    None::<&str>,
-    &[],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_switch_0, main_switch, None::<&str>, &[], 42);
 
-compile_and_execute!(
-    main_switch_dbg_0,
-    main_switch,
-    Some("dbg"),
-    &[],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_switch_dbg_0, main_switch, Some("dbg"), &[], 42);
 
-compile_and_execute!(
-    main_switch_opt_0,
-    main_switch,
-    Some("opt"),
-    &[],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_switch_opt_0, main_switch, Some("opt"), &[], 42);
 
-compile_and_execute!(
-    main_switch_1,
-    main_switch,
-    None::<&str>,
-    &["foo"],
-    64,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_switch_1, main_switch, None::<&str>, &["foo"], 64);
 
-compile_and_execute!(
-    main_switch_dbg_1,
-    main_switch,
-    Some("dbg"),
-    &["foo"],
-    64,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_switch_dbg_1, main_switch, Some("dbg"), &["foo"], 64);
 
-compile_and_execute!(
-    main_switch_opt_1,
-    main_switch,
-    Some("opt"),
-    &["foo"],
-    64,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_switch_opt_1, main_switch, Some("opt"), &["foo"], 64);
 
-compile_and_execute!(
-    main_call,
-    main_call,
-    None::<&str>,
-    &[],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_call, main_call, None::<&str>, &[], 3);
 
-compile_and_execute!(
-    main_call_dbg,
-    main_call,
-    Some("dbg"),
-    &[],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_call_dbg, main_call, Some("dbg"), &[], 3);
 
-compile_and_execute!(
-    main_call_opt,
-    main_call,
-    Some("opt"),
-    &[],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_call_opt, main_call, Some("opt"), &[], 3);
 
-compile_and_execute!(
-    main_return_argc_0,
-    main_return_argc,
-    None::<&str>,
-    &[],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_return_argc_0, main_return_argc, None::<&str>, &[], 1);
 
 compile_and_execute!(
     main_return_argc_dbg_0,
     main_return_argc,
     Some("dbg"),
     &[],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
+    1
 );
 
 compile_and_execute!(
@@ -603,8 +466,7 @@ compile_and_execute!(
     main_return_argc,
     Some("opt"),
     &[],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
+    1
 );
 
 compile_and_execute!(
@@ -612,8 +474,7 @@ compile_and_execute!(
     main_return_argc,
     None::<&str>,
     &["foo", "bar"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 compile_and_execute!(
@@ -621,8 +482,7 @@ compile_and_execute!(
     main_return_argc,
     Some("dbg"),
     &["foo", "bar"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 compile_and_execute!(
@@ -630,242 +490,65 @@ compile_and_execute!(
     main_return_argc,
     Some("opt"),
     &["foo", "bar"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
-compile_and_execute!(
-    main_add,
-    main_add,
-    None::<&str>,
-    &["foo", "bar"],
-    6,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_add, main_add, None::<&str>, &["foo", "bar"], 6);
 
-compile_and_execute!(
-    main_add_dbg,
-    main_add,
-    Some("dbg"),
-    &["foo", "bar"],
-    6,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_add_dbg, main_add, Some("dbg"), &["foo", "bar"], 6);
 
-compile_and_execute!(
-    main_add_opt,
-    main_add,
-    Some("opt"),
-    &["foo", "bar"],
-    6,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_add_opt, main_add, Some("opt"), &["foo", "bar"], 6);
 
-compile_and_execute!(
-    main_sub,
-    main_sub,
-    None::<&str>,
-    &["foo", "bar"],
-    78,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_sub, main_sub, None::<&str>, &["foo", "bar"], 78);
 
-compile_and_execute!(
-    main_sub_dbg,
-    main_sub,
-    Some("dbg"),
-    &["foo", "bar"],
-    78,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_sub_dbg, main_sub, Some("dbg"), &["foo", "bar"], 78);
 
-compile_and_execute!(
-    main_sub_opt,
-    main_sub,
-    Some("opt"),
-    &["foo", "bar"],
-    78,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_sub_opt, main_sub, Some("opt"), &["foo", "bar"], 78);
 
-compile_and_execute!(
-    main_mul,
-    main_mul,
-    None::<&str>,
-    &["foo", "bar"],
-    189,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_mul, main_mul, None::<&str>, &["foo", "bar"], 189);
 
-compile_and_execute!(
-    main_mul_dbg,
-    main_mul,
-    Some("dbg"),
-    &["foo", "bar"],
-    189,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_mul_dbg, main_mul, Some("dbg"), &["foo", "bar"], 189);
 
-compile_and_execute!(
-    main_mul_opt,
-    main_mul,
-    Some("opt"),
-    &["foo", "bar"],
-    189,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_mul_opt, main_mul, Some("opt"), &["foo", "bar"], 189);
 
-compile_and_execute!(
-    main_or,
-    main_or,
-    None::<&str>,
-    &["foo"],
-    11,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_or, main_or, None::<&str>, &["foo"], 11);
 
-compile_and_execute!(
-    main_or_dbg,
-    main_or,
-    Some("dbg"),
-    &["foo"],
-    11,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_or_dbg, main_or, Some("dbg"), &["foo"], 11);
 
-compile_and_execute!(
-    main_or_opt,
-    main_or,
-    Some("opt"),
-    &["foo"],
-    11,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_or_opt, main_or, Some("opt"), &["foo"], 11);
 
-compile_and_execute!(
-    main_xor,
-    main_xor,
-    None::<&str>,
-    &["foo"],
-    11,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_xor, main_xor, None::<&str>, &["foo"], 11);
 
-compile_and_execute!(
-    main_xor_dbg,
-    main_xor,
-    Some("dbg"),
-    &["foo"],
-    11,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_xor_dbg, main_xor, Some("dbg"), &["foo"], 11);
 
-compile_and_execute!(
-    main_xor_opt,
-    main_xor,
-    Some("opt"),
-    &["foo"],
-    11,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_xor_opt, main_xor, Some("opt"), &["foo"], 11);
 
-compile_and_execute!(
-    main_array,
-    main_array,
-    None::<&str>,
-    &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_array, main_array, None::<&str>, &["foo"], 3);
 
-compile_and_execute!(
-    main_array_dbg,
-    main_array,
-    Some("dbg"),
-    &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_array_dbg, main_array, Some("dbg"), &["foo"], 3);
 
-compile_and_execute!(
-    main_array_opt,
-    main_array,
-    Some("opt"),
-    &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_array_opt, main_array, Some("opt"), &["foo"], 3);
 
-compile_and_execute!(
-    main_struct,
-    main_struct,
-    None::<&str>,
-    &["foo"],
-    74,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_struct, main_struct, None::<&str>, &["foo"], 74);
 
-compile_and_execute!(
-    main_struct_dbg,
-    main_struct,
-    Some("dbg"),
-    &["foo"],
-    74,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_struct_dbg, main_struct, Some("dbg"), &["foo"], 74);
 
-compile_and_execute!(
-    main_struct_opt,
-    main_struct,
-    Some("opt"),
-    &["foo"],
-    74,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_struct_opt, main_struct, Some("opt"), &["foo"], 74);
 
-compile_and_execute!(
-    main_trunc,
-    main_trunc,
-    None::<&str>,
-    &["foo"],
-    0xc2,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_trunc, main_trunc, None::<&str>, &["foo"], 0xc2);
 
-compile_and_execute!(
-    main_trunc_dbg,
-    main_trunc,
-    Some("dbg"),
-    &["foo"],
-    0xc2,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
 
-compile_and_execute!(
-    main_trunc_opt,
-    main_trunc,
-    Some("opt"),
-    &["foo"],
-    0xc2,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
 
-compile_and_execute!(
-    main_fibonacci,
-    main_fibonacci,
-    None::<&str>,
-    &["foo"],
-    55,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_fibonacci, main_fibonacci, None::<&str>, &["foo"], 55);
 
 compile_and_execute!(
     main_fibonacci_dbg,
     main_fibonacci,
     Some("dbg"),
     &["foo"],
-    55,
-    llvm_ir_symbol_map::SymbolMap::new()
+    55
 );
 
 compile_and_execute!(
@@ -873,26 +556,17 @@ compile_and_execute!(
     main_fibonacci,
     Some("opt"),
     &["foo"],
-    55,
-    llvm_ir_symbol_map::SymbolMap::new()
+    55
 );
 
-compile_and_execute!(
-    main_global_var,
-    main_global_var,
-    None::<&str>,
-    &["foo"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_global_var, main_global_var, None::<&str>, &["foo"], 42);
 
 compile_and_execute!(
     main_global_var_dbg,
     main_global_var,
     Some("dbg"),
     &["foo"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
+    42
 );
 
 compile_and_execute!(
@@ -900,8 +574,7 @@ compile_and_execute!(
     main_global_var,
     Some("opt"),
     &["foo"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
+    42
 );
 
 compile_and_execute!(
@@ -909,8 +582,7 @@ compile_and_execute!(
     main_global_var_array,
     None::<&str>,
     &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 compile_and_execute!(
@@ -918,8 +590,7 @@ compile_and_execute!(
     main_global_var_array,
     Some("dbg"),
     &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 compile_and_execute!(
@@ -927,8 +598,7 @@ compile_and_execute!(
     main_global_var_array,
     Some("opt"),
     &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 compile_and_execute!(
@@ -936,8 +606,7 @@ compile_and_execute!(
     main_global_var_struct,
     None::<&str>,
     &["foo"],
-    6,
-    llvm_ir_symbol_map::SymbolMap::new()
+    6
 );
 
 compile_and_execute!(
@@ -945,8 +614,7 @@ compile_and_execute!(
     main_global_var_struct,
     Some("dbg"),
     &["foo"],
-    6,
-    llvm_ir_symbol_map::SymbolMap::new()
+    6
 );
 
 compile_and_execute!(
@@ -954,44 +622,21 @@ compile_and_execute!(
     main_global_var_struct,
     Some("opt"),
     &["foo"],
-    6,
-    llvm_ir_symbol_map::SymbolMap::new()
+    6
 );
 
-compile_and_execute!(
-    main_fn_ptr,
-    main_fn_ptr,
-    None::<&str>,
-    &["foo"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_fn_ptr, main_fn_ptr, None::<&str>, &["foo"], 42);
 
-compile_and_execute!(
-    main_fn_ptr_dbg,
-    main_fn_ptr,
-    Some("dbg"),
-    &["foo"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_fn_ptr_dbg, main_fn_ptr, Some("dbg"), &["foo"], 42);
 
-compile_and_execute!(
-    main_fn_ptr_opt,
-    main_fn_ptr,
-    Some("opt"),
-    &["foo"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
 
 compile_and_execute!(
     intrinsic_memcpy,
     intrinsic_memcpy,
     None::<&str>,
     &["foo"],
-    4,
-    llvm_ir_symbol_map::SymbolMap::new()
+    4
 );
 
 compile_and_execute!(
@@ -999,8 +644,7 @@ compile_and_execute!(
     intrinsic_memcpy,
     Some("dbg"),
     &["foo"],
-    4,
-    llvm_ir_symbol_map::SymbolMap::new()
+    4
 );
 
 compile_and_execute!(
@@ -1008,8 +652,7 @@ compile_and_execute!(
     intrinsic_memcpy,
     Some("opt"),
     &["foo"],
-    4,
-    llvm_ir_symbol_map::SymbolMap::new()
+    4
 );
 
 compile_and_execute!(
@@ -1017,8 +660,7 @@ compile_and_execute!(
     bubble_sort_generic,
     None::<&str>,
     &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 compile_and_execute!(
@@ -1026,8 +668,7 @@ compile_and_execute!(
     bubble_sort_generic,
     Some("dbg"),
     &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
+    3
 );
 
 // TODO: REQUIRES vector instructions
@@ -1040,40 +681,18 @@ compile_and_execute!(
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
 
-compile_and_execute!(
-    main_strlen,
-    main_strlen,
-    None::<&str>,
-    &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strlen, main_strlen, None::<&str>, &["foo"], 3);
 
-compile_and_execute!(
-    main_strlen_dbg,
-    main_strlen,
-    Some("dbg"),
-    &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
 
-compile_and_execute!(
-    main_strlen_opt,
-    main_strlen,
-    Some("opt"),
-    &["foo"],
-    3,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strlen_opt, main_strlen, Some("opt"), &["foo"], 3);
 
 compile_and_execute!(
     main_strlen_extended,
     main_strlen_extended,
     None::<&str>,
     &["foo", "bar", "baz"],
-    9,
-    llvm_ir_symbol_map::SymbolMap::new()
+    9
 );
 
 compile_and_execute!(
@@ -1081,8 +700,7 @@ compile_and_execute!(
     main_strlen_extended,
     Some("dbg"),
     &["foo", "bar", "baz"],
-    9,
-    llvm_ir_symbol_map::SymbolMap::new()
+    9
 );
 
 compile_and_execute!(
@@ -1090,44 +708,21 @@ compile_and_execute!(
     main_strlen_extended,
     Some("opt"),
     &["foo", "bar", "baz"],
-    9,
-    llvm_ir_symbol_map::SymbolMap::new()
+    9
 );
 
-compile_and_execute!(
-    main_strcmp_0,
-    main_strcmp,
-    None::<&str>,
-    &[],
-    254,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strcmp_0, main_strcmp, None::<&str>, &[], 254);
 
-compile_and_execute!(
-    main_strcmp_0_dbg,
-    main_strcmp,
-    Some("dbg"),
-    &[],
-    254,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strcmp_0_dbg, main_strcmp, Some("dbg"), &[], 254);
 
-compile_and_execute!(
-    main_strcmp_0_opt,
-    main_strcmp,
-    Some("opt"),
-    &[],
-    254,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strcmp_0_opt, main_strcmp, Some("opt"), &[], 254);
 
 compile_and_execute!(
     main_strcmp_1,
     main_strcmp,
     None::<&str>,
     &["123", "321"],
-    255,
-    llvm_ir_symbol_map::SymbolMap::new()
+    255
 );
 
 compile_and_execute!(
@@ -1135,8 +730,7 @@ compile_and_execute!(
     main_strcmp,
     Some("dbg"),
     &["123", "321"],
-    255,
-    llvm_ir_symbol_map::SymbolMap::new()
+    255
 );
 
 compile_and_execute!(
@@ -1144,26 +738,17 @@ compile_and_execute!(
     main_strcmp,
     Some("opt"),
     &["123", "321"],
-    255,
-    llvm_ir_symbol_map::SymbolMap::new()
+    255
 );
 
-compile_and_execute!(
-    main_strcmp_2,
-    main_strcmp,
-    None::<&str>,
-    &["321", "123"],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strcmp_2, main_strcmp, None::<&str>, &["321", "123"], 1);
 
 compile_and_execute!(
     main_strcmp_2_dbg,
     main_strcmp,
     Some("dbg"),
     &["321", "123"],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
+    1
 );
 
 compile_and_execute!(
@@ -1171,26 +756,17 @@ compile_and_execute!(
     main_strcmp,
     Some("opt"),
     &["321", "123"],
-    1,
-    llvm_ir_symbol_map::SymbolMap::new()
+    1
 );
 
-compile_and_execute!(
-    main_strcmp_3,
-    main_strcmp,
-    None::<&str>,
-    &["123", "123"],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_strcmp_3, main_strcmp, None::<&str>, &["123", "123"], 0);
 
 compile_and_execute!(
     main_strcmp_3_dbg,
     main_strcmp,
     Some("dbg"),
     &["123", "123"],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
+    0
 );
 
 compile_and_execute!(
@@ -1198,161 +774,47 @@ compile_and_execute!(
     main_strcmp,
     Some("opt"),
     &["123", "123"],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
+    0
 );
 
-compile_and_execute!(
-    atoi_0,
-    atoi,
-    None::<&str>,
-    &["0"],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_0, atoi, None::<&str>, &["0"], 0);
 
-compile_and_execute!(
-    atoi_0_dbg,
-    atoi,
-    Some("dbg"),
-    &["0"],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_0_dbg, atoi, Some("dbg"), &["0"], 0);
 
-compile_and_execute!(
-    atoi_0_opt,
-    atoi,
-    Some("opt"),
-    &["0"],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_0_opt, atoi, Some("opt"), &["0"], 0);
 
-compile_and_execute!(
-    atoi_1,
-    atoi,
-    None::<&str>,
-    &["42"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_1, atoi, None::<&str>, &["42"], 42);
 
-compile_and_execute!(
-    atoi_1_dbg,
-    atoi,
-    Some("dbg"),
-    &["42"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_1_dbg, atoi, Some("dbg"), &["42"], 42);
 
-compile_and_execute!(
-    atoi_1_opt,
-    atoi,
-    Some("opt"),
-    &["42"],
-    42,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_1_opt, atoi, Some("opt"), &["42"], 42);
 
-compile_and_execute!(
-    atoi_2,
-    atoi,
-    None::<&str>,
-    &["-2"],
-    254,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_2, atoi, None::<&str>, &["-2"], 254);
 
-compile_and_execute!(
-    atoi_2_dbg,
-    atoi,
-    Some("dbg"),
-    &["-2"],
-    254,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
 
-compile_and_execute!(
-    atoi_2_opt,
-    atoi,
-    Some("opt"),
-    &["-2"],
-    254,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(atoi_2_opt, atoi, Some("opt"), &["-2"], 254);
 
-compile_and_execute!(
-    main_div,
-    main_div,
-    None::<&str>,
-    &["1", "2", "3",],
-    8,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_div, main_div, None::<&str>, &["1", "2", "3",], 8);
 
-compile_and_execute!(
-    main_div_dbg,
-    main_div,
-    Some("dbg"),
-    &["1", "2", "3",],
-    8,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_div_dbg, main_div, Some("dbg"), &["1", "2", "3",], 8);
 
-compile_and_execute!(
-    main_div_opt,
-    main_div,
-    Some("opt"),
-    &["1", "2", "3",],
-    8,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 
-compile_and_execute!(
-    spinlock,
-    spinlock,
-    None::<&str>,
-    &[],
-    156,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(spinlock, spinlock, None::<&str>, &[], 156);
 
-compile_and_execute!(
-    spinlock_dbg,
-    spinlock,
-    Some("dbg"),
-    &[],
-    156,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(spinlock_dbg, spinlock, Some("dbg"), &[], 156);
 
-compile_and_execute!(
-    spinlock_opt,
-    spinlock,
-    Some("opt"),
-    &[],
-    156,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(spinlock_opt, spinlock, Some("opt"), &[], 156);
 
-compile_and_execute!(
-    main_spilling_0,
-    main_spilling_0,
-    None::<&str>,
-    &[],
-    120,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(main_spilling_0, main_spilling_0, None::<&str>, &[], 120);
 
 compile_and_execute!(
     parameter_on_stack,
     parameter_on_stack,
     None::<&str>,
     &[],
-    36,
-    llvm_ir_symbol_map::SymbolMap::new()
+    36
 );
 
 compile_and_execute!(
@@ -1360,8 +822,7 @@ compile_and_execute!(
     parameter_on_stack,
     Some("dbg"),
     &[],
-    36,
-    llvm_ir_symbol_map::SymbolMap::new()
+    36
 );
 
 compile_and_execute!(
@@ -1369,71 +830,27 @@ compile_and_execute!(
     parameter_on_stack,
     Some("opt"),
     &[],
-    36,
-    llvm_ir_symbol_map::SymbolMap::new()
+    36
 );
 
-compile_and_execute!(
-    var_args,
-    var_args,
-    None::<&str>,
-    &[],
-    36,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(var_args, var_args, None::<&str>, &[], 36);
 
-compile_and_execute!(
-    var_args_dbg,
-    var_args,
-    Some("dbg"),
-    &[],
-    36,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 
-compile_and_execute!(
-    var_args_opt,
-    var_args,
-    Some("opt"),
-    &[],
-    36,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(var_args_opt, var_args, Some("opt"), &[], 36);
 
-compile_and_execute!(
-    ticketlock,
-    ticketlock,
-    None::<&str>,
-    &[],
-    156,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(ticketlock, ticketlock, None::<&str>, &[], 156);
 
-compile_and_execute!(
-    ticketlock_dbg,
-    ticketlock,
-    Some("dbg"),
-    &[],
-    156,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(ticketlock_dbg, ticketlock, Some("dbg"), &[], 156);
 
-compile_and_execute!(
-    ticketlock_opt,
-    ticketlock,
-    Some("opt"),
-    &[],
-    156,
-    llvm_ir_symbol_map::SymbolMap::new()
-);
+compile_and_execute!(ticketlock_opt, ticketlock, Some("opt"), &[], 156);
 
 compile_and_execute!(
     var_args_stack_alignment,
     var_args_stack_alignment,
     None::<&str>,
     &[],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
+    0
 );
 
 compile_and_execute!(
@@ -1441,8 +858,7 @@ compile_and_execute!(
     var_args_stack_alignment,
     Some("dbg"),
     &[],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
+    0
 );
 
 compile_and_execute!(
@@ -1450,6 +866,5 @@ compile_and_execute!(
     var_args_stack_alignment,
     Some("opt"),
     &[],
-    0,
-    llvm_ir_symbol_map::SymbolMap::new()
+    0
 );
