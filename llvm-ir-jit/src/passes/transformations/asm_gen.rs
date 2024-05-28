@@ -414,9 +414,12 @@ impl AsmGenPass {
                             if matches!(lir_call.get_parameters().len().checked_sub(NUM_REG_PARAMETER), Some(rem) if rem % 2 != 0)
                             {
                                 let asm_alignment =
-                                    AsmOperand::Immediate(AsmImmediate::Immediate64(0));
-                                let asm_push = AsmInstruction::Push(AsmPush::new(asm_alignment));
-                                asm_basic_block.append_instruction(asm_push);
+                                    AsmOperand::Immediate(AsmImmediate::Immediate64(8));
+                                let asm_sub = AsmInstruction::Sub(AsmSub::new(
+                                    asm_alignment,
+                                    AsmOperand::Register(AsmRegister::RSP),
+                                ));
+                                asm_basic_block.append_instruction(asm_sub);
                             }
                             for lir_parameter in
                                 lir_call.get_parameters().skip(NUM_REG_PARAMETER).rev()
