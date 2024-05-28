@@ -868,3 +868,9 @@ compile_and_execute!(
     &[],
     0
 );
+
+compile_and_execute!(libc_printf, libc_printf, None::<&str>, &[], 31);
+
+compile_and_execute!(libc_printf_dbg, libc_printf, Some("dbg"), &[], 31);
+
+compile_and_execute!(libc_printf_opt, libc_printf, Some("opt"), &[], 31);
