@@ -1426,3 +1426,30 @@ compile_and_execute!(
     156,
     llvm_ir_symbol_map::SymbolMap::new()
 );
+
+compile_and_execute!(
+    var_args_stack_alignment,
+    var_args_stack_alignment,
+    None::<&str>,
+    &[],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    var_args_stack_alignment_dbg,
+    var_args_stack_alignment,
+    Some("dbg"),
+    &[],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
+
+compile_and_execute!(
+    var_args_stack_alignment_opt,
+    var_args_stack_alignment,
+    Some("opt"),
+    &[],
+    0,
+    llvm_ir_symbol_map::SymbolMap::new()
+);
