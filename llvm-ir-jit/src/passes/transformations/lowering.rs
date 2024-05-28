@@ -1358,7 +1358,26 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::FpExt => {
                                     panic!("Unsupported floating-pointer instruction!");
                                 }
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => {
+                                    let src_size = instruction.src_operand.size();
+                                    let src = self.resolve_operand(instruction.src_operand.clone());
+
+                                    let dst_size = instruction.dst_operand.size();
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                                    match (src_size, dst_size) {
+                                        (x, y) if x == y => {
+                                            let mov = Instruction::Mov(Mov::new(src, dst ));
+                                            log::trace!(
+                                                "Lowered '{}' to '{}'",
+                                                instruction,
+                                                mov
+                                            );
+                                            self.curr_function_mut().append_instruction(mov);
+                                        }
+                                        _ => todo!(),
+                                    }
+                                }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
