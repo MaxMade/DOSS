@@ -411,6 +411,13 @@ impl AsmGenPass {
                             }
 
                             const NUM_REG_PARAMETER: usize = 6;
+                            if matches!(lir_call.get_parameters().len().checked_sub(NUM_REG_PARAMETER), Some(rem) if rem % 2 != 0)
+                            {
+                                let asm_alignment =
+                                    AsmOperand::Immediate(AsmImmediate::Immediate64(0));
+                                let asm_push = AsmInstruction::Push(AsmPush::new(asm_alignment));
+                                asm_basic_block.append_instruction(asm_push);
+                            }
                             for lir_parameter in
                                 lir_call.get_parameters().skip(NUM_REG_PARAMETER).rev()
                             {
@@ -449,11 +456,14 @@ impl AsmGenPass {
                             let asm_call = AsmInstruction::Call(AsmCall::new(target));
                             asm_basic_block.append_instruction(asm_call);
 
-                            if let Some(num_stack_parameter) = lir_call
+                            if let Some(mut num_stack_parameter) = lir_call
                                 .get_parameters()
                                 .len()
                                 .checked_sub(NUM_REG_PARAMETER)
                             {
+                                // Align stack
+                                num_stack_parameter += num_stack_parameter % 2;
+
                                 let asm_add = AsmInstruction::Add(AsmAdd::new(
                                     AsmOperand::Immediate(AsmImmediate::Immediate64(
                                         (num_stack_parameter * 8) as i64,
@@ -788,7 +798,11 @@ impl AsmGenPass {
                             let dst =
                                 fn_pass.resolve_lir_operand(jit, lir_exchange.get_dst().unwrap());
 
-                            let asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(src, dst, AsmPrefix::Lock));
+                            let asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(
+                                src,
+                                dst,
+                                AsmPrefix::Lock,
+                            ));
                             asm_basic_block.append_instruction(asm_xadd);
                         }
                         crate::instructions::instruction::Instruction::AtomicLoad(lir_load) => {
