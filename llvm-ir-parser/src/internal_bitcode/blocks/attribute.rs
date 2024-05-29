@@ -745,11 +745,14 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                 codes::attribute_kind_code::AttributeKindCode::Memory => {
                     let value = match value {
                         0 => String::from("none"),
+                        1 => String::from("argmen: read"),
+                        2 => String::from("argmen: write"),
                         3 => String::from("argmen: readwrite"),
                         16 => String::from("read, argmem: none, inaccessiblemem: none"),
                         17 => String::from("read, inaccessiblemem: none"),
                         21 => String::from("read"),
-                        48 => String::from("readwrite, argmem: none, inaccessiblemem: none"),
+                        47 => String::from("readwrite, argmem: none, inaccessiblemem: none"),
+                        48 => String::from("write, argmem: readwrite, inaccessiblemem: readwrite"),
                         x => todo!("Implement memory attribute: {}", x),
                     };
                     Ok(Self::Memory { value })
