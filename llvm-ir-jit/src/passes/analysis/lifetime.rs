@@ -1024,23 +1024,27 @@ impl Pass for LifetimePass {
                                     _ => { /* Nothing to do here! */ }
                                 }
                             }
+
+                            match call.get_target() {
+                                Operand::VirtualRegister(src)
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: src,
+                                    size: _,
+                                }) => {
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src.clone(),
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+
                             if let Some(Operand::VirtualRegisterIndirect(
                                 VirtualRegisterIndirect { virt_reg: dst, .. },
                             )) = call.get_dst()
-                            {
-                                LifetimePass::use_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    basic_block,
-                                    instruction,
-                                    dst,
-                                );
-                            }
-
-                            if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
-                                virt_reg: dst,
-                                ..
-                            }) = call.get_target()
                             {
                                 LifetimePass::use_register(
                                     &mut live,
