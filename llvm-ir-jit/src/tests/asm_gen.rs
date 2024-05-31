@@ -917,3 +917,10 @@ compile_and_execute!(
 //     ],
 //     0
 // );
+
+compile_and_execute!(printf, printf, None::<&str>, &[], 0);
+
+compile_and_execute!(printf_dbg, printf, Some("dbg"), &[], 0);
+
+// TODO: Requires support for additional attributes in parser
+// compile_and_execute!(printf_opt, printf, Some("opt"), &[], 0);
