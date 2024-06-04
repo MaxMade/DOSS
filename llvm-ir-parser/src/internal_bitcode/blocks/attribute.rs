@@ -751,6 +751,7 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                         16 => String::from("read, argmem: none, inaccessiblemem: none"),
                         17 => String::from("read, inaccessiblemem: none"),
                         21 => String::from("read"),
+                        34 => String::from("write, inaccessiblemem: none"),
                         47 => String::from("readwrite, argmem: none, inaccessiblemem: none"),
                         48 => String::from("write, argmem: readwrite, inaccessiblemem: readwrite"),
                         x => todo!("Implement memory attribute: {}", x),
