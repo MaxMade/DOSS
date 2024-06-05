@@ -924,3 +924,21 @@ compile_and_execute!(printf_dbg, printf, Some("dbg"), &[], 0);
 
 // TODO: Requires support for additional attributes in parser
 // compile_and_execute!(printf_opt, printf, Some("opt"), &[], 0);
+
+compile_and_execute!(libc_fprintf, libc_fprintf, None::<&str>, &["foo", "bar"], 0);
+
+compile_and_execute!(
+    libc_fprintf_dbg,
+    libc_fprintf,
+    Some("dbg"),
+    &["foo", "bar"],
+    0
+);
+
+compile_and_execute!(
+    libc_fprintf_opt,
+    libc_fprintf,
+    Some("opt"),
+    &["foo", "bar"],
+    0
+);
