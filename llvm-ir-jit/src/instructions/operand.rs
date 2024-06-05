@@ -129,7 +129,7 @@ pub struct GlobalSymbol {
     pub size: u32,
     /// Alignment of symbol in bytes.
     pub alignment: u32,
-    /// initializer
+    /// Initializer
     pub initializer: Vec<Operand>,
 }
 

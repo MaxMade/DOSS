@@ -1,5 +1,7 @@
 //! Lower LLVM IR to low-level x86_64 intermediate representation.
 
+use core::mem;
+
 use alloc::collections::BTreeMap;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -110,15 +112,17 @@ impl LoweringPass {
             }
             None => {
                 // Slow path: Cache global symbol
-                let initializer =
-                    match self.resolve_operand(global_var.initializer.clone().unwrap()) {
-                        Operand::Blob(operands) => operands,
-                        operand => {
-                            let mut operands = Vec::new();
-                            operands.push(operand);
-                            operands
+                let mut initializer = Vec::new();
+                if let Some(operand) = &global_var.initializer {
+                    match self.resolve_operand(operand.clone()) {
+                        Operand::Blob(mut operands) => {
+                            mem::swap(&mut initializer, &mut operands);
+                        }
+                        other => {
+                            initializer.push(other);
                         }
                     };
+                }
 
                 // Create new global variable
                 let identifier = global_var.identifier.clone();
