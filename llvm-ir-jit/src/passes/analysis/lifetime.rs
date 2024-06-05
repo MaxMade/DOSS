@@ -425,25 +425,30 @@ impl Lifetime {
                     accesses: self.accesses.split_off(i_read),
                     ranges: self.ranges.clone(),
                 };
-                self.ranges
-                    .drain(usize::min(i_curr + 1, self.ranges.len())..);
-                other.ranges.drain(0..i_curr.saturating_sub(1));
+                self.ranges.drain(i_curr + 1..);
+                if let Some(i_curr) = i_curr.checked_sub(1) {
+                    other.ranges.drain(0..=i_curr);
+                }
 
                 // Shorten ranges
-                self.ranges
-                    .last_mut()
-                    .unwrap()
-                    .set_to(*self.accesses.last().unwrap());
+                let range = self.ranges.last_mut().unwrap();
+                range.set_to(position - 1);
+                let access = *self.accesses.last().unwrap_or(&Line::MAX);
+                if range.contains(access) {
+                    range.set_to(access);
+                }
+
+                let range = other.ranges.first_mut().unwrap();
+                range.set_from(position);
+                let access = *other.accesses.first().unwrap_or(&Line::MIN);
+                if range.contains(access) {
+                    range.set_from(access);
+                }
+
                 assert!(
                     self.ranges.last_mut().unwrap().get_from()
                         <= self.ranges.last_mut().unwrap().get_to()
                 );
-
-                other
-                    .ranges
-                    .first_mut()
-                    .unwrap()
-                    .set_from(*other.accesses.first().unwrap());
                 assert!(
                     other.ranges.last_mut().unwrap().get_from()
                         <= other.ranges.last_mut().unwrap().get_to()
