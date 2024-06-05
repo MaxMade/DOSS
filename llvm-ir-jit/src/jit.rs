@@ -440,6 +440,10 @@ impl<'a> JITCompiler {
         // Dump global symbols
         writeln!(writer, ".data").unwrap();
         for global_var in self.assembly_global_symbols.iter() {
+            if global_var.initializer().is_empty() {
+                // Skip global variables that have no initializer
+                continue;
+            }
             writeln!(writer, ".align {}", global_var.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
             for operand in global_var.initializer() {
