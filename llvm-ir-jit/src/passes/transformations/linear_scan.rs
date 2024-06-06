@@ -486,7 +486,6 @@ impl LinearScanPass {
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let hints = self.hints.get(&func.identifier).unwrap();
-        let call_locations = self.call_locations.get(&func.identifier).unwrap();
         let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
 
         // Step 1 for Linear Scan: Prepare the required sets
@@ -956,27 +955,6 @@ impl LinearScanPass {
                     );
 
                 todo!("TODO: Implement Interval splitting");
-            }
-
-            // Step 3.5 for Linear Scan: Spill unused but active caller-saved registers
-            log::trace!("Step 3.5 for Linear Scan: Spill unused but active caller-saved registers");
-            for call_location in call_locations.iter() {
-                if current.covers(*call_location) {
-                    if *call_location != current.line_min() && *call_location != current.line_max()
-                    {
-                        log::trace!("Step 3.5 for Linear Scan: Split {} as result of call instruction in line {}", current, call_location);
-                        let mut split = current.split_before(*call_location);
-                        log::trace!(
-                            "Step 3.5 for Linear Scan: Result of split {} & {}",
-                            current,
-                            split
-                        );
-                        current.move_to_mem = true;
-                        split.move_from_mem = true;
-                        unhandled.push_back(split);
-                        unhandled.make_contiguous().sort();
-                    }
-                }
             }
 
             // Step 4: Add current to active set
@@ -2315,6 +2293,61 @@ impl LinearScanPass {
         }
     }
 
+    fn save_restore_caller_reg(&mut self, func: &mut Function) {
+        let intervals = self.intervals.get(&func.identifier).unwrap();
+        let call_locations = self.call_locations.get(&func.identifier).unwrap();
+
+        let insertions = match self.insertions.get_mut(&func.identifier) {
+            Some(insertions) => insertions,
+            None => {
+                let insertions = VecDeque::new();
+                self.insertions.insert(func.identifier.clone(), insertions);
+                self.insertions.get_mut(&func.identifier).unwrap()
+            }
+        };
+
+        for call_location in call_locations {
+            for interval in intervals {
+                let phys_reg = interval.phys_reg.unwrap();
+
+                if !phys_reg.is_caller_saved() {
+                    continue;
+                }
+
+                if !(interval.line_min() < *call_location && *call_location < interval.line_max()) {
+                    continue;
+                }
+
+                log::debug!(
+                    "Step 2 for Save/restore routine: Add routines handling {} for function \"{}\"",
+                    phys_reg,
+                    func.identifier
+                );
+
+                let symbol = Operand::LocalSymbol(func.allocate_symbol(8, 8));
+                let phys_reg = Operand::PhysicalRegister(phys_reg);
+                let saving_mov = Instruction::Mov(Mov::new(phys_reg.clone(), symbol.clone()));
+                let restoring_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
+
+                let basic_block = func.basic_block_by_line(*call_location);
+
+                let insertion = Insertion {
+                    basic_block: basic_block.get_id(),
+                    line: *call_location,
+                    instruction: saving_mov,
+                };
+                insertions.push_back(insertion);
+
+                let insertion = Insertion {
+                    basic_block: basic_block.get_id(),
+                    line: *call_location + 1,
+                    instruction: restoring_mov,
+                };
+                insertions.push_back(insertion);
+            }
+        }
+    }
+
     fn insert_spill_moves(&mut self, func: &mut Function) {
         let intervals = self.intervals.get(&func.identifier).unwrap();
         let insertions = match self.insertions.get_mut(&func.identifier) {
@@ -2504,6 +2537,13 @@ impl Pass for LinearScanPass {
                 func.identifier
             );
             self.save_restore_callee_reg(&mut func);
+
+            // Step 6: Add save/restore routine for caller_saved registers
+            log::debug!(
+                "Add save/restore routine for caller_saved registers of \"{}\"",
+                func.identifier
+            );
+            self.save_restore_caller_reg(&mut func);
 
             // Step 7: Add movs operations
             log::debug!(
