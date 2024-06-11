@@ -246,7 +246,10 @@ pub enum Attribute {
     /// parameter.
     AllocatedPointer,
     /// Indicate the parameter will be manipulated by the allocator (e.g. `realloc`).
-    AllocKind,
+    AllocKind {
+        /// Kind of allocation. For example: "alloc,uninitialized" or "free".
+        kind: String,
+    },
     // TODO: Add documentation for AttributeKindCode::PresplitCoroutine
     #[allow(missing_docs)]
     PresplitCoroutine,
@@ -363,7 +366,7 @@ impl Display for Attribute {
             }
             Attribute::NoSanitizeBounds => write!(f, "nosanitizebounds"),
             Attribute::AllocatedPointer => write!(f, "allocatedpointer"),
-            Attribute::AllocKind => write!(f, "allockind"),
+            Attribute::AllocKind { kind } => write!(f, "allockind(\"{}\")", kind),
             Attribute::PresplitCoroutine => write!(f, "presplitcoroutine"),
             Attribute::FnRetThunkExtern => write!(f, "fnretthunkextern"),
             Attribute::SkipProfile => write!(f, "skipprofile"),
@@ -604,7 +607,9 @@ impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
                 return Ok(Self::AllocatedPointer);
             }
             codes::attribute_kind_code::AttributeKindCode::AllocKind => {
-                return Ok(Self::AllocKind);
+                return Ok(Self::AllocKind {
+                    kind: String::new(),
+                });
             }
             codes::attribute_kind_code::AttributeKindCode::PresplitCoroutine => {
                 return Ok(Self::PresplitCoroutine);

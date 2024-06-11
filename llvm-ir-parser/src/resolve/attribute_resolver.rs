@@ -263,8 +263,8 @@ impl BitcodeResolver {
             internal_bitcode::blocks::attribute::Attribute::AllocatedPointer => {
                 bitcode::attribute::Attribute::AllocatedPointer
             }
-            internal_bitcode::blocks::attribute::Attribute::AllocKind => {
-                bitcode::attribute::Attribute::AllocKind
+            internal_bitcode::blocks::attribute::Attribute::AllocKind { kind } => {
+                bitcode::attribute::Attribute::AllocKind { kind: kind.clone() }
             }
             internal_bitcode::blocks::attribute::Attribute::PresplitCoroutine => {
                 bitcode::attribute::Attribute::PresplitCoroutine
