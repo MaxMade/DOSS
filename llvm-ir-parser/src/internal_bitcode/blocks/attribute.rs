@@ -252,7 +252,10 @@ pub enum Attribute {
     /// parameter.
     AllocatedPointer,
     /// Indicate the parameter will be manipulated by the allocator (e.g. `realloc`).
-    AllocKind,
+    AllocKind {
+        /// Kind of allocation. For example: "alloc,uninitialized" or "free".
+        kind: String,
+    },
     // TODO: Add documentation for AttributeKindCode::PresplitCoroutine
     #[allow(missing_docs)]
     PresplitCoroutine,
@@ -367,7 +370,7 @@ impl Display for Attribute {
             }
             Attribute::NoSanitizeBounds => write!(f, "nosanitizebounds"),
             Attribute::AllocatedPointer => write!(f, "allocatedpointer"),
-            Attribute::AllocKind => write!(f, "allockind"),
+            Attribute::AllocKind { kind } => write!(f, "allockind(\"{}\")", kind),
             Attribute::PresplitCoroutine => write!(f, "presplitcoroutine"),
             Attribute::FnRetThunkExtern => write!(f, "fnretthunkextern"),
             Attribute::SkipProfile => write!(f, "skipprofile"),
@@ -609,9 +612,6 @@ impl TryFrom<codes::attribute_kind_code::AttributeKindCode> for Attribute {
             codes::attribute_kind_code::AttributeKindCode::AllocatedPointer => {
                 return Ok(Self::AllocatedPointer);
             }
-            codes::attribute_kind_code::AttributeKindCode::AllocKind => {
-                return Ok(Self::AllocKind);
-            }
             codes::attribute_kind_code::AttributeKindCode::PresplitCoroutine => {
                 return Ok(Self::PresplitCoroutine);
             }
@@ -737,6 +737,34 @@ impl TryFrom<&mut Peekable<core::slice::Iter<'_, usize>>> for Attribute {
                 }
                 codes::attribute_kind_code::AttributeKindCode::AllocAlign => {
                     todo!("TODO: Implement AllocAlign")
+                }
+                codes::attribute_kind_code::AttributeKindCode::AllocKind => {
+                    if value == 0 {
+                        return Ok(Self::AllocKind {
+                            kind: String::from("unknown"),
+                        });
+                    }
+
+                    let mut kind = String::new();
+                    const KINDS: [(usize, &str); 6] = [
+                        (1 << 0, "alloc"),
+                        (1 << 1, "realloc"),
+                        (1 << 2, "free"),
+                        (1 << 3, "uninitialized"),
+                        (1 << 4, "zeroed"),
+                        (1 << 5, "aligned"),
+                    ];
+                    for (numeric_value, str_value) in KINDS {
+                        if value & numeric_value != 0 {
+                            kind.push_str(str_value);
+                            kind.push_str(",");
+                        }
+                    }
+                    if kind.ends_with(",") {
+                        kind.remove(kind.len() - 1);
+                    }
+
+                    Ok(Self::AllocKind { kind })
                 }
                 codes::attribute_kind_code::AttributeKindCode::UwTable => {
                     let sync = (value & 0b1) != 0;
