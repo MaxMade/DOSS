@@ -2221,18 +2221,6 @@ impl LinearScanPass {
     }
 
     fn save_restore_callee_reg(&mut self, func: &mut Function) {
-        // Skip routine for leaf functions!
-        if !func.basic_blocks().any(|bb| {
-            bb.instructions()
-                .any(|instr| matches!(instr, Instruction::Call(_)))
-        }) {
-            log::trace!(
-                "Function \"{}\" is leaf, skipping saving/restoring of callee-saved registers",
-                func.identifier
-            );
-            return;
-        }
-
         let insertions = match self.insertions.get_mut(&func.identifier) {
             Some(insertions) => insertions,
             None => {
