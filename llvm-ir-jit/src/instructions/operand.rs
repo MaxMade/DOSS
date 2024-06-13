@@ -31,6 +31,24 @@ pub enum Operand {
     Blob(Vec<Operand>),
 }
 
+impl Operand {
+    /// Get size of [`Operand`] in bytes.
+    pub fn try_size(&self) -> Result<usize, ()> {
+        match self {
+            Operand::LocalSymbol(symbol) => Ok(symbol.size()),
+            Operand::GlobalSymbol(symbol) => Ok(symbol.size()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(immediate) => Ok(immediate.size()),
+            Operand::VirtualRegister(virt_reg) => Ok(virt_reg.size()),
+            Operand::PhysicalRegister(phs_reg) => Ok(phs_reg.size()),
+            Operand::VirtualRegisterIndirect(virt_reg_indirect) => Ok(virt_reg_indirect.size()),
+            Operand::PhysicalRegisterIndirect(phys_reg_indirect) => Ok(phys_reg_indirect.size()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
+}
+
 impl Display for Operand {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
@@ -67,6 +85,13 @@ pub struct LocalSymbol {
     pub size: u32,
     /// Alignment of symbol in bytes.
     pub alignment: u32,
+}
+
+impl LocalSymbol {
+    /// Get size of [`LocalSymbol`] in bytes.
+    pub fn size(&self) -> usize {
+        self.size as usize
+    }
 }
 
 impl TryFrom<Operand> for LocalSymbol {
@@ -131,6 +156,13 @@ pub struct GlobalSymbol {
     pub alignment: u32,
     /// Initializer
     pub initializer: Vec<Operand>,
+}
+
+impl GlobalSymbol {
+    /// Get size of [`GlobalSymbol`] in bytes.
+    pub fn size(&self) -> usize {
+        self.size as usize
+    }
 }
 
 impl TryFrom<Operand> for GlobalSymbol {
@@ -253,6 +285,18 @@ pub enum Immediate {
     Imm32(u32),
     /// 64-bit immediate value.
     Imm64(u64),
+}
+
+impl Immediate {
+    /// Get size of [`Immediate`] in bytes.
+    pub fn size(&self) -> usize {
+        match self {
+            Immediate::Imm8(_) => 1,
+            Immediate::Imm16(_) => 2,
+            Immediate::Imm32(_) => 4,
+            Immediate::Imm64(_) => 8,
+        }
+    }
 }
 
 impl TryFrom<Operand> for Immediate {
@@ -1151,6 +1195,13 @@ pub struct VirtualRegister {
     pub size: u32,
 }
 
+impl VirtualRegister {
+    /// Get size of [`VirtualRegister`] in bytes.
+    pub fn size(&self) -> usize {
+        self.size as usize
+    }
+}
+
 impl TryFrom<Operand> for VirtualRegister {
     type Error = ();
 
@@ -1211,6 +1262,13 @@ pub struct VirtualRegisterIndirect {
     pub size: u32,
 }
 
+impl VirtualRegisterIndirect {
+    /// Get size of [`VirtualRegisterIndirect`] in bytes.
+    pub fn size(&self) -> usize {
+        self.size as usize
+    }
+}
+
 impl TryFrom<Operand> for VirtualRegisterIndirect {
     type Error = ();
 
@@ -1269,6 +1327,13 @@ pub struct PhysicalRegisterIndirect {
     pub phys_reg: PhysicalRegister,
     /// Size of .
     pub size: u32,
+}
+
+impl PhysicalRegisterIndirect {
+    /// Get size of [`PhysicalRegisterIndirect`] in bytes.
+    pub fn size(&self) -> usize {
+        self.size as usize
+    }
 }
 
 impl TryFrom<Operand> for PhysicalRegisterIndirect {
