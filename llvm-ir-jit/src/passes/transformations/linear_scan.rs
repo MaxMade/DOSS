@@ -264,28 +264,11 @@ impl Ord for Interval {
     }
 }
 
-#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Hint {
-    line: Line,
-    phys_reg: PhysicalRegister,
-}
-
-impl Hint {
-    fn matches_interval(&self, interval: &Interval) -> bool {
-        interval.covers(self.line)
-    }
-
-    fn matches_range(&self, range: &Range) -> bool {
-        range.contains(self.line)
-    }
-}
-
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
 pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
-    hints: BTreeMap<FunctionIdentifer, BTreeMap<VirtualRegister, BTreeSet<Hint>>>,
     insertions: BTreeMap<FunctionIdentifer, VecDeque<Insertion>>,
 }
 
@@ -295,179 +278,178 @@ impl LinearScanPass {
         Self {
             intervals: BTreeMap::new(),
             call_locations: BTreeMap::new(),
-            hints: BTreeMap::new(),
             insertions: BTreeMap::new(),
         }
     }
 
-    fn hints(&mut self, func: &mut Function) {
-        log::debug!("Get register hints for \"{}\"", func.identifier);
-
-        // Step 1: Get instruction-specific hints
-        log::debug!("Step 1 of Hints: Get instruction-specific hints");
-        let mut hints = BTreeMap::new();
-        for virt_reg in func.virtual_registers() {
-            hints.insert(virt_reg.clone(), BTreeSet::new());
-        }
-
-        for basic_block in func.basic_blocks() {
-            for instruction in basic_block.instructions() {
-                match instruction {
-                    Instruction::Add(_) => { /* Nothing to do here! */ }
-                    Instruction::And(_) => { /* Nothing to do here! */ }
-                    Instruction::Xor(_) => { /* Nothing to do here! */ }
-                    Instruction::Call(call) => {
-                        const PARAMETER_REGISTER: [PhysicalRegister; 6] = [
-                            PhysicalRegister::RDI,
-                            PhysicalRegister::RSI,
-                            PhysicalRegister::RDX,
-                            PhysicalRegister::RCX,
-                            PhysicalRegister::R8,
-                            PhysicalRegister::R9,
-                        ];
-                        for (i, parameter) in call.get_parameters().enumerate() {
-                            if let Operand::VirtualRegister(virt_reg) = parameter {
-                                if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
-                                    log::trace!(
-                                        "Step 1 of Hints: Add {} -> {}",
-                                        virt_reg,
-                                        phys_reg
-                                    );
-
-                                    let hint = Hint {
-                                        line: call.get_idx(),
-                                        phys_reg: *phys_reg,
-                                    };
-                                    hints.get_mut(virt_reg).unwrap().insert(hint);
-                                }
-                            }
-                        }
-
-                        if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
-                            let phys_reg = PhysicalRegister::RAX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
-                            let hint = Hint {
-                                line: call.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&virt_reg).unwrap().insert(hint);
-                        }
-                    }
-                    Instruction::Cmp(_) => { /* Nothing to do here! */ }
-                    Instruction::Jmp(_) => { /* Nothing to do here! */ }
-                    Instruction::Lea(_) => { /* Nothing to do here! */ }
-                    Instruction::Mov(_) => { /* Nothing to do here! */ }
-                    Instruction::MovSx(_) => { /* Nothing to do here! */ }
-                    Instruction::MovZx(_) => { /* Nothing to do here! */ }
-                    Instruction::Mul(_) => { /* Nothing to do here! */ }
-                    Instruction::CMov(_) => { /* Nothing to do here! */ }
-                    Instruction::Ret(_) => { /* Nothing to do here! */ }
-                    Instruction::Sub(_) => { /* Nothing to do here! */ }
-                    Instruction::Push(_) => { /* Nothing to do here! */ }
-                    Instruction::Pop(_) => { /* Nothing to do here! */ }
-                    Instruction::Shift(shift) => {
-                        if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_src() {
-                            let phys_reg = PhysicalRegister::CL;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
-                            let hint = Hint {
-                                line: shift.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&virt_reg).unwrap().insert(hint);
-                        }
-                    }
-                    Instruction::Or(_) => { /* Nothing to do here! */ }
-                    Instruction::UDiv(div) => {
-                        if let Operand::VirtualRegister(lower_dividend) = div.get_lower_dividend() {
-                            let phys_reg = PhysicalRegister::RAX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", lower_dividend, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&lower_dividend).unwrap().insert(hint);
-                        }
-
-                        if let Operand::VirtualRegister(upper_dividend) = div.get_upper_dividend() {
-                            let phys_reg = PhysicalRegister::RDX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", upper_dividend, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&upper_dividend).unwrap().insert(hint);
-                        }
-
-                        if let Operand::VirtualRegister(quotient) = div.get_quotient() {
-                            let phys_reg = PhysicalRegister::RAX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", quotient, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&quotient).unwrap().insert(hint);
-                        }
-
-                        if let Operand::VirtualRegister(remainder) = div.get_remainder() {
-                            let phys_reg = PhysicalRegister::RDX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", remainder, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&remainder).unwrap().insert(hint);
-                        }
-                    }
-                    Instruction::SDiv(div) => {
-                        if let Operand::VirtualRegister(lower_dividend) = div.get_lower_dividend() {
-                            let phys_reg = PhysicalRegister::RAX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", lower_dividend, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&lower_dividend).unwrap().insert(hint);
-                        }
-
-                        if let Operand::VirtualRegister(upper_dividend) = div.get_upper_dividend() {
-                            let phys_reg = PhysicalRegister::RDX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", upper_dividend, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&upper_dividend).unwrap().insert(hint);
-                        }
-
-                        if let Operand::VirtualRegister(quotient) = div.get_quotient() {
-                            let phys_reg = PhysicalRegister::RAX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", quotient, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&quotient).unwrap().insert(hint);
-                        }
-
-                        if let Operand::VirtualRegister(remainder) = div.get_remainder() {
-                            let phys_reg = PhysicalRegister::RDX;
-                            log::trace!("Step 1 of Hints: Add {} -> {}", remainder, phys_reg);
-                            let hint = Hint {
-                                line: div.get_idx(),
-                                phys_reg,
-                            };
-                            hints.get_mut(&remainder).unwrap().insert(hint);
-                        }
-                    }
-                    Instruction::AtomicExchange(_) => { /* Nothing to do here! */ }
-                    Instruction::AtomicExchangeAdd(_) => { /* Nothing to do here! */ }
-                    Instruction::AtomicLoad(_) => { /* Nothing to do here! */ }
-                    Instruction::AtomicStore(_) => { /* Nothing to do here! */ }
-                }
-            }
-        }
-        self.hints.insert(func.identifier.clone(), hints);
-    }
+    // fn hints(&mut self, func: &mut Function) {
+    //     log::debug!("Get register hints for \"{}\"", func.identifier);
+    //
+    //     // Step 1: Get instruction-specific hints
+    //     log::debug!("Step 1 of Hints: Get instruction-specific hints");
+    //     let mut hints = BTreeMap::new();
+    //     for virt_reg in func.virtual_registers() {
+    //         hints.insert(virt_reg.clone(), BTreeSet::new());
+    //     }
+    //
+    //     for basic_block in func.basic_blocks() {
+    //         for instruction in basic_block.instructions() {
+    //             match instruction {
+    //                 Instruction::Add(_) => { /* Nothing to do here! */ }
+    //                 Instruction::And(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Xor(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Call(call) => {
+    //                     const PARAMETER_REGISTER: [PhysicalRegister; 6] = [
+    //                         PhysicalRegister::RDI,
+    //                         PhysicalRegister::RSI,
+    //                         PhysicalRegister::RDX,
+    //                         PhysicalRegister::RCX,
+    //                         PhysicalRegister::R8,
+    //                         PhysicalRegister::R9,
+    //                     ];
+    //                     for (i, parameter) in call.get_parameters().enumerate() {
+    //                         if let Operand::VirtualRegister(virt_reg) = parameter {
+    //                             if let Some(phys_reg) = PARAMETER_REGISTER.get(i) {
+    //                                 log::trace!(
+    //                                     "Step 1 of Hints: Add {} -> {}",
+    //                                     virt_reg,
+    //                                     phys_reg
+    //                                 );
+    //
+    //                                 let hint = Hint {
+    //                                     line: call.get_idx(),
+    //                                     phys_reg: *phys_reg,
+    //                                 };
+    //                                 hints.get_mut(virt_reg).unwrap().insert(hint);
+    //                             }
+    //                         }
+    //                     }
+    //
+    //                     if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
+    //                         let phys_reg = PhysicalRegister::RAX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
+    //                         let hint = Hint {
+    //                             line: call.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&virt_reg).unwrap().insert(hint);
+    //                     }
+    //                 }
+    //                 Instruction::Cmp(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Jmp(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Lea(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Mov(_) => { /* Nothing to do here! */ }
+    //                 Instruction::MovSx(_) => { /* Nothing to do here! */ }
+    //                 Instruction::MovZx(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Mul(_) => { /* Nothing to do here! */ }
+    //                 Instruction::CMov(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Ret(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Sub(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Push(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Pop(_) => { /* Nothing to do here! */ }
+    //                 Instruction::Shift(shift) => {
+    //                     if let Some(Operand::VirtualRegister(virt_reg)) = shift.get_src() {
+    //                         let phys_reg = PhysicalRegister::CL;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", virt_reg, phys_reg);
+    //                         let hint = Hint {
+    //                             line: shift.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&virt_reg).unwrap().insert(hint);
+    //                     }
+    //                 }
+    //                 Instruction::Or(_) => { /* Nothing to do here! */ }
+    //                 Instruction::UDiv(div) => {
+    //                     if let Operand::VirtualRegister(lower_dividend) = div.get_lower_dividend() {
+    //                         let phys_reg = PhysicalRegister::RAX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", lower_dividend, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&lower_dividend).unwrap().insert(hint);
+    //                     }
+    //
+    //                     if let Operand::VirtualRegister(upper_dividend) = div.get_upper_dividend() {
+    //                         let phys_reg = PhysicalRegister::RDX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", upper_dividend, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&upper_dividend).unwrap().insert(hint);
+    //                     }
+    //
+    //                     if let Operand::VirtualRegister(quotient) = div.get_quotient() {
+    //                         let phys_reg = PhysicalRegister::RAX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", quotient, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&quotient).unwrap().insert(hint);
+    //                     }
+    //
+    //                     if let Operand::VirtualRegister(remainder) = div.get_remainder() {
+    //                         let phys_reg = PhysicalRegister::RDX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", remainder, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&remainder).unwrap().insert(hint);
+    //                     }
+    //                 }
+    //                 Instruction::SDiv(div) => {
+    //                     if let Operand::VirtualRegister(lower_dividend) = div.get_lower_dividend() {
+    //                         let phys_reg = PhysicalRegister::RAX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", lower_dividend, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&lower_dividend).unwrap().insert(hint);
+    //                     }
+    //
+    //                     if let Operand::VirtualRegister(upper_dividend) = div.get_upper_dividend() {
+    //                         let phys_reg = PhysicalRegister::RDX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", upper_dividend, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&upper_dividend).unwrap().insert(hint);
+    //                     }
+    //
+    //                     if let Operand::VirtualRegister(quotient) = div.get_quotient() {
+    //                         let phys_reg = PhysicalRegister::RAX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", quotient, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&quotient).unwrap().insert(hint);
+    //                     }
+    //
+    //                     if let Operand::VirtualRegister(remainder) = div.get_remainder() {
+    //                         let phys_reg = PhysicalRegister::RDX;
+    //                         log::trace!("Step 1 of Hints: Add {} -> {}", remainder, phys_reg);
+    //                         let hint = Hint {
+    //                             line: div.get_idx(),
+    //                             phys_reg,
+    //                         };
+    //                         hints.get_mut(&remainder).unwrap().insert(hint);
+    //                     }
+    //                 }
+    //                 Instruction::AtomicExchange(_) => { /* Nothing to do here! */ }
+    //                 Instruction::AtomicExchangeAdd(_) => { /* Nothing to do here! */ }
+    //                 Instruction::AtomicLoad(_) => { /* Nothing to do here! */ }
+    //                 Instruction::AtomicStore(_) => { /* Nothing to do here! */ }
+    //             }
+    //         }
+    //     }
+    //     self.hints.insert(func.identifier.clone(), hints);
+    // }
 
     fn find_calls(&mut self, func: &mut Function) {
         let mut call_locations = BTreeSet::new();
@@ -485,7 +467,6 @@ impl LinearScanPass {
     }
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
-        let hints = self.hints.get(&func.identifier).unwrap();
         let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
 
         // Step 1 for Linear Scan: Prepare the required sets
@@ -673,29 +654,8 @@ impl LinearScanPass {
                 }
             }
 
-            let mut hint_reg = None;
-            for hint in hints.get(&current.virt_reg).unwrap().iter() {
-                if hint.matches_interval(&current) {
-                    hint_reg = Some(hint.phys_reg);
-                    break;
-                }
-            }
-
-            let (reg, hint) = match hint_reg {
-                None => {
-                    let reg = free_until_pos.iter().max().unwrap();
-                    (reg, false)
-                }
-                Some(hint_reg) => {
-                    let reg = free_until_pos
-                        .iter()
-                        .find(|pos| PhysicalRegister::in_group(pos.phys_reg, hint_reg))
-                        .unwrap();
-                    (reg, true)
-                }
-            };
-
-            if reg.line == 0 && !hint {
+            let reg = free_until_pos.iter().max().unwrap();
+            if reg.line == 0 {
                 log::trace!(
                     "Step 3.4.1 for Linear Scan: No physical registers available for {} in line {}",
                     current.virt_reg,
@@ -869,77 +829,9 @@ impl LinearScanPass {
                 } else {
                     panic!();
                 }
-            } else if reg.line == 0 && hint {
-                log::trace!(
-                    "Step 3.4.2 for Linear Scan: Unavailable {} for {} in line {}",
-                    reg.phys_reg,
-                    current.virt_reg,
-                    position
-                );
-                let phys_reg = reg.phys_reg;
-
-                if let Some((idx, it)) = active
-                    .iter()
-                    .enumerate()
-                    .find(|(_, active)| active.phys_reg.unwrap() == phys_reg)
-                {
-                    log::trace!(
-                        "Step 3.4.2.1 for Linear Scan: Split interval {} at {}",
-                        it,
-                        current.line_min()
-                    );
-                    let mut it_first = active.remove(idx).unwrap();
-                    let mut it_second = it_first.split_before(current.line_min());
-
-                    it_first.move_to_mem = true;
-                    it_second.move_from_mem = true;
-
-                    unhandled.push_back(it_first);
-                    unhandled.push_back(it_second);
-                    unhandled.make_contiguous().sort();
-
-                    current.phys_reg = Some(phys_reg);
-
-                    log::trace!(
-                        "Step 3.4.2.2 for Linear Scan: Physical registers {} for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
-                    );
-                } else if let Some((idx, it)) = inactive
-                    .iter()
-                    .enumerate()
-                    .find(|(_, inactive)| inactive.phys_reg.unwrap() == phys_reg)
-                {
-                    log::trace!(
-                        "Step 3.4.2.1 for Linear Scan: Split interval {} at {}",
-                        it,
-                        current.line_min()
-                    );
-                    let mut it_first = inactive.remove(idx).unwrap();
-                    let mut it_second = it_first.split_before(current.line_min());
-
-                    it_first.move_to_mem = true;
-                    it_second.move_from_mem = true;
-
-                    unhandled.push_back(it_first);
-                    unhandled.push_back(it_second);
-                    unhandled.make_contiguous().sort();
-
-                    current.phys_reg = Some(phys_reg);
-
-                    log::trace!(
-                        "Step 3.4.2.2 for Linear Scan: Physical registers {} for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
-                    );
-                } else {
-                    panic!();
-                }
             } else if current.line_max() < reg.line {
                 log::trace!(
-                    "Step 3.4.3 for Linear Scan: Physical registers {} for {} in line {}",
+                    "Step 3.4.2 for Linear Scan: Physical registers {} for {} in line {}",
                     reg.phys_reg,
                     current.virt_reg,
                     position
@@ -948,7 +840,7 @@ impl LinearScanPass {
                 current.phys_reg = Some(reg.phys_reg);
             } else {
                 log::trace!(
-                    "Step 3.4.4 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
+                    "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
                     reg.phys_reg,
                     current.virt_reg,
                     position
@@ -1081,8 +973,6 @@ impl LinearScanPass {
     }
 
     fn assign_phys_reg(&mut self, func: &mut Function) {
-        let hints = self.hints.get(&func.identifier).unwrap();
-
         log::debug!("Step 1: Assign physical registers");
         // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
         let mut virt_to_phys = BTreeMap::new();
@@ -1098,19 +988,6 @@ impl LinearScanPass {
             let lifetime = &interval.lifetime;
             let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
             for range in lifetime.ranges() {
-                // Consider register hints
-                let phys_reg = match hints
-                    .get(virt_reg)
-                    .unwrap()
-                    .iter()
-                    .find(|hint| hint.matches_range(&range))
-                {
-                    Some(hint) => {
-                        assert!(PhysicalRegister::in_group(phys_reg, hint.phys_reg));
-                        hint.phys_reg
-                    }
-                    None => phys_reg,
-                };
                 virt_to_phys.push((phys_reg, range));
             }
         }
@@ -1187,6 +1064,19 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             call.set_target(Operand::PhysicalRegister(phys_reg));
+                        }
+
+                        if let Some(Operand::VirtualRegister(virt_reg)) = call.get_dst() {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            call.set_dst(Some(Operand::PhysicalRegister(phys_reg)));
                         }
 
                         let mut parameters = Vec::with_capacity(call.get_parameters().len());
@@ -2496,30 +2386,26 @@ impl Pass for LinearScanPass {
             // Step 0: Reset state
             *self = LinearScanPass::new();
 
-            // Step 1: Get register hints
-            log::debug!("Get register hints for \"{}\"", func.identifier);
-            self.hints(&mut func);
-
-            // Step 2: Identify all call statements
+            // Step 1: Identify all call statements
             log::debug!("Find call statements for \"{}\"", func.identifier);
             self.find_calls(&mut func);
 
-            // Step 3: Run linear scan
+            // Step 2: Run linear scan
             log::debug!("Running Linear Scan on \"{}\"", func.identifier);
             self.linear_scan(jit, &mut func);
 
-            // Step 4: Assign physical registers
+            // Step 3: Assign physical registers
             log::debug!(
                 "Assign allocated physical register to \"{}\"",
                 func.identifier
             );
             self.assign_phys_reg(&mut func);
 
-            // Step 5: Add movs to resolve SSA form
+            // Step 4: Add movs to resolve SSA form
             log::debug!("Add mov to resolve SSA form of \"{}\"", func.identifier);
             self.resolve_ssa(jit, &mut func);
 
-            // Step 6: Add save/restore routine for callee-saved registers
+            // Step 5: Add save/restore routine for callee-saved registers
             log::debug!(
                 "Add save/restore routine for callee-saved registers of \"{}\"",
                 func.identifier
