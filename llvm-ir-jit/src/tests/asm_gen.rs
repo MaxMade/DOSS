@@ -358,7 +358,20 @@ macro_rules! compile_and_execute {
                 .stdout(Stdio::piped())
                 .output()
                 .expect("Unable to run command");
-            assert!(output.status.code().unwrap() == $exit_value);
+            let status = output.status;
+            match status.code() {
+                Some(code) => assert!(code == $exit_value),
+                None => {
+                    // Process was probability terminated by signal
+                    #[cfg(target_family="unix")]
+                    let signal = <std::process::ExitStatus as  std::os::unix::process::ExitStatusExt>::signal(&status).unwrap();
+
+                    #[cfg(target_family="windows")]
+                    let signal = <std::process::ExitStatus as  std::os::windows::process::ExitStatusExt>::signal(&status).unwrap();
+
+                    assert!(signal == $exit_value);
+                }
+            };
 
             // Write output to file
             let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
@@ -941,4 +954,28 @@ compile_and_execute!(
     Some("opt"),
     &["foo", "bar"],
     0
+);
+
+compile_and_execute!(
+    main_reachable_no_return,
+    main_reachable_no_return,
+    None::<&str>,
+    &[],
+    5 /* SIGTRAP */
+);
+
+compile_and_execute!(
+    main_reachable_no_return_dbg,
+    main_reachable_no_return,
+    Some("dbg"),
+    &[],
+    5 /* SIGTRAP */
+);
+
+compile_and_execute!(
+    main_reachable_no_return_opt,
+    main_reachable_no_return,
+    Some("opt"),
+    &[],
+    5 /* SIGTRAP */
 );
