@@ -795,6 +795,9 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
+                        Instruction::Unreachable(_) => {
+                            // Nothing to do here!
+                        }
                         Instruction::Push(_) => {
                             // Nothing to do here!
                         }
@@ -1418,6 +1421,9 @@ impl Pass for LifetimePass {
                                     dst,
                                 );
                             }
+                        }
+                        Instruction::Unreachable(_) => {
+                            // Nothing to do here!
                         }
                         Instruction::Push(push) => {
                             match push.get_src() {

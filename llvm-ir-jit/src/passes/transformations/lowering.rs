@@ -40,6 +40,7 @@ use crate::instructions::ret::Ret;
 use crate::instructions::shift;
 use crate::instructions::shift::Shift;
 use crate::instructions::sub::Sub;
+use crate::instructions::unreachable::Unreachable;
 use crate::instructions::xor::Xor;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
@@ -1456,7 +1457,9 @@ impl Pass for LoweringPass {
 
                             self.curr_function_mut().append_instruction(jmp);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => todo!(),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => {
+                            self.curr_function_mut().append_instruction(Instruction::Unreachable(Unreachable::new()));
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(select) => {
                             let dst = self.resolve_operand(select.dst_operand.clone());
                             let condition = self.resolve_operand(select.condition.clone());

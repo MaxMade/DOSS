@@ -165,6 +165,10 @@ impl Pass for CFGPass {
                         log::trace!("{} -> {}", from_bb_id, EXIT_BASIC_BLOCK.id);
                         cfg.add_edge(from_bb_id, EXIT_BASIC_BLOCK.id);
                     }
+                    Some(Instruction::Unreachable(_)) => {
+                        log::trace!("{} -> {}", from_bb_id, EXIT_BASIC_BLOCK.id);
+                        cfg.add_edge(from_bb_id, EXIT_BASIC_BLOCK.id);
+                    }
                     Some(instr) => panic!(
                         "Expected terminator as last instruction of a basic block (Got: {})",
                         instr

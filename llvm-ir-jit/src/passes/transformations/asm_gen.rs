@@ -40,6 +40,7 @@ use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::imul::IMul as AsmIMul;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::instruction::Prefix as AsmPrefix;
+use crate::assembly::int::Int3 as AsmInt3;
 use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::lea::Lea as AsmLea;
 use crate::assembly::mfence::MFence as AsmMFence;
@@ -1137,6 +1138,11 @@ impl AsmGenPass {
                         }
                         crate::instructions::instruction::Instruction::Push(_) => todo!(),
                         crate::instructions::instruction::Instruction::Pop(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Unreachable(_) => {
+                            // Generate trapping instruction
+                            asm_basic_block
+                                .append_instruction(AsmInstruction::Int3(AsmInt3::new()));
+                        }
                         crate::instructions::instruction::Instruction::Ret(_) => {
                             // mov %rbp, %rsp
                             asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
