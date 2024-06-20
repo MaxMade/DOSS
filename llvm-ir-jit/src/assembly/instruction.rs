@@ -17,6 +17,7 @@ use crate::assembly::convert::CWD;
 use crate::assembly::div::Div;
 use crate::assembly::div::IDiv;
 use crate::assembly::imul::IMul;
+use crate::assembly::int::{Int, Int0, Int1, Int3};
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
 use crate::assembly::mfence::MFence;
@@ -66,6 +67,14 @@ pub enum Instruction {
     IMul(IMul),
     /// `JMP`/`JMPcc` instruction.
     Jmp(Jmp),
+    /// `INT` instruction.
+    Int(Int),
+    /// `INT0` instruction.
+    Int0(Int0),
+    /// `INT1` instruction.
+    Int1(Int1),
+    /// `INT3` instruction.
+    Int3(Int3),
     /// `LEA` instruction.
     Lea(Lea),
     /// `MFENCE` instruction.
@@ -123,6 +132,10 @@ impl Display for Instruction {
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::IMul(instruction) => write!(f, "{}", instruction),
             Instruction::Jmp(instruction) => write!(f, "{}", instruction),
+            Instruction::Int(instruction) => write!(f, "{}", instruction),
+            Instruction::Int0(instruction) => write!(f, "{}", instruction),
+            Instruction::Int1(instruction) => write!(f, "{}", instruction),
+            Instruction::Int3(instruction) => write!(f, "{}", instruction),
             Instruction::Lea(instruction) => write!(f, "{}", instruction),
             Instruction::MFence(instruction) => write!(f, "{}", instruction),
             Instruction::Mov(instruction) => write!(f, "{}", instruction),
@@ -177,6 +190,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::IDiv(instruction) => instruction.modifies_flags(),
             Instruction::IMul(instruction) => instruction.modifies_flags(),
             Instruction::Jmp(instruction) => instruction.modifies_flags(),
+            Instruction::Int(instruction) => instruction.modifies_flags(),
+            Instruction::Int0(instruction) => instruction.modifies_flags(),
+            Instruction::Int1(instruction) => instruction.modifies_flags(),
+            Instruction::Int3(instruction) => instruction.modifies_flags(),
             Instruction::Lea(instruction) => instruction.modifies_flags(),
             Instruction::MFence(instruction) => instruction.modifies_flags(),
             Instruction::Mov(instruction) => instruction.modifies_flags(),
@@ -213,6 +230,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::IDiv(instruction) => instruction.requires_flags(),
             Instruction::IMul(instruction) => instruction.requires_flags(),
             Instruction::Jmp(instruction) => instruction.requires_flags(),
+            Instruction::Int(instruction) => instruction.requires_flags(),
+            Instruction::Int0(instruction) => instruction.requires_flags(),
+            Instruction::Int1(instruction) => instruction.requires_flags(),
+            Instruction::Int3(instruction) => instruction.requires_flags(),
             Instruction::Lea(instruction) => instruction.requires_flags(),
             Instruction::MFence(instruction) => instruction.requires_flags(),
             Instruction::Mov(instruction) => instruction.requires_flags(),
@@ -249,6 +270,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::IDiv(instruction) => instruction.get_condition(),
             Instruction::IMul(instruction) => instruction.get_condition(),
             Instruction::Jmp(instruction) => instruction.get_condition(),
+            Instruction::Int(instruction) => instruction.get_condition(),
+            Instruction::Int0(instruction) => instruction.get_condition(),
+            Instruction::Int1(instruction) => instruction.get_condition(),
+            Instruction::Int3(instruction) => instruction.get_condition(),
             Instruction::Lea(instruction) => instruction.get_condition(),
             Instruction::MFence(instruction) => instruction.get_condition(),
             Instruction::Mov(instruction) => instruction.get_condition(),
@@ -285,6 +310,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::IDiv(instruction) => instruction.get_dst(),
             Instruction::IMul(instruction) => instruction.get_dst(),
             Instruction::Jmp(instruction) => instruction.get_dst(),
+            Instruction::Int(instruction) => instruction.get_dst(),
+            Instruction::Int0(instruction) => instruction.get_dst(),
+            Instruction::Int1(instruction) => instruction.get_dst(),
+            Instruction::Int3(instruction) => instruction.get_dst(),
             Instruction::Lea(instruction) => instruction.get_dst(),
             Instruction::MFence(instruction) => instruction.get_dst(),
             Instruction::Mov(instruction) => instruction.get_dst(),
@@ -321,6 +350,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::IDiv(instruction) => instruction.get_src(),
             Instruction::IMul(instruction) => instruction.get_src(),
             Instruction::Jmp(instruction) => instruction.get_src(),
+            Instruction::Int(instruction) => instruction.get_src(),
+            Instruction::Int0(instruction) => instruction.get_src(),
+            Instruction::Int1(instruction) => instruction.get_src(),
+            Instruction::Int3(instruction) => instruction.get_src(),
             Instruction::Lea(instruction) => instruction.get_src(),
             Instruction::MFence(instruction) => instruction.get_src(),
             Instruction::Mov(instruction) => instruction.get_src(),

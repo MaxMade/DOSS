@@ -14,6 +14,7 @@ pub mod convert;
 pub mod div;
 pub mod function;
 pub mod imul;
+pub mod int;
 pub mod jmp;
 pub mod lea;
 pub mod mfence;
