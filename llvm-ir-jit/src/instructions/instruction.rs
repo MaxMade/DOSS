@@ -24,6 +24,7 @@ use crate::instructions::push::Push;
 use crate::instructions::ret::Ret;
 use crate::instructions::shift::Shift;
 use crate::instructions::sub::Sub;
+use crate::instructions::unreachable::Unreachable;
 use crate::instructions::xor::Xor;
 
 /// Abstraction of a single lowered instruction.
@@ -75,6 +76,8 @@ pub enum Instruction {
     Shift(Shift),
     /// `SUB` instruction.
     Sub(Sub),
+    /// `UNREACHABLE` (pseudo-)instruction.
+    Unreachable(Unreachable),
     /// `XOR` instruction.
     Xor(Xor),
 }
@@ -105,6 +108,7 @@ impl Display for Instruction {
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
             Instruction::Sub(instruction) => write!(f, "{}", instruction),
+            Instruction::Unreachable(instruction) => write!(f, "{}", instruction),
             Instruction::Shift(instruction) => write!(f, "{}", instruction),
         }
     }
@@ -160,6 +164,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.is_terminator(),
             Instruction::Ret(instruction) => instruction.is_terminator(),
             Instruction::Sub(instruction) => instruction.is_terminator(),
+            Instruction::Unreachable(instruction) => instruction.is_terminator(),
             Instruction::Shift(instruction) => instruction.is_terminator(),
         }
     }
@@ -189,6 +194,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.get_idx(),
             Instruction::Ret(instruction) => instruction.get_idx(),
             Instruction::Sub(instruction) => instruction.get_idx(),
+            Instruction::Unreachable(instruction) => instruction.get_idx(),
             Instruction::Shift(instruction) => instruction.get_idx(),
         }
     }
@@ -218,6 +224,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.set_idx(idx),
             Instruction::Ret(instruction) => instruction.set_idx(idx),
             Instruction::Sub(instruction) => instruction.set_idx(idx),
+            Instruction::Unreachable(instruction) => instruction.set_idx(idx),
             Instruction::Shift(instruction) => instruction.set_idx(idx),
         }
     }
@@ -247,6 +254,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.get_dst(),
             Instruction::Ret(instruction) => instruction.get_dst(),
             Instruction::Sub(instruction) => instruction.get_dst(),
+            Instruction::Unreachable(instruction) => instruction.get_dst(),
             Instruction::Shift(instruction) => instruction.get_dst(),
         }
     }
@@ -276,6 +284,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.get_left_src(),
             Instruction::Ret(instruction) => instruction.get_left_src(),
             Instruction::Sub(instruction) => instruction.get_left_src(),
+            Instruction::Unreachable(instruction) => instruction.get_left_src(),
             Instruction::Shift(instruction) => instruction.get_left_src(),
         }
     }
@@ -305,6 +314,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.get_right_src(),
             Instruction::Ret(instruction) => instruction.get_right_src(),
             Instruction::Sub(instruction) => instruction.get_right_src(),
+            Instruction::Unreachable(instruction) => instruction.get_right_src(),
             Instruction::Shift(instruction) => instruction.get_right_src(),
         }
     }
@@ -334,6 +344,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Pop(instruction) => instruction.get_src(),
             Instruction::Ret(instruction) => instruction.get_src(),
             Instruction::Sub(instruction) => instruction.get_src(),
+            Instruction::Unreachable(instruction) => instruction.get_src(),
             Instruction::Shift(instruction) => instruction.get_src(),
         }
     }
