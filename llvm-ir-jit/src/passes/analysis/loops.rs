@@ -155,6 +155,7 @@ impl Pass for LoopsPass {
         &[
             PassIdentifier::Lowering,
             PassIdentifier::CFG,
+            PassIdentifier::DCE,
             PassIdentifier::DFS,
             PassIdentifier::DOM,
         ]

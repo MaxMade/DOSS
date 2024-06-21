@@ -1,0 +1,86 @@
+//! Transformation pass to eliminate dead code
+
+use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
+
+use crate::instructions::basic_block;
+use crate::passes::pass::Pass;
+use crate::passes::pass::PassIdentifier;
+
+/// Lower LLVM IR to low-level x86_64 intermediate representation.
+#[derive(Debug)]
+pub struct DCEPass {}
+
+impl DCEPass {
+    /// Generate a new [`DeadCodeEleminationPass`] instance.
+    pub fn new() -> Self {
+        Self {}
+    }
+}
+
+impl Pass for DCEPass {
+    fn pass_identifiers(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::DCE]
+    }
+
+    fn required_passes(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::CFG]
+    }
+
+    fn requires_invalidation(&self) -> bool {
+        true
+    }
+
+    fn run_pass(
+        &mut self,
+        jit: &mut crate::jit::JITCompiler,
+    ) -> Result<(), crate::passes::pass::PassError> {
+        let mut lowered_functions = BTreeSet::new();
+        while let Some(mut func) = jit.lowered_functions.pop_first() {
+            log::debug!("Running DCE pass on function '{}'", func.identifier);
+
+            // Get control-flow graph
+            let cfg = jit.cfgs.get(&func.identifier).unwrap();
+
+            // Iterate over every basic block of function
+            let mut dead_basic_block_ids = BTreeSet::new();
+            for basic_block in func.regular_basic_blocks() {
+                let mut reached_basic_blocks = BTreeSet::new();
+
+                // Add first basic block to working list
+                let mut working_list = Vec::new();
+                working_list.push(basic_block.get_id());
+                reached_basic_blocks.insert(basic_block.get_id());
+
+                // Iterate till fixed point is reached
+                while let Some(next) = working_list.pop() {
+                    // TODO: Optimize fixed point algorithm using already gathered information
+                    // about dead basic blocks
+
+                    // Update reached basic blocks and add predecessor(s) to working list if necessary
+                    for predecessor in cfg.get_predecessors(next) {
+                        if reached_basic_blocks.insert(*predecessor) {
+                            working_list.push(*predecessor);
+                        }
+                    }
+                }
+
+                // Check if reached basic blocks contains entry basic block
+                if !reached_basic_blocks.contains(&basic_block::ENTRY_BASIC_BLOCK_ID) {
+                    // If not, mark all basic blocks as dead
+                    dead_basic_block_ids.extend(reached_basic_blocks.into_iter());
+                }
+            }
+
+            // Remove all dead basic blocks
+            for basic_block_id in dead_basic_block_ids {
+                log::trace!("Removing {}", basic_block_id);
+                func.remove_basic_block(basic_block_id);
+            }
+            lowered_functions.insert(func);
+        }
+        jit.lowered_functions = lowered_functions;
+
+        Ok(())
+    }
+}

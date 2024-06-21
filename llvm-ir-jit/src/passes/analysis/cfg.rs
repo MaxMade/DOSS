@@ -180,10 +180,11 @@ impl Pass for CFGPass {
             if let Some(bb) = func.regular_basic_blocks().next() {
                 log::trace!("{} -> {}", ENTRY_BASIC_BLOCK.id, bb.id);
                 cfg.add_edge(ENTRY_BASIC_BLOCK.id, bb.id);
-            } else {
-                log::trace!("{} -> {}", ENTRY_BASIC_BLOCK.id, EXIT_BASIC_BLOCK.id);
-                cfg.add_edge(ENTRY_BASIC_BLOCK.id, EXIT_BASIC_BLOCK.id);
             }
+
+            // Add mandatory edge from ENTRY to EXIT
+            log::trace!("{} -> {}", ENTRY_BASIC_BLOCK.id, EXIT_BASIC_BLOCK.id);
+            cfg.add_edge(ENTRY_BASIC_BLOCK.id, EXIT_BASIC_BLOCK.id);
 
             // Add CFG to JIT
             jit.cfgs.insert(func.identifier.clone(), cfg);
