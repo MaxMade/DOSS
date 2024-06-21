@@ -70,7 +70,11 @@ impl Pass for DFSPass {
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
-        return &[PassIdentifier::CFG, PassIdentifier::Lowering];
+        return &[
+            PassIdentifier::CFG,
+            PassIdentifier::DCE,
+            PassIdentifier::Lowering,
+        ];
     }
 
     fn requires_invalidation(&self) -> bool {

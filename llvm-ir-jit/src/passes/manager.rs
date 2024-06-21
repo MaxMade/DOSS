@@ -160,17 +160,23 @@ impl<'a> PassManager<'a> {
                 for j in 0..i {
                     let vert_id = &execution_order[j];
                     let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
-                    log::trace!(
-                        "Re-run pass {:?} (due to invalidation)",
-                        pass.pass_identifiers()
-                    );
 
                     // Rerun only analysis passes
                     if pass.requires_invalidation() {
                         continue;
                     }
 
+                    // Skip lowering pass
+                    if pass.pass_identifiers().contains(&PassIdentifier::Lowering) {
+                        continue;
+                    }
+
                     // Re-run pass
+                    log::trace!(
+                        "Re-run pass {:?} (due to invalidation)",
+                        pass.pass_identifiers()
+                    );
+
                     if let Err(err) = pass.run_pass(jit) {
                         log::error!("Unable to run pass: {}", err);
                         return Err(err);

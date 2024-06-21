@@ -206,6 +206,12 @@ impl Function {
         self.basic_blocks.iter()
     }
 
+    /// Remove all basic blocks with a matching [`BasicBlockID`].
+    pub fn remove_basic_block(&mut self, id: BasicBlockID) {
+        self.basic_blocks
+            .retain(|basic_block| basic_block.get_id() != id);
+    }
+
     /// Set (zero-based) `pos`ition of `virt_reg`.
     pub fn mark_as_virt_parameter_register(&mut self, virt_reg: VirtualRegister, pos: usize) {
         if pos > self.parameter_virt_regs.len() {
