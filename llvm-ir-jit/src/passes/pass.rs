@@ -47,6 +47,8 @@ pub enum PassIdentifier {
     Lowering,
     /// Analysis pass to construct Control-Flow Graph.
     CFG,
+    /// Analysis to eliminate dead code.
+    DCE,
     /// Analysis pass to perform Depth-First-Search.
     DFS,
     /// Analysis pass to construct Dominator Tree.
@@ -70,6 +72,7 @@ impl Display for PassIdentifier {
         match self {
             PassIdentifier::Lowering => write!(f, "Lowering Transformation"),
             PassIdentifier::CFG => write!(f, "Control-Flow Graph Analysis"),
+            PassIdentifier::DCE => write!(f, "Dead Code Elimination"),
             PassIdentifier::DFS => write!(f, "Depth-First-Search"),
             PassIdentifier::DOM => write!(f, "Dominator Analysis"),
             PassIdentifier::Loops => write!(f, "Loops Analysis"),

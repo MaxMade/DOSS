@@ -29,6 +29,7 @@ use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::manager::PassManager;
+use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::asm_gen::AsmGenPass;
 use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
@@ -305,6 +306,9 @@ macro_rules! compile_and_execute {
 
                 let cfg_pass = CFGPass::new();
                 pass_manager.register_pass(cfg_pass);
+
+                let dce_pass = DCEPass::new();
+                pass_manager.register_pass(dce_pass);
 
                 let dfs_pass = DFSPass::new();
                 pass_manager.register_pass(dfs_pass);

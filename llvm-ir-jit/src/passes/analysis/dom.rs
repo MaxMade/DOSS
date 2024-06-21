@@ -55,6 +55,7 @@ impl Pass for DomTreePass {
     fn required_passes(&self) -> &[PassIdentifier] {
         return &[
             PassIdentifier::Lowering,
+            PassIdentifier::DCE,
             PassIdentifier::CFG,
             PassIdentifier::DFS,
         ];
