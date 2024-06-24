@@ -12,7 +12,7 @@ use crate::passes::pass::PassIdentifier;
 pub struct DCEPass {}
 
 impl DCEPass {
-    /// Generate a new [`DeadCodeEleminationPass`] instance.
+    /// Generate a new [`DCEPass`] instance.
     pub fn new() -> Self {
         Self {}
     }
