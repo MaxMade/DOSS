@@ -202,8 +202,18 @@ impl LoweringPass {
                 let mut blob = Vec::new();
 
                 for value in values {
-                    let size = value.size();
-                    let alignment = value.alignment();
+                    let size = match value {
+                        LLVMOperand::Constant(constant) => constant.size(),
+                        LLVMOperand::Function(_) => 8,
+                        LLVMOperand::GlobalVariable(global_var) => global_var.size(),
+                        LLVMOperand::LocalVariable(local_var) => local_var.size(),
+                    };
+                    let alignment = match value {
+                        LLVMOperand::Constant(constant) => constant.alignment(),
+                        LLVMOperand::Function(_) => 8,
+                        LLVMOperand::GlobalVariable(global_var) => global_var.alignment(),
+                        LLVMOperand::LocalVariable(local_var) => local_var.alignment(),
+                    };
 
                     let operand = self.resolve_operand(value.clone());
 
