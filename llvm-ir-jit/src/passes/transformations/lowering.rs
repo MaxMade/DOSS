@@ -1380,20 +1380,53 @@ impl Pass for LoweringPass {
                                     let dst_size = instruction.dst_operand.size();
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    match (src_size, dst_size) {
-                                        (x, y) if x == y => {
-                                            let mov = Instruction::Mov(Mov::new(src, dst ));
-                                            log::trace!(
-                                                "Lowered '{}' to '{}'",
-                                                instruction,
-                                                mov
-                                            );
-                                            self.curr_function_mut().append_instruction(mov);
-                                        }
-                                        _ => todo!(),
+                                    if src_size != dst_size {
+                                        panic!();
                                     }
+
+                                    let lowered = match src {
+                                        Operand::LocalSymbol(_) | Operand::GlobalSymbol(_) | Operand::FunctionSymbol(_) => {
+                                            Instruction::Lea(Lea::new(src, dst, None, None, None))
+                                        }
+                                        Operand::Immediate(_) | Operand::VirtualRegister(_) | Operand::PhysicalRegister(_) => {
+                                            Instruction::Mov(Mov::new(src, dst ))
+                                        }
+                                        _ => panic!(),
+                                    };
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        lowered
+                                    );
+                                    self.curr_function_mut().append_instruction(lowered);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
+                                    let src_size = instruction.src_operand.size();
+                                    let src = self.resolve_operand(instruction.src_operand.clone());
+
+                                    let dst_size = instruction.dst_operand.size();
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                                    if src_size != dst_size {
+                                        panic!();
+                                    }
+
+                                    let lowered = match src {
+                                        Operand::LocalSymbol(_) | Operand::GlobalSymbol(_) | Operand::FunctionSymbol(_) => {
+                                            Instruction::Lea(Lea::new(src, dst, None, None, None))
+                                        }
+                                        Operand::Immediate(_) | Operand::VirtualRegister(_) | Operand::PhysicalRegister(_) => {
+                                            Instruction::Mov(Mov::new(src, dst ))
+                                        }
+                                        _ => panic!(),
+                                    };
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        lowered
+                                    );
+                                    self.curr_function_mut().append_instruction(lowered);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::AddrspaceCast => todo!(),
                             }
