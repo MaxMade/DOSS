@@ -983,3 +983,27 @@ compile_and_execute!(
     &[],
     5 /* SIGTRAP */
 );
+
+compile_and_execute!(
+    main_assert,
+    main_assert,
+    None::<&str>,
+    &["42"],
+    42
+);
+
+compile_and_execute!(
+    main_assert_dbg,
+    main_assert,
+    Some("dbg"),
+    &["42"],
+    42
+);
+
+compile_and_execute!(
+    main_assert_opt,
+    main_assert,
+    Some("opt"),
+    &["42"],
+    42
+);
