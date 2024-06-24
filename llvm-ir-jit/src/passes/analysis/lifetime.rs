@@ -915,6 +915,25 @@ impl Pass for LifetimePass {
                                 _ => { /* Nothing to do here! */ }
                             }
                         }
+                        Instruction::AtomicExchangeSub(exchange) => {
+                            match exchange.get_dst() {
+                                Some(Operand::VirtualRegister(dst))
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: dst,
+                                        size: _,
+                                    },
+                                )) => {
+                                    LifetimePass::define_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        instruction,
+                                        dst,
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+                        }
                         Instruction::AtomicLoad(load) => {
                             if let Some(Operand::VirtualRegister(dst)) = load.get_dst() {
                                 LifetimePass::define_register(
@@ -1739,6 +1758,56 @@ impl Pass for LifetimePass {
                             }
                         }
                         Instruction::AtomicExchangeAdd(exchange) => {
+                            match exchange.get_src() {
+                                Some(Operand::VirtualRegister(src))
+                                | Some(Operand::VirtualRegisterIndirect(
+                                    VirtualRegisterIndirect {
+                                        virt_reg: src,
+                                        size: _,
+                                    },
+                                )) => {
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src,
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+
+                            match exchange.get_target() {
+                                Operand::VirtualRegister(target)
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: target,
+                                    size: _,
+                                }) => {
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        target,
+                                    );
+                                }
+                                _ => { /* Nothing to do here! */ }
+                            }
+
+                            if let Some(Operand::VirtualRegisterIndirect(
+                                VirtualRegisterIndirect { virt_reg: dst, .. },
+                            )) = exchange.get_dst()
+                            {
+                                LifetimePass::use_register(
+                                    &mut live,
+                                    &mut intervals,
+                                    basic_block,
+                                    instruction,
+                                    dst,
+                                );
+                            }
+                        }
+                        Instruction::AtomicExchangeSub(exchange) => {
                             match exchange.get_src() {
                                 Some(Operand::VirtualRegister(src))
                                 | Some(Operand::VirtualRegisterIndirect(

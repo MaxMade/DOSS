@@ -24,6 +24,7 @@ use crate::assembly::mfence::MFence;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSX;
 use crate::assembly::mov::MovZX;
+use crate::assembly::neg::Neg;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
@@ -91,6 +92,8 @@ pub enum Instruction {
     Or(Or),
     /// `XOR` instruction.
     Xor(Xor),
+    /// `NEG` instruction.
+    Neg(Neg),
     /// `POP` instruction.
     Pop(Pop),
     /// `PUSH` instruction.
@@ -143,6 +146,7 @@ impl Display for Instruction {
             Instruction::MovZX(instruction) => write!(f, "{}", instruction),
             Instruction::CMov(instruction) => write!(f, "{}", instruction),
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
+            Instruction::Neg(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
             Instruction::Sub(instruction) => write!(f, "{}", instruction),
@@ -203,6 +207,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Or(instruction) => instruction.modifies_flags(),
             Instruction::Xor(instruction) => instruction.modifies_flags(),
             Instruction::Pop(instruction) => instruction.modifies_flags(),
+            Instruction::Neg(instruction) => instruction.modifies_flags(),
             Instruction::Push(instruction) => instruction.modifies_flags(),
             Instruction::Ret(instruction) => instruction.modifies_flags(),
             Instruction::Sub(instruction) => instruction.modifies_flags(),
@@ -243,6 +248,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Or(instruction) => instruction.requires_flags(),
             Instruction::Xor(instruction) => instruction.requires_flags(),
             Instruction::Pop(instruction) => instruction.requires_flags(),
+            Instruction::Neg(instruction) => instruction.requires_flags(),
             Instruction::Push(instruction) => instruction.requires_flags(),
             Instruction::Ret(instruction) => instruction.requires_flags(),
             Instruction::Sub(instruction) => instruction.requires_flags(),
@@ -283,6 +289,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_condition(),
             Instruction::Xor(instruction) => instruction.get_condition(),
             Instruction::Pop(instruction) => instruction.get_condition(),
+            Instruction::Neg(instruction) => instruction.get_condition(),
             Instruction::Push(instruction) => instruction.get_condition(),
             Instruction::Ret(instruction) => instruction.get_condition(),
             Instruction::Sub(instruction) => instruction.get_condition(),
@@ -323,6 +330,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_dst(),
             Instruction::Xor(instruction) => instruction.get_dst(),
             Instruction::Pop(instruction) => instruction.get_dst(),
+            Instruction::Neg(instruction) => instruction.get_dst(),
             Instruction::Push(instruction) => instruction.get_dst(),
             Instruction::Ret(instruction) => instruction.get_dst(),
             Instruction::Sub(instruction) => instruction.get_dst(),
@@ -363,6 +371,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Or(instruction) => instruction.get_src(),
             Instruction::Xor(instruction) => instruction.get_src(),
             Instruction::Pop(instruction) => instruction.get_src(),
+            Instruction::Neg(instruction) => instruction.get_src(),
             Instruction::Push(instruction) => instruction.get_src(),
             Instruction::Ret(instruction) => instruction.get_src(),
             Instruction::Sub(instruction) => instruction.get_src(),

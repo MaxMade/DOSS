@@ -10,6 +10,7 @@ use crate::instructions::add::Add;
 use crate::instructions::and::And;
 use crate::instructions::atomics::Exchange as AtomicExchange;
 use crate::instructions::atomics::ExchangeAdd as AtomicExchangeAdd;
+use crate::instructions::atomics::ExchangeSub as AtomicExchangeSub;
 use crate::instructions::atomics::Load as AtomicLoad;
 use crate::instructions::atomics::Ordering;
 use crate::instructions::atomics::Store as AtomicStore;
@@ -1626,7 +1627,40 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(exchange_add);
                                 }
-                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Sub => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Sub => {
+                                    // Resolve source, next value, destination and ordering
+                                    let ordering = Self::reslove_ordering(instruction.ordering);
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone());
+                                    let src = match self.resolve_operand(instruction.src_operand.clone()) {
+                                        Operand::VirtualRegister(operand) => {
+                                            let virtual_reg_indirect = VirtualRegisterIndirect {
+                                                virt_reg: operand,
+                                                size: instruction.next_value.size() as u32,
+                                            };
+                                            Operand::VirtualRegisterIndirect(virtual_reg_indirect)
+                                        }
+                                        _ => todo!(),
+                                    };
+                                    let next_value = self.resolve_operand(instruction.next_value.clone());
+
+                                    // Generate immediate mov instruction
+                                    let mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+                                    let next_value = dst.clone();
+
+                                    let exchange_sub = Instruction::AtomicExchangeSub(AtomicExchangeSub::new(src, next_value, dst, ordering));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        exchange_sub
+                                    );
+                                    self.curr_function_mut().append_instruction(exchange_sub);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::And => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Nand => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Or => todo!(),
