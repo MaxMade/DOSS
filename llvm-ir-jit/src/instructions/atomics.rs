@@ -144,7 +144,7 @@ impl LoweredInstruction for Exchange {
     }
 }
 
-/// `ExchangeAdd Add` instructions
+/// `Exchange Add` instructions
 #[derive(Debug, Clone)]
 pub struct ExchangeAdd {
     idx: usize,
@@ -216,6 +216,107 @@ impl ExchangeAdd {
 }
 
 impl LoweredInstruction for ExchangeAdd {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+
+    fn get_idx(&self) -> usize {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: usize) {
+        self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        Some(self.dst.clone())
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        Some(self.src.clone())
+    }
+}
+
+/// `Exchange Sub` instructions
+#[derive(Debug, Clone)]
+pub struct ExchangeSub {
+    idx: usize,
+
+    /// Target operand.
+    target: Operand,
+
+    /// Source operand.
+    src: Operand,
+
+    /// Destination operand.
+    dst: Operand,
+
+    /// Ordering
+    ordering: Ordering,
+}
+
+impl Display for ExchangeSub {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "{} = exchange sub {}, {}",
+            self.dst, self.target, self.src
+        )
+    }
+}
+
+impl ExchangeSub {
+    /// Create a new lowered `ExchangeSub` instruction.
+    pub const fn new(src: Operand, target: Operand, dst: Operand, ordering: Ordering) -> Self {
+        Self {
+            idx: 0,
+            src,
+            dst,
+            target,
+            ordering,
+        }
+    }
+
+    /// Set destination operand
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
+    }
+
+    /// Set target operand
+    pub fn set_target(&mut self, target: Operand) {
+        self.target = target;
+    }
+
+    /// Get target operand
+    pub fn get_target(&self) -> Operand {
+        self.target.clone()
+    }
+
+    /// Set source operand
+    pub fn set_src(&mut self, src: Operand) {
+        self.src = src;
+    }
+
+    /// Set ordering
+    pub fn set_ordering(&mut self, ordering: Ordering) {
+        self.ordering = ordering;
+    }
+
+    /// Get ordering
+    pub fn get_ordering(&self) -> Ordering {
+        self.ordering
+    }
+}
+
+impl LoweredInstruction for ExchangeSub {
     fn is_terminator(&self) -> bool {
         false
     }

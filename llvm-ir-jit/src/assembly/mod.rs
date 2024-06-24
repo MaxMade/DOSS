@@ -19,6 +19,7 @@ pub mod jmp;
 pub mod lea;
 pub mod mfence;
 pub mod mov;
+pub mod neg;
 pub mod or;
 pub mod pop;
 pub mod push;
