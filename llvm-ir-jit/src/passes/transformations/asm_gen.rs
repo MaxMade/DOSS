@@ -47,6 +47,7 @@ use crate::assembly::mfence::MFence as AsmMFence;
 use crate::assembly::mov::Mov as AsmMov;
 use crate::assembly::mov::MovSX as AsmMovSX;
 use crate::assembly::mov::MovZX as AsmMovZX;
+use crate::assembly::neg::Neg as AsmNeg;
 use crate::assembly::operand::Immediate as AsmImmediate;
 use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
@@ -1716,6 +1717,24 @@ impl AsmGenPass {
                             let asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(
                                 src,
                                 dst,
+                                AsmPrefix::Lock,
+                            ));
+                            asm_basic_block.append_instruction(asm_xadd);
+                        }
+                        crate::instructions::instruction::Instruction::AtomicExchangeSub(
+                            lir_exchange,
+                        ) => {
+                            let src =
+                                self.resolve_lir_operand(jit, lir_exchange.get_src().unwrap());
+                            let dst =
+                                self.resolve_lir_operand(jit, lir_exchange.get_dst().unwrap());
+
+                            let asm_neg = AsmInstruction::Neg(AsmNeg::new(dst.clone()));
+                            asm_basic_block.append_instruction(asm_neg);
+
+                            let asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(
+                                src.clone(),
+                                dst.clone(),
                                 AsmPrefix::Lock,
                             ));
                             asm_basic_block.append_instruction(asm_xadd);
