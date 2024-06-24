@@ -29,8 +29,8 @@ use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::manager::PassManager;
-use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::asm_gen::AsmGenPass;
+use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
@@ -984,26 +984,32 @@ compile_and_execute!(
     5 /* SIGTRAP */
 );
 
+compile_and_execute!(main_assert, main_assert, None::<&str>, &["42"], 42);
+
+compile_and_execute!(main_assert_dbg, main_assert, Some("dbg"), &["42"], 42);
+
+compile_and_execute!(main_assert_opt, main_assert, Some("opt"), &["42"], 42);
+
 compile_and_execute!(
-    main_assert,
-    main_assert,
+    main_int_ptr_casts,
+    main_int_ptr_casts,
     None::<&str>,
     &["42"],
-    42
+    2
 );
 
 compile_and_execute!(
-    main_assert_dbg,
-    main_assert,
+    main_int_ptr_casts_dbg,
+    main_int_ptr_casts,
     Some("dbg"),
     &["42"],
-    42
+    2
 );
 
 compile_and_execute!(
-    main_assert_opt,
-    main_assert,
+    main_int_ptr_casts_opt,
+    main_int_ptr_casts,
     Some("opt"),
     &["42"],
-    42
+    2
 );
