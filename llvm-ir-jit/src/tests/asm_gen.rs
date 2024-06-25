@@ -1074,3 +1074,51 @@ compile_and_execute!(
     &[],
     0
 );
+
+compile_and_execute!(
+    main_callbacks_0,
+    main_callbacks,
+    None::<&str>,
+    &[],
+    4
+);
+
+compile_and_execute!(
+    main_callbacks_dbg_0,
+    main_callbacks,
+    Some("dbg"),
+    &[],
+    4
+);
+
+compile_and_execute!(
+    main_callbacks_opt_0,
+    main_callbacks,
+    Some("opt"),
+    &[],
+    4
+);
+
+compile_and_execute!(
+    main_callbacks_1,
+    main_callbacks,
+    None::<&str>,
+    &["foo"],
+    9
+);
+
+compile_and_execute!(
+    main_callbacks_dbg_1,
+    main_callbacks,
+    Some("dbg"),
+    &["foo"],
+    9
+);
+
+compile_and_execute!(
+    main_callbacks_opt_1,
+    main_callbacks,
+    Some("opt"),
+    &["foo"],
+    9
+);
