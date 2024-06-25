@@ -1050,3 +1050,27 @@ compile_and_execute!(main_array_odd_dbg, main_array_odd, Some("dbg"), &[], 0);
 //     &[],
 //     0
 // );
+
+compile_and_execute!(
+    main_ptr_constants,
+    main_ptr_constants,
+    None::<&str>,
+    &[],
+    0
+);
+
+compile_and_execute!(
+    main_ptr_constants_dbg,
+    main_ptr_constants,
+    Some("dbg"),
+    &[],
+    0
+);
+
+compile_and_execute!(
+    main_ptr_constants_opt,
+    main_ptr_constants,
+    Some("opt"),
+    &[],
+    0
+);
