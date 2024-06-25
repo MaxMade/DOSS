@@ -463,7 +463,9 @@ impl<'a> JITCompiler {
                         }
                     },
                     crate::assembly::operand::Operands::Memory(_) => todo!(),
-                    crate::assembly::operand::Operands::Symbol(_) => todo!(),
+                    crate::assembly::operand::Operands::Symbol(symbol) => {
+                            writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
+                    }
                     _ => panic!(
                         "Expected immediate, memory, or symbol as initializer of global variable"
                     ),

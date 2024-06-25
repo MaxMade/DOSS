@@ -98,9 +98,10 @@ impl AsmGenPass {
                 .initializer
                 .iter()
                 .map(|operand| match operand {
-                    LirOperand::GlobalSymbol(_) => todo!(),
-                    LirOperand::Immediate(immediate) => {
-                        AsmOperand::Immediate(Self::resolve_lir_immediate(*immediate))
+                    LirOperand::GlobalSymbol(_)
+                    | LirOperand::Immediate(_)
+                    | LirOperand::FunctionSymbol(_) => {
+                        self.resolve_lir_operand(jit, operand.clone())
                     }
                     _ => panic!(
                         "Expected global symbol or immediate as initializer of global symbol!"
