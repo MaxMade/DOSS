@@ -1013,3 +1013,27 @@ compile_and_execute!(
     &["42"],
     2
 );
+
+compile_and_execute!(
+    main_atomic_add_sub,
+    main_atomic_add_sub,
+    None::<&str>,
+    &[],
+    4
+);
+
+compile_and_execute!(
+    main_atomic_add_sub_dbg,
+    main_atomic_add_sub,
+    Some("dbg"),
+    &[],
+    4
+);
+
+compile_and_execute!(
+    main_atomic_add_sub_opt,
+    main_atomic_add_sub,
+    Some("opt"),
+    &[],
+    4
+);
