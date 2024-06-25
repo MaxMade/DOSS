@@ -94,20 +94,26 @@ impl AsmGenPass {
                 lir_global_symbol.identifier
             );
 
-            let asm_initializer = lir_global_symbol
-                .initializer
-                .iter()
-                .map(|operand| match operand {
+            let mut asm_initializer = Vec::new();
+            for operand in lir_global_symbol.initializer.iter() {
+                match operand {
                     LirOperand::GlobalSymbol(_)
                     | LirOperand::Immediate(_)
                     | LirOperand::FunctionSymbol(_) => {
-                        self.resolve_lir_operand(jit, operand.clone())
+                        asm_initializer.push(self.resolve_lir_operand(jit, operand.clone()));
+                    }
+                    LirOperand::Blob(operands) => {
+                        for operand in operands {
+                            asm_initializer.push(self.resolve_lir_operand(jit, operand.clone()));
+                        }
                     }
                     _ => panic!(
-                        "Expected global symbol or immediate as initializer of global symbol!"
+                        "Expected global symbol or immediate as initializer of global symbol, got {} (for {}",
+                        operand,
+                        lir_global_symbol
                     ),
-                })
-                .collect();
+                }
+            }
 
             let asm_symbol = AsmSymbol::new_global_var(
                 lir_global_symbol.identifier.clone(),
