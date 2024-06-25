@@ -57,6 +57,7 @@ use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 use llvm_ir_parser::bitcode::r#type::TypeRef as LLVMTypeRef;
 use llvm_ir_parser::bitcode::r#type::Typed;
 use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMOrdering;
+use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode as LLVMVisibilityCode;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
@@ -241,7 +242,29 @@ impl LoweringPass {
                 Operand::Blob(blob)
             }
             llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
-            llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::CeCast {
+                opcode, operand, ..
+            } => {
+                let operand = self.resolve_operand(operand.clone());
+                match opcode {
+                    LLVMCastOpcode::Trunc => todo!(),
+                    LLVMCastOpcode::ZExt => todo!(),
+                    LLVMCastOpcode::SExt => todo!(),
+                    LLVMCastOpcode::FpToUi => todo!(),
+                    LLVMCastOpcode::FpToSi => todo!(),
+                    LLVMCastOpcode::UiToFp => todo!(),
+                    LLVMCastOpcode::SiToFp => todo!(),
+                    LLVMCastOpcode::FpTrunc => todo!(),
+                    LLVMCastOpcode::FpExt => todo!(),
+                    LLVMCastOpcode::PtrToInt => todo!(),
+                    LLVMCastOpcode::IntToPtr => match operand {
+                        Operand::Immediate(_) => operand,
+                        _ => panic!(),
+                    },
+                    LLVMCastOpcode::BitCast => todo!(),
+                    LLVMCastOpcode::AddrspaceCast => todo!(),
+                }
+            }
             llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep {
                 base_ty,
                 src_operand,
