@@ -324,7 +324,57 @@ impl LoweringPass {
                                     ));
                                 }
                                 _ => {
-                                    todo!("TODO: Implement getelementptr instruction using addition/multiplication");
+                                    // Implement array access using addition/multiplication
+
+                                    // Step 1: shift = element_size
+                                    let shift = Operand::VirtualRegister(
+                                        self.curr_function_mut()
+                                            .allocate_virtual_register(local_var.size() as u32),
+                                    );
+                                    let mov = Instruction::Mov(Mov::new(
+                                        Operand::Immediate(Immediate::Imm32(element_size as u32)),
+                                        shift,
+                                    ));
+                                    self.curr_function_mut()
+                                        .curr_basic_block_mut()
+                                        .append_instruction(mov);
+
+                                    // Step 2: shift *= local_var
+                                    let shift = Operand::VirtualRegister(
+                                        self.curr_function_mut()
+                                            .allocate_virtual_register(local_var.size() as u32),
+                                    );
+                                    let mul = Instruction::Mul(Mul::new(
+                                        self.resolve_local_variable(local_var.clone()),
+                                        shift.clone(),
+                                    ));
+                                    self.curr_function_mut()
+                                        .curr_basic_block_mut()
+                                        .append_instruction(mul);
+
+                                    // Step 3: dst = src + shift
+                                    let dst = Operand::VirtualRegister(
+                                        self.curr_function_mut().allocate_virtual_register(8u32),
+                                    );
+                                    let lea = Lea::new(
+                                        src.clone(),
+                                        dst.clone(),
+                                        Some(shift),
+                                        Some(Immediate::Imm8(1)),
+                                        None,
+                                    );
+                                    log::trace!(
+                                        "Lowered getelementptr instruction (based on {}) to '{}'",
+                                        src_operand,
+                                        lea
+                                    );
+
+                                    self.curr_function_mut()
+                                        .curr_basic_block_mut()
+                                        .append_instruction(Instruction::Lea(lea));
+
+                                    // Step 4: src = dst
+                                    src = dst;
                                 }
                             }
                         }
@@ -389,7 +439,57 @@ impl LoweringPass {
                                     ));
                                 }
                                 _ => {
-                                    todo!("TODO: Implement getelementptr instruction using addition/multiplication");
+                                    // Implement array access using addition/multiplication
+
+                                    // Step 1: shift = element_size
+                                    let shift = Operand::VirtualRegister(
+                                        self.curr_function_mut()
+                                            .allocate_virtual_register(local_var.size() as u32),
+                                    );
+                                    let mov = Instruction::Mov(Mov::new(
+                                        Operand::Immediate(Immediate::Imm32(element_size as u32)),
+                                        shift,
+                                    ));
+                                    self.curr_function_mut()
+                                        .curr_basic_block_mut()
+                                        .append_instruction(mov);
+
+                                    // Step 2: shift *= local_var
+                                    let shift = Operand::VirtualRegister(
+                                        self.curr_function_mut()
+                                            .allocate_virtual_register(local_var.size() as u32),
+                                    );
+                                    let mul = Instruction::Mul(Mul::new(
+                                        self.resolve_local_variable(local_var.clone()),
+                                        shift.clone(),
+                                    ));
+                                    self.curr_function_mut()
+                                        .curr_basic_block_mut()
+                                        .append_instruction(mul);
+
+                                    // Step 3: dst = src + shift
+                                    let dst = Operand::VirtualRegister(
+                                        self.curr_function_mut().allocate_virtual_register(8u32),
+                                    );
+                                    let lea = Lea::new(
+                                        src.clone(),
+                                        dst.clone(),
+                                        Some(shift),
+                                        Some(Immediate::Imm8(1)),
+                                        None,
+                                    );
+                                    log::trace!(
+                                        "Lowered getelementptr instruction (based on {}) to '{}'",
+                                        src_operand,
+                                        lea
+                                    );
+
+                                    self.curr_function_mut()
+                                        .curr_basic_block_mut()
+                                        .append_instruction(Instruction::Lea(lea));
+
+                                    // Step 4: src = dst
+                                    src = dst;
                                 }
                             }
                         }
