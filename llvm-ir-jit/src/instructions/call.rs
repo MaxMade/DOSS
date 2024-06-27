@@ -5,13 +5,14 @@ use core::slice::Iter;
 
 use alloc::vec::Vec;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `CALL` instructions
 #[derive(Debug, Clone)]
 pub struct Call {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Target function.
     target: Operand,
@@ -47,7 +48,7 @@ impl Call {
         dst: Option<Operand>,
     ) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             target,
             parameters: Vec::from_iter(parameters),
             dst,
@@ -91,11 +92,11 @@ impl LoweredInstruction for Call {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

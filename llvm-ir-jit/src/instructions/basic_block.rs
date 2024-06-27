@@ -10,38 +10,53 @@ use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::label::Label;
 use crate::instructions::phi::Phi;
+use crate::instructions::position::Position;
 
-use crate::passes::analysis::lifetime::Line;
+use super::function::FunctionIndex;
 
 /// Numeric basic block ID
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct BasicBlockID(usize);
+pub struct BasicBlockID(isize);
 
 impl BasicBlockID {
+    const RAW_ENTRY_BASIC_BLOCK_ID: isize = -1;
+    const RAW_EXIT_BASIC_BLOCK_ID: isize = -2;
+
+    /// Entry basic block ID.
+    pub const ENTRY: Self = BasicBlockID(Self::RAW_ENTRY_BASIC_BLOCK_ID);
+
+    /// Exit basic block ID.
+    pub const EXIT: Self = BasicBlockID(Self::RAW_EXIT_BASIC_BLOCK_ID);
+
+    /// Minimal (regular) [`BasicBlockID`]
+    pub const MIN: Self = BasicBlockID(0);
+
+    /// Maximal (regular) [`BasicBlockID`]
+    pub const MAX: Self = BasicBlockID(isize::MAX);
+
+    /// Create a new (regular) [`BasicBlockID`]
+    pub fn new(id: usize) -> Self {
+        Self(isize::try_from(id).unwrap())
+    }
+
     /// Check if basic block is entry node.
     pub const fn is_entry(&self) -> bool {
-        self.0 == usize::MAX - 2
+        self.0 == Self::RAW_ENTRY_BASIC_BLOCK_ID
     }
 
     /// Check if basic block is exit node.
     pub const fn is_exit(&self) -> bool {
-        self.0 == usize::MAX - 1
-    }
-}
-
-impl<T: Into<usize>> From<T> for BasicBlockID {
-    fn from(value: T) -> Self {
-        Self(value.into())
+        self.0 == Self::RAW_EXIT_BASIC_BLOCK_ID
     }
 }
 
 impl Display for BasicBlockID {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        if self.0 == usize::MAX - 2 {
+        if self.is_entry() {
             return write!(f, "ENTRY");
         }
 
-        if self.0 == usize::MAX - 1 {
+        if self.is_exit() {
             return write!(f, "EXIT");
         }
 
@@ -49,35 +64,14 @@ impl Display for BasicBlockID {
     }
 }
 
-/// Entry basic block ID.
-pub const ENTRY_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID(RAW_ENTRY_BASIC_BLOCK_ID);
-const RAW_ENTRY_BASIC_BLOCK_ID: usize = usize::MAX - 2;
-
-/// Exit basic block ID.
-pub const EXIT_BASIC_BLOCK_ID: BasicBlockID = BasicBlockID(RAW_EXIT_BASIC_BLOCK_ID);
-const RAW_EXIT_BASIC_BLOCK_ID: usize = usize::MAX - 1;
-
-/// Entry basic block.
-pub const ENTRY_BASIC_BLOCK: BasicBlock = BasicBlock {
-    id: ENTRY_BASIC_BLOCK_ID,
-    label: Label::new(RAW_ENTRY_BASIC_BLOCK_ID),
-    instructions: Vec::new(),
-    phi_functions: Vec::new(),
-};
-
-/// Entry basic block.
-pub const EXIT_BASIC_BLOCK: BasicBlock = BasicBlock {
-    id: EXIT_BASIC_BLOCK_ID,
-    label: Label::new(RAW_EXIT_BASIC_BLOCK_ID),
-    instructions: Vec::new(),
-    phi_functions: Vec::new(),
-};
-
 /// Basic block containing lowered instructions.
 #[derive(Debug, Clone)]
 pub struct BasicBlock {
     /// Basic Block ID.
-    pub id: BasicBlockID,
+    id: BasicBlockID,
+
+    /// Associated function.
+    function: FunctionIndex,
 
     /// Instructions associated with basic block.
     instructions: Vec<Instruction>,
@@ -90,11 +84,30 @@ pub struct BasicBlock {
 }
 
 impl BasicBlock {
+    /// Entry basic block.
+    pub const ENTRY: BasicBlock = BasicBlock {
+        id: BasicBlockID::ENTRY,
+        function: FunctionIndex::new(usize::MAX),
+        label: Label::new(usize::MAX),
+        instructions: Vec::new(),
+        phi_functions: Vec::new(),
+    };
+
+    /// Entry basic block.
+    pub const EXIT: BasicBlock = BasicBlock {
+        id: BasicBlockID::EXIT,
+        function: FunctionIndex::new(usize::MAX),
+        label: Label::new(usize::MAX),
+        instructions: Vec::new(),
+        phi_functions: Vec::new(),
+    };
+
     /// Create a new  basic block
-    pub fn new(id: BasicBlockID, label: Label) -> Self {
+    pub fn new(function: FunctionIndex, id: BasicBlockID, label: Label) -> Self {
         Self {
             id,
             label,
+            function,
             instructions: Vec::new(),
             phi_functions: Vec::new(),
         }
@@ -123,25 +136,45 @@ impl BasicBlock {
     /// existance of a terminator Instruction at the end of each basic block.
     ///
     /// # Caution
-    /// This function will **not** update the line nubmering. An explicit call of
-    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers)
+    /// This function will **not** update the position nubmering. An explicit call of
+    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers)
     /// is necessary.
     ///
     /// # Panics
-    /// If a line outside of `[self.first_line() + 1, self.first_line()] is specified, `panic!`
-    /// will be triggered.
-    pub fn remove_instruction(&mut self, line: Line) -> Instruction {
-        let first_line = self.first_line();
-        let last_line = self.last_line();
-
-        if line <= first_line || line > last_line {
+    /// - If the associated function index (`[FunctionIndex`]) of `self` does not match
+    /// `position.function()`, `panic!` will be triggered.
+    /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
+    /// `position.basic_block()`, `panic!` will be triggered.
+    /// - If `position.get_instruction()` equals `self.label.get_idx()` or the
+    /// [`InstructionIndex`](crate::instructions::instruction::InstructionIndex)
+    /// is out of bounds, `panic!` will be triggered.
+    pub fn remove_instruction(&mut self, position: Position) -> Instruction {
+        if self.function != position.function() {
             panic!(
-                "Unable to remove line {} from basic block containg lines {} - {}",
-                line, first_line, last_line
+                "Position does not target correct function (Expected: {}, Got: {})!",
+                self.function,
+                position.function()
             );
         }
 
-        self.instructions.remove(line - first_line - 1)
+        if self.id != position.basic_block() {
+            panic!(
+                "Position does not target correct basic block (Expected: {}, Got: {})!",
+                self.id,
+                position.basic_block()
+            );
+        }
+
+        let offset = usize::from(position.instruction());
+        if offset == 0 || offset > self.instructions.len() {
+            panic!(
+                "Instruction index of position is out of bounds (Expected: [1 - {}], Got: {})!",
+                self.instructions.len(),
+                offset
+            );
+        }
+
+        self.instructions.remove(offset - 1)
     }
 
     /// Insert instruction into basic block
@@ -152,33 +185,53 @@ impl BasicBlock {
     /// Instruction at the end of each basic block.
     ///
     /// # Caution
-    /// This function will **not** update the line nubmering. An explicit call of
-    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers) or
-    /// [`Self::update_line_numbers`] is necessary.
+    /// This function will **not** update the position nubmering. An explicit call of
+    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
+    /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Panics
-    /// If a line outside of `[1, self.instructions.last().unwrap().get_idx()] is specified,
-    /// `panic!` will be triggered. `0` is reserved for the label associated with the basic block.
-    pub fn insert_instruction(&mut self, line: Line, instruction: Instruction) {
-        let first_line = self.first_line();
-        let last_line = self.last_line();
-
-        if line <= first_line || line > last_line {
+    /// - If the associated function index (`[FunctionIndex`]) of `self` does not match
+    /// `position.function()`, `panic!` will be triggered.
+    /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
+    /// `position.basic_block()`, `panic!` will be triggered.
+    /// - If `position.get_instruction()` equals `self.label.get_idx()` or the
+    /// [`InstructionIndex`](crate::instructions::instruction::InstructionIndex)
+    /// is out of bounds, `panic!` will be triggered.
+    pub fn insert_instruction(&mut self, position: Position, instruction: Instruction) {
+        if self.function != position.function() {
             panic!(
-                "Unable to insert line {} from basic block containg lines {} - {}",
-                line, first_line, last_line
+                "Position does not target correct function (Expected: {}, Got: {})!",
+                self.function,
+                position.function()
             );
         }
 
-        self.instructions.insert(line - first_line - 1, instruction)
+        if self.id != position.basic_block() {
+            panic!(
+                "Position does not target correct basic block (Expected: {}, Got: {})!",
+                self.id,
+                position.basic_block()
+            );
+        }
+
+        let offset = usize::from(position.instruction());
+        if offset == 0 || offset > self.instructions.len() {
+            panic!(
+                "Instruction index of position is out of bounds (Expected: [1 - {}], Got: {})!",
+                self.instructions.len(),
+                offset
+            );
+        }
+
+        self.instructions.insert(offset - 1, instruction)
     }
 
     /// Append instruction to basic block
     ///
     /// # Caution
-    /// This function will **not** update the line nubmering. An explicit call of
-    /// [`Function::update_line_numbers`](crate::instructions::function::Function::update_line_numbers) or
-    /// [`Self::update_line_numbers`] is necessary.
+    /// This function will **not** update the position nubmering. An explicit call of
+    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
+    /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Safety
     /// This functions allows to update last instruction of the basic block which
@@ -198,17 +251,17 @@ impl BasicBlock {
         self.instructions.iter_mut()
     }
 
-    /// Get [`Line`] number of first instruction
-    pub fn first_line(&self) -> Line {
-        self.label.get_idx()
+    /// Get [`Position`] number of first instruction
+    pub fn first_position(&self) -> Position {
+        Position::new(self.function, self.get_id(), self.label.get_idx())
     }
 
-    /// Get [`Line`] number of last instruction
-    pub fn last_line(&self) -> Line {
-        if self.instructions.len() == 0 {
-            return self.label.get_idx();
+    /// Get [`Position`] number of last instruction
+    pub fn last_position(&self) -> Position {
+        match self.instructions.last() {
+            Some(instruction) => Position::new(self.function, self.get_id(), instruction.get_idx()),
+            None => Position::new(self.function, self.get_id(), self.label.get_idx()),
         }
-        self.instructions.last().unwrap().get_idx()
     }
 
     /// Get number of instructions.
@@ -256,17 +309,16 @@ impl BasicBlock {
         self.phi_functions.clear();
     }
 
-    /// Explicitly update line numbering after insertion/deletion.
-    pub fn update_line_numbers(&mut self) {
-        let mut line = self.label.get_idx();
+    /// Explicitly update position numbering after insertion/deletion.
+    pub fn update_position_numbers(&mut self) {
+        let mut position = self.label.get_idx();
         for phi in self.phi_functions.iter_mut() {
-            phi.set_idx(line);
+            phi.set_idx(position);
         }
-        line += 1;
 
         for instruction in self.instructions.iter_mut() {
-            instruction.set_idx(line);
-            line += 1;
+            position += 1usize;
+            instruction.set_idx(position);
         }
     }
 }

@@ -2,7 +2,7 @@
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
-use alloc::vec;
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::arch;
@@ -373,14 +373,16 @@ impl AsmGenPass {
         while let Some(mut lir_function) = jit.lowered_functions.pop_first() {
             log::debug!(
                 "Generate assembly for function \"{}\"",
-                lir_function.identifier
+                lir_function.identifier()
             );
 
             //
             // Create empty function
             //
-            let mut asm_function =
-                AsmFunction::new(lir_function.identifier.clone(), lir_function.is_global());
+            let mut asm_function = AsmFunction::new(
+                lir_function.identifier().to_string(),
+                lir_function.is_global(),
+            );
 
             //
             // Allocate a fresh label per basic block
@@ -582,7 +584,7 @@ impl AsmGenPass {
             //
             // Update instructions
             //
-            for lir_basic_block in lir_function.basic_blocks_mut() {
+            for lir_basic_block in lir_function.regular_basic_blocks_mut() {
                 let mut asm_basic_block = AsmBasicBlock::new();
 
                 // Insert assembly label
@@ -692,241 +694,10 @@ impl AsmGenPass {
                             } else if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier }) if identifier == "llvm.va_end" )
                             {
                                 // Nothing to do here!
-                                continue;
-                            }
-
-                            let lir_dst_operand = lir_call.get_dst();
-                            let lir_tar_operand = lir_call.get_target();
-                            let lir_src_operands: Vec<_> =
-                                lir_call.get_parameters().cloned().collect();
-                            let lir_req_regs: Vec<_> = vec![
-                                LirPhysRegister::RDI,
-                                LirPhysRegister::RSI,
-                                LirPhysRegister::RDX,
-                                LirPhysRegister::RCX,
-                                LirPhysRegister::R8,
-                                LirPhysRegister::R9,
-                            ];
-                            const NUM_REG_PARAMETER: usize = 6;
-                            let num_stack_parameter =
-                                lir_src_operands.len().saturating_sub(NUM_REG_PARAMETER);
-                            let num_parameter = lir_src_operands.len();
-                            let lir_tmp_dst_0_reg = LirPhysRegister::RAX;
-                            let lir_tmp_tar_reg = LirPhysRegister::RBX;
-
-                            // Step 0: Align stack properly if necessary
-                            if matches!(lir_src_operands.len().checked_sub(NUM_REG_PARAMETER), Some(rem) if rem % 2 != 0)
-                            {
-                                let asm_alignment =
-                                    AsmOperand::Immediate(AsmImmediate::Immediate64(8));
-                                let asm_sub = AsmInstruction::Sub(AsmSub::new(
-                                    asm_alignment,
-                                    AsmOperand::Register(AsmRegister::RSP),
-                                ));
-                                asm_basic_block.append_instruction(asm_sub);
-                            }
-
-                            // Step 1: Push all stack parameters
-                            for lir_src_operand in
-                                lir_src_operands.iter().skip(NUM_REG_PARAMETER).rev()
-                            {
-                                let asm_parameter =
-                                    match self.resolve_lir_operand(jit, lir_src_operand.clone()) {
-                                        AsmOperand::Register(register) => {
-                                            AsmOperand::Register(register.resize(8))
-                                        }
-                                        AsmOperand::Immediate(AsmImmediate::Immediate8(
-                                            immediate,
-                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
-                                            immediate as i64,
-                                        )),
-                                        AsmOperand::Immediate(AsmImmediate::Immediate16(
-                                            immediate,
-                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
-                                            immediate as i64,
-                                        )),
-                                        AsmOperand::Immediate(AsmImmediate::Immediate32(
-                                            immediate,
-                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
-                                            immediate as i64,
-                                        )),
-                                        AsmOperand::Immediate(AsmImmediate::Immediate64(
-                                            immediate,
-                                        )) => AsmOperand::Immediate(AsmImmediate::Immediate64(
-                                            immediate as i64,
-                                        )),
-                                        _ => panic!(),
-                                    };
-                                let asm_push = AsmInstruction::Push(AsmPush::new(asm_parameter));
-                                asm_basic_block.append_instruction(asm_push);
-                            }
-
-                            // Step 2: Allocate and overwrite temporary register if destination
-                            // overlaps with required register.
-                            match lir_dst_operand {
-                                Some(LirOperand::PhysicalRegister(lir_dst_reg))
-                                    if lir_dst_reg.resize(8) != LirPhysRegister::RAX =>
-                                {
-                                    // Step 2.1: Allocate temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_reg_to_spill_slot(lir_tmp_dst_0_reg),
-                                    );
-
-                                    // Step 2.2 Overwrite temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_dst_reg, lir_tmp_dst_0_reg),
-                                    );
-
-                                    // Step 2.3: Update dst
-                                    lir_call.set_dst(Some(LirOperand::PhysicalRegister(
-                                        lir_tmp_dst_0_reg.resize(lir_dst_reg.size()),
-                                    )));
-                                }
-                                _ => { /* Nothing to do here! */ }
-                            }
-
-                            // Step 3: Allocate and overwrite temporary register if target
-                            // overlaps with required register.
-                            match lir_tar_operand {
-                                LirOperand::PhysicalRegister(lir_tar_reg)
-                                    if lir_req_regs.iter().any(|lir_req_reg| {
-                                        lir_tar_reg.resize(8) == lir_req_reg.resize(8)
-                                            || lir_tar_reg.resize(8) == LirPhysRegister::RAX
-                                    }) =>
-                                {
-                                    // Step 2.1: Allocate temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_reg_to_spill_slot(lir_tmp_tar_reg),
-                                    );
-
-                                    // Step 2.2 Overwrite temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_tar_reg, lir_tmp_tar_reg),
-                                    );
-
-                                    // Step 2.3: Update target
-                                    lir_call.set_target(LirOperand::PhysicalRegister(
-                                        lir_tmp_tar_reg.resize(lir_tar_reg.size()),
-                                    ));
-                                }
-                                _ => { /* Nothing to do here! */ }
-                            }
-
-                            // Step 4: Save source regsiters
-                            for lir_src_operand in lir_src_operands.iter() {
-                                if let Some(instruction) =
-                                    self.try_gen_lir_operand_to_spill_slot(lir_src_operand.clone())
-                                {
-                                    asm_basic_block.append_instruction(instruction);
-                                }
-                            }
-
-                            // Step 5: Save required registers
-                            for (i, lir_req_reg) in lir_req_regs.iter().enumerate() {
-                                if i < num_parameter - num_stack_parameter {
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_reg_to_spill_slot(lir_req_reg.clone()),
-                                    );
-                                }
-                            }
-
-                            // Step 6: Overwrite required registers
-                            for (i, lir_src_operand) in lir_src_operands.iter().enumerate() {
-                                if i >= NUM_REG_PARAMETER {
-                                    break;
-                                }
-
-                                if let LirOperand::PhysicalRegister(lir_src_reg) = lir_src_operand {
-                                    let lir_req_reg = lir_req_regs[i];
-                                    asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(*lir_src_reg, lir_req_reg),
-                                    );
-                                }
-                            }
-                            lir_call.set_parameters(
-                                lir_req_regs
-                                    [0..usize::min(lir_src_operands.len(), NUM_REG_PARAMETER)]
-                                    .iter()
-                                    .map(|lir_reg| LirOperand::PhysicalRegister(*lir_reg)),
-                            );
-
-                            // Step 7: Append actual instruction
-                            let target = self.resolve_lir_operand(jit, lir_call.get_target());
-                            let asm_call = AsmInstruction::Call(AsmCall::new(target));
-                            asm_basic_block.append_instruction(asm_call);
-
-                            // Step 8: Align stack
-                            if let Some(mut num_stack_parameter) =
-                                lir_src_operands.len().checked_sub(NUM_REG_PARAMETER)
-                            {
-                                num_stack_parameter += num_stack_parameter % 2;
-
-                                let asm_add = AsmInstruction::Add(AsmAdd::new(
-                                    AsmOperand::Immediate(AsmImmediate::Immediate64(
-                                        (num_stack_parameter * 8) as i64,
-                                    )),
-                                    AsmOperand::Register(AsmRegister::RSP),
-                                ));
-                                asm_basic_block.append_instruction(asm_add);
-                            }
-
-                            // Step 9: Restore required registers
-                            for (i, lir_req_reg) in lir_req_regs.iter().enumerate() {
-                                if i < num_parameter - num_stack_parameter {
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_spill_slot_to_reg(*lir_req_reg),
-                                    );
-                                }
-                            }
-
-                            // Step 10: Restore source registers
-                            for lir_src_operand in lir_src_operands.iter() {
-                                if let Some(instruction) =
-                                    self.try_gen_lir_spill_slot_to_operand(lir_src_operand.clone())
-                                {
-                                    asm_basic_block.append_instruction(instruction);
-                                }
-                            }
-
-                            // Step 11: Restore temporary register/writeback target if
-                            // target overlaps with required register.
-                            match lir_tar_operand {
-                                LirOperand::PhysicalRegister(lir_tar_reg)
-                                    if lir_req_regs.iter().any(|lir_req_reg| {
-                                        lir_tar_reg.resize(8) == lir_req_reg.resize(8)
-                                            || lir_tar_reg.resize(8) == LirPhysRegister::RAX
-                                    }) =>
-                                {
-                                    // Step 11.1: Overwrite temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_tmp_tar_reg, lir_tar_reg),
-                                    );
-
-                                    // Step 11.2: Restore temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_spill_slot_to_reg(lir_tmp_tar_reg),
-                                    );
-                                }
-                                _ => { /* Nothing to do here! */ }
-                            }
-
-                            // Step 12: Restore temporary register/writeback destination if
-                            // destination overlaps with required register.
-                            match lir_dst_operand {
-                                Some(LirOperand::PhysicalRegister(lir_dst_reg))
-                                    if lir_dst_reg.resize(8) != LirPhysRegister::RAX =>
-                                {
-                                    // Step 12.1: Overwrite temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_tmp_dst_0_reg, lir_dst_reg),
-                                    );
-
-                                    // Step 12.2: Restore temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_spill_slot_to_reg(lir_tmp_dst_0_reg),
-                                    );
-                                }
-                                _ => { /* Nothing to do here! */ }
+                            } else {
+                                let target = self.resolve_lir_operand(jit, lir_call.get_target());
+                                let asm_call = AsmInstruction::Call(AsmCall::new(target));
+                                asm_basic_block.append_instruction(asm_call);
                             }
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
@@ -1146,51 +917,24 @@ impl AsmGenPass {
                             let asm_mov = AsmInstruction::CMov(AsmCMov::new(src, dst, condition));
                             asm_basic_block.append_instruction(asm_mov);
                         }
-                        crate::instructions::instruction::Instruction::Push(_) => todo!(),
-                        crate::instructions::instruction::Instruction::Pop(_) => todo!(),
+                        crate::instructions::instruction::Instruction::Push(lir_push) => {
+                            let lir_src = lir_push.get_src().unwrap();
+                            let asm_src = self.resolve_lir_operand(jit, lir_src);
+                            let asm_push = AsmInstruction::Push(AsmPush::new(asm_src));
+                            asm_basic_block.append_instruction(asm_push);
+                        }
+                        crate::instructions::instruction::Instruction::Pop(lir_pop) => {
+                            let lir_dst = lir_pop.get_dst().unwrap();
+                            let asm_dst = self.resolve_lir_operand(jit, lir_dst);
+                            let asm_pop = AsmInstruction::Pop(AsmPop::new(asm_dst));
+                            asm_basic_block.append_instruction(asm_pop);
+                        }
                         crate::instructions::instruction::Instruction::Unreachable(_) => {
                             // Generate trapping instruction
                             asm_basic_block
                                 .append_instruction(AsmInstruction::Int3(AsmInt3::new()));
                         }
-                        crate::instructions::instruction::Instruction::Ret(ret) => {
-                            match ret.get_src() {
-                                None => { /* Nothing to do here! */ }
-                                Some(LirOperand::PhysicalRegister(lir_phys_reg)) => {
-                                    let asm_phys_reg = Self::resolve_lir_phys_reg(lir_phys_reg);
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
-                                        AsmOperand::Register(asm_phys_reg),
-                                        AsmOperand::Register(
-                                            AsmRegister::RAX.resize(asm_phys_reg.size()),
-                                        ),
-                                    ));
-                                    asm_basic_block.append_instruction(asm_mov);
-                                }
-                                Some(LirOperand::PhysicalRegisterPair(
-                                    lir_phys_reg_a,
-                                    lir_phys_reg_b,
-                                )) => {
-                                    let asm_phys_reg = Self::resolve_lir_phys_reg(lir_phys_reg_a);
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
-                                        AsmOperand::Register(asm_phys_reg),
-                                        AsmOperand::Register(
-                                            AsmRegister::RAX.resize(asm_phys_reg.size()),
-                                        ),
-                                    ));
-                                    asm_basic_block.append_instruction(asm_mov);
-
-                                    let asm_phys_reg = Self::resolve_lir_phys_reg(lir_phys_reg_b);
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
-                                        AsmOperand::Register(asm_phys_reg),
-                                        AsmOperand::Register(
-                                            AsmRegister::RDX.resize(asm_phys_reg.size()),
-                                        ),
-                                    ));
-                                    asm_basic_block.append_instruction(asm_mov);
-                                }
-                                _ => panic!(),
-                            }
-
+                        crate::instructions::instruction::Instruction::Ret(_) => {
                             // mov %rbp, %rsp
                             asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
                                 AsmOperand::Register(AsmRegister::RBP),
@@ -1839,6 +1583,7 @@ impl Pass for AsmGenPass {
             PassIdentifier::Lowering,
             PassIdentifier::RegisterAllocation,
             PassIdentifier::SSADeconstruction,
+            PassIdentifier::CallingConvention,
         ]
     }
 

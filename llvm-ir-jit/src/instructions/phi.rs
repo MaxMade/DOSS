@@ -5,6 +5,7 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 use core::slice::Iter;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::label::Label;
 use crate::instructions::operand::Operand;
@@ -12,7 +13,7 @@ use crate::instructions::operand::Operand;
 /// `PHI` instructions
 #[derive(Debug, Clone)]
 pub struct Phi {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Destination operand
     dst: Operand,
@@ -35,7 +36,7 @@ impl Phi {
     /// Create a new lowered `Phi` instruction.
     pub fn new<Iter: Iterator<Item = (Label, Operand)>>(srcs: Iter, dst: Operand) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             dst,
             srcs: Vec::from_iter(srcs),
         }
@@ -63,11 +64,11 @@ impl LoweredInstruction for Phi {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

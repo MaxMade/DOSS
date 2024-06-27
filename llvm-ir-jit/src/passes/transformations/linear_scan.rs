@@ -10,102 +10,55 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 
 use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
 use alloc::collections::VecDeque;
+use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::mov::Mov;
+use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::PhysicalRegisterIndirect;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
+use crate::instructions::position::Position;
 use crate::jit::JITCompiler;
 use crate::passes::analysis::lifetime::Lifetime;
-use crate::passes::analysis::lifetime::Line;
+use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::lifetime::Range;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-
-#[derive(Debug)]
-struct Insertion {
-    basic_block: BasicBlockID,
-    line: Line,
-    instruction: Instruction,
-}
-
-impl Eq for Insertion {}
-
-impl PartialEq for Insertion {
-    fn eq(&self, other: &Self) -> bool {
-        if self.basic_block == other.basic_block {
-            if self.line == other.line {
-                return true;
-            }
-        }
-        false
-    }
-}
-
-impl Ord for Insertion {
-    fn cmp(&self, other: &Self) -> Ordering {
-        match self.basic_block.cmp(&other.basic_block) {
-            Ordering::Less => Ordering::Less,
-            Ordering::Greater => Ordering::Greater,
-            Ordering::Equal => self.line.cmp(&other.line),
-        }
-    }
-}
-
-impl PartialOrd for Insertion {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.basic_block.partial_cmp(&other.basic_block) {
-            Some(Ordering::Less) => Some(Ordering::Less),
-            Some(Ordering::Greater) => Some(Ordering::Greater),
-            Some(Ordering::Equal) => self.line.partial_cmp(&other.line),
-            None => None,
-        }
-    }
-}
-
-impl Display for Insertion {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(
-            f,
-            "{} @({}:{})",
-            self.instruction, self.basic_block, self.line
-        )
-    }
-}
+use crate::passes::patching::Insertion;
+use crate::passes::patching::Patching;
+use crate::passes::patching::Update;
 
 #[derive(Debug, Eq, PartialEq)]
 struct RegisterPosition {
     phys_reg: PhysicalRegister,
-    line: Line,
+    position: Position,
 }
 
 impl RegisterPosition {
-    fn new(phys_reg: PhysicalRegister, line: Line) -> Self {
-        Self { phys_reg, line }
+    fn new(phys_reg: PhysicalRegister, position: Position) -> Self {
+        Self { phys_reg, position }
     }
 }
 
 impl Display for RegisterPosition {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}[{}]", self.phys_reg, self.line)
+        write!(f, "{}[{}]", self.phys_reg, self.position)
     }
 }
 
 impl PartialOrd for RegisterPosition {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.line.partial_cmp(&other.line) {
+        match self.position.partial_cmp(&other.position) {
             Some(Ordering::Equal) => self.phys_reg.partial_cmp(&other.phys_reg),
             Some(ordering) => Some(ordering),
             None => None,
@@ -115,7 +68,7 @@ impl PartialOrd for RegisterPosition {
 
 impl Ord for RegisterPosition {
     fn cmp(&self, other: &Self) -> Ordering {
-        match self.line.cmp(&other.line) {
+        match self.position.cmp(&other.position) {
             Ordering::Equal => self.phys_reg.cmp(&other.phys_reg),
             ordering => ordering,
         }
@@ -125,8 +78,8 @@ impl Ord for RegisterPosition {
 #[derive(Debug)]
 struct Interval {
     virt_reg: VirtualRegister,
-    move_to_mem: bool,
-    move_from_mem: bool,
+    move_to_mem: Option<LocalSymbol>,
+    move_from_mem: Option<LocalSymbol>,
     phys_reg: Option<PhysicalRegister>,
     lifetime: Lifetime,
 }
@@ -138,13 +91,13 @@ impl Interval {
             virt_reg,
             phys_reg: None,
             lifetime,
-            move_to_mem: false,
-            move_from_mem: false,
+            move_to_mem: None,
+            move_from_mem: None,
         }
     }
 
-    /// Get minimum covered [`Line`]
-    pub fn line_min(&self) -> Line {
+    /// Get minimum covered [`Position`]
+    pub fn min_position(&self) -> Position {
         let line = self.ranges().first().unwrap().get_from();
 
         if cfg!(debug_assertions) {
@@ -158,8 +111,8 @@ impl Interval {
         line
     }
 
-    /// Get maximum covered [`Line`]
-    pub fn line_max(&self) -> Line {
+    /// Get maximum covered [`Position`]
+    pub fn max_position(&self) -> Position {
         let line = self.ranges().last().unwrap().get_to();
 
         if cfg!(debug_assertions) {
@@ -179,29 +132,29 @@ impl Interval {
     }
 
     /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
-    pub fn ends_before(&self, position: Line) -> bool {
+    pub fn ends_before(&self, position: Position) -> bool {
         self.lifetime.ends_before(position)
     }
 
     /// Check if [`Lifetime`] covers `position`.
-    pub fn covers(&self, position: Line) -> bool {
+    pub fn covers(&self, position: Position) -> bool {
         self.lifetime.covers(position)
     }
 
     /// Get next intersection of two [`Lifetime`] spans (if any).
-    pub fn next_intersection(&self, other: &Lifetime) -> Option<Line> {
+    pub fn next_intersection(&self, other: &Lifetime) -> Option<Position> {
         self.lifetime.next_intersection(other)
     }
 
     /// Split [`lifetime`] before `position`.
-    pub fn split_before(&mut self, position: Line) -> Self {
+    pub fn split_before(&mut self, position: Position) -> Self {
         let lifetime = self.lifetime.split_before(position);
         Self {
             virt_reg: self.virt_reg.clone(),
             phys_reg: None,
             lifetime,
-            move_to_mem: false,
-            move_from_mem: false,
+            move_to_mem: None,
+            move_from_mem: None,
         }
     }
 }
@@ -268,8 +221,7 @@ impl Ord for Interval {
 #[derive(Debug)]
 pub struct LinearScanPass {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
-    call_locations: BTreeMap<FunctionIdentifer, BTreeSet<Line>>,
-    insertions: BTreeMap<FunctionIdentifer, VecDeque<Insertion>>,
+    patching: Patching,
 }
 
 impl LinearScanPass {
@@ -277,28 +229,12 @@ impl LinearScanPass {
     pub fn new() -> Self {
         Self {
             intervals: BTreeMap::new(),
-            call_locations: BTreeMap::new(),
-            insertions: BTreeMap::new(),
+            patching: Patching::new(),
         }
-    }
-
-    fn find_calls(&mut self, func: &mut Function) {
-        let mut call_locations = BTreeSet::new();
-
-        for basic_block in func.basic_blocks() {
-            for instruction in basic_block.instructions() {
-                if matches!(instruction, Instruction::Call(_)) {
-                    call_locations.insert(instruction.get_idx());
-                }
-            }
-        }
-
-        self.call_locations
-            .insert(func.identifier.clone(), call_locations);
     }
 
     fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
-        let lifetimes = jit.lifetimes.get(&func.identifier).unwrap();
+        let lifetimes = jit.lifetimes.get(func.identifier()).unwrap();
 
         // Step 1 for Linear Scan: Prepare the required sets
         log::debug!("Step 1 for Linear Scan: Prepare initial sets");
@@ -306,7 +242,13 @@ impl LinearScanPass {
         // Unhandled intervals start after position
         let mut unhandled: VecDeque<Interval> = VecDeque::new();
         for virt_reg in func.virtual_registers() {
-            let mut it = Interval::new(virt_reg.clone(), lifetimes.lifetime(virt_reg).clone());
+            let mut it = Interval::new(
+                virt_reg.clone(),
+                lifetimes
+                    .try_get_lifetime_for_virt_reg(virt_reg)
+                    .unwrap()
+                    .clone(),
+            );
             if let Some(pos) = func.get_pos_of_virt_parameter(virt_reg.clone()) {
                 let parameter_phys_regs = [
                     PhysicalRegister::RDI,
@@ -346,7 +288,7 @@ impl LinearScanPass {
         log::debug!("Step 2 for Linear Scan: Iterate over all unhandled intervals");
         while let Some(mut current) = unhandled.pop_front() {
             log::trace!("Step 2 for Linear Scan: Handling interval {}", current);
-            let position = current.line_min();
+            let position = current.min_position();
 
             // Step 2.1 for Linear Scan: Check for intervals in active that are handled or inactive:
             log::debug!("Step 2.1 for Linear Scan: Check for active intervals which are handled or inactive");
@@ -414,10 +356,8 @@ impl LinearScanPass {
 
             // Step 3 for Linear Scan: Try to allocate free register
             log::debug!("Step 3 for Linear Scan: Try to allocate free register");
-            // XXX: If a physical registers is already assigned (due to being a parameter
-            // simply proceed.
             if let Some(phys_reg) = &current.phys_reg {
-                log::warn!(
+                log::debug!(
                     "Step 3 for Linear Scan: Physical register {} for {} already assigned!",
                     phys_reg,
                     current.virt_reg
@@ -436,21 +376,21 @@ impl LinearScanPass {
             // calling convention: Preserved registers first and scratch registers second!
             let mut free_until_pos = vec![
                 // Preserved registers
-                RegisterPosition::new(PhysicalRegister::RBX, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R12, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R13, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R14, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
+                RegisterPosition::new(PhysicalRegister::RBX, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R12, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R13, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R14, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R15, Position::MAX),
                 // Scratch registers
-                RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
-                RegisterPosition::new(PhysicalRegister::RDI, usize::MAX), // Parameter 0
-                RegisterPosition::new(PhysicalRegister::RSI, usize::MAX), // Parameter 1
-                RegisterPosition::new(PhysicalRegister::RDX, usize::MAX), // Parameter 2
-                RegisterPosition::new(PhysicalRegister::RCX, usize::MAX), // Parameter 3
-                RegisterPosition::new(PhysicalRegister::R8, usize::MAX),  // Parameter 4
-                RegisterPosition::new(PhysicalRegister::R9, usize::MAX),  // Parameter 5
+                RegisterPosition::new(PhysicalRegister::RAX, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R10, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R11, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::RDI, Position::MAX), // Parameter 0
+                RegisterPosition::new(PhysicalRegister::RSI, Position::MAX), // Parameter 1
+                RegisterPosition::new(PhysicalRegister::RDX, Position::MAX), // Parameter 2
+                RegisterPosition::new(PhysicalRegister::RCX, Position::MAX), // Parameter 3
+                RegisterPosition::new(PhysicalRegister::R8, Position::MAX),  // Parameter 4
+                RegisterPosition::new(PhysicalRegister::R9, Position::MAX),  // Parameter 5
             ];
 
             // Step 3.2 for Linear Scan: If a register is already assigned to an active interval, it must be
@@ -461,9 +401,9 @@ impl LinearScanPass {
                         .iter_mut()
                         .find(|pos| pos.phys_reg == phys_reg)
                     {
-                        let prev_line = pos.line;
-                        pos.line = 0;
-                        log::trace!("Step 3.2 for Linear Scan: Lower priority of {} for allocation: {:#x} -> {:#x} (due to being within active set)", phys_reg, prev_line, 0);
+                        let prev_line = pos.position;
+                        pos.position = Position::MIN;
+                        log::trace!("Step 3.2 for Linear Scan: Lower priority of {} for allocation: {} -> {} (due to being within active set)", phys_reg, prev_line, pos.position);
                     }
                 }
             }
@@ -477,16 +417,16 @@ impl LinearScanPass {
                             .iter_mut()
                             .find(|pos| pos.phys_reg == phys_reg)
                         {
-                            let prev_line = pos.line;
-                            pos.line = intersection;
-                            log::trace!("Step 3.3 for Linear Scan: Lower priority of {} for allocation: {:#x} -> {:#x} (due to being within inactive set)", phys_reg, prev_line, intersection);
+                            let prev_line = pos.position;
+                            pos.position = intersection;
+                            log::trace!("Step 3.3 for Linear Scan: Lower priority of {} for allocation: {} -> {} (due to being within inactive set)", phys_reg, prev_line, intersection);
                         }
                     }
                 }
             }
 
             let reg = free_until_pos.iter().max().unwrap();
-            if reg.line == 0 {
+            if reg.position == Position::MIN {
                 log::trace!(
                     "Step 3.4.1 for Linear Scan: No physical registers available for {} in line {}",
                     current.virt_reg,
@@ -495,59 +435,59 @@ impl LinearScanPass {
 
                 let mut next_use_pos = vec![
                     (
-                        RegisterPosition::new(PhysicalRegister::RAX, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::RAX, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::RBX, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::RBX, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::RCX, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::RCX, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::RDI, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::RDI, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::RDX, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::RDX, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::RSI, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::RSI, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R8, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R8, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R9, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R9, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R10, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R10, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R11, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R11, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R12, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R12, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R13, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R13, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R14, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R14, Position::MAX),
                         None,
                     ),
                     (
-                        RegisterPosition::new(PhysicalRegister::R15, usize::MAX),
+                        RegisterPosition::new(PhysicalRegister::R15, Position::MAX),
                         None,
                     ),
                 ];
@@ -556,12 +496,11 @@ impl LinearScanPass {
                 for it in active.iter() {
                     let phys_reg = it.phys_reg.unwrap();
 
-                    log::error!("{} & {}", current, it);
                     let next_use_after_current = it
                         .lifetime
                         .accesses()
                         .iter()
-                        .filter(|access| **access >= current.line_min())
+                        .filter(|access| **access >= current.min_position())
                         .min()
                         .unwrap();
 
@@ -570,7 +509,7 @@ impl LinearScanPass {
                         .find(|(pos, _)| pos.phys_reg == phys_reg)
                         .unwrap();
 
-                    pos.line = *next_use_after_current;
+                    pos.position = *next_use_after_current;
                     *interval = Some(it);
                 }
 
@@ -582,7 +521,7 @@ impl LinearScanPass {
                                 .lifetime
                                 .accesses()
                                 .iter()
-                                .filter(|access| **access >= current.line_min())
+                                .filter(|access| **access >= current.min_position())
                                 .min()
                                 .unwrap();
 
@@ -591,14 +530,14 @@ impl LinearScanPass {
                                 .find(|(pos, _)| pos.phys_reg == phys_reg)
                                 .unwrap();
 
-                            pos.line = *next_use_after_current;
+                            pos.position = *next_use_after_current;
                             *interval = Some(it);
                         }
                     }
                 }
 
                 // Choose register based on hightest next_use_pos
-                next_use_pos.sort_by(|(a, _), (b, _)| a.line.cmp(&b.line));
+                next_use_pos.sort_by(|(a, _), (b, _)| a.position.cmp(&b.position));
                 let (pos, it) = next_use_pos.last().unwrap();
                 let phys_reg = pos.phys_reg;
                 let it = it.unwrap();
@@ -609,13 +548,17 @@ impl LinearScanPass {
                     log::trace!(
                         "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
                         it,
-                        current.line_min()
+                        current.min_position()
                     );
                     let mut it_first = active.remove(idx).unwrap();
-                    let mut it_second = it_first.split_before(current.line_min());
+                    let mut it_second = it_first.split_before(current.min_position());
 
-                    it_first.move_to_mem = true;
-                    it_second.move_from_mem = true;
+                    let spill_slot = func.allocate_symbol(8, 8);
+
+                    assert!(it_first.move_to_mem.is_none());
+                    it_first.move_to_mem = Some(spill_slot.clone());
+                    assert!(it_second.move_to_mem.is_none());
+                    it_second.move_from_mem = Some(spill_slot.clone());
 
                     unhandled.push_back(it_first);
                     unhandled.push_back(it_second);
@@ -637,13 +580,17 @@ impl LinearScanPass {
                     log::trace!(
                         "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
                         it,
-                        current.line_min()
+                        current.min_position()
                     );
                     let mut it_first = inactive.remove(idx).unwrap();
-                    let mut it_second = it_first.split_before(current.line_min());
+                    let mut it_second = it_first.split_before(current.min_position());
 
-                    it_first.move_to_mem = true;
-                    it_second.move_from_mem = true;
+                    let spill_slot = func.allocate_symbol(8, 8);
+
+                    assert!(it_first.move_to_mem.is_none());
+                    it_first.move_to_mem = Some(spill_slot.clone());
+                    assert!(it_second.move_to_mem.is_none());
+                    it_second.move_from_mem = Some(spill_slot.clone());
 
                     unhandled.push_back(it_first);
                     unhandled.push_back(it_second);
@@ -660,7 +607,7 @@ impl LinearScanPass {
                 } else {
                     panic!();
                 }
-            } else if current.line_max() < reg.line {
+            } else if current.max_position() < reg.position {
                 log::trace!(
                     "Step 3.4.2 for Linear Scan: Physical registers {} for {} in line {}",
                     reg.phys_reg,
@@ -699,56 +646,46 @@ impl LinearScanPass {
         let mut intervals = Vec::new();
         intervals.extend(active.into_iter());
         intervals.extend(handled.into_iter());
-        self.intervals.insert(func.identifier.clone(), intervals);
+        self.intervals
+            .insert(func.identifier().to_string(), intervals);
     }
 
     #[allow(unused_labels)]
     fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
         let _ = jit;
 
-        // Collect size/alignment information for each PHI destination operand
-        let mut size_alignment_regs = Vec::new();
-        for basic_block in func.basic_blocks() {
-            for phi in basic_block.phi() {
-                let dst = match phi.get_dst().unwrap() {
-                    Operand::VirtualRegister(reg) => reg,
-                    _ => panic!(),
-                };
-
-                let tmp = (dst.size, dst.size);
-                size_alignment_regs.push(tmp);
+        // Collect physcial register for each PHI destination operand
+        let mut phi_dst_operands = Vec::new();
+        let intervals = self.intervals.get(func.identifier()).unwrap();
+        for successor in func.basic_blocks() {
+            for phi in successor.phi() {
+                phi_dst_operands.push(phi.get_dst().unwrap());
             }
         }
 
         // Allocate a new temporary value for each PHI destination operand
-        let mut tmps = Vec::new();
-        for (size, alignment) in size_alignment_regs {
-            let tmp = func.allocate_symbol(size, alignment);
-            tmps.push(tmp);
+        let mut phi_spill_slots = BTreeMap::new();
+        for phi_dst_operand in phi_dst_operands {
+            let spill_slot = func.allocate_symbol(8, 8);
+            phi_spill_slots.insert(phi_dst_operand, spill_slot);
         }
-        tmps.reverse();
 
-        // Iterate over all basic blocks and consider them as a potential successor
-        let mut insertions = Vec::new();
-        let intervals = self.intervals.get(&func.identifier).unwrap();
         for successor in func.basic_blocks() {
             // Iterate over every PHI function associated with successor
             for phi in successor.phi() {
                 let dst = phi.get_dst().unwrap();
-                let dst_virt = match dst {
-                    Operand::VirtualRegister(reg) => reg,
-                    _ => panic!(),
-                };
-                let dst_phys = intervals
+                let tmp = Operand::LocalSymbol(phi_spill_slots.get(&dst).unwrap().clone());
+
+                // Find physical register for dst
+                let dst = intervals
                     .iter()
                     .find(|interval| {
-                        dst_virt == interval.virt_reg && interval.covers(successor.first_line())
+                        matches!(&dst, Operand::VirtualRegister(dst) if *dst == interval.virt_reg)
+                            && interval.covers(successor.first_position())
                     })
                     .map(|interval| interval.phys_reg.unwrap())
                     .unwrap();
-                let dst_phys = dst_phys.resize(dst_virt.size as usize);
-
-                let tmp = tmps.pop().unwrap();
+                let dst = Operand::PhysicalRegister(dst.resize(8));
 
                 for (predecessor_label, src) in phi.get_srcs() {
                     let predecessor = func.basic_block_by_label(predecessor_label);
@@ -759,48 +696,30 @@ impl LinearScanPass {
                                 .iter()
                                 .find(|interval| {
                                     *src_virt == interval.virt_reg
-                                        && interval.covers(predecessor.last_line())
+                                        && interval.covers(predecessor.last_position())
                                 })
                                 .map(|interval| interval.phys_reg.unwrap())
                                 .unwrap();
-                            let src_phys = src_phys.resize(src_virt.size as usize);
+                            let src_phys = src_phys.resize(8);
                             Operand::PhysicalRegister(src_phys)
                         }
                         x => x.clone(),
                     };
 
-                    let insertion = Insertion {
-                        basic_block: predecessor.get_id(),
-                        line: predecessor.last_line(),
-                        instruction: Instruction::Mov(Mov::new(
-                            src,
-                            Operand::LocalSymbol(tmp.clone()),
-                        )),
-                    };
-                    insertions.push(insertion);
+                    let update = Update::Insertion(Insertion::new(
+                        predecessor.last_position(),
+                        Instruction::Mov(Mov::new(src, tmp.clone())),
+                    ));
+                    self.patching.add_update(update);
                 }
 
-                let insertion = Insertion {
-                    basic_block: successor.get_id(),
-                    line: successor.first_line() + 1,
-                    instruction: Instruction::Mov(Mov::new(
-                        Operand::LocalSymbol(tmp.clone()),
-                        Operand::PhysicalRegister(dst_phys),
-                    )),
-                };
-                insertions.push(insertion);
+                let update = Update::Insertion(Insertion::new(
+                    successor.first_position() + 1usize,
+                    Instruction::Mov(Mov::new(tmp.clone(), dst)),
+                ));
+                self.patching.add_update(update);
             }
         }
-
-        match self.insertions.get_mut(&func.identifier) {
-            Some(i) => {
-                i.extend(insertions.into_iter());
-            }
-            None => {
-                let insertions = VecDeque::from(insertions);
-                self.insertions.insert(func.identifier.clone(), insertions);
-            }
-        };
     }
 
     fn assign_phys_reg(&mut self, func: &mut Function) {
@@ -810,7 +729,7 @@ impl LinearScanPass {
         for virt_reg in func.virtual_registers() {
             virt_to_phys.insert(virt_reg.clone(), Vec::new());
         }
-        for interval in self.intervals.get(&func.identifier).unwrap().iter() {
+        for interval in self.intervals.get(func.identifier()).unwrap().iter() {
             let virt_reg = &interval.virt_reg;
             let phys_reg: PhysicalRegister = match interval.phys_reg.as_ref() {
                 Some(phys_reg) => *phys_reg,
@@ -824,9 +743,12 @@ impl LinearScanPass {
         }
 
         // Update instructions
+        let function_idx = func.get_idx();
         for basic_block in func.basic_blocks_mut() {
+            let basic_block_id = basic_block.get_id();
             for instruction in basic_block.instructions_mut() {
-                let line = instruction.get_idx();
+                let instruction_idx = instruction.get_idx();
+                let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
                 match instruction {
                     crate::instructions::instruction::Instruction::Add(add) => {
@@ -834,7 +756,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -847,7 +769,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -861,7 +783,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -874,7 +796,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -888,7 +810,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -901,7 +823,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -916,7 +838,7 @@ impl LinearScanPass {
                                 let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                                 let (phys_reg, _) = phys_regs_per_range
                                     .iter()
-                                    .find(|(_, range)| range.contains(line))
+                                    .find(|(_, range)| range.contains(position))
                                     .unwrap()
                                     .clone();
 
@@ -933,7 +855,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -948,7 +870,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -961,7 +883,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -975,7 +897,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -988,7 +910,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1002,7 +924,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1016,7 +938,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1031,7 +953,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1044,7 +966,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1058,7 +980,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1074,7 +996,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1088,7 +1010,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1103,7 +1025,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1117,7 +1039,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1133,7 +1055,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1147,7 +1069,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1162,7 +1084,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1176,7 +1098,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1192,7 +1114,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1206,7 +1128,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1221,7 +1143,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1235,7 +1157,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1251,7 +1173,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1264,7 +1186,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1278,7 +1200,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1293,7 +1215,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1308,7 +1230,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1322,7 +1244,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1337,7 +1259,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1351,7 +1273,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1363,48 +1285,44 @@ impl LinearScanPass {
                         }
                     }
                     crate::instructions::instruction::Instruction::Ret(ret) => {
-                        if let Some(Operand::Immediate(immediate)) = ret.get_src().clone() {
-                            let phys_reg = PhysicalRegister::resize(
-                                PhysicalRegister::RAX,
-                                immediate.size() as usize,
-                            );
-                            ret.set_src(Some(Operand::PhysicalRegister(phys_reg)));
-                        } else if let Some(Operand::VirtualRegister(virt_reg)) =
-                            ret.get_src().clone()
-                        {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(line))
-                                .unwrap()
-                                .clone();
+                        match ret.get_src() {
+                            None => { /* Nothing to do here ! */ }
+                            Some(Operand::Immediate(_)) => { /* Nothing to do here! */ }
+                            Some(Operand::VirtualRegister(virt_reg)) => {
+                                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                                let (phys_reg, _) = phys_regs_per_range
+                                    .iter()
+                                    .find(|(_, range)| range.contains(position))
+                                    .unwrap()
+                                    .clone();
 
-                            let phys_reg =
-                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
-                            ret.set_src(Some(Operand::PhysicalRegister(phys_reg)));
-                        } else if let Some(Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b)) =
-                            ret.get_src().clone()
-                        {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg_a).unwrap();
-                            let (phys_reg_a, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(line))
-                                .unwrap()
-                                .clone();
-                            let phys_reg_a =
-                                PhysicalRegister::resize(phys_reg_a, virt_reg_a.size as usize);
+                                let phys_reg =
+                                    PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                                ret.set_src(Some(Operand::PhysicalRegister(phys_reg)));
+                            }
+                            Some(Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b)) => {
+                                let phys_regs_per_range = virt_to_phys.get(&virt_reg_a).unwrap();
+                                let (phys_reg_a, _) = phys_regs_per_range
+                                    .iter()
+                                    .find(|(_, range)| range.contains(position))
+                                    .unwrap()
+                                    .clone();
+                                let phys_reg_a =
+                                    PhysicalRegister::resize(phys_reg_a, virt_reg_a.size as usize);
 
-                            let (phys_reg_b, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(line))
-                                .unwrap()
-                                .clone();
-                            let phys_reg_b =
-                                PhysicalRegister::resize(phys_reg_b, virt_reg_b.size as usize);
+                                let (phys_reg_b, _) = phys_regs_per_range
+                                    .iter()
+                                    .find(|(_, range)| range.contains(position))
+                                    .unwrap()
+                                    .clone();
+                                let phys_reg_b =
+                                    PhysicalRegister::resize(phys_reg_b, virt_reg_b.size as usize);
 
-                            ret.set_src(Some(Operand::PhysicalRegisterPair(
-                                phys_reg_a, phys_reg_b,
-                            )));
+                                ret.set_src(Some(Operand::PhysicalRegisterPair(
+                                    phys_reg_a, phys_reg_b,
+                                )));
+                            }
+                            _ => panic!(),
                         }
                     }
                     crate::instructions::instruction::Instruction::Unreachable(_) => {
@@ -1415,7 +1333,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1428,7 +1346,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1442,7 +1360,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1456,7 +1374,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1470,7 +1388,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1483,7 +1401,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1497,7 +1415,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1510,7 +1428,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1524,7 +1442,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1537,7 +1455,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1552,7 +1470,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1564,7 +1482,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1575,7 +1493,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1588,7 +1506,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1599,7 +1517,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1612,7 +1530,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1624,7 +1542,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1635,7 +1553,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1646,7 +1564,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1657,7 +1575,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1670,7 +1588,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1684,7 +1602,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1700,7 +1618,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1714,7 +1632,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1729,7 +1647,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1744,7 +1662,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1761,7 +1679,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1775,7 +1693,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1791,7 +1709,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1805,7 +1723,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1820,7 +1738,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1835,7 +1753,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1852,7 +1770,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1866,7 +1784,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1882,7 +1800,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1896,7 +1814,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1911,7 +1829,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1926,7 +1844,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1942,7 +1860,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1956,7 +1874,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1971,7 +1889,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -1985,7 +1903,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -2001,7 +1919,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -2015,7 +1933,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -2030,7 +1948,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -2044,7 +1962,7 @@ impl LinearScanPass {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
-                                .find(|(_, range)| range.contains(line))
+                                .find(|(_, range)| range.contains(position))
                                 .unwrap()
                                 .clone();
 
@@ -2077,250 +1995,74 @@ impl LinearScanPass {
         }
     }
 
-    fn save_restore_callee_reg(&mut self, func: &mut Function) {
-        let insertions = match self.insertions.get_mut(&func.identifier) {
-            Some(insertions) => insertions,
-            None => {
-                let insertions = VecDeque::new();
-                self.insertions.insert(func.identifier.clone(), insertions);
-                self.insertions.get_mut(&func.identifier).unwrap()
-            }
-        };
-
-        let mut used_callee_reg = BTreeSet::new();
-        for interval in self.intervals.get(&func.identifier).unwrap().iter() {
-            if let Some(phys_reg) = interval.phys_reg {
-                // Skip any non callee-saved registers
-                if !phys_reg.is_callee_saved() {
-                    continue;
-                }
-
-                let phys_reg = PhysicalRegister::resize(phys_reg, 8);
-                used_callee_reg.insert(phys_reg);
-            }
-        }
-
-        for phys_reg in used_callee_reg {
-            log::debug!(
-                "Step 1 for Save/restore routine: Add routines handling {} for function \"{}\"",
-                phys_reg,
-                func.identifier
-            );
-
-            let symbol = Operand::LocalSymbol(func.allocate_symbol(8, 8));
-            let phys_reg = Operand::PhysicalRegister(phys_reg);
-            let saving_mov = Instruction::Mov(Mov::new(phys_reg.clone(), symbol.clone()));
-            let restoring_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
-
-            // Add save routine for function entry
-            if let Some(basic_block) = func.regular_basic_blocks_mut().next() {
-                let line = basic_block.first_line() + 1;
-                let insertion = Insertion {
-                    basic_block: basic_block.get_id(),
-                    line,
-                    instruction: saving_mov,
-                };
-                insertions.push_back(insertion);
-            }
-
-            // Add restore routine for each function exit
-            for basic_block in func.regular_basic_blocks_mut() {
-                if let Some(Instruction::Ret(ret)) = basic_block.instructions().last() {
-                    let line = ret.get_idx();
-                    let insertion = Insertion {
-                        basic_block: basic_block.get_id(),
-                        line,
-                        instruction: restoring_mov.clone(),
-                    };
-                    insertions.push_back(insertion);
-                }
-            }
-        }
-    }
-
-    fn save_restore_caller_reg(&mut self, func: &mut Function) {
-        let intervals = self.intervals.get(&func.identifier).unwrap();
-        let call_locations = self.call_locations.get(&func.identifier).unwrap();
-
-        let insertions = match self.insertions.get_mut(&func.identifier) {
-            Some(insertions) => insertions,
-            None => {
-                let insertions = VecDeque::new();
-                self.insertions.insert(func.identifier.clone(), insertions);
-                self.insertions.get_mut(&func.identifier).unwrap()
-            }
-        };
-
-        for call_location in call_locations {
-            for interval in intervals {
-                let phys_reg = interval.phys_reg.unwrap();
-
-                if !phys_reg.is_caller_saved() {
-                    continue;
-                }
-
-                if !(interval.line_min() < *call_location && *call_location < interval.line_max()) {
-                    continue;
-                }
-
-                log::debug!(
-                    "Step 2 for Save/restore routine: Add routines handling {} for function \"{}\"",
-                    phys_reg,
-                    func.identifier
-                );
-
-                let symbol = Operand::LocalSymbol(func.allocate_symbol(8, 8));
-                let phys_reg = Operand::PhysicalRegister(phys_reg);
-                let saving_mov = Instruction::Mov(Mov::new(phys_reg.clone(), symbol.clone()));
-                let restoring_mov = Instruction::Mov(Mov::new(symbol, phys_reg));
-
-                let basic_block = func.basic_block_by_line(*call_location);
-
-                let insertion = Insertion {
-                    basic_block: basic_block.get_id(),
-                    line: *call_location,
-                    instruction: saving_mov,
-                };
-                insertions.push_back(insertion);
-
-                let insertion = Insertion {
-                    basic_block: basic_block.get_id(),
-                    line: *call_location + 1,
-                    instruction: restoring_mov,
-                };
-                insertions.push_back(insertion);
-            }
-        }
-    }
-
-    fn insert_spill_moves(&mut self, func: &mut Function) {
-        let intervals = self.intervals.get(&func.identifier).unwrap();
-        let insertions = match self.insertions.get_mut(&func.identifier) {
-            Some(insertions) => insertions,
-            None => {
-                let insertions = VecDeque::new();
-                self.insertions.insert(func.identifier.clone(), insertions);
-                self.insertions.get_mut(&func.identifier).unwrap()
-            }
-        };
-
-        // Iterate over intervals and check for spill-slots
-        let mut spill_slots = BTreeMap::new();
-        for interval in intervals.iter() {
-            // Skip every
-            if !interval.move_to_mem && !interval.move_from_mem {
-                continue;
-            }
-            let virt_reg = &interval.virt_reg;
-            let phys_reg = interval.phys_reg.unwrap();
-
-            // Get spill slot
-            let spill_slot = match spill_slots.get(&virt_reg) {
-                Some(spill_slot) => spill_slot,
-                None => {
-                    // Allocate fresh spill slot
-                    let spill_slot = func.allocate_symbol(8, 8);
-                    spill_slots.insert(virt_reg, spill_slot);
-                    spill_slots.get(&virt_reg).unwrap()
-                }
-            };
-
-            if interval.move_to_mem {
-                log::debug!(
-                    "Step 1 of Inserting Spill Moves: Store {} to {} after {}",
-                    phys_reg,
-                    spill_slot,
-                    interval.line_max()
-                );
-
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::PhysicalRegister(phys_reg),
-                    Operand::LocalSymbol(spill_slot.clone()),
-                ));
-                let line = interval.line_max() + 1;
-                let basic_block = func.basic_block_by_line(line).get_id();
-
-                let insertion = Insertion {
-                    basic_block,
-                    line,
-                    instruction,
-                };
-
-                insertions.push_back(insertion);
-            }
-
-            if interval.move_from_mem {
-                log::debug!(
-                    "Step 2 of Inserting Spill Moves: Store {} to {} after {}",
-                    phys_reg,
-                    spill_slot,
-                    interval.line_min()
-                );
-
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::LocalSymbol(spill_slot.clone()),
-                    Operand::PhysicalRegister(phys_reg),
-                ));
-                let line = interval.line_min();
-                let basic_block = func.basic_block_by_line(line).get_id();
-
-                let insertion = Insertion {
-                    basic_block,
-                    line,
-                    instruction,
-                };
-
-                insertions.push_back(insertion);
-            }
-        }
-    }
-
-    fn apply_movs(&mut self, func: &mut Function) {
-        let mut insertions = match self.insertions.remove(&func.identifier) {
-            Some(insertions) => insertions,
-            None => return,
-        };
-        insertions.make_contiguous().sort();
-
-        // Step 1: Update lines based on position in mappings array
-        log::debug!("Step 1 of MOV insertions: Correct lines of each individual update");
-        let num_insertions = insertions.len();
-        let mut outer_loop_idx = 0;
-        while outer_loop_idx < num_insertions {
-            let curr_basic_block = insertions[outer_loop_idx].basic_block;
-
-            let mut offset = 1;
-            let mut inner_loop_idx = outer_loop_idx + 1;
-            while inner_loop_idx < num_insertions {
-                let next_basic_block = insertions[inner_loop_idx].basic_block;
-                if curr_basic_block == next_basic_block {
-                    insertions[inner_loop_idx].line += offset;
-                    offset += 1;
-                } else {
-                    break;
-                }
-
-                inner_loop_idx += 1;
-                outer_loop_idx += 1;
-            }
-
-            outer_loop_idx += 1;
-        }
-
-        // Step 2: Insert `mov`s
-        log::debug!("Step 2 of MOV Insertion: Insert mov instructions");
-        for (i, insertion) in insertions.into_iter().enumerate() {
-            log::trace!("Step 2.{} of MOV Insertion: Insert {}", i, insertion);
-            let basic_block = func.basic_block_by_id_mut(insertion.basic_block);
-            basic_block.insert_instruction(insertion.line, insertion.instruction);
-            basic_block.update_line_numbers();
-        }
-    }
-
     fn remove_phis(&self, func: &mut Function) {
         log::debug!("Step 1 of PHI Removeal: Remove all phi functions");
         for basic_block in func.basic_blocks_mut() {
             basic_block.resolve_phi();
+        }
+    }
+
+    fn update_lifetimes(&self, jit: &mut JITCompiler) {
+        let mut lifetimes_per_function = BTreeMap::new();
+        // Iterate over every function
+        for function_identifier in jit.lifetimes.keys() {
+            let mut lifetimes = Lifetimes::new();
+
+            // Iterate over every interval associated with the function
+            let intervals = self.intervals.get(function_identifier).unwrap();
+            for interval in intervals {
+                let mut lifetime = interval.lifetime.clone();
+                lifetime.set_operand(Operand::PhysicalRegister(interval.phys_reg.unwrap()));
+                lifetimes.add_lifetime(lifetime);
+            }
+
+            lifetimes_per_function.insert(function_identifier.clone(), lifetimes);
+        }
+
+        jit.lifetimes = lifetimes_per_function;
+    }
+
+    fn insert_spill_moves(&mut self, func: &mut Function) {
+        let intervals = self.intervals.get(func.identifier()).unwrap();
+
+        // Iterate over intervals and check for spill-slots
+        for interval in intervals.iter() {
+            let phys_reg = interval.phys_reg.unwrap();
+
+            if let Some(spill_slot) = &interval.move_to_mem {
+                log::debug!(
+                    "Step 1 of Inserting Spill Moves: Store {} to {} after {}",
+                    phys_reg,
+                    spill_slot,
+                    interval.max_position()
+                );
+
+                let instruction = Instruction::Mov(Mov::new(
+                    Operand::PhysicalRegister(phys_reg),
+                    Operand::LocalSymbol(spill_slot.clone()),
+                ));
+                let position = interval.max_position() + 1usize;
+                let update = Update::Insertion(Insertion::new(position, instruction));
+
+                self.patching.add_update(update);
+            }
+
+            if let Some(spill_slot) = &interval.move_from_mem {
+                log::debug!(
+                    "Step 2 of Inserting Spill Moves: Store {} to {} after {}",
+                    spill_slot,
+                    phys_reg,
+                    interval.min_position()
+                );
+
+                let instruction = Instruction::Mov(Mov::new(
+                    Operand::LocalSymbol(spill_slot.clone()),
+                    Operand::PhysicalRegister(phys_reg),
+                ));
+                let position = interval.min_position();
+                let update = Update::Insertion(Insertion::new(position, instruction));
+                self.patching.add_update(update);
+            }
         }
     }
 }
@@ -2348,64 +2090,49 @@ impl Pass for LinearScanPass {
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         log::debug!("Perform Linear Scan Algorithm");
 
+        // Step 1: Run Linear Scan on every function
         let mut updated_functions = Vec::new();
         while let Some(mut func) = jit.lowered_functions.pop_first() {
-            // Step 0: Reset state
-            *self = LinearScanPass::new();
-
-            // Step 1: Identify all call statements
-            log::debug!("Find call statements for \"{}\"", func.identifier);
-            self.find_calls(&mut func);
-
-            // Step 2: Run linear scan
-            log::debug!("Running Linear Scan on \"{}\"", func.identifier);
+            // Step 1.1: Run linear scan
+            log::debug!("Running Linear Scan on \"{}\"", func.identifier());
             self.linear_scan(jit, &mut func);
 
-            // Step 3: Assign physical registers
+            // Step 1.2: Assign physical registers
             log::debug!(
                 "Assign allocated physical register to \"{}\"",
-                func.identifier
+                func.identifier()
             );
             self.assign_phys_reg(&mut func);
 
-            // Step 4: Add movs to resolve SSA form
-            log::debug!("Add mov to resolve SSA form of \"{}\"", func.identifier);
+            // Step 1.3: Add movs to resolve SSA form
+            log::debug!("Add movs to resolve SSA form of \"{}\"", func.identifier());
             self.resolve_ssa(jit, &mut func);
 
-            // Step 5: Add save/restore routine for callee-saved registers
-            log::debug!(
-                "Add save/restore routine for callee-saved registers of \"{}\"",
-                func.identifier
-            );
-            self.save_restore_callee_reg(&mut func);
-
-            // Step 6: Add save/restore routine for caller_saved registers
-            log::debug!(
-                "Add save/restore routine for caller_saved registers of \"{}\"",
-                func.identifier
-            );
-            self.save_restore_caller_reg(&mut func);
-
-            // Step 7: Add movs operations
+            // Step 1.4: Add movs operations
             log::debug!(
                 "Insert required moves for spill operation in \"{}\"",
-                func.identifier
+                func.identifier()
             );
             self.insert_spill_moves(&mut func);
 
-            // Step 8: Apply mov insertions
-            log::debug!("Apply mov insertions for \"{}\"", func.identifier);
-            self.apply_movs(&mut func);
-
-            // Step 9: Remove all phi instructions
+            // Step 1.5: Remove all phi instructions
+            log::debug!(
+                "Remove all PHI functions to resolve SSA form of \"{}\"",
+                func.identifier()
+            );
             self.remove_phis(&mut func);
 
-            // Mark function as processed
             updated_functions.push(func);
         }
-
-        // Re-add function to JIT
         jit.lowered_functions.extend(updated_functions.into_iter());
+
+        // Step 2: Use physical register in lifetime information
+        log::debug!("Set phsycial registers in lifetime analysis");
+        self.update_lifetimes(jit);
+
+        // Step 3: Apply updates
+        log::debug!("Apply updates to finialize linear scan");
+        self.patching.apply_updates(jit);
 
         Ok(())
     }

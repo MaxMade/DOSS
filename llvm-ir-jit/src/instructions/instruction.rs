@@ -118,13 +118,141 @@ impl Display for Instruction {
     }
 }
 
+/// Unique instruction index in scope of a
+/// [`BasicBlock`](crate::instructions::basic_block::BasicBlock).
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct InstructionIndex(usize);
+
+impl InstructionIndex {
+    /// Minimal [`InstructionIndex`] possible.
+    pub const MIN: Self = Self(usize::MIN);
+
+    /// Maximal [`InstructionIndex`] possible.
+    pub const MAX: Self = Self(usize::MAX);
+
+    /// Create a new [`InstructionIndex`].
+    pub const fn new(index: usize) -> Self {
+        Self(index)
+    }
+}
+
+impl Display for InstructionIndex {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
+
+impl core::ops::AddAssign<usize> for InstructionIndex {
+    fn add_assign(&mut self, rhs: usize) {
+        if cfg!(debug_assertions) {
+            self.0 = self.0.checked_add(rhs).unwrap();
+        } else {
+            self.0 += rhs;
+        }
+    }
+}
+
+impl core::ops::SubAssign<usize> for InstructionIndex {
+    fn sub_assign(&mut self, rhs: usize) {
+        if cfg!(debug_assertions) {
+            self.0 = self.0.checked_sub(rhs).unwrap();
+        } else {
+            self.0 -= rhs;
+        }
+    }
+}
+
+impl core::ops::Add<usize> for InstructionIndex {
+    type Output = Self;
+
+    fn add(mut self, rhs: usize) -> Self::Output {
+        self += rhs;
+        self
+    }
+}
+
+impl core::ops::Sub<usize> for InstructionIndex {
+    type Output = Self;
+
+    fn sub(mut self, rhs: usize) -> Self::Output {
+        self -= rhs;
+        self
+    }
+}
+
+impl From<InstructionIndex> for usize {
+    fn from(value: InstructionIndex) -> Self {
+        value.0
+    }
+}
+
+impl core::ops::AddAssign<isize> for InstructionIndex {
+    fn add_assign(&mut self, rhs: isize) {
+        if cfg!(debug_assertions) {
+            if rhs.is_positive() {
+                self.0 = self.0.checked_add(usize::try_from(rhs).unwrap()).unwrap();
+            } else {
+                self.0 = self.0.checked_sub(usize::try_from(-rhs).unwrap()).unwrap();
+            }
+        } else {
+            if rhs.is_positive() {
+                self.0 += usize::try_from(rhs).unwrap();
+            } else {
+                self.0 -= usize::try_from(-rhs).unwrap();
+            }
+        }
+    }
+}
+
+impl core::ops::SubAssign<isize> for InstructionIndex {
+    fn sub_assign(&mut self, rhs: isize) {
+        if cfg!(debug_assertions) {
+            if rhs.is_positive() {
+                self.0 = self.0.checked_sub(usize::try_from(rhs).unwrap()).unwrap();
+            } else {
+                self.0 = self.0.checked_add(usize::try_from(-rhs).unwrap()).unwrap();
+            }
+        } else {
+            if rhs.is_positive() {
+                self.0 -= usize::try_from(rhs).unwrap();
+            } else {
+                self.0 += usize::try_from(-rhs).unwrap();
+            }
+        }
+    }
+}
+
+impl core::ops::Add<isize> for InstructionIndex {
+    type Output = Self;
+
+    fn add(mut self, rhs: isize) -> Self::Output {
+        self += rhs;
+        self
+    }
+}
+
+impl core::ops::Sub<isize> for InstructionIndex {
+    type Output = Self;
+
+    fn sub(mut self, rhs: isize) -> Self::Output {
+        self -= rhs;
+        self
+    }
+}
+
+impl From<InstructionIndex> for isize {
+    fn from(value: InstructionIndex) -> Self {
+        Self::try_from(value.0).unwrap()
+    }
+}
+
 /// Convinient trait covering lowered instructions.
 pub trait LoweredInstruction {
     /// Return (0-based) index of instruction within the surrounding function.
-    fn get_idx(&self) -> usize;
+    fn get_idx(&self) -> InstructionIndex;
 
     /// Set (0-based) index of instruction within the surrounding function..
-    fn set_idx(&mut self, idx: usize);
+    fn set_idx(&mut self, idx: InstructionIndex);
 
     /// Get destination operand (if any).
     fn get_dst(&self) -> Option<Operand>;
@@ -174,7 +302,7 @@ impl LoweredInstruction for Instruction {
         }
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         match self {
             Instruction::Add(instruction) => instruction.get_idx(),
             Instruction::And(instruction) => instruction.get_idx(),
@@ -205,7 +333,7 @@ impl LoweredInstruction for Instruction {
         }
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         match self {
             Instruction::Add(instruction) => instruction.set_idx(idx),
             Instruction::And(instruction) => instruction.set_idx(idx),

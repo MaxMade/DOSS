@@ -2,13 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `UDIV` instructions
 #[derive(Debug, Clone)]
 pub struct UDiv {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// (Lower) Dividend operand.
     lower_dividend: Operand,
@@ -44,7 +45,7 @@ impl UDiv {
         remainder: Operand,
     ) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             lower_dividend,
             upper_dividend,
             divisor,
@@ -109,11 +110,11 @@ impl LoweredInstruction for UDiv {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
@@ -137,7 +138,7 @@ impl LoweredInstruction for UDiv {
 /// `SDIV` instructions
 #[derive(Debug, Clone)]
 pub struct SDiv {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// (Lower) Dividend operand.
     lower_dividend: Operand,
@@ -173,7 +174,7 @@ impl SDiv {
         remainder: Operand,
     ) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             lower_dividend,
             upper_dividend,
             divisor,
@@ -238,11 +239,11 @@ impl LoweredInstruction for SDiv {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
