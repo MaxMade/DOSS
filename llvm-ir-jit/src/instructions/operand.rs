@@ -57,6 +57,28 @@ impl Operand {
             Operand::Blob(_) => Err(()),
         }
     }
+
+    /// Get alignment of [`Operand`].
+    pub fn try_alignment(&self) -> Result<usize, ()> {
+        match self {
+            Operand::LocalSymbol(symbol) => Ok(symbol.alignment()),
+            Operand::GlobalSymbol(symbol) => Ok(symbol.alignment()),
+            Operand::FunctionSymbol(_) => Err(()),
+            Operand::Label(_) => Err(()),
+            Operand::Immediate(immediate) => Ok(immediate.size()),
+            Operand::VirtualRegister(virt_reg) => Ok(virt_reg.size()),
+            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                Ok(virt_reg_a.size() + virt_reg_b.size())
+            }
+            Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b) => {
+                Ok(phys_reg_a.size() + phys_reg_b.size())
+            }
+            Operand::PhysicalRegister(phs_reg) => Ok(phs_reg.size()),
+            Operand::VirtualRegisterIndirect(_) => Err(()),
+            Operand::PhysicalRegisterIndirect(_) => Err(()),
+            Operand::Blob(_) => Err(()),
+        }
+    }
 }
 
 impl Display for Operand {
@@ -107,6 +129,11 @@ impl LocalSymbol {
     /// Get size of [`LocalSymbol`] in bytes.
     pub fn size(&self) -> usize {
         self.size as usize
+    }
+
+    /// Get alignment of [`LocalSymbol`].
+    pub fn alignment(&self) -> usize {
+        self.alignment as usize
     }
 }
 
@@ -180,6 +207,11 @@ impl GlobalSymbol {
     /// Get size of [`GlobalSymbol`] in bytes.
     pub fn size(&self) -> usize {
         self.size as usize
+    }
+
+    /// Get alignment of [`GlobalSymbol`].
+    pub fn alignment(&self) -> usize {
+        self.alignment as usize
     }
 }
 

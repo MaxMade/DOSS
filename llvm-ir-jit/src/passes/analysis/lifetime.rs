@@ -1,11 +1,12 @@
 //! Analysis pass to identify lifetime of virtual registers.
 //!
-//! Based on `Linear Scan Register Allocation on SSA Form` of Wimmer et al.
+//! Based on `Positionar Scan Register Allocation on SSA Form` of Wimmer et al.
 
 use core::borrow::Borrow;
 use core::fmt::Display;
 use core::mem;
 
+use alloc::collections::btree_set::Iter;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::string::ToString;
@@ -13,26 +14,27 @@ use alloc::vec::Vec;
 
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
+use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
+use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
+use crate::instructions::position::Position;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
-/// `i`th (starting at `0`) instruction of the function.
-pub type Line = usize;
-
 /// Abstraction of lifetime range
 #[derive(Debug, Clone, Copy)]
 pub struct Range {
     /// Start of range (inclusive)
-    from: Line,
+    from: Position,
     /// End of range (inclusive)
-    to: Line,
+    to: Position,
 }
 
 impl Display for Range {
@@ -63,46 +65,50 @@ impl Ord for Range {
 
 impl Range {
     /// Create a new range
-    pub fn new(from: Line, to: Line) -> Self {
+    pub fn new(from: Position, to: Position) -> Self {
         Self { from, to }
     }
 
     /// Get (inclusive) `from`.
-    pub fn get_from(&self) -> Line {
+    pub fn get_from(&self) -> Position {
         self.from.clone()
     }
 
     /// Set (inclusive) `from`.
-    pub fn set_from(&mut self, from: Line) {
+    pub fn set_from(&mut self, from: Position) {
         self.from = from;
     }
 
     /// Get (inclusive) `to`.
-    pub fn get_to(&self) -> Line {
+    pub fn get_to(&self) -> Position {
         self.to.clone()
     }
 
     /// Set (inclusive) `to`.
-    pub fn set_to(&mut self, to: Line) {
+    pub fn set_to(&mut self, to: Position) {
         self.to = to;
     }
 
     /// Check if `self` covers `line`.
-    pub fn contains(&self, line: Line) -> bool {
+    pub fn contains(&self, line: Position) -> bool {
         self.from <= line && line <= self.to
     }
 
     /// Check if `self` overlaps with `other`.
     pub fn overlaps(&self, other: &Self) -> bool {
-        usize::max(self.from, other.from) <= usize::min(self.to, other.to)
+        Position::max(self.from, other.from) <= Position::min(self.to, other.to)
     }
 
     /// Check if `self` overlaps with `other` or are at least adjecent.
     pub fn overlaps_or_adjecent(&self, other: &Self) -> bool {
-        let max_from = isize::try_from(usize::max(self.from, other.from)).unwrap();
-        let min_to = isize::try_from(usize::min(self.to, other.to)).unwrap();
+        let max_from = Position::max(self.from, other.from);
+        let min_to = Position::min(self.to, other.to);
 
-        max_from - min_to <= 1
+        assert!(max_from.function() == min_to.function());
+        assert!(max_from.function() == min_to.function());
+
+        // max_from - min_to <= 1
+        max_from.instruction() <= min_to.instruction() + 1usize
     }
 }
 
@@ -120,31 +126,53 @@ impl Lifetimes {
         }
     }
 
-    /// Add a new [`Lifetime`] information for a single [`VirtualRegister`].
+    /// Add a new [`Lifetime`] information.
     pub fn add_lifetime(&mut self, lifetime: Lifetime) {
         self.life_times.insert(lifetime);
     }
 
-    /// Get a slice of all known lifetimes
-    pub fn lifetime(&self, virt_reg: &VirtualRegister) -> &Lifetime {
-        self.life_times.get(virt_reg).unwrap()
+    /// Get a slice of all known lifetimes for a [`VirtualRegister`].
+    pub fn try_get_lifetime_for_virt_reg(&self, virt_reg: &VirtualRegister) -> Option<&Lifetime> {
+        self.life_times
+            .get(&Operand::VirtualRegister(virt_reg.clone()))
+    }
+
+    /// Get a slice of all known lifetimes for a [`PhysicalRegister`].
+    pub fn try_get_lifetime_for_phys_reg(&self, phys_reg: &PhysicalRegister) -> Option<&Lifetime> {
+        self.life_times
+            .get(&Operand::PhysicalRegister(phys_reg.clone()))
+    }
+
+    /// Get a slice of all known lifetimes for a [`Operand`].
+    pub fn get_lifetime(&self, operand: &Operand) -> Option<&Lifetime> {
+        self.life_times.get(operand)
+    }
+
+    /// Remove [`Lifetime`] information.
+    pub fn remove_lifetime(&mut self) -> Option<Lifetime> {
+        self.life_times.pop_first()
+    }
+
+    /// Get an iterator over all [`Lifetime`]s.
+    pub fn lifetimes(&self) -> Iter<Lifetime> {
+        self.life_times.iter()
     }
 }
 
-/// Lifetime information for [`VirtualRegister`].
+/// Lifetime information for [`Operand`] ([`VirtualRegister`]/[`PhysicalRegister`]).
 ///
 /// # TODOs
 /// To prevent bad design decision, the [`Clone`] trait should not be derived.
 #[derive(Debug, Clone)]
 pub struct Lifetime {
-    virt_reg: VirtualRegister,
-    accesses: Vec<Line>,
+    operand: Operand,
+    accesses: Vec<Position>,
     ranges: Vec<Range>,
 }
 
 impl Display for Lifetime {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}: [", self.virt_reg)?;
+        write!(f, "{}: [", self.operand)?;
         for (i, range) in self.ranges.iter().enumerate() {
             write!(f, "{}", range)?;
             if i + 1 < self.ranges.len() {
@@ -157,7 +185,7 @@ impl Display for Lifetime {
 
 impl PartialEq for Lifetime {
     fn eq(&self, other: &Self) -> bool {
-        self.virt_reg.eq(&other.virt_reg)
+        self.operand.eq(&other.operand)
     }
 }
 
@@ -165,45 +193,73 @@ impl Eq for Lifetime {}
 
 impl PartialOrd for Lifetime {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.virt_reg.partial_cmp(&other.virt_reg)
+        self.operand.partial_cmp(&other.operand)
     }
 }
 
 impl Ord for Lifetime {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.virt_reg.cmp(&other.virt_reg)
+        self.operand.cmp(&other.operand)
     }
 }
 
-impl Borrow<VirtualRegister> for Lifetime {
-    fn borrow(&self) -> &VirtualRegister {
-        &self.virt_reg
+impl Borrow<Operand> for Lifetime {
+    fn borrow(&self) -> &Operand {
+        &self.operand
     }
 }
 
 impl Lifetime {
     /// Create a new `[Lifetime]` instance.
-    pub fn new(virt_reg: VirtualRegister) -> Self {
+    pub fn new(operand: Operand) -> Self {
         Self {
-            virt_reg,
+            operand,
             accesses: Vec::new(),
             ranges: Vec::new(),
         }
     }
 
-    /// Get associated virtual register
-    pub fn virt_reg(&self) -> &VirtualRegister {
-        &self.virt_reg
+    /// Get associated [`Operand`].
+    pub fn get_operand(&self) -> &Operand {
+        &self.operand
+    }
+
+    /// Set associated [`Operand`].
+    pub fn set_operand(&mut self, operand: Operand) {
+        self.operand = operand;
+    }
+
+    /// Try to get associated [`VirtualRegister`].
+    pub fn try_get_virt_reg(&self) -> Option<&VirtualRegister> {
+        if let Operand::VirtualRegister(virt_reg) = &self.operand {
+            return Some(virt_reg);
+        }
+
+        None
+    }
+
+    /// Try to get associated [`PhysicalRegister`].
+    pub fn try_get_phys_reg(&self) -> Option<&PhysicalRegister> {
+        if let Operand::PhysicalRegister(phys_reg) = &self.operand {
+            return Some(phys_reg);
+        }
+
+        None
     }
 
     /// Get iterator over all accesses
-    pub fn accesses(&self) -> &[Line] {
+    pub fn accesses(&self) -> &[Position] {
         &self.accesses[..]
     }
 
-    /// Get iterator over all ranges
+    /// Get (immutable) iterator over all ranges
     pub fn ranges(&self) -> &[Range] {
         &self.ranges[..]
+    }
+
+    /// Get (mutable) iterator over all ranges
+    pub fn ranges_mut(&mut self) -> &mut [Range] {
+        &mut self.ranges[..]
     }
 
     /// Add [`Range]` to `[Lifetime]` and merge if necessary.
@@ -219,8 +275,8 @@ impl Lifetime {
                 (Some(_), None) => None,
                 (Some(prev), Some(next)) => {
                     if prev.overlaps_or_adjecent(next) {
-                        let from = Line::min(prev.get_from(), next.get_from());
-                        let to = Line::max(prev.get_to(), next.get_to());
+                        let from = Position::min(prev.get_from(), next.get_from());
+                        let to = Position::max(prev.get_to(), next.get_to());
 
                         self.ranges[i].set_from(from);
                         self.ranges[i].set_to(to);
@@ -240,13 +296,13 @@ impl Lifetime {
     }
 
     /// Add `position` as read access.
-    pub fn add_access(&mut self, position: Line) {
+    pub fn add_access(&mut self, position: Position) {
         self.accesses.push(position);
         self.accesses.sort();
     }
 
     /// Try to short either first or last range by `position`
-    pub fn try_shorten(&mut self, position: Line) -> bool {
+    pub fn try_shorten(&mut self, position: Position) -> bool {
         for range in self.ranges.iter_mut() {
             if range.contains(position) {
                 range.set_from(position);
@@ -258,7 +314,7 @@ impl Lifetime {
     }
 
     /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
-    pub fn ends_before(&self, position: Line) -> bool {
+    pub fn ends_before(&self, position: Position) -> bool {
         if let Some(last) = self.ranges.last() {
             if last.get_to() < position {
                 return true;
@@ -271,7 +327,7 @@ impl Lifetime {
     }
 
     /// Get next use of [`Lifetime`] after `position`.
-    pub fn next_use_after(&self, position: Line) -> Option<Line> {
+    pub fn next_use_after(&self, position: Position) -> Option<Position> {
         if let Some(first) = self.ranges.first() {
             if position <= first.get_from() {
                 return Some(first.get_from());
@@ -292,7 +348,7 @@ impl Lifetime {
     /// |:---------:|:----------:|:---------:|:---------:|
     /// | current   | O(n)       | O(n)      | O(n)      |
     /// | optimized | O(log(n))  | O(log(n)  | O(log(n)) |
-    pub fn covers(&self, position: Line) -> bool {
+    pub fn covers(&self, position: Position) -> bool {
         for range in self.ranges.iter() {
             if range.contains(position) {
                 return true;
@@ -302,7 +358,7 @@ impl Lifetime {
     }
 
     /// Get next intersection of two [`Lifetime`] spans (if any).
-    pub fn next_intersection(&self, other: &Lifetime) -> Option<Line> {
+    pub fn next_intersection(&self, other: &Lifetime) -> Option<Position> {
         let mut iter_a = self.ranges.iter().peekable();
         let mut iter_b = other.ranges.iter().peekable();
 
@@ -321,8 +377,8 @@ impl Lifetime {
                     return None;
                 }
                 (Some(a), Some(b)) => {
-                    let from_max = Line::max(a.get_from(), b.get_from());
-                    let to_min = Line::min(a.get_to(), b.get_to());
+                    let from_max = Position::max(a.get_from(), b.get_from());
+                    let to_min = Position::min(a.get_to(), b.get_to());
 
                     if from_max < to_min {
                         // Found overlapping ranges
@@ -348,12 +404,12 @@ impl Lifetime {
     /// |:---------:|:----------:|:---------:|:---------:|
     /// | current   | O(n)       | O(n)      | O(n)      |
     /// | optimized | O(log(n))  | O(log(n)  | O(log(n)) |
-    pub fn split_before(&mut self, position: Line) -> Self {
+    pub fn split_before(&mut self, position: Position) -> Self {
         // Handle edge case: position is before lifetime => Move lifetime
         if let Some(first) = self.ranges.first() {
             if position <= first.get_from() {
                 let mut other = Self {
-                    virt_reg: self.virt_reg.clone(),
+                    operand: self.get_operand().clone(),
                     accesses: Vec::new(),
                     ranges: Vec::new(),
                 };
@@ -367,7 +423,7 @@ impl Lifetime {
         if let Some(last) = self.ranges.last() {
             if position > last.get_to() {
                 let other = Self {
-                    virt_reg: self.virt_reg.clone(),
+                    operand: self.get_operand().clone(),
                     accesses: Vec::new(),
                     ranges: Vec::new(),
                 };
@@ -387,7 +443,7 @@ impl Lifetime {
             if curr.get_to() < position && position < next.get_from() {
                 // Split off other
                 let mut other = Self {
-                    virt_reg: self.virt_reg.clone(),
+                    operand: self.get_operand().clone(),
                     accesses: self.accesses.split_off(i_read),
                     ranges: self.ranges.split_off(i_next),
                 };
@@ -421,7 +477,7 @@ impl Lifetime {
             if curr.contains(position) {
                 // Split off other
                 let mut other = Self {
-                    virt_reg: self.virt_reg.clone(),
+                    operand: self.get_operand().clone(),
                     accesses: self.accesses.split_off(i_read),
                     ranges: self.ranges.clone(),
                 };
@@ -432,15 +488,20 @@ impl Lifetime {
 
                 // Shorten ranges
                 let range = self.ranges.last_mut().unwrap();
-                range.set_to(position - 1);
-                let access = *self.accesses.last().unwrap_or(&Line::MAX);
+                let to = Position::new(
+                    position.function(),
+                    position.basic_block(),
+                    position.instruction() - 1usize,
+                );
+                range.set_to(to);
+                let access = *self.accesses.last().unwrap_or(&Position::MAX);
                 if range.contains(access) {
                     range.set_to(access);
                 }
 
                 let range = other.ranges.first_mut().unwrap();
                 range.set_from(position);
-                let access = *other.accesses.first().unwrap_or(&Line::MIN);
+                let access = *other.accesses.first().unwrap_or(&Position::MIN);
                 if range.contains(access) {
                     range.set_from(access);
                 }
@@ -475,11 +536,19 @@ impl LifetimePass {
     fn define_register(
         live: &mut BTreeSet<VirtualRegister>,
         intervals: &mut BTreeSet<Lifetime>,
+        function: &Function,
+        basic_block: &BasicBlock,
         instruction: &Instruction,
         reg: VirtualRegister,
     ) {
-        let mut interval = intervals.take(&reg).unwrap();
-        let position = instruction.get_idx();
+        let mut interval = intervals
+            .take(&Operand::VirtualRegister(reg.clone()))
+            .unwrap();
+        let position = Position::new(
+            function.get_idx(),
+            basic_block.get_id(),
+            instruction.get_idx(),
+        );
         if interval.try_shorten(position) {
             log::trace!(
                 "Shorten interval for {} to {} ({})",
@@ -495,7 +564,7 @@ impl LifetimePass {
             interval.add_range(range);
             log::trace!("Add interval for {} to {} ({})", reg, range, instruction);
         }
-        interval.add_access(instruction.get_idx());
+        interval.add_access(position);
         intervals.insert(interval);
 
         live.remove(&reg);
@@ -509,17 +578,28 @@ impl LifetimePass {
     fn use_register(
         live: &mut BTreeSet<VirtualRegister>,
         intervals: &mut BTreeSet<Lifetime>,
+        function: &Function,
         basic_block: &BasicBlock,
         instruction: &Instruction,
         reg: VirtualRegister,
     ) {
-        let range = Range {
-            from: basic_block.first_line(),
-            to: instruction.get_idx(),
-        };
+        let from = basic_block.first_position();
+        let to = Position::new(
+            function.get_idx(),
+            basic_block.get_id(),
+            instruction.get_idx(),
+        );
+        let range = Range { from, to };
 
-        let mut interval = intervals.take(&reg).unwrap();
-        interval.add_access(instruction.get_idx());
+        let mut interval = intervals
+            .take(&Operand::VirtualRegister(reg.clone()))
+            .unwrap();
+        let position = Position::new(
+            function.get_idx(),
+            basic_block.get_id(),
+            instruction.get_idx(),
+        );
+        interval.add_access(position);
         interval.add_range(range);
         intervals.insert(interval);
 
@@ -547,27 +627,32 @@ impl Pass for LifetimePass {
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         for func in &jit.lowered_functions {
-            log::debug!("Running Lifetime pass on function '{}'", func.identifier);
+            log::debug!("Running Lifetime pass on function '{}'", func.identifier());
 
-            let cfg = jit.cfgs.get(&func.identifier).unwrap();
-            let loops = jit.loops.get(&func.identifier).unwrap();
+            let cfg = jit.cfgs.get(func.identifier()).unwrap();
+            let loops = jit.loops.get(func.identifier()).unwrap();
 
             // Prepare sets
             let mut intervals = BTreeSet::new();
             for virt_register in func.virtual_registers() {
-                let mut lifetime = Lifetime::new(virt_register.clone());
+                let mut lifetime = Lifetime::new(Operand::VirtualRegister(virt_register.clone()));
                 if func
                     .get_pos_of_virt_parameter(virt_register.clone())
                     .is_some()
                 {
-                    lifetime.add_access(1);
+                    let position = Position::new(
+                        func.get_idx(),
+                        BasicBlock::ENTRY.get_id(),
+                        InstructionIndex::new(1),
+                    );
+                    lifetime.add_access(position);
                 }
                 intervals.insert(lifetime);
             }
 
             let mut live_in: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> = BTreeMap::new();
             for basic_block in func.basic_blocks() {
-                live_in.insert(basic_block.id, BTreeSet::new());
+                live_in.insert(basic_block.get_id(), BTreeSet::new());
             }
 
             // Calculate lifetimes
@@ -579,7 +664,7 @@ impl Pass for LifetimePass {
                 // The initial set of virtual registers that are live at the end of block b is the
                 // union of all registers live at the beginning of the successors of b.
                 let mut live = BTreeSet::new();
-                if let Some(successors) = cfg.successors.get(&basic_block.id) {
+                if let Some(successors) = cfg.successors.get(&basic_block.get_id()) {
                     for successor in successors.iter() {
                         let live_in = live_in.get(successor).unwrap();
                         live.extend(live_in.iter().cloned());
@@ -588,7 +673,7 @@ impl Pass for LifetimePass {
                 if log::log_enabled!(log::Level::Trace) {
                     log::trace!(
                         "Step 1 for {}: Initial live set: [{}]",
-                        basic_block.id,
+                        basic_block.get_id(),
                         live.iter()
                             .map(|reg| reg.to_string())
                             .collect::<Vec<_>>()
@@ -616,14 +701,21 @@ impl Pass for LifetimePass {
                                         virt_reg: src_virt_reg,
                                         size: _,
                                     }) => {
-                                        let mut interval = intervals.take(src_virt_reg).unwrap();
-                                        interval.add_access(phi.get_idx());
+                                        let mut interval = intervals
+                                            .take(&Operand::VirtualRegister(src_virt_reg.clone()))
+                                            .unwrap();
+                                        let position = Position::new(
+                                            func.get_idx(),
+                                            basic_block.get_id(),
+                                            phi.get_idx(),
+                                        );
+                                        interval.add_access(position);
                                         intervals.insert(interval);
 
                                         live.insert(src_virt_reg.clone());
                                         log::trace!(
                                             "Step 2 for {}: Added {} to live in set",
-                                            basic_block.id,
+                                            basic_block.get_id(),
                                             src_virt_reg
                                         )
                                     }
@@ -639,17 +731,19 @@ impl Pass for LifetimePass {
                 // added. This live range might be shortened later if the definition of the
                 // register is encountered.
                 for virt_reg in live.iter() {
-                    let from = basic_block.first_line();
-                    let to = basic_block.last_line();
+                    let from = basic_block.first_position();
+                    let to = basic_block.last_position();
                     let range = Range { from, to };
 
                     // Merge ranges
-                    let mut interval = intervals.take(virt_reg).unwrap();
+                    let mut interval = intervals
+                        .take(&Operand::VirtualRegister(virt_reg.clone()))
+                        .unwrap();
                     interval.add_range(range);
                     intervals.insert(interval);
                     log::trace!(
                         "Step 3 for {}: Set interval of {} to {}",
-                        basic_block.id,
+                        basic_block.get_id(),
                         virt_reg,
                         range
                     )
@@ -675,6 +769,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -685,6 +781,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -695,6 +793,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -704,6 +804,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -714,6 +816,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -727,6 +831,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -737,6 +843,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -747,6 +855,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -757,6 +867,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -767,6 +879,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -777,6 +891,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -790,6 +906,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -806,6 +924,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -816,6 +936,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -826,6 +948,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -836,6 +960,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -846,6 +972,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     quotient.clone(),
                                 );
@@ -854,6 +982,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     remainder.clone(),
                                 );
@@ -864,6 +994,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     quotient.clone(),
                                 );
@@ -872,6 +1004,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     remainder.clone(),
                                 );
@@ -889,6 +1023,8 @@ impl Pass for LifetimePass {
                                     LifetimePass::define_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
+                                        basic_block,
                                         instruction,
                                         dst,
                                     );
@@ -908,6 +1044,8 @@ impl Pass for LifetimePass {
                                     LifetimePass::define_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
+                                        basic_block,
                                         instruction,
                                         dst,
                                     );
@@ -927,6 +1065,8 @@ impl Pass for LifetimePass {
                                     LifetimePass::define_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
+                                        basic_block,
                                         instruction,
                                         dst,
                                     );
@@ -939,6 +1079,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -949,6 +1091,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     dst,
                                 );
@@ -978,6 +1122,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -993,6 +1138,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1011,6 +1157,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1026,6 +1173,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1043,6 +1191,7 @@ impl Pass for LifetimePass {
                                         LifetimePass::use_register(
                                             &mut live,
                                             &mut intervals,
+                                            func,
                                             basic_block,
                                             instruction,
                                             src.clone(),
@@ -1061,6 +1210,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src.clone(),
@@ -1076,6 +1226,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1094,6 +1245,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1113,6 +1265,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1128,6 +1281,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1146,6 +1300,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         condition,
@@ -1163,6 +1318,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         target,
@@ -1183,6 +1339,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1202,6 +1359,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1217,6 +1375,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1235,6 +1394,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1250,6 +1410,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1268,6 +1429,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1283,6 +1445,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1301,6 +1464,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1316,6 +1480,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1334,6 +1499,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1349,6 +1515,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1365,6 +1532,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         condition,
@@ -1384,6 +1552,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1399,6 +1568,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1416,6 +1586,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1425,6 +1596,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src_a,
@@ -1433,6 +1605,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src_b,
@@ -1453,6 +1626,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1468,6 +1642,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1489,6 +1664,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1505,6 +1681,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1523,6 +1700,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1538,6 +1716,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1556,6 +1735,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1571,6 +1751,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1589,6 +1770,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1604,6 +1786,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1617,6 +1800,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     lower_dividend.clone(),
@@ -1628,6 +1812,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     upper_dividend.clone(),
@@ -1642,6 +1827,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         divisor.clone(),
@@ -1658,6 +1844,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     quotient.clone(),
                                 );
@@ -1670,6 +1858,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     remainder.clone(),
                                 );
@@ -1682,6 +1872,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     lower_dividend.clone(),
@@ -1693,6 +1884,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     upper_dividend.clone(),
@@ -1707,6 +1899,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         divisor.clone(),
@@ -1723,6 +1916,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     quotient.clone(),
                                 );
@@ -1735,6 +1930,8 @@ impl Pass for LifetimePass {
                                 LifetimePass::define_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
+                                    basic_block,
                                     instruction,
                                     remainder.clone(),
                                 );
@@ -1752,6 +1949,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1769,6 +1967,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         target,
@@ -1784,6 +1983,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1802,6 +2002,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1819,6 +2020,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         target,
@@ -1834,6 +2036,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1852,6 +2055,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1869,6 +2073,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         target,
@@ -1884,6 +2089,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1902,6 +2108,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1917,6 +2124,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1935,6 +2143,7 @@ impl Pass for LifetimePass {
                                     LifetimePass::use_register(
                                         &mut live,
                                         &mut intervals,
+                                        func,
                                         basic_block,
                                         instruction,
                                         src,
@@ -1950,6 +2159,7 @@ impl Pass for LifetimePass {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
+                                    func,
                                     basic_block,
                                     instruction,
                                     dst,
@@ -1970,14 +2180,20 @@ impl Pass for LifetimePass {
                             virt_reg: dst,
                             size: _,
                         })) => {
-                            let mut interval = intervals.take(&dst).unwrap();
-                            interval.add_access(phi.get_idx());
+                            let mut interval = intervals
+                                .take(&Operand::VirtualRegister(dst.clone()))
+                                .unwrap();
+                            interval.add_access(Position::new(
+                                func.get_idx(),
+                                basic_block.get_id(),
+                                phi.get_idx(),
+                            ));
                             intervals.insert(interval);
 
                             live.remove(&dst);
                             log::trace!(
                                 "Step 5 of {}: Remove {} from live set",
-                                basic_block.id,
+                                basic_block.get_id(),
                                 dst
                             );
                         }
@@ -1997,25 +2213,27 @@ impl Pass for LifetimePass {
                 // each register that is live at the beginning of the loop header.
                 for natural_loop in loops.natural_loops.iter() {
                     // Skip all irrelevant loops
-                    if natural_loop.back_edge().to != basic_block.id {
+                    if natural_loop.back_edge().to != basic_block.get_id() {
                         continue;
                     }
 
                     for virt_reg in live.iter() {
-                        let from = basic_block.first_line();
+                        let from = basic_block.first_position();
                         let to = func
                             .basic_block_by_id(natural_loop.back_edge().from())
-                            .last_line();
+                            .last_position();
                         let range = Range { from, to };
 
                         // Merge ranges
-                        let mut interval = intervals.take(virt_reg).unwrap();
+                        let mut interval = intervals
+                            .take(&Operand::VirtualRegister(virt_reg.clone()))
+                            .unwrap();
                         interval.add_range(range);
                         intervals.insert(interval);
 
                         log::trace!(
                             "Step 6 of {}: Extend interval of {} to {}",
-                            basic_block.id,
+                            basic_block.get_id(),
                             virt_reg,
                             range
                         );
@@ -2026,7 +2244,7 @@ impl Pass for LifetimePass {
                 //
                 // Finally, the current set of `live` registers is saved in the `live_in` field of
                 // the block.
-                *live_in.get_mut(&basic_block.id).unwrap() = live;
+                *live_in.get_mut(&basic_block.get_id()).unwrap() = live;
             }
 
             if log::log_enabled!(log::Level::Trace) {
@@ -2041,7 +2259,8 @@ impl Pass for LifetimePass {
                 life_times: intervals,
             };
 
-            jit.lifetimes.insert(func.identifier.clone(), lifetime);
+            jit.lifetimes
+                .insert(func.identifier().to_string(), lifetime);
         }
         Ok(())
     }

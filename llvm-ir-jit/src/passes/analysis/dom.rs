@@ -4,6 +4,7 @@
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
+use alloc::string::ToString;
 
 /// Abstraction of a Dominator Tree.
 #[derive(Debug)]
@@ -72,24 +73,24 @@ impl Pass for DomTreePass {
             let mut idoms = BTreeMap::new();
 
             // Get control flow graph
-            let cfg = jit.cfgs.get(&func.identifier).unwrap();
+            let cfg = jit.cfgs.get(func.identifier()).unwrap();
 
             // Get DFS numbering
-            let dfs = jit.dfs.get(&func.identifier).unwrap();
+            let dfs = jit.dfs.get(func.identifier()).unwrap();
 
             // Create list of dominators
             for basic_block in func.basic_blocks() {
                 //  Dom(n) = {n}
                 let mut dom = BTreeSet::new();
-                dom.insert(basic_block.id);
-                doms.insert(basic_block.id, dom);
+                dom.insert(basic_block.get_id());
+                doms.insert(basic_block.get_id(), dom);
             }
 
             //  Dom(n) = {N} where n in {N}/{n0}
             for basic_block in func.basic_blocks().skip(1) {
-                doms.get_mut(&basic_block.id)
+                doms.get_mut(&basic_block.get_id())
                     .unwrap()
-                    .extend(func.basic_blocks().map(|basic_block| basic_block.id));
+                    .extend(func.basic_blocks().map(|basic_block| basic_block.get_id()));
             }
 
             // Iterate till a fixed point is reached
@@ -100,7 +101,7 @@ impl Pass for DomTreePass {
                 for basic_block in func.basic_blocks().skip(1) {
                     // Calculate intersection over Dom(p) for all p in pred(n)
                     let mut intersection = BTreeSet::new();
-                    for pred in cfg.get_predecessors(basic_block.id) {
+                    for pred in cfg.get_predecessors(basic_block.get_id()) {
                         if intersection.is_empty() {
                             intersection.extend(doms.get(pred).unwrap().iter());
                             continue;
@@ -112,13 +113,13 @@ impl Pass for DomTreePass {
                     }
 
                     // Save old size to check for changes
-                    let old_size = doms.get(&basic_block.id).unwrap().len();
+                    let old_size = doms.get(&basic_block.get_id()).unwrap().len();
 
                     // Compution union over n and intersection
-                    intersection.insert(basic_block.id);
-                    doms.insert(basic_block.id, intersection);
+                    intersection.insert(basic_block.get_id());
+                    doms.insert(basic_block.get_id(), intersection);
 
-                    let new_size = doms.get(&basic_block.id).unwrap().len();
+                    let new_size = doms.get(&basic_block.get_id()).unwrap().len();
                     changed |= old_size != new_size;
                 }
             }
@@ -133,7 +134,7 @@ impl Pass for DomTreePass {
             }
 
             // Calculate immediate dominator
-            for bb in func.basic_blocks().skip(1).map(|bb| bb.id) {
+            for bb in func.basic_blocks().skip(1).map(|bb| bb.get_id()) {
                 let (idom, _) = doms
                     .get(&bb)
                     .unwrap()
@@ -179,7 +180,7 @@ impl Pass for DomTreePass {
             }
 
             jit.doms.insert(
-                func.identifier.clone(),
+                func.identifier().to_string(),
                 DomTree {
                     doms,
                     idoms,

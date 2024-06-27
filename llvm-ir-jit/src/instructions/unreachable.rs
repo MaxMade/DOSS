@@ -2,13 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `UNREACHABLE` (pseudo-)instructions
 #[derive(Debug, Clone)]
 pub struct Unreachable {
-    idx: usize,
+    idx: InstructionIndex,
 }
 
 impl Display for Unreachable {
@@ -20,7 +21,9 @@ impl Display for Unreachable {
 impl Unreachable {
     /// Create a new lowered `Unreachable` (pseudo-)instruction.
     pub const fn new() -> Self {
-        Self { idx: 0 }
+        Self {
+            idx: InstructionIndex::new(0),
+        }
     }
 }
 
@@ -29,11 +32,11 @@ impl LoweredInstruction for Unreachable {
         true
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

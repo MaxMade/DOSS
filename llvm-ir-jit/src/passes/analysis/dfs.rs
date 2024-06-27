@@ -2,10 +2,11 @@
 //!
 //! Based on `9.6.2 Depth-First Ordering` of `Compilers: Principles, Techniques, and Tools`.
 use alloc::collections;
+use alloc::string::ToString;
 use alloc::vec;
 
+use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
-use crate::instructions::basic_block::ENTRY_BASIC_BLOCK_ID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassIdentifier;
 
@@ -89,7 +90,7 @@ impl Pass for DFSPass {
             log::debug!("Running DFS pass on function '{}'", func);
 
             /* Get control flow graph */
-            let cfg = jit.cfgs.get(&func.identifier).unwrap();
+            let cfg = jit.cfgs.get(func.identifier()).unwrap();
 
             /* Prepare DFS */
             let mut list = vec::Vec::with_capacity(cfg.successors.len());
@@ -97,7 +98,7 @@ impl Pass for DFSPass {
 
             /* Allocate evaluation stack */
             let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
-            eval_stack.push(ENTRY_BASIC_BLOCK_ID);
+            eval_stack.push(BasicBlock::ENTRY.get_id());
 
             /* Perfom DFS */
             let mut in_order_num = 0;
@@ -130,7 +131,7 @@ impl Pass for DFSPass {
             /* Create final result */
             let dfs = DFS { list, table };
 
-            jit.dfs.insert(func.identifier.clone(), dfs);
+            jit.dfs.insert(func.identifier().to_string(), dfs);
         }
 
         Ok(())

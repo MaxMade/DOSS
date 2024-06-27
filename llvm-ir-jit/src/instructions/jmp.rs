@@ -2,15 +2,15 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
-
 use crate::instructions::predicate::Predicate;
 
 /// `JMPcc` instructions
 #[derive(Debug, Clone)]
 pub struct Jmp {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Jump target
     target: Operand,
@@ -42,7 +42,7 @@ impl Jmp {
     /// Create a new lowered, unconditional `Jmp` instruction.
     pub const fn new_unconditional(target: Operand) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             target,
             condition: None,
             predicate: None,
@@ -56,7 +56,7 @@ impl Jmp {
         predicate: Predicate,
     ) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             target,
             condition: Some(condition),
             predicate: Some(predicate),
@@ -98,11 +98,11 @@ impl LoweredInstruction for Jmp {
         true
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

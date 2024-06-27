@@ -2,13 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `SUB` instructions
 #[derive(Debug, Clone)]
 pub struct Sub {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
@@ -26,7 +27,11 @@ impl Display for Sub {
 impl Sub {
     /// Create a new lowered `Sub` instruction.
     pub const fn new(src: Operand, dst: Operand) -> Self {
-        Self { idx: 0, src, dst }
+        Self {
+            idx: InstructionIndex::new(0),
+            src,
+            dst,
+        }
     }
 
     /// Set destination operand
@@ -45,11 +50,11 @@ impl LoweredInstruction for Sub {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

@@ -2,13 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `RET` instructions
 #[derive(Debug, Clone)]
 pub struct Ret {
-    idx: usize,
+    idx: InstructionIndex,
     operand: Option<Operand>,
 }
 
@@ -21,7 +22,10 @@ impl Display for Ret {
 impl Ret {
     /// Create a new lowered `Ret` instruction.
     pub const fn new(operand: Option<Operand>) -> Self {
-        Self { idx: 0, operand }
+        Self {
+            idx: InstructionIndex::new(0),
+            operand,
+        }
     }
 
     /// Set source operand
@@ -35,11 +39,11 @@ impl LoweredInstruction for Ret {
         true
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

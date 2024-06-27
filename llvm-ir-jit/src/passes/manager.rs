@@ -156,7 +156,7 @@ impl<'a> PassManager<'a> {
             }
 
             // Rerun all analysis passes if required
-            if let Some(pass_id) = pass.required_passes().iter().min() {
+            if let Some(pass_id) = pass.invalidated_passes().iter().min() {
                 let virt_id = &pass_id_to_vert_id.get(pass_id).unwrap();
                 let base = execution_order.iter().position(|i| i == *virt_id).unwrap();
                 assert!(base <= i);

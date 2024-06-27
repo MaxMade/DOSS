@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
@@ -50,7 +51,7 @@ impl Display for Ordering {
 /// `Exchange` instructions
 #[derive(Debug, Clone)]
 pub struct Exchange {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Target operand.
     target: Operand,
@@ -75,7 +76,7 @@ impl Exchange {
     /// Create a new lowered `Exchange` instruction.
     pub const fn new(src: Operand, target: Operand, dst: Operand, ordering: Ordering) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             src,
             dst,
             target,
@@ -119,11 +120,11 @@ impl LoweredInstruction for Exchange {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
@@ -147,7 +148,7 @@ impl LoweredInstruction for Exchange {
 /// `Exchange Add` instructions
 #[derive(Debug, Clone)]
 pub struct ExchangeAdd {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Target operand.
     target: Operand,
@@ -176,7 +177,7 @@ impl ExchangeAdd {
     /// Create a new lowered `ExchangeAdd` instruction.
     pub const fn new(src: Operand, target: Operand, dst: Operand, ordering: Ordering) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             src,
             dst,
             target,
@@ -220,11 +221,11 @@ impl LoweredInstruction for ExchangeAdd {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
@@ -248,7 +249,7 @@ impl LoweredInstruction for ExchangeAdd {
 /// `Exchange Sub` instructions
 #[derive(Debug, Clone)]
 pub struct ExchangeSub {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Target operand.
     target: Operand,
@@ -277,7 +278,7 @@ impl ExchangeSub {
     /// Create a new lowered `ExchangeSub` instruction.
     pub const fn new(src: Operand, target: Operand, dst: Operand, ordering: Ordering) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             src,
             dst,
             target,
@@ -321,11 +322,11 @@ impl LoweredInstruction for ExchangeSub {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
@@ -349,7 +350,7 @@ impl LoweredInstruction for ExchangeSub {
 /// `ATOMIC STORE` instructions
 #[derive(Debug, Clone)]
 pub struct Store {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
@@ -374,7 +375,7 @@ impl Store {
     /// Create a new lowered `Store` instruction.
     pub const fn new(src: Operand, dst: Operand, ordering: Ordering) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             src,
             dst,
             ordering,
@@ -407,11 +408,11 @@ impl LoweredInstruction for Store {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
@@ -435,7 +436,7 @@ impl LoweredInstruction for Store {
 /// `ATOMIC LOAD` instructions
 #[derive(Debug, Clone)]
 pub struct Load {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
@@ -460,7 +461,7 @@ impl Load {
     /// Create a new lowered `Load` instruction.
     pub const fn new(src: Operand, dst: Operand, ordering: Ordering) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             src,
             dst,
             ordering,
@@ -493,11 +494,11 @@ impl LoweredInstruction for Load {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
