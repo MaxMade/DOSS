@@ -27,8 +27,8 @@ impl Pass for DCEPass {
         &[PassIdentifier::CFG]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        true
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::CFG]
     }
 
     fn run_pass(

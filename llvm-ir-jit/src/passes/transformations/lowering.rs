@@ -704,8 +704,8 @@ impl Pass for LoweringPass {
         &[]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        true
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {

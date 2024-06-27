@@ -541,8 +541,8 @@ impl Pass for LifetimePass {
         ]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        false
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
@@ -1410,7 +1410,8 @@ impl Pass for LifetimePass {
                                 None => { /* Nothing to do! */ }
                                 Some(Operand::Immediate(_)) => { /* Nothing to do! */ }
                                 Some(Operand::PhysicalRegister(_)) => { /* Nothing to do! */ }
-                                Some(Operand::PhysicalRegisterPair(_, _)) => { /* Nothing to do! */ }
+                                Some(Operand::PhysicalRegisterPair(_, _)) => { /* Nothing to do! */
+                                }
                                 Some(Operand::VirtualRegister(src)) => {
                                     LifetimePass::use_register(
                                         &mut live,

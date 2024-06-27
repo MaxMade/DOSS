@@ -44,8 +44,8 @@ impl Pass for IntrinsicPass {
         &[PassIdentifier::AsmGeneration]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        false
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
     }
 
     fn run_pass(

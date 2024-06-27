@@ -22,13 +22,14 @@ pub trait Pass: Debug {
     /// is represent as one item.
     fn required_passes(&self) -> &[PassIdentifier];
 
-    /// Check if `Pass` invalidates previous analysis passes.
+    /// Get a list of invalidated passes.
     ///
     /// [Transformations](crate::passes::transformations) will inevitably change the internal state
     /// of the intermediate code. Thus, previous analysis results may be become invalid and must be
-    /// repeated. The [`requires_invalidation`](crate::passes::pass::Pass::requires_invalidation)
-    /// function will return `true` if that is the case.
-    fn requires_invalidation(&self) -> bool;
+    /// repeated. The [`invalidated_passes`](crate::passes::pass::Pass::invalidated_passes)
+    /// function will report these passes (and indirectly its depenedencies) that needed to be
+    /// re-run.
+    fn invalidated_passes(&self) -> &[PassIdentifier];
 
     /// Run transformation pass on function.
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError>;
