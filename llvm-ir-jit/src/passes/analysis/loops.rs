@@ -7,6 +7,7 @@ use core::fmt::Display;
 use core::slice::Iter;
 
 use alloc::collections::BTreeSet;
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::instructions::basic_block::BasicBlockID;
@@ -167,16 +168,16 @@ impl Pass for LoopsPass {
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         for func in &jit.lowered_functions {
-            log::debug!("Running Loops pass on function '{}'", func.identifier);
+            log::debug!("Running Loops pass on function '{}'", func.identifier());
 
             // Get CFG
-            let cfg = jit.cfgs.get(&func.identifier).unwrap();
+            let cfg = jit.cfgs.get(func.identifier()).unwrap();
 
             // Get DFS numbering
-            let dfs = jit.dfs.get(&func.identifier).unwrap();
+            let dfs = jit.dfs.get(func.identifier()).unwrap();
 
             // Get DOM
-            let dom = jit.doms.get(&func.identifier).unwrap();
+            let dom = jit.doms.get(func.identifier()).unwrap();
 
             // Create an empty Loops
             let mut loops = Loops::new();
@@ -208,7 +209,7 @@ impl Pass for LoopsPass {
             assert!(
                 loops.retreating_edges == loops.retreating_edges,
                 "Function \"{}\" is not reducible!",
-                func.identifier
+                func.identifier()
             );
 
             // Step 3: Identify all netural loops
@@ -241,7 +242,7 @@ impl Pass for LoopsPass {
             }
 
             // Add Loops to JIT
-            jit.loops.insert(func.identifier.clone(), loops);
+            jit.loops.insert(func.identifier().to_string(), loops);
         }
 
         return Ok(());

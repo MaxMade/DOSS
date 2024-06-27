@@ -2,13 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `SHIFT` instructions
 #[derive(Debug, Clone)]
 pub struct Shift {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
@@ -75,7 +76,7 @@ impl Shift {
     /// Create a new lowered `Shift` instruction.
     pub const fn new(mode: Mode, direction: Direction, src: Operand, dst: Operand) -> Self {
         Self {
-            idx: 0,
+            idx: InstructionIndex::new(0),
             src,
             dst,
             mode,
@@ -119,11 +120,11 @@ impl LoweredInstruction for Shift {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

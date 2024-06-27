@@ -10,24 +10,45 @@ use core::hash::Hash;
 
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
-use crate::instructions::basic_block::ENTRY_BASIC_BLOCK;
-use crate::instructions::basic_block::EXIT_BASIC_BLOCK;
 use crate::instructions::instruction::Instruction;
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::label::Label;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::VirtualRegister;
+use crate::instructions::position::Position;
 use crate::instructions::predicate::Predicate;
 
 use crate::instructions::instruction::LoweredInstruction;
-use crate::passes::analysis::lifetime::Line;
+
+/// Globally unique Function index.
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct FunctionIndex(usize);
+
+impl FunctionIndex {
+    /// Minimal [`FunctionIndex`] possible.
+    pub const MIN: Self = Self(usize::MIN);
+
+    /// Maximal [`FunctionIndex`] possible.
+    pub const MAX: Self = Self(usize::MAX);
+
+    /// Create a new [`FunctionIndex`].
+    pub const fn new(index: usize) -> Self {
+        Self(index)
+    }
+}
+
+impl Display for FunctionIndex {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.0)
+    }
+}
 
 /// Abstraction of a function.
 #[derive(Debug, Clone)]
 pub struct Function {
-    /// Identifier of function (e.g. `main`)
-    pub identifier: String,
-
+    identifier: String,
+    index: FunctionIndex,
     global: bool,
     variadic: bool,
     basic_blocks: Vec<BasicBlock>,
@@ -37,6 +58,7 @@ pub struct Function {
     parameter_phys_regs: Vec<Option<PhysicalRegister>>,
     predicate_virt_regs: BTreeMap<VirtualRegister, Predicate>,
     labels: Vec<Label>,
+    spill_slots: BTreeMap<PhysicalRegister, LocalSymbol>,
 }
 
 impl PartialEq for Function {
@@ -85,8 +107,14 @@ impl Display for Function {
 impl Function {
     /// Create a new empty function
     pub fn new(identifier: String) -> Self {
+        static INDEX_COUNTER: core::sync::atomic::AtomicUsize =
+            core::sync::atomic::AtomicUsize::new(0);
+
         Self {
             identifier,
+            index: FunctionIndex::new(
+                INDEX_COUNTER.fetch_add(1, core::sync::atomic::Ordering::Relaxed),
+            ),
             global: false,
             variadic: false,
             symbols: Vec::new(),
@@ -95,8 +123,19 @@ impl Function {
             parameter_phys_regs: Vec::new(),
             predicate_virt_regs: BTreeMap::new(),
             labels: Vec::new(),
-            basic_blocks: alloc::vec![ENTRY_BASIC_BLOCK.clone(), EXIT_BASIC_BLOCK.clone()],
+            basic_blocks: alloc::vec![BasicBlock::ENTRY.clone(), BasicBlock::EXIT.clone()],
+            spill_slots: BTreeMap::new(),
         }
+    }
+
+    /// Get function identifier.
+    pub fn identifier(&self) -> &str {
+        self.identifier.as_str()
+    }
+
+    /// Get [`FunctionIndex`].
+    pub fn get_idx(&self) -> FunctionIndex {
+        self.index
     }
 
     /// Allocate a new `LocalSymbol` (aka. memory operand) in the scope of the current function.
@@ -109,6 +148,49 @@ impl Function {
 
         self.symbols.push(symbol);
         self.symbols.last().unwrap().clone()
+    }
+
+    /// Allocate spill slot ([`LocalSymbol`]) for given `phys_reg`.
+    ///
+    /// This function will reuse prior spill slots that were allocated for the same physical
+    /// register.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let spill_slot_a = function.allocate_spill_slot(PhysicalRegister::AX);
+    /// let spill_slot_b = function.allocate_spill_slot(PhysicalRegister::RAX);
+    /// assert(spill_slot_a == spill_slot_b);
+    /// ```
+    pub fn allocate_spill_slot(&mut self, phys_reg: PhysicalRegister) -> LocalSymbol {
+        let phys_reg = phys_reg.resize(8);
+        match self.spill_slots.get_mut(&phys_reg) {
+            Some(spill_slots) => spill_slots.clone(),
+            None => {
+                // Allocate spill slot
+                let spill_slot = self.allocate_symbol(8, 8);
+
+                // Add spill slot
+                self.spill_slots.insert(phys_reg, spill_slot.clone());
+
+                spill_slot
+            }
+        }
+    }
+
+    /// Try to get spill slot ([`LocalSymbol`]) for given `phys_reg`.
+    ///
+    /// This function will reuse prior spill slots that were allocated for the same physical
+    /// register.
+    ///
+    /// # Example
+    /// ```rust,ignore
+    /// let spill_slot_a = function.try_get_spill_slot(PhysicalRegister::AX);
+    /// let spill_slot_b = function.try_get_spill_slot(PhysicalRegister::RAX);
+    /// assert(spill_slot_a == spill_slot_b);
+    /// ```
+    pub fn try_get_spill_slot(&self, phys_reg: PhysicalRegister) -> Option<LocalSymbol> {
+        let phys_reg = phys_reg.resize(8);
+        self.spill_slots.get(&phys_reg).cloned()
     }
 
     /// Allocate a new `VirtualRegister` in the scope of the current function.
@@ -131,7 +213,11 @@ impl Function {
 
     /// Create a new empty basic block and append it to the function.
     pub fn create_basic_block(&mut self, label: Label) {
-        let basic_block = BasicBlock::new(BasicBlockID::from(self.basic_blocks.len() - 2), label);
+        let basic_block = BasicBlock::new(
+            self.get_idx(),
+            BasicBlockID::new(self.basic_blocks.len() - 2),
+            label,
+        );
         self.basic_blocks
             .insert(self.basic_blocks.len() - 1, basic_block);
     }
@@ -140,8 +226,8 @@ impl Function {
     ///
     /// # Caution
     ///
-    /// This function will **not** update the line nubmering. An explicit call of
-    /// `update_line_numbers` is necessary.
+    /// This function will **not** update the position numbering. An explicit call of
+    /// `update_position_numbers` is necessary.
     pub fn append_instruction(&mut self, instruction: Instruction) {
         if let Some(_) = self.curr_basic_block().terminator() {
             // Create a new basic block
@@ -152,43 +238,43 @@ impl Function {
     }
 
     /// Get [`Instruction`] by index.
-    pub fn instruction(&self, idx: usize) -> &Instruction {
-        for basic_block in self.basic_blocks() {
-            for instruction in basic_block.instructions() {
-                if instruction.get_idx() == idx {
-                    return instruction;
-                }
-            }
-        }
+    // pub fn instruction(&self, idx: usize) -> &Instruction {
+    //     for basic_block in self.basic_blocks() {
+    //         for instruction in basic_block.instructions() {
+    //             if instruction.get_idx() == idx {
+    //                 return instruction;
+    //             }
+    //         }
+    //     }
+    //
+    //     panic!("Out of bounds instruction");
+    // }
 
-        panic!("Out of bounds instruction");
-    }
+    /// Insert instruction into function by its position number (`idx`).
+    // pub fn insert_instruction_before(&mut self, idx: usize, instruction: Instruction) {
+    //     for bb in self.basic_blocks_mut() {
+    //         for instr in bb.instructions() {
+    //             if instr.get_idx() == idx {
+    //                 bb.insert_instruction(idx, instruction);
+    //                 return;
+    //             }
+    //         }
+    //     }
+    //     panic!();
+    // }
 
-    /// Insert instruction into function by its line number (`idx`).
-    pub fn insert_instruction_before(&mut self, idx: usize, instruction: Instruction) {
-        for bb in self.basic_blocks_mut() {
-            for instr in bb.instructions() {
-                if instr.get_idx() == idx {
-                    bb.insert_instruction(idx, instruction);
-                    return;
-                }
-            }
-        }
-        panic!();
-    }
-
-    /// Insert instruction into function by its line number (`idx`).
-    pub fn insert_instruction_after(&mut self, idx: usize, instruction: Instruction) {
-        for bb in self.basic_blocks_mut() {
-            for instr in bb.instructions() {
-                if instr.get_idx() == idx {
-                    bb.insert_instruction(idx + 1, instruction);
-                    return;
-                }
-            }
-        }
-        panic!();
-    }
+    /// Insert instruction into function by its position number (`idx`).
+    // pub fn insert_instruction_after(&mut self, idx: usize, instruction: Instruction) {
+    //     for bb in self.basic_blocks_mut() {
+    //         for instr in bb.instructions() {
+    //             if instr.get_idx() == idx {
+    //                 bb.insert_instruction(idx + 1, instruction);
+    //                 return;
+    //             }
+    //         }
+    //     }
+    //     panic!();
+    // }
 
     /// Get an iterator over all virtual registers associated with the function.
     pub fn virtual_registers(&self) -> Iter<'_, VirtualRegister> {
@@ -200,8 +286,8 @@ impl Function {
         self.virt_regs.iter_mut()
     }
 
-    /// Get an iterator over all basic_blocks in programm order (including [`ENTRY_BASIC_BLOCK`] and
-    /// [`EXIT_BASIC_BLOCK`]).
+    /// Get an iterator over all basic_blocks in programm order (including [`BasicBlock::ENTRY`] and
+    /// [`BasicBlock::EXIT`]).
     pub fn basic_blocks(&self) -> Iter<'_, BasicBlock> {
         self.basic_blocks.iter()
     }
@@ -262,20 +348,20 @@ impl Function {
     }
 
     /// Get an (mutable) iterator over all basic_blocks in programm order (including
-    /// [`ENTRY_BASIC_BLOCK`] and [`EXIT_BASIC_BLOCK`]).
+    /// [`BasicBlock::ENTRY`] and [`BasicBlock::EXIT`]).
     pub fn basic_blocks_mut(&mut self) -> IterMut<'_, BasicBlock> {
         self.basic_blocks.iter_mut()
     }
 
-    /// Get an iterator over regular basic_blocks in programm order (without [`ENTRY_BASIC_BLOCK`] and
-    /// [`EXIT_BASIC_BLOCK`]).
+    /// Get an iterator over regular basic_blocks in programm order (without [`BasicBlock::ENTRY`] and
+    /// [`BasicBlock::EXIT`]).
     pub fn regular_basic_blocks(&self) -> Iter<'_, BasicBlock> {
         let range = 1..self.basic_blocks.len() - 1;
         self.basic_blocks[range].iter()
     }
 
     /// Get an (mutable) iterator over regular basic_blocks in programm order (without
-    /// [`ENTRY_BASIC_BLOCK`] and [`EXIT_BASIC_BLOCK`]).
+    /// [`BasicBlock::ENTRY`] and [`BasicBlock::EXIT`]).
     pub fn regular_basic_blocks_mut(&mut self) -> IterMut<'_, BasicBlock> {
         let range = 1..self.basic_blocks.len() - 1;
         self.basic_blocks[range].iter_mut()
@@ -291,7 +377,10 @@ impl Function {
     /// # Panics
     /// This function will `panic`, if no such basic block exits.
     pub fn basic_block_by_id(&self, id: BasicBlockID) -> &BasicBlock {
-        self.basic_blocks.iter().find(|bb| bb.id == id).unwrap()
+        self.basic_blocks
+            .iter()
+            .find(|bb| bb.get_id() == id)
+            .unwrap()
     }
 
     /// Find [`BasicBlock`] by its [`BasicBlockID`].
@@ -299,28 +388,31 @@ impl Function {
     /// # Panics
     /// This function will `panic`, if no such basic block exits.
     pub fn basic_block_by_id_mut(&mut self, id: BasicBlockID) -> &mut BasicBlock {
-        self.basic_blocks.iter_mut().find(|bb| bb.id == id).unwrap()
-    }
-
-    /// Find [`BasicBlock`] by its [`Line`].
-    ///
-    /// # Panics
-    /// This function will `panic`, if no such basic block exits.
-    pub fn basic_block_by_line(&self, line: Line) -> &BasicBlock {
         self.basic_blocks
-            .iter()
-            .find(|bb| bb.first_line() <= line && line <= bb.last_line())
+            .iter_mut()
+            .find(|bb| bb.get_id() == id)
             .unwrap()
     }
 
-    /// Find [`BasicBlock`] by its [`Line`].
+    /// Find [`BasicBlock`] by its [`Position`].
     ///
     /// # Panics
     /// This function will `panic`, if no such basic block exits.
-    pub fn basic_block_by_line_mut(&mut self, line: Line) -> &mut BasicBlock {
+    pub fn basic_block_by_position(&self, position: Position) -> &BasicBlock {
+        self.basic_blocks
+            .iter()
+            .find(|bb| bb.get_id() <= position.basic_block())
+            .unwrap()
+    }
+
+    /// Find [`BasicBlock`] by its [`Position`].
+    ///
+    /// # Panics
+    /// This function will `panic`, if no such basic block exits.
+    pub fn basic_block_by_position_mut(&mut self, position: Position) -> &mut BasicBlock {
         self.basic_blocks
             .iter_mut()
-            .find(|bb| bb.first_line() <= line && line <= bb.last_line())
+            .find(|bb| bb.get_id() <= position.basic_block())
             .unwrap()
     }
 
@@ -366,20 +458,22 @@ impl Function {
         &mut self.basic_blocks[idx]
     }
 
-    /// Explicitly update line numbering after insertion/deletion.
-    pub fn update_line_numbers(&mut self) {
-        let mut line = 0;
+    /// Explicitly update position numbering after insertion/deletion.
+    pub fn update_position_numbers(&mut self) {
         for basic_block in self.basic_blocks_mut() {
+            let mut position = 0;
             for phi in basic_block.phi_mut() {
-                phi.set_idx(line);
+                phi.set_idx(InstructionIndex::new(position));
             }
 
-            basic_block.label_mut().set_idx(line);
-            line += 1;
+            basic_block
+                .label_mut()
+                .set_idx(InstructionIndex::new(position));
+            position += 1;
 
             for instruction in basic_block.instructions_mut() {
-                instruction.set_idx(line);
-                line += 1;
+                instruction.set_idx(InstructionIndex::new(position));
+                position += 1;
             }
         }
     }

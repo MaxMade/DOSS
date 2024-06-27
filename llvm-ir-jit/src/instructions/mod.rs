@@ -18,6 +18,7 @@ pub mod operand;
 pub mod or;
 pub mod phi;
 pub mod pop;
+pub mod position;
 pub mod predicate;
 pub mod push;
 pub mod ret;

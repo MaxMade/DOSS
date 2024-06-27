@@ -1,6 +1,7 @@
 //! Just-In-Time compiler.
 
 use crate::alloc::string::ToString;
+use crate::instructions::position::Position;
 use core::fmt::Write;
 
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -12,7 +13,7 @@ use llvm_ir_parser::bitcode::bitcode;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Symbol as AsmSymbol;
-use crate::instructions::basic_block::{ENTRY_BASIC_BLOCK_ID, EXIT_BASIC_BLOCK_ID};
+use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::LoweredInstruction;
@@ -120,9 +121,9 @@ impl<'a> JITCompiler {
     pub fn dump_cfgs<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
-            let cfg = self.cfgs.get(&function.identifier).unwrap();
+            let cfg = self.cfgs.get(function.identifier()).unwrap();
 
-            writeln!(writer, "  subgraph function_{} {{", function.identifier).unwrap();
+            writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
             writeln!(writer, "    color=lightgrey;").unwrap();
             writeln!(writer, "    node [shape=record]").unwrap();
@@ -130,13 +131,14 @@ impl<'a> JITCompiler {
             writeln!(
                 writer,
                 "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY\\n{}\"];",
-                function.identifier, function.identifier
+                function.identifier(),
+                function.identifier()
             )
             .unwrap();
             writeln!(
                 writer,
                 "    {}_EXIT [shape=Msquare, label=\"EXIT\"];",
-                function.identifier
+                function.identifier()
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
@@ -160,9 +162,9 @@ impl<'a> JITCompiler {
                 writeln!(
                     writer,
                     "    {}_{} [label=\"{}\\l | {}\\l\"];",
-                    function.identifier,
-                    basic_block.id,
-                    basic_block.id,
+                    function.identifier(),
+                    basic_block.get_id(),
+                    basic_block.get_id(),
                     instructions.join("\\l")
                 )
                 .unwrap();
@@ -174,14 +176,17 @@ impl<'a> JITCompiler {
                     writeln!(
                         writer,
                         "    {}_{} -> {}_{};",
-                        function.identifier, pred, function.identifier, succ
+                        function.identifier(),
+                        pred,
+                        function.identifier(),
+                        succ
                     )
                     .unwrap();
                 }
             }
             writeln!(writer, "").unwrap();
 
-            writeln!(writer, "    label = \"{}\";", function.identifier).unwrap();
+            writeln!(writer, "    label = \"{}\";", function.identifier()).unwrap();
             writeln!(writer, "  }}").unwrap();
         }
         writeln!(writer, "}}").unwrap();
@@ -191,10 +196,10 @@ impl<'a> JITCompiler {
     pub fn dump_dfs<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
-            let cfg = self.cfgs.get(&function.identifier).unwrap();
-            let dfs = self.dfs.get(&function.identifier).unwrap();
+            let cfg = self.cfgs.get(function.identifier()).unwrap();
+            let dfs = self.dfs.get(function.identifier()).unwrap();
 
-            writeln!(writer, "  subgraph function_{} {{", function.identifier).unwrap();
+            writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
             writeln!(writer, "    color=lightgrey;").unwrap();
             writeln!(writer, "    node [shape=record]").unwrap();
@@ -202,16 +207,16 @@ impl<'a> JITCompiler {
             writeln!(
                 writer,
                 "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY (DFS: {})\\n{}\"];",
-                function.identifier,
-                dfs.get_in_order_num(ENTRY_BASIC_BLOCK_ID),
-                function.identifier
+                function.identifier(),
+                dfs.get_in_order_num(BasicBlock::ENTRY.get_id()),
+                function.identifier()
             )
             .unwrap();
             writeln!(
                 writer,
                 "    {}_EXIT [shape=Msquare, label=\"EXIT (DFS: {})\"];",
-                function.identifier,
-                dfs.get_in_order_num(EXIT_BASIC_BLOCK_ID)
+                function.identifier(),
+                dfs.get_in_order_num(BasicBlock::EXIT.get_id())
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
@@ -235,9 +240,9 @@ impl<'a> JITCompiler {
                 writeln!(
                     writer,
                     "    {}_{} [label=\"{}\\l | {}\\l\"];",
-                    function.identifier,
-                    basic_block.id,
-                    basic_block.id,
+                    function.identifier(),
+                    basic_block.get_id(),
+                    basic_block.get_id(),
                     instructions.join("\\l")
                 )
                 .unwrap();
@@ -249,14 +254,17 @@ impl<'a> JITCompiler {
                     writeln!(
                         writer,
                         "    {}_{} -> {}_{};",
-                        function.identifier, pred, function.identifier, succ
+                        function.identifier(),
+                        pred,
+                        function.identifier(),
+                        succ
                     )
                     .unwrap();
                 }
             }
             writeln!(writer, "").unwrap();
 
-            writeln!(writer, "    label = \"{}\";", function.identifier).unwrap();
+            writeln!(writer, "    label = \"{}\";", function.identifier()).unwrap();
             writeln!(writer, "  }}").unwrap();
         }
         writeln!(writer, "}}").unwrap();
@@ -266,9 +274,9 @@ impl<'a> JITCompiler {
     pub fn dump_dom<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
-            let dom = self.doms.get(&function.identifier).unwrap();
+            let dom = self.doms.get(function.identifier()).unwrap();
 
-            writeln!(writer, "  subgraph function_{} {{", function.identifier).unwrap();
+            writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
             writeln!(writer, "    color=lightgrey;").unwrap();
             writeln!(writer, "    node [shape=record]").unwrap();
@@ -276,13 +284,14 @@ impl<'a> JITCompiler {
             writeln!(
                 writer,
                 "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY\\n{}\"];",
-                function.identifier, function.identifier
+                function.identifier(),
+                function.identifier()
             )
             .unwrap();
             writeln!(
                 writer,
                 "    {}_EXIT [shape=Msquare, label=\"EXIT\"];",
-                function.identifier
+                function.identifier()
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
@@ -306,9 +315,9 @@ impl<'a> JITCompiler {
                 writeln!(
                     writer,
                     "    {}_{} [label=\"{}\\l | {}\\l\"];",
-                    function.identifier,
-                    basic_block.id,
-                    basic_block.id,
+                    function.identifier(),
+                    basic_block.get_id(),
+                    basic_block.get_id(),
                     instructions.join("\\l")
                 )
                 .unwrap();
@@ -319,13 +328,16 @@ impl<'a> JITCompiler {
                 writeln!(
                     writer,
                     "    {}_{} -> {}_{};",
-                    function.identifier, idom, function.identifier, bb
+                    function.identifier(),
+                    idom,
+                    function.identifier(),
+                    bb
                 )
                 .unwrap();
             }
             writeln!(writer, "").unwrap();
 
-            writeln!(writer, "    label = \"{}\";", function.identifier).unwrap();
+            writeln!(writer, "    label = \"{}\";", function.identifier()).unwrap();
             writeln!(writer, "  }}").unwrap();
         }
         writeln!(writer, "}}").unwrap();
@@ -335,9 +347,9 @@ impl<'a> JITCompiler {
     pub fn dump_lifetimes<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph html {{").unwrap();
         for function in &self.lowered_functions {
-            writeln!(writer, "  {} [shape=none, margin=0, label=<<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" CELLPADDING=\"4\">", function.identifier).unwrap();
+            writeln!(writer, "  {} [shape=none, margin=0, label=<<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" CELLPADDING=\"4\">", function.identifier()).unwrap();
 
-            let lifetime = self.lifetimes.get(&function.identifier).unwrap();
+            let lifetimes = self.lifetimes.get(function.identifier()).unwrap();
 
             // Dump label and phi functions
             for basic_block in function.regular_basic_blocks() {
@@ -352,21 +364,20 @@ impl<'a> JITCompiler {
                 .unwrap();
 
                 // Dump live variables
-                let mut live_virt_regs = Vec::new();
-                for virt_reg in function.virtual_registers() {
-                    let lifetime = lifetime.lifetime(virt_reg);
+                let mut live_operands = Vec::new();
+                for lifetime in lifetimes.lifetimes() {
                     if lifetime
                         .ranges()
                         .iter()
-                        .any(|range| range.contains(basic_block.first_line()))
+                        .any(|range| range.contains(basic_block.first_position()))
                     {
-                        live_virt_regs.push(virt_reg.clone());
+                        live_operands.push(lifetime.get_operand());
                     }
                 }
                 writeln!(
                     writer,
                     "      <TD>[{}]</TD>",
-                    live_virt_regs
+                    live_operands
                         .iter()
                         .map(|var| var.to_string())
                         .collect::<Vec<_>>()
@@ -399,21 +410,25 @@ impl<'a> JITCompiler {
                     .unwrap();
 
                     // Dump live variables
-                    let mut live_virt_regs = Vec::new();
-                    for virt_reg in function.virtual_registers() {
-                        let lifetime = lifetime.lifetime(virt_reg);
+                    let position = Position::new(
+                        function.get_idx(),
+                        basic_block.get_id(),
+                        instruction.get_idx(),
+                    );
+                    let mut live_operands = Vec::new();
+                    for lifetime in lifetimes.lifetimes() {
                         if lifetime
                             .ranges()
                             .iter()
-                            .any(|range| range.contains(instruction.get_idx()))
+                            .any(|range| range.contains(basic_block.first_position()))
                         {
-                            live_virt_regs.push(virt_reg.clone());
+                            live_operands.push(position);
                         }
                     }
                     writeln!(
                         writer,
                         "      <TD>[{}]</TD>",
-                        live_virt_regs
+                        live_operands
                             .iter()
                             .map(|var| var.to_string())
                             .collect::<Vec<_>>()
@@ -433,7 +448,7 @@ impl<'a> JITCompiler {
         // Dump globally visible functions
         for function in self.lowered_functions.iter() {
             if function.is_global() {
-                writeln!(writer, ".global {}", function.identifier).unwrap();
+                writeln!(writer, ".global {}", function.identifier()).unwrap();
             }
         }
 
@@ -464,7 +479,7 @@ impl<'a> JITCompiler {
                     },
                     crate::assembly::operand::Operands::Memory(_) => todo!(),
                     crate::assembly::operand::Operands::Symbol(symbol) => {
-                            writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
+                        writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
                     }
                     _ => panic!(
                         "Expected immediate, memory, or symbol as initializer of global variable"

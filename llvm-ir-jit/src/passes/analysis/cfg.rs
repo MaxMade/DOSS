@@ -4,11 +4,11 @@
 
 use alloc::collections;
 use alloc::collections::BTreeMap;
+use alloc::string::ToString;
 use core::fmt;
 
+use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
-use crate::instructions::basic_block::ENTRY_BASIC_BLOCK;
-use crate::instructions::basic_block::EXIT_BASIC_BLOCK;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::operand::Operand;
 use crate::jit::JITCompiler;
@@ -127,7 +127,7 @@ impl Pass for CFGPass {
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
         for func in &jit.lowered_functions {
-            log::debug!("Running CFG pass on function '{}'", func.identifier);
+            log::debug!("Running CFG pass on function '{}'", func.identifier());
 
             // Create an empty CFG
             let mut cfg = CFG::new();
@@ -137,13 +137,13 @@ impl Pass for CFGPass {
             for basic_block in func.regular_basic_blocks() {
                 let label = basic_block.label();
 
-                log::trace!("{}: {}", basic_block.id, label);
-                label_to_basic_block_id.insert(label, basic_block.id);
+                log::trace!("{}: {}", basic_block.get_id(), label);
+                label_to_basic_block_id.insert(label, basic_block.get_id());
             }
 
             let mut basic_blocks_iter = func.regular_basic_blocks().peekable();
             while let Some(bb) = basic_blocks_iter.next() {
-                let from_bb_id = bb.id;
+                let from_bb_id = bb.get_id();
 
                 match bb.terminator() {
                     Some(Instruction::Jmp(jmp)) => {
@@ -155,19 +155,19 @@ impl Pass for CFGPass {
 
                         if let Some(_) = &jmp.get_condition() {
                             let next_bb = basic_blocks_iter.peek().unwrap();
-                            let to_bb_id = next_bb.id;
+                            let to_bb_id = next_bb.get_id();
                             log::trace!("{} -> {}", from_bb_id, to_bb_id);
                             cfg.add_edge(from_bb_id, to_bb_id);
                         }
                     }
 
                     Some(Instruction::Ret(_)) => {
-                        log::trace!("{} -> {}", from_bb_id, EXIT_BASIC_BLOCK.id);
-                        cfg.add_edge(from_bb_id, EXIT_BASIC_BLOCK.id);
+                        log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
+                        cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
                     }
                     Some(Instruction::Unreachable(_)) => {
-                        log::trace!("{} -> {}", from_bb_id, EXIT_BASIC_BLOCK.id);
-                        cfg.add_edge(from_bb_id, EXIT_BASIC_BLOCK.id);
+                        log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
+                        cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
                     }
                     Some(instr) => panic!(
                         "Expected terminator as last instruction of a basic block (Got: {})",
@@ -178,16 +178,20 @@ impl Pass for CFGPass {
             }
 
             if let Some(bb) = func.regular_basic_blocks().next() {
-                log::trace!("{} -> {}", ENTRY_BASIC_BLOCK.id, bb.id);
-                cfg.add_edge(ENTRY_BASIC_BLOCK.id, bb.id);
+                log::trace!("{} -> {}", BasicBlock::ENTRY.get_id(), bb.get_id());
+                cfg.add_edge(BasicBlock::ENTRY.get_id(), bb.get_id());
             }
 
             // Add mandatory edge from ENTRY to EXIT
-            log::trace!("{} -> {}", ENTRY_BASIC_BLOCK.id, EXIT_BASIC_BLOCK.id);
-            cfg.add_edge(ENTRY_BASIC_BLOCK.id, EXIT_BASIC_BLOCK.id);
+            log::trace!(
+                "{} -> {}",
+                BasicBlock::ENTRY.get_id(),
+                BasicBlock::EXIT.get_id()
+            );
+            cfg.add_edge(BasicBlock::ENTRY.get_id(), BasicBlock::EXIT.get_id());
 
             // Add CFG to JIT
-            jit.cfgs.insert(func.identifier.clone(), cfg);
+            jit.cfgs.insert(func.identifier().to_string(), cfg);
         }
 
         return Ok(());

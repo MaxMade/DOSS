@@ -14,6 +14,7 @@ use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
 use llvm_ir_jit::passes::analysis::loops::LoopsPass;
 use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_jit::passes::transformations::asm_gen::AsmGenPass;
+use llvm_ir_jit::passes::transformations::calling_convention::CallingConventionPass;
 use llvm_ir_jit::passes::transformations::dce::DCEPass;
 use llvm_ir_jit::passes::transformations::intrinsics::IntrinsicPass;
 use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
@@ -147,6 +148,9 @@ fn main() -> process::ExitCode {
 
     let linear_scan = LinearScanPass::new();
     pass_manager.register_pass(linear_scan);
+
+    let calling_convention = CallingConventionPass::new();
+    pass_manager.register_pass(calling_convention);
 
     let asm_gen = AsmGenPass::new();
     pass_manager.register_pass(asm_gen);

@@ -1913,7 +1913,7 @@ impl Pass for LoweringPass {
             }
 
             // Update index of each instruction
-            self.curr_function_mut().update_line_numbers();
+            self.curr_function_mut().update_position_numbers();
             self.reset_state();
         }
 

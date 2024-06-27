@@ -37,10 +37,10 @@ impl Pass for DCEPass {
     ) -> Result<(), crate::passes::pass::PassError> {
         let mut lowered_functions = BTreeSet::new();
         while let Some(mut func) = jit.lowered_functions.pop_first() {
-            log::debug!("Running DCE pass on function '{}'", func.identifier);
+            log::debug!("Running DCE pass on function '{}'", func.identifier());
 
             // Get control-flow graph
-            let cfg = jit.cfgs.get(&func.identifier).unwrap();
+            let cfg = jit.cfgs.get(func.identifier()).unwrap();
 
             // Iterate over every basic block of function
             let mut dead_basic_block_ids = BTreeSet::new();
@@ -66,7 +66,7 @@ impl Pass for DCEPass {
                 }
 
                 // Check if reached basic blocks contains entry basic block
-                if !reached_basic_blocks.contains(&basic_block::ENTRY_BASIC_BLOCK_ID) {
+                if !reached_basic_blocks.contains(&basic_block::BasicBlock::ENTRY.get_id()) {
                     // If not, mark all basic blocks as dead
                     dead_basic_block_ids.extend(reached_basic_blocks.into_iter());
                 }

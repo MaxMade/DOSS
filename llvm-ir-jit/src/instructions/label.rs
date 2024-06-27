@@ -3,12 +3,13 @@
 use core::fmt::Display;
 use core::hash::Hash;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 
 /// Label pseudo-instruction/-operand
 #[derive(Debug, Clone, Copy)]
 pub struct Label {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Unique label identifier (within the scope of the function).
     pub(crate) id: usize,
@@ -17,7 +18,10 @@ pub struct Label {
 impl Label {
     /// Create an unique label (within the scope of the function).
     pub const fn new(id: usize) -> Self {
-        Self { idx: 0, id }
+        Self {
+            idx: InstructionIndex::new(0),
+            id,
+        }
     }
 
     /// Get label identifier
@@ -59,11 +63,11 @@ impl Hash for Label {
 }
 
 impl LoweredInstruction for Label {
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 

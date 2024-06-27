@@ -2,13 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 
 /// `POP` instructions
 #[derive(Debug, Clone)]
 pub struct Pop {
-    idx: usize,
+    idx: InstructionIndex,
 
     /// Source operand.
     dst: Operand,
@@ -23,7 +24,10 @@ impl Display for Pop {
 impl Pop {
     /// Create a new lowered `Pop` instruction.
     pub const fn new(dst: Operand) -> Self {
-        Self { idx: 0, dst }
+        Self {
+            idx: InstructionIndex::new(0),
+            dst,
+        }
     }
 
     /// Set destination operand
@@ -37,11 +41,11 @@ impl LoweredInstruction for Pop {
         false
     }
 
-    fn get_idx(&self) -> usize {
+    fn get_idx(&self) -> InstructionIndex {
         self.idx
     }
 
-    fn set_idx(&mut self, idx: usize) {
+    fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
     }
 
