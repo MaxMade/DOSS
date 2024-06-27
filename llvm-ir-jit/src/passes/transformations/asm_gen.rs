@@ -1842,8 +1842,8 @@ impl Pass for AsmGenPass {
         ]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        false
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {

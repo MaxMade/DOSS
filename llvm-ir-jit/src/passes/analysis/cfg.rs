@@ -121,8 +121,8 @@ impl Pass for CFGPass {
         &[PassIdentifier::Lowering]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        false
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
