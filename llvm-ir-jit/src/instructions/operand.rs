@@ -21,8 +21,12 @@ pub enum Operand {
     Immediate(Immediate),
     /// Virtual Register.
     VirtualRegister(VirtualRegister),
+    /// Virtual Register Pair.
+    VirtualRegisterPair(VirtualRegister, VirtualRegister),
     /// Physical Register.
     PhysicalRegister(PhysicalRegister),
+    /// Physical Register Pair.
+    PhysicalRegisterPair(PhysicalRegister, PhysicalRegister),
     /// Indirect Virtual Register
     VirtualRegisterIndirect(VirtualRegisterIndirect),
     /// Indirect Physical Register
@@ -41,6 +45,12 @@ impl Operand {
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.size()),
             Operand::VirtualRegister(virt_reg) => Ok(virt_reg.size()),
+            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                Ok(virt_reg_a.size() + virt_reg_b.size())
+            }
+            Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b) => {
+                Ok(phys_reg_a.size() + phys_reg_b.size())
+            }
             Operand::PhysicalRegister(phs_reg) => Ok(phs_reg.size()),
             Operand::VirtualRegisterIndirect(virt_reg_indirect) => Ok(virt_reg_indirect.size()),
             Operand::PhysicalRegisterIndirect(phys_reg_indirect) => Ok(phys_reg_indirect.size()),
@@ -58,6 +68,12 @@ impl Display for Operand {
             Operand::Label(operand) => write!(f, "{}", operand),
             Operand::Immediate(operand) => write!(f, "{}", operand),
             Operand::VirtualRegister(operand) => write!(f, "{}", operand),
+            Operand::VirtualRegisterPair(operand_a, operand_b) => {
+                write!(f, "{}:{}", operand_a, operand_b)
+            }
+            Operand::PhysicalRegisterPair(operand_a, operand_b) => {
+                write!(f, "{}:{}", operand_a, operand_b)
+            }
             Operand::PhysicalRegister(operand) => write!(f, "{}", operand),
             Operand::VirtualRegisterIndirect(operand) => write!(f, "{}", operand),
             Operand::PhysicalRegisterIndirect(operand) => write!(f, "{}", operand),
@@ -105,7 +121,9 @@ impl TryFrom<Operand> for LocalSymbol {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -176,7 +194,9 @@ impl TryFrom<Operand> for GlobalSymbol {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -234,7 +254,9 @@ impl TryFrom<Operand> for FunctionSymbol {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -310,7 +332,9 @@ impl TryFrom<Operand> for Immediate {
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.clone()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -932,7 +956,9 @@ impl TryFrom<Operand> for PhysicalRegister {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(phys_reg) => Ok(phys_reg),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -1213,7 +1239,9 @@ impl TryFrom<Operand> for VirtualRegister {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(virt_reg) => Ok(virt_reg),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -1280,7 +1308,9 @@ impl TryFrom<Operand> for VirtualRegisterIndirect {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(virt_reg_indir) => Ok(virt_reg_indir),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
@@ -1347,7 +1377,9 @@ impl TryFrom<Operand> for PhysicalRegisterIndirect {
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
+            Operand::VirtualRegisterPair(_, _) => Err(()),
             Operand::PhysicalRegister(_) => Err(()),
+            Operand::PhysicalRegisterPair(_, _) => Err(()),
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(phys_reg_indir) => Ok(phys_reg_indir.clone()),
             Operand::Blob(_) => Err(()),

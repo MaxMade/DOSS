@@ -9,6 +9,7 @@ use crate::instructions::operand::Operand;
 #[derive(Debug, Clone)]
 pub struct Ret {
     idx: usize,
+    operand: Option<Operand>,
 }
 
 impl Display for Ret {
@@ -19,8 +20,13 @@ impl Display for Ret {
 
 impl Ret {
     /// Create a new lowered `Ret` instruction.
-    pub const fn new() -> Self {
-        Self { idx: 0 }
+    pub const fn new(operand: Option<Operand>) -> Self {
+        Self { idx: 0, operand }
+    }
+
+    /// Set source operand
+    pub fn set_src(&mut self, src: Option<Operand>) {
+        self.operand = src;
     }
 }
 
@@ -50,6 +56,6 @@ impl LoweredInstruction for Ret {
     }
 
     fn get_src(&self) -> Option<Operand> {
-        None
+        self.operand.clone()
     }
 }

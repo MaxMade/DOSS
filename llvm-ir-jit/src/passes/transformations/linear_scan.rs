@@ -1362,8 +1362,50 @@ impl LinearScanPass {
                             ));
                         }
                     }
-                    crate::instructions::instruction::Instruction::Ret(_) => {
-                        // Nothing to do here!
+                    crate::instructions::instruction::Instruction::Ret(ret) => {
+                        if let Some(Operand::Immediate(immediate)) = ret.get_src().clone() {
+                            let phys_reg = PhysicalRegister::resize(
+                                PhysicalRegister::RAX,
+                                immediate.size() as usize,
+                            );
+                            ret.set_src(Some(Operand::PhysicalRegister(phys_reg)));
+                        } else if let Some(Operand::VirtualRegister(virt_reg)) =
+                            ret.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg =
+                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            ret.set_src(Some(Operand::PhysicalRegister(phys_reg)));
+                        } else if let Some(Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b)) =
+                            ret.get_src().clone()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg_a).unwrap();
+                            let (phys_reg_a, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+                            let phys_reg_a =
+                                PhysicalRegister::resize(phys_reg_a, virt_reg_a.size as usize);
+
+                            let (phys_reg_b, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(line))
+                                .unwrap()
+                                .clone();
+                            let phys_reg_b =
+                                PhysicalRegister::resize(phys_reg_b, virt_reg_b.size as usize);
+
+                            ret.set_src(Some(Operand::PhysicalRegisterPair(
+                                phys_reg_a, phys_reg_b,
+                            )));
+                        }
                     }
                     crate::instructions::instruction::Instruction::Unreachable(_) => {
                         // Nothing to do here!

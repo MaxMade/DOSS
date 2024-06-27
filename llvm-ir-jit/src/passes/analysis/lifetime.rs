@@ -1405,8 +1405,40 @@ impl Pass for LifetimePass {
                                 );
                             }
                         }
-                        Instruction::Ret(_) => {
-                            // Nothing to here!
+                        Instruction::Ret(ret) => {
+                            match ret.get_src() {
+                                None => { /* Nothing to do! */ }
+                                Some(Operand::Immediate(_)) => { /* Nothing to do! */ }
+                                Some(Operand::PhysicalRegister(_)) => { /* Nothing to do! */ }
+                                Some(Operand::PhysicalRegisterPair(_, _)) => { /* Nothing to do! */ }
+                                Some(Operand::VirtualRegister(src)) => {
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src,
+                                    );
+                                }
+                                Some(Operand::VirtualRegisterPair(src_a, src_b)) => {
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src_a,
+                                    );
+
+                                    LifetimePass::use_register(
+                                        &mut live,
+                                        &mut intervals,
+                                        basic_block,
+                                        instruction,
+                                        src_b,
+                                    );
+                                }
+                                _ => panic!("{:?}", ret),
+                            };
                         }
                         Instruction::Sub(sub) => {
                             match sub.get_src() {

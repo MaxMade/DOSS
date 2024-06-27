@@ -31,7 +31,6 @@ use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
-use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::instructions::or::Or;
@@ -157,15 +156,21 @@ impl LoweringPass {
 
         let size = local_var.typed().as_ref().size();
 
-        let virt_reg = self
-            .curr_function_mut()
-            .allocate_virtual_register(size as u32);
+        let operand = match size {
+            1 | 2 | 4 | 8 => Operand::VirtualRegister(
+                self.curr_function_mut()
+                    .allocate_virtual_register(size as u32),
+            ),
+            16 => Operand::VirtualRegisterPair(
+                self.curr_function_mut().allocate_virtual_register(8),
+                self.curr_function_mut().allocate_virtual_register(8),
+            ),
+            _ => panic!("Unsupported size of virtual register: {}", size),
+        };
 
-        self.local_var_to_operand.insert(
-            local_var.clone(),
-            Operand::VirtualRegister(virt_reg.clone()),
-        );
-        Operand::VirtualRegister(virt_reg)
+        self.local_var_to_operand
+            .insert(local_var.clone(), operand.clone());
+        operand
     }
 
     fn resolve_constant(&mut self, constant: LLVMConstantRef) -> Operand {
@@ -795,36 +800,69 @@ impl Pass for LoweringPass {
                             };
                             let dst = self.resolve_operand(load.dst_operand.clone());
 
-                            let mov = Instruction::Mov(Mov::new(src, dst ));
+                            match (src, dst) {
+                                (Operand::LocalSymbol(src), Operand::VirtualRegister(dst)) => {
+                                    let mov = Instruction::Mov(Mov::new(Operand::LocalSymbol(src), Operand::VirtualRegister(dst)));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        load,
+                                        mov
+                                    );
 
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                load,
-                                mov
-                            );
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Operand::VirtualRegisterIndirect(src), Operand::VirtualRegister(dst)) => {
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(src), Operand::VirtualRegister(dst)));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        load,
+                                        mov
+                                    );
 
-                            self.curr_function_mut().append_instruction(mov);
-                        }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
-                            if let Some(operand) = &ret.operand {
-                                // Create additional mov instruction
-                                let src = self.resolve_operand(operand.clone());
-                                let phys_register = PhysicalRegister::RAX;
-                                let phys_register = phys_register.resize(operand.size());
-                                let dst = Operand::PhysicalRegister(phys_register);
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Operand::LocalSymbol(src), Operand::VirtualRegisterPair(dst_a, dst_b)) => {
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(8);
+                                    let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src.clone()), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(0))));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        lea
+                                    );
+                                    self.curr_function_mut().append_instruction(lea);
 
-                                let mov = Instruction::Mov(Mov::new(src, dst ));
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_a.size() as u32}), Operand::VirtualRegister(dst_a.clone())));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        load,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
 
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    ret,
-                                    mov
-                                );
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(8);
+                                    let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        lea
+                                    );
+                                    self.curr_function_mut().append_instruction(lea);
 
-                                self.curr_function_mut().append_instruction(mov);
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        load,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                _ => panic!(),
                             }
+                        }
 
-                            let instruction = Instruction::Ret(Ret::new());
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
+                            let operand = ret.operand.as_ref().map(|operand| self.resolve_operand(operand.clone()));
+                            let instruction = Instruction::Ret(Ret::new(operand));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -1678,7 +1716,42 @@ impl Pass for LoweringPass {
                             );
                             self.curr_function_mut().append_instruction(cmov);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => todo!("Lower {}", instruction),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => {
+                            let src = self.resolve_operand(instruction.src_operand.clone());
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                            let indices = &instruction.indices[..];
+
+                            // XXX: Handle special case: src is register pair
+                            if let Operand::VirtualRegisterPair(src_a, src_b) = src {
+                                assert!(indices.len() == 1);
+
+                                match indices[0] {
+                                    0 => {
+                                        let mov = Instruction::Mov(Mov::new(
+                                            Operand::VirtualRegister(src_a),
+                                            dst
+                                        ));
+                                        self.curr_function_mut()
+                                            .curr_basic_block_mut()
+                                            .append_instruction(mov);
+                                    }
+                                    1 => {
+                                        let mov = Instruction::Mov(Mov::new(
+                                            Operand::VirtualRegister(src_b),
+                                            dst
+                                        ));
+                                        self.curr_function_mut()
+                                            .curr_basic_block_mut()
+                                            .append_instruction(mov);
+                                    }
+                                    _ => panic!(),
+                                };
+
+                                continue;
+                            }
+
+                            todo!();
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => todo!("Lower {}", instruction),
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(instruction) => {
                             match instruction.opcode {
