@@ -24,8 +24,8 @@ impl Pass for RootPass {
         &[]
     }
 
-    fn requires_invalidation(&self) -> bool {
-        false
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
     }
 
     fn run_pass(
@@ -156,15 +156,13 @@ impl<'a> PassManager<'a> {
             }
 
             // Rerun all analysis passes if required
-            if pass.requires_invalidation() {
-                for j in 0..i {
+            if let Some(pass_id) = pass.required_passes().iter().min() {
+                let virt_id = &pass_id_to_vert_id.get(pass_id).unwrap();
+                let base = execution_order.iter().position(|i| i == *virt_id).unwrap();
+                assert!(base <= i);
+                for j in base..i {
                     let vert_id = &execution_order[j];
                     let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
-
-                    // Rerun only analysis passes
-                    if pass.requires_invalidation() {
-                        continue;
-                    }
 
                     // Skip lowering pass
                     if pass.pass_identifiers().contains(&PassIdentifier::Lowering) {
