@@ -228,6 +228,8 @@ impl AsmGenPass {
                 asm_operand
             }
             LirOperand::Blob(_) => todo!(),
+            LirOperand::VirtualRegisterPair(_, _) => todo!(),
+            LirOperand::PhysicalRegisterPair(_, _) => todo!(),
         }
     }
 
@@ -709,7 +711,7 @@ impl AsmGenPass {
                             let num_stack_parameter =
                                 lir_src_operands.len().saturating_sub(NUM_REG_PARAMETER);
                             let num_parameter = lir_src_operands.len();
-                            let lir_tmp_dst_reg = LirPhysRegister::RAX;
+                            let lir_tmp_dst_0_reg = LirPhysRegister::RAX;
                             let lir_tmp_tar_reg = LirPhysRegister::RBX;
 
                             // Step 0: Align stack properly if necessary
@@ -767,17 +769,17 @@ impl AsmGenPass {
                                 {
                                     // Step 2.1: Allocate temporary register
                                     asm_basic_block.append_instruction(
-                                        self.gen_lir_reg_to_spill_slot(lir_tmp_dst_reg),
+                                        self.gen_lir_reg_to_spill_slot(lir_tmp_dst_0_reg),
                                     );
 
                                     // Step 2.2 Overwrite temporary register
                                     asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_dst_reg, lir_tmp_dst_reg),
+                                        self.gen_move_lir_reg(lir_dst_reg, lir_tmp_dst_0_reg),
                                     );
 
                                     // Step 2.3: Update dst
                                     lir_call.set_dst(Some(LirOperand::PhysicalRegister(
-                                        lir_tmp_dst_reg.resize(lir_dst_reg.size()),
+                                        lir_tmp_dst_0_reg.resize(lir_dst_reg.size()),
                                     )));
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -916,12 +918,12 @@ impl AsmGenPass {
                                 {
                                     // Step 12.1: Overwrite temporary register
                                     asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_tmp_dst_reg, lir_dst_reg),
+                                        self.gen_move_lir_reg(lir_tmp_dst_0_reg, lir_dst_reg),
                                     );
 
                                     // Step 12.2: Restore temporary register
                                     asm_basic_block.append_instruction(
-                                        self.gen_lir_spill_slot_to_reg(lir_tmp_dst_reg),
+                                        self.gen_lir_spill_slot_to_reg(lir_tmp_dst_0_reg),
                                     );
                                 }
                                 _ => { /* Nothing to do here! */ }
@@ -1151,7 +1153,44 @@ impl AsmGenPass {
                             asm_basic_block
                                 .append_instruction(AsmInstruction::Int3(AsmInt3::new()));
                         }
-                        crate::instructions::instruction::Instruction::Ret(_) => {
+                        crate::instructions::instruction::Instruction::Ret(ret) => {
+                            match ret.get_src() {
+                                None => { /* Nothing to do here! */ }
+                                Some(LirOperand::PhysicalRegister(lir_phys_reg)) => {
+                                    let asm_phys_reg = Self::resolve_lir_phys_reg(lir_phys_reg);
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Register(asm_phys_reg),
+                                        AsmOperand::Register(
+                                            AsmRegister::RAX.resize(asm_phys_reg.size()),
+                                        ),
+                                    ));
+                                    asm_basic_block.append_instruction(asm_mov);
+                                }
+                                Some(LirOperand::PhysicalRegisterPair(
+                                    lir_phys_reg_a,
+                                    lir_phys_reg_b,
+                                )) => {
+                                    let asm_phys_reg = Self::resolve_lir_phys_reg(lir_phys_reg_a);
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Register(asm_phys_reg),
+                                        AsmOperand::Register(
+                                            AsmRegister::RAX.resize(asm_phys_reg.size()),
+                                        ),
+                                    ));
+                                    asm_basic_block.append_instruction(asm_mov);
+
+                                    let asm_phys_reg = Self::resolve_lir_phys_reg(lir_phys_reg_b);
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Register(asm_phys_reg),
+                                        AsmOperand::Register(
+                                            AsmRegister::RDX.resize(asm_phys_reg.size()),
+                                        ),
+                                    ));
+                                    asm_basic_block.append_instruction(asm_mov);
+                                }
+                                _ => panic!(),
+                            }
+
                             // mov %rbp, %rsp
                             asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
                                 AsmOperand::Register(AsmRegister::RBP),
