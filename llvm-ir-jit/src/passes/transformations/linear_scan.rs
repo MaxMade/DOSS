@@ -830,6 +830,32 @@ impl LinearScanPass {
                             let phys_reg =
                                 PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             call.set_dst(Some(Operand::PhysicalRegister(phys_reg)));
+                        } else if let Some(Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b)) =
+                            call.get_dst()
+                        {
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg_a).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(position))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg_a =
+                                PhysicalRegister::resize(phys_reg, virt_reg_a.size as usize);
+
+                            let phys_regs_per_range = virt_to_phys.get(&virt_reg_b).unwrap();
+                            let (phys_reg, _) = phys_regs_per_range
+                                .iter()
+                                .find(|(_, range)| range.contains(position))
+                                .unwrap()
+                                .clone();
+
+                            let phys_reg_b =
+                                PhysicalRegister::resize(phys_reg, virt_reg_b.size as usize);
+
+                            call.set_dst(Some(Operand::PhysicalRegisterPair(
+                                phys_reg_a, phys_reg_b,
+                            )));
                         }
 
                         let mut parameters = Vec::with_capacity(call.get_parameters().len());
@@ -1310,6 +1336,7 @@ impl LinearScanPass {
                                 let phys_reg_a =
                                     PhysicalRegister::resize(phys_reg_a, virt_reg_a.size as usize);
 
+                                let phys_regs_per_range = virt_to_phys.get(&virt_reg_b).unwrap();
                                 let (phys_reg_b, _) = phys_regs_per_range
                                     .iter()
                                     .find(|(_, range)| range.contains(position))
