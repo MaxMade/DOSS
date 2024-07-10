@@ -202,8 +202,12 @@ impl CallingConventionPass {
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(FunctionSymbol { identifier }) = call.get_target() {
-                        if identifier.starts_with("llvm.lifetime") || identifier.starts_with("llvm.va") {
+                    if let Operand::FunctionSymbol(FunctionSymbol { identifier }) =
+                        call.get_target()
+                    {
+                        if identifier.starts_with("llvm.lifetime")
+                            || identifier.starts_with("llvm.va")
+                        {
                             // Skip: Internal functions
                             continue;
                         }
@@ -254,8 +258,12 @@ impl CallingConventionPass {
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(FunctionSymbol { identifier }) = call.get_target() {
-                        if identifier.starts_with("llvm.lifetime") || identifier.starts_with("llvm.va") {
+                    if let Operand::FunctionSymbol(FunctionSymbol { identifier }) =
+                        call.get_target()
+                    {
+                        if identifier.starts_with("llvm.lifetime")
+                            || identifier.starts_with("llvm.va")
+                        {
                             // Skip: Internal functions
                             continue;
                         }
@@ -409,8 +417,8 @@ impl CallingConventionPass {
                                 caller_saved_regs.remove(&phys_reg_b.resize(8));
                             }
                         }
+                        Some(dst) => panic!("Unexpected call destination operand: {}", dst),
                         None => { /* Nothing to do here! */ }
-                        _ => panic!(),
                     }
                 }
             }
@@ -470,7 +478,7 @@ impl CallingConventionPass {
                 Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
                     let instruction = Instruction::Mov(Mov::new(
                         Operand::PhysicalRegister(phys_reg_a),
-                        Operand::PhysicalRegister(Self::RET_VAL_REGS[1].resize(phys_reg_a.size())),
+                        Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(phys_reg_a.size())),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
                     log::trace!("Move to return value register: {}", update);
@@ -478,7 +486,7 @@ impl CallingConventionPass {
 
                     let instruction = Instruction::Mov(Mov::new(
                         Operand::PhysicalRegister(phys_reg_b),
-                        Operand::PhysicalRegister(PhysicalRegister::RDX.resize(phys_reg_b.size())),
+                        Operand::PhysicalRegister(Self::RET_VAL_REGS[1].resize(phys_reg_b.size())),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
                     log::trace!("Move to return value register: {}", update);
