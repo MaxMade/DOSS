@@ -1101,3 +1101,16 @@ compile_and_execute!(
     &["foo"],
     9
 );
+
+compile_and_execute!(main_128_byte_reg, main_128_byte_reg, None::<&str>, &[], 66);
+
+compile_and_execute!(
+    main_128_byte_reg_dbg,
+    main_128_byte_reg,
+    Some("dbg"),
+    &[],
+    66
+);
+
+// TODO: Requires support for aggregated constants in parser
+// compile_and_execute!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
