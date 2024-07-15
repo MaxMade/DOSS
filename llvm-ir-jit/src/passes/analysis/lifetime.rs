@@ -20,6 +20,7 @@ use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
+use crate::instructions::operand::PhysicalRegisterIndirect;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::instructions::position::Position;
@@ -156,6 +157,47 @@ impl Lifetimes {
     /// Get an iterator over all [`Lifetime`]s.
     pub fn lifetimes(&self) -> Iter<Lifetime> {
         self.life_times.iter()
+    }
+
+    /// Check if [`Operand`] is alive at [`Position`].
+    pub fn is_alive(&self, operand: &Operand, position: &Position) -> bool {
+        match operand {
+            Operand::LocalSymbol(_) => panic!(),
+            Operand::GlobalSymbol(_) => panic!(),
+            Operand::FunctionSymbol(_) => panic!(),
+            Operand::Label(_) => panic!(),
+            Operand::Immediate(_) => panic!(),
+            Operand::VirtualRegisterIndirect(_) => panic!(),
+            Operand::PhysicalRegisterIndirect(_) => panic!(),
+            Operand::Blob(_) => panic!(),
+            _ => { /* Let's see */ }
+        }
+
+        for lifetime in self.life_times.iter() {
+            if !lifetime.ranges().iter().any(|range| range.contains(*position)) {
+                continue;
+            }
+
+            match operand {
+                Operand::VirtualRegister(virt_reg_a) | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg: virt_reg_a, ..}) => {
+                    if let Operand::VirtualRegister(virt_reg_b) = &lifetime.operand {
+                        if virt_reg_a == virt_reg_b {
+                            return true;
+                        }
+                    }
+                }
+                Operand::PhysicalRegister(phys_reg_a) | Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect { phys_reg: phys_reg_a, ..}) => {
+                    if let Operand::PhysicalRegister(phys_reg_b) = &lifetime.operand {
+                        if PhysicalRegister::in_group(*phys_reg_a, *phys_reg_b) {
+                            return true;
+                        }
+                    }
+                }
+                _ => panic!(),
+            }
+        }
+
+        return false;
     }
 }
 
