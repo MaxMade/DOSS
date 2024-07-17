@@ -1041,268 +1041,61 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
                             if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv {
-                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        self.curr_function_mut().append_instruction(mov);
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
-                                let upper_dividend = match instruction.left_src_operand.size() {
-                                    1 => Operand::Immediate(Immediate::Imm8(0)),
-                                    2 => Operand::Immediate(Immediate::Imm16(0)),
-                                    4 => Operand::Immediate(Immediate::Imm32(0)),
-                                    8 => Operand::Immediate(Immediate::Imm64(0)),
-                                    size => panic!("Unexpected operand size: {size:#x}"),
-                                };
-                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        self.curr_function_mut().append_instruction(mov);
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
                                 let quotient = self.resolve_operand(instruction.dst_operand.clone());
                                 let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                // Generate immediate mov instruction
-                                let mov = Instruction::Mov(Mov::new(lower_dividend, quotient.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let mov = Instruction::Mov(Mov::new(upper_dividend, remainder.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let sdiv = Instruction::SDiv(SDiv::new(quotient.clone(), remainder.clone(), divisor, quotient, remainder));
+                                let sdiv = Instruction::SDiv(SDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     sdiv
                                 );
                                 self.curr_function_mut().append_instruction(sdiv);
-
                                 continue;
+
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv {
-                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
-                                let upper_dividend = match instruction.left_src_operand.size() {
-                                    1 => Operand::Immediate(Immediate::Imm8(0)),
-                                    2 => Operand::Immediate(Immediate::Imm16(0)),
-                                    4 => Operand::Immediate(Immediate::Imm32(0)),
-                                    8 => Operand::Immediate(Immediate::Imm64(0)),
-                                    size => panic!("Unexpected operand size: {size:#x}"),
-                                };
-                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        self.curr_function_mut().append_instruction(mov);
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
                                 let quotient = self.resolve_operand(instruction.dst_operand.clone());
                                 let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                // Generate immediate mov instruction
-                                let mov = Instruction::Mov(Mov::new(lower_dividend, quotient.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let mov = Instruction::Mov(Mov::new(upper_dividend, remainder.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let udiv = Instruction::UDiv(UDiv::new(quotient.clone(), remainder.clone(), divisor, quotient, remainder));
+                                let udiv = Instruction::UDiv(UDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     udiv
                                 );
                                 self.curr_function_mut().append_instruction(udiv);
-
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
-                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        self.curr_function_mut().append_instruction(mov);
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
-                                let upper_dividend = match instruction.left_src_operand.size() {
-                                    1 => Operand::Immediate(Immediate::Imm8(0)),
-                                    2 => Operand::Immediate(Immediate::Imm16(0)),
-                                    4 => Operand::Immediate(Immediate::Imm32(0)),
-                                    8 => Operand::Immediate(Immediate::Imm64(0)),
-                                    size => panic!("Unexpected operand size: {size:#x}"),
-                                };
-                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
                                 let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
                                 let remainder = self.resolve_operand(instruction.dst_operand.clone());
+                                let dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                // Generate immediate mov instruction
-                                let mov = Instruction::Mov(Mov::new(lower_dividend, quotient.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let mov = Instruction::Mov(Mov::new(upper_dividend, remainder.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let sdiv = Instruction::SDiv(SDiv::new(quotient.clone(), remainder.clone(), divisor, quotient, remainder));
+                                let sdiv = Instruction::SDiv(SDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     sdiv
                                 );
                                 self.curr_function_mut().append_instruction(sdiv);
-
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
-                                let lower_dividend = match self.resolve_operand(instruction.left_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.left_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
-                                let upper_dividend = match instruction.left_src_operand.size() {
-                                    1 => Operand::Immediate(Immediate::Imm8(0)),
-                                    2 => Operand::Immediate(Immediate::Imm16(0)),
-                                    4 => Operand::Immediate(Immediate::Imm32(0)),
-                                    8 => Operand::Immediate(Immediate::Imm64(0)),
-                                    size => panic!("Unexpected operand size: {size:#x}"),
-                                };
-                                let divisor = match self.resolve_operand(instruction.right_src_operand.clone()) {
-                                    Operand::Immediate(immediate) => {
-                                        // Generate immediate mov instruction
-                                        let operand = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.right_src_operand.size() as u32));
-                                        let mov = Instruction::Mov(Mov::new(Operand::Immediate(immediate), operand.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        operand
-                                    }
-                                    operand => operand,
-                                };
                                 let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
                                 let remainder = self.resolve_operand(instruction.dst_operand.clone());
+                                let dividend = self.resolve_operand(instruction.left_src_operand.clone());
+                                let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                // Generate immediate mov instruction
-                                let mov = Instruction::Mov(Mov::new(lower_dividend, quotient.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let mov = Instruction::Mov(Mov::new(upper_dividend, remainder.clone()));
-                                log::trace!(
-                                    "Lowered '{}' to '{}' (as preparation)",
-                                    instruction,
-                                    mov
-                                );
-                                self.curr_function_mut().append_instruction(mov);
-
-                                let udiv = Instruction::UDiv(UDiv::new(quotient.clone(), remainder.clone(), divisor, quotient, remainder));
+                                let udiv = Instruction::UDiv(UDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     udiv
                                 );
                                 self.curr_function_mut().append_instruction(udiv);
-
                                 continue;
                             }
 
