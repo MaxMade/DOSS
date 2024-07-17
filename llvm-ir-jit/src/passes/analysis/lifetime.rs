@@ -174,19 +174,31 @@ impl Lifetimes {
         }
 
         for lifetime in self.life_times.iter() {
-            if !lifetime.ranges().iter().any(|range| range.contains(*position)) {
+            if !lifetime
+                .ranges()
+                .iter()
+                .any(|range| range.contains(*position))
+            {
                 continue;
             }
 
             match operand {
-                Operand::VirtualRegister(virt_reg_a) | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg: virt_reg_a, ..}) => {
+                Operand::VirtualRegister(virt_reg_a)
+                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                    virt_reg: virt_reg_a,
+                    ..
+                }) => {
                     if let Operand::VirtualRegister(virt_reg_b) = &lifetime.operand {
                         if virt_reg_a == virt_reg_b {
                             return true;
                         }
                     }
                 }
-                Operand::PhysicalRegister(phys_reg_a) | Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect { phys_reg: phys_reg_a, ..}) => {
+                Operand::PhysicalRegister(phys_reg_a)
+                | Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect {
+                    phys_reg: phys_reg_a,
+                    ..
+                }) => {
                     if let Operand::PhysicalRegister(phys_reg_b) = &lifetime.operand {
                         if PhysicalRegister::in_group(*phys_reg_a, *phys_reg_b) {
                             return true;
@@ -1836,28 +1848,14 @@ impl Pass for LifetimePass {
                             }
                         }
                         Instruction::UDiv(div) => {
-                            if let Operand::VirtualRegister(lower_dividend) =
-                                div.get_lower_dividend()
-                            {
+                            if let Operand::VirtualRegister(dividend) = div.get_dividend() {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
                                     basic_block,
                                     instruction,
-                                    lower_dividend.clone(),
-                                );
-                            }
-                            if let Operand::VirtualRegister(upper_dividend) =
-                                div.get_upper_dividend()
-                            {
-                                LifetimePass::use_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    upper_dividend.clone(),
+                                    dividend.clone(),
                                 );
                             }
                             match div.get_divisor() {
@@ -1908,28 +1906,14 @@ impl Pass for LifetimePass {
                             }
                         }
                         Instruction::SDiv(div) => {
-                            if let Operand::VirtualRegister(lower_dividend) =
-                                div.get_lower_dividend()
-                            {
+                            if let Operand::VirtualRegister(dividend) = div.get_dividend() {
                                 LifetimePass::use_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
                                     basic_block,
                                     instruction,
-                                    lower_dividend.clone(),
-                                );
-                            }
-                            if let Operand::VirtualRegister(upper_dividend) =
-                                div.get_upper_dividend()
-                            {
-                                LifetimePass::use_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    upper_dividend.clone(),
+                                    dividend.clone(),
                                 );
                             }
                             match div.get_divisor() {

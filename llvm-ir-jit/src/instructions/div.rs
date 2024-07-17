@@ -11,10 +11,8 @@ use crate::instructions::operand::Operand;
 pub struct UDiv {
     idx: InstructionIndex,
 
-    /// (Lower) Dividend operand.
-    lower_dividend: Operand,
-    /// (Upper) Dividend operand.
-    upper_dividend: Operand,
+    /// Dividend operand.
+    dividend: Operand,
 
     // Divisor operand.
     divisor: Operand,
@@ -29,8 +27,8 @@ impl Display for UDiv {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "udiv {}:{}, {}, {}:{}",
-            self.upper_dividend, self.lower_dividend, self.divisor, self.quotient, self.remainder
+            "udiv {}, {}, {}:{}",
+            self.dividend, self.divisor, self.quotient, self.remainder
         )
     }
 }
@@ -38,40 +36,28 @@ impl Display for UDiv {
 impl UDiv {
     /// Create a new lowered `UDiv` instruction.
     pub const fn new(
-        lower_dividend: Operand,
-        upper_dividend: Operand,
+        dividend: Operand,
         divisor: Operand,
         quotient: Operand,
         remainder: Operand,
     ) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            lower_dividend,
-            upper_dividend,
+            dividend,
             divisor,
             quotient,
             remainder,
         }
     }
 
-    /// Get lower dividend
-    pub fn get_lower_dividend(&self) -> &Operand {
-        &self.lower_dividend
+    /// Get dividend
+    pub fn get_dividend(&self) -> &Operand {
+        &self.dividend
     }
 
-    /// Set lower dividend
-    pub fn set_lower_dividend(&mut self, operand: Operand) {
-        self.lower_dividend = operand;
-    }
-
-    /// Get upper dividend
-    pub fn get_upper_dividend(&self) -> &Operand {
-        &self.upper_dividend
-    }
-
-    /// Set upper dividend
-    pub fn set_upper_dividend(&mut self, operand: Operand) {
-        self.upper_dividend = operand;
+    /// Set dividend
+    pub fn set_dividend(&mut self, operand: Operand) {
+        self.dividend = operand;
     }
 
     /// Get divisor
@@ -140,10 +126,8 @@ impl LoweredInstruction for UDiv {
 pub struct SDiv {
     idx: InstructionIndex,
 
-    /// (Lower) Dividend operand.
-    lower_dividend: Operand,
-    /// (Upper) Dividend operand.
-    upper_dividend: Operand,
+    /// Dividend operand.
+    dividend: Operand,
 
     // Divisor operand.
     divisor: Operand,
@@ -158,8 +142,8 @@ impl Display for SDiv {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "udiv {}:{}, {}, {}:{}",
-            self.upper_dividend, self.lower_dividend, self.divisor, self.quotient, self.remainder
+            "udiv {}, {}, {}:{}",
+            self.dividend, self.divisor, self.quotient, self.remainder
         )
     }
 }
@@ -167,40 +151,27 @@ impl Display for SDiv {
 impl SDiv {
     /// Create a new lowered `SDiv` instruction.
     pub const fn new(
-        lower_dividend: Operand,
-        upper_dividend: Operand,
+        dividend: Operand,
         divisor: Operand,
         quotient: Operand,
         remainder: Operand,
     ) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            lower_dividend,
-            upper_dividend,
+            dividend,
             divisor,
             quotient,
             remainder,
         }
     }
-
-    /// Get lower dividend
-    pub fn get_lower_dividend(&self) -> &Operand {
-        &self.lower_dividend
+    /// Get  dividend
+    pub fn get_dividend(&self) -> &Operand {
+        &self.dividend
     }
 
-    /// Set lower dividend
-    pub fn set_lower_dividend(&mut self, operand: Operand) {
-        self.lower_dividend = operand;
-    }
-
-    /// Get upper dividend
-    pub fn get_upper_dividend(&self) -> &Operand {
-        &self.upper_dividend
-    }
-
-    /// Set upper dividend
-    pub fn set_upper_dividend(&mut self, operand: Operand) {
-        self.upper_dividend = operand;
+    /// Set  dividend
+    pub fn set_dividend(&mut self, operand: Operand) {
+        self.dividend = operand;
     }
 
     /// Get divisor

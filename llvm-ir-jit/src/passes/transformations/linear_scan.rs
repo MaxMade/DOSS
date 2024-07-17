@@ -1492,8 +1492,7 @@ impl LinearScanPass {
                         }
                     }
                     Instruction::UDiv(div) => {
-                        if let Operand::VirtualRegister(virt_reg) = div.get_lower_dividend().clone()
-                        {
+                        if let Operand::VirtualRegister(virt_reg) = div.get_dividend().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
@@ -1501,19 +1500,7 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
-                            div.set_lower_dividend(Operand::PhysicalRegister(phys_reg));
-                        }
-
-                        if let Operand::VirtualRegister(virt_reg) = div.get_upper_dividend().clone()
-                        {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(position))
-                                .unwrap()
-                                .clone();
-
-                            div.set_upper_dividend(Operand::PhysicalRegister(phys_reg));
+                            div.set_dividend(Operand::PhysicalRegister(phys_reg));
                         }
 
                         if let Operand::VirtualRegister(virt_reg) = div.get_divisor() {
@@ -1552,8 +1539,7 @@ impl LinearScanPass {
                         }
                     }
                     Instruction::SDiv(div) => {
-                        if let Operand::VirtualRegister(virt_reg) = div.get_lower_dividend().clone()
-                        {
+                        if let Operand::VirtualRegister(virt_reg) = div.get_dividend().clone() {
                             let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
                             let (phys_reg, _) = phys_regs_per_range
                                 .iter()
@@ -1561,19 +1547,7 @@ impl LinearScanPass {
                                 .unwrap()
                                 .clone();
 
-                            div.set_lower_dividend(Operand::PhysicalRegister(phys_reg));
-                        }
-
-                        if let Operand::VirtualRegister(virt_reg) = div.get_upper_dividend().clone()
-                        {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(position))
-                                .unwrap()
-                                .clone();
-
-                            div.set_upper_dividend(Operand::PhysicalRegister(phys_reg));
+                            div.set_dividend(Operand::PhysicalRegister(phys_reg));
                         }
 
                         if let Operand::VirtualRegister(virt_reg) = div.get_divisor() {

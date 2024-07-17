@@ -579,7 +579,7 @@ impl TryInto<i64> for Immediate {
 }
 
 /// Scaling factor for memory operands
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scale {
     /// Scaling factor `1`.
     Scale1 = 1,
@@ -659,7 +659,7 @@ impl TryFrom<i64> for Scale {
 }
 
 /// Memory operand
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Memory {
     pub(crate) size: usize,
     pub(crate) base: Option<Register>,
@@ -843,7 +843,7 @@ impl Display for Memory {
 }
 
 /// Label Pseudo-Operand
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Label(usize);
 
 impl Label {
@@ -988,7 +988,7 @@ impl Operand for Symbol {
 }
 
 /// Scaling factor for memory operands
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operands {
     /// General-purpose register.
     Register(Register),
