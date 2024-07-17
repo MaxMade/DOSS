@@ -1066,10 +1066,7 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_and);
                         }
                         crate::instructions::instruction::Instruction::UDiv(lir_udiv) => {
-                            let lir_src_lower_dividend_operand =
-                                lir_udiv.get_lower_dividend().clone();
-                            let lir_src_upper_dividend_operand =
-                                lir_udiv.get_upper_dividend().clone();
+                            let lir_src_dividend_operand = lir_udiv.get_dividend().clone();
                             let lir_divisor_operand = lir_udiv.get_divisor().clone();
                             let lir_dst_quotient_operand = lir_udiv.get_quotient().clone();
                             let lir_dst_remainder_operand = lir_udiv.get_remainder().clone();
@@ -1103,22 +1100,28 @@ impl AsmGenPass {
                                         asm_basic_block.append_instruction(instruction);
                                     }
 
-                                    // Step 1.3: Update quotient
-                                    lir_udiv.set_quotient(LirOperand::PhysicalRegister(
+                                    let lir_tmp_operand = LirOperand::PhysicalRegister(
                                         lir_tmp_reg.resize(lir_divisor_operand.try_size().unwrap()),
+                                    );
+                                    asm_basic_block.append_instruction(AsmInstruction::Mov(
+                                        AsmMov::new(
+                                            self.resolve_lir_operand(
+                                                jit,
+                                                lir_divisor_operand.clone(),
+                                            ),
+                                            self.resolve_lir_operand(jit, lir_tmp_operand.clone()),
+                                        ),
                                     ));
+
+                                    // Step 1.3: Update quotient
+                                    lir_udiv.set_divisor(lir_tmp_operand);
                                 }
                             };
 
                             // Step 2: Save source registers
-                            if let Some(instruction) = self.try_gen_lir_operand_to_spill_slot(
-                                lir_src_lower_dividend_operand.clone(),
-                            ) {
-                                asm_basic_block.append_instruction(instruction);
-                            }
-                            if let Some(instruction) = self.try_gen_lir_operand_to_spill_slot(
-                                lir_src_upper_dividend_operand.clone(),
-                            ) {
+                            if let Some(instruction) = self
+                                .try_gen_lir_operand_to_spill_slot(lir_src_dividend_operand.clone())
+                            {
                                 asm_basic_block.append_instruction(instruction);
                             }
 
@@ -1134,34 +1137,20 @@ impl AsmGenPass {
 
                             // Step 4: Overwrite required registers
                             asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
-                                self.resolve_lir_operand(
-                                    jit,
-                                    lir_src_lower_dividend_operand.clone(),
-                                ),
+                                self.resolve_lir_operand(jit, lir_src_dividend_operand.clone()),
                                 AsmOperand::Register(Self::resolve_lir_phys_reg(
                                     lir_req_lower_dividend_quotient_reg
-                                        .resize(lir_src_lower_dividend_operand.try_size().unwrap()),
+                                        .resize(lir_src_dividend_operand.try_size().unwrap()),
                                 )),
                             )));
-                            lir_udiv.set_lower_dividend(LirOperand::PhysicalRegister(
+                            lir_udiv.set_dividend(LirOperand::PhysicalRegister(
                                 lir_req_lower_dividend_quotient_reg,
                             ));
+
                             lir_udiv.set_quotient(LirOperand::PhysicalRegister(
                                 lir_req_lower_dividend_quotient_reg,
                             ));
-                            asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
-                                self.resolve_lir_operand(
-                                    jit,
-                                    lir_src_upper_dividend_operand.clone(),
-                                ),
-                                AsmOperand::Register(Self::resolve_lir_phys_reg(
-                                    lir_req_upper_dividend_remainder_reg
-                                        .resize(lir_src_upper_dividend_operand.try_size().unwrap()),
-                                )),
-                            )));
-                            lir_udiv.set_upper_dividend(LirOperand::PhysicalRegister(
-                                lir_req_upper_dividend_remainder_reg,
-                            ));
+
                             lir_udiv.set_remainder(LirOperand::PhysicalRegister(
                                 lir_req_upper_dividend_remainder_reg,
                             ));
@@ -1235,14 +1224,9 @@ impl AsmGenPass {
                             );
 
                             // Step 7: Restore source regsiter
-                            if let Some(instruction) = self.try_gen_lir_spill_slot_to_operand(
-                                lir_src_lower_dividend_operand.clone(),
-                            ) {
-                                asm_basic_block.append_instruction(instruction);
-                            }
-                            if let Some(instruction) = self.try_gen_lir_spill_slot_to_operand(
-                                lir_src_upper_dividend_operand.clone(),
-                            ) {
+                            if let Some(instruction) = self
+                                .try_gen_lir_spill_slot_to_operand(lir_src_dividend_operand.clone())
+                            {
                                 asm_basic_block.append_instruction(instruction);
                             }
 
@@ -1276,10 +1260,7 @@ impl AsmGenPass {
                             }
                         }
                         crate::instructions::instruction::Instruction::SDiv(lir_sdiv) => {
-                            let lir_src_lower_dividend_operand =
-                                lir_sdiv.get_lower_dividend().clone();
-                            let lir_src_upper_dividend_operand =
-                                lir_sdiv.get_upper_dividend().clone();
+                            let lir_src_dividend_operand = lir_sdiv.get_dividend().clone();
                             let lir_divisor_operand = lir_sdiv.get_divisor().clone();
                             let lir_dst_quotient_operand = lir_sdiv.get_quotient().clone();
                             let lir_dst_remainder_operand = lir_sdiv.get_remainder().clone();
@@ -1313,22 +1294,28 @@ impl AsmGenPass {
                                         asm_basic_block.append_instruction(instruction);
                                     }
 
-                                    // Step 1.3: Update quotient
-                                    lir_sdiv.set_quotient(LirOperand::PhysicalRegister(
+                                    let lir_tmp_operand = LirOperand::PhysicalRegister(
                                         lir_tmp_reg.resize(lir_divisor_operand.try_size().unwrap()),
+                                    );
+                                    asm_basic_block.append_instruction(AsmInstruction::Mov(
+                                        AsmMov::new(
+                                            self.resolve_lir_operand(
+                                                jit,
+                                                lir_divisor_operand.clone(),
+                                            ),
+                                            self.resolve_lir_operand(jit, lir_tmp_operand.clone()),
+                                        ),
                                     ));
+
+                                    // Step 1.3: Update quotient
+                                    lir_sdiv.set_divisor(lir_tmp_operand);
                                 }
                             };
 
                             // Step 2: Save source registers
-                            if let Some(instruction) = self.try_gen_lir_operand_to_spill_slot(
-                                lir_src_lower_dividend_operand.clone(),
-                            ) {
-                                asm_basic_block.append_instruction(instruction);
-                            }
-                            if let Some(instruction) = self.try_gen_lir_operand_to_spill_slot(
-                                lir_src_upper_dividend_operand.clone(),
-                            ) {
+                            if let Some(instruction) = self
+                                .try_gen_lir_operand_to_spill_slot(lir_src_dividend_operand.clone())
+                            {
                                 asm_basic_block.append_instruction(instruction);
                             }
 
@@ -1344,34 +1331,20 @@ impl AsmGenPass {
 
                             // Step 4: Overwrite required registers
                             asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
-                                self.resolve_lir_operand(
-                                    jit,
-                                    lir_src_lower_dividend_operand.clone(),
-                                ),
+                                self.resolve_lir_operand(jit, lir_src_dividend_operand.clone()),
                                 AsmOperand::Register(Self::resolve_lir_phys_reg(
                                     lir_req_lower_dividend_quotient_reg
-                                        .resize(lir_src_lower_dividend_operand.try_size().unwrap()),
+                                        .resize(lir_src_dividend_operand.try_size().unwrap()),
                                 )),
                             )));
-                            lir_sdiv.set_lower_dividend(LirOperand::PhysicalRegister(
+                            lir_sdiv.set_dividend(LirOperand::PhysicalRegister(
                                 lir_req_lower_dividend_quotient_reg,
                             ));
+
                             lir_sdiv.set_quotient(LirOperand::PhysicalRegister(
                                 lir_req_lower_dividend_quotient_reg,
                             ));
-                            asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
-                                self.resolve_lir_operand(
-                                    jit,
-                                    lir_src_upper_dividend_operand.clone(),
-                                ),
-                                AsmOperand::Register(Self::resolve_lir_phys_reg(
-                                    lir_req_upper_dividend_remainder_reg
-                                        .resize(lir_src_upper_dividend_operand.try_size().unwrap()),
-                                )),
-                            )));
-                            lir_sdiv.set_upper_dividend(LirOperand::PhysicalRegister(
-                                lir_req_upper_dividend_remainder_reg,
-                            ));
+
                             lir_sdiv.set_remainder(LirOperand::PhysicalRegister(
                                 lir_req_upper_dividend_remainder_reg,
                             ));
@@ -1445,14 +1418,9 @@ impl AsmGenPass {
                             );
 
                             // Step 7: Restore source regsiter
-                            if let Some(instruction) = self.try_gen_lir_spill_slot_to_operand(
-                                lir_src_lower_dividend_operand.clone(),
-                            ) {
-                                asm_basic_block.append_instruction(instruction);
-                            }
-                            if let Some(instruction) = self.try_gen_lir_spill_slot_to_operand(
-                                lir_src_upper_dividend_operand.clone(),
-                            ) {
+                            if let Some(instruction) = self
+                                .try_gen_lir_spill_slot_to_operand(lir_src_dividend_operand.clone())
+                            {
                                 asm_basic_block.append_instruction(instruction);
                             }
 
