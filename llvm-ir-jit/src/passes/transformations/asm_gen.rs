@@ -146,8 +146,22 @@ impl AsmGenPass {
         AsmInstruction::Mov(AsmMov::new(asm_spill_slot, asm_reg))
     }
 
-    fn try_gen_lir_operand_to_spill_slot(&self, lir_reg: LirOperand) -> Option<AsmInstruction> {
-        if let LirOperand::PhysicalRegister(lir_reg) = lir_reg {
+    fn gen_lir_spill_slot_to_other_reg(
+        &self,
+        spill_slot_reg: LirPhysRegister,
+        other_reg: LirPhysRegister,
+    ) -> AsmInstruction {
+        let spill_slot_reg = spill_slot_reg.resize(8);
+        let lir_spill_slot = self.spill_slots.get(&spill_slot_reg).unwrap();
+        let asm_other_reg = AsmOperand::Register(Self::resolve_lir_phys_reg(other_reg.resize(8)));
+        let asm_spill_slot =
+            AsmOperand::Memory(self.resolve_lir_local_symbol(lir_spill_slot.clone()));
+
+        AsmInstruction::Mov(AsmMov::new(asm_spill_slot, asm_other_reg))
+    }
+
+    fn try_gen_lir_operand_to_spill_slot(&self, lir_operand: LirOperand) -> Option<AsmInstruction> {
+        if let LirOperand::PhysicalRegister(lir_reg) = lir_operand {
             let lir_reg = lir_reg.resize(8);
             let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
             let asm_reg = AsmOperand::Register(Self::resolve_lir_phys_reg(lir_reg));
@@ -159,8 +173,8 @@ impl AsmGenPass {
         None
     }
 
-    fn try_gen_lir_spill_slot_to_operand(&self, lir_reg: LirOperand) -> Option<AsmInstruction> {
-        if let LirOperand::PhysicalRegister(lir_reg) = lir_reg {
+    fn try_gen_lir_spill_slot_to_operand(&self, lir_operand: LirOperand) -> Option<AsmInstruction> {
+        if let LirOperand::PhysicalRegister(lir_reg) = lir_operand {
             let lir_reg = lir_reg.resize(8);
             let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
             let asm_reg = AsmOperand::Register(Self::resolve_lir_phys_reg(lir_reg));
@@ -168,6 +182,29 @@ impl AsmGenPass {
                 AsmOperand::Memory(self.resolve_lir_local_symbol(lir_spill_slot.clone()));
 
             return Some(AsmInstruction::Mov(AsmMov::new(asm_spill_slot, asm_reg)));
+        }
+        None
+    }
+
+    fn try_gen_lir_spill_slot_to_other_reg(
+        &self,
+        lir_spilled_operand: LirOperand,
+        lir_target_operand: LirOperand,
+    ) -> Option<AsmInstruction> {
+        if let LirOperand::PhysicalRegister(lir_spilled_reg) = lir_spilled_operand {
+            if let LirOperand::PhysicalRegister(lir_target_operand) = lir_target_operand {
+                let lir_spilled_reg = lir_spilled_reg.resize(8);
+                let lir_spill_slot = self.spill_slots.get(&lir_spilled_reg).unwrap();
+                let asm_other_reg =
+                    AsmOperand::Register(Self::resolve_lir_phys_reg(lir_target_operand.resize(8)));
+                let asm_spill_slot =
+                    AsmOperand::Memory(self.resolve_lir_local_symbol(lir_spill_slot.clone()));
+
+                return Some(AsmInstruction::Mov(AsmMov::new(
+                    asm_spill_slot,
+                    asm_other_reg,
+                )));
+            };
         }
         None
     }
@@ -957,101 +994,111 @@ impl AsmGenPass {
                         }
                         crate::instructions::instruction::Instruction::Shift(lir_shift) => {
                             let lir_dst_operand = lir_shift.get_dst().unwrap();
-                            let lir_src_operand = lir_shift.get_src().unwrap();
-                            let lir_req_reg = LirPhysRegister::CL;
-                            let lir_tmp_dst_reg = LirPhysRegister::RAX;
-
-                            // Step 1: Allocate and overwrite temporary register if destination
-                            // overlaps with required register.
-                            match lir_dst_operand {
-                                LirOperand::PhysicalRegister(lir_dst_reg)
-                                    if lir_dst_reg.resize(8) == lir_req_reg.resize(8) =>
-                                {
-                                    // Step 1.1: Allocate temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_lir_reg_to_spill_slot(lir_tmp_dst_reg),
-                                    );
-
-                                    // Step 1.2 Overwrite temporary register
-                                    asm_basic_block.append_instruction(
-                                        self.gen_move_lir_reg(lir_dst_reg, lir_tmp_dst_reg),
-                                    );
-
-                                    // Step 1.3: Update dst
-                                    lir_shift.set_dst(LirOperand::PhysicalRegister(
-                                        lir_tmp_dst_reg.resize(lir_dst_reg.size()),
-                                    ));
-                                }
-                                _ => { /* Nothing to do here */ }
+                            let lir_dst_reg = match lir_dst_operand {
+                                LirOperand::PhysicalRegister(lir_phys_reg) => lir_phys_reg,
+                                _ => panic!(),
                             };
+                            let lir_src_operand = lir_shift.get_src().unwrap();
 
-                            // Step 2: Save source regsiter
-                            if let Some(instruction) =
+                            let lir_tmp_src_reg =
+                                LirPhysRegister::RCX.resize(lir_src_operand.try_size().unwrap());
+                            let lir_tmp_dst_reg = LirPhysRegister::RAX.resize(lir_dst_reg.size());
+
+                            // Step 1: Save all input registers
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(lir_src_operand.clone())
                             {
-                                asm_basic_block.append_instruction(instruction);
+                                asm_basic_block.append_instruction(asm_instruction);
                             }
-
-                            // Step 3: Save required register
-                            asm_basic_block
-                                .append_instruction(self.gen_lir_reg_to_spill_slot(lir_req_reg));
-
-                            // Step 4: Overwrite required registers
-                            asm_basic_block.append_instruction(AsmInstruction::Mov(AsmMov::new(
-                                self.resolve_lir_operand(jit, lir_src_operand.clone()),
-                                AsmOperand::Register(Self::resolve_lir_phys_reg(
-                                    lir_req_reg.resize(lir_src_operand.try_size().unwrap()),
-                                )),
-                            )));
-                            lir_shift.set_src(LirOperand::PhysicalRegister(lir_req_reg));
-
-                            // Step 5: Append actual instruction
-                            let src = self.resolve_lir_operand(jit, lir_shift.get_src().unwrap());
-                            let dst = self.resolve_lir_operand(jit, lir_shift.get_dst().unwrap());
-                            let asm_shift = match (lir_shift.get_mode(), lir_shift.get_direction())
-                            {
-                                (LirShiftMode::Arithmtic, LirShiftDirection::Left) => {
-                                    AsmInstruction::SAL(AsmSAL::new(src, dst))
+                            match self.try_gen_lir_operand_to_spill_slot(lir_dst_operand.clone()) {
+                                Some(asm_instruction) => {
+                                    asm_basic_block.append_instruction(asm_instruction)
                                 }
-                                (LirShiftMode::Arithmtic, LirShiftDirection::Right) => {
-                                    AsmInstruction::SAR(AsmSAR::new(src, dst))
+                                None => panic!(),
+                            };
+                            asm_basic_block.append_instruction(
+                                self.gen_lir_reg_to_spill_slot(lir_tmp_src_reg.clone()),
+                            );
+                            asm_basic_block.append_instruction(
+                                self.gen_lir_reg_to_spill_slot(lir_tmp_dst_reg.clone()),
+                            );
+
+                            // Step 2: Overwrite input registers
+                            match self.try_gen_lir_spill_slot_to_other_reg(
+                                lir_src_operand.clone(),
+                                LirOperand::PhysicalRegister(lir_tmp_src_reg),
+                            ) {
+                                Some(asm_instruction) => {
+                                    asm_basic_block.append_instruction(asm_instruction)
                                 }
-                                (LirShiftMode::Logical, LirShiftDirection::Left) => {
-                                    AsmInstruction::SHL(AsmSHL::new(src, dst))
-                                }
-                                (LirShiftMode::Logical, LirShiftDirection::Right) => {
-                                    AsmInstruction::SHR(AsmSHR::new(src, dst))
+                                None => {
+                                    asm_basic_block.append_instruction(AsmInstruction::Mov(
+                                        AsmMov::new(
+                                            self.resolve_lir_operand(jit, lir_src_operand.clone()),
+                                            AsmOperand::Register(Self::resolve_lir_phys_reg(
+                                                lir_tmp_src_reg,
+                                            )),
+                                        ),
+                                    ));
                                 }
                             };
-                            asm_basic_block.append_instruction(asm_shift);
+                            match self.try_gen_lir_spill_slot_to_other_reg(
+                                lir_dst_operand.clone(),
+                                LirOperand::PhysicalRegister(lir_tmp_dst_reg),
+                            ) {
+                                Some(asm_instruction) => {
+                                    asm_basic_block.append_instruction(asm_instruction)
+                                }
+                                None => panic!(),
+                            };
 
-                            // Step 6: Restore required register
-                            asm_basic_block
-                                .append_instruction(self.gen_lir_spill_slot_to_reg(lir_req_reg));
+                            // Step 3: Execute actual instruction
+                            let asm_src =
+                                AsmOperand::Register(Self::resolve_lir_phys_reg(lir_tmp_src_reg));
+                            let asm_dst =
+                                AsmOperand::Register(Self::resolve_lir_phys_reg(lir_tmp_dst_reg));
+                            let asm_instruction =
+                                match (lir_shift.get_mode(), lir_shift.get_direction()) {
+                                    (LirShiftMode::Arithmtic, LirShiftDirection::Left) => {
+                                        AsmInstruction::SAL(AsmSAL::new(asm_src, asm_dst))
+                                    }
+                                    (LirShiftMode::Arithmtic, LirShiftDirection::Right) => {
+                                        AsmInstruction::SAR(AsmSAR::new(asm_src, asm_dst))
+                                    }
+                                    (LirShiftMode::Logical, LirShiftDirection::Left) => {
+                                        AsmInstruction::SHL(AsmSHL::new(asm_src, asm_dst))
+                                    }
+                                    (LirShiftMode::Logical, LirShiftDirection::Right) => {
+                                        AsmInstruction::SHR(AsmSHR::new(asm_src, asm_dst))
+                                    }
+                                };
+                            asm_basic_block.append_instruction(asm_instruction);
 
-                            // Step 7: Restore source regsiter
-                            if let Some(instruction) =
-                                self.try_gen_lir_spill_slot_to_operand(lir_src_operand.clone())
-                            {
-                                asm_basic_block.append_instruction(instruction);
-                            }
+                            // Step 4: Move tmp dst to dst
+                            asm_basic_block.append_instruction(
+                                self.gen_move_lir_reg(lir_tmp_dst_reg, lir_dst_reg),
+                            );
 
-                            // Step 8: Restore temporary register/writeback destination if
-                            // destination overlaps with required register.
-                            match lir_dst_operand {
-                                LirOperand::PhysicalRegister(lir_dst_reg)
-                                    if lir_dst_reg.resize(8) == lir_req_reg.resize(8) =>
-                                {
-                                    // Step 8.1: Writeback destination
-                                    self.gen_move_lir_reg(lir_tmp_dst_reg, lir_dst_reg);
-
-                                    // Step 8.2: Restore temporary register
+                            // Step 5: Restore all input registers
+                            if let LirOperand::PhysicalRegister(lir_src_reg) = lir_src_operand {
+                                if !LirPhysRegister::in_group(lir_src_reg, lir_dst_reg) {
                                     asm_basic_block.append_instruction(
-                                        self.gen_lir_spill_slot_to_reg(lir_tmp_dst_reg),
+                                        self.gen_lir_spill_slot_to_reg(lir_src_reg),
                                     );
                                 }
-                                _ => { /* Nothing to do here */ }
-                            };
+                            }
+                            // TODO: Optimize me: Only restore if register was previously alive
+                            if !LirPhysRegister::in_group(lir_tmp_dst_reg, lir_dst_reg) {
+                                asm_basic_block.append_instruction(
+                                    self.gen_lir_spill_slot_to_reg(lir_tmp_dst_reg),
+                                );
+                            }
+                            // TODO: Optimize me: Only restore if register was previously alive
+                            if !LirPhysRegister::in_group(lir_tmp_src_reg, lir_dst_reg) {
+                                asm_basic_block.append_instruction(
+                                    self.gen_lir_spill_slot_to_reg(lir_tmp_src_reg),
+                                );
+                            }
                         }
                         crate::instructions::instruction::Instruction::Or(lir_or) => {
                             let src = self.resolve_lir_operand(jit, lir_or.get_src().unwrap());
