@@ -447,42 +447,115 @@ impl AsmGenPass {
             // Check for variadic functions and prepare necessary structs
             //
             let is_variadic = lir_function.is_variadic();
-            let mut lir_symbol_counter = u32::MAX - 1;
-            let lir_va_reg_save_area = LirLocalSymbol {
-                identifier: lir_symbol_counter,
-                size: 48,
-                alignment: 8,
+            let lir_va_reg_save_area = match is_variadic {
+                true => Some(lir_function.allocate_symbol(48, 8)),
+                false => None,
             };
-            lir_symbol_counter -= 1;
 
             //
-            // Allocate spill slot for every register
+            // Allocate spill slots for every operand associated with an instruction that requires
+            // special registers.
             //
-            const LIR_PHYS_REG_REGISTERS: [LirPhysRegister; 14] = [
-                LirPhysRegister::RAX,
-                LirPhysRegister::RBX,
-                LirPhysRegister::RCX,
-                LirPhysRegister::RDX,
-                LirPhysRegister::RDI,
-                LirPhysRegister::RSI,
-                LirPhysRegister::R15,
-                LirPhysRegister::R14,
-                LirPhysRegister::R13,
-                LirPhysRegister::R12,
-                LirPhysRegister::R11,
-                LirPhysRegister::R10,
-                LirPhysRegister::R8,
-                LirPhysRegister::R9,
-            ];
-            self.spill_slots.clear();
-            for lir_reg in LIR_PHYS_REG_REGISTERS.iter() {
-                let spill_slot = LirLocalSymbol {
-                    identifier: lir_symbol_counter,
-                    size: 8,
-                    alignment: 8,
-                };
-                lir_symbol_counter -= 1;
-                self.spill_slots.insert(*lir_reg, spill_slot);
+            let lir_tmp_registers = [LirPhysRegister::RAX, LirPhysRegister::RCX];
+            let mut lir_req_registers = BTreeSet::new();
+            for lir_basic_block in lir_function.basic_blocks() {
+                for lir_instruction in lir_basic_block.instructions() {
+                    match lir_instruction {
+                        crate::instructions::instruction::Instruction::UDiv(lir_div) => {
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_quotient()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_remainder()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_dividend()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_divisor()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            lir_req_registers.insert(LirPhysRegister::RAX);
+                            lir_req_registers.insert(LirPhysRegister::RDX);
+                        }
+                        crate::instructions::instruction::Instruction::SDiv(lir_div) => {
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_quotient()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_remainder()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_dividend()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_div.get_divisor()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            lir_req_registers.insert(LirPhysRegister::RAX);
+                            lir_req_registers.insert(LirPhysRegister::RDX);
+                        }
+                        crate::instructions::instruction::Instruction::Shift(lir_shift) => {
+                            if let Some(LirOperand::PhysicalRegister(lir_phys_reg)) =
+                                lir_shift.get_src()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                if !lir_req_registers.contains(&lir_phys_reg) {
+                                    lir_req_registers.insert(lir_phys_reg);
+                                }
+                            }
+
+                            if let Some(LirOperand::PhysicalRegister(lir_phys_reg)) =
+                                lir_shift.get_dst()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                if !lir_req_registers.contains(&lir_phys_reg) {
+                                    lir_req_registers.insert(lir_phys_reg);
+                                }
+                            }
+
+                            lir_req_registers.insert(LirPhysRegister::RCX);
+                        }
+                        _ => { /* Nothing to do here! */ }
+                    }
+                }
+            }
+            let mut lir_spillable_registers = lir_req_registers;
+            lir_spillable_registers.extend(lir_tmp_registers);
+            for lir_spillable_register in lir_spillable_registers {
+                let lir_spill_slot = lir_function.allocate_symbol(8, 8);
+                self.spill_slots
+                    .insert(lir_spillable_register, lir_spill_slot);
             }
 
             //
@@ -490,7 +563,7 @@ impl AsmGenPass {
             //
             let mut local_symbols: Vec<_> = lir_function.local_symbols().cloned().collect();
             if is_variadic {
-                local_symbols.push(lir_va_reg_save_area.clone());
+                local_symbols.push(lir_va_reg_save_area.as_ref().unwrap().clone());
             }
             for lir_phys_reg_spill_slot in self.spill_slots.values().cloned() {
                 local_symbols.push(lir_phys_reg_spill_slot);
@@ -552,6 +625,8 @@ impl AsmGenPass {
             )));
             // XXX: Inline first part of llvm.va_start
             if is_variadic {
+                let lir_va_reg_save_area = lir_va_reg_save_area.as_ref().unwrap();
+
                 // Store parameter, that are passed in registers, in register save area
                 let asm_reg_save = self.resolve_lir_operand(
                     jit,
@@ -657,6 +732,8 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::Call(lir_call) => {
                             if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier }) if identifier == "llvm.va_start" )
                             {
+                                let lir_va_reg_save_area = lir_va_reg_save_area.as_ref().unwrap();
+
                                 // XXX: Inline second part of llvm.va_start
                                 let (
                                     asm_dst_gp_offset,
@@ -1232,8 +1309,7 @@ impl AsmGenPass {
                                     .append_instruction(AsmInstruction::CQO(AsmCQO::new())),
                                 size => panic!("Unexpected quotient size: {size:#x}"),
                             };
-                            let asm_div =
-                                AsmInstruction::Div(AsmDiv::new(asm_tmp_divisor_operand));
+                            let asm_div = AsmInstruction::Div(AsmDiv::new(asm_tmp_divisor_operand));
                             asm_basic_block.append_instruction(asm_div);
 
                             // Step 4: Move tmp dst to dst
