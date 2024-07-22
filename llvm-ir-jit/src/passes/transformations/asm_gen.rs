@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use crate::arch;
 use crate::assembly::operand::Operand as _;
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::position::Position;
 use crate::instructions::shift::Direction as LirShiftDirection;
 use crate::instructions::shift::Mode as LirShiftMode;
 use crate::jit::JITCompiler;
@@ -422,6 +423,9 @@ impl AsmGenPass {
                 lir_function.identifier()
             );
 
+            let lir_function_idx = lir_function.get_idx();
+            let lifetimes = jit.lifetimes.get(lir_function.identifier()).unwrap();
+
             //
             // Create empty function
             //
@@ -707,6 +711,7 @@ impl AsmGenPass {
             //
             for lir_basic_block in lir_function.regular_basic_blocks_mut() {
                 let mut asm_basic_block = AsmBasicBlock::new();
+                let lir_basic_block_id = lir_basic_block.get_id();
 
                 // Insert assembly label
                 asm_basic_block.append_instruction(AsmInstruction::Label(
@@ -716,6 +721,9 @@ impl AsmGenPass {
                 // Generate assemly sequence for each instruction
                 for lir_instruction in lir_basic_block.instructions_mut() {
                     log::trace!("Processing: {}", lir_instruction);
+                    let lir_instruction_idx = lir_instruction.get_idx();
+                    let lir_position =
+                        Position::new(lir_function_idx, lir_basic_block_id, lir_instruction_idx);
                     match lir_instruction {
                         crate::instructions::instruction::Instruction::Add(lir_add) => {
                             let src = self.resolve_lir_operand(jit, lir_add.get_src().unwrap());
@@ -1173,14 +1181,22 @@ impl AsmGenPass {
                                     );
                                 }
                             }
-                            // TODO: Optimize me: Only restore if register was previously alive
-                            if !LirPhysRegister::in_group(lir_tmp_dst_reg, lir_dst_reg) {
+                            if !LirPhysRegister::in_group(lir_tmp_dst_reg, lir_dst_reg)
+                                && lifetimes.is_alive(
+                                    &LirOperand::PhysicalRegister(lir_tmp_dst_reg),
+                                    &lir_position,
+                                )
+                            {
                                 asm_basic_block.append_instruction(
                                     self.gen_lir_spill_slot_to_reg(lir_tmp_dst_reg),
                                 );
                             }
-                            // TODO: Optimize me: Only restore if register was previously alive
-                            if !LirPhysRegister::in_group(lir_tmp_src_reg, lir_dst_reg) {
+                            if !LirPhysRegister::in_group(lir_tmp_src_reg, lir_dst_reg)
+                                && lifetimes.is_alive(
+                                    &LirOperand::PhysicalRegister(lir_tmp_src_reg),
+                                    &lir_position,
+                                )
+                            {
                                 asm_basic_block.append_instruction(
                                     self.gen_lir_spill_slot_to_reg(lir_tmp_src_reg),
                                 );
@@ -1284,7 +1300,7 @@ impl AsmGenPass {
 
                             match self.try_gen_lir_spill_slot_to_other_operand(
                                 lir_src_divisor_operand.clone(),
-                                lir_tmp_divisor_operand,
+                                lir_tmp_divisor_operand.clone(),
                             ) {
                                 Some(asm_instruction) => {
                                     asm_basic_block.append_instruction(asm_instruction)
@@ -1315,7 +1331,7 @@ impl AsmGenPass {
                             // Step 4: Move tmp dst to dst
                             asm_basic_block.append_instruction(
                                 self.try_gen_lir_operand_to_other_spill_slot(
-                                    lir_tmp_upper_dividend_remainder_operand,
+                                    lir_tmp_upper_dividend_remainder_operand.clone(),
                                     lir_dst_remainder_operand,
                                 )
                                 .unwrap(),
@@ -1325,7 +1341,7 @@ impl AsmGenPass {
                             );
                             asm_basic_block.append_instruction(
                                 self.try_gen_lir_operand_to_other_spill_slot(
-                                    lir_tmp_lower_dividend_quotient_operand,
+                                    lir_tmp_lower_dividend_quotient_operand.clone(),
                                     lir_dst_quotient_operand,
                                 )
                                 .unwrap(),
@@ -1379,7 +1395,9 @@ impl AsmGenPass {
                             ) && !LirPhysRegister::in_group(
                                 lir_tmp_upper_dividend_remainder_reg,
                                 lir_dst_remainder_reg,
-                            ) {
+                            ) && lifetimes
+                                .is_alive(&lir_tmp_upper_dividend_remainder_operand, &lir_position)
+                            {
                                 asm_basic_block.append_instruction(self.gen_lir_reg_to_spill_slot(
                                     lir_tmp_upper_dividend_remainder_reg,
                                 ));
@@ -1390,7 +1408,9 @@ impl AsmGenPass {
                             ) && !LirPhysRegister::in_group(
                                 lir_tmp_lower_dividend_quotient_reg,
                                 lir_dst_remainder_reg,
-                            ) {
+                            ) && lifetimes
+                                .is_alive(&lir_tmp_lower_dividend_quotient_operand, &lir_position)
+                            {
                                 asm_basic_block.append_instruction(self.gen_lir_reg_to_spill_slot(
                                     lir_tmp_lower_dividend_quotient_reg,
                                 ));
@@ -1400,6 +1420,7 @@ impl AsmGenPass {
                                     lir_tmp_divisor_reg,
                                     lir_dst_remainder_reg,
                                 )
+                                && lifetimes.is_alive(&lir_tmp_divisor_operand, &lir_position)
                             {
                                 asm_basic_block.append_instruction(
                                     self.gen_lir_reg_to_spill_slot(lir_tmp_divisor_reg),
@@ -1492,7 +1513,7 @@ impl AsmGenPass {
 
                             match self.try_gen_lir_spill_slot_to_other_operand(
                                 lir_src_divisor_operand.clone(),
-                                lir_tmp_divisor_operand,
+                                lir_tmp_divisor_operand.clone(),
                             ) {
                                 Some(asm_instruction) => {
                                     asm_basic_block.append_instruction(asm_instruction)
@@ -1524,7 +1545,7 @@ impl AsmGenPass {
                             // Step 4: Move tmp dst to dst
                             asm_basic_block.append_instruction(
                                 self.try_gen_lir_operand_to_other_spill_slot(
-                                    lir_tmp_upper_dividend_remainder_operand,
+                                    lir_tmp_upper_dividend_remainder_operand.clone(),
                                     lir_dst_remainder_operand,
                                 )
                                 .unwrap(),
@@ -1534,7 +1555,7 @@ impl AsmGenPass {
                             );
                             asm_basic_block.append_instruction(
                                 self.try_gen_lir_operand_to_other_spill_slot(
-                                    lir_tmp_lower_dividend_quotient_operand,
+                                    lir_tmp_lower_dividend_quotient_operand.clone(),
                                     lir_dst_quotient_operand,
                                 )
                                 .unwrap(),
@@ -1588,7 +1609,9 @@ impl AsmGenPass {
                             ) && !LirPhysRegister::in_group(
                                 lir_tmp_upper_dividend_remainder_reg,
                                 lir_dst_remainder_reg,
-                            ) {
+                            ) && lifetimes
+                                .is_alive(&lir_tmp_upper_dividend_remainder_operand, &lir_position)
+                            {
                                 asm_basic_block.append_instruction(self.gen_lir_reg_to_spill_slot(
                                     lir_tmp_upper_dividend_remainder_reg,
                                 ));
@@ -1599,7 +1622,9 @@ impl AsmGenPass {
                             ) && !LirPhysRegister::in_group(
                                 lir_tmp_lower_dividend_quotient_reg,
                                 lir_dst_remainder_reg,
-                            ) {
+                            ) && lifetimes
+                                .is_alive(&lir_tmp_lower_dividend_quotient_operand, &lir_position)
+                            {
                                 asm_basic_block.append_instruction(self.gen_lir_reg_to_spill_slot(
                                     lir_tmp_lower_dividend_quotient_reg,
                                 ));
@@ -1609,6 +1634,7 @@ impl AsmGenPass {
                                     lir_tmp_divisor_reg,
                                     lir_dst_remainder_reg,
                                 )
+                                && lifetimes.is_alive(&lir_tmp_divisor_operand, &lir_position)
                             {
                                 asm_basic_block.append_instruction(
                                     self.gen_lir_reg_to_spill_slot(lir_tmp_divisor_reg),
