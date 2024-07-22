@@ -1114,3 +1114,9 @@ compile_and_execute!(
 
 // TODO: Requires support for aggregated constants in parser
 // compile_and_execute!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
+
+compile_and_execute!(duffs_device, duffs_device, None::<&str>, &[], 0);
+
+compile_and_execute!(duffs_device_dbg, duffs_device, Some("dbg"), &[], 0);
+
+compile_and_execute!(duffs_device_opt, duffs_device, Some("opt"), &[], 0);
