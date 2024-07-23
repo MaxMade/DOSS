@@ -1118,3 +1118,27 @@ compile_and_execute!(duffs_device, duffs_device, None::<&str>, &[], 0);
 compile_and_execute!(duffs_device_dbg, duffs_device, Some("dbg"), &[], 0);
 
 compile_and_execute!(duffs_device_opt, duffs_device, Some("opt"), &[], 0);
+
+compile_and_execute!(
+    intrinsic_memset,
+    intrinsic_memset,
+    None::<&str>,
+    &["foo"],
+    10
+);
+
+compile_and_execute!(
+    intrinsic_memset_dbg,
+    intrinsic_memset,
+    Some("dbg"),
+    &["foo"],
+    10
+);
+
+compile_and_execute!(
+    intrinsic_memset_opt,
+    intrinsic_memset,
+    Some("opt"),
+    &["foo"],
+    10
+);
