@@ -21,7 +21,11 @@ pub struct And {
 impl And {
     /// Create a new `AND` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst, prefix: None }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
     }
 
     /// Create a new `And` instruction with [`Prefix`].

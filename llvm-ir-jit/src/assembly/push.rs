@@ -18,12 +18,18 @@ pub struct Push {
 impl Push {
     /// Create a new `PUSH` instruction.
     pub const fn new(operand: Operands) -> Self {
-        Self { operand, prefix: None}
+        Self {
+            operand,
+            prefix: None,
+        }
     }
 
     /// Create a new `PUSH` instruction with [`Prefix`].
     pub const fn new_with_prefix(operand: Operands, prefix: Prefix) -> Self {
-        Self { operand, prefix: Some(prefix)}
+        Self {
+            operand,
+            prefix: Some(prefix),
+        }
     }
 }
 

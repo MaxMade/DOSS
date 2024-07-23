@@ -19,12 +19,20 @@ pub struct XChg {
 impl XChg {
     /// Create a new `XCHG` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst, prefix: None}
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
     }
 
     /// Create a new `XCHG` instruction with [`Prefix`].
     pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
-        Self { src, dst, prefix: Some(prefix)}
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 

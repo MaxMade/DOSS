@@ -17,12 +17,14 @@ pub struct CWD {
 impl CWD {
     /// Create a new `CWD` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None}
+        Self { prefix: None }
     }
 
     /// Create a new `CWD` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
-        Self { prefix: Some(prefix)}
+        Self {
+            prefix: Some(prefix),
+        }
     }
 }
 
@@ -60,21 +62,19 @@ impl AssemblyInstruction for CWD {
 /// `CDQ` instruction
 #[derive(Debug, Clone)]
 pub struct CDQ {
-    prefix: Option<Prefix>
+    prefix: Option<Prefix>,
 }
 
 impl CDQ {
     /// Create a new `CDQ` instruction.
     pub const fn new() -> Self {
-        Self {
-            prefix: None
-        }
+        Self { prefix: None }
     }
 
     /// Create a new `CDQ` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
-            prefix: Some(prefix)
+            prefix: Some(prefix),
         }
     }
 }
@@ -113,21 +113,19 @@ impl AssemblyInstruction for CDQ {
 /// `CQO` instruction
 #[derive(Debug, Clone)]
 pub struct CQO {
-    prefix: Option<Prefix>
+    prefix: Option<Prefix>,
 }
 
 impl CQO {
     /// Create a new `CQO` instruction.
     pub const fn new() -> Self {
-        Self {
-            prefix: None
-        }
+        Self { prefix: None }
     }
 
     /// Create a new `CQO` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
-            prefix: Some(prefix)
+            prefix: Some(prefix),
         }
     }
 }

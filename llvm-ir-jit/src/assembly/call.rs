@@ -18,7 +18,10 @@ pub struct Call {
 impl Call {
     /// Create a new `CALL` instruction.
     pub const fn new(target: Operands) -> Self {
-        Self { target, prefix: None }
+        Self {
+            target,
+            prefix: None,
+        }
     }
 
     /// Create a new `Call` instruction with [`Prefix`].
