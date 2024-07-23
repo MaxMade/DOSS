@@ -412,3 +412,207 @@ impl AssemblyInstruction for MovSQ {
         None
     }
 }
+
+/// `STOSB` instruction
+#[derive(Debug, Clone)]
+pub struct StoSB {
+    prefix: Option<Prefix>,
+}
+
+impl StoSB {
+    /// Create a new `STOS` instruction.
+    pub const fn new() -> Self {
+        Self { prefix: None }
+    }
+
+    /// Create a new `STOS` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix),
+        }
+    }
+}
+
+impl Display for StoSB {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
+        write!(f, "stosb",)
+    }
+}
+
+impl AssemblyInstruction for StoSB {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
+}
+
+/// `STOSW` instruction
+#[derive(Debug, Clone)]
+pub struct StoSW {
+    prefix: Option<Prefix>,
+}
+
+impl StoSW {
+    /// Create a new `STOS` instruction.
+    pub const fn new() -> Self {
+        Self { prefix: None }
+    }
+
+    /// Create a new `STOS` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix),
+        }
+    }
+}
+
+impl Display for StoSW {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
+        write!(f, "stosw",)
+    }
+}
+
+impl AssemblyInstruction for StoSW {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
+}
+
+/// `STOSD` instruction
+#[derive(Debug, Clone)]
+pub struct StoSD {
+    prefix: Option<Prefix>,
+}
+
+impl StoSD {
+    /// Create a new `STOS` instruction.
+    pub const fn new() -> Self {
+        Self { prefix: None }
+    }
+
+    /// Create a new `STOS` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix),
+        }
+    }
+}
+
+impl Display for StoSD {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
+        write!(f, "stosd",)
+    }
+}
+
+impl AssemblyInstruction for StoSD {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
+}
+
+/// `STOSQ` instruction
+#[derive(Debug, Clone)]
+pub struct StoSQ {
+    prefix: Option<Prefix>,
+}
+
+impl StoSQ {
+    /// Create a new `STOS` instruction.
+    pub const fn new() -> Self {
+        Self { prefix: None }
+    }
+
+    /// Create a new `STOS` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix),
+        }
+    }
+}
+
+impl Display for StoSQ {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
+        write!(f, "stosq",)
+    }
+}
+
+impl AssemblyInstruction for StoSQ {
+    fn modifies_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn requires_flags(&self) -> StatusFlags {
+        StatusFlags::empty()
+    }
+
+    fn get_condition(&self) -> Option<Condition> {
+        None
+    }
+
+    fn get_dst(&self) -> Option<Operands> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operands> {
+        None
+    }
+}

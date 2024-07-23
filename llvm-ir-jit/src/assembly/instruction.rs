@@ -22,12 +22,16 @@ use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
 use crate::assembly::mfence::MFence;
 use crate::assembly::mov::Mov;
-use crate::assembly::mov::MovSX;
-use crate::assembly::mov::MovZX;
 use crate::assembly::mov::MovSB;
-use crate::assembly::mov::MovSW;
 use crate::assembly::mov::MovSD;
 use crate::assembly::mov::MovSQ;
+use crate::assembly::mov::MovSW;
+use crate::assembly::mov::MovSX;
+use crate::assembly::mov::MovZX;
+use crate::assembly::mov::StoSB;
+use crate::assembly::mov::StoSD;
+use crate::assembly::mov::StoSQ;
+use crate::assembly::mov::StoSW;
 use crate::assembly::neg::Neg;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
@@ -100,6 +104,14 @@ pub enum Instruction {
     MovSD(MovSD),
     /// `MOVSQ` instruction.
     MovSQ(MovSQ),
+    /// `STOSB` instruction.
+    StoSB(StoSB),
+    /// `STOSW` instruction.
+    StoSW(StoSW),
+    /// `STOSD` instruction.
+    StoSD(StoSD),
+    /// `STOSQ` instruction.
+    StoSQ(StoSQ),
     /// `OR` instruction.
     Or(Or),
     /// `XOR` instruction.
@@ -161,6 +173,10 @@ impl Display for Instruction {
             Instruction::MovSW(instruction) => write!(f, "{}", instruction),
             Instruction::MovSD(instruction) => write!(f, "{}", instruction),
             Instruction::MovSQ(instruction) => write!(f, "{}", instruction),
+            Instruction::StoSB(instruction) => write!(f, "{}", instruction),
+            Instruction::StoSW(instruction) => write!(f, "{}", instruction),
+            Instruction::StoSD(instruction) => write!(f, "{}", instruction),
+            Instruction::StoSQ(instruction) => write!(f, "{}", instruction),
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
             Instruction::Neg(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
@@ -224,6 +240,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSW(instruction) => instruction.modifies_flags(),
             Instruction::MovSD(instruction) => instruction.modifies_flags(),
             Instruction::MovSQ(instruction) => instruction.modifies_flags(),
+            Instruction::StoSB(instruction) => instruction.modifies_flags(),
+            Instruction::StoSW(instruction) => instruction.modifies_flags(),
+            Instruction::StoSD(instruction) => instruction.modifies_flags(),
+            Instruction::StoSQ(instruction) => instruction.modifies_flags(),
             Instruction::Or(instruction) => instruction.modifies_flags(),
             Instruction::Xor(instruction) => instruction.modifies_flags(),
             Instruction::Pop(instruction) => instruction.modifies_flags(),
@@ -269,6 +289,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSW(instruction) => instruction.requires_flags(),
             Instruction::MovSD(instruction) => instruction.requires_flags(),
             Instruction::MovSQ(instruction) => instruction.requires_flags(),
+            Instruction::StoSB(instruction) => instruction.requires_flags(),
+            Instruction::StoSW(instruction) => instruction.requires_flags(),
+            Instruction::StoSD(instruction) => instruction.requires_flags(),
+            Instruction::StoSQ(instruction) => instruction.requires_flags(),
             Instruction::Or(instruction) => instruction.requires_flags(),
             Instruction::Xor(instruction) => instruction.requires_flags(),
             Instruction::Pop(instruction) => instruction.requires_flags(),
@@ -314,6 +338,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSW(instruction) => instruction.get_condition(),
             Instruction::MovSD(instruction) => instruction.get_condition(),
             Instruction::MovSQ(instruction) => instruction.get_condition(),
+            Instruction::StoSB(instruction) => instruction.get_condition(),
+            Instruction::StoSW(instruction) => instruction.get_condition(),
+            Instruction::StoSD(instruction) => instruction.get_condition(),
+            Instruction::StoSQ(instruction) => instruction.get_condition(),
             Instruction::Or(instruction) => instruction.get_condition(),
             Instruction::Xor(instruction) => instruction.get_condition(),
             Instruction::Pop(instruction) => instruction.get_condition(),
@@ -359,6 +387,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSW(instruction) => instruction.get_dst(),
             Instruction::MovSD(instruction) => instruction.get_dst(),
             Instruction::MovSQ(instruction) => instruction.get_dst(),
+            Instruction::StoSB(instruction) => instruction.get_dst(),
+            Instruction::StoSW(instruction) => instruction.get_dst(),
+            Instruction::StoSD(instruction) => instruction.get_dst(),
+            Instruction::StoSQ(instruction) => instruction.get_dst(),
             Instruction::Or(instruction) => instruction.get_dst(),
             Instruction::Xor(instruction) => instruction.get_dst(),
             Instruction::Pop(instruction) => instruction.get_dst(),
@@ -404,6 +436,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSW(instruction) => instruction.get_src(),
             Instruction::MovSD(instruction) => instruction.get_src(),
             Instruction::MovSQ(instruction) => instruction.get_src(),
+            Instruction::StoSB(instruction) => instruction.get_src(),
+            Instruction::StoSW(instruction) => instruction.get_src(),
+            Instruction::StoSD(instruction) => instruction.get_src(),
+            Instruction::StoSQ(instruction) => instruction.get_src(),
             Instruction::Or(instruction) => instruction.get_src(),
             Instruction::Xor(instruction) => instruction.get_src(),
             Instruction::Pop(instruction) => instruction.get_src(),

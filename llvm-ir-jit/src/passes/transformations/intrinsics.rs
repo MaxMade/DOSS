@@ -3,29 +3,25 @@
 
 use alloc::string::ToString;
 
-use crate::assembly::add::Add;
 use crate::assembly::and::And;
 use crate::assembly::basic_block::BasicBlock;
-use crate::assembly::cmp::Cmp;
-use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::jmp::Jmp;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSB;
 use crate::assembly::mov::MovSQ;
-use crate::assembly::mov::MovZX;
+use crate::assembly::mov::StoSB;
+use crate::assembly::mov::StoSQ;
 use crate::assembly::operand::Immediate;
-use crate::assembly::operand::Label;
-use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
+use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
+use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
-use crate::assembly::sub::Sub;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassIdentifier;
 
@@ -38,59 +34,29 @@ impl IntrinsicPass {
     pub fn new() -> Self {
         Self {}
     }
-}
 
-impl Pass for IntrinsicPass {
-    fn pass_identifiers(&self) -> &[PassIdentifier] {
-        &[PassIdentifier::Intrinsics]
-    }
-
-    fn required_passes(&self) -> &[PassIdentifier] {
-        &[PassIdentifier::AsmGeneration]
-    }
-
-    fn invalidated_passes(&self) -> &[PassIdentifier] {
-        &[]
-    }
-
-    fn run_pass(
-        &mut self,
-        jit: &mut crate::jit::JITCompiler,
-    ) -> Result<(), crate::passes::pass::PassError> {
-        // Get total number of labels
-        let mut num_labels = 0;
-        for func in jit.assembly_functions.iter() {
-            for basic_block in func.basic_blocks() {
-                for instruction in basic_block.instructions() {
-                    if let Instruction::Label(label) = instruction {
-                        num_labels = usize::max(num_labels, (*label).into());
-                    }
-                }
-            }
-        }
-        num_labels += 1;
-
-        // Create empty function
-        let mut function = Function::new("llvm.memcpy.p0.p0.i64".to_string(), false);
-
-        // TODO: Optimize me based on collected runtime knowledge
+    fn memcpy() -> Function {
+        // Create memcpy function
+        //
         // memcpy:
         //  pushq %rbp
         //  movq %rsp, %rbp
         //
-        //  movq rdi, rax
+        //  movq %rdi, %rax
         //
-        //  movq rdx, rcx
-        //  shr rcx, 3
+        //  movq %rdx, %rcx
+        //  shr %rcx, $3
         //  rep movsq
         //
-        //  movq rdx, rcx
-        //  and rcx, 7
+        //  movq %rdx, %rcx
+        //  and %rcx, $7
         //  rep movsb
         //
         //  movq %rbp, %rsp
         //  popq %rbp
         //  ret
+        let mut function = Function::new("llvm.memcpy.p0.p0.i64".to_string(), false);
+
         let imm_3 = Operands::Immediate(Immediate::Immediate8(3));
         let imm_7 = Operands::Immediate(Immediate::Immediate64(7));
         let rbp = Operands::Register(Register::RBP);
@@ -113,15 +79,115 @@ impl Pass for IntrinsicPass {
         basic_block.append_instruction(Instruction::And(And::new(imm_7, rcx.clone())));
         basic_block.append_instruction(Instruction::MovSB(MovSB::new_with_prefix(Prefix::Rep)));
 
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rbp.clone(), rsp.clone())));
+        basic_block.append_instruction(Instruction::Pop(Pop::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Ret(Ret::new()));
+        function.append_basic_block(basic_block);
+
+        function
+    }
+
+    fn memset() -> Function {
+        // Create memset function
+        //
+        // memset:
+        //  pushq %rbp
+        //  movq %rsp, %rbp
+        //
+        //  andq %rsi, $7
+        //  movq %rdi, %r8
+        //
+        //  movq %rsi, %rax
+        //  shlq %rax, $8
+        //  orq %rsi, %rax
+        //  movq %rax, %rsi
+        //  shlq %rax, $16
+        //  orq %rsi, %rax
+        //  movq %rax, %rsi
+        //  shlq %rax, $32
+        //  orq %rsi, %rax
+        //  movq %rdx, %rcx
+        //  shr %rcx, $3
+        //  rep stosq
+        //
+        //  movq %rdx, %rcx
+        //  andq %rcx, $7
+        //  rep stosb
+        //
+        //  movq %r8, %rax
+        //
+        //  movq %rbp, %rsp
+        //  popq %rbp
+        //  ret
+        let mut function = Function::new("llvm.memset.p0.i64".to_string(), false);
+
+        let imm_3 = Operands::Immediate(Immediate::Immediate8(3));
+        let imm_7 = Operands::Immediate(Immediate::Immediate64(7));
+        let imm_8 = Operands::Immediate(Immediate::Immediate64(8));
+        let imm_16 = Operands::Immediate(Immediate::Immediate64(16));
+        let imm_32 = Operands::Immediate(Immediate::Immediate64(32));
+        let rbp = Operands::Register(Register::RBP);
+        let rsp = Operands::Register(Register::RSP);
+        let rdi = Operands::Register(Register::RDI);
+        let rsi = Operands::Register(Register::RSI);
+        let rcx = Operands::Register(Register::RCX);
+        let rdx = Operands::Register(Register::RDX);
+        let rax = Operands::Register(Register::RAX);
+        let r8 = Operands::Register(Register::R8);
+        let mut basic_block = BasicBlock::new();
+        basic_block.append_instruction(Instruction::Push(Push::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rsp.clone(), rbp.clone())));
+
+        basic_block.append_instruction(Instruction::And(And::new(imm_7.clone(), rsi.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rdi.clone(), r8.clone())));
+
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rsi.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::SHL(SHL::new(imm_8, rax.clone())));
+        basic_block.append_instruction(Instruction::Or(Or::new(rsi.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rax.clone(), rsi.clone())));
+        basic_block.append_instruction(Instruction::SHL(SHL::new(imm_16, rax.clone())));
+        basic_block.append_instruction(Instruction::Or(Or::new(rsi.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rax.clone(), rsi.clone())));
+        basic_block.append_instruction(Instruction::SHL(SHL::new(imm_32, rax.clone())));
+        basic_block.append_instruction(Instruction::Or(Or::new(rsi.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rdx.clone(), rcx.clone())));
+        basic_block.append_instruction(Instruction::SHR(SHR::new(imm_3, rcx.clone())));
+        basic_block.append_instruction(Instruction::StoSQ(StoSQ::new_with_prefix(Prefix::Rep)));
+
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rdx.clone(), rcx.clone())));
+        basic_block.append_instruction(Instruction::And(And::new(imm_7, rcx.clone())));
+        basic_block.append_instruction(Instruction::StoSB(StoSB::new_with_prefix(Prefix::Rep)));
+
+        basic_block.append_instruction(Instruction::Mov(Mov::new(r8.clone(), rax.clone())));
 
         basic_block.append_instruction(Instruction::Mov(Mov::new(rbp.clone(), rsp.clone())));
         basic_block.append_instruction(Instruction::Pop(Pop::new(rbp.clone())));
         basic_block.append_instruction(Instruction::Ret(Ret::new()));
         function.append_basic_block(basic_block);
 
-        _ = num_labels;
+        function
+    }
+}
 
-        jit.assembly_functions.insert(function);
+impl Pass for IntrinsicPass {
+    fn pass_identifiers(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::Intrinsics]
+    }
+
+    fn required_passes(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::AsmGeneration]
+    }
+
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
+    }
+
+    fn run_pass(
+        &mut self,
+        jit: &mut crate::jit::JITCompiler,
+    ) -> Result<(), crate::passes::pass::PassError> {
+        jit.assembly_functions.insert(Self::memcpy());
+        jit.assembly_functions.insert(Self::memset());
 
         Ok(())
     }
