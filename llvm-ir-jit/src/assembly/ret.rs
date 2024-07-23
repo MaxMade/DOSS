@@ -17,15 +17,13 @@ pub struct Ret {
 impl Ret {
     /// Create a new `RET` instruction.
     pub const fn new() -> Self {
-        Self {
-            prefix: None
-        }
+        Self { prefix: None }
     }
 
     /// Create a new `RET` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
-            prefix: Some(prefix)
+            prefix: Some(prefix),
         }
     }
 }
