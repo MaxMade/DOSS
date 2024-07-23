@@ -24,6 +24,10 @@ use crate::assembly::mfence::MFence;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSX;
 use crate::assembly::mov::MovZX;
+use crate::assembly::mov::MovSB;
+use crate::assembly::mov::MovSW;
+use crate::assembly::mov::MovSD;
+use crate::assembly::mov::MovSQ;
 use crate::assembly::neg::Neg;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
@@ -88,6 +92,14 @@ pub enum Instruction {
     MovZX(MovZX),
     /// `CMOVcc` instruction.
     CMov(CMov),
+    /// `MOVSB` instruction.
+    MovSB(MovSB),
+    /// `MOVSW` instruction.
+    MovSW(MovSW),
+    /// `MOVSD` instruction.
+    MovSD(MovSD),
+    /// `MOVSQ` instruction.
+    MovSQ(MovSQ),
     /// `OR` instruction.
     Or(Or),
     /// `XOR` instruction.
@@ -145,6 +157,10 @@ impl Display for Instruction {
             Instruction::MovSX(instruction) => write!(f, "{}", instruction),
             Instruction::MovZX(instruction) => write!(f, "{}", instruction),
             Instruction::CMov(instruction) => write!(f, "{}", instruction),
+            Instruction::MovSB(instruction) => write!(f, "{}", instruction),
+            Instruction::MovSW(instruction) => write!(f, "{}", instruction),
+            Instruction::MovSD(instruction) => write!(f, "{}", instruction),
+            Instruction::MovSQ(instruction) => write!(f, "{}", instruction),
             Instruction::Pop(instruction) => write!(f, "{}", instruction),
             Instruction::Neg(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
@@ -204,6 +220,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSX(instruction) => instruction.modifies_flags(),
             Instruction::MovZX(instruction) => instruction.modifies_flags(),
             Instruction::CMov(instruction) => instruction.modifies_flags(),
+            Instruction::MovSB(instruction) => instruction.modifies_flags(),
+            Instruction::MovSW(instruction) => instruction.modifies_flags(),
+            Instruction::MovSD(instruction) => instruction.modifies_flags(),
+            Instruction::MovSQ(instruction) => instruction.modifies_flags(),
             Instruction::Or(instruction) => instruction.modifies_flags(),
             Instruction::Xor(instruction) => instruction.modifies_flags(),
             Instruction::Pop(instruction) => instruction.modifies_flags(),
@@ -245,6 +265,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSX(instruction) => instruction.requires_flags(),
             Instruction::MovZX(instruction) => instruction.requires_flags(),
             Instruction::CMov(instruction) => instruction.requires_flags(),
+            Instruction::MovSB(instruction) => instruction.requires_flags(),
+            Instruction::MovSW(instruction) => instruction.requires_flags(),
+            Instruction::MovSD(instruction) => instruction.requires_flags(),
+            Instruction::MovSQ(instruction) => instruction.requires_flags(),
             Instruction::Or(instruction) => instruction.requires_flags(),
             Instruction::Xor(instruction) => instruction.requires_flags(),
             Instruction::Pop(instruction) => instruction.requires_flags(),
@@ -286,6 +310,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSX(instruction) => instruction.get_condition(),
             Instruction::MovZX(instruction) => instruction.get_condition(),
             Instruction::CMov(instruction) => instruction.get_condition(),
+            Instruction::MovSB(instruction) => instruction.get_condition(),
+            Instruction::MovSW(instruction) => instruction.get_condition(),
+            Instruction::MovSD(instruction) => instruction.get_condition(),
+            Instruction::MovSQ(instruction) => instruction.get_condition(),
             Instruction::Or(instruction) => instruction.get_condition(),
             Instruction::Xor(instruction) => instruction.get_condition(),
             Instruction::Pop(instruction) => instruction.get_condition(),
@@ -327,6 +355,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSX(instruction) => instruction.get_dst(),
             Instruction::MovZX(instruction) => instruction.get_dst(),
             Instruction::CMov(instruction) => instruction.get_dst(),
+            Instruction::MovSB(instruction) => instruction.get_dst(),
+            Instruction::MovSW(instruction) => instruction.get_dst(),
+            Instruction::MovSD(instruction) => instruction.get_dst(),
+            Instruction::MovSQ(instruction) => instruction.get_dst(),
             Instruction::Or(instruction) => instruction.get_dst(),
             Instruction::Xor(instruction) => instruction.get_dst(),
             Instruction::Pop(instruction) => instruction.get_dst(),
@@ -368,6 +400,10 @@ impl AssemblyInstruction for Instruction {
             Instruction::MovSX(instruction) => instruction.get_src(),
             Instruction::MovZX(instruction) => instruction.get_src(),
             Instruction::CMov(instruction) => instruction.get_src(),
+            Instruction::MovSB(instruction) => instruction.get_src(),
+            Instruction::MovSW(instruction) => instruction.get_src(),
+            Instruction::MovSD(instruction) => instruction.get_src(),
+            Instruction::MovSQ(instruction) => instruction.get_src(),
             Instruction::Or(instruction) => instruction.get_src(),
             Instruction::Xor(instruction) => instruction.get_src(),
             Instruction::Pop(instruction) => instruction.get_src(),
@@ -391,12 +427,15 @@ impl AssemblyInstruction for Instruction {
 pub enum Prefix {
     /// Assert `LOCK#` signal prefix
     Lock,
+    /// Repeat for string input operation
+    Rep,
 }
 
 impl Display for Prefix {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Prefix::Lock => write!(f, "lock"),
+            Prefix::Rep => write!(f, "rep"),
         }
     }
 }
