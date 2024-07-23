@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
@@ -12,17 +13,33 @@ use crate::assembly::status_flags::StatusFlags;
 pub struct Mov {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Mov {
     /// Create a new `MOV` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+    /// Create a new `MOV` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for Mov {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         match self.src {
             Operands::Register(_) => {
                 write!(f, "mov {}, {}", self.src, self.dst)
@@ -67,17 +84,34 @@ impl AssemblyInstruction for Mov {
 pub struct MovSX {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl MovSX {
     /// Create a new `MOVSX` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `MOVSX` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for MovSX {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "movsx{} {}, {}",
@@ -115,17 +149,34 @@ impl AssemblyInstruction for MovSX {
 pub struct MovZX {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl MovZX {
     /// Create a new `MOVZX` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `MOVZX` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for MovZX {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "movzx{} {}, {}",

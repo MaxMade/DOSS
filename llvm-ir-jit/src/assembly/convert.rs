@@ -4,23 +4,33 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
 /// `CWD` instruction
 #[derive(Debug, Clone)]
-pub struct CWD {}
+pub struct CWD {
+    prefix: Option<Prefix>,
+}
 
 impl CWD {
     /// Create a new `CWD` instruction.
     pub const fn new() -> Self {
-        let cltd = Self {};
-        cltd
+        Self { prefix: None}
+    }
+
+    /// Create a new `CWD` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self { prefix: Some(prefix)}
     }
 }
 
 impl Display for CWD {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(f, "cwd")
     }
 }
@@ -49,18 +59,31 @@ impl AssemblyInstruction for CWD {
 
 /// `CDQ` instruction
 #[derive(Debug, Clone)]
-pub struct CDQ {}
+pub struct CDQ {
+    prefix: Option<Prefix>
+}
 
 impl CDQ {
     /// Create a new `CDQ` instruction.
     pub const fn new() -> Self {
-        let cltd = Self {};
-        cltd
+        Self {
+            prefix: None
+        }
+    }
+
+    /// Create a new `CDQ` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix)
+        }
     }
 }
 
 impl Display for CDQ {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(f, "cdq")
     }
 }
@@ -89,18 +112,31 @@ impl AssemblyInstruction for CDQ {
 
 /// `CQO` instruction
 #[derive(Debug, Clone)]
-pub struct CQO {}
+pub struct CQO {
+    prefix: Option<Prefix>
+}
 
 impl CQO {
     /// Create a new `CQO` instruction.
     pub const fn new() -> Self {
-        let cltd = Self {};
-        cltd
+        Self {
+            prefix: None
+        }
+    }
+
+    /// Create a new `CQO` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix)
+        }
     }
 }
 
 impl Display for CQO {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(f, "cqo")
     }
 }

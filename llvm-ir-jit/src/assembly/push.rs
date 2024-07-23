@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
@@ -11,17 +12,26 @@ use crate::assembly::status_flags::StatusFlags;
 #[derive(Debug, Clone)]
 pub struct Push {
     operand: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Push {
     /// Create a new `PUSH` instruction.
     pub const fn new(operand: Operands) -> Self {
-        Self { operand }
+        Self { operand, prefix: None}
+    }
+
+    /// Create a new `PUSH` instruction with [`Prefix`].
+    pub const fn new_with_prefix(operand: Operands, prefix: Prefix) -> Self {
+        Self { operand, prefix: Some(prefix)}
     }
 }
 
 impl Display for Push {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "push{} {}",

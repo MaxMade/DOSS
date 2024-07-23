@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
@@ -12,17 +13,32 @@ use crate::assembly::status_flags::StatusFlags;
 #[derive(Debug, Clone)]
 pub struct Div {
     divisor: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Div {
     /// Create a new `DIV` instruction.
     pub const fn new(divisor: Operands) -> Self {
-        Self { divisor }
+        Self {
+            divisor,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `DIV` instruction with [`Prefix`].
+    pub const fn new_with_prefix(divisor: Operands, prefix: Prefix) -> Self {
+        Self {
+            divisor,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for Div {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "div{} {}",
@@ -63,17 +79,32 @@ impl AssemblyInstruction for Div {
 #[derive(Debug, Clone)]
 pub struct IDiv {
     divisor: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl IDiv {
     /// Create a new `IDIV` instruction.
     pub const fn new(divisor: Operands) -> Self {
-        Self { divisor }
+        Self {
+            divisor,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `IDIV` instruction with [`Prefix`].
+    pub const fn new_with_prefix(divisor: Operands, prefix: Prefix) -> Self {
+        Self {
+            divisor,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for IDiv {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "idiv{} {}",

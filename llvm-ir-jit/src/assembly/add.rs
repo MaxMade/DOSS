@@ -8,22 +8,41 @@ use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
 
+use super::instruction::Prefix;
+
 /// `ADD` instruction
 #[derive(Debug, Clone)]
 pub struct Add {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Add {
     /// Create a new `ADD` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `ADD` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for Add {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "add{} {}, {}",

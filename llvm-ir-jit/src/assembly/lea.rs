@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
@@ -12,17 +13,26 @@ use crate::assembly::status_flags::StatusFlags;
 pub struct Lea {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Lea {
     /// Create a new `LEA` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self { src, dst, prefix: None}
+    }
+
+    /// Create a new `LEA` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self { src, dst, prefix: Some(prefix)}
     }
 }
 
 impl Display for Lea {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(f, "lea {}, {}", self.src, self.dst)
     }
 }

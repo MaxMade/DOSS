@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
@@ -13,6 +14,7 @@ pub struct CMov {
     condition: Condition,
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl CMov {
@@ -22,12 +24,31 @@ impl CMov {
             condition,
             src,
             dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `MOV` instruction with [`Prefix`].
+    pub const fn new_with_prefix(
+        src: Operands,
+        dst: Operands,
+        condition: Condition,
+        prefix: Prefix,
+    ) -> Self {
+        Self {
+            condition,
+            src,
+            dst,
+            prefix: Some(prefix),
         }
     }
 }
 
 impl Display for CMov {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "cmov{}{} {}, {}",
