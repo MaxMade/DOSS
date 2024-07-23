@@ -1049,14 +1049,7 @@ compile_and_execute!(main_array_odd, main_array_odd, None::<&str>, &[], 0);
 
 compile_and_execute!(main_array_odd_dbg, main_array_odd, Some("dbg"), &[], 0);
 
-// TODO: REQUIRES vector instructions
-// compile_and_execute!(
-//     main_array_odd_opt,
-//     main_array_odd,
-//     Some("opt"),
-//     &[],
-//     0
-// );
+compile_and_execute!(main_array_odd_opt, main_array_odd, Some("opt"), &[], 0);
 
 compile_and_execute!(main_ptr_constants, main_ptr_constants, None::<&str>, &[], 0);
 
