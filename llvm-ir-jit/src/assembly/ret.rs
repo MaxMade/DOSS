@@ -4,23 +4,37 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
 /// `RET` instruction
 #[derive(Debug, Clone)]
-pub struct Ret {}
+pub struct Ret {
+    prefix: Option<Prefix>,
+}
 
 impl Ret {
     /// Create a new `RET` instruction.
     pub const fn new() -> Self {
-        let ret = Self {};
-        ret
+        Self {
+            prefix: None
+        }
+    }
+
+    /// Create a new `RET` instruction with [`Prefix`].
+    pub const fn new_with_prefix(prefix: Prefix) -> Self {
+        Self {
+            prefix: Some(prefix)
+        }
     }
 }
 
 impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(f, "ret")
     }
 }
