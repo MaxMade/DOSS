@@ -657,7 +657,7 @@ compile_and_execute!(
     intrinsic_memcpy,
     None::<&str>,
     &["foo"],
-    4
+    55
 );
 
 compile_and_execute!(
@@ -665,7 +665,7 @@ compile_and_execute!(
     intrinsic_memcpy,
     Some("dbg"),
     &["foo"],
-    4
+    55
 );
 
 compile_and_execute!(
@@ -673,7 +673,7 @@ compile_and_execute!(
     intrinsic_memcpy,
     Some("opt"),
     &["foo"],
-    4
+    55
 );
 
 compile_and_execute!(
