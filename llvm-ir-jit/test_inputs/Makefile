@@ -45,6 +45,7 @@ TESTS = \
 	buddy_allocator \
 	duffs_device \
 	intrinsic_memcpy \
+	intrinsic_memset \
 	libc_fprintf \
 	libc_printf \
 	list \
