@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
@@ -11,17 +12,29 @@ use crate::assembly::status_flags::StatusFlags;
 #[derive(Debug, Clone)]
 pub struct Call {
     target: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Call {
     /// Create a new `CALL` instruction.
     pub const fn new(target: Operands) -> Self {
-        Self { target }
+        Self { target, prefix: None }
+    }
+
+    /// Create a new `Call` instruction with [`Prefix`].
+    pub const fn new_with_prefix(target: Operands, prefix: Prefix) -> Self {
+        Self {
+            target,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for Call {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         if let Operands::Register(phys_reg) = self.target {
             write!(f, "call *{}", phys_reg)
         } else {

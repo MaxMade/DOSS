@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
@@ -13,17 +14,26 @@ use crate::assembly::status_flags::StatusFlags;
 pub struct IMul {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl IMul {
     /// Create a new unary `IMUL` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self { src, dst, prefix: None }
+    }
+
+    /// Create a new unary `IMUL` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self { src, dst, prefix: Some(prefix) }
     }
 }
 
 impl Display for IMul {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         if let Operands::Immediate(_) = self.src {
             write!(
                 f,

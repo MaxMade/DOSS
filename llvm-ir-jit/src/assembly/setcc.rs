@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
 
@@ -12,17 +13,34 @@ use crate::assembly::status_flags::StatusFlags;
 pub struct SetCC {
     dst: Operands,
     condition: Condition,
+    prefix: Option<Prefix>,
 }
 
 impl SetCC {
     /// Create a new `SETCC` instruction.
     pub const fn new(condition: Condition, dst: Operands) -> Self {
-        Self { dst, condition }
+        Self {
+            dst,
+            condition,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `SETCC` instruction with [`Prefix`].
+    pub const fn new_with_prefix(condition: Condition, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            dst,
+            condition,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for SetCC {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(f, "set{} {}", self.condition, self.dst)
     }
 }

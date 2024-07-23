@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
@@ -13,6 +14,7 @@ use crate::assembly::status_flags::StatusFlags;
 pub struct Cmp {
     left_src: Operands,
     right_src: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl Cmp {
@@ -21,12 +23,24 @@ impl Cmp {
         Self {
             left_src,
             right_src,
+            prefix: None,
+        }
+    }
+    /// Create a new `CMP` instruction with [`Prefix`].
+    pub const fn new_with_prefix(left_src: Operands, right_src: Operands) -> Self {
+        Self {
+            left_src,
+            right_src,
+            prefix: None,
         }
     }
 }
 
 impl Display for Cmp {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "cmp{} {}, {}",

@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
@@ -13,17 +14,34 @@ use crate::assembly::status_flags::StatusFlags;
 pub struct SAL {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl SAL {
     /// Create a new `SAL` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `SAL` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for SAL {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "sal{} {}, {}",
@@ -66,17 +84,34 @@ impl AssemblyInstruction for SAL {
 pub struct SAR {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl SAR {
     /// Create a new `SAR` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `SAR` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for SAR {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "sar{} {}, {}",
@@ -119,17 +154,34 @@ impl AssemblyInstruction for SAR {
 pub struct SHL {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl SHL {
     /// Create a new `SHL` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `SHL` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for SHL {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "shl{} {}, {}",
@@ -174,17 +226,34 @@ impl AssemblyInstruction for SHL {
 pub struct SHR {
     src: Operands,
     dst: Operands,
+    prefix: Option<Prefix>,
 }
 
 impl SHR {
     /// Create a new `SHR` instruction.
     pub const fn new(src: Operands, dst: Operands) -> Self {
-        Self { src, dst }
+        Self {
+            src,
+            dst,
+            prefix: None,
+        }
+    }
+
+    /// Create a new `SHR` instruction with [`Prefix`].
+    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+        Self {
+            src,
+            dst,
+            prefix: Some(prefix),
+        }
     }
 }
 
 impl Display for SHR {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(prefix) = self.prefix {
+            write!(f, "{} ", prefix)?;
+        }
         write!(
             f,
             "shr{} {}, {}",
