@@ -95,32 +95,11 @@ impl AsmGenPass {
                 lir_global_symbol.identifier
             );
 
-            let mut asm_initializer = Vec::new();
-            for operand in lir_global_symbol.initializer.iter() {
-                match operand {
-                    LirOperand::GlobalSymbol(_)
-                    | LirOperand::Immediate(_)
-                    | LirOperand::FunctionSymbol(_) => {
-                        asm_initializer.push(self.resolve_lir_operand(jit, operand.clone()));
-                    }
-                    LirOperand::Blob(operands) => {
-                        for operand in operands {
-                            asm_initializer.push(self.resolve_lir_operand(jit, operand.clone()));
-                        }
-                    }
-                    _ => panic!(
-                        "Expected global symbol or immediate as initializer of global symbol, got {} (for {}",
-                        operand,
-                        lir_global_symbol
-                    ),
-                }
-            }
-
             let asm_symbol = AsmSymbol::new_global_var(
                 lir_global_symbol.identifier.clone(),
                 lir_global_symbol.size as usize,
                 lir_global_symbol.alignment as usize,
-                asm_initializer,
+                self.resolve_lir_operand(jit, lir_global_symbol.initializer.as_ref().clone()),
             );
 
             jit.assembly_global_symbols.insert(asm_symbol);
@@ -274,9 +253,17 @@ impl AsmGenPass {
                 ));
                 asm_operand
             }
-            LirOperand::Blob(_) => todo!(),
             LirOperand::VirtualRegisterPair(_, _) => todo!(),
             LirOperand::PhysicalRegisterPair(_, _) => todo!(),
+            LirOperand::Blob(lir_operands) => AsmOperand::Blob(
+                lir_operands
+                    .iter()
+                    .cloned()
+                    .map(|lir_operand| self.resolve_lir_operand(jit, lir_operand))
+                    .collect(),
+            ),
+            LirOperand::Null(size) => AsmOperand::Null(size),
+            LirOperand::String(string) => AsmOperand::String(string),
         }
     }
 
