@@ -1,6 +1,6 @@
 //! Lowered instructions.
 
-use alloc::{string::String, vec::Vec};
+use alloc::{boxed::Box, string::String, vec::Vec};
 
 use crate::instructions::label::Label;
 
@@ -33,6 +33,10 @@ pub enum Operand {
     PhysicalRegisterIndirect(PhysicalRegisterIndirect),
     /// Blob operand for composite operands (e.g. array initializer of global variables).
     Blob(Vec<Operand>),
+    /// Null operand.
+    Null(usize),
+    /// String operand.
+    String(String),
 }
 
 impl Operand {
@@ -55,6 +59,8 @@ impl Operand {
             Operand::VirtualRegisterIndirect(virt_reg_indirect) => Ok(virt_reg_indirect.size()),
             Operand::PhysicalRegisterIndirect(phys_reg_indirect) => Ok(phys_reg_indirect.size()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 
@@ -77,6 +83,8 @@ impl Operand {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -109,6 +117,20 @@ impl Display for Operand {
                     }
                 }
                 write!(f, "]")
+            }
+            Operand::Null(size) => {
+                let size = *size;
+                write!(f, "[")?;
+                for i in 0..size {
+                    write!(f, "0x0")?;
+                    if i + 1 < size {
+                        write!(f, " ")?;
+                    }
+                }
+                write!(f, "]")
+            }
+            Operand::String(string) => {
+                write!(f, "\"{}\"", string)
             }
         }
     }
@@ -154,6 +176,8 @@ impl TryFrom<Operand> for LocalSymbol {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -200,7 +224,7 @@ pub struct GlobalSymbol {
     /// Alignment of symbol in bytes.
     pub alignment: u32,
     /// Initializer
-    pub initializer: Vec<Operand>,
+    pub initializer: Box<Operand>,
 }
 
 impl GlobalSymbol {
@@ -232,6 +256,8 @@ impl TryFrom<Operand> for GlobalSymbol {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -292,6 +318,8 @@ impl TryFrom<Operand> for FunctionSymbol {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -370,6 +398,8 @@ impl TryFrom<Operand> for Immediate {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -994,6 +1024,8 @@ impl TryFrom<Operand> for PhysicalRegister {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -1277,6 +1309,8 @@ impl TryFrom<Operand> for VirtualRegister {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -1346,6 +1380,8 @@ impl TryFrom<Operand> for VirtualRegisterIndirect {
             Operand::VirtualRegisterIndirect(virt_reg_indir) => Ok(virt_reg_indir),
             Operand::PhysicalRegisterIndirect(_) => Err(()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }
@@ -1415,6 +1451,8 @@ impl TryFrom<Operand> for PhysicalRegisterIndirect {
             Operand::VirtualRegisterIndirect(_) => Err(()),
             Operand::PhysicalRegisterIndirect(phys_reg_indir) => Ok(phys_reg_indir.clone()),
             Operand::Blob(_) => Err(()),
+            Operand::Null(_) => Err(()),
+            Operand::String(_) => Err(()),
         }
     }
 }

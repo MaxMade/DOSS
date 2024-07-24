@@ -2,6 +2,7 @@
 
 use core::{borrow::Borrow, fmt::Display, num::TryFromIntError};
 
+use alloc::boxed::Box;
 use alloc::{string::String, vec::Vec};
 
 use crate::assembly::condition::Condition;
@@ -13,7 +14,6 @@ pub trait Operand {
     /// Get size of Operands in bytes.
     fn size(&self) -> usize;
 }
-
 /// x86_64 General purpose registers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Register {
@@ -899,7 +899,7 @@ pub struct Symbol {
     identifier: String,
     alignment: usize,
     size: usize,
-    initializer: Vec<Operands>,
+    initializer: Box<Operands>,
 }
 
 impl Symbol {
@@ -908,13 +908,13 @@ impl Symbol {
         identifier: String,
         size: usize,
         alignment: usize,
-        initializer: Vec<Operands>,
+        initializer: Operands,
     ) -> Symbol {
         Self {
             identifier,
             alignment,
             size,
-            initializer,
+            initializer: Box::new(initializer),
         }
     }
 
@@ -924,7 +924,7 @@ impl Symbol {
             identifier,
             alignment,
             size: 8,
-            initializer: Vec::new(),
+            initializer: Box::new(Operands::Blob(Vec::new())),
         }
     }
 
@@ -944,8 +944,8 @@ impl Symbol {
     }
 
     /// Get initializer values of [`Symbol`]
-    pub fn initializer(&self) -> &[Operands] {
-        &self.initializer[..]
+    pub fn initializer(&self) -> &Operands {
+        self.initializer.as_ref()
     }
 }
 
@@ -1000,6 +1000,12 @@ pub enum Operands {
     Label(Label),
     /// Symbol operand
     Symbol(Symbol),
+    /// Blob Pseudo-Operand.
+    Blob(Vec<Operands>),
+    /// Null Pseudo-Operand.
+    Null(usize),
+    /// String Pseudo-Operand.
+    String(String),
 }
 
 impl Operands {
@@ -1046,6 +1052,31 @@ impl Display for Operands {
             Operands::Memory(memory) => write!(f, "{}", memory),
             Operands::Label(label) => write!(f, "{}", label),
             Operands::Symbol(symbol) => write!(f, "{}", symbol),
+            Operands::Blob(operands) => {
+                write!(f, "[")?;
+                let len = operands.len();
+                for (i, operand) in operands.iter().enumerate() {
+                    write!(f, "{}", operand)?;
+                    if i + 1 < len {
+                        write!(f, ", ")?;
+                    }
+                }
+                write!(f, "]")
+            }
+            Operands::Null(size) => {
+                let size = *size;
+                write!(f, "[")?;
+                for i in 0..size {
+                    write!(f, "0x0")?;
+                    if i + 1 < size {
+                        write!(f, " ")?;
+                    }
+                }
+                write!(f, "]")
+            }
+            Operands::String(string) => {
+                write!(f, "\"{}\"", string)
+            }
         }
     }
 }
@@ -1058,6 +1089,9 @@ impl Operand for Operands {
             Operands::Memory(operand) => operand.size(),
             Operands::Label(operand) => operand.size(),
             Operands::Symbol(operand) => operand.size(),
+            Operands::Blob(operands) => operands.iter().map(|operand| operand.size()).sum(),
+            Operands::Null(size) => *size,
+            Operands::String(string) => string.bytes().len(),
         }
     }
 }

@@ -12,7 +12,7 @@ use llvm_ir_parser::bitcode::bitcode;
 
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::instruction::Instruction as AsmInstruction;
-use crate::assembly::operand::Symbol as AsmSymbol;
+use crate::assembly::operand::{Operands, Symbol as AsmSymbol};
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
@@ -443,6 +443,41 @@ impl<'a> JITCompiler {
         writeln!(writer, "}}").unwrap();
     }
 
+    fn dump_operand<Writer: Write>(writer: &mut Writer, operand: &Operands) {
+        match operand {
+            crate::assembly::operand::Operands::Immediate(immediate) => match immediate {
+                crate::assembly::operand::Immediate::Immediate8(immediate) => {
+                    writeln!(writer, ".byte {}", immediate).unwrap()
+                }
+                crate::assembly::operand::Immediate::Immediate16(immediate) => {
+                    writeln!(writer, ".value {}", immediate).unwrap()
+                }
+                crate::assembly::operand::Immediate::Immediate32(immediate) => {
+                    writeln!(writer, ".long {}", immediate).unwrap()
+                }
+                crate::assembly::operand::Immediate::Immediate64(immediate) => {
+                    writeln!(writer, ".quad {}", immediate).unwrap()
+                }
+            },
+            crate::assembly::operand::Operands::Memory(_) => todo!(),
+            crate::assembly::operand::Operands::Symbol(symbol) => {
+                writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
+            }
+            crate::assembly::operand::Operands::String(string) => {
+                writeln!(writer, ".asciz \"{}\"", string.escape_default()).unwrap()
+            }
+            crate::assembly::operand::Operands::Null(size) => {
+                writeln!(writer, ".zero {}", size).unwrap()
+            }
+            crate::assembly::operand::Operands::Blob(operands) => {
+                for operand in operands {
+                    Self::dump_operand(writer, operand)
+                }
+            }
+            _ => panic!("Expected immediate, memory, or symbol as initializer of global variable"),
+        }
+    }
+
     /// Dump assembler (in AT&T syntax).
     pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
         // Dump globally visible functions
@@ -455,37 +490,9 @@ impl<'a> JITCompiler {
         // Dump global symbols
         writeln!(writer, ".data").unwrap();
         for global_var in self.assembly_global_symbols.iter() {
-            if global_var.initializer().is_empty() {
-                // Skip global variables that have no initializer
-                continue;
-            }
             writeln!(writer, ".align {}", global_var.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
-            for operand in global_var.initializer() {
-                match operand {
-                    crate::assembly::operand::Operands::Immediate(immediate) => match immediate {
-                        crate::assembly::operand::Immediate::Immediate8(immediate) => {
-                            writeln!(writer, ".byte {}", immediate).unwrap()
-                        }
-                        crate::assembly::operand::Immediate::Immediate16(immediate) => {
-                            writeln!(writer, ".value {}", immediate).unwrap()
-                        }
-                        crate::assembly::operand::Immediate::Immediate32(immediate) => {
-                            writeln!(writer, ".long {}", immediate).unwrap()
-                        }
-                        crate::assembly::operand::Immediate::Immediate64(immediate) => {
-                            writeln!(writer, ".quad {}", immediate).unwrap()
-                        }
-                    },
-                    crate::assembly::operand::Operands::Memory(_) => todo!(),
-                    crate::assembly::operand::Operands::Symbol(symbol) => {
-                        writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
-                    }
-                    _ => panic!(
-                        "Expected immediate, memory, or symbol as initializer of global variable"
-                    ),
-                }
-            }
+            Self::dump_operand(writer, global_var.initializer());
         }
 
         // Dump functions
