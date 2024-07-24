@@ -3,10 +3,8 @@
 # Compiler options
 CC=clang
 CFLAGS=-mno-mmx -mno-sse -mno-sse2
-OPT=opt
-OPTFLAGS=-O3
 
-TESTS = \
+C_SRCS = \
 	main_128_byte_reg \
 	main_add \
 	main_array \
@@ -56,10 +54,15 @@ TESTS = \
 	var_args \
 	var_args_stack_alignment \
 
+LL_SRCS = \
+	main_spilling
+
 OUTPUT_FILES = \
-	${TESTS:%=%/test.o} \
-	${TESTS:%=%/test.ll} ${TESTS:%=%/test-dbg.ll} ${TESTS:%=%/test-opt.ll} \
-	${TESTS:%=%/test.bc} ${TESTS:%=%/test-dbg.bc} ${TESTS:%=%/test-opt.bc}
+	${C_SRCS:%=%/test.o} \
+	${C_SRCS:%=%/test.ll} ${C_SRCS:%=%/test-dbg.ll} ${C_SRCS:%=%/test-opt.ll} \
+	${C_SRCS:%=%/test.bc} ${C_SRCS:%=%/test-dbg.bc} ${C_SRCS:%=%/test-opt.bc} \
+	\
+	${LL_SRCS:%=%/test.bc}
 
 
 all: $(OUTPUT_FILES)
