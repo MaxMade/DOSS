@@ -561,9 +561,14 @@ impl LoweringPass {
 
                     // Skip preceeding struct members
                     let mut displacement = 0;
-                    for i in 0..offset {
+                    for i in 0..=offset {
                         // Update ty
                         next_ty = tys[i].clone();
+
+                        // Only update ty, not displacement
+                        if i == offset {
+                            break;
+                        }
 
                         let size = next_ty.size();
                         let alignment = next_ty.alignment();
@@ -601,7 +606,7 @@ impl LoweringPass {
                         None => Some(Immediate::from(displacement)),
                     };
 
-                    ty = next_ty.clone();
+                    ty = next_ty;
                 }
                 LLVMType::OpaquePointer { addr_space: _ } => todo!(),
                 _ => panic!(
