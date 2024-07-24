@@ -828,6 +828,8 @@ compile_and_execute!(spinlock_dbg, spinlock, Some("dbg"), &[], 156);
 
 compile_and_execute!(spinlock_opt, spinlock, Some("opt"), &[], 156);
 
+compile_and_execute!(main_spilling, main_spilling, None::<&str>, &[], 120);
+
 compile_and_execute!(
     parameter_on_stack,
     parameter_on_stack,
