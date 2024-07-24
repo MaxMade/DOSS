@@ -1,7 +1,6 @@
 //! Lower LLVM IR to low-level x86_64 intermediate representation.
 
-use core::mem;
-
+use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -114,22 +113,15 @@ impl LoweringPass {
             }
             None => {
                 // Slow path: Cache global symbol
-                let mut initializer = Vec::new();
-                if let Some(operand) = &global_var.initializer {
-                    match self.resolve_operand(operand.clone()) {
-                        Operand::Blob(mut operands) => {
-                            mem::swap(&mut initializer, &mut operands);
-                        }
-                        other => {
-                            initializer.push(other);
-                        }
-                    };
-                }
-
-                // Create new global variable
                 let identifier = global_var.identifier.clone();
-                let size = global_var.typed().as_ref().size().try_into().unwrap();
+                let size: u32 = global_var.typed().as_ref().size().try_into().unwrap();
                 let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let initializer = match &global_var.initializer {
+                    Some(initializer) => self.resolve_operand(initializer.clone()),
+                    None => Operand::Null(size as usize),
+                };
+                let initializer = Box::new(initializer);
+                // Create new global variable
                 let global_symbol = GlobalSymbol {
                     identifier,
                     size,
@@ -180,7 +172,7 @@ impl LoweringPass {
                 2 => Operand::Immediate(Immediate::Imm16(0)),
                 4 => Operand::Immediate(Immediate::Imm32(0)),
                 8 => Operand::Immediate(Immediate::Imm64(0)),
-                size => Operand::Blob(vec![Operand::Immediate(Immediate::Imm8(0)); size]),
+                size => Operand::Null(size),
             },
             llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => match ty.as_ref().size() {
                 1 => Operand::Immediate(Immediate::Imm8(0)),
@@ -239,12 +231,7 @@ impl LoweringPass {
                 Operand::Blob(blob)
             }
             llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
-                let mut blob: Vec<_> = value
-                    .chars()
-                    .map(|character| Operand::Immediate(Immediate::Imm8(character as u8)))
-                    .collect();
-                blob.push(Operand::Immediate(Immediate::Imm8(0)));
-                Operand::Blob(blob)
+                Operand::String(value.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::CeCast {
@@ -1721,20 +1708,12 @@ impl Pass for LoweringPass {
         log::debug!("Lower global variable to global symbols");
         for global_var in jit.bitcode.global_variables.iter() {
             if !self.global_var_to_global_symbol.contains_key(global_var) {
-                let initializer =
-                    match self.resolve_operand(global_var.initializer.clone().unwrap()) {
-                        Operand::Blob(operands) => operands,
-                        operand => {
-                            let mut operands = Vec::new();
-                            operands.push(operand);
-                            operands
-                        }
-                    };
-
                 // Create new global variable
                 let identifier = global_var.identifier.clone();
                 let size = global_var.typed().as_ref().size().try_into().unwrap();
                 let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let initializer =
+                    Box::new(self.resolve_operand(global_var.initializer.clone().unwrap()));
                 let global_symbol = GlobalSymbol {
                     identifier,
                     size,
