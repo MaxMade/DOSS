@@ -947,6 +947,11 @@ impl Symbol {
     pub fn initializer(&self) -> &Operands {
         self.initializer.as_ref()
     }
+
+    /// Get (mutable) initializer values of [`Symbol`]
+    pub fn initializer_mut(&mut self) -> &mut Operands {
+        self.initializer.as_mut()
+    }
 }
 
 impl Display for Symbol {
