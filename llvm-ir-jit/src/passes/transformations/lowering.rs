@@ -1034,6 +1034,33 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(mov);
                                 }
+                                (Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src, size}), Operand::VirtualRegisterPair(dst_a, dst_b)) => {
+                                    assert!(size as usize == dst_a.size() + dst_b.size());
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src.clone(), size: dst_a.size() as u32}), Operand::VirtualRegister(dst_a.clone())));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        load,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(8);
+                                    let add = Instruction::Add(Add::new(Operand::VirtualRegister(src), Operand::Immediate(Immediate::Imm8(dst_a.size() as u8))));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        add
+                                    );
+                                    self.curr_function_mut().append_instruction(add);
+
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        load,
+                                        mov
+                                    );
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
                                 (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{}", src, dst),
                             }
                         }
