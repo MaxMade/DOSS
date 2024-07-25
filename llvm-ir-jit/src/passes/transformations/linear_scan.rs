@@ -536,9 +536,28 @@ impl LinearScanPass {
                     }
                 }
 
+                // Sort by next use position
+                next_use_pos.sort_by(|(a, _), (b, _)| b.position.cmp(&a.position));
+
                 // Choose register based on hightest next_use_pos
-                next_use_pos.sort_by(|(a, _), (b, _)| a.position.cmp(&b.position));
-                let (pos, it) = next_use_pos.last().unwrap();
+                let (pos, it) = next_use_pos
+                    .iter()
+                    .find(|(_, interval)| {
+                        let interval = interval.unwrap();
+                        let ranges = interval.ranges();
+                        assert!(ranges.len() != 0);
+
+                        for range in ranges {
+                            if range.contains(current.min_position()) {
+                                if range.get_from() == range.get_to() {
+                                    return false;
+                                }
+                            }
+                        }
+
+                        return true;
+                    })
+                    .unwrap();
                 let phys_reg = pos.phys_reg;
                 let it = it.unwrap();
 
