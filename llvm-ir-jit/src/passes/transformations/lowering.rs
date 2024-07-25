@@ -2,7 +2,7 @@
 
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
-use alloc::vec;
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::instructions::add::Add;
@@ -48,6 +48,7 @@ use crate::passes::pass::PassIdentifier;
 
 use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::constant::ConstantRef as LLVMConstantRef;
+use llvm_ir_parser::bitcode::function::FunctionRef as LLVMFunctionRef;
 use llvm_ir_parser::bitcode::global_variable::GlobalVariableRef as LLVMGlobalVariableRef;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
 use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
@@ -82,15 +83,13 @@ impl LoweringPass {
     }
 
     /// Resolve a opearnd
-    fn resolve_operand(&mut self, operand: llvm_ir_parser::bitcode::operand::Operand) -> Operand {
+    fn resolve_operand(&mut self, operand: LLVMOperand) -> Operand {
         match operand {
             llvm_ir_parser::bitcode::operand::Operand::Constant(constant) => {
                 self.resolve_constant(constant)
             }
             llvm_ir_parser::bitcode::operand::Operand::Function(function) => {
-                Operand::FunctionSymbol(FunctionSymbol {
-                    identifier: function.upgrade().unwrap().identifier.clone(),
-                })
+                Self::resolve_static_function(function.upgrade().unwrap())
             }
             llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(global_var) => {
                 self.resolve_global_variable(global_var)
@@ -101,7 +100,45 @@ impl LoweringPass {
         }
     }
 
-    /// Resolve a global variable.
+    fn resolve_static_operand(operand: LLVMOperand) -> Operand {
+        match operand {
+            LLVMOperand::Constant(constant) => match constant.as_ref() {
+                LLVMConstant::Null { ty } => Self::resolve_static_constant_null(ty.clone()),
+                LLVMConstant::Undef { ty } => Self::resolve_static_constant_null(ty.clone()),
+                LLVMConstant::Integer { ty, value } => {
+                    Self::resolve_static_constant_immediate(ty.clone(), *value)
+                }
+                LLVMConstant::String { value, .. } => {
+                    Self::resolve_static_constant_string(value.clone())
+                }
+                LLVMConstant::Aggregate { values, .. } => {
+                    Self::resolve_static_constant_aggregate(&values[..])
+                }
+                LLVMConstant::Data { values, .. } => {
+                    Self::resovle_static_constant_data(&values[..])
+                }
+                LLVMConstant::CeBinop { .. } => panic!("No support for constant operation"),
+                LLVMConstant::CeCast { .. } => panic!("No support for constant operation"),
+                LLVMConstant::CeInboundsGep { .. } => panic!("No support for constant operation"),
+                LLVMConstant::Float { .. } => panic!("No support for floating-point values"),
+                LLVMConstant::Inlineasm { .. } => panic!("No support for inline assembly"),
+            },
+            LLVMOperand::Function(function) => {
+                Self::resolve_static_function(function.upgrade().unwrap())
+            }
+            LLVMOperand::GlobalVariable(global_var) => {
+                Self::resolve_static_global_variable(global_var.clone())
+            }
+            LLVMOperand::LocalVariable(_) => panic!(),
+        }
+    }
+
+    fn resolve_static_function(function: LLVMFunctionRef) -> Operand {
+        Operand::FunctionSymbol(FunctionSymbol {
+            identifier: function.identifier.clone(),
+        })
+    }
+
     fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
         let virt_reg =
             Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
@@ -117,10 +154,11 @@ impl LoweringPass {
                 let size: u32 = global_var.typed().as_ref().size().try_into().unwrap();
                 let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
                 let initializer = match &global_var.initializer {
-                    Some(initializer) => self.resolve_operand(initializer.clone()),
+                    Some(initializer) => Self::resolve_static_operand(initializer.clone()),
                     None => Operand::Null(size as usize),
                 };
                 let initializer = Box::new(initializer);
+
                 // Create new global variable
                 let global_symbol = GlobalSymbol {
                     identifier,
@@ -138,6 +176,19 @@ impl LoweringPass {
         let lea = Instruction::Lea(Lea::new(global_symbol, virt_reg.clone(), None, None, None));
         self.curr_function_mut().append_instruction(lea);
         virt_reg
+    }
+
+    fn resolve_static_global_variable(global_var: LLVMGlobalVariableRef) -> Operand {
+        let identifier = global_var.identifier.clone();
+        let size: u32 = global_var.typed().as_ref().size().try_into().unwrap();
+        let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+        let initializer = Box::new(Operand::Null(size as usize));
+        Operand::GlobalSymbol(GlobalSymbol {
+            identifier,
+            size,
+            alignment,
+            initializer,
+        })
     }
 
     /// Resolve a local variable.
@@ -165,75 +216,169 @@ impl LoweringPass {
         operand
     }
 
+    fn resolve_static_constant_null(ty: LLVMTypeRef) -> Operand {
+        match ty.as_ref().size() {
+            1 => Operand::Immediate(Immediate::Imm8(0)),
+            2 => Operand::Immediate(Immediate::Imm16(0)),
+            4 => Operand::Immediate(Immediate::Imm32(0)),
+            8 => Operand::Immediate(Immediate::Imm64(0)),
+            size => Operand::Null(size),
+        }
+    }
+
+    fn resolve_static_constant_immediate(ty: LLVMTypeRef, value: isize) -> Operand {
+        if let llvm_ir_parser::bitcode::r#type::Type::Integer { width } = ty.as_ref() {
+            match width {
+                1 => return Operand::Immediate(Immediate::Imm8(value as u8)),
+                8 => return Operand::Immediate(Immediate::Imm8(value as u8)),
+                16 => return Operand::Immediate(Immediate::Imm16(value as u16)),
+                32 => return Operand::Immediate(Immediate::Imm32(value as u32)),
+                64 => return Operand::Immediate(Immediate::Imm64(value as u64)),
+                _ => { /* Nothing to do here except from panicing */ }
+            }
+        }
+        panic!();
+    }
+
+    fn resolve_static_constant_aggregate(values: &[LLVMOperand]) -> Operand {
+        let mut offset = 0;
+        let mut blob = Vec::new();
+
+        for value in values {
+            let size = match value {
+                LLVMOperand::Constant(constant) => constant.size(),
+                LLVMOperand::Function(_) => 8,
+                LLVMOperand::GlobalVariable(global_var) => global_var.size(),
+                LLVMOperand::LocalVariable(local_var) => local_var.size(),
+            };
+            let alignment = match value {
+                LLVMOperand::Constant(constant) => constant.alignment(),
+                LLVMOperand::Function(_) => 8,
+                LLVMOperand::GlobalVariable(global_var) => global_var.alignment(),
+                LLVMOperand::LocalVariable(local_var) => local_var.alignment(),
+            };
+
+            let operand = match value {
+                LLVMOperand::Constant(constant) => match &*constant.as_ref() {
+                    llvm_ir_parser::bitcode::constant::Constant::Null { ty } => {
+                        Self::resolve_static_constant_null(ty.clone())
+                    }
+                    llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => {
+                        Self::resolve_static_constant_null(ty.clone())
+                    }
+                    llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
+                        Self::resolve_static_constant_immediate(ty.clone(), *value)
+                    }
+                    llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
+                        Self::resolve_static_constant_string(value.clone())
+                    }
+                    llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
+                        Self::resolve_static_constant_aggregate(&values[..])
+                    }
+                    llvm_ir_parser::bitcode::constant::Constant::Float { .. } => {
+                        panic!("No support for floating-point values")
+                    }
+                    _ => todo!("{}", value),
+                },
+                LLVMOperand::Function(function) => {
+                    Self::resolve_static_function(function.upgrade().unwrap())
+                }
+                LLVMOperand::GlobalVariable(global_var) => {
+                    Self::resolve_static_global_variable(global_var.clone())
+                }
+                LLVMOperand::LocalVariable(_) => panic!(),
+            };
+
+            let rem = offset % alignment;
+            if rem != 0 {
+                for _ in 0..alignment - rem {
+                    blob.push(Operand::Immediate(Immediate::Imm8(0)));
+                    offset += 1;
+                }
+            };
+
+            blob.push(operand);
+            offset += size;
+        }
+
+        Operand::Blob(blob)
+    }
+
+    fn resovle_static_constant_data(values: &[LLVMOperand]) -> Operand {
+        let operands = values
+            .iter()
+            .map(|value| match value {
+                LLVMOperand::Constant(constant) => Self::resolve_static_constant(constant.clone()),
+                LLVMOperand::Function(function) => {
+                    Self::resolve_static_function(function.upgrade().unwrap())
+                }
+                LLVMOperand::GlobalVariable(global_var) => {
+                    Self::resolve_static_global_variable(global_var.clone())
+                }
+                LLVMOperand::LocalVariable(_) => todo!(),
+            })
+            .collect();
+        Operand::Blob(operands)
+    }
+
+    fn resolve_static_constant_string(value: String) -> Operand {
+        Operand::String(value.clone())
+    }
+
     fn resolve_constant(&mut self, constant: LLVMConstantRef) -> Operand {
         match &*constant.as_ref() {
-            llvm_ir_parser::bitcode::constant::Constant::Null { ty } => match ty.as_ref().size() {
-                1 => Operand::Immediate(Immediate::Imm8(0)),
-                2 => Operand::Immediate(Immediate::Imm16(0)),
-                4 => Operand::Immediate(Immediate::Imm32(0)),
-                8 => Operand::Immediate(Immediate::Imm64(0)),
-                size => Operand::Null(size),
-            },
-            llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => match ty.as_ref().size() {
-                1 => Operand::Immediate(Immediate::Imm8(0)),
-                2 => Operand::Immediate(Immediate::Imm16(0)),
-                4 => Operand::Immediate(Immediate::Imm32(0)),
-                8 => Operand::Immediate(Immediate::Imm64(0)),
-                size => Operand::Blob(vec![Operand::Immediate(Immediate::Imm8(0)); size]),
-            },
+            llvm_ir_parser::bitcode::constant::Constant::Null { ty } => {
+                Self::resolve_static_constant_null(ty.clone())
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => {
+                Self::resolve_static_constant_null(ty.clone())
+            }
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
-                if let llvm_ir_parser::bitcode::r#type::Type::Integer { width } = ty.as_ref() {
-                    match width {
-                        1 => return Operand::Immediate(Immediate::Imm8(*value as u8)),
-                        8 => return Operand::Immediate(Immediate::Imm8(*value as u8)),
-                        16 => return Operand::Immediate(Immediate::Imm16(*value as u16)),
-                        32 => return Operand::Immediate(Immediate::Imm32(*value as u32)),
-                        64 => return Operand::Immediate(Immediate::Imm64(*value as u64)),
-                        _ => { /* Nothing to do here except from panicing */ }
-                    }
-                }
-
-                panic!("Unable to resolve constant NULL value of type '{}'", ty);
+                Self::resolve_static_constant_immediate(ty.clone(), *value)
             }
             llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
-                let mut offset = 0;
-                let mut blob = Vec::new();
-
-                for value in values {
-                    let size = match value {
-                        LLVMOperand::Constant(constant) => constant.size(),
-                        LLVMOperand::Function(_) => 8,
-                        LLVMOperand::GlobalVariable(global_var) => global_var.size(),
-                        LLVMOperand::LocalVariable(local_var) => local_var.size(),
-                    };
-                    let alignment = match value {
-                        LLVMOperand::Constant(constant) => constant.alignment(),
-                        LLVMOperand::Function(_) => 8,
-                        LLVMOperand::GlobalVariable(global_var) => global_var.alignment(),
-                        LLVMOperand::LocalVariable(local_var) => local_var.alignment(),
-                    };
-
-                    let operand = self.resolve_operand(value.clone());
-
-                    let rem = offset % alignment;
-                    if rem != 0 {
-                        for _ in 0..alignment - rem {
-                            blob.push(Operand::Immediate(Immediate::Imm8(0)));
-                            offset += 1;
-                        }
-                    };
-
-                    blob.push(operand);
-                    offset += size;
-                }
-
-                Operand::Blob(blob)
+                Self::resolve_static_constant_aggregate(&values[..])
             }
             llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
-                Operand::String(value.clone())
+                Self::resolve_static_constant_string(value.clone())
             }
-            llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::CeBinop {
+                opcode,
+                left_src_operand,
+                right_src_operand,
+            } => {
+                let dst_operand =
+                    Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(
+                        usize::max(left_src_operand.size(), right_src_operand.size()) as u32,
+                    ));
+                let left_src_operand = self.resolve_operand(left_src_operand.clone());
+                let right_src_operand = self.resolve_operand(right_src_operand.clone());
+
+                let mov = Instruction::Mov(Mov::new(left_src_operand, dst_operand.clone()));
+                self.curr_function_mut().append_instruction(mov);
+                let src_operand = right_src_operand;
+
+                match opcode {
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
+                        let sub = Instruction::Sub(Sub::new(src_operand, dst_operand.clone()));
+                        self.curr_function_mut().append_instruction(sub);
+                        dst_operand
+                    }
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => todo!(),
+                    llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => todo!(),
+                }
+            }
             llvm_ir_parser::bitcode::constant::Constant::CeCast {
                 opcode, operand, ..
             } => {
@@ -248,9 +393,14 @@ impl LoweringPass {
                     LLVMCastOpcode::SiToFp => todo!(),
                     LLVMCastOpcode::FpTrunc => todo!(),
                     LLVMCastOpcode::FpExt => todo!(),
-                    LLVMCastOpcode::PtrToInt => todo!(),
+                    LLVMCastOpcode::PtrToInt => match operand {
+                        Operand::Immediate(_) => operand,
+                        Operand::VirtualRegister(_) => operand,
+                        _ => panic!(),
+                    },
                     LLVMCastOpcode::IntToPtr => match operand {
                         Operand::Immediate(_) => operand,
+                        Operand::VirtualRegister(_) => operand,
                         _ => panic!(),
                     },
                     LLVMCastOpcode::BitCast => todo!(),
@@ -271,6 +421,42 @@ impl LoweringPass {
                 Operand::Blob(blob)
             }
             llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => todo!(),
+        }
+    }
+
+    fn resolve_static_constant(constant: LLVMConstantRef) -> Operand {
+        match &*constant.as_ref() {
+            llvm_ir_parser::bitcode::constant::Constant::Null { ty } => {
+                Self::resolve_static_constant_null(ty.clone())
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => {
+                Self::resolve_static_constant_null(ty.clone())
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
+                Self::resolve_static_constant_immediate(ty.clone(), *value)
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
+                Self::resolve_static_constant_aggregate(&values[..])
+            }
+            llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
+                Self::resolve_static_constant_string(value.clone())
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Data { .. } => todo!(),
+            llvm_ir_parser::bitcode::constant::Constant::Float { .. } => {
+                panic!("No support for floating-point values")
+            }
+            llvm_ir_parser::bitcode::constant::Constant::CeBinop { .. } => {
+                panic!("No support for constant operation")
+            }
+            llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => {
+                panic!("No support for constant operation")
+            }
+            llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep { .. } => {
+                panic!("No support for constant operation")
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Inlineasm { .. } => {
+                panic!("No support for inline assembly")
+            }
         }
     }
 
@@ -848,7 +1034,7 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(mov);
                                 }
-                                _ => panic!(),
+                                (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{}", src, dst),
                             }
                         }
 
@@ -1712,8 +1898,11 @@ impl Pass for LoweringPass {
                 let identifier = global_var.identifier.clone();
                 let size = global_var.typed().as_ref().size().try_into().unwrap();
                 let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
-                let initializer =
-                    Box::new(self.resolve_operand(global_var.initializer.clone().unwrap()));
+                let initializer = match &global_var.initializer {
+                    Some(initializer) => Self::resolve_static_operand(initializer.clone()),
+                    None => Operand::Null(global_var.typed().size()),
+                };
+                let initializer = Box::new(initializer);
                 let global_symbol = GlobalSymbol {
                     identifier,
                     size,
