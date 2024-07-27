@@ -406,30 +406,35 @@ impl TryFrom<Operand> for Immediate {
 
 impl From<usize> for Immediate {
     fn from(value: usize) -> Self {
-        if value < u8::MAX as usize {
-            return Immediate::Imm8(value as u8);
-        } else if value < u16::MAX as usize {
-            return Immediate::Imm16(value as u16);
-        } else if value < u32::MAX as usize {
-            return Immediate::Imm32(value as u32);
+        if value <= u8::MAX as usize {
+            return Immediate::Imm8(u8::try_from(value).unwrap());
+        } else if value <= u16::MAX as usize {
+            return Immediate::Imm16(u16::try_from(value).unwrap());
+        } else if value <= u32::MAX as usize {
+            return Immediate::Imm32(u32::try_from(value).unwrap());
         } else if value < u64::MAX as usize {
-            return Immediate::Imm64(value as u64);
+            return Immediate::Imm64(u64::try_from(value).unwrap());
         }
 
         panic!("Unable to convert {} to Immediate", value);
     }
 }
 
-impl From<isize> for Immediate {
-    fn from(value: isize) -> Self {
+impl TryFrom<isize> for Immediate {
+    type Error = ();
+
+    fn try_from(value: isize) -> Result<Self, Self::Error> {
+        if value.is_negative() {
+            return Err(());
+        }
         if (value as usize) < u8::MAX as usize {
-            return Immediate::Imm8(value as u8);
+            return Ok(Immediate::Imm8(value as u8));
         } else if (value as usize) < u16::MAX as usize {
-            return Immediate::Imm16(value as u16);
+            return Ok(Immediate::Imm16(value as u16));
         } else if (value as usize) < u32::MAX as usize {
-            return Immediate::Imm32(value as u32);
+            return Ok(Immediate::Imm32(value as u32));
         } else if (value as usize) < u64::MAX as usize {
-            return Immediate::Imm64(value as u64);
+            return Ok(Immediate::Imm64(value as u64));
         }
 
         panic!("Unable to convert {} to Immediate", value);
