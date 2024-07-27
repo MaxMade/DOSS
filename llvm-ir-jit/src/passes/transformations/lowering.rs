@@ -518,7 +518,10 @@ impl LoweringPass {
                                     // Nothing to do here!
                                 }
                                 LLVMConstant::Integer { ty: _, value } => {
-                                    next_index = Some(Operand::Immediate(Immediate::from(*value)));
+                                    next_index = Some(Operand::Immediate(
+                                        Immediate::try_from(*value)
+                                            .unwrap_or(Immediate::Imm64(*value as u64)),
+                                    ));
                                     next_scale = Some(Immediate::from(next_ty.size()));
                                 }
                                 _ => panic!(
@@ -623,14 +626,21 @@ impl LoweringPass {
                                         1 | 2 | 4 | 8 => {
                                             // Try to calculate scaled index
                                             next_scale = Some(Immediate::from(next_ty.size()));
-                                            next_index =
-                                                Some(Operand::Immediate(Immediate::from(index)));
+                                            next_index = Some(Operand::Immediate(
+                                                Immediate::try_from(*value)
+                                                    .unwrap_or(Immediate::Imm64(*value as u64)),
+                                            ));
                                         }
                                         _ => {
                                             // Try to calculate displacement
-                                            next_displacement = Some(Immediate::from(
-                                                index * isize::try_from(element_size).unwrap(),
-                                            ));
+                                            let raw_next_displacement =
+                                                index * isize::try_from(element_size).unwrap();
+                                            next_displacement = Some(
+                                                Immediate::try_from(raw_next_displacement)
+                                                    .unwrap_or(Immediate::Imm64(
+                                                        raw_next_displacement as u64,
+                                                    )),
+                                            );
                                         }
                                     }
                                 }
