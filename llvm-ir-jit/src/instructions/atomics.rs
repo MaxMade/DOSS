@@ -518,3 +518,144 @@ impl LoweredInstruction for Load {
         Some(self.src.clone())
     }
 }
+
+/// `CompareExchange` instructions
+#[derive(Debug, Clone)]
+pub struct CompareExchange {
+    idx: InstructionIndex,
+
+    /// New value.
+    new: Operand,
+
+    /// compare value.
+    compare: Operand,
+
+    /// Source operand.
+    src: Operand,
+
+    /// Destination operand.
+    success: Operand,
+
+    /// Destination operand.
+    old: Operand,
+
+    /// Ordering
+    ordering: Ordering,
+}
+
+impl Display for CompareExchange {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(
+            f,
+            "{}:{} = exchange {}, {}, {}, {}",
+            self.success, self.old, self.src, self.compare, self.new, self.ordering
+        )
+    }
+}
+
+impl CompareExchange {
+    /// Create a new lowered `CompareExchange` instruction.
+    pub const fn new(
+        old: Operand,
+        success: Operand,
+        src: Operand,
+        compare: Operand,
+        new: Operand,
+        ordering: Ordering,
+    ) -> Self {
+        Self {
+            idx: InstructionIndex::new(0),
+            ordering,
+            new,
+            compare,
+            src,
+            success,
+            old,
+        }
+    }
+
+    /// Set compare
+    pub fn set_compare(&mut self, compare: Operand) {
+        self.compare = compare;
+    }
+
+    /// Get compare
+    pub fn get_compare(&self) -> &Operand {
+        &self.compare
+    }
+
+    /// Set source value
+    pub fn set_src(&mut self, new: Operand) {
+        self.src = new;
+    }
+
+    /// Set new value
+    pub fn set_new(&mut self, new: Operand) {
+        self.new = new;
+    }
+
+    /// Get new value
+    pub fn get_new(&self) -> &Operand {
+        &self.new
+    }
+
+    /// Set old value
+    pub fn set_old(&mut self, old: Operand) {
+        self.old = old;
+    }
+
+    /// Get old value
+    pub fn get_old(&self) -> &Operand {
+        &self.old
+    }
+
+    /// Set success
+    pub fn set_success(&mut self, success: Operand) {
+        self.success = success;
+    }
+
+    /// Get success
+    pub fn get_success(&self) -> &Operand {
+        &self.success
+    }
+
+    /// Set ordering
+    pub fn set_ordering(&mut self, ordering: Ordering) {
+        self.ordering = ordering;
+    }
+
+    /// Get ordering
+    pub fn get_ordering(&self) -> Ordering {
+        self.ordering
+    }
+}
+
+impl LoweredInstruction for CompareExchange {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+
+    fn get_idx(&self) -> InstructionIndex {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: InstructionIndex) {
+        self.idx = idx;
+    }
+
+    fn get_dst(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_left_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_right_src(&self) -> Option<Operand> {
+        None
+    }
+
+    fn get_src(&self) -> Option<Operand> {
+        Some(self.src.clone())
+    }
+}

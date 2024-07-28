@@ -4,6 +4,7 @@ use core::fmt::Display;
 
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
+use crate::instructions::atomics::CompareExchange as AtomicCompareExchange;
 use crate::instructions::atomics::Exchange as AtomicExchange;
 use crate::instructions::atomics::ExchangeAdd as AtomicExchangeAdd;
 use crate::instructions::atomics::ExchangeSub as AtomicExchangeSub;
@@ -41,6 +42,8 @@ pub enum Instruction {
     Cmp(Cmp),
     /// `ATOMIC EXCHANGE` instruction
     AtomicExchange(AtomicExchange),
+    /// `ATOMIC COMPARE EXCHANGE` instruction
+    AtomicCompareExchange(AtomicCompareExchange),
     /// `ATOMIC EXCHANGE ADD` instruction
     AtomicExchangeAdd(AtomicExchangeAdd),
     /// `ATOMIC EXCHANGE SUB` instruction
@@ -95,6 +98,7 @@ impl Display for Instruction {
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchange(instruction) => write!(f, "{}", instruction),
+            Instruction::AtomicCompareExchange(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchangeAdd(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchangeSub(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicLoad(instruction) => write!(f, "{}", instruction),
@@ -280,6 +284,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.is_terminator(),
             Instruction::Cmp(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchange(instruction) => instruction.is_terminator(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchangeSub(instruction) => instruction.is_terminator(),
             Instruction::AtomicLoad(instruction) => instruction.is_terminator(),
@@ -311,6 +316,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_idx(),
             Instruction::Cmp(instruction) => instruction.get_idx(),
             Instruction::AtomicExchange(instruction) => instruction.get_idx(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.get_idx(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_idx(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_idx(),
             Instruction::AtomicLoad(instruction) => instruction.get_idx(),
@@ -342,6 +348,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.set_idx(idx),
             Instruction::Cmp(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchange(instruction) => instruction.set_idx(idx),
+            Instruction::AtomicCompareExchange(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchangeAdd(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchangeSub(instruction) => instruction.set_idx(idx),
             Instruction::AtomicLoad(instruction) => instruction.set_idx(idx),
@@ -373,6 +380,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
             Instruction::AtomicExchange(instruction) => instruction.get_dst(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.get_dst(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_dst(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_dst(),
             Instruction::AtomicLoad(instruction) => instruction.get_dst(),
@@ -404,6 +412,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_left_src(),
             Instruction::Cmp(instruction) => instruction.get_left_src(),
             Instruction::AtomicExchange(instruction) => instruction.get_left_src(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.get_left_src(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_left_src(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_left_src(),
             Instruction::AtomicLoad(instruction) => instruction.get_left_src(),
@@ -435,6 +444,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_right_src(),
             Instruction::Cmp(instruction) => instruction.get_right_src(),
             Instruction::AtomicExchange(instruction) => instruction.get_right_src(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.get_right_src(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_right_src(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_right_src(),
             Instruction::AtomicLoad(instruction) => instruction.get_right_src(),
@@ -466,6 +476,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_src(),
             Instruction::Cmp(instruction) => instruction.get_src(),
             Instruction::AtomicExchange(instruction) => instruction.get_src(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.get_src(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_src(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_src(),
             Instruction::AtomicLoad(instruction) => instruction.get_src(),
