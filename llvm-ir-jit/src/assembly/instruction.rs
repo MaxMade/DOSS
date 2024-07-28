@@ -11,6 +11,7 @@ use crate::assembly::and::And;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
+use crate::assembly::cmpxchg::CmpXChg;
 use crate::assembly::convert::CDQ;
 use crate::assembly::convert::CQO;
 use crate::assembly::convert::CWD;
@@ -140,6 +141,8 @@ pub enum Instruction {
     XChg(XChg),
     /// `XADD` instruction.
     XAdd(XAdd),
+    /// `CMPXCHG` instruction.
+    CmpXChg(CmpXChg),
 }
 
 impl Display for Instruction {
@@ -189,6 +192,7 @@ impl Display for Instruction {
             Instruction::SHR(instruction) => write!(f, "{}", instruction),
             Instruction::XChg(instruction) => write!(f, "{}", instruction),
             Instruction::XAdd(instruction) => write!(f, "{}", instruction),
+            Instruction::CmpXChg(instruction) => write!(f, "{}", instruction),
         }
     }
 }
@@ -258,6 +262,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHR(instruction) => instruction.modifies_flags(),
             Instruction::XChg(instruction) => instruction.modifies_flags(),
             Instruction::XAdd(instruction) => instruction.modifies_flags(),
+            Instruction::CmpXChg(instruction) => instruction.modifies_flags(),
         }
     }
 
@@ -307,6 +312,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHR(instruction) => instruction.requires_flags(),
             Instruction::XChg(instruction) => instruction.requires_flags(),
             Instruction::XAdd(instruction) => instruction.requires_flags(),
+            Instruction::CmpXChg(instruction) => instruction.requires_flags(),
         }
     }
 
@@ -356,6 +362,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHR(instruction) => instruction.get_condition(),
             Instruction::XChg(instruction) => instruction.get_condition(),
             Instruction::XAdd(instruction) => instruction.get_condition(),
+            Instruction::CmpXChg(instruction) => instruction.get_condition(),
         }
     }
 
@@ -405,6 +412,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHR(instruction) => instruction.get_dst(),
             Instruction::XChg(instruction) => instruction.get_dst(),
             Instruction::XAdd(instruction) => instruction.get_dst(),
+            Instruction::CmpXChg(instruction) => instruction.get_dst(),
         }
     }
 
@@ -454,6 +462,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::SHR(instruction) => instruction.get_src(),
             Instruction::XChg(instruction) => instruction.get_src(),
             Instruction::XAdd(instruction) => instruction.get_src(),
+            Instruction::CmpXChg(instruction) => instruction.get_src(),
         }
     }
 }

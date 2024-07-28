@@ -33,6 +33,7 @@ use crate::assembly::basic_block::BasicBlock as AsmBasicBlock;
 use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
+use crate::assembly::cmpxchg::CmpXChg as AsmCmpXChg;
 use crate::assembly::condition::Condition as AsmCondition;
 use crate::assembly::convert::CDQ as AsmCDQ;
 use crate::assembly::convert::CQO as AsmCQO;
@@ -114,15 +115,18 @@ impl AsmGenPass {
         &self,
         lir_operand: &LirOperand,
     ) -> Option<AsmInstruction> {
-        if let LirOperand::PhysicalRegister(lir_reg) = lir_operand {
-            let lir_reg = lir_reg.resize(8);
-            let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
-            let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
-            let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
+        match lir_operand {
+            LirOperand::PhysicalRegister(lir_reg) => {
+                let lir_reg = lir_reg.resize(8);
+                let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
+                let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
+                let asm_spill_slot =
+                    AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
 
-            return Some(AsmInstruction::Mov(AsmMov::new(asm_reg, asm_spill_slot)));
+                return Some(AsmInstruction::Mov(AsmMov::new(asm_reg, asm_spill_slot)));
+            }
+            _ => return None,
         }
-        None
     }
 
     fn try_gen_lir_spill_slot_to_operand(
@@ -592,20 +596,55 @@ impl AsmGenPass {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_src()
                             {
                                 let lir_phys_reg = lir_phys_reg.resize(8);
-                                if !lir_req_registers.contains(&lir_phys_reg) {
-                                    lir_req_registers.insert(lir_phys_reg);
-                                }
+                                lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_dst()
                             {
                                 let lir_phys_reg = lir_phys_reg.resize(8);
-                                if !lir_req_registers.contains(&lir_phys_reg) {
-                                    lir_req_registers.insert(lir_phys_reg);
-                                }
+                                lir_req_registers.insert(lir_phys_reg);
                             }
 
                             lir_req_registers.insert(LirPhysRegister::RCX);
+                        }
+                        crate::instructions::instruction::Instruction::AtomicCompareExchange(
+                            lir_cmpxchg,
+                        ) => {
+                            if let LirOperand::PhysicalRegisterPair(
+                                lir_phys_reg_a,
+                                lir_phys_reg_b,
+                            ) = lir_cmpxchg.get_dst()
+                            {
+                                lir_req_registers.insert(lir_phys_reg_a.resize(8));
+                                lir_req_registers.insert(lir_phys_reg_b.resize(8));
+                            }
+
+                            if let LirOperand::PhysicalRegisterIndirect(LirPhysRegisterIndirect {
+                                phys_reg: lir_phys_reg,
+                                ..
+                            }) = lir_cmpxchg.get_src()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_cmpxchg.get_expected()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) =
+                                lir_cmpxchg.get_desired()
+                            {
+                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                lir_req_registers.insert(lir_phys_reg);
+                            }
+
+                            lir_req_registers.insert(LirPhysRegister::RAX);
+                            lir_req_registers.insert(LirPhysRegister::RCX);
+                            lir_req_registers.insert(LirPhysRegister::RDX);
                         }
                         _ => { /* Nothing to do here! */ }
                     }
@@ -1767,8 +1806,193 @@ impl AsmGenPass {
                                 asm_basic_block.append_instruction(asm_mfence);
                             }
                         }
-                        crate::instructions::instruction::Instruction::AtomicCompareExchange(_) => {
-                            todo!();
+                        crate::instructions::instruction::Instruction::AtomicCompareExchange(
+                            lir_cmpxchg,
+                        ) => {
+                            let operand_size = lir_cmpxchg.get_desired().try_size().unwrap();
+                            let (lir_dst_old_reg, lir_dst_success_reg) = match lir_cmpxchg.get_dst()
+                            {
+                                LirOperand::PhysicalRegisterPair(
+                                    lir_dst_old_reg,
+                                    lir_dst_success_reg,
+                                ) => (lir_dst_old_reg, lir_dst_success_reg),
+                                _ => panic!(),
+                            };
+
+                            let lir_src_reg = match lir_cmpxchg.get_src() {
+                                LirOperand::PhysicalRegisterIndirect(LirPhysRegisterIndirect {
+                                    phys_reg: lir_src_reg,
+                                    ..
+                                }) => lir_src_reg,
+                                _ => panic!(),
+                            };
+
+                            let lir_src_expected_operand = lir_cmpxchg.get_expected();
+                            let lir_src_desired_operand = lir_cmpxchg.get_desired();
+                            let lir_tmp_src_reg = LirPhysRegister::RCX;
+                            let lir_tmp_dst_expected_reg =
+                                LirPhysRegister::RAX.resize(operand_size);
+                            let lir_tmp_desired_reg = LirPhysRegister::RDX.resize(operand_size);
+
+                            // Step 1: Save all input registers
+                            asm_basic_block
+                                .append_instruction(self.gen_lir_reg_to_spill_slot(lir_src_reg));
+                            if let Some(asm_instruction) =
+                                self.try_gen_lir_operand_to_spill_slot(lir_src_expected_operand)
+                            {
+                                asm_basic_block.append_instruction(asm_instruction);
+                            }
+                            if let Some(asm_instruction) =
+                                self.try_gen_lir_operand_to_spill_slot(lir_src_desired_operand)
+                            {
+                                asm_basic_block.append_instruction(asm_instruction);
+                            }
+                            asm_basic_block.append_instruction(
+                                self.gen_lir_reg_to_spill_slot(&lir_tmp_src_reg),
+                            );
+                            asm_basic_block.append_instruction(
+                                self.gen_lir_reg_to_spill_slot(&lir_tmp_dst_expected_reg),
+                            );
+                            asm_basic_block.append_instruction(
+                                self.gen_lir_reg_to_spill_slot(&lir_tmp_desired_reg),
+                            );
+
+                            // Step 2: Overwrite input registers
+                            if let Some(asm_instruction) = self
+                                .try_gen_lir_spill_slot_to_other_operand(
+                                    &LirOperand::PhysicalRegister(*lir_src_reg),
+                                    &LirOperand::PhysicalRegister(lir_tmp_src_reg),
+                                )
+                            {
+                                asm_basic_block.append_instruction(asm_instruction);
+                            }
+                            if let Some(asm_instruction) = self
+                                .try_gen_lir_spill_slot_to_other_operand(
+                                    lir_src_expected_operand,
+                                    &LirOperand::PhysicalRegister(lir_tmp_dst_expected_reg),
+                                )
+                            {
+                                asm_basic_block.append_instruction(asm_instruction);
+                            } else {
+                                asm_basic_block.append_instruction(AsmInstruction::Mov(
+                                    AsmMov::new(
+                                        self.resolve_lir_operand(jit, lir_src_expected_operand),
+                                        AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                                            &lir_tmp_dst_expected_reg,
+                                        )),
+                                    ),
+                                ));
+                            }
+                            if let Some(asm_instruction) = self
+                                .try_gen_lir_spill_slot_to_other_operand(
+                                    lir_src_desired_operand,
+                                    &LirOperand::PhysicalRegister(lir_tmp_desired_reg),
+                                )
+                            {
+                                asm_basic_block.append_instruction(asm_instruction);
+                            } else {
+                                asm_basic_block.append_instruction(AsmInstruction::Mov(
+                                    AsmMov::new(
+                                        self.resolve_lir_operand(jit, lir_src_desired_operand),
+                                        AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                                            &lir_tmp_desired_reg,
+                                        )),
+                                    ),
+                                ));
+                            }
+
+                            // Step 3: Execute actual instruction
+                            let asm_tmp_src_operand = AsmOperand::Memory(AsmMemory::base(
+                                operand_size,
+                                Self::resolve_static_lir_phys_reg(&lir_tmp_src_reg),
+                            ));
+                            let asm_tmp_desired_operand = AsmOperand::Register(
+                                Self::resolve_static_lir_phys_reg(&lir_tmp_desired_reg),
+                            );
+                            let asm_instruction =
+                                AsmInstruction::CmpXChg(AsmCmpXChg::new_with_prefix(
+                                    asm_tmp_src_operand,
+                                    asm_tmp_desired_operand,
+                                    AsmPrefix::Lock,
+                                ));
+                            asm_basic_block.append_instruction(asm_instruction);
+
+                            // Step 4: Move tmp dst to dst
+                            asm_basic_block.append_instruction(
+                                self.gen_move_lir_reg(&lir_tmp_dst_expected_reg, &lir_dst_old_reg),
+                            );
+                            asm_basic_block.append_instruction(AsmInstruction::SetCC(
+                                AsmSetCC::new(
+                                    AsmCondition::E,
+                                    AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                                        lir_dst_success_reg,
+                                    )),
+                                ),
+                            ));
+
+                            // Step 5:  Restore all input registers
+                            if !LirPhysRegister::in_group(*lir_src_reg, *lir_dst_success_reg)
+                                && !LirPhysRegister::in_group(*lir_src_reg, *lir_dst_old_reg)
+                            {
+                                asm_basic_block.append_instruction(
+                                    self.gen_lir_spill_slot_to_reg(lir_src_reg),
+                                );
+                            }
+
+                            if let LirOperand::PhysicalRegister(lir_src_desired_reg) =
+                                lir_src_desired_operand
+                            {
+                                if !LirPhysRegister::in_group(
+                                    *lir_src_desired_reg,
+                                    *lir_dst_success_reg,
+                                ) && !LirPhysRegister::in_group(
+                                    *lir_src_desired_reg,
+                                    *lir_dst_old_reg,
+                                ) {
+                                    asm_basic_block.append_instruction(
+                                        self.gen_lir_spill_slot_to_reg(lir_src_desired_reg),
+                                    );
+                                }
+                            }
+
+                            if !LirPhysRegister::in_group(lir_tmp_src_reg, *lir_dst_success_reg)
+                                && !LirPhysRegister::in_group(lir_tmp_src_reg, *lir_dst_old_reg)
+                                && lifetimes.is_alive(
+                                    &LirOperand::PhysicalRegister(lir_tmp_src_reg),
+                                    &lir_position,
+                                )
+                            {
+                                asm_basic_block.append_instruction(
+                                    self.gen_lir_spill_slot_to_reg(&lir_tmp_src_reg),
+                                );
+                            }
+
+                            if !LirPhysRegister::in_group(
+                                lir_tmp_dst_expected_reg,
+                                *lir_dst_success_reg,
+                            ) && !LirPhysRegister::in_group(
+                                lir_tmp_dst_expected_reg,
+                                *lir_dst_old_reg,
+                            ) && lifetimes.is_alive(
+                                &LirOperand::PhysicalRegister(lir_tmp_dst_expected_reg),
+                                &lir_position,
+                            ) {
+                                asm_basic_block.append_instruction(
+                                    self.gen_lir_spill_slot_to_reg(&lir_tmp_dst_expected_reg),
+                                );
+                            }
+
+                            if !LirPhysRegister::in_group(lir_tmp_desired_reg, *lir_dst_success_reg)
+                                && !LirPhysRegister::in_group(lir_tmp_desired_reg, *lir_dst_old_reg)
+                                && lifetimes.is_alive(
+                                    &LirOperand::PhysicalRegister(lir_tmp_desired_reg),
+                                    &lir_position,
+                                )
+                            {
+                                asm_basic_block.append_instruction(
+                                    self.gen_lir_spill_slot_to_reg(&lir_tmp_desired_reg),
+                                );
+                            }
                         }
                     }
                 }
