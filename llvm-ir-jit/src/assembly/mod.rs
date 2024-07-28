@@ -9,6 +9,7 @@ pub mod basic_block;
 pub mod call;
 pub mod cmov;
 pub mod cmp;
+pub mod cmpxchg;
 pub mod condition;
 pub mod convert;
 pub mod div;
