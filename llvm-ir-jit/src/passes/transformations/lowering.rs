@@ -7,6 +7,7 @@ use alloc::vec::Vec;
 
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
+use crate::instructions::atomics::CompareExchange as AtomicCompareExchange;
 use crate::instructions::atomics::Exchange as AtomicExchange;
 use crate::instructions::atomics::ExchangeAdd as AtomicExchangeAdd;
 use crate::instructions::atomics::ExchangeSub as AtomicExchangeSub;
@@ -211,16 +212,46 @@ impl LoweringPass {
             return virt_reg.clone();
         }
 
-        let size = local_var.typed().as_ref().size();
+        // Check for register pairs
+        if let LLVMType::Struct { tys, .. } = local_var.typed().as_ref() {
+            if tys.len() == 2 {
+                let llvm_first_ty = tys[0].clone();
+                assert!(matches!(
+                    llvm_first_ty.as_ref(),
+                    LLVMType::Integer { .. }
+                        | LLVMType::Pointer { .. }
+                        | LLVMType::OpaquePointer { .. }
+                ));
+                let first_size = llvm_first_ty.size();
 
+                let llvm_second_ty = tys[1].clone();
+                assert!(matches!(
+                    llvm_second_ty.as_ref(),
+                    LLVMType::Integer { .. }
+                        | LLVMType::Pointer { .. }
+                        | LLVMType::OpaquePointer { .. }
+                ));
+                let second_size = llvm_second_ty.size();
+
+                let operand = Operand::VirtualRegisterPair(
+                    self.curr_function_mut()
+                        .allocate_virtual_register(first_size as u32),
+                    self.curr_function_mut()
+                        .allocate_virtual_register(second_size as u32),
+                );
+
+                self.local_var_to_operand
+                    .insert(local_var.clone(), operand.clone());
+
+                return operand;
+            }
+        }
+
+        let size = local_var.typed().as_ref().size();
         let operand = match size {
             1 | 2 | 4 | 8 => Operand::VirtualRegister(
                 self.curr_function_mut()
                     .allocate_virtual_register(size as u32),
-            ),
-            16 => Operand::VirtualRegisterPair(
-                self.curr_function_mut().allocate_virtual_register(8),
-                self.curr_function_mut().allocate_virtual_register(8),
             ),
             _ => panic!("Unsupported size of virtual register: {}", size),
         };
@@ -1774,7 +1805,36 @@ impl Pass for LoweringPass {
 
                             todo!();
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => todo!("Lower {}", instruction),
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => {
+                                let src = match self.resolve_operand(instruction.src_operand.clone()) {
+                                    Operand::VirtualRegister(operand) => {
+                                        let virtual_reg_indirect= VirtualRegisterIndirect {
+                                            virt_reg: operand,
+                                            size: instruction.next_value.size() as u32,
+                                        };
+                                        Operand::VirtualRegisterIndirect(virtual_reg_indirect)
+                                    }
+                                    _ => todo!(),
+                                };
+                                let expected = self.resolve_operand(instruction.expected_value.clone());
+                                let desired = self.resolve_operand(instruction.next_value.clone());
+                                let dst = self.resolve_operand(instruction.dst_operand.clone());
+                                // XXX: Hacky way to simplify ordering constraints
+                                let failure_ordering = Self::reslove_ordering(instruction.failure_ordering);
+                                let success_ordering = Self::reslove_ordering(instruction.success_ordering);
+                                let ordering = match success_ordering == failure_ordering {
+                                    true => success_ordering,
+                                    false => Ordering::SeqentialConsistency,
+                                };
+
+                                let cmpxchg = Instruction::AtomicCompareExchange(AtomicCompareExchange::new(dst, src, expected, desired, ordering));
+                                log::trace!(
+                                    "Lowered '{}' to '{}'",
+                                    instruction,
+                                    cmpxchg
+                                );
+                                self.curr_function_mut().append_instruction(cmpxchg);
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(instruction) => {
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Xchg => {

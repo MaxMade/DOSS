@@ -600,20 +600,17 @@ impl LoweredInstruction for Load {
 pub struct CompareExchange {
     idx: InstructionIndex,
 
-    /// New value.
-    new: Operand,
+    /// New desired [`Operand`].
+    desired: Operand,
 
-    /// compare value.
-    compare: Operand,
+    /// Expected value [`Operand`].
+    expected: Operand,
 
-    /// Source operand.
+    /// Source [`Operand`].
     src: Operand,
 
-    /// Destination operand.
-    success: Operand,
-
-    /// Destination operand.
-    old: Operand,
+    /// Destination [`Operand`].
+    dst: Operand,
 
     /// Ordering
     ordering: Ordering,
@@ -623,8 +620,8 @@ impl Display for CompareExchange {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "{}:{} = exchange {}, {}, {}, {}",
-            self.success, self.old, self.src, self.compare, self.new, self.ordering
+            "{} = exchange {}, {}, {}, {}",
+            self.dst, self.src, self.expected, self.desired, self.ordering
         )
     }
 }
@@ -632,67 +629,60 @@ impl Display for CompareExchange {
 impl CompareExchange {
     /// Create a new lowered `CompareExchange` instruction.
     pub const fn new(
-        old: Operand,
-        success: Operand,
+        dst: Operand,
         src: Operand,
-        compare: Operand,
-        new: Operand,
+        expected: Operand,
+        desired: Operand,
         ordering: Ordering,
     ) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            ordering,
-            new,
-            compare,
+            desired,
+            expected,
             src,
-            success,
-            old,
+            dst,
+            ordering,
         }
     }
 
-    /// Set compare [`Operand`].
-    pub fn set_compare(&mut self, compare: Operand) {
-        self.compare = compare;
+    /// Set expected [`Operand`].
+    pub fn set_expected(&mut self, compare: Operand) {
+        self.expected = compare;
     }
 
-    /// Get compare [`Operand`].
-    pub fn get_compare(&self) -> &Operand {
-        &self.compare
+    /// Get expected [`Operand`].
+    pub fn get_expected(&self) -> &Operand {
+        &self.expected
     }
 
-    /// Set source value [`Operand`].
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, new: Operand) {
         self.src = new;
     }
 
-    /// Set new value [`Operand`].
-    pub fn set_new(&mut self, new: Operand) {
-        self.new = new;
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
     }
 
-    /// Get new value [`Operand`].
-    pub fn get_new(&self) -> &Operand {
-        &self.new
+    /// Set desired value [`Operand`].
+    pub fn set_desired(&mut self, desired: Operand) {
+        self.desired = desired;
     }
 
-    /// Set old value [`Operand`].
-    pub fn set_old(&mut self, old: Operand) {
-        self.old = old;
+    /// Get desired value [`Operand`].
+    pub fn get_desired(&self) -> &Operand {
+        &self.desired
     }
 
-    /// Get old value [`Operand`].
-    pub fn get_old(&self) -> &Operand {
-        &self.old
+    /// Set destination [`Operand`].
+    pub fn set_dst(&mut self, old: Operand) {
+        self.dst = old;
     }
 
-    /// Set success [`Operand`].
-    pub fn set_success(&mut self, success: Operand) {
-        self.success = success;
-    }
-
-    /// Get success [`Operand`].
-    pub fn get_success(&self) -> &Operand {
-        &self.success
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
     }
 
     /// Set [`Ordering`].
@@ -722,26 +712,24 @@ impl LoweredInstruction for CompareExchange {
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
-        f(&self.compare);
-        f(&self.new);
+        f(&self.expected);
+        f(&self.desired);
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
-        f(&self.old);
-        f(&self.success);
+        f(&self.dst);
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
         f(&mut self.src);
-        f(&mut self.compare);
-        f(&mut self.new);
+        f(&mut self.expected);
+        f(&mut self.desired);
     }
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        f(&mut self.old);
-        f(&mut self.success);
+        f(&mut self.dst);
     }
 }
