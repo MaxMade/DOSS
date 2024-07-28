@@ -84,34 +84,44 @@ impl Exchange {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set target operand
-    pub fn set_target(&mut self, target: Operand) {
-        self.target = target;
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
     }
 
-    /// Get target operand
-    pub fn get_target(&self) -> Operand {
-        self.target.clone()
-    }
-
-    /// Set source operand
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
 
-    /// Set ordering
+    /// Set target [`Operand`].
+    pub fn set_target(&mut self, target: Operand) {
+        self.target = target;
+    }
+
+    /// Get target [`Operand`].
+    pub fn get_target(&self) -> &Operand {
+        &self.target
+    }
+
+    /// Set [`Ordering`].
     pub fn set_ordering(&mut self, ordering: Ordering) {
         self.ordering = ordering;
     }
 
-    /// Get ordering
-    pub fn get_ordering(&self) -> Ordering {
-        self.ordering
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
     }
 }
 
@@ -128,20 +138,26 @@ impl LoweredInstruction for Exchange {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
+        f(&self.target);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
+        f(&mut self.target);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }
 
@@ -185,34 +201,44 @@ impl ExchangeAdd {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set target operand
-    pub fn set_target(&mut self, target: Operand) {
-        self.target = target;
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
     }
 
-    /// Get target operand
-    pub fn get_target(&self) -> Operand {
-        self.target.clone()
-    }
-
-    /// Set source operand
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
 
-    /// Set ordering
+    /// Set target [`Operand`].
+    pub fn set_target(&mut self, target: Operand) {
+        self.target = target;
+    }
+
+    /// Get target [`Operand`].
+    pub fn get_target(&self) -> &Operand {
+        &self.target
+    }
+
+    /// Set [`Ordering`].
     pub fn set_ordering(&mut self, ordering: Ordering) {
         self.ordering = ordering;
     }
 
-    /// Get ordering
-    pub fn get_ordering(&self) -> Ordering {
-        self.ordering
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
     }
 }
 
@@ -229,20 +255,26 @@ impl LoweredInstruction for ExchangeAdd {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
+        f(&self.target);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
+        f(&mut self.target);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }
 
@@ -286,34 +318,44 @@ impl ExchangeSub {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set target operand
-    pub fn set_target(&mut self, target: Operand) {
-        self.target = target;
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
     }
 
-    /// Get target operand
-    pub fn get_target(&self) -> Operand {
-        self.target.clone()
-    }
-
-    /// Set source operand
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
 
-    /// Set ordering
+    /// Set target [`Operand`].
+    pub fn set_target(&mut self, target: Operand) {
+        self.target = target;
+    }
+
+    /// Get target [`Operand`].
+    pub fn get_target(&self) -> &Operand {
+        &self.target
+    }
+
+    /// Set [`Ordering`].
     pub fn set_ordering(&mut self, ordering: Ordering) {
         self.ordering = ordering;
     }
 
-    /// Get ordering
-    pub fn get_ordering(&self) -> Ordering {
-        self.ordering
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
     }
 }
 
@@ -330,20 +372,26 @@ impl LoweredInstruction for ExchangeSub {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
+        f(&self.target);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
+        f(&mut self.target);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }
 
@@ -382,24 +430,34 @@ impl Store {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set source operand
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
+    }
+
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
 
-    /// Set ordering
+    /// Set [`Ordering`].
     pub fn set_ordering(&mut self, ordering: Ordering) {
         self.ordering = ordering;
     }
 
-    /// Get ordering
-    pub fn get_ordering(&self) -> Ordering {
-        self.ordering
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
     }
 }
 
@@ -416,20 +474,24 @@ impl LoweredInstruction for Store {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
+        f(&self.dst);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
+        f(&mut self.dst);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
     }
 }
 
@@ -468,24 +530,34 @@ impl Load {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set source operand
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
+    }
+
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
 
-    /// Set ordering
+    /// Set [`Ordering`].
     pub fn set_ordering(&mut self, ordering: Ordering) {
         self.ordering = ordering;
     }
 
-    /// Get ordering
-    pub fn get_ordering(&self) -> Ordering {
-        self.ordering
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
     }
 }
 
@@ -502,20 +574,24 @@ impl LoweredInstruction for Load {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }
 
@@ -574,59 +650,59 @@ impl CompareExchange {
         }
     }
 
-    /// Set compare
+    /// Set compare [`Operand`].
     pub fn set_compare(&mut self, compare: Operand) {
         self.compare = compare;
     }
 
-    /// Get compare
+    /// Get compare [`Operand`].
     pub fn get_compare(&self) -> &Operand {
         &self.compare
     }
 
-    /// Set source value
+    /// Set source value [`Operand`].
     pub fn set_src(&mut self, new: Operand) {
         self.src = new;
     }
 
-    /// Set new value
+    /// Set new value [`Operand`].
     pub fn set_new(&mut self, new: Operand) {
         self.new = new;
     }
 
-    /// Get new value
+    /// Get new value [`Operand`].
     pub fn get_new(&self) -> &Operand {
         &self.new
     }
 
-    /// Set old value
+    /// Set old value [`Operand`].
     pub fn set_old(&mut self, old: Operand) {
         self.old = old;
     }
 
-    /// Get old value
+    /// Get old value [`Operand`].
     pub fn get_old(&self) -> &Operand {
         &self.old
     }
 
-    /// Set success
+    /// Set success [`Operand`].
     pub fn set_success(&mut self, success: Operand) {
         self.success = success;
     }
 
-    /// Get success
+    /// Get success [`Operand`].
     pub fn get_success(&self) -> &Operand {
         &self.success
     }
 
-    /// Set ordering
+    /// Set [`Ordering`].
     pub fn set_ordering(&mut self, ordering: Ordering) {
         self.ordering = ordering;
     }
 
-    /// Get ordering
-    pub fn get_ordering(&self) -> Ordering {
-        self.ordering
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
     }
 }
 
@@ -643,19 +719,29 @@ impl LoweredInstruction for CompareExchange {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
+        f(&self.compare);
+        f(&self.new);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.old);
+        f(&self.success);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
+        f(&mut self.compare);
+        f(&mut self.new);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.old);
+        f(&mut self.success);
     }
 }

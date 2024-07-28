@@ -55,33 +55,33 @@ impl Call {
         }
     }
 
-    /// Get call target.
+    /// Get call target [`Operand`].
     pub fn get_target(&self) -> Operand {
         self.target.clone()
     }
 
-    /// Set call target.
+    /// Set call target [`Operand`].
     pub fn set_target(&mut self, target: Operand) {
         self.target = target;
     }
 
-    /// Get parameters.
+    /// Get parameter [`Operand`]s.
     pub fn get_parameters(&self) -> Iter<'_, Operand> {
         self.parameters.iter()
     }
 
-    /// Set parameters.
+    /// Set parameter [`Operand`]s.
     pub fn set_parameters<Iter: Iterator<Item = Operand>>(&mut self, parameters: Iter) {
         self.parameters.clear();
         self.parameters.extend(parameters);
     }
 
-    /// Get call dst.
-    pub fn get_dst(&self) -> Option<Operand> {
-        self.dst.clone()
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> Option<&Operand> {
+        self.dst.as_ref()
     }
 
-    /// Set call dst.
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Option<Operand>) {
         self.dst = dst;
     }
@@ -100,19 +100,35 @@ impl LoweredInstruction for Call {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        self.dst.clone()
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.target);
+
+        for paramter in self.parameters.iter() {
+            f(paramter);
+        }
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        if let Some(dst) = &self.dst {
+            let mut f = f;
+            f(dst);
+        }
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.target);
+
+        for paramter in self.parameters.iter_mut() {
+            f(paramter);
+        }
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        if let Some(dst) = &mut self.dst {
+            let mut f = f;
+            f(dst);
+        }
     }
 }

@@ -30,7 +30,12 @@ impl Pop {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
@@ -49,19 +54,21 @@ impl LoweredInstruction for Pop {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }

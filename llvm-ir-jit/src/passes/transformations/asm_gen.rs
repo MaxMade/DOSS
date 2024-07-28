@@ -589,8 +589,7 @@ impl AsmGenPass {
                             lir_req_registers.insert(LirPhysRegister::RDX);
                         }
                         crate::instructions::instruction::Instruction::Shift(lir_shift) => {
-                            if let Some(LirOperand::PhysicalRegister(lir_phys_reg)) =
-                                lir_shift.get_src()
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_src()
                             {
                                 let lir_phys_reg = lir_phys_reg.resize(8);
                                 if !lir_req_registers.contains(&lir_phys_reg) {
@@ -598,8 +597,7 @@ impl AsmGenPass {
                                 }
                             }
 
-                            if let Some(LirOperand::PhysicalRegister(lir_phys_reg)) =
-                                lir_shift.get_dst()
+                            if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_dst()
                             {
                                 let lir_phys_reg = lir_phys_reg.resize(8);
                                 if !lir_req_registers.contains(&lir_phys_reg) {
@@ -782,18 +780,14 @@ impl AsmGenPass {
                         Position::new(lir_function_idx, lir_basic_block_id, lir_instruction_idx);
                     match lir_instruction {
                         crate::instructions::instruction::Instruction::Add(lir_add) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_add.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_add.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_add.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_add.get_dst());
                             let asm_add = AsmInstruction::Add(AsmAdd::new(src, dst));
                             asm_basic_block.append_instruction(asm_add);
                         }
                         crate::instructions::instruction::Instruction::And(lir_and) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_and.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_and.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_and.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_and.get_dst());
                             let asm_and = AsmInstruction::And(AsmAnd::new(src, dst));
                             asm_basic_block.append_instruction(asm_and);
                         }
@@ -892,22 +886,17 @@ impl AsmGenPass {
                             }
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
-                            let left_src = self
-                                .resolve_lir_operand(jit, lir_cmp.get_left_src().as_ref().unwrap());
-                            let right_src = self.resolve_lir_operand(
-                                jit,
-                                lir_cmp.get_right_src().as_ref().unwrap(),
-                            );
+                            let left_src = self.resolve_lir_operand(jit, lir_cmp.get_left_src());
+                            let right_src = self.resolve_lir_operand(jit, lir_cmp.get_right_src());
                             let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
                             asm_basic_block.append_instruction(asm_cmp);
 
-                            let mut dst =
-                                self.resolve_lir_operand(jit, lir_cmp.get_dst().as_ref().unwrap());
+                            let mut dst = self.resolve_lir_operand(jit, lir_cmp.get_dst());
                             if let AsmOperand::Register(dst) = &mut dst {
                                 *dst = dst.resize(1);
                             };
                             let condition =
-                                Self::resolve_static_lir_predicate(lir_cmp.get_predicate());
+                                Self::resolve_static_lir_predicate(*lir_cmp.get_predicate());
                             let asm_setcc = AsmInstruction::SetCC(AsmSetCC::new(condition, dst));
                             asm_basic_block.append_instruction(asm_setcc);
                         }
@@ -946,7 +935,7 @@ impl AsmGenPass {
                                 }
                                 Some(lir_predicate) => {
                                     let condition =
-                                        Self::resolve_static_lir_predicate(lir_predicate);
+                                        Self::resolve_static_lir_predicate(*lir_predicate);
                                     let asm_jmp =
                                         AsmInstruction::Jmp(AsmJmp::new(target, Some(condition)));
                                     asm_basic_block.append_instruction(asm_jmp);
@@ -958,10 +947,8 @@ impl AsmGenPass {
                             }
                         }
                         crate::instructions::instruction::Instruction::Lea(lir_lea) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_lea.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_lea.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_lea.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_lea.get_dst());
                             let index = lir_lea
                                 .get_index()
                                 .map(|index| self.resolve_lir_operand(jit, &index));
@@ -1072,46 +1059,36 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_lea);
                         }
                         crate::instructions::instruction::Instruction::Mov(lir_mov) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_mov.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_mov.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_mov.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_mov.get_dst());
 
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_basic_block.append_instruction(asm_mov);
                         }
                         crate::instructions::instruction::Instruction::MovSx(lir_movsx) => {
-                            let src = self
-                                .resolve_lir_operand(jit, lir_movsx.get_src().as_ref().unwrap());
-                            let dst = self
-                                .resolve_lir_operand(jit, lir_movsx.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_movsx.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_movsx.get_dst());
 
                             let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(src, dst));
                             asm_basic_block.append_instruction(asm_movsx);
                         }
                         crate::instructions::instruction::Instruction::MovZx(lir_movzx) => {
-                            let src = self
-                                .resolve_lir_operand(jit, lir_movzx.get_src().as_ref().unwrap());
-                            let dst = self
-                                .resolve_lir_operand(jit, lir_movzx.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_movzx.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_movzx.get_dst());
 
                             let asm_movsx = AsmInstruction::MovZX(AsmMovZX::new(src, dst));
                             asm_basic_block.append_instruction(asm_movsx);
                         }
                         crate::instructions::instruction::Instruction::Mul(lir_mul) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_mul.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_mul.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_mul.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_mul.get_dst());
 
                             let asm_imul = AsmInstruction::IMul(AsmIMul::new(src, dst));
                             asm_basic_block.append_instruction(asm_imul);
                         }
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_cmov.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_cmov.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_cmov.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_cmov.get_dst());
 
                             let condition =
                                 self.resolve_lir_operand(jit, &lir_cmov.get_condition());
@@ -1131,13 +1108,13 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_mov);
                         }
                         crate::instructions::instruction::Instruction::Push(lir_push) => {
-                            let lir_src = &lir_push.get_src().unwrap();
+                            let lir_src = lir_push.get_src();
                             let asm_src = self.resolve_lir_operand(jit, lir_src);
                             let asm_push = AsmInstruction::Push(AsmPush::new(asm_src));
                             asm_basic_block.append_instruction(asm_push);
                         }
                         crate::instructions::instruction::Instruction::Pop(lir_pop) => {
-                            let lir_dst = &lir_pop.get_dst().unwrap();
+                            let lir_dst = lir_pop.get_dst();
                             let asm_dst = self.resolve_lir_operand(jit, lir_dst);
                             let asm_pop = AsmInstruction::Pop(AsmPop::new(asm_dst));
                             asm_basic_block.append_instruction(asm_pop);
@@ -1163,20 +1140,18 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(AsmInstruction::Ret(AsmRet::new()));
                         }
                         crate::instructions::instruction::Instruction::Sub(lir_sub) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_sub.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_sub.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_sub.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_sub.get_dst());
                             let asm_sub = AsmInstruction::Sub(AsmSub::new(src, dst));
                             asm_basic_block.append_instruction(asm_sub);
                         }
                         crate::instructions::instruction::Instruction::Shift(lir_shift) => {
-                            let lir_dst_operand = &lir_shift.get_dst().unwrap();
+                            let lir_dst_operand = lir_shift.get_dst();
                             let lir_dst_reg = match lir_dst_operand {
                                 LirOperand::PhysicalRegister(lir_phys_reg) => lir_phys_reg,
                                 _ => panic!(),
                             };
-                            let lir_src_operand = &lir_shift.get_src().unwrap();
+                            let lir_src_operand = lir_shift.get_src();
 
                             let lir_tmp_src_reg =
                                 LirPhysRegister::RCX.resize(lir_src_operand.try_size().unwrap());
@@ -1256,14 +1231,14 @@ impl AsmGenPass {
 
                             // Step 4: Move tmp dst to dst
                             asm_basic_block.append_instruction(
-                                self.gen_move_lir_reg(&lir_tmp_dst_reg, lir_dst_reg),
+                                self.gen_move_lir_reg(&lir_tmp_dst_reg, &lir_dst_reg),
                             );
 
                             // Step 5: Restore all input registers
                             if let LirOperand::PhysicalRegister(lir_src_reg) = lir_src_operand {
                                 if !LirPhysRegister::in_group(*lir_src_reg, *lir_dst_reg) {
                                     asm_basic_block.append_instruction(
-                                        self.gen_lir_spill_slot_to_reg(lir_src_reg),
+                                        self.gen_lir_spill_slot_to_reg(&lir_src_reg),
                                     );
                                 }
                             }
@@ -1289,18 +1264,14 @@ impl AsmGenPass {
                             }
                         }
                         crate::instructions::instruction::Instruction::Or(lir_or) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_or.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_or.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_or.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_or.get_dst());
                             let asm_or = AsmInstruction::Or(AsmOr::new(src, dst));
                             asm_basic_block.append_instruction(asm_or);
                         }
                         crate::instructions::instruction::Instruction::Xor(lir_xor) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_xor.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_xor.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_xor.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_xor.get_dst());
                             let asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
                             asm_basic_block.append_instruction(asm_and);
                         }
@@ -1736,10 +1707,8 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::AtomicExchange(
                             lir_exchange,
                         ) => {
-                            let src = self
-                                .resolve_lir_operand(jit, lir_exchange.get_src().as_ref().unwrap());
-                            let dst = self
-                                .resolve_lir_operand(jit, lir_exchange.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_exchange.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_exchange.get_dst());
 
                             let asm_xchg = AsmInstruction::XChg(AsmXChg::new(src, dst));
                             asm_basic_block.append_instruction(asm_xchg);
@@ -1747,10 +1716,8 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::AtomicExchangeAdd(
                             lir_exchange,
                         ) => {
-                            let src = self
-                                .resolve_lir_operand(jit, lir_exchange.get_src().as_ref().unwrap());
-                            let dst = self
-                                .resolve_lir_operand(jit, lir_exchange.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_exchange.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_exchange.get_dst());
 
                             let asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(
                                 src,
@@ -1762,10 +1729,8 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::AtomicExchangeSub(
                             lir_exchange,
                         ) => {
-                            let src = self
-                                .resolve_lir_operand(jit, lir_exchange.get_src().as_ref().unwrap());
-                            let dst = self
-                                .resolve_lir_operand(jit, lir_exchange.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_exchange.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_exchange.get_dst());
 
                             let asm_neg = AsmInstruction::Neg(AsmNeg::new(dst.clone()));
                             asm_basic_block.append_instruction(asm_neg);
@@ -1778,10 +1743,8 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_xadd);
                         }
                         crate::instructions::instruction::Instruction::AtomicLoad(lir_load) => {
-                            let src =
-                                self.resolve_lir_operand(jit, lir_load.get_src().as_ref().unwrap());
-                            let dst =
-                                self.resolve_lir_operand(jit, lir_load.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_load.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_load.get_dst());
 
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_basic_block.append_instruction(asm_mov);
@@ -1791,20 +1754,21 @@ impl AsmGenPass {
                             // `store`/`mfence` combination.
                         }
                         crate::instructions::instruction::Instruction::AtomicStore(lir_store) => {
-                            let src = self
-                                .resolve_lir_operand(jit, lir_store.get_src().as_ref().unwrap());
-                            let dst = self
-                                .resolve_lir_operand(jit, lir_store.get_dst().as_ref().unwrap());
+                            let src = self.resolve_lir_operand(jit, lir_store.get_src());
+                            let dst = self.resolve_lir_operand(jit, lir_store.get_dst());
 
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_basic_block.append_instruction(asm_mov);
 
-                            if lir_store.get_ordering() == LirOrdering::SeqentialConsistency {
+                            if *lir_store.get_ordering() == LirOrdering::SeqentialConsistency {
                                 // XXX: For more details, see:
                                 // https://makemeengr.com/why-does-a-stdatomic-store-with-sequential-consistency-use-xchg/
                                 let asm_mfence = AsmInstruction::MFence(AsmMFence::new());
                                 asm_basic_block.append_instruction(asm_mfence);
                             }
+                        }
+                        crate::instructions::instruction::Instruction::AtomicCompareExchange(_) => {
+                            todo!();
                         }
                     }
                 }

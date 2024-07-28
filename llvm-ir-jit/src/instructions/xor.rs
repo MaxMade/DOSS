@@ -33,12 +33,22 @@ impl Xor {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set source operand
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
+    }
+
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
@@ -57,19 +67,23 @@ impl LoweredInstruction for Xor {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }

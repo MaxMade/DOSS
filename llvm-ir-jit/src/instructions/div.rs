@@ -50,42 +50,42 @@ impl UDiv {
         }
     }
 
-    /// Get dividend
+    /// Get dividend [`Operand`].
     pub fn get_dividend(&self) -> &Operand {
         &self.dividend
     }
 
-    /// Set dividend
+    /// Set dividend [`Operand`].
     pub fn set_dividend(&mut self, operand: Operand) {
         self.dividend = operand;
     }
 
-    /// Get divisor
+    /// Get divisor [`Operand`].
     pub fn get_divisor(&self) -> &Operand {
         &self.divisor
     }
 
-    /// Set divisor
+    /// Set divisor [`Operand`].
     pub fn set_divisor(&mut self, operand: Operand) {
         self.divisor = operand;
     }
 
-    /// Get quotient
+    /// Get quotient [`Operand`].
     pub fn get_quotient(&self) -> &Operand {
         &self.quotient
     }
 
-    /// Set quotient
+    /// Set quotient [`Operand`].
     pub fn set_quotient(&mut self, operand: Operand) {
         self.quotient = operand;
     }
 
-    /// Get remainder
+    /// Get remainder [`Operand`].
     pub fn get_remainder(&self) -> &Operand {
         &self.remainder
     }
 
-    /// Set remainder
+    /// Set remainder [`Operand`].
     pub fn set_remainder(&mut self, operand: Operand) {
         self.remainder = operand;
     }
@@ -104,20 +104,28 @@ impl LoweredInstruction for UDiv {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dividend);
+        f(&self.divisor);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.quotient);
+        f(&self.remainder);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dividend);
+        f(&mut self.divisor);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.quotient);
+        f(&mut self.remainder);
     }
 }
 
@@ -164,42 +172,43 @@ impl SDiv {
             remainder,
         }
     }
-    /// Get  dividend
+
+    /// Get dividend [`Operand`].
     pub fn get_dividend(&self) -> &Operand {
         &self.dividend
     }
 
-    /// Set  dividend
+    /// Set dividend [`Operand`].
     pub fn set_dividend(&mut self, operand: Operand) {
         self.dividend = operand;
     }
 
-    /// Get divisor
+    /// Get divisor [`Operand`].
     pub fn get_divisor(&self) -> &Operand {
         &self.divisor
     }
 
-    /// Set divisor
+    /// Set divisor [`Operand`].
     pub fn set_divisor(&mut self, operand: Operand) {
         self.divisor = operand;
     }
 
-    /// Get quotient
+    /// Get quotient [`Operand`].
     pub fn get_quotient(&self) -> &Operand {
         &self.quotient
     }
 
-    /// Set quotient
+    /// Set quotient [`Operand`].
     pub fn set_quotient(&mut self, operand: Operand) {
         self.quotient = operand;
     }
 
-    /// Get remainder
+    /// Get remainder [`Operand`].
     pub fn get_remainder(&self) -> &Operand {
         &self.remainder
     }
 
-    /// Set remainder
+    /// Set remainder [`Operand`].
     pub fn set_remainder(&mut self, operand: Operand) {
         self.remainder = operand;
     }
@@ -218,19 +227,27 @@ impl LoweredInstruction for SDiv {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dividend);
+        f(&self.divisor);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.quotient);
+        f(&self.remainder);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dividend);
+        f(&mut self.divisor);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.quotient);
+        f(&mut self.remainder);
     }
 }
