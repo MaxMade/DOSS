@@ -1376,7 +1376,7 @@ impl Pass for LoweringPass {
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
                                     // Generate add instruction
-                                    let add = Instruction::Add(Add::new(src, dst ));
+                                    let add = Instruction::Add(Add::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1386,7 +1386,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
                                     // Generate add instruction
-                                    let sub = Instruction::Sub(Sub::new(src, dst ));
+                                    let sub = Instruction::Sub(Sub::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1396,7 +1396,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => {
                                     // Generate add instruction
-                                    let mul = Instruction::Mul(Mul::new(src, dst));
+                                    let mul = Instruction::Mul(Mul::new(src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1410,7 +1410,7 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => panic!("Urem requires special handling due to being three-address instruction"),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
                                     // Generate shift instruction
-                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Left, src, dst));
+                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Left, src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1420,7 +1420,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
                                     // Generate shift instruction
-                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Right, src, dst));
+                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Right, src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1430,7 +1430,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => {
                                     // Generate shift instruction
-                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Arithmtic, shift::Direction::Right, src, dst));
+                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Arithmtic, shift::Direction::Right, src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1440,7 +1440,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
                                     // Generate and instruction
-                                    let and = Instruction::And(And::new(src, dst ));
+                                    let and = Instruction::And(And::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1450,7 +1450,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => {
                                     // Generate and instruction
-                                    let and = Instruction::Or(Or::new(src, dst ));
+                                    let and = Instruction::Or(Or::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1460,7 +1460,7 @@ impl Pass for LoweringPass {
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
                                     // Generate and instruction
-                                    let and = Instruction::Xor(Xor::new(src, dst ));
+                                    let and = Instruction::Xor(Xor::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
@@ -1468,6 +1468,16 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(and);
                                 }
+                            }
+
+                            if matches!(instruction.dst_operand.typed().as_ref(), LLVMType::Integer { width } if *width == 1) {
+                                    let and = Instruction::And(And::new(Operand::Immediate(Immediate::Imm8(1)), dst));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as postprocessing)",
+                                        instruction,
+                                        and
+                                    );
+                                    self.curr_function_mut().append_instruction(and);
                             }
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
@@ -1503,6 +1513,21 @@ impl Pass for LoweringPass {
                                     let dst_size = instruction.dst_operand.size();
                                     let dst_alignment = instruction.dst_operand.alignment();
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
+
+                                    // XXX: `i1` is always represented as `i8`, thus, `zext i1 x,
+                                    // i8 y` will effectively result in `zext i8 x, i8 y` aka. a
+                                    // normal `mov` instruction.
+                                    if src_size == dst_size {
+                                        let mov = Instruction::Mov(Mov::new(src, dst ));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}'",
+                                            instruction,
+                                            mov
+                                            );
+
+                                        self.curr_function_mut().append_instruction(mov);
+                                        continue;
+                                    }
 
                                     if src_size < 4 {
 
