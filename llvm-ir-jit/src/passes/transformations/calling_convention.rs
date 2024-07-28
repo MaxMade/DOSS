@@ -370,7 +370,7 @@ impl CallingConventionPass {
                                 Operand::PhysicalRegister(
                                     PhysicalRegister::RAX.resize(phys_reg.size()),
                                 ),
-                                Operand::PhysicalRegister(phys_reg),
+                                Operand::PhysicalRegister(*phys_reg),
                             ));
                             let update =
                                 Update::Insertion(Insertion::new(position + 1usize, instruction));
@@ -390,7 +390,7 @@ impl CallingConventionPass {
                                 Operand::PhysicalRegister(
                                     PhysicalRegister::RAX.resize(phys_reg_a.size()),
                                 ),
-                                Operand::PhysicalRegister(phys_reg_a),
+                                Operand::PhysicalRegister(*phys_reg_a),
                             ));
                             let update =
                                 Update::Insertion(Insertion::new(position + 1usize, instruction));
@@ -401,7 +401,7 @@ impl CallingConventionPass {
                                 Operand::PhysicalRegister(
                                     PhysicalRegister::RDX.resize(phys_reg_b.size()),
                                 ),
-                                Operand::PhysicalRegister(phys_reg_b),
+                                Operand::PhysicalRegister(*phys_reg_b),
                             ));
                             let update =
                                 Update::Insertion(Insertion::new(position + 1usize, instruction));
@@ -459,7 +459,7 @@ impl CallingConventionPass {
             match ret.get_src() {
                 Some(Operand::Immediate(immediate)) => {
                     let instruction = Instruction::Mov(Mov::new(
-                        Operand::Immediate(immediate),
+                        Operand::Immediate(*immediate),
                         Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(immediate.size())),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
@@ -468,7 +468,7 @@ impl CallingConventionPass {
                 }
                 Some(Operand::PhysicalRegister(phys_reg)) => {
                     let instruction = Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(phys_reg),
+                        Operand::PhysicalRegister(*phys_reg),
                         Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(phys_reg.size())),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
@@ -477,7 +477,7 @@ impl CallingConventionPass {
                 }
                 Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
                     let instruction = Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(phys_reg_a),
+                        Operand::PhysicalRegister(*phys_reg_a),
                         Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(phys_reg_a.size())),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
@@ -485,7 +485,7 @@ impl CallingConventionPass {
                     self.patching.add_update(update);
 
                     let instruction = Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(phys_reg_b),
+                        Operand::PhysicalRegister(*phys_reg_b),
                         Operand::PhysicalRegister(Self::RET_VAL_REGS[1].resize(phys_reg_b.size())),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));

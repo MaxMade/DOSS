@@ -62,32 +62,33 @@ impl Jmp {
             predicate: Some(predicate),
         }
     }
-    /// Get target operand
-    pub fn get_target(&self) -> Operand {
-        self.target.clone()
+
+    /// Get target [`Operand`].
+    pub fn get_target(&self) -> &Operand {
+        &self.target
     }
 
-    /// Get condition operand
-    pub fn get_condition(&self) -> Option<Operand> {
-        self.condition.clone()
-    }
-
-    /// Get predicate
-    pub fn get_predicate(&self) -> Option<Predicate> {
-        self.predicate
-    }
-
-    /// Set target operand
+    /// Set target [`Operand`].
     pub fn set_target(&mut self, target: Operand) {
         self.target = target;
     }
 
-    /// Set condition operand
+    /// Get condition operand [`Operand`].
+    pub fn get_condition(&self) -> Option<&Operand> {
+        self.condition.as_ref()
+    }
+
+    /// Set condition [`Operand`].
     pub fn set_condition(&mut self, condition: Option<Operand>) {
         self.condition = condition;
     }
 
-    /// Set predicate
+    /// Get [`Predicate`].
+    pub fn get_predicate(&self) -> Option<&Predicate> {
+        self.predicate.as_ref()
+    }
+
+    /// Set [`Predicate`].
     pub fn set_predicate(&mut self, predicate: Option<Predicate>) {
         self.predicate = predicate;
     }
@@ -106,19 +107,27 @@ impl LoweredInstruction for Jmp {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.target);
+        if let Some(condition) = &self.condition {
+            f(condition);
+        }
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.target);
+        if let Some(condition) = &mut self.condition {
+            f(condition);
+        }
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        self.condition.clone()
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
     }
 }

@@ -84,32 +84,41 @@ impl Shift {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set source operand
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
+    }
+
+    /// Set source [`Operand`].
     pub fn set_src(&mut self, src: Operand) {
         self.src = src;
     }
-
-    /// Set mode.
+    /// Set [`Mode`].
     pub fn set_mode(&mut self, mode: Mode) {
         self.mode = mode;
     }
 
-    /// Get mode.
+    /// Get [`Mode`].
     pub fn get_mode(&self) -> Mode {
         self.mode
     }
 
-    /// Set direction.
+    /// Set [`Direction`].
     pub fn set_direction(&mut self, direction: Direction) {
         self.direction = direction;
     }
 
-    /// Get direction.
+    /// Get [`Direction`].
     pub fn get_direction(&self) -> Direction {
         self.direction
     }
@@ -128,19 +137,23 @@ impl LoweredInstruction for Shift {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.src);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.src);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        Some(self.src.clone())
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }

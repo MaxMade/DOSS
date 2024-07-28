@@ -42,17 +42,22 @@ impl Phi {
         }
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Get sources.
+    /// Get source [`Operand`]s.
     pub fn get_srcs(&self) -> Iter<'_, (Label, Operand)> {
         self.srcs.iter()
     }
 
-    /// Set sources.
+    /// Set source [`Operand`]s.
     pub fn set_srcs<Iter: Iterator<Item = (Label, Operand)>>(&mut self, srcs: Iter) {
         self.srcs.clear();
         self.srcs.extend(srcs);
@@ -72,19 +77,27 @@ impl LoweredInstruction for Phi {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        for (_, src) in self.srcs.iter() {
+            f(src);
+        }
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        None
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        for (_, src) in self.srcs.iter_mut() {
+            f(src);
+        }
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }
