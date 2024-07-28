@@ -6,13 +6,15 @@ use core::hash::Hash;
 use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 
+use crate::instructions::operand::Operand;
+
 /// Label pseudo-instruction/-operand
 #[derive(Debug, Clone, Copy)]
 pub struct Label {
     idx: InstructionIndex,
 
     /// Unique label identifier (within the scope of the function).
-    pub(crate) id: usize,
+    pub id: usize,
 }
 
 impl Label {
@@ -71,23 +73,26 @@ impl LoweredInstruction for Label {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<super::operand::Operand> {
-        None
-    }
-
-    fn get_left_src(&self) -> Option<super::operand::Operand> {
-        None
-    }
-
-    fn get_right_src(&self) -> Option<super::operand::Operand> {
-        None
-    }
-
-    fn get_src(&self) -> Option<super::operand::Operand> {
-        None
-    }
-
     fn is_terminator(&self) -> bool {
         false
+    }
+
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+    }
+
+    /// Call `f` on each destination [`Operand`].
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+    }
+
+    /// Call `f` on each mutable source [`Operand`].
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+    }
+
+    /// Call `f` on each mutable destination [`Operand`].
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
     }
 }

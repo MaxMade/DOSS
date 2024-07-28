@@ -258,20 +258,32 @@ pub trait LoweredInstruction {
     /// Set (0-based) index of instruction within the surrounding function..
     fn set_idx(&mut self, idx: InstructionIndex);
 
-    /// Get destination operand (if any).
-    fn get_dst(&self) -> Option<Operand>;
-
-    /// Get left source operand (if any).
-    fn get_left_src(&self) -> Option<Operand>;
-
-    /// Get right source operand (if any).
-    fn get_right_src(&self) -> Option<Operand>;
-
-    /// Get source operand (if any).
-    fn get_src(&self) -> Option<Operand>;
-
     /// Return `true` if an instruction is a `Terminator`.
     fn is_terminator(&self) -> bool;
+
+    /// Call `f` on each source [`Operand`].
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+        todo!()
+    }
+
+    /// Call `f` on each destination [`Operand`].
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+        todo!()
+    }
+
+    /// Call `f` on each mutable source [`Operand`].
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+        todo!()
+    }
+
+    /// Call `f` on each mutable destination [`Operand`].
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+        todo!()
+    }
 }
 
 impl LoweredInstruction for Instruction {
@@ -371,131 +383,147 @@ impl LoweredInstruction for Instruction {
         }
     }
 
-    fn get_dst(&self) -> Option<Operand> {
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         match self {
-            Instruction::Add(instruction) => instruction.get_dst(),
-            Instruction::And(instruction) => instruction.get_dst(),
-            Instruction::Xor(instruction) => instruction.get_dst(),
-            Instruction::Or(instruction) => instruction.get_dst(),
-            Instruction::Call(instruction) => instruction.get_dst(),
-            Instruction::Cmp(instruction) => instruction.get_dst(),
-            Instruction::AtomicExchange(instruction) => instruction.get_dst(),
-            Instruction::AtomicCompareExchange(instruction) => instruction.get_dst(),
-            Instruction::AtomicExchangeAdd(instruction) => instruction.get_dst(),
-            Instruction::AtomicExchangeSub(instruction) => instruction.get_dst(),
-            Instruction::AtomicLoad(instruction) => instruction.get_dst(),
-            Instruction::AtomicStore(instruction) => instruction.get_dst(),
-            Instruction::UDiv(instruction) => instruction.get_dst(),
-            Instruction::SDiv(instruction) => instruction.get_dst(),
-            Instruction::Jmp(instruction) => instruction.get_dst(),
-            Instruction::Lea(instruction) => instruction.get_dst(),
-            Instruction::Mov(instruction) => instruction.get_dst(),
-            Instruction::MovSx(instruction) => instruction.get_dst(),
-            Instruction::MovZx(instruction) => instruction.get_dst(),
-            Instruction::Mul(instruction) => instruction.get_dst(),
-            Instruction::CMov(instruction) => instruction.get_dst(),
-            Instruction::Push(instruction) => instruction.get_dst(),
-            Instruction::Pop(instruction) => instruction.get_dst(),
-            Instruction::Ret(instruction) => instruction.get_dst(),
-            Instruction::Sub(instruction) => instruction.get_dst(),
-            Instruction::Unreachable(instruction) => instruction.get_dst(),
-            Instruction::Shift(instruction) => instruction.get_dst(),
+            Instruction::Add(instruction) => instruction.for_each_input_operand(f),
+            Instruction::And(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Call(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Cmp(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicExchange(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicCompareExchange(instruction) => {
+                instruction.for_each_input_operand(f)
+            }
+            Instruction::AtomicExchangeAdd(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicExchangeSub(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicLoad(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicStore(instruction) => instruction.for_each_input_operand(f),
+            Instruction::UDiv(instruction) => instruction.for_each_input_operand(f),
+            Instruction::SDiv(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Jmp(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Lea(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Mov(instruction) => instruction.for_each_input_operand(f),
+            Instruction::MovSx(instruction) => instruction.for_each_input_operand(f),
+            Instruction::CMov(instruction) => instruction.for_each_input_operand(f),
+            Instruction::MovZx(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Mul(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Or(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Push(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Pop(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Ret(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Shift(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Sub(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Unreachable(instruction) => instruction.for_each_input_operand(f),
+            Instruction::Xor(instruction) => instruction.for_each_input_operand(f),
         }
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
         match self {
-            Instruction::Add(instruction) => instruction.get_left_src(),
-            Instruction::And(instruction) => instruction.get_left_src(),
-            Instruction::Xor(instruction) => instruction.get_left_src(),
-            Instruction::Or(instruction) => instruction.get_left_src(),
-            Instruction::Call(instruction) => instruction.get_left_src(),
-            Instruction::Cmp(instruction) => instruction.get_left_src(),
-            Instruction::AtomicExchange(instruction) => instruction.get_left_src(),
-            Instruction::AtomicCompareExchange(instruction) => instruction.get_left_src(),
-            Instruction::AtomicExchangeAdd(instruction) => instruction.get_left_src(),
-            Instruction::AtomicExchangeSub(instruction) => instruction.get_left_src(),
-            Instruction::AtomicLoad(instruction) => instruction.get_left_src(),
-            Instruction::AtomicStore(instruction) => instruction.get_left_src(),
-            Instruction::UDiv(instruction) => instruction.get_left_src(),
-            Instruction::SDiv(instruction) => instruction.get_left_src(),
-            Instruction::Jmp(instruction) => instruction.get_left_src(),
-            Instruction::Lea(instruction) => instruction.get_left_src(),
-            Instruction::Mov(instruction) => instruction.get_left_src(),
-            Instruction::MovSx(instruction) => instruction.get_left_src(),
-            Instruction::MovZx(instruction) => instruction.get_left_src(),
-            Instruction::Mul(instruction) => instruction.get_left_src(),
-            Instruction::CMov(instruction) => instruction.get_left_src(),
-            Instruction::Push(instruction) => instruction.get_left_src(),
-            Instruction::Pop(instruction) => instruction.get_left_src(),
-            Instruction::Ret(instruction) => instruction.get_left_src(),
-            Instruction::Sub(instruction) => instruction.get_left_src(),
-            Instruction::Unreachable(instruction) => instruction.get_left_src(),
-            Instruction::Shift(instruction) => instruction.get_left_src(),
+            Instruction::Add(instruction) => instruction.for_each_output_operand(f),
+            Instruction::And(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Call(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Cmp(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicExchange(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicCompareExchange(instruction) => {
+                instruction.for_each_output_operand(f)
+            }
+            Instruction::AtomicExchangeAdd(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicExchangeSub(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicLoad(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicStore(instruction) => instruction.for_each_output_operand(f),
+            Instruction::UDiv(instruction) => instruction.for_each_output_operand(f),
+            Instruction::SDiv(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Jmp(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Lea(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Mov(instruction) => instruction.for_each_output_operand(f),
+            Instruction::MovSx(instruction) => instruction.for_each_output_operand(f),
+            Instruction::CMov(instruction) => instruction.for_each_output_operand(f),
+            Instruction::MovZx(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Mul(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Or(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Push(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Pop(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Ret(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Shift(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Sub(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Unreachable(instruction) => instruction.for_each_output_operand(f),
+            Instruction::Xor(instruction) => instruction.for_each_output_operand(f),
         }
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         match self {
-            Instruction::Add(instruction) => instruction.get_right_src(),
-            Instruction::And(instruction) => instruction.get_right_src(),
-            Instruction::Xor(instruction) => instruction.get_right_src(),
-            Instruction::Or(instruction) => instruction.get_right_src(),
-            Instruction::Call(instruction) => instruction.get_right_src(),
-            Instruction::Cmp(instruction) => instruction.get_right_src(),
-            Instruction::AtomicExchange(instruction) => instruction.get_right_src(),
-            Instruction::AtomicCompareExchange(instruction) => instruction.get_right_src(),
-            Instruction::AtomicExchangeAdd(instruction) => instruction.get_right_src(),
-            Instruction::AtomicExchangeSub(instruction) => instruction.get_right_src(),
-            Instruction::AtomicLoad(instruction) => instruction.get_right_src(),
-            Instruction::AtomicStore(instruction) => instruction.get_right_src(),
-            Instruction::UDiv(instruction) => instruction.get_right_src(),
-            Instruction::SDiv(instruction) => instruction.get_right_src(),
-            Instruction::Jmp(instruction) => instruction.get_right_src(),
-            Instruction::Lea(instruction) => instruction.get_right_src(),
-            Instruction::Mov(instruction) => instruction.get_right_src(),
-            Instruction::MovSx(instruction) => instruction.get_right_src(),
-            Instruction::MovZx(instruction) => instruction.get_right_src(),
-            Instruction::Mul(instruction) => instruction.get_right_src(),
-            Instruction::CMov(instruction) => instruction.get_right_src(),
-            Instruction::Push(instruction) => instruction.get_right_src(),
-            Instruction::Pop(instruction) => instruction.get_right_src(),
-            Instruction::Ret(instruction) => instruction.get_right_src(),
-            Instruction::Sub(instruction) => instruction.get_right_src(),
-            Instruction::Unreachable(instruction) => instruction.get_right_src(),
-            Instruction::Shift(instruction) => instruction.get_right_src(),
+            Instruction::Add(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::And(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Call(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Cmp(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::AtomicExchange(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::AtomicCompareExchange(instruction) => {
+                instruction.for_each_input_operand_mut(f)
+            }
+            Instruction::AtomicExchangeAdd(instruction) => {
+                instruction.for_each_input_operand_mut(f)
+            }
+            Instruction::AtomicExchangeSub(instruction) => {
+                instruction.for_each_input_operand_mut(f)
+            }
+            Instruction::AtomicLoad(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::AtomicStore(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::UDiv(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::SDiv(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Jmp(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Lea(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Mov(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::MovSx(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::CMov(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::MovZx(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Mul(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Or(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Push(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Pop(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Ret(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Shift(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Sub(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Unreachable(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::Xor(instruction) => instruction.for_each_input_operand_mut(f),
         }
     }
 
-    fn get_src(&self) -> Option<Operand> {
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         match self {
-            Instruction::Add(instruction) => instruction.get_src(),
-            Instruction::And(instruction) => instruction.get_src(),
-            Instruction::Xor(instruction) => instruction.get_src(),
-            Instruction::Or(instruction) => instruction.get_src(),
-            Instruction::Call(instruction) => instruction.get_src(),
-            Instruction::Cmp(instruction) => instruction.get_src(),
-            Instruction::AtomicExchange(instruction) => instruction.get_src(),
-            Instruction::AtomicCompareExchange(instruction) => instruction.get_src(),
-            Instruction::AtomicExchangeAdd(instruction) => instruction.get_src(),
-            Instruction::AtomicExchangeSub(instruction) => instruction.get_src(),
-            Instruction::AtomicLoad(instruction) => instruction.get_src(),
-            Instruction::AtomicStore(instruction) => instruction.get_src(),
-            Instruction::UDiv(instruction) => instruction.get_src(),
-            Instruction::SDiv(instruction) => instruction.get_src(),
-            Instruction::Jmp(instruction) => instruction.get_src(),
-            Instruction::Lea(instruction) => instruction.get_src(),
-            Instruction::Mov(instruction) => instruction.get_src(),
-            Instruction::MovSx(instruction) => instruction.get_src(),
-            Instruction::MovZx(instruction) => instruction.get_src(),
-            Instruction::Mul(instruction) => instruction.get_src(),
-            Instruction::CMov(instruction) => instruction.get_src(),
-            Instruction::Push(instruction) => instruction.get_src(),
-            Instruction::Pop(instruction) => instruction.get_src(),
-            Instruction::Ret(instruction) => instruction.get_src(),
-            Instruction::Sub(instruction) => instruction.get_src(),
-            Instruction::Unreachable(instruction) => instruction.get_src(),
-            Instruction::Shift(instruction) => instruction.get_src(),
+            Instruction::Add(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::And(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Call(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Cmp(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::AtomicExchange(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::AtomicCompareExchange(instruction) => {
+                instruction.for_each_output_operand_mut(f)
+            }
+            Instruction::AtomicExchangeAdd(instruction) => {
+                instruction.for_each_output_operand_mut(f)
+            }
+            Instruction::AtomicExchangeSub(instruction) => {
+                instruction.for_each_output_operand_mut(f)
+            }
+            Instruction::AtomicLoad(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::AtomicStore(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::UDiv(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::SDiv(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Jmp(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Lea(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Mov(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::MovSx(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::CMov(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::MovZx(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Mul(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Or(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Push(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Pop(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Ret(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Shift(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Sub(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Unreachable(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::Xor(instruction) => instruction.for_each_output_operand_mut(f),
         }
     }
 }

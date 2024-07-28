@@ -50,28 +50,43 @@ impl Cmp {
     }
 
     /// Get requested [`Predicate`].
-    pub fn get_predicate(&self) -> Predicate {
-        self.predicate
+    pub fn get_predicate(&self) -> &Predicate {
+        &self.predicate
     }
 
-    /// Set requested `predicate`.
+    /// Set requested [`Predicate`].
     pub fn set_predicate(&mut self, predicate: Predicate) {
         self.predicate = predicate
     }
 
-    /// Set destination operand
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
 
-    /// Set left source operand
-    pub fn set_left_src(&mut self, left_src: Operand) {
-        self.left_src = left_src;
+    /// Get left source [`Operand`].
+    pub fn get_left_src(&self) -> &Operand {
+        &self.left_src
     }
 
-    /// Set right source operand
-    pub fn set_right_src(&mut self, right_src: Operand) {
-        self.right_src = right_src;
+    /// Set source [`Operand`].
+    pub fn set_left_src(&mut self, src: Operand) {
+        self.left_src = src;
+    }
+
+    /// Get right source [`Operand`].
+    pub fn get_right_src(&self) -> &Operand {
+        &self.right_src
+    }
+
+    /// Set source [`Operand`].
+    pub fn set_right_src(&mut self, src: Operand) {
+        self.right_src = src;
     }
 }
 
@@ -88,19 +103,25 @@ impl LoweredInstruction for Cmp {
         self.idx = idx;
     }
 
-    fn get_dst(&self) -> Option<Operand> {
-        Some(self.dst.clone())
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.left_src);
+        f(&self.right_src);
     }
 
-    fn get_left_src(&self) -> Option<Operand> {
-        Some(self.left_src.clone())
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let mut f = f;
+        f(&self.dst);
     }
 
-    fn get_right_src(&self) -> Option<Operand> {
-        Some(self.right_src.clone())
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.left_src);
+        f(&mut self.right_src);
     }
 
-    fn get_src(&self) -> Option<Operand> {
-        None
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let mut f = f;
+        f(&mut self.dst);
     }
 }
