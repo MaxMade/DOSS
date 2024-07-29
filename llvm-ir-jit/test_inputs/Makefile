@@ -39,8 +39,8 @@ C_SRCS = \
 	main_xor \
 	\
 	atoi \
+	atomic_fn \
 	bubble_sort_generic \
-	buddy_allocator \
 	duffs_device \
 	intrinsic_memcpy \
 	intrinsic_memset \

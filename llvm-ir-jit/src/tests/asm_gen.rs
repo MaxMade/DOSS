@@ -1137,3 +1137,9 @@ compile_and_execute!(
     &["foo"],
     10
 );
+
+compile_and_execute!(atomic_fn, atomic_fn, None::<&str>, &["foo"], 0);
+
+compile_and_execute!(atomic_fn_dbg, atomic_fn, Some("dbg"), &["foo"], 0);
+
+compile_and_execute!(atomic_fn_opt, atomic_fn, Some("opt"), &["foo"], 0);
