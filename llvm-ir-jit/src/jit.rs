@@ -467,7 +467,9 @@ impl<'a> JITCompiler {
                 writeln!(writer, ".asciz \"{}\"", string.escape_default()).unwrap()
             }
             crate::assembly::operand::Operands::Null(size) => {
-                writeln!(writer, ".zero {}", size).unwrap()
+                if *size > 0 {
+                    writeln!(writer, ".zero {}", size).unwrap()
+                }
             }
             crate::assembly::operand::Operands::Blob(operands) => {
                 for operand in operands {
