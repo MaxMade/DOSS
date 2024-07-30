@@ -246,7 +246,6 @@ impl Type {
     /// * `Type::Void`
     /// * `Type::Label`
     /// * `Type::Opaque`
-    /// * `Type::Integer`, if its `width` is not `1`, `8`, `16`, `32` or `64`
     /// * `Type::Metadata`
     /// * `Type::Function`
     pub fn size(&self) -> usize {
@@ -262,7 +261,11 @@ impl Type {
                 16 => size_of::<i16>(),
                 32 => size_of::<i32>(),
                 64 => size_of::<i64>(),
-                _ => panic!("Unable to determine size of `integer` with {} bits", width),
+                x => {
+                    let size = x.next_power_of_two().checked_shr(3).unwrap_or(1);
+                    log::error!("Rounded size of '{}': {}", self, size);
+                    size
+                }
             },
             Type::Pointer {
                 ty: _,
@@ -323,7 +326,6 @@ impl Type {
     /// * `Type::Void`
     /// * `Type::Label`
     /// * `Type::Opaque`
-    /// * `Type::Integer`, if its `width` is not `1`, `8`, `16`, `32` or `64`
     /// * `Type::Metadata`
     /// * `Type::Function`
     pub fn alignment(&self) -> usize {
@@ -339,10 +341,11 @@ impl Type {
                 16 => align_of::<i16>(),
                 32 => align_of::<i32>(),
                 64 => align_of::<i64>(),
-                _ => panic!(
-                    "Unable to determine alignment of `integer` with {} bits",
-                    width
-                ),
+                x => {
+                    let size = x.next_power_of_two().checked_shr(3).unwrap_or(1);
+                    log::error!("Rounded alignment of '{}': {}", self, size);
+                    size
+                }
             },
             Type::Pointer {
                 ty: _,
