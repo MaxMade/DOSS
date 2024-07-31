@@ -140,8 +140,10 @@ impl LoweringPass {
     }
 
     fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
-        let virt_reg =
-            Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
+        let virt_reg = Operand::VirtualRegister(
+            self.curr_function_mut()
+                .allocate_virtual_register(arch::WORD_SIZE as u32),
+        );
 
         let global_symbol = match self.global_var_to_global_symbol.get(&global_var) {
             Some(global_symbol) => {
@@ -880,7 +882,8 @@ impl LoweringPass {
                 let dst = match dst_operand {
                     Some(dst) => dst,
                     None => Operand::VirtualRegister(
-                        self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32),
+                        self.curr_function_mut()
+                            .allocate_virtual_register(arch::WORD_SIZE as u32),
                     ),
                 };
                 // Generate lea instruction
