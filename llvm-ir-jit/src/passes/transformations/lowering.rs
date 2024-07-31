@@ -1161,19 +1161,9 @@ impl Pass for LoweringPass {
                                         self.curr_function_mut().append_instruction(lea);
                                         parameters.push(dst);
                                     }
-                                    LLVMOperand::Constant(_) => {
-                                        let src = self.resolve_operand(parameter.clone());
-                                        let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(parameter.size() as u32));
-
-                                        // Generate immediate mov instruction
-                                        let mov = Instruction::Mov(Mov::new(src, dst.clone()));
-                                        log::trace!(
-                                            "Lowered '{}' to '{}' (as preparation)",
-                                            instruction,
-                                            mov
-                                        );
-                                        self.curr_function_mut().append_instruction(mov);
-                                        parameters.push(dst);
+                                    LLVMOperand::Constant(constant) => {
+                                        let parameter = self.resolve_static_constant(constant.clone());
+                                        parameters.push(parameter);
                                     }
                                     LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
                                         let parameter = self.resolve_operand(parameter.clone());
@@ -1490,7 +1480,7 @@ impl Pass for LoweringPass {
 
                                     let mov1 = Instruction::Mov(Mov::new(tmp.clone(), dst.clone()));
                                     log::trace!(
-                                        "Lowered '{}' to '{}' (as preparation)",
+                                        "Lowered '{}' to '{}'",
                                         instruction,
                                         mov1
                                     );

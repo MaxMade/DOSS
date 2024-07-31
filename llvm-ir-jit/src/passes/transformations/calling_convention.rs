@@ -2,7 +2,6 @@
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
-use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::instructions::basic_block;
@@ -11,14 +10,13 @@ use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::mov::Mov;
 use crate::instructions::operand::FunctionSymbol;
-use crate::instructions::operand::Immediate;
 use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::Operand;
 use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::position::Position;
-use crate::instructions::push::Push;
-use crate::instructions::sub::Sub;
 use crate::jit::JITCompiler;
+use crate::passes::analysis::cfg::CFG;
+use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -73,12 +71,10 @@ impl CallingConventionPass {
 
     fn save_callee_saved_regs(
         &mut self,
-        jit: &JITCompiler,
+        cfg: &CFG,
+        lifetimes: &Lifetimes,
         function: &mut Function,
     ) -> BTreeMap<PhysicalRegister, LocalSymbol> {
-        let cfg = jit.cfgs.get(function.identifier()).unwrap();
-        let lifetimes = jit.lifetimes.get(function.identifier()).unwrap();
-
         // Step 1: Identify all used callee-saved registers
         let mut used_callee_saved_regs = BTreeMap::from_iter(
             Self::CALLEE_SAVED_REGS
@@ -104,7 +100,8 @@ impl CallingConventionPass {
                 continue;
             }
 
-            let spill_slot = function.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
+            let spill_slot =
+                function.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
             spill_slots.insert(*phys_reg, spill_slot);
         }
 
@@ -139,12 +136,10 @@ impl CallingConventionPass {
 
     fn restore_callee_saved_regs(
         &mut self,
-        jit: &JITCompiler,
-        function: &mut Function,
+        cfg: &CFG,
         spill_slots: BTreeMap<PhysicalRegister, LocalSymbol>,
+        function: &mut Function,
     ) {
-        let cfg = jit.cfgs.get(function.identifier()).unwrap();
-
         // Step 1: Restore used callee-saved registers
         for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
             // Skip ENTRY/EXIT
@@ -174,12 +169,10 @@ impl CallingConventionPass {
 
     fn save_restore_prepare_caller_saved_regs(
         &mut self,
-        jit: &JITCompiler,
+        lifetimes: &Lifetimes,
         function: &mut Function,
     ) {
         let function_idx = function.get_idx();
-        let lifetimes = jit.lifetimes.get(function.identifier()).unwrap();
-
         // Step 1: Identify all used caller-saved registers
         let mut used_caller_saved_regs: BTreeMap<Position, BTreeSet<PhysicalRegister>> =
             BTreeMap::new();
@@ -233,7 +226,10 @@ impl CallingConventionPass {
         let mut spill_slots = BTreeMap::new();
         for phys_regs in used_caller_saved_regs.values() {
             for phys_reg in phys_regs {
-                spill_slots.insert(phys_reg.resize(arch::WORD_SIZE), function.allocate_spill_slot(*phys_reg));
+                spill_slots.insert(
+                    phys_reg.resize(arch::WORD_SIZE),
+                    function.allocate_spill_slot(*phys_reg),
+                );
             }
         }
 
@@ -272,54 +268,9 @@ impl CallingConventionPass {
 
                     let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-                    let num_parameters = call.get_parameters().len();
-                    let num_reg_parameters = usize::min(num_parameters, Self::PARAM_REGS.len());
-                    let num_stack_parameters =
-                        num_parameters.saturating_sub(Self::PARAM_REGS.len());
-
-                    // Step 4.1: Align stack if necessary
-                    if num_stack_parameters % 2 != 0 {
-                        let instruction = Instruction::Sub(Sub::new(
-                            Operand::Immediate(Immediate::Imm64(8)),
-                            Operand::PhysicalRegister(PhysicalRegister::RSP),
-                        ));
-                        let update = Update::Insertion(Insertion::new(position, instruction));
-                        log::trace!("Aligned stack pointer: {}", update);
-                        self.patching.add_update(update);
-                    }
-
-                    // Step 4.2: Push parameters onto stack
-                    for parameter in call.get_parameters().skip(Self::PARAM_REGS.len()).rev() {
-                        let parameter = match parameter {
-                            Operand::PhysicalRegister(register) => {
-                                Operand::PhysicalRegister(register.resize(arch::WORD_SIZE))
-                            }
-                            Operand::Immediate(Immediate::Imm8(immediate)) => {
-                                Operand::Immediate(Immediate::Imm64(*immediate as u64))
-                            }
-                            Operand::Immediate(Immediate::Imm16(immediate)) => {
-                                Operand::Immediate(Immediate::Imm64(*immediate as u64))
-                            }
-                            Operand::Immediate(Immediate::Imm32(immediate)) => {
-                                Operand::Immediate(Immediate::Imm64(*immediate as u64))
-                            }
-                            Operand::Immediate(Immediate::Imm64(immediate)) => {
-                                Operand::Immediate(Immediate::Imm64(*immediate as u64))
-                            }
-                            _ => panic!(),
-                        };
-                        let instruction = Instruction::Push(Push::new(parameter));
-                        let update = Update::Insertion(Insertion::new(position, instruction));
-                        log::trace!("Pushed parameter onto stack: {}", update);
-                        self.patching.add_update(update);
-                    }
-
-                    // Step 4.3: Move parameter to registers
+                    // Step 4.1: Move parameter to registers
+                    assert!(call.get_parameters().len() <= arch::NUM_PARAM_REGS);
                     for (i, parameter) in call.get_parameters().enumerate() {
-                        if i >= num_reg_parameters {
-                            break;
-                        }
-
                         match parameter {
                             Operand::Immediate(imm) => {
                                 let instruction = Instruction::Mov(Mov::new(
@@ -334,7 +285,8 @@ impl CallingConventionPass {
                                 self.patching.add_update(update);
                             }
                             Operand::PhysicalRegister(phys_reg)
-                                if Self::CALLER_SAVED_REGS.contains(&phys_reg.resize(arch::WORD_SIZE)) =>
+                                if Self::CALLER_SAVED_REGS
+                                    .contains(&phys_reg.resize(arch::WORD_SIZE)) =>
                             {
                                 let spill_slot = function.try_get_spill_slot(*phys_reg).unwrap();
                                 let instruction = Instruction::Mov(Mov::new(
@@ -440,9 +392,7 @@ impl CallingConventionPass {
         }
     }
 
-    fn store_return_value(&mut self, jit: &mut JITCompiler, function: &mut Function) {
-        let cfg = jit.cfgs.get(function.identifier()).unwrap();
-
+    fn store_return_value(&mut self, cfg: &CFG, function: &mut Function) {
         for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
             // Skip ENTRY/EXIT
             if basic_block_id.is_entry() || basic_block_id.is_exit() {
@@ -508,6 +458,7 @@ impl Pass for CallingConventionPass {
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[
             PassIdentifier::Lowering,
+            PassIdentifier::PreSimplification,
             PassIdentifier::CFG,
             PassIdentifier::Lifetime,
             PassIdentifier::RegisterAllocation,
@@ -524,39 +475,38 @@ impl Pass for CallingConventionPass {
 
         // Iterate over function to insert appropriates move operations
         log::debug!("Insert move operations in respect to calling convention");
-        let mut updated_functions = Vec::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
+        for function in jit.lowered_functions.iter_mut() {
+            let cfg = jit.cfgs.get(function.identifier()).unwrap();
+            let lifetimes = jit.lifetimes.get(function.identifier()).unwrap();
+
             // Step 1: Save callee-saved registers
             log::debug!(
                 "Save callee-saved registers of function '{}'",
                 function.identifier()
             );
-            let spill_slots = self.save_callee_saved_regs(jit, &mut function);
+            let spill_slots = self.save_callee_saved_regs(cfg, lifetimes, function);
 
-            // Step 3: Save/restore caller-saved registers
+            // Step 2: Save/restore caller-saved registers
             log::debug!(
                 "Save/Prepare/Restore caller-saved registers of function '{}'",
                 function.identifier()
             );
-            self.save_restore_prepare_caller_saved_regs(jit, &mut function);
+            self.save_restore_prepare_caller_saved_regs(lifetimes, function);
 
-            // Step 1: Move return value to appropaite registers
+            // Step 3: Move return value to appropaite registers
             log::debug!(
                 "Store return value of function '{}' to required register(s) (if any)",
                 function.identifier()
             );
-            self.store_return_value(jit, &mut function);
+            self.store_return_value(cfg, function);
 
             // Step 4: Restore callee-saved registers
             log::debug!(
                 "Restore callee-saved registers of function '{}'",
                 function.identifier()
             );
-            self.restore_callee_saved_regs(jit, &mut function, spill_slots);
-
-            updated_functions.push(function);
+            self.restore_callee_saved_regs(cfg, spill_slots, function);
         }
-        jit.lowered_functions.extend(updated_functions.into_iter());
 
         // Apply updates
         log::debug!("Apply updates to finialize calling convention pass");

@@ -670,6 +670,7 @@ impl Pass for LifetimePass {
     fn required_passes(&self) -> &[PassIdentifier] {
         &[
             PassIdentifier::Lowering,
+            PassIdentifier::PreSimplification,
             PassIdentifier::CFG,
             PassIdentifier::Loops,
         ]

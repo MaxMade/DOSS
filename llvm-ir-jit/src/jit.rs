@@ -35,7 +35,7 @@ pub struct JITCompiler {
     pub(crate) lowered_global_symbols: Vec<GlobalSymbol>,
 
     /// List of functions
-    pub(crate) lowered_functions: BTreeSet<Function>,
+    pub(crate) lowered_functions: Vec<Function>,
 
     /// CFGs for each function
     pub(crate) cfgs: BTreeMap<FunctionIdentifer, CFG>,
@@ -78,7 +78,7 @@ impl<'a> JITCompiler {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode) -> Self {
         let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
-        let lowered_functions = BTreeSet::new();
+        let lowered_functions = Vec::with_capacity(bitcode.functions.len());
 
         Self {
             bitcode,
@@ -102,8 +102,10 @@ impl<'a> JITCompiler {
 
     /// Add a new lowered function.
     pub fn add_function(&mut self, function: Function) {
-        let unique = self.lowered_functions.insert(function);
-        assert!(unique);
+        match self.lowered_functions.binary_search(&function) {
+            Ok(_) => panic!(),
+            Err(pos) => self.lowered_functions.insert(pos, function),
+        }
     }
 
     /// Dump lowered instructions using `Writer`.
