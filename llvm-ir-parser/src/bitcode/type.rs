@@ -263,7 +263,7 @@ impl Type {
                 64 => size_of::<i64>(),
                 x => {
                     let size = x.next_power_of_two().checked_shr(3).unwrap_or(1);
-                    log::error!("Rounded size of '{}': {}", self, size);
+                    log::warn!("Rounded size of '{}': {}", self, size);
                     size
                 }
             },
@@ -343,7 +343,7 @@ impl Type {
                 64 => align_of::<i64>(),
                 x => {
                     let size = x.next_power_of_two().checked_shr(3).unwrap_or(1);
-                    log::error!("Rounded alignment of '{}': {}", self, size);
+                    log::warn!("Rounded alignment of '{}': {}", self, size);
                     size
                 }
             },
