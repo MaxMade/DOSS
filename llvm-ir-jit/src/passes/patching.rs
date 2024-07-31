@@ -160,11 +160,10 @@ impl Patching {
             .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
 
         // Apply updates
-        let mut updated_functions = Vec::new();
         let mut applied_updates = Vec::new();
 
         // Examine all functions (to get a mutable reference)
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
+        for function in jit.lowered_functions.iter_mut() {
             let function_idx = function.get_idx();
 
             // Iterate over all updates
@@ -222,12 +221,7 @@ impl Patching {
             // Re-add all remaining updates
             assert!(self.updates.is_empty());
             self.updates = VecDeque::from(remaining_updates);
-
-            updated_functions.push(function);
         }
-
-        // Re-add functions
-        jit.lowered_functions.extend(updated_functions.into_iter());
 
         // Re-add updates
         assert!(
@@ -243,13 +237,11 @@ impl Patching {
             .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
 
         // Try to update lifetime analysis results
-        let mut updated_functions = Vec::new();
-        while let Some(function) = jit.lowered_functions.pop_first() {
+        for function in jit.lowered_functions.iter_mut() {
             // Check if lifetime analysis is available
             let lifetimes = match jit.lifetimes.get_mut(function.identifier()) {
                 Some(lifetimes) => lifetimes,
                 None => {
-                    updated_functions.push(function);
                     continue;
                 }
             };
@@ -306,16 +298,11 @@ impl Patching {
             for updated_lifetime in updated_lifetimes.into_iter() {
                 lifetimes.add_lifetime(updated_lifetime);
             }
-
-            updated_functions.push(function);
         }
 
         // Update position
-        for updated_function in updated_functions.iter_mut() {
-            updated_function.update_position_numbers();
+        for function in jit.lowered_functions.iter_mut() {
+            function.update_position_numbers();
         }
-
-        // Re-add functions
-        jit.lowered_functions.extend(updated_functions.into_iter());
     }
 }

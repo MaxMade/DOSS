@@ -46,6 +46,8 @@ impl PartialEq for dyn Pass {
 pub enum PassIdentifier {
     /// Transformation pass to lower LLVM IR to internal intermediate representation.
     Lowering,
+    /// Transformation pass for early simplications target lowered intermediate representation.
+    PreSimplification,
     /// Analysis pass to construct Control-Flow Graph.
     CFG,
     /// Analysis to eliminate dead code.
@@ -74,6 +76,7 @@ impl Display for PassIdentifier {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PassIdentifier::Lowering => write!(f, "Lowering Transformation"),
+            PassIdentifier::PreSimplification => write!(f, "Pre-Simplications"),
             PassIdentifier::CFG => write!(f, "Control-Flow Graph Analysis"),
             PassIdentifier::DCE => write!(f, "Dead Code Elimination"),
             PassIdentifier::DFS => write!(f, "Depth-First-Search"),

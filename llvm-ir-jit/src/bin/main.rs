@@ -19,6 +19,7 @@ use llvm_ir_jit::passes::transformations::dce::DCEPass;
 use llvm_ir_jit::passes::transformations::intrinsics::IntrinsicPass;
 use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
+use llvm_ir_jit::passes::transformations::pre_simplifications::PreSimplificationPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -127,6 +128,9 @@ fn main() -> process::ExitCode {
 
     let lowering_pass = LoweringPass::new();
     pass_manager.register_pass(lowering_pass);
+
+    let pre_simplification_pass = PreSimplificationPass::new();
+    pass_manager.register_pass(pre_simplification_pass);
 
     let cfg_pass = CFGPass::new();
     pass_manager.register_pass(cfg_pass);

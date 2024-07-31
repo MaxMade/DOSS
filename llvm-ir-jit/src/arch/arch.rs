@@ -8,8 +8,12 @@ pub const STACK_ALIGNMENT: usize = 16;
 /// Natural CPU word size of the x86_64 architecture.
 pub const WORD_SIZE: usize = 8;
 
+/// Number of parameter registers.
+pub const NUM_PARAM_REGS: usize = INSTRUCTION_PARAM_REGS.len();
+
 /// Stack pointer register.
-pub const INSTRUCTION_STACK_POINTER: crate::instructions::operand::PhysicalRegister = crate::instructions::operand::PhysicalRegister::RSP;
+pub const INSTRUCTION_STACK_POINTER: crate::instructions::operand::PhysicalRegister =
+    crate::instructions::operand::PhysicalRegister::RSP;
 
 /// Registers used for returning values from a function call.
 pub const INSTRUCTION_RET_VAL_REGS: [crate::instructions::operand::PhysicalRegister; 2] = [
@@ -50,7 +54,8 @@ pub const INSTRUCTION_CALLEE_SAVED_REGS: [crate::instructions::operand::Physical
 ];
 
 /// Stack pointer register.
-pub const ASSEMBLY_STACK_POINTER: crate::assembly::operand::Register = crate::assembly::operand::Register::RSP;
+pub const ASSEMBLY_STACK_POINTER: crate::assembly::operand::Register =
+    crate::assembly::operand::Register::RSP;
 
 /// Registers used for returning values from a function call.
 pub const ASSEMBLY_RET_VAL_REGS: [crate::assembly::operand::Register; 2] = [

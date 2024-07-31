@@ -6,3 +6,4 @@ pub mod dce;
 pub mod intrinsics;
 pub mod linear_scan;
 pub mod lowering;
+pub mod pre_simplifications;
