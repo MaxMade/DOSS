@@ -33,7 +33,7 @@ pub enum Predicate {
 
 impl Predicate {
     /// Get opposite [`Predicate`]
-    pub fn negate(self) -> Self {
+    pub fn negate(&self) -> Self {
         match self {
             Predicate::True => Predicate::False,
             Predicate::False => Predicate::True,

@@ -1,4 +1,4 @@
-//! Lower LLVM IR to low-level x86_64 intermediate representation.
+//! Lower LLVM IR to low-level internal intermediate representation.
 
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
@@ -61,7 +61,7 @@ use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMOrdering;
 use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode as LLVMVisibilityCode;
 
-/// Lower LLVM IR to low-level x86_64 intermediate representation.
+/// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]
 pub struct LoweringPass {
     global_var_to_global_symbol: BTreeMap<LLVMGlobalVariableRef, GlobalSymbol>,
@@ -1215,21 +1215,12 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => { /* Nothing to do here! */ }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
-                            // XXX: x86_64 does not support immediate operands as left source operand
-                            let mut swaped_operands = false;
-                            let (left_src, right_src) = match (instruction.left_src_operand.clone(), instruction.right_src_operand.clone()) {
-                                (LLVMOperand::Constant(left_src), right_src) => {
-                                    swaped_operands = true;
-                                    (self.resolve_operand(right_src), self.resolve_constant(left_src))
-                                }
-                                (left_src, right_src) => {
-                                    (self.resolve_operand(left_src), self.resolve_operand(right_src))
-                                }
-                            };
+                            let left_src = self.resolve_operand(instruction.left_src_operand.clone());
+                            let right_src = self.resolve_operand(instruction.right_src_operand.clone());
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
 
 
-                            let mut predicate = match instruction.kind {
+                            let predicate = match instruction.kind {
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpEq => Predicate::Eq,
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpNe => Predicate::Ne,
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpUgt => Predicate::UGt,
@@ -1242,10 +1233,6 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => Predicate::SLe,
                                 _ => panic!(),
                             };
-                            if swaped_operands {
-                                predicate = predicate.negate();
-                            }
-
                             // Mark dst as flags register
                             self.curr_function_mut().mark_as_flag(VirtualRegister::try_from(dst.clone()).unwrap(), predicate.clone());
 
