@@ -15,6 +15,7 @@ use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::arch::arch;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
@@ -572,7 +573,8 @@ impl LinearScanPass {
                     let mut it_first = active.remove(idx).unwrap();
                     let mut it_second = it_first.split_before(current.min_position());
 
-                    let spill_slot = func.allocate_symbol(8, 8);
+                    let spill_slot =
+                        func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
 
                     assert!(it_first.move_to_mem.is_none());
                     it_first.move_to_mem = Some(spill_slot.clone());
@@ -604,7 +606,8 @@ impl LinearScanPass {
                     let mut it_first = inactive.remove(idx).unwrap();
                     let mut it_second = it_first.split_before(current.min_position());
 
-                    let spill_slot = func.allocate_symbol(8, 8);
+                    let spill_slot =
+                        func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
 
                     assert!(it_first.move_to_mem.is_none());
                     it_first.move_to_mem = Some(spill_slot.clone());
@@ -685,7 +688,7 @@ impl LinearScanPass {
         // Allocate a new temporary value for each PHI destination operand
         let mut phi_spill_slots = BTreeMap::new();
         for phi_dst_operand in phi_dst_operands {
-            let spill_slot = func.allocate_symbol(8, 8);
+            let spill_slot = func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
             phi_spill_slots.insert(phi_dst_operand, spill_slot);
         }
 
@@ -704,7 +707,7 @@ impl LinearScanPass {
                     })
                     .map(|interval| interval.phys_reg.unwrap())
                     .unwrap();
-                let dst = Operand::PhysicalRegister(dst.resize(8));
+                let dst = Operand::PhysicalRegister(dst.resize(arch::WORD_SIZE));
 
                 for (predecessor_label, src) in phi.get_srcs() {
                     let predecessor = func.basic_block_by_label(predecessor_label);
@@ -719,7 +722,7 @@ impl LinearScanPass {
                                 })
                                 .map(|interval| interval.phys_reg.unwrap())
                                 .unwrap();
-                            let src_phys = src_phys.resize(8);
+                            let src_phys = src_phys.resize(arch::WORD_SIZE);
                             Operand::PhysicalRegister(src_phys)
                         }
                         x => x.clone(),
