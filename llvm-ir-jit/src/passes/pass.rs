@@ -44,7 +44,7 @@ impl PartialEq for dyn Pass {
 /// Unique identifier for each transformation pass.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
 pub enum PassIdentifier {
-    /// Transformation pass to lower LLVM IR to low-level x86_64 intermediate representation.
+    /// Transformation pass to lower LLVM IR to internal intermediate representation.
     Lowering,
     /// Analysis pass to construct Control-Flow Graph.
     CFG,
