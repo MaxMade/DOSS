@@ -35,6 +35,7 @@ use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
+use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
 use crate::tests::asm_gen::std::io::Write;
 use crate::tests::common;
 
@@ -304,6 +305,9 @@ macro_rules! compile_and_execute {
 
                 let lowering_pass = LoweringPass::new();
                 pass_manager.register_pass(lowering_pass);
+
+                let pre_simplification_pass = PreSimplificationPass::new();
+                pass_manager.register_pass(pre_simplification_pass);
 
                 let cfg_pass = CFGPass::new();
                 pass_manager.register_pass(cfg_pass);

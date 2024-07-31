@@ -234,9 +234,7 @@ impl LinearScanPass {
         }
     }
 
-    fn linear_scan(&mut self, jit: &mut JITCompiler, func: &mut Function) {
-        let lifetimes = jit.lifetimes.get(func.identifier()).unwrap();
-
+    fn linear_scan(&mut self, lifetimes: &Lifetimes, func: &mut Function) {
         // Step 1 for Linear Scan: Prepare the required sets
         log::debug!("Step 1 for Linear Scan: Prepare initial sets");
 
@@ -673,9 +671,7 @@ impl LinearScanPass {
     }
 
     #[allow(unused_labels)]
-    fn resolve_ssa(&mut self, jit: &mut JITCompiler, func: &mut Function) {
-        let _ = jit;
-
+    fn resolve_ssa(&mut self, func: &mut Function) {
         // Collect physcial register for each PHI destination operand
         let mut phi_dst_operands = Vec::new();
         let intervals = self.intervals.get(func.identifier()).unwrap();
@@ -939,6 +935,7 @@ impl Pass for LinearScanPass {
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[
             PassIdentifier::Lowering,
+            PassIdentifier::PreSimplification,
             PassIdentifier::CFG,
             PassIdentifier::Lifetime,
         ]
@@ -952,40 +949,37 @@ impl Pass for LinearScanPass {
         log::debug!("Perform Linear Scan Algorithm");
 
         // Step 1: Run Linear Scan on every function
-        let mut updated_functions = Vec::new();
-        while let Some(mut func) = jit.lowered_functions.pop_first() {
+        for func in jit.lowered_functions.iter_mut() {
             // Step 1.1: Run linear scan
             log::debug!("Running Linear Scan on \"{}\"", func.identifier());
-            self.linear_scan(jit, &mut func);
+            let lifetimes = jit.lifetimes.get(func.identifier()).unwrap();
+            self.linear_scan(lifetimes, func);
 
             // Step 1.2: Assign physical registers
             log::debug!(
                 "Assign allocated physical register to \"{}\"",
                 func.identifier()
             );
-            self.assign_phys_reg(&mut func);
+            self.assign_phys_reg(func);
 
             // Step 1.3: Add movs to resolve SSA form
             log::debug!("Add movs to resolve SSA form of \"{}\"", func.identifier());
-            self.resolve_ssa(jit, &mut func);
+            self.resolve_ssa(func);
 
             // Step 1.4: Add movs operations
             log::debug!(
                 "Insert required moves for spill operation in \"{}\"",
                 func.identifier()
             );
-            self.insert_spill_moves(&mut func);
+            self.insert_spill_moves(func);
 
             // Step 1.5: Remove all phi instructions
             log::debug!(
                 "Remove all PHI functions to resolve SSA form of \"{}\"",
                 func.identifier()
             );
-            self.remove_phis(&mut func);
-
-            updated_functions.push(func);
+            self.remove_phis(func);
         }
-        jit.lowered_functions.extend(updated_functions.into_iter());
 
         // Step 2: Use physical register in lifetime information
         log::debug!("Set phsycial registers in lifetime analysis");

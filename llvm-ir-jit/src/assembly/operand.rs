@@ -502,6 +502,56 @@ impl Immediate {
 
         Immediate::Immediate64(value)
     }
+
+    /// Return equivalent [`Immediate`] of appropriate size.
+    pub fn resize(self, size: usize) -> Immediate {
+        match (self, size) {
+            (Immediate::Immediate8(_), 1) => self,
+            (Immediate::Immediate8(immediate), 2) => {
+                Immediate::Immediate16(i16::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate8(immediate), 4) => {
+                Immediate::Immediate32(i32::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate8(immediate), 8) => {
+                Immediate::Immediate64(i64::try_from(immediate).unwrap())
+            }
+
+            (Immediate::Immediate16(immediate), 1) => {
+                Immediate::Immediate8(i8::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate16(_), 2) => self,
+            (Immediate::Immediate16(immediate), 4) => {
+                Immediate::Immediate32(i32::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate16(immediate), 8) => {
+                Immediate::Immediate64(i64::try_from(immediate).unwrap())
+            }
+
+            (Immediate::Immediate32(immediate), 1) => {
+                Immediate::Immediate8(i8::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate32(immediate), 2) => {
+                Immediate::Immediate16(i16::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate32(_), 4) => self,
+            (Immediate::Immediate32(immediate), 8) => {
+                Immediate::Immediate64(i64::try_from(immediate).unwrap())
+            }
+
+            (Immediate::Immediate64(immediate), 1) => {
+                Immediate::Immediate8(i8::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate64(immediate), 2) => {
+                Immediate::Immediate16(i16::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate64(immediate), 4) => {
+                Immediate::Immediate32(i32::try_from(immediate).unwrap())
+            }
+            (Immediate::Immediate64(_), 8) => self,
+            _ => panic!("Unable to resize {} to {} byte(s)", self, size),
+        }
+    }
 }
 
 impl Operand for Immediate {
