@@ -927,8 +927,27 @@ impl AsmGenPass {
                             }
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
-                            let left_src = self.resolve_lir_operand(jit, lir_cmp.get_left_src());
-                            let right_src = self.resolve_lir_operand(jit, lir_cmp.get_right_src());
+                            let (condition, left_src, right_src) =
+                                if matches!(lir_cmp.get_left_src(), LirOperand::Immediate(_)) {
+                                    let left_src =
+                                        self.resolve_lir_operand(jit, lir_cmp.get_left_src());
+                                    let right_src =
+                                        self.resolve_lir_operand(jit, lir_cmp.get_right_src());
+                                    let condition = Self::resolve_static_lir_predicate(
+                                        lir_cmp.get_predicate().negate(),
+                                    );
+                                    (condition, right_src, left_src)
+                                } else {
+                                    let left_src =
+                                        self.resolve_lir_operand(jit, lir_cmp.get_left_src());
+                                    let right_src =
+                                        self.resolve_lir_operand(jit, lir_cmp.get_right_src());
+                                    let condition = Self::resolve_static_lir_predicate(
+                                        *lir_cmp.get_predicate(),
+                                    );
+                                    (condition, left_src, right_src)
+                                };
+
                             let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
                             asm_basic_block.append_instruction(asm_cmp);
 
@@ -936,8 +955,6 @@ impl AsmGenPass {
                             if let AsmOperand::Register(dst) = &mut dst {
                                 *dst = dst.resize(1);
                             };
-                            let condition =
-                                Self::resolve_static_lir_predicate(*lir_cmp.get_predicate());
                             let asm_setcc = AsmInstruction::SetCC(AsmSetCC::new(condition, dst));
                             asm_basic_block.append_instruction(asm_setcc);
                         }
