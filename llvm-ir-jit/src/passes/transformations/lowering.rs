@@ -1020,15 +1020,74 @@ impl Pass for LoweringPass {
                                 dst => dst,
                             };
 
-                            let mov = Instruction::Mov(Mov::new(src, dst ));
+                            match (src, dst) {
+                                (Operand::VirtualRegister(src), Operand::LocalSymbol(dst)) => {
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegister(src), Operand::LocalSymbol(dst) ));
 
-                            log::trace!(
-                                "Lowered '{}' to '{}'",
-                                store,
-                                mov
-                            );
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        store,
+                                        mov
+                                    );
 
-                            self.curr_function_mut().append_instruction(mov);
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Operand::VirtualRegister(src), Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg: dst, size })) => {
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegister(src), Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{ virt_reg: dst, size })));
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        store,
+                                        mov
+                                    );
+
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Operand::Immediate(src), Operand::LocalSymbol(dst)) => {
+                                    let mov = Instruction::Mov(Mov::new(Operand::Immediate(src), Operand::LocalSymbol(dst) ));
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        store,
+                                        mov
+                                    );
+
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Operand::Immediate(src), Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg: dst, size })) => {
+                                    let mov = Instruction::Mov(Mov::new(Operand::Immediate(src), Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{ virt_reg: dst, size })));
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        store,
+                                        mov
+                                    );
+
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Operand::LocalSymbol(src), Operand::LocalSymbol(dst)) => {
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
+
+                                    let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src), Operand::VirtualRegister(tmp.clone()), None, None, None));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        store,
+                                        lea
+                                    );
+
+                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegister(tmp), Operand::LocalSymbol(dst)));
+
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        store,
+                                        mov
+                                    );
+
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{} ({})", src, dst, instruction),
+                            }
+
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
                             let src = match self.resolve_operand(load.src_operand.clone()) {
@@ -1120,7 +1179,7 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(mov);
                                 }
-                                (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{}", src, dst),
+                                (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{} ({})", src, dst, instruction),
                             }
                         }
 
