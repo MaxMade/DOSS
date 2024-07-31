@@ -5,7 +5,7 @@ use alloc::collections::BTreeSet;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
-use crate::arch;
+use crate::arch::arch;
 use crate::assembly::operand::Operand as _;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::position::Position;
@@ -94,7 +94,7 @@ impl AsmGenPass {
     }
 
     fn gen_lir_reg_to_spill_slot(&self, lir_reg: &LirPhysRegister) -> AsmInstruction {
-        let lir_reg = lir_reg.resize(8);
+        let lir_reg = lir_reg.resize(arch::WORD_SIZE);
         let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
         let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
         let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
@@ -103,7 +103,7 @@ impl AsmGenPass {
     }
 
     fn gen_lir_spill_slot_to_reg(&self, lir_reg: &LirPhysRegister) -> AsmInstruction {
-        let lir_reg = lir_reg.resize(8);
+        let lir_reg = lir_reg.resize(arch::WORD_SIZE);
         let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
         let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
         let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
@@ -117,7 +117,7 @@ impl AsmGenPass {
     ) -> Option<AsmInstruction> {
         match lir_operand {
             LirOperand::PhysicalRegister(lir_reg) => {
-                let lir_reg = lir_reg.resize(8);
+                let lir_reg = lir_reg.resize(arch::WORD_SIZE);
                 let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
                 let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
                 let asm_spill_slot =
@@ -134,7 +134,7 @@ impl AsmGenPass {
         lir_operand: &LirOperand,
     ) -> Option<AsmInstruction> {
         if let LirOperand::PhysicalRegister(lir_reg) = lir_operand {
-            let lir_reg = lir_reg.resize(8);
+            let lir_reg = lir_reg.resize(arch::WORD_SIZE);
             let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
             let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
             let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
@@ -151,10 +151,10 @@ impl AsmGenPass {
     ) -> Option<AsmInstruction> {
         if let LirOperand::PhysicalRegister(lir_spilled_reg) = lir_spilled_operand {
             if let LirOperand::PhysicalRegister(lir_target_operand) = lir_dst_operand {
-                let lir_spilled_reg = lir_spilled_reg.resize(8);
+                let lir_spilled_reg = lir_spilled_reg.resize(arch::WORD_SIZE);
                 let lir_spill_slot = self.spill_slots.get(&lir_spilled_reg).unwrap();
                 let asm_dst_operand = AsmOperand::Register(Self::resolve_static_lir_phys_reg(
-                    &lir_target_operand.resize(8),
+                    &lir_target_operand.resize(arch::WORD_SIZE),
                 ));
                 let asm_spill_slot =
                     AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
@@ -175,10 +175,11 @@ impl AsmGenPass {
     ) -> Option<AsmInstruction> {
         if let LirOperand::PhysicalRegister(lir_spilled_reg) = lir_spilled_operand {
             if let LirOperand::PhysicalRegister(lir_src_reg) = lir_src_operand {
-                let lir_spilled_reg = lir_spilled_reg.resize(8);
+                let lir_spilled_reg = lir_spilled_reg.resize(arch::WORD_SIZE);
                 let lir_spill_slot = self.spill_slots.get(&lir_spilled_reg).unwrap();
-                let asm_src_operand =
-                    AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_src_reg.resize(8)));
+                let asm_src_operand = AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                    &lir_src_reg.resize(arch::WORD_SIZE),
+                ));
                 let asm_spill_slot =
                     AsmOperand::Memory(self.resolve_lir_local_symbol(lir_spill_slot));
 
@@ -532,28 +533,28 @@ impl AsmGenPass {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_quotient()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_remainder()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_dividend()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_divisor()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
@@ -564,28 +565,28 @@ impl AsmGenPass {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_quotient()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_remainder()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_dividend()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_divisor()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
@@ -595,13 +596,13 @@ impl AsmGenPass {
                         crate::instructions::instruction::Instruction::Shift(lir_shift) => {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_src()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_dst()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
@@ -615,8 +616,8 @@ impl AsmGenPass {
                                 lir_phys_reg_b,
                             ) = lir_cmpxchg.get_dst()
                             {
-                                lir_req_registers.insert(lir_phys_reg_a.resize(8));
-                                lir_req_registers.insert(lir_phys_reg_b.resize(8));
+                                lir_req_registers.insert(lir_phys_reg_a.resize(arch::WORD_SIZE));
+                                lir_req_registers.insert(lir_phys_reg_b.resize(arch::WORD_SIZE));
                             }
 
                             if let LirOperand::PhysicalRegisterIndirect(LirPhysRegisterIndirect {
@@ -624,21 +625,21 @@ impl AsmGenPass {
                                 ..
                             }) = lir_cmpxchg.get_src()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_cmpxchg.get_expected()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_cmpxchg.get_desired()
                             {
-                                let lir_phys_reg = lir_phys_reg.resize(8);
+                                let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
                                 lir_req_registers.insert(lir_phys_reg);
                             }
 
@@ -653,7 +654,8 @@ impl AsmGenPass {
             let mut lir_spillable_registers = lir_req_registers;
             lir_spillable_registers.extend(lir_tmp_registers);
             for lir_spillable_register in lir_spillable_registers {
-                let lir_spill_slot = lir_function.allocate_symbol(8, 8);
+                let lir_spill_slot =
+                    lir_function.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
                 self.spill_slots
                     .insert(lir_spillable_register, lir_spill_slot);
             }
@@ -1066,7 +1068,7 @@ impl AsmGenPass {
                                     let lea_index = match lea_index.size() == 8 {
                                         true => *lea_index,
                                         false => {
-                                            let new_reg = lea_index.resize(8);
+                                            let new_reg = lea_index.resize(arch::WORD_SIZE);
                                             let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(AsmOperand::Register(*lea_index), AsmOperand::Register(new_reg)));
                                             asm_basic_block.append_instruction(asm_movsx);
                                             new_reg

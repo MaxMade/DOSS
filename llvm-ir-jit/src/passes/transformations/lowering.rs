@@ -5,6 +5,7 @@ use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::arch::arch;
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
 use crate::instructions::atomics::CompareExchange as AtomicCompareExchange;
@@ -140,7 +141,7 @@ impl LoweringPass {
 
     fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
         let virt_reg =
-            Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
+            Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
 
         let global_symbol = match self.global_var_to_global_symbol.get(&global_var) {
             Some(global_symbol) => {
@@ -292,13 +293,13 @@ impl LoweringPass {
         for value in values {
             let size = match value {
                 LLVMOperand::Constant(constant) => constant.size(),
-                LLVMOperand::Function(_) => 8,
+                LLVMOperand::Function(_) => arch::WORD_SIZE,
                 LLVMOperand::GlobalVariable(global_var) => global_var.size(),
                 LLVMOperand::LocalVariable(local_var) => local_var.size(),
             };
             let alignment = match value {
                 LLVMOperand::Constant(constant) => constant.alignment(),
-                LLVMOperand::Function(_) => 8,
+                LLVMOperand::Function(_) => arch::WORD_SIZE,
                 LLVMOperand::GlobalVariable(global_var) => global_var.alignment(),
                 LLVMOperand::LocalVariable(local_var) => local_var.alignment(),
             };
@@ -879,7 +880,7 @@ impl LoweringPass {
                 let dst = match dst_operand {
                     Some(dst) => dst,
                     None => Operand::VirtualRegister(
-                        self.curr_function_mut().allocate_virtual_register(8),
+                        self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32),
                     ),
                 };
                 // Generate lea instruction

@@ -4,6 +4,7 @@ use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
+use crate::arch::arch;
 use crate::instructions::basic_block;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
@@ -86,7 +87,7 @@ impl CallingConventionPass {
                 .map(|reg| (reg, false)),
         );
         for lifetime in lifetimes.lifetimes() {
-            let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(8);
+            let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(arch::WORD_SIZE);
             for callee_saved_reg in Self::CALLEE_SAVED_REGS {
                 if callee_saved_reg == phys_reg {
                     used_callee_saved_regs.insert(phys_reg, true);
@@ -103,7 +104,7 @@ impl CallingConventionPass {
                 continue;
             }
 
-            let spill_slot = function.allocate_symbol(8, 8);
+            let spill_slot = function.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
             spill_slots.insert(*phys_reg, spill_slot);
         }
 
@@ -183,7 +184,7 @@ impl CallingConventionPass {
         let mut used_caller_saved_regs: BTreeMap<Position, BTreeSet<PhysicalRegister>> =
             BTreeMap::new();
         let mut insert_phys_reg_for_pos = |position: Position, phys_reg: PhysicalRegister| {
-            let phys_reg = phys_reg.resize(8);
+            let phys_reg = phys_reg.resize(arch::WORD_SIZE);
             match used_caller_saved_regs.get_mut(&position) {
                 Some(caller_saved_regs) => {
                     caller_saved_regs.insert(phys_reg);
@@ -216,7 +217,7 @@ impl CallingConventionPass {
                     let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
                     for lifetime in lifetimes.lifetimes() {
-                        let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(8);
+                        let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(arch::WORD_SIZE);
                         for caller_saved_reg in Self::CALLER_SAVED_REGS {
                             if caller_saved_reg == phys_reg {
                                 insert_phys_reg_for_pos(position, phys_reg);
@@ -232,7 +233,7 @@ impl CallingConventionPass {
         let mut spill_slots = BTreeMap::new();
         for phys_regs in used_caller_saved_regs.values() {
             for phys_reg in phys_regs {
-                spill_slots.insert(phys_reg.resize(8), function.allocate_spill_slot(*phys_reg));
+                spill_slots.insert(phys_reg.resize(arch::WORD_SIZE), function.allocate_spill_slot(*phys_reg));
             }
         }
 
@@ -291,7 +292,7 @@ impl CallingConventionPass {
                     for parameter in call.get_parameters().skip(Self::PARAM_REGS.len()).rev() {
                         let parameter = match parameter {
                             Operand::PhysicalRegister(register) => {
-                                Operand::PhysicalRegister(register.resize(8))
+                                Operand::PhysicalRegister(register.resize(arch::WORD_SIZE))
                             }
                             Operand::Immediate(Immediate::Imm8(immediate)) => {
                                 Operand::Immediate(Immediate::Imm64(*immediate as u64))
@@ -333,7 +334,7 @@ impl CallingConventionPass {
                                 self.patching.add_update(update);
                             }
                             Operand::PhysicalRegister(phys_reg)
-                                if Self::CALLER_SAVED_REGS.contains(&phys_reg.resize(8)) =>
+                                if Self::CALLER_SAVED_REGS.contains(&phys_reg.resize(arch::WORD_SIZE)) =>
                             {
                                 let spill_slot = function.try_get_spill_slot(*phys_reg).unwrap();
                                 let instruction = Instruction::Mov(Mov::new(
@@ -382,7 +383,7 @@ impl CallingConventionPass {
                             if let Some(caller_saved_regs) =
                                 used_caller_saved_regs.get_mut(&position)
                             {
-                                caller_saved_regs.remove(&phys_reg.resize(8));
+                                caller_saved_regs.remove(&phys_reg.resize(arch::WORD_SIZE));
                             }
                         }
                         Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
@@ -413,8 +414,8 @@ impl CallingConventionPass {
                             if let Some(caller_saved_regs) =
                                 used_caller_saved_regs.get_mut(&position)
                             {
-                                caller_saved_regs.remove(&phys_reg_a.resize(8));
-                                caller_saved_regs.remove(&phys_reg_b.resize(8));
+                                caller_saved_regs.remove(&phys_reg_a.resize(arch::WORD_SIZE));
+                                caller_saved_regs.remove(&phys_reg_b.resize(arch::WORD_SIZE));
                             }
                         }
                         Some(dst) => panic!("Unexpected call destination operand: {}", dst),
