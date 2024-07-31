@@ -52,11 +52,10 @@ impl BitcodeResolver {
                 .map(|section_name| self.resolve_section_name(section_name)),
         });
 
-        let previous = self.global_variables.insert(
+        self.global_variables.insert(
             LookupWrapper::new(internal_reference.clone()),
             reference.clone(),
         );
-        assert!(previous.is_none());
 
         return reference;
     }

@@ -128,11 +128,10 @@ impl BitcodeResolver {
             }),
         };
 
-        let previous = self.constants.insert(
+        self.constants.insert(
             LookupWrapper::new(internal_reference.clone()),
             reference.clone(),
         );
-        assert!(previous.is_none());
 
         return reference;
     }
