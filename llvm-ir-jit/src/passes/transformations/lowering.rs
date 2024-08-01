@@ -1104,7 +1104,7 @@ impl Pass for LoweringPass {
                                     self.curr_function_mut().append_instruction(mov);
                                 }
                                 (Operand::LocalSymbol(src), Operand::VirtualRegisterPair(dst_a, dst_b)) => {
-                                    let tmp = self.curr_function_mut().allocate_virtual_register(8);
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
                                     let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src.clone()), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(0))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
@@ -1121,7 +1121,7 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(mov);
 
-                                    let tmp = self.curr_function_mut().allocate_virtual_register(8);
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
                                     let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
@@ -1148,14 +1148,14 @@ impl Pass for LoweringPass {
                                     );
                                     self.curr_function_mut().append_instruction(mov);
 
-                                    let tmp = self.curr_function_mut().allocate_virtual_register(8);
-                                    let add = Instruction::Add(Add::new(Operand::VirtualRegister(src), Operand::Immediate(Immediate::Imm8(dst_a.size() as u8))));
+                                    let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
+                                    let lea = Instruction::Lea(Lea::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src, size}), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
-                                        add
+                                        lea
                                     );
-                                    self.curr_function_mut().append_instruction(add);
+                                    self.curr_function_mut().append_instruction(lea);
 
                                     let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
                                     log::trace!(
@@ -1196,7 +1196,7 @@ impl Pass for LoweringPass {
                                     LLVMOperand::Function(func) => {
                                         // Generate immediate mov instruction
                                         let src = self.resolve_operand(LLVMOperand::Function(func.clone()));
-                                        let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
+                                        let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
                                         let lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
                                         log::trace!(
                                             "Lowered '{}' to '{}' (as preparation)",
@@ -1214,7 +1214,7 @@ impl Pass for LoweringPass {
                                         let parameter = self.resolve_operand(parameter.clone());
                                         let parameter = match parameter {
                                             Operand::LocalSymbol(_) => {
-                                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(8));
+                                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
                                                     let src = parameter;
 
                                                     // Generate immediate mov instruction
