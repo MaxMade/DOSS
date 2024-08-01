@@ -1121,49 +1121,88 @@ impl AsmGenPass {
 
                             match (src, dst) {
                                 (AsmOperand::Immediate(src), AsmOperand::Register(dst)) => {
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(AsmOperand::Immediate(src), AsmOperand::Register(dst)));
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Immediate(src),
+                                        AsmOperand::Register(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_mov);
                                 }
                                 (AsmOperand::Immediate(src), AsmOperand::Memory(dst)) => {
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(AsmOperand::Immediate(src), AsmOperand::Memory(dst)));
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Immediate(src),
+                                        AsmOperand::Memory(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_mov);
                                 }
                                 (AsmOperand::Register(src), AsmOperand::Register(dst)) => {
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(AsmOperand::Register(src), AsmOperand::Register(dst)));
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Register(src),
+                                        AsmOperand::Register(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_mov);
                                 }
                                 (AsmOperand::Register(src), AsmOperand::Memory(dst)) => {
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(AsmOperand::Register(src), AsmOperand::Memory(dst)));
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Register(src),
+                                        AsmOperand::Memory(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_mov);
                                 }
                                 (AsmOperand::Memory(src), AsmOperand::Register(dst)) => {
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(AsmOperand::Memory(src), AsmOperand::Register(dst)));
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Memory(src),
+                                        AsmOperand::Register(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_mov);
                                 }
                                 // XXX: Handle following code
                                 //   %1 = alloca i64, align 8
                                 //   %2 = alloca ptr, align 8
                                 //   Store ptr %1, ptr %s, align 8
-                                (AsmOperand::Memory(AsmMemory { size: _, base: Some(base), symbol: None, index: None, scale: _, displacement: Some(displacement) }), AsmOperand::Memory(dst)) => {
+                                (
+                                    AsmOperand::Memory(AsmMemory {
+                                        size: _,
+                                        base: Some(base),
+                                        symbol: None,
+                                        index: None,
+                                        scale: _,
+                                        displacement: Some(displacement),
+                                    }),
+                                    AsmOperand::Memory(dst),
+                                ) => {
                                     log::warn!("Assume storing address of local variable to other local variable!");
 
-                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(AsmOperand::Register(base), AsmOperand::Memory(dst.clone())));
+                                    let asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                        AsmOperand::Register(base),
+                                        AsmOperand::Memory(dst.clone()),
+                                    ));
                                     asm_basic_block.append_instruction(asm_mov);
 
-                                    let asm_add = AsmInstruction::Add(AsmAdd::new(AsmOperand::Immediate(displacement.resize(arch::WORD_SIZE)), AsmOperand::Memory(dst)));
+                                    let asm_add = AsmInstruction::Add(AsmAdd::new(
+                                        AsmOperand::Immediate(displacement.resize(arch::WORD_SIZE)),
+                                        AsmOperand::Memory(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_add);
                                 }
                                 (AsmOperand::Symbol(src), AsmOperand::Register(dst)) => {
-                                    let asm_lea = AsmInstruction::Lea(AsmLea::new(AsmOperand::Symbol(src), AsmOperand::Register(dst)));
+                                    let asm_lea = AsmInstruction::Lea(AsmLea::new(
+                                        AsmOperand::Symbol(src),
+                                        AsmOperand::Register(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_lea);
                                 }
                                 (AsmOperand::Symbol(src), AsmOperand::Memory(dst)) => {
-                                    let asm_lea = AsmInstruction::Lea(AsmLea::new(AsmOperand::Symbol(src), AsmOperand::Memory(dst)));
+                                    let asm_lea = AsmInstruction::Lea(AsmLea::new(
+                                        AsmOperand::Symbol(src),
+                                        AsmOperand::Memory(dst),
+                                    ));
                                     asm_basic_block.append_instruction(asm_lea);
                                 }
-                                (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{}", src, dst),
+                                (src, dst) => panic!(
+                                    "Unexpected source/destination combination for MOV: {}/{}",
+                                    src, dst
+                                ),
                             }
-
                         }
                         crate::instructions::instruction::Instruction::MovSx(lir_movsx) => {
                             let src = self.resolve_lir_operand(lir_movsx.get_src());
@@ -1187,8 +1226,18 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_imul);
                         }
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
-                            let src = self.resolve_lir_operand(lir_cmov.get_src());
-                            let dst = self.resolve_lir_operand(lir_cmov.get_dst());
+                            let src = match self.resolve_lir_operand(lir_cmov.get_src()) {
+                                AsmOperand::Register(asm_reg) if asm_reg.size() == 1 => {
+                                    AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
+                                }
+                                operand => operand,
+                            };
+                            let dst = match self.resolve_lir_operand(lir_cmov.get_dst()) {
+                                AsmOperand::Register(asm_reg) if asm_reg.size() == 1 => {
+                                    AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
+                                }
+                                operand => operand,
+                            };
 
                             let condition = self.resolve_lir_operand(&lir_cmov.get_condition());
                             let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
