@@ -1153,6 +1153,14 @@ impl AsmGenPass {
                                     let asm_add = AsmInstruction::Add(AsmAdd::new(AsmOperand::Immediate(displacement.resize(arch::WORD_SIZE)), AsmOperand::Memory(dst)));
                                     asm_basic_block.append_instruction(asm_add);
                                 }
+                                (AsmOperand::Symbol(src), AsmOperand::Register(dst)) => {
+                                    let asm_lea = AsmInstruction::Lea(AsmLea::new(AsmOperand::Symbol(src), AsmOperand::Register(dst)));
+                                    asm_basic_block.append_instruction(asm_lea);
+                                }
+                                (AsmOperand::Symbol(src), AsmOperand::Memory(dst)) => {
+                                    let asm_lea = AsmInstruction::Lea(AsmLea::new(AsmOperand::Symbol(src), AsmOperand::Memory(dst)));
+                                    asm_basic_block.append_instruction(asm_lea);
+                                }
                                 (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{}", src, dst),
                             }
 
