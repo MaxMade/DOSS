@@ -91,7 +91,7 @@ impl LoweringPass {
                 self.resolve_constant(constant)
             }
             llvm_ir_parser::bitcode::operand::Operand::Function(function) => {
-                self.resolve_static_function(function.upgrade().unwrap())
+                self.resolve_function(function.upgrade().unwrap())
             }
             llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(global_var) => {
                 self.resolve_global_variable(global_var)
@@ -131,6 +131,27 @@ impl LoweringPass {
             }
             LLVMOperand::LocalVariable(_) => panic!(),
         }
+    }
+
+    fn resolve_function(&mut self, function: LLVMFunctionRef) -> Operand {
+        let virt_reg = Operand::VirtualRegister(
+            self.curr_function_mut()
+                .allocate_virtual_register(arch::WORD_SIZE as u32),
+        );
+
+        let function_symbol = Operand::FunctionSymbol(FunctionSymbol {
+            identifier: function.identifier.clone(),
+        });
+
+        let lea = Instruction::Lea(Lea::new(
+            function_symbol,
+            virt_reg.clone(),
+            None,
+            None,
+            None,
+        ));
+        self.curr_function_mut().append_instruction(lea);
+        virt_reg
     }
 
     fn resolve_static_function(&mut self, function: LLVMFunctionRef) -> Operand {
@@ -1238,7 +1259,10 @@ impl Pass for LoweringPass {
                                     }
                                 }
                             }
-                            let target = self.resolve_operand(instruction.func.clone());
+                            let target = match &instruction.func {
+                                LLVMOperand::Function(func) => self.resolve_static_function(func.upgrade().unwrap()),
+                                _ => self.resolve_operand(instruction.func.clone()),
+                            };
                             let dst = instruction.dst_operand.clone().map(|operand| self.resolve_operand(operand));
 
                             // Generate call instruction
@@ -1731,7 +1755,7 @@ impl Pass for LoweringPass {
                             for (right_src, basic_block_id) in right_srcs {
                                 let dst = Operand::VirtualRegister(self
                                     .curr_function_mut()
-                                    .allocate_virtual_register(8 as u32));
+                                    .allocate_virtual_register(arch::WORD_SIZE as u32));
 
                                 // Generate cmp instruction
                                 let cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone(), Predicate::Eq));
