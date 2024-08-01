@@ -8,26 +8,34 @@ use std::io;
 use std::path;
 use std::process;
 use std::string::String;
-use std::vec;
-use std::vec::Vec;
 
 use std::io::BufRead;
 
 use crate::tests::common;
 
 use crate::bitcode::bitcode::DumpIR;
-// use crate::internal_bitcode::health_check::CheckHealth;
+
 use crate::parser;
 macro_rules! compile_and_execute_ir {
-    ($fn_name:ident,$test_name:ident,$args:expr, $exit_status:expr) => {
+    ($fn_name:ident,$test_name:ident,$version:expr,$args:expr,$exit_status:expr) => {
         #[test]
         fn $fn_name() {
             /* Prepare (optional) logging */
             common::init();
 
+            let test_name: &str = stringify!($test_name);
+            let args: &[&str] = $args;
+            let version: Option<&str> = $version;
+            let expected_exit_status: i32 = $exit_status;
+
             /* Read input file */
-            let input = std::fs::read(format!("./tests_inputs/{}/test.bc", stringify!($test_name)))
-                .unwrap();
+            let input = match version {
+                Some(version) => {
+                    std::fs::read(format!("./tests_inputs/{}/test-{}.bc", test_name, version))
+                        .unwrap()
+                }
+                None => std::fs::read(format!("./tests_inputs/{}/test.bc", test_name)).unwrap(),
+            };
             /* Create bitstream reader */
             let bitreader = parser::bit_reader::BitReader::new(&input[..]);
 
@@ -37,21 +45,24 @@ macro_rules! compile_and_execute_ir {
             assert!(bitcode.is_ok());
             let bitcode = bitcode.unwrap();
 
-            // Check health
-            // TODO: Perform health check
-            // assert!(bitcode.check_health().is_ok());
-
             /* Dump parsed IR */
             let _ = std::fs::create_dir("./tests_outputs/");
-            let output_ll = format!("./tests_outputs/{}.ll", stringify!($test_name));
-            let output_elf = format!("./tests_outputs/{}", stringify!($test_name));
+            let output_ll = match version {
+                Some(version) => format!("./tests_outputs/{}-{}.ll", test_name, version),
+                None => format!("./tests_outputs/{}.ll", test_name),
+            };
+            let _ = std::fs::create_dir("./tests_outputs/");
+            let output_elf = match version {
+                Some(version) => format!("./tests_outputs/{}-{}.elf", test_name, version),
+                None => format!("./tests_outputs/{}.elf", test_name),
+            };
             let mut output_writer =
                 common::WriteWrapper::new(fs::File::create(&output_ll).unwrap());
             bitcode.dump_ir(&mut output_writer);
 
             /* Try to compile output */
             let output = process::Command::new("clang")
-                .args(vec![output_ll.as_str(), "-o", output_elf.as_str()])
+                .args(&[output_ll.as_str(), "-o", output_elf.as_str()])
                 .stderr(process::Stdio::piped())
                 .output();
             assert!(output.is_ok());
@@ -65,18 +76,19 @@ macro_rules! compile_and_execute_ir {
 
             /* Try to run binary */
             let output = process::Command::new(output_elf)
-                .args($args)
+                .args(args)
                 .stderr(process::Stdio::piped())
                 .output();
             assert!(output.is_ok());
             let output = output.unwrap();
 
             /* Check exit status */
+            let exit_status = output.status.code().unwrap();
             assert!(
-                output.status.code().unwrap() == $exit_status,
+                exit_status == expected_exit_status,
                 "Expected exit status: {} - Got: {}",
-                $exit_status,
-                output.status.code().unwrap()
+                expected_exit_status,
+                exit_status
             );
 
             /* Check output on stderr */
@@ -86,10 +98,18 @@ macro_rules! compile_and_execute_ir {
             }
             let mut got_output = got_output.split('\n').into_iter();
 
-            let expected_output_file = fs::File::open(&path::Path::new(
-                format!("tests_inputs/{}/stdout.txt", stringify!($test_name)).as_str(),
-            ))
-            .unwrap();
+            let expected_output_file = match version {
+                Some(version) => fs::File::open(&path::Path::new(&format!(
+                    "tests_inputs/{}_{}/stdout.txt",
+                    test_name, version
+                )))
+                .unwrap(),
+                None => fs::File::open(&path::Path::new(&format!(
+                    "tests_inputs/{}/stdout.txt",
+                    test_name
+                )))
+                .unwrap(),
+            };
             let expected_output_file_reader = io::BufReader::new(expected_output_file);
             let mut expected_output = expected_output_file_reader.lines().map(|l| l.unwrap());
 
@@ -112,502 +132,459 @@ macro_rules! compile_and_execute_ir {
         }
     };
 }
+
+compile_and_execute_ir!(validate_ir_main_return_0, main_return_0, None, &[], 0);
+
 compile_and_execute_ir!(
     validate_ir_main_add_signed_overflow,
     main_add_signed_overflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     254
 );
-compile_and_execute_ir!(
-    validate_ir_main_add_signed,
-    main_add_signed,
-    Vec::<String>::new(),
-    18
-);
+compile_and_execute_ir!(validate_ir_main_add_signed, main_add_signed, None, &[], 18);
 compile_and_execute_ir!(
     validate_ir_main_add_signed_underflow,
     main_add_signed_underflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     0
 );
 compile_and_execute_ir!(
     validate_ir_main_add_unsigned_overflow,
     main_add_unsigned_overflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     254
 );
 compile_and_execute_ir!(
     validate_ir_main_add_unsigned,
     main_add_unsigned,
-    Vec::<String>::new(),
+    None,
+    &[],
     66
 );
 
-compile_and_execute_ir!(validate_ir_main_and, main_and, Vec::<String>::new(), 2);
-compile_and_execute_ir!(
-    validate_ir_main_array_sum,
-    main_array_sum,
-    Vec::<String>::new(),
-    10
-);
-compile_and_execute_ir!(
-    validate_ir_main_ashr_signed,
-    main_ashr_signed,
-    Vec::<String>::new(),
-    2
-);
-compile_and_execute_ir!(
-    validate_ir_main_bubble_sort,
-    main_bubble_sort,
-    Vec::<String>::new(),
-    3
-);
+compile_and_execute_ir!(validate_ir_main_and, main_and, None, &[], 2);
+compile_and_execute_ir!(validate_ir_main_array_sum, main_array_sum, None, &[], 10);
+compile_and_execute_ir!(validate_ir_main_ashr_signed, main_ashr_signed, None, &[], 2);
+compile_and_execute_ir!(validate_ir_main_bubble_sort, main_bubble_sort, None, &[], 3);
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_eq_neg_one_neg_one,
     main_cmp_signed_eq_neg_one_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_eq_one_one,
     main_cmp_signed_eq_one_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_eq_zero_zero,
     main_cmp_signed_eq_zero_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_gt_one_zero,
     main_cmp_signed_gt_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_lt_neg_one_one,
     main_cmp_signed_lt_neg_one_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_lt_neg_one_zero,
     main_cmp_signed_lt_neg_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_lt_zero_one,
     main_cmp_signed_lt_zero_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_neg_one_one,
     main_cmp_signed_ne_neg_one_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_neg_one_zero,
     main_cmp_signed_ne_neg_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_one_neg_one,
     main_cmp_signed_ne_one_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_one_zero,
     main_cmp_signed_ne_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_zero_neg_one,
     main_cmp_signed_ne_zero_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_zero_one,
     main_cmp_signed_ne_zero_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_eq_neg_one_neg_one,
     main_cmp_unsigned_eq_neg_one_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_eq_one_one,
     main_cmp_unsigned_eq_one_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_eq_zero_zero,
     main_cmp_unsigned_eq_zero_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_gt_neg_one_one,
     main_cmp_unsigned_gt_neg_one_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_gt_neg_one_zero,
     main_cmp_unsigned_gt_neg_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_gt_one_zero,
     main_cmp_unsigned_gt_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_lt_one_neg_one,
     main_cmp_unsigned_lt_one_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_lt_zero_neg_one,
     main_cmp_unsigned_lt_zero_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_lt_zero_one,
     main_cmp_unsigned_lt_zero_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_neg_one_one,
     main_cmp_unsigned_ne_neg_one_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_neg_one_zero,
     main_cmp_unsigned_ne_neg_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_one_neg_one,
     main_cmp_unsigned_ne_one_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_one_zero,
     main_cmp_unsigned_ne_one_zero,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_zero_neg_one,
     main_cmp_unsigned_ne_zero_neg_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_zero_one,
     main_cmp_unsigned_ne_zero_one,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
-compile_and_execute_ir!(
-    validate_ir_main_fake_init,
-    main_fake_init,
-    Vec::<String>::new(),
-    2
-);
-compile_and_execute_ir!(
-    validate_ir_main_fibonacci,
-    main_fibonacci,
-    Vec::<String>::new(),
-    55
-);
-compile_and_execute_ir!(
-    validate_ir_main_fn_ptr,
-    main_fn_ptr,
-    Vec::<String>::new(),
-    42
-);
-compile_and_execute_ir!(
-    validate_ir_main_for_loop,
-    main_for_loop,
-    Vec::<String>::new(),
-    8
-);
+compile_and_execute_ir!(validate_ir_main_fake_init, main_fake_init, None, &[], 2);
+compile_and_execute_ir!(validate_ir_main_fibonacci, main_fibonacci, None, &[], 55);
+compile_and_execute_ir!(validate_ir_main_fn_ptr, main_fn_ptr, None, &[], 42);
+compile_and_execute_ir!(validate_ir_main_for_loop, main_for_loop, None, &[], 8);
 compile_and_execute_ir!(
     validate_ir_main_lshr_unsigned,
     main_lshr_unsigned,
-    Vec::<String>::new(),
+    None,
+    &[],
     2
 );
-compile_and_execute_ir!(
-    validate_ir_main_mul_signed,
-    main_mul_signed,
-    Vec::<String>::new(),
-    42
-);
+compile_and_execute_ir!(validate_ir_main_mul_signed, main_mul_signed, None, &[], 42);
 compile_and_execute_ir!(
     validate_ir_main_mul_signed_overflow,
     main_mul_signed_overflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     254
 );
 compile_and_execute_ir!(
     validate_ir_main_mul_signed_underflow,
     main_mul_signed_underflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     0
 );
 compile_and_execute_ir!(
     validate_ir_main_mul_unsigned,
     main_mul_unsigned,
-    Vec::<String>::new(),
+    None,
+    &[],
     42
 );
 compile_and_execute_ir!(
     validate_ir_main_mul_unsigned_overflow,
     main_mul_unsigned_overflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     254
 );
 compile_and_execute_ir!(
     validate_ir_main_nested_for_loop,
     main_nested_for_loop,
-    Vec::<String>::new(),
+    None,
+    &[],
     64
 );
-compile_and_execute_ir!(validate_ir_main_or, main_or, Vec::<String>::new(), 3);
-compile_and_execute_ir!(validate_ir_main_phi, main_phi, vec!["1"], 2);
+compile_and_execute_ir!(validate_ir_main_or, main_or, None, &[], 3);
+
+compile_and_execute_ir!(validate_ir_main_phi, main_phi, None, &["1"], 2);
+
 compile_and_execute_ir!(
     validate_ir_main_recursive_add,
     main_recursive_add,
-    Vec::<String>::new(),
+    None,
+    &[],
     66
 );
-compile_and_execute_ir!(
-    validate_ir_main_return_argc,
-    main_return_argc,
-    Vec::<String>::new(),
-    1
-);
+compile_and_execute_ir!(validate_ir_main_return_argc, main_return_argc, None, &[], 1);
 compile_and_execute_ir!(
     validate_ir_main_return_array_3,
     main_return_array_3,
-    vec!["1", "2", "3"],
+    None,
+    &["1", "2", "3"],
     3
 );
-compile_and_execute_ir!(
-    validate_ir_main_return_fn,
-    main_return_fn,
-    Vec::<String>::new(),
-    42
-);
+compile_and_execute_ir!(validate_ir_main_return_fn, main_return_fn, None, &[], 42);
 compile_and_execute_ir!(
     validate_ir_main_return_global_var,
     main_return_global_var,
-    Vec::<String>::new(),
+    None,
+    &[],
     69
 );
 compile_and_execute_ir!(
     validate_ir_main_return_if_argc,
     main_return_if_argc,
-    Vec::<String>::new(),
+    None,
+    &[],
     0
 );
-compile_and_execute_ir!(validate_ir_main_sdiv, main_sdiv, Vec::<String>::new(), 42);
-compile_and_execute_ir!(
-    validate_ir_main_shl_signed,
-    main_shl_signed,
-    Vec::<String>::new(),
-    32
-);
+compile_and_execute_ir!(validate_ir_main_sdiv, main_sdiv, None, &[], 42);
+compile_and_execute_ir!(validate_ir_main_shl_signed, main_shl_signed, None, &[], 32);
 compile_and_execute_ir!(
     validate_ir_main_shl_unsigned,
     main_shl_unsigned,
-    Vec::<String>::new(),
+    None,
+    &[],
     32
 );
-compile_and_execute_ir!(validate_ir_main_srem, main_srem, Vec::<String>::new(), 2);
-compile_and_execute_ir!(
-    validate_ir_main_struct_sum,
-    main_struct_sum,
-    Vec::<String>::new(),
-    10
-);
-compile_and_execute_ir!(
-    validate_ir_main_sub_signed,
-    main_sub_signed,
-    Vec::<String>::new(),
-    18
-);
+compile_and_execute_ir!(validate_ir_main_srem, main_srem, None, &[], 2);
+compile_and_execute_ir!(validate_ir_main_struct_sum, main_struct_sum, None, &[], 10);
+compile_and_execute_ir!(validate_ir_main_sub_signed, main_sub_signed, None, &[], 18);
 compile_and_execute_ir!(
     validate_ir_main_sub_signed_overflow,
     main_sub_signed_overflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 compile_and_execute_ir!(
     validate_ir_main_sub_signed_underflow,
     main_sub_signed_underflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     255
 );
 compile_and_execute_ir!(
     validate_ir_main_sub_unsigned,
     main_sub_unsigned,
-    Vec::<String>::new(),
+    None,
+    &[],
     18
 );
 compile_and_execute_ir!(
     validate_ir_main_sub_unsigned_underflow,
     main_sub_unsigned_underflow,
-    Vec::<String>::new(),
+    None,
+    &[],
     255
 );
-compile_and_execute_ir!(
-    validate_ir_main_switch,
-    main_switch,
-    Vec::<String>::new(),
-    42
-);
-compile_and_execute_ir!(validate_ir_main_udiv, main_udiv, Vec::<String>::new(), 42);
-compile_and_execute_ir!(validate_ir_main_urem, main_urem, Vec::<String>::new(), 2);
+compile_and_execute_ir!(validate_ir_main_switch, main_switch, None, &[], 42);
+compile_and_execute_ir!(validate_ir_main_udiv, main_udiv, None, &[], 42);
+compile_and_execute_ir!(validate_ir_main_urem, main_urem, None, &[], 2);
 compile_and_execute_ir!(
     validate_ir_main_variadic_add_mul,
     main_variadic_add_mul,
-    Vec::<String>::new(),
+    None,
+    &[],
     15
 );
 compile_and_execute_ir!(
     validate_ir_main_variadic_fn,
     main_variadic_fn,
-    Vec::<String>::new(),
+    None,
+    &[],
     36
 );
-compile_and_execute_ir!(validate_ir_main_xor, main_xor, Vec::<String>::new(), 3);
+compile_and_execute_ir!(validate_ir_main_xor, main_xor, None, &[], 3);
 compile_and_execute_ir!(
     validate_ir_printf_hello_world,
     printf_hello_world,
-    Vec::<String>::new(),
+    None,
+    &[],
     0
 );
-compile_and_execute_ir!(
-    validate_ir_printf_integer,
-    printf_integer,
-    Vec::<String>::new(),
-    0
-);
-compile_and_execute_ir!(validate_ir_strcmp_eq, strcmp_eq, Vec::<String>::new(), 0);
-compile_and_execute_ir!(validate_ir_strcmp_ne, strcmp_ne, Vec::<String>::new(), 1);
-compile_and_execute_ir!(validate_ir_strlen, strlen, Vec::<String>::new(), 12);
+
+compile_and_execute_ir!(validate_ir_printf_integer, printf_integer, None, &[], 0);
+
+compile_and_execute_ir!(validate_ir_strcmp_eq, strcmp_eq, None, &[], 0);
+
+compile_and_execute_ir!(validate_ir_strcmp_ne, strcmp_ne, None, &[], 1);
+
+compile_and_execute_ir!(validate_ir_strlen, strlen, None, &[], 12);
+
 compile_and_execute_ir!(
     validate_ir_write_shared_library,
     write_shared_library,
-    Vec::<String>::new(),
+    None,
+    &[],
     13
 );
-compile_and_execute_ir!(
-    validate_ir_external_var,
-    external_var,
-    Vec::<String>::new(),
-    0
-);
+compile_and_execute_ir!(validate_ir_external_var, external_var, None, &[], 0);
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 compile_and_execute_ir!(
     validate_ir_main_x86_inline_assembler,
     main_x86_inline_assembler,
-    Vec::<String>::new(),
+    None,
+    &[],
     42
 );
 
 compile_and_execute_ir!(
     validate_ir_main_store_ce_cast,
     main_store_ce_cast,
-    Vec::<String>::new(),
+    None,
+    &[],
     1
 );
 
-compile_and_execute_ir!(
-    validate_ir_main_ret_ce_cast,
-    main_ret_ce_cast,
-    Vec::<String>::new(),
-    1
-);
+compile_and_execute_ir!(validate_ir_main_ret_ce_cast, main_ret_ce_cast, None, &[], 1);
 
 #[cfg(target_arch = "x86_64")]
-compile_and_execute_ir!(
-    validate_ir_main_x86_cpuid,
-    main_x86_cpuid,
-    Vec::<String>::new(),
-    1
-);
+compile_and_execute_ir!(validate_ir_main_x86_cpuid, main_x86_cpuid, None, &[], 1);
 
-compile_and_execute_ir!(
-    validate_ir_main_spinlock,
-    main_spinlock,
-    Vec::<String>::new(),
-    1
-);
+compile_and_execute_ir!(validate_ir_main_spinlock, main_spinlock, None, &[], 1);
 
-compile_and_execute_ir!(
-    validate_ir_main_atomic_add,
-    main_atomic_add,
-    Vec::<String>::new(),
-    1
-);
+compile_and_execute_ir!(validate_ir_main_atomic_add, main_atomic_add, None, &[], 1);
 
 compile_and_execute_ir!(
     validate_ir_main_global_zero_array,
     main_global_zero_array,
-    Vec::<String>::new(),
+    None,
+    &[],
     128
 );
 
-compile_and_execute_ir!(
-    validate_ir_main_module_asm,
-    main_module_asm,
-    Vec::<String>::new(),
-    24
-);
+compile_and_execute_ir!(validate_ir_main_module_asm, main_module_asm, None, &[], 24);
 
 compile_and_execute_ir!(
     validate_ir_main_special_section,
     main_special_section,
-    Vec::<String>::new(),
+    None,
+    &[],
     42
 );
 
 compile_and_execute_ir!(
     validate_ir_main_atomic_store,
     main_atomic_store,
-    Vec::<String>::new(),
+    None,
+    &[],
     42
 );
 
 compile_and_execute_ir!(
     validate_ir_main_atomic_load,
     main_atomic_load,
-    Vec::<String>::new(),
+    None,
+    &[],
     42 * 3
 );
