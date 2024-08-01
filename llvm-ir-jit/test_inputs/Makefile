@@ -23,6 +23,7 @@ C_SRCS = \
 	main_if_else \
 	main_int_ptr_casts \
 	main_mul \
+	main_large_intermediate \
 	main_or \
 	main_phi \
 	main_ptr_constants \
