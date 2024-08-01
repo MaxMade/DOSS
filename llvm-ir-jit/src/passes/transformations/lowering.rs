@@ -274,6 +274,51 @@ impl LoweringPass {
         }
     }
 
+    fn resolve_constant_immediate(&mut self, ty: LLVMTypeRef, value: isize) -> Operand {
+        if let llvm_ir_parser::bitcode::r#type::Type::Integer { width } = ty.as_ref() {
+            let width = *width;
+            let immediate = match width {
+                1 => Operand::Immediate(Immediate::Imm8(value as u8)),
+                8 => Operand::Immediate(Immediate::Imm8(value as u8)),
+                16 => Operand::Immediate(Immediate::Imm16(value as u16)),
+                32 => Operand::Immediate(Immediate::Imm32(value as u32)),
+                64 => Operand::Immediate(Immediate::Imm64(value as u64)),
+                _ => panic!(),
+            };
+
+            // Check if an temporary variable is necessary
+            let value = value as u64;
+            let num_supported_bits = arch::SUPPORTED_IMMEDIATE_SIZE_INSTRUCTIONS * 8; // e.g.: 32
+            if width > num_supported_bits {
+                if arch::SUPPORTED_IMMEDIATE_SIGN_EXTENSION {
+                    let num_bits = arch::WORD_SIZE * 8; // e.g.: 64
+                    let num_sign_bits = num_bits - num_supported_bits + 1; // e.g.: 64 - 32 + 1 = 33
+                    let num_rem_bits = num_bits - num_sign_bits; // e.g.: 64 - 33 = 31
+                    let sign_bits = value >> num_rem_bits;
+                    let sign_mask = (1 << num_sign_bits) - 1;
+
+                    // Check if sign extendible
+                    if sign_bits ^ sign_mask == 0 || sign_bits ^ sign_mask == sign_mask {
+                        return immediate;
+                    }
+                }
+
+                // Generate intermediate MOV
+                let tmp = Operand::VirtualRegister(
+                    self.curr_function_mut()
+                        .allocate_virtual_register(arch::WORD_SIZE as u32),
+                );
+                let mov = Instruction::Mov(Mov::new(immediate, tmp.clone()));
+                self.curr_function_mut().append_instruction(mov);
+                return tmp;
+            }
+
+            return immediate;
+        }
+
+        panic!();
+    }
+
     fn resolve_static_constant_immediate(&mut self, ty: LLVMTypeRef, value: isize) -> Operand {
         if let llvm_ir_parser::bitcode::r#type::Type::Integer { width } = ty.as_ref() {
             match width {
@@ -382,7 +427,7 @@ impl LoweringPass {
                 self.resolve_static_constant_null(ty.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
-                self.resolve_static_constant_immediate(ty.clone(), *value)
+                self.resolve_constant_immediate(ty.clone(), *value)
             }
             llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
