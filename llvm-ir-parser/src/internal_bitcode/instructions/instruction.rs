@@ -13,7 +13,7 @@ use crate::internal_bitcode::instructions::br;
 use crate::internal_bitcode::instructions::call;
 use crate::internal_bitcode::instructions::cast_op;
 use crate::internal_bitcode::instructions::cmpxchg;
-use crate::internal_bitcode::instructions::debug_loc;
+use crate::internal_bitcode::instructions::debug_loc::DebugLoc;
 use crate::internal_bitcode::instructions::declare_blocks;
 use crate::internal_bitcode::instructions::extract_val;
 use crate::internal_bitcode::instructions::gep;
@@ -94,8 +94,6 @@ pub enum Instruction {
     /// ```
     /// See [`call` Instruction](https://llvm.org/docs/LangRef.html#call-instruction).
     Call(call::Call),
-    /// The `debugLoc` pseudo-instruction marks the debug location for the next instructions.
-    DebugLoc(debug_loc::DebugLoc),
     /// ICmp instruction.
     ///
     /// The ‘icmp’ instruction returns a boolean value or a vector of boolean values based on comparison of its two integer, integer vector, pointer, or pointer vector operands.
@@ -334,7 +332,6 @@ impl Display for Instruction {
             Instruction::Load(entry) => write!(f, "{}", entry),
             Instruction::Ret(entry) => write!(f, "{}", entry),
             Instruction::Call(entry) => write!(f, "{}", entry),
-            Instruction::DebugLoc(entry) => write!(f, "{}", entry),
             Instruction::ICmp(entry) => write!(f, "{}", entry),
             Instruction::Br(entry) => write!(f, "{}", entry),
             Instruction::BinOp(entry) => write!(f, "{}", entry),
@@ -702,14 +699,13 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::opcode::FunctionCode::DebugLocAgain | codes::opcode::FunctionCode::DebugLoc => {
                 if !self.ignore_metadata {
-                    let _: PhantomData<debug_loc::DebugLoc> =
-                        match self.process_unabbrev_record(record) {
-                            Ok(marker) => marker,
-                            Err(error) => {
-                                log::error!("Unable to process debugLoc instruction: {}", error);
-                                return Err(error);
-                            }
-                        };
+                    let _: PhantomData<DebugLoc> = match self.process_unabbrev_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process DebugLoc instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
                 }
 
                 return Ok(PhantomData::default());
@@ -869,7 +865,6 @@ impl ProgramCounter for Instruction {
             Instruction::Load(instr) => instr.get_pc(),
             Instruction::Ret(instr) => instr.get_pc(),
             Instruction::Call(instr) => instr.get_pc(),
-            Instruction::DebugLoc(instr) => instr.get_pc(),
             Instruction::ICmp(instr) => instr.get_pc(),
             Instruction::Br(instr) => instr.get_pc(),
             Instruction::BinOp(instr) => instr.get_pc(),
@@ -894,7 +889,6 @@ impl ProgramCounter for Instruction {
             Instruction::Load(instr) => instr.set_pc(pc),
             Instruction::Ret(instr) => instr.set_pc(pc),
             Instruction::Call(instr) => instr.set_pc(pc),
-            Instruction::DebugLoc(instr) => instr.set_pc(pc),
             Instruction::ICmp(instr) => instr.set_pc(pc),
             Instruction::Br(instr) => instr.set_pc(pc),
             Instruction::BinOp(instr) => instr.set_pc(pc),
@@ -921,7 +915,6 @@ impl TerminatorInstruction for Instruction {
             Instruction::Load(instr) => instr.is_terminator(),
             Instruction::Ret(instr) => instr.is_terminator(),
             Instruction::Call(instr) => instr.is_terminator(),
-            Instruction::DebugLoc(instr) => instr.is_terminator(),
             Instruction::ICmp(instr) => instr.is_terminator(),
             Instruction::Br(instr) => instr.is_terminator(),
             Instruction::BinOp(instr) => instr.is_terminator(),
@@ -948,7 +941,6 @@ impl AtomicInstruction for Instruction {
             Instruction::Load(instr) => instr.is_atomic(),
             Instruction::Ret(instr) => instr.is_atomic(),
             Instruction::Call(instr) => instr.is_atomic(),
-            Instruction::DebugLoc(instr) => instr.is_atomic(),
             Instruction::ICmp(instr) => instr.is_atomic(),
             Instruction::Br(instr) => instr.is_atomic(),
             Instruction::BinOp(instr) => instr.is_atomic(),
@@ -975,7 +967,6 @@ impl UnaryInstruction for Instruction {
             Instruction::Load(instr) => instr.is_unary(),
             Instruction::Ret(instr) => instr.is_unary(),
             Instruction::Call(instr) => instr.is_unary(),
-            Instruction::DebugLoc(instr) => instr.is_unary(),
             Instruction::ICmp(instr) => instr.is_unary(),
             Instruction::Br(instr) => instr.is_unary(),
             Instruction::BinOp(instr) => instr.is_unary(),
@@ -1000,7 +991,6 @@ impl UnaryInstruction for Instruction {
             Instruction::Load(instr) => instr.get_src_operand(),
             Instruction::Ret(instr) => instr.get_src_operand(),
             Instruction::Call(instr) => instr.get_src_operand(),
-            Instruction::DebugLoc(instr) => instr.get_src_operand(),
             Instruction::ICmp(instr) => instr.get_src_operand(),
             Instruction::Br(instr) => instr.get_src_operand(),
             Instruction::BinOp(instr) => instr.get_src_operand(),
@@ -1027,7 +1017,6 @@ impl BinaryInstruction for Instruction {
             Instruction::Load(instr) => instr.is_binary(),
             Instruction::Ret(instr) => instr.is_binary(),
             Instruction::Call(instr) => instr.is_binary(),
-            Instruction::DebugLoc(instr) => instr.is_binary(),
             Instruction::ICmp(instr) => instr.is_binary(),
             Instruction::Br(instr) => instr.is_binary(),
             Instruction::BinOp(instr) => instr.is_binary(),
@@ -1052,7 +1041,6 @@ impl BinaryInstruction for Instruction {
             Instruction::Load(instr) => instr.get_left_operand(),
             Instruction::Ret(instr) => instr.get_left_operand(),
             Instruction::Call(instr) => instr.get_left_operand(),
-            Instruction::DebugLoc(instr) => instr.get_left_operand(),
             Instruction::ICmp(instr) => instr.get_left_operand(),
             Instruction::Br(instr) => instr.get_left_operand(),
             Instruction::BinOp(instr) => instr.get_left_operand(),
@@ -1077,7 +1065,6 @@ impl BinaryInstruction for Instruction {
             Instruction::Load(instr) => instr.get_right_operand(),
             Instruction::Ret(instr) => instr.get_right_operand(),
             Instruction::Call(instr) => instr.get_right_operand(),
-            Instruction::DebugLoc(instr) => instr.get_right_operand(),
             Instruction::ICmp(instr) => instr.get_right_operand(),
             Instruction::Br(instr) => instr.get_right_operand(),
             Instruction::BinOp(instr) => instr.get_right_operand(),
@@ -1104,7 +1091,6 @@ impl HasDestinationOperand for Instruction {
             Instruction::Load(instr) => instr.has_result(),
             Instruction::Ret(instr) => instr.has_result(),
             Instruction::Call(instr) => instr.has_result(),
-            Instruction::DebugLoc(instr) => instr.has_result(),
             Instruction::ICmp(instr) => instr.has_result(),
             Instruction::Br(instr) => instr.has_result(),
             Instruction::BinOp(instr) => instr.has_result(),
@@ -1129,7 +1115,6 @@ impl HasDestinationOperand for Instruction {
             Instruction::Load(instr) => instr.get_destination_operand(),
             Instruction::Ret(instr) => instr.get_destination_operand(),
             Instruction::Call(instr) => instr.get_destination_operand(),
-            Instruction::DebugLoc(instr) => instr.get_destination_operand(),
             Instruction::ICmp(instr) => instr.get_destination_operand(),
             Instruction::Br(instr) => instr.get_destination_operand(),
             Instruction::BinOp(instr) => instr.get_destination_operand(),

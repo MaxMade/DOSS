@@ -1,6 +1,7 @@
 //! Resolve operands.
 
 use crate::bitcode;
+use crate::bitcode::metadata::MetadataID;
 use crate::bitcode::metadata::MetadataRef;
 
 use crate::internal_bitcode;
@@ -28,7 +29,7 @@ impl BitcodeResolver {
 
         let reference: MetadataRef = match &*internal_reference.as_ref() {
             internal_bitcode::blocks::metadata::Metadata::Uninitialized => {
-                bitcode::reference::Reference::new(bitcode::metadata::Metadata::Uninitialized)
+                panic!("There must be no uninitialized reference while resolving!")
             }
             internal_bitcode::blocks::metadata::Metadata::String { string } => {
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::String {
@@ -55,6 +56,7 @@ impl BitcodeResolver {
                 global_variables,
                 imported_entries,
             } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::CompileUnit {
+                id: MetadataID::new(),
                 source_language: source_language.clone(),
                 file_name: self.resolve_metadata(file_name.clone()),
                 producer: self.resolve_metadata(producer.clone()),
@@ -91,6 +93,7 @@ impl BitcodeResolver {
                 checksum,
                 source,
             } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::File {
+                id: MetadataID::new(),
                 distinct: *distinct,
                 file: self.resolve_metadata(file.clone()),
                 directory: self.resolve_metadata(directory.clone()),
@@ -106,6 +109,7 @@ impl BitcodeResolver {
             }),
             internal_bitcode::blocks::metadata::Metadata::Node { distinct, values } => {
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Node {
+                    id: MetadataID::new(),
                     distinct: distinct.clone(),
                     values: values
                         .iter()
@@ -117,6 +121,7 @@ impl BitcodeResolver {
             internal_bitcode::blocks::metadata::Metadata::Name { .. } => todo!(),
             internal_bitcode::blocks::metadata::Metadata::NamedNode { values } => {
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::NamedNode {
+                    id: MetadataID::new(),
                     values: values
                         .iter()
                         .cloned()
@@ -124,12 +129,165 @@ impl BitcodeResolver {
                         .collect(),
                 })
             }
-            internal_bitcode::blocks::metadata::Metadata::Subprogram { .. } => todo!(),
-            internal_bitcode::blocks::metadata::Metadata::BasicType { .. } => todo!(),
-            internal_bitcode::blocks::metadata::Metadata::DerivedType { .. } => todo!(),
-            internal_bitcode::blocks::metadata::Metadata::SubroutineType { .. } => todo!(),
-            internal_bitcode::blocks::metadata::Metadata::LocalVariable { .. } => todo!(),
-            internal_bitcode::blocks::metadata::Metadata::Expression { .. } => todo!(),
+            internal_bitcode::blocks::metadata::Metadata::Subprogram {
+                distinct,
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::Subprogram {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                scope: self.resolve_metadata(scope.clone()),
+                name: self.resolve_metadata(name.clone()),
+                linkage_name: linkage_name
+                    .as_ref()
+                    .map(|linkage_name| self.resolve_metadata(linkage_name.clone())),
+                file: file
+                    .as_ref()
+                    .map(|file| self.resolve_metadata(file.clone())),
+                line: *line,
+                ty: ty.as_ref().map(|ty| self.resolve_metadata(ty.clone())),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::BasicType {
+                distinct,
+                tag,
+                name,
+                size,
+                alignment,
+                encoding,
+                debug_info_flag,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::BasicType {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                tag: tag.clone(),
+                name: self.resolve_metadata(name.clone()),
+                size: *size,
+                alignment: *alignment,
+                encoding: encoding.clone(),
+                debug_info_flag: debug_info_flag.clone(),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::DerivedType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_ty,
+                size,
+                alignment,
+                offset,
+                debug_info_flag,
+                extra_data,
+                address_space,
+                annotations,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::DerivedType {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                tag: tag.clone(),
+                name: name
+                    .as_ref()
+                    .map(|name| self.resolve_metadata(name.clone())),
+                file: file
+                    .as_ref()
+                    .map(|file| self.resolve_metadata(file.clone())),
+                line: *line,
+                scope: scope
+                    .as_ref()
+                    .map(|scope| self.resolve_metadata(scope.clone())),
+                base_ty: base_ty
+                    .as_ref()
+                    .map(|base_ty| self.resolve_metadata(base_ty.clone())),
+                size: *size,
+                alignment: *alignment,
+                offset: *offset,
+                debug_info_flag: debug_info_flag.clone(),
+                extra_data: extra_data
+                    .as_ref()
+                    .map(|extra_data| self.resolve_metadata(extra_data.clone())),
+                address_space: address_space.clone(),
+                annotations: annotations
+                    .as_ref()
+                    .map(|annotations| self.resolve_metadata(annotations.clone())),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::SubroutineType {
+                distinct,
+                debug_info_flag,
+                ty,
+                cc,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::SubroutineType {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                debug_info_flag: debug_info_flag.clone(),
+                ty: self.resolve_metadata(ty.clone()),
+                cc: cc.clone(),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::LocalVariable {
+                distinct,
+                scope,
+                name,
+                arg_nr,
+                file,
+                line,
+                ty,
+                debug_info_flag,
+                alignment,
+                annotations,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::LocalVariable {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                scope: scope
+                    .as_ref()
+                    .map(|scope| self.resolve_metadata(scope.clone())),
+                name: self.resolve_metadata(name.clone()),
+                arg_nr: *arg_nr,
+                file: file
+                    .as_ref()
+                    .map(|file| self.resolve_metadata(file.clone())),
+                line: *line,
+                ty: ty.as_ref().map(|ty| self.resolve_metadata(ty.clone())),
+                debug_info_flag: debug_info_flag.clone(),
+                alignment: *alignment,
+                annotations: annotations
+                    .as_ref()
+                    .map(|annotations| self.resolve_metadata(annotations.clone())),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::Expression { distinct } => {
+                bitcode::reference::Reference::new(bitcode::metadata::Metadata::Expression {
+                    distinct: *distinct,
+                })
+            }
+            internal_bitcode::blocks::metadata::Metadata::LexicalBlock {
+                distinct,
+                scope,
+                file,
+                line,
+                column,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::LexicalBlock {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                scope: scope
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                file: file
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                line: *line,
+                column: *column,
+            }),
+            internal_bitcode::blocks::metadata::Metadata::DebugLocation {
+                line,
+                column,
+                scope,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::DebugLocation {
+                id: MetadataID::new(),
+                line: *line,
+                column: *column,
+                scope: self.resolve_metadata(scope.clone()),
+            }),
         };
 
         let previous = self.metadata.insert(

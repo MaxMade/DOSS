@@ -194,11 +194,6 @@ pub struct BitcodeReader<'a> {
     /// Each function block may add new operands such as constants or local variables to the global
     /// operands stack. Upon exit, the operand stack must be cleaned up.
     pub(crate) operands_len_stack: Vec<usize>,
-    /// **Internal** stack of metadata lengths.
-    ///
-    /// Each function block may add new metadatato to the global metadata stack. Upon exit, the
-    /// metadata stack must be cleaned up.
-    pub(crate) metadata_len_stack: Vec<usize>,
     /// **Internal** map of abbreviation definition within `BLOCKINFO`.
     ///
     /// While application-specific abbreviation definition are normally only visible in its
@@ -309,7 +304,6 @@ impl<'a> BitcodeReader<'a> {
             current_name_struct_type: None,
             current_operand_idx: 0,
             operands_len_stack: vec![],
-            metadata_len_stack: vec![],
             global_abbreviation_definitions_map: BTreeMap::new(),
             block_info_target: None,
             attribute_group_table: BTreeMap::new(),
@@ -891,7 +885,6 @@ impl<'a> BitcodeReader<'a> {
         );
         if codes::block_id::BlockID::Function == block_id {
             self.operands_len_stack.push(self.current_operand_idx);
-            self.metadata_len_stack.push(self.metadata.len());
         }
 
         /* Update abbreviation abbreviation definitions */
@@ -1048,14 +1041,6 @@ impl<'a> BitcodeReader<'a> {
                 self.operands.pop();
             }
             self.current_operand_idx = self.operands.len();
-
-            /* Pop old metadata from global metadata stack */
-            let old_metadata_len = self.metadata_len_stack.pop().unwrap();
-            while self.metadata.len() > old_metadata_len {
-                self.metadata.pop();
-            }
-
-            self.current_metadata_idx = self.metadata.len();
         }
 
         Ok(())

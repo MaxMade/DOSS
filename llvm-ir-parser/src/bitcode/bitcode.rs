@@ -185,5 +185,10 @@ impl DumpIR for Bitcode {
         for function in self.declared_functions.iter().map(|e| e.as_ref()) {
             function.dump_ir(writer);
         }
+
+        /* Dump Metadata */
+        for metadata in self.metadata.iter() {
+            metadata.dump_ir(writer);
+        }
     }
 }

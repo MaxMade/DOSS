@@ -2,24 +2,40 @@
 
 use alloc::string::ToString;
 use core::fmt::Display;
+use core::sync::atomic::AtomicUsize;
+use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::bitcode::bitcode::DumpIR;
 use crate::bitcode::operand;
+use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
 use crate::parser::codes;
+use crate::parser::codes::debug_info_code::Flag;
+
+/// Unique identifier for each [`Metadata`] entry.
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
+pub struct MetadataID(usize);
+
+impl Display for MetadataID {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "!{}", self.0)
+    }
+}
+
+impl MetadataID {
+    /// Create an new, unique [`MetadataID`].
+    pub fn new() -> MetadataID {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        Self(COUNTER.fetch_add(1, AtomicOrdering::Relaxed))
+    }
+}
 
 /// Metadata value
 #[derive(Debug, PartialEq, Clone)]
 pub enum Metadata {
-    /// Uninitialized Metadata Value.
-    ///
-    /// The LLVM specification allows forward-references to (yet) non-existing metadata values. Therefore,
-    /// the parser will make use of this special value type to resolve the actual target at some
-    /// later point where all values are known.
-    Uninitialized,
-
     /// Single entry of metadata strings list.
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2140).
@@ -40,6 +56,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
     CompileUnit {
+        /// Unique identifier
+        id: MetadataID,
         /// Programming Source Language.
         source_language: codes::dwarf_code::Language,
         /// File name.
@@ -72,6 +90,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1607`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1607).
     File {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// File name.
@@ -90,6 +110,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
     Node {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Entries within surrounding node.
@@ -106,6 +128,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
     NamedNode {
+        /// Unique identifier
+        id: MetadataID,
         /// Values for named node.
         values: Vec<MetadataRef>,
     },
@@ -114,6 +138,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1660`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1660).
     Subprogram {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Function scope.
@@ -134,6 +160,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1406`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1406).
     BasicType {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Basic type tag.
@@ -154,6 +182,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1443`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1443).
     DerivedType {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Basic type tag.
@@ -167,7 +197,7 @@ pub enum Metadata {
         /// Scope of definition.
         scope: Option<MetadataRef>,
         /// Base type.
-        base_type: Option<MetadataRef>,
+        base_ty: Option<MetadataRef>,
         /// Size of type.
         size: usize,
         /// Alignment of type.
@@ -188,6 +218,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1568`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1568).
     SubroutineType {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Auxiliary information related to type.
@@ -202,6 +234,8 @@ pub enum Metadata {
     ///
     /// See [`MetadataLoader.cpp#L1969`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1969).
     LocalVariable {
+        /// Unique identifier
+        id: MetadataID,
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Definition scope.
@@ -231,16 +265,73 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
     },
+
+    /// Debug lexical block.
+    ///
+    /// See [`MetadataLoader.cpp#L1770`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1770).
+    LexicalBlock {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Definition scope.
+        scope: Option<MetadataRef>,
+        /// File name.
+        file: Option<MetadataRef>,
+        /// Line number.
+        line: usize,
+        /// Column number.
+        column: usize,
+    },
+
+    /// Debugging location.
+    ///
+    /// TODO: Add reference
+    DebugLocation {
+        /// Unique identifier
+        id: MetadataID,
+        /// Line number.
+        line: usize,
+        /// Column number.
+        column: usize,
+        /// Scope.
+        scope: MetadataRef,
+    },
 }
 
-impl Eq for Metadata {}
-
-impl Display for Metadata {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+impl Metadata {
+    /// Try to get [`MetadataID`] from [`Metadata`].
+    pub fn id(&self) -> Option<MetadataID> {
         match self {
-            Metadata::Uninitialized => write!(f, "(uninitialized)"),
-            Metadata::String { string } => write!(f, "!\"{}\"", string),
-            Metadata::Value { value } => write!(f, "{}", value),
+            Metadata::String { .. } => None,
+            Metadata::Value { .. } => None,
+            Metadata::CompileUnit { id, .. } => Some(*id),
+            Metadata::File { id, .. } => Some(*id),
+            Metadata::Node { id, .. } => Some(*id),
+            Metadata::Name { .. } => None,
+            Metadata::NamedNode { id, .. } => Some(*id),
+            Metadata::Subprogram { id, .. } => Some(*id),
+            Metadata::BasicType { id, .. } => Some(*id),
+            Metadata::DerivedType { id, .. } => Some(*id),
+            Metadata::SubroutineType { id, .. } => Some(*id),
+            Metadata::LocalVariable { id, .. } => Some(*id),
+            Metadata::Expression { .. } => None,
+            Metadata::LexicalBlock { id, .. } => Some(*id),
+            Metadata::DebugLocation { id, .. } => Some(*id),
+        }
+    }
+}
+
+impl DumpIR for Metadata {
+    fn dump_ir(&self, writer: &mut dyn core::fmt::Write) {
+        match self.id() {
+            Some(id) => write!(writer, "{} = ", id).unwrap(),
+            None => return,
+        }
+
+        match self {
+            Metadata::String { string } => writeln!(writer, "\"{}\"", string).unwrap(),
+            Metadata::Value { value } => writeln!(writer, "{} {}", value.typed(), value).unwrap(),
             Metadata::CompileUnit {
                 source_language,
                 file_name,
@@ -255,6 +346,372 @@ impl Display for Metadata {
                 list_subprograms,
                 global_variables,
                 imported_entries,
+                ..
+            } => {
+                write!(writer, "distinct !DICompileUnit(").unwrap();
+                write!(
+                    writer,
+                    "language: {}, file: {}, producer: {}, isOptimized: {}",
+                    source_language,
+                    file_name.id().unwrap(),
+                    producer,
+                    optimized
+                )
+                .unwrap();
+                if let Some(flags) = flags {
+                    write!(writer, ", flags: {}", flags).unwrap();
+                }
+                write!(writer, ", runtimeVersion: {}", runtime_version).unwrap();
+                if let Some(split_debug_filename) = split_debug_filename {
+                    write!(writer, ", splitDebugFilename: {}", split_debug_filename).unwrap();
+                }
+                write!(writer, ", emissionKind: {}", emission_kind).unwrap();
+                if let Some(enum_types) = enum_types {
+                    write!(writer, ", enumTypes: {}", enum_types).unwrap();
+                }
+                if let Some(retained_types) = retained_types {
+                    write!(writer, ", retainedTypes: {}", retained_types).unwrap();
+                }
+                if let Some(list_subprograms) = list_subprograms {
+                    write!(writer, ", listSubprograms: {}", list_subprograms).unwrap();
+                }
+                if let Some(global_variables) = global_variables {
+                    write!(writer, ", globalVariables: {}", global_variables).unwrap();
+                }
+                if let Some(imported_entries) = imported_entries {
+                    write!(writer, ", importedEntries: {}", imported_entries).unwrap();
+                }
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::File {
+                distinct,
+                file,
+                directory,
+                checksum_kind,
+                checksum,
+                source,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(
+                    writer,
+                    "!DIFile(filename: {}, directory: {}",
+                    file, directory
+                )
+                .unwrap();
+                if let Some(checksum_kind) = checksum_kind {
+                    write!(writer, ", checksumkind: {}", checksum_kind).unwrap();
+                };
+                if let Some(checksum) = checksum {
+                    write!(writer, ", checksum: {}", checksum).unwrap();
+                };
+                if let Some(source) = source {
+                    write!(writer, ", source: {}", source).unwrap();
+                };
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::Node {
+                distinct, values, ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!{{").unwrap();
+                let num_values = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    match value.id() {
+                        Some(id) => write!(writer, "{}", id).unwrap(),
+                        None => {
+                            if let Metadata::String { .. } = value.as_ref() {
+                                write!(writer, "!{}", value).unwrap();
+                            } else {
+                                write!(writer, "{}", value).unwrap();
+                            }
+                        }
+                    }
+
+                    if i < num_values - 1 {
+                        write!(writer, ", ").unwrap();
+                    }
+                }
+                writeln!(writer, "}}").unwrap();
+            }
+            Metadata::Name { name } => write!(writer, "{}", name).unwrap(),
+            Metadata::NamedNode { values, .. } => {
+                write!(writer, "!{{").unwrap();
+                let num_values = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    match value.id() {
+                        Some(id) => write!(writer, "{}", id).unwrap(),
+                        None => {
+                            if let Metadata::String { .. } = value.as_ref() {
+                                write!(writer, "!{}", value).unwrap();
+                            } else {
+                                write!(writer, "{}", value).unwrap();
+                            }
+                        }
+                    }
+
+                    if i < num_values - 1 {
+                        write!(writer, ", ").unwrap();
+                    }
+                }
+                writeln!(writer, "}}").unwrap();
+            }
+            Metadata::Subprogram {
+                distinct,
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DISubprogram(name: {}", name).unwrap();
+                write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
+                if let Some(linkage_name) = linkage_name {
+                    write!(writer, ", linkageName: {}", linkage_name).unwrap();
+                }
+                if let Some(file) = file {
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
+                }
+                write!(writer, ", line: {}", line).unwrap();
+                if let Some(ty) = ty {
+                    write!(writer, ", type: {}", ty.id().unwrap()).unwrap();
+                }
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::BasicType {
+                distinct,
+                tag,
+                name,
+                size,
+                alignment,
+                encoding,
+                debug_info_flag,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DIBasicType(").unwrap();
+                write!(writer, "name: {}", name).unwrap();
+                match tag {
+                    codes::dwarf_code::Tag::Null => { /* Nothing to do here */ }
+                    _ => write!(writer, ", tag: {}", tag).unwrap(),
+                };
+                write!(writer, ", size: {}", size).unwrap();
+                if *alignment != 0 {
+                    write!(writer, ", alignment: {}", alignment).unwrap();
+                }
+                write!(writer, ", encoding: {}", encoding).unwrap();
+                if let Some(debug_info_flag) = debug_info_flag {
+                    match debug_info_flag {
+                        codes::debug_info_code::Flag::Zero => { /* Nothing to do here */ }
+                        _ => {
+                            write!(writer, ", debugInfoFlag: {}", debug_info_flag).unwrap();
+                        }
+                    }
+                }
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::DerivedType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_ty: base_type,
+                size,
+                alignment,
+                offset,
+                debug_info_flag,
+                extra_data,
+                address_space,
+                annotations,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DIDerivedType(").unwrap();
+                write!(writer, "tag: {}", tag).unwrap();
+                if let Some(name) = name {
+                    write!(writer, ", name: {}", name).unwrap();
+                }
+                if let Some(file) = file {
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
+                }
+                if *line != 0 {
+                    write!(writer, ", line: {}", line).unwrap();
+                }
+                if let Some(scope) = scope {
+                    write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
+                }
+                if let Some(base_type) = base_type {
+                    write!(writer, ", baseType: {}", base_type.id().unwrap()).unwrap();
+                }
+                if *size != 0 {
+                    write!(writer, ", size: {}", size).unwrap();
+                }
+                if *alignment != 0 {
+                    write!(writer, ", alignment: {}", alignment).unwrap();
+                }
+                if *offset != 0 {
+                    write!(writer, ", offset: {}", offset).unwrap();
+                }
+                match debug_info_flag {
+                    Some(debug_info_flag) if *debug_info_flag != Flag::Zero => {
+                        write!(writer, ", debugInfoFlag: {}", debug_info_flag).unwrap()
+                    }
+                    _ => { /* Nothing to do here! */ }
+                }
+                if let Some(extra_data) = extra_data {
+                    write!(writer, ", extra_data: {}", extra_data).unwrap();
+                }
+                if let Some(address_space) = address_space {
+                    write!(writer, ", address_space: {}", address_space).unwrap();
+                }
+                if let Some(annotations) = annotations {
+                    write!(writer, ", annotations: {}", annotations).unwrap();
+                }
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::SubroutineType {
+                distinct,
+                debug_info_flag,
+                ty,
+                cc,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DISubroutineType(").unwrap();
+                write!(writer, "types: {}", ty.id().unwrap()).unwrap();
+                match debug_info_flag {
+                    Some(debug_info_flag) if *debug_info_flag != Flag::Zero => {
+                        write!(writer, ", debugInfoFlag: {}", debug_info_flag).unwrap()
+                    }
+                    _ => { /* Nothing to do here! */ }
+                }
+                match cc {
+                    Some(cc) if *cc != 0 => write!(writer, ", callingconvention: {}", cc).unwrap(),
+                    _ => { /* Nothing to do here! */ }
+                }
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::LocalVariable {
+                distinct,
+                scope,
+                name,
+                arg_nr,
+                file,
+                line,
+                ty,
+                debug_info_flag,
+                alignment,
+                annotations,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DILocalVariable(").unwrap();
+                write!(writer, "name: {}", name).unwrap();
+                write!(writer, ", arg: {}", arg_nr).unwrap();
+                if let Some(scope) = scope {
+                    write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
+                }
+                if let Some(file) = file {
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
+                }
+                write!(writer, ", line: {}", line).unwrap();
+                if let Some(ty) = ty {
+                    write!(writer, ", type: {}", ty.id().unwrap()).unwrap();
+                }
+                if *debug_info_flag != Flag::Zero {
+                    write!(writer, ", debugInfoFlag: {}", debug_info_flag).unwrap();
+                }
+                if *alignment != 0 {
+                    write!(writer, ", alignment: {}", alignment).unwrap();
+                }
+                if let Some(annotations) = annotations {
+                    write!(writer, ", annotations: {}", annotations).unwrap();
+                }
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::Expression { distinct } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DIExpression").unwrap();
+            }
+            Metadata::LexicalBlock {
+                distinct,
+                scope,
+                file,
+                line,
+                column,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DILexicalBlock(").unwrap();
+                if let Some(scope) = scope {
+                    write!(writer, "scope: {}, ", scope.id().unwrap()).unwrap();
+                }
+                if let Some(file) = file {
+                    write!(writer, "file: {}, ", file.id().unwrap()).unwrap();
+                }
+                write!(writer, "line: {}, ", line).unwrap();
+                write!(writer, "column: {}", column).unwrap();
+                writeln!(writer, ")").unwrap();
+            }
+            Metadata::DebugLocation {
+                line,
+                column,
+                scope,
+                ..
+            } => {
+                write!(writer, "!DILocation(").unwrap();
+                write!(writer, "line: {}, ", line).unwrap();
+                write!(writer, "column: {}, ", column).unwrap();
+                write!(writer, "scope: {}", scope.id().unwrap()).unwrap();
+                writeln!(writer, ")").unwrap();
+            }
+        };
+    }
+}
+
+impl Display for Metadata {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Metadata::String { string } => write!(f, "\"{}\"", string),
+            Metadata::Value { value } => write!(f, "{} {}", value.typed(), value),
+            Metadata::CompileUnit {
+                source_language,
+                file_name,
+                producer,
+                optimized,
+                flags,
+                runtime_version,
+                split_debug_filename,
+                emission_kind,
+                enum_types,
+                retained_types,
+                list_subprograms,
+                global_variables,
+                imported_entries,
+                ..
             } => {
                 write!(f, "distinct !DICompileUnit(")?;
                 write!(
@@ -265,7 +722,7 @@ impl Display for Metadata {
                 if let Some(flags) = flags {
                     write!(f, ", flags: {}", flags)?;
                 }
-                write!(f, ", runtime_version: {}", runtime_version)?;
+                write!(f, ", runtimeVersion: {}", runtime_version)?;
                 if let Some(split_debug_filename) = split_debug_filename {
                     write!(f, ", splitDebugFilename: {}", split_debug_filename)?;
                 }
@@ -294,13 +751,14 @@ impl Display for Metadata {
                 checksum_kind,
                 checksum,
                 source,
+                ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DIFile(filename: {}, directory: {}", file, directory)?;
                 if let Some(checksum_kind) = checksum_kind {
-                    write!(f, ", checksum_kind: {}", checksum_kind)?;
+                    write!(f, ", checksumkind: {}", checksum_kind)?;
                 };
                 if let Some(checksum) = checksum {
                     write!(f, ", checksum: {}", checksum)?;
@@ -310,11 +768,13 @@ impl Display for Metadata {
                 };
                 write!(f, ")")
             }
-            Metadata::Node { distinct, values } => {
+            Metadata::Node {
+                distinct, values, ..
+            } => {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
-                write!(
+                writeln!(
                     f,
                     "!{{{}}}",
                     values
@@ -325,7 +785,7 @@ impl Display for Metadata {
                 )
             }
             Metadata::Name { name } => write!(f, "{}", name),
-            Metadata::NamedNode { values } => write!(
+            Metadata::NamedNode { values, .. } => writeln!(
                 f,
                 "!{{{}}}",
                 values
@@ -342,6 +802,7 @@ impl Display for Metadata {
                 file,
                 line,
                 ty,
+                ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
@@ -368,6 +829,7 @@ impl Display for Metadata {
                 alignment,
                 encoding,
                 debug_info_flag,
+                ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
@@ -379,7 +841,7 @@ impl Display for Metadata {
                     _ => write!(f, ", tag: {}", tag)?,
                 };
                 write!(f, ", size: {}", size)?;
-                if alignment != &0 {
+                if *alignment != 0 {
                     write!(f, ", alignment: {}", alignment)?;
                 }
                 write!(f, ", encoding: {}", encoding)?;
@@ -400,7 +862,7 @@ impl Display for Metadata {
                 file,
                 line,
                 scope,
-                base_type,
+                base_ty: base_type,
                 size,
                 alignment,
                 offset,
@@ -408,6 +870,7 @@ impl Display for Metadata {
                 extra_data,
                 address_space,
                 annotations,
+                ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
@@ -420,7 +883,7 @@ impl Display for Metadata {
                 if let Some(file) = file {
                     write!(f, ", file: {}", file)?;
                 }
-                if line != &0 {
+                if *line != 0 {
                     write!(f, ", line: {}", line)?;
                 }
                 if let Some(scope) = scope {
@@ -429,17 +892,20 @@ impl Display for Metadata {
                 if let Some(base_type) = base_type {
                     write!(f, ", baseType: {}", base_type)?;
                 }
-                if size != &0 {
+                if *size != 0 {
                     write!(f, ", size: {}", size)?;
                 }
-                if alignment != &0 {
+                if *alignment != 0 {
                     write!(f, ", alignment: {}", alignment)?;
                 }
-                if offset != &0 {
+                if *offset != 0 {
                     write!(f, ", offset: {}", offset)?;
                 }
-                if let Some(debug_info_flag) = debug_info_flag {
-                    write!(f, "debugInfoFlag: {}", debug_info_flag)?;
+                match debug_info_flag {
+                    Some(debug_info_flag) if *debug_info_flag != Flag::Zero => {
+                        write!(f, ", debugInfoFlag: {}", debug_info_flag).unwrap()
+                    }
+                    _ => { /* Nothing to do here! */ }
                 }
                 if let Some(extra_data) = extra_data {
                     write!(f, ", extra_data: {}", extra_data)?;
@@ -457,17 +923,22 @@ impl Display for Metadata {
                 debug_info_flag,
                 ty,
                 cc,
+                ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "DISubroutineType(")?;
                 write!(f, "{}", ty)?;
-                if let Some(debug_info_flag) = debug_info_flag {
-                    write!(f, "debugInfoFlag: {}", debug_info_flag)?;
+                match debug_info_flag {
+                    Some(debug_info_flag) if *debug_info_flag != Flag::Zero => {
+                        write!(f, ", debugInfoFlag: {}", debug_info_flag).unwrap()
+                    }
+                    _ => { /* Nothing to do here! */ }
                 }
-                if let Some(cc) = cc {
-                    write!(f, ", CC: {}", cc)?;
+                match cc {
+                    Some(cc) if *cc != 0 => write!(f, ", callingconvention: {}", cc).unwrap(),
+                    _ => { /* Nothing to do here! */ }
                 }
                 write!(f, ")")
             }
@@ -482,6 +953,7 @@ impl Display for Metadata {
                 debug_info_flag,
                 alignment,
                 annotations,
+                ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
@@ -502,8 +974,12 @@ impl Display for Metadata {
                 if let Some(ty) = ty {
                     write!(f, ", type: {}", ty)?;
                 }
-                write!(f, ", debugInfoFlag: {}", debug_info_flag)?;
-                write!(f, ", alignment: {}", alignment)?;
+                if *debug_info_flag != Flag::Zero {
+                    write!(f, ", debugInfoFlag: {}", debug_info_flag)?;
+                }
+                if *alignment != 0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
                 if let Some(annotations) = annotations {
                     write!(f, ", annotations: {}", annotations)?;
                 }
@@ -514,6 +990,40 @@ impl Display for Metadata {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DIExpression")
+            }
+            Metadata::LexicalBlock {
+                distinct,
+                scope,
+                file,
+                line,
+                column,
+                ..
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DILexicalBlock(")?;
+                if let Some(scope) = scope {
+                    write!(f, "scope: {}, ", scope)?;
+                }
+                if let Some(file) = file {
+                    write!(f, "file: {}, ", file)?;
+                }
+                write!(f, "line: {}, ", line)?;
+                write!(f, "column: {}", column)?;
+                write!(f, ")")
+            }
+            Metadata::DebugLocation {
+                line,
+                column,
+                scope,
+                ..
+            } => {
+                write!(f, "!DILocation(")?;
+                write!(f, "line: {}, ", line)?;
+                write!(f, "column: {}, ", column)?;
+                write!(f, "scope: {}", scope)?;
+                write!(f, ")")
             }
         }
     }

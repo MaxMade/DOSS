@@ -278,25 +278,10 @@ impl Function {
         /* Append new basic block (if necessary) */
         if let Some(last_instruction) = last_instruction {
             if last_instruction.as_ref().is_terminator() {
-                /* XXX: The debugLoc instruction *always* belongs to the previous basic block. */
-                match &*instruction.as_ref() {
-                    instruction::Instruction::DebugLoc(_) => {
-                        basic_block.as_mut().instructions.push(instruction.clone());
-
-                        let basic_block = basic_block::BasicBlockInternalRef::new(
-                            basic_block::BasicBlock::new(self.basic_blocks.len()),
-                        );
-                        self.basic_blocks.push(basic_block);
-
-                        return;
-                    }
-                    _ => {
-                        let basic_block = basic_block::BasicBlockInternalRef::new(
-                            basic_block::BasicBlock::new(self.basic_blocks.len()),
-                        );
-                        self.basic_blocks.push(basic_block.clone());
-                    }
-                };
+                let basic_block = basic_block::BasicBlockInternalRef::new(
+                    basic_block::BasicBlock::new(self.basic_blocks.len()),
+                );
+                self.basic_blocks.push(basic_block.clone());
             }
         }
 
