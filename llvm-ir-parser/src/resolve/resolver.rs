@@ -1,5 +1,7 @@
 //! Resolve whole bitcode module.
 
+use core::cmp::Ordering;
+
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
@@ -178,11 +180,17 @@ impl BitcodeResolver {
             .map(|constant| self.resolve_constant(constant.clone()))
             .collect();
 
-        let metadata: Vec<_> = internal_bitcode
+        let mut metadata: Vec<_> = internal_bitcode
             .metadata
             .iter()
             .map(|metadata| self.resolve_metadata(metadata.clone()))
             .collect();
+        metadata.sort_by(|a, b| match (a.id(), b.id()) {
+            (None, None) => Ordering::Equal,
+            (None, Some(_)) => Ordering::Less,
+            (Some(_), None) => Ordering::Greater,
+            (Some(a), Some(b)) => a.cmp(&b),
+        });
         let named_metadata: BTreeMap<_, _> = internal_bitcode
             .named_metadata
             .iter()

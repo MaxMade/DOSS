@@ -43,9 +43,6 @@ impl BitcodeResolver {
             crate::internal_bitcode::instructions::instruction::Instruction::Call(call) => {
                 self.create_and_resolve_instruction_call(call)
             }
-            crate::internal_bitcode::instructions::instruction::Instruction::DebugLoc(
-                debug_loc,
-            ) => self.create_and_resolve_instruction_debug_loc(debug_loc),
             crate::internal_bitcode::instructions::instruction::Instruction::ICmp(icmp) => {
                 self.create_and_resolve_instruction_icmp(icmp)
             }
@@ -185,21 +182,6 @@ impl BitcodeResolver {
                     .collect(),
                 variadic: call.variadic.clone(),
                 call_markers: call.call_markers.iter().cloned().collect(),
-            },
-        ))
-    }
-
-    fn create_and_resolve_instruction_debug_loc(
-        &mut self,
-        debug_loc: &internal_bitcode::instructions::debug_loc::DebugLoc,
-    ) -> InstructionRef {
-        Reference::new(bitcode::instructions::instruction::Instruction::DebugLoc(
-            bitcode::instructions::debug_loc::DebugLoc {
-                pc: debug_loc.pc.clone(),
-                line: debug_loc.line.clone(),
-                col: debug_loc.col.clone(),
-                file: debug_loc.file.clone(),
-                directory: debug_loc.directory.clone(),
             },
         ))
     }

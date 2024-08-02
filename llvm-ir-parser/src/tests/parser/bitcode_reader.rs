@@ -41,7 +41,7 @@ macro_rules! compile_and_execute_ir {
             let bitreader = parser::bit_reader::BitReader::new(&input[..]);
 
             /* Parse bitcode file */
-            let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, false);
+            let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, true);
             let bitcode = bitcode_reader.parse();
             assert!(bitcode.is_ok());
             let bitcode = bitcode.unwrap();
@@ -234,11 +234,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_eq_neg_one_neg_one,
-//     main_cmp_signed_eq_neg_one_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_eq_neg_one_neg_one,
+    main_cmp_signed_eq_neg_one_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_eq_one_one,
@@ -247,11 +247,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_eq_one_one,
-//     main_cmp_signed_eq_one_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_eq_one_one,
+    main_cmp_signed_eq_one_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_eq_zero_zero,
@@ -260,11 +260,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_eq_zero_zero,
-//     main_cmp_signed_eq_zero_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_eq_zero_zero,
+    main_cmp_signed_eq_zero_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_gt_one_zero,
@@ -273,11 +273,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_gt_one_zero,
-//     main_cmp_signed_gt_one_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_gt_one_zero,
+    main_cmp_signed_gt_one_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_lt_neg_one_one,
@@ -286,11 +286,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_lt_neg_one_one,
-//     main_cmp_signed_lt_neg_one_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_lt_neg_one_one,
+    main_cmp_signed_lt_neg_one_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_lt_neg_one_zero,
@@ -299,11 +299,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_lt_neg_one_zero,
-//     main_cmp_signed_lt_neg_one_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_lt_neg_one_zero,
+    main_cmp_signed_lt_neg_one_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_lt_zero_one,
@@ -312,11 +312,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_lt_zero_one,
-//     main_cmp_signed_lt_zero_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_lt_zero_one,
+    main_cmp_signed_lt_zero_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_neg_one_one,
@@ -325,11 +325,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_ne_neg_one_one,
-//     main_cmp_signed_ne_neg_one_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_ne_neg_one_one,
+    main_cmp_signed_ne_neg_one_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_neg_one_zero,
@@ -338,11 +338,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_ne_neg_one_zero,
-//     main_cmp_signed_ne_neg_one_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_ne_neg_one_zero,
+    main_cmp_signed_ne_neg_one_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_one_neg_one,
@@ -351,11 +351,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_ne_one_neg_one,
-//     main_cmp_signed_ne_one_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_ne_one_neg_one,
+    main_cmp_signed_ne_one_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_one_zero,
@@ -364,11 +364,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_ne_one_zero,
-//     main_cmp_signed_ne_one_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_ne_one_zero,
+    main_cmp_signed_ne_one_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_zero_neg_one,
@@ -377,11 +377,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_ne_zero_neg_one,
-//     main_cmp_signed_ne_zero_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_ne_zero_neg_one,
+    main_cmp_signed_ne_zero_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_signed_ne_zero_one,
@@ -390,11 +390,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_signed_ne_zero_one,
-//     main_cmp_signed_ne_zero_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_signed_ne_zero_one,
+    main_cmp_signed_ne_zero_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_eq_neg_one_neg_one,
@@ -403,11 +403,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_main_cmp_unsigned_eq_neg_one_neg_one,
-//     main_cmp_unsigned_eq_neg_one_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_eq_neg_one_neg_one,
+    main_cmp_unsigned_eq_neg_one_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_eq_one_one,
@@ -416,11 +416,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_eq_one_one,
-//     cmp_unsigned_eq_one_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_eq_one_one,
+    main_cmp_unsigned_eq_one_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_eq_zero_zero,
@@ -429,11 +429,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_eq_zero_zero,
-//     cmp_unsigned_eq_zero_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_eq_zero_zero,
+    main_cmp_unsigned_eq_zero_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_gt_neg_one_one,
@@ -442,11 +442,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_gt_neg_one_one,
-//     cmp_unsigned_gt_neg_one_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_gt_neg_one_one,
+    main_cmp_unsigned_gt_neg_one_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_gt_neg_one_zero,
@@ -455,11 +455,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_gt_neg_one_zero,
-//     cmp_unsigned_gt_neg_one_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_gt_neg_one_zero,
+    main_cmp_unsigned_gt_neg_one_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_gt_one_zero,
@@ -468,11 +468,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_gt_one_zero,
-//     cmp_unsigned_gt_one_zero,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_gt_one_zero,
+    main_cmp_unsigned_gt_one_zero,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_lt_one_neg_one,
@@ -481,11 +481,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_lt_one_neg_one,
-//     cmp_unsigned_lt_one_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_lt_one_neg_one,
+    main_cmp_unsigned_lt_one_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_lt_zero_neg_one,
@@ -494,11 +494,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_lt_zero_neg_one,
-//     cmp_unsigned_lt_zero_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_lt_zero_neg_one,
+    main_cmp_unsigned_lt_zero_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_lt_zero_one,
@@ -507,11 +507,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_lt_zero_one,
-//     cmp_unsigned_lt_zero_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_lt_zero_one,
+    main_cmp_unsigned_lt_zero_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_neg_one_one,
@@ -521,8 +521,8 @@ compile_and_execute_ir!(
     1
 );
 // parse_ir!(
-//     parse_cmp_unsigned_ne_neg_one_one,
-//     cmp_unsigned_ne_neg_one_one,
+//     parse_main_cmp_unsigned_ne_neg_one_one,
+//     main_cmp_unsigned_ne_neg_one_one,
 //     Some("dbg")
 // );
 
@@ -534,8 +534,8 @@ compile_and_execute_ir!(
     1
 );
 // parse_ir!(
-//     parse_cmp_unsigned_ne_neg_one_zero,
-//     cmp_unsigned_ne_neg_one_zero,
+//     parse_main_cmp_unsigned_ne_neg_one_zero,
+//     main_cmp_unsigned_ne_neg_one_zero,
 //     Some("dbg")
 // );
 
@@ -547,8 +547,8 @@ compile_and_execute_ir!(
     1
 );
 // parse_ir!(
-//     parse_cmp_unsigned_ne_one_neg_one,
-//     cmp_unsigned_ne_one_neg_one,
+//     parse_main_cmp_unsigned_ne_one_neg_one,
+//     main_cmp_unsigned_ne_one_neg_one,
 //     Some("dbg")
 // );
 
@@ -560,8 +560,8 @@ compile_and_execute_ir!(
     1
 );
 // parse_ir!(
-//     parse_cmp_unsigned_ne_one_zero,
-//     cmp_unsigned_ne_one_zero,
+//     parse_main_cmp_unsigned_ne_one_zero,
+//     main_cmp_unsigned_ne_one_zero,
 //     Some("dbg")
 // );
 
@@ -572,11 +572,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_ne_zero_neg_one,
-//     cmp_unsigned_ne_zero_neg_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_ne_zero_neg_one,
+    main_cmp_unsigned_ne_zero_neg_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_cmp_unsigned_ne_zero_one,
@@ -585,11 +585,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(
-//     parse_cmp_unsigned_ne_zero_one,
-//     cmp_unsigned_ne_zero_one,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_cmp_unsigned_ne_zero_one,
+    main_cmp_unsigned_ne_zero_one,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(validate_ir_main_fake_init, main_fake_init, None, &[], 2);
 // parse_ir!(parse_ir_main_fake_init, main_fake_init, Some("dbg"));
@@ -622,7 +622,11 @@ compile_and_execute_ir!(
     &[],
     254
 );
-// parse_ir!(parse_mul_signed_overflow, mul_signed_overflow, Some("dbg"));
+parse_ir!(
+    parse_main_mul_signed_overflow,
+    main_mul_signed_overflow,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_mul_signed_underflow,
@@ -631,11 +635,11 @@ compile_and_execute_ir!(
     &[],
     0
 );
-// parse_ir!(
-//     parse_mul_signed_underflow,
-//     mul_signed_underflow,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_mul_signed_underflow,
+    main_mul_signed_underflow,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_mul_unsigned,
@@ -644,7 +648,7 @@ compile_and_execute_ir!(
     &[],
     42
 );
-// parse_ir!(parse_ir_main_mul_unsigned, main_mul_unsigned, Some("dbg"));
+parse_ir!(parse_ir_main_mul_unsigned, main_mul_unsigned, Some("dbg"));
 
 compile_and_execute_ir!(
     validate_ir_main_mul_unsigned_overflow,
@@ -653,11 +657,11 @@ compile_and_execute_ir!(
     &[],
     254
 );
-// parse_ir!(
-//     parse_mul_unsigned_overflow,
-//     mul_unsigned_overflow,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_mul_unsigned_overflow,
+    main_mul_unsigned_overflow,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_nested_for_loop,
@@ -666,13 +670,12 @@ compile_and_execute_ir!(
     &[],
     64
 );
-// parse_ir!(parse_nested_for_loop, nested_for_loop, Some("dbg"));
+// parse_ir!(parse_main_nested_for_loop, main_nested_for_loop, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_or, main_or, None, &[], 3);
 parse_ir!(parse_ir_main_or, main_or, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_phi, main_phi, None, &["1"], 2);
-// parse_ir!(parse_ir_main_phi, main_phi, Some("dbg"));
 
 compile_and_execute_ir!(
     validate_ir_main_recursive_add,
@@ -681,7 +684,7 @@ compile_and_execute_ir!(
     &[],
     66
 );
-// parse_ir!(parse_ir_main_recursive_add, main_recursive_add, Some("dbg"));
+parse_ir!(parse_ir_main_recursive_add, main_recursive_add, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_return_argc, main_return_argc, None, &[], 1);
 parse_ir!(parse_ir_main_return_argc, main_return_argc, Some("dbg"));
@@ -693,10 +696,10 @@ compile_and_execute_ir!(
     &["1", "2", "3"],
     3
 );
-// parse_ir!(parse_return_array_3, return_array_3, Some("dbg"));
+// parse_ir!(parse_main_return_array_3, main_return_array_3, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_return_fn, main_return_fn, None, &[], 42);
-// parse_ir!(parse_ir_main_return_fn, main_return_fn, Some("dbg"));
+parse_ir!(parse_ir_main_return_fn, main_return_fn, Some("dbg"));
 
 compile_and_execute_ir!(
     validate_ir_main_return_global_var,
@@ -705,7 +708,7 @@ compile_and_execute_ir!(
     &[],
     69
 );
-// parse_ir!(parse_return_global_var, return_global_var, Some("dbg"));
+// parse_ir!(parse_main_return_global_var, main_return_global_var, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_main_return_if_argc,
@@ -714,11 +717,11 @@ compile_and_execute_ir!(
     &[],
     0
 );
-// parse_ir!(
-//     parse_ir_main_return_if_argc,
-//     main_return_if_argc,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_ir_main_return_if_argc,
+    main_return_if_argc,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(validate_ir_main_sdiv, main_sdiv, None, &[], 42);
 parse_ir!(parse_ir_main_sdiv, main_sdiv, Some("dbg"));
@@ -739,10 +742,10 @@ compile_and_execute_ir!(validate_ir_main_srem, main_srem, None, &[], 2);
 parse_ir!(parse_ir_main_srem, main_srem, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_struct_sum, main_struct_sum, None, &[], 10);
-// parse_ir!(parse_ir_main_struct_sum, main_struct_sum, Some("dbg"));
+// parse_ir!(parse_ir_main_struct_sum, main_struct_sum, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_sub_signed, main_sub_signed, None, &[], 18);
-// parse_ir!(parse_ir_main_sub_signed, main_sub_signed, Some("dbg"));
+parse_ir!(parse_ir_main_sub_signed, main_sub_signed, Some("dbg"));
 
 compile_and_execute_ir!(
     validate_ir_main_sub_signed_overflow,
@@ -751,7 +754,11 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(parse_sub_signed_overflow, sub_signed_overflow, Some("dbg"));
+parse_ir!(
+    parse_main_sub_signed_overflow,
+    main_sub_signed_overflow,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_sub_signed_underflow,
@@ -760,11 +767,11 @@ compile_and_execute_ir!(
     &[],
     255
 );
-// parse_ir!(
-//     parse_sub_signed_underflow,
-//     sub_signed_underflow,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_sub_signed_underflow,
+    main_sub_signed_underflow,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_sub_unsigned,
@@ -781,14 +788,14 @@ compile_and_execute_ir!(
     &[],
     255
 );
-// parse_ir!(
-//     parse_sub_unsigned_underflow,
-//     sub_unsigned_underflow,
-//     Some("dbg")
-// );
+parse_ir!(
+    parse_main_sub_unsigned_underflow,
+    main_sub_unsigned_underflow,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(validate_ir_main_switch, main_switch, None, &[], 42);
-// parse_ir!(parse_ir_main_switch, main_switch, Some("dbg"));
+parse_ir!(parse_ir_main_switch, main_switch, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_udiv, main_udiv, None, &[], 42);
 parse_ir!(parse_ir_main_udiv, main_udiv, Some("dbg"));
@@ -803,7 +810,7 @@ compile_and_execute_ir!(
     &[],
     15
 );
-// parse_ir!(parse_variadic_add_mul, variadic_add_mul, Some("dbg"));
+// parse_ir!(parse_main_variadic_add_mul, main_variadic_add_mul, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_main_variadic_fn,
@@ -812,7 +819,7 @@ compile_and_execute_ir!(
     &[],
     36
 );
-// parse_ir!(parse_ir_main_variadic_fn, main_variadic_fn, Some("dbg"));
+// parse_ir!(parse_ir_main_variadic_fn, main_variadic_fn, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_xor, main_xor, None, &[], 3);
 parse_ir!(parse_ir_main_xor, main_xor, Some("dbg"));
@@ -824,19 +831,19 @@ compile_and_execute_ir!(
     &[],
     0
 );
-// parse_ir!(parse_ir_printf_hello_world, printf_hello_world, Some("dbg"));
+// parse_ir!(parse_ir_printf_hello_world, printf_hello_world, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_printf_integer, printf_integer, None, &[], 0);
-// parse_ir!(parse_ir_printf_integer, printf_integer, Some("dbg"));
+// parse_ir!(parse_ir_printf_integer, printf_integer, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_strcmp_eq, strcmp_eq, None, &[], 0);
-// parse_ir!(parse_ir_strcmp_eq, strcmp_eq, Some("dbg"));
+// parse_ir!(parse_ir_strcmp_eq, strcmp_eq, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_strcmp_ne, strcmp_ne, None, &[], 1);
-// parse_ir!(parse_ir_strcmp_ne, strcmp_ne, Some("dbg"));
+// parse_ir!(parse_ir_strcmp_ne, strcmp_ne, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_strlen, strlen, None, &[], 12);
-// parse_ir!(parse_ir_strlen, strlen, Some("dbg"));
+// parse_ir!(parse_ir_strlen, strlen, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_write_shared_library,
@@ -856,11 +863,12 @@ compile_and_execute_ir!(
     &[],
     42
 );
-// parse_ir!(
-//     parse_x86_inline_assembler,
-//     x86_inline_assembler,
-//     Some("dbg")
-// );
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+parse_ir!(
+    parse_main_x86_inline_assembler,
+    main_x86_inline_assembler,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_store_ce_cast,
@@ -869,7 +877,7 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(parse_ir_main_store_ce_cast, main_store_ce_cast, Some("dbg"));
+// parse_ir!(parse_ir_main_store_ce_cast, main_store_ce_cast, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_ret_ce_cast, main_ret_ce_cast, None, &[], 1);
 // parse_ir!(parse_ir_main_ret_ce_cast, main_ret_ce_cast, Some("dbg"));
@@ -879,7 +887,7 @@ compile_and_execute_ir!(validate_ir_main_x86_cpuid, main_x86_cpuid, None, &[], 1
 parse_ir!(parse_ir_main_x86_cpuid, main_x86_cpuid, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_spinlock, main_spinlock, None, &[], 1);
-// parse_ir!(parse_ir_main_spinlock, main_spinlock, Some("dbg"));
+// parse_ir!(parse_ir_main_spinlock, main_spinlock, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_atomic_add, main_atomic_add, None, &[], 1);
 parse_ir!(parse_ir_main_atomic_add, main_atomic_add, Some("dbg"));
@@ -891,10 +899,10 @@ compile_and_execute_ir!(
     &[],
     128
 );
-// parse_ir!(parse_global_zero_array, global_zero_array, Some("dbg"));
+// parse_ir!(parse_main_global_zero_array, main_global_zero_array, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_module_asm, main_module_asm, None, &[], 24);
-// parse_ir!(parse_ir_main_module_asm, main_module_asm, Some("dbg"));
+// parse_ir!(parse_ir_main_module_asm, main_module_asm, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_main_special_section,
@@ -903,7 +911,7 @@ compile_and_execute_ir!(
     &[],
     42
 );
-// parse_ir!(parse_special_section, special_section, Some("dbg"));
+// parse_ir!(parse_main_special_section, main_special_section, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_main_atomic_store,
