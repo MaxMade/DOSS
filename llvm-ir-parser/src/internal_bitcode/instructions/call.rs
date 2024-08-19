@@ -1,6 +1,8 @@
 //! (Internal) Call instruction.
 
 use crate::internal_bitcode::blocks::constant;
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -54,6 +56,8 @@ pub struct Call {
     pub call_markers: Vec<opcode::CallMarkersFlag>,
     // Fast-Math marker.
     // fm_marker: opcode::FastMathMap,
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Call {
@@ -74,6 +78,7 @@ impl Call {
             parameters,
             variadic,
             call_markers,
+            debug_info: None,
         }
     }
 }
@@ -85,6 +90,16 @@ impl ProgramCounter for Call {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Call {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -179,7 +194,13 @@ impl Display for Call {
                 .collect();
         write!(f, "{}", parameter_list.join(", "))?;
 
-        write!(f, ")")
+        write!(f, ")")?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -356,6 +377,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 parameters: vec![],
                 variadic,
                 call_markers,
+                debug_info: None,
             });
             log::info!("{}", call);
             let call = instruction::InstructionInternalRef::new(call);
@@ -511,6 +533,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             parameters: parameter_operands,
             variadic,
             call_markers,
+            debug_info: None,
         });
         log::info!("{}", call);
 

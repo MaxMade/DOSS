@@ -2219,6 +2219,15 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 /// Mutable (shared) metadata reference.
 pub type MetadataInternalRef = reference::InternalReference<Metadata>;
 
+/// Trait to receive debugging information.
+pub trait DebugInformation {
+    /// Receive debug information.
+    fn get_debug_info(&self) -> Option<MetadataInternalRef>;
+
+    /// Set debug information.
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>);
+}
+
 impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Get raw metadata for provided index. If no entry with the respective index exists, create
     /// an uninitialized one and return it.
@@ -2268,5 +2277,16 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
 
         // Increment metadata index
         self.current_metadata_idx += 1;
+    }
+
+    /// Get last added [`MetadataInternalRef`].
+    ///
+    /// * `metadata`: Source metadata.
+    pub(crate) fn last_metadata(&mut self) -> Option<MetadataInternalRef> {
+        if self.current_metadata_idx > 0 {
+            return Some(self.metadata[self.current_metadata_idx - 1].clone());
+        }
+
+        None
     }
 }

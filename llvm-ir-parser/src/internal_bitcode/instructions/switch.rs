@@ -1,5 +1,7 @@
 //! (Internal) Switch instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -54,6 +56,9 @@ pub struct Switch {
     pub default_label_dst: program_counter::PC,
     /// Non-default destination targets using relative addressing based on the ProgramCounter.
     pub labels_dst: Vec<program_counter::PCOffset>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Switch {
@@ -74,6 +79,7 @@ impl Switch {
             labels,
             default_label_dst,
             labels_dst,
+            debug_info: None,
         }
     }
 }
@@ -85,6 +91,16 @@ impl ProgramCounter for Switch {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Switch {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -153,7 +169,13 @@ impl Display for Switch {
                 label
             )?;
         }
-        write!(f, "    ]")
+        write!(f, "    ]")?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -246,6 +268,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             labels,
             default_label_dst,
             labels_dst,
+            debug_info: None,
         });
         log::info!("{}", switch);
 

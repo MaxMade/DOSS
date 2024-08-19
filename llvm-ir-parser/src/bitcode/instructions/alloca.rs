@@ -7,6 +7,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 
 use crate::bitcode::constant;
@@ -30,6 +32,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 pub struct Alloca {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Allocated type.
     pub ty: ty::TypeRef,
     /// Destination operand.
@@ -38,6 +41,9 @@ pub struct Alloca {
     pub src_operand: operand::Operand,
     /// Required alignment of destination operand.
     pub alignment: usize,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Alloca {
@@ -93,6 +99,7 @@ impl Alloca {
             dst_operand,
             src_operand,
             alignment,
+            debug_info: None,
         }
     }
 }
@@ -100,6 +107,16 @@ impl Alloca {
 impl ProgramCounter for Alloca {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Alloca {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -163,11 +180,17 @@ impl Display for Alloca {
         /* Use short format */
         if let Some(value) = src_operand_value {
             if value == 1 {
-                return write!(
+                write!(
                     f,
                     "{} = alloca {}, align {}",
                     self.dst_operand, self.ty, self.alignment
-                );
+                )?;
+
+                if let Some(debug_info) = &self.debug_info {
+                    write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+                }
+
+                return Ok(());
             }
         }
 
@@ -176,6 +199,12 @@ impl Display for Alloca {
             f,
             "{} = alloca {}, {}, align {}",
             self.dst_operand, self.ty, self.src_operand, self.alignment
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

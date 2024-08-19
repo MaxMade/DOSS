@@ -9,7 +9,7 @@ use crate::error;
 /// DWARF Language Codes.
 ///
 /// See [`Dwarf.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/BinaryFormat/Dwarf.def#L656)
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Language {
     /// C Programming Language (89 Standard)
     C89 = 0x0001,
@@ -235,7 +235,7 @@ impl TryFrom<usize> for Language {
 /// DWARF attribute type codes.
 ///
 /// See [`Dwarf.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/BinaryFormat/Dwarf.def#L702).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AttributeType {
     Address = 0x01,
     Boolean = 0x02,
@@ -331,7 +331,7 @@ impl TryFrom<usize> for AttributeType {
 /// DWARF tag codes.
 ///
 /// See [`Dwarf.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/BinaryFormat/Dwarf.def#L126).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Tag {
     Null = 0x0000,
     ArrayType = 0x0001,

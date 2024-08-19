@@ -261,6 +261,10 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_name: Option<String>,
+    /// **Internal** current debug location
+    ///
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
+    pub(crate) current_debug_loc: Option<metadata::MetadataInternalRef>,
 }
 
 impl<'a> BitcodeReader<'a> {
@@ -313,6 +317,7 @@ impl<'a> BitcodeReader<'a> {
             current_function_idx: 0,
             current_metadata_idx: 0,
             current_metadata_name: None,
+            current_debug_loc: None,
         }
     }
 
@@ -1320,14 +1325,14 @@ impl<'a> BitcodeReader<'a> {
             let src_operand = operand.clone();
 
             /* Add fresh CastOp */
-            let cast_op = instruction::Instruction::CastOp(cast_op::CastOp {
-                pc: self.allocate_pc(),
-                dst_operand: dst_operand.clone(),
-                src_operand,
+            let mut cast_op = instruction::Instruction::CastOp(cast_op::CastOp::new(
                 dst_ty,
                 src_ty,
-                opcode: opcode.clone(),
-            });
+                dst_operand.clone(),
+                src_operand,
+                opcode.clone(),
+            ));
+            cast_op.set_pc(self.allocate_pc());
             log::info!("{}", cast_op);
 
             let cast = instruction::InstructionInternalRef::new(cast_op);
@@ -1390,14 +1395,14 @@ impl<'a> BitcodeReader<'a> {
             let dst_operand = operand::OperandInternalRef::new(dst_operand);
 
             /* Add fresh Gep */
-            let gep = instruction::Instruction::Gep(gep::Gep {
-                pc: self.allocate_pc(),
-                in_bounds: true,
-                base_ty: base_ty.clone(),
-                src_operand: src_operand.clone(),
+            let mut gep = instruction::Instruction::Gep(gep::Gep::new(
+                true,
+                base_ty.clone(),
+                src_operand.clone(),
                 dst_operand,
-                offsets: offsets.iter().cloned().collect(),
-            });
+                offsets.iter().cloned().collect(),
+            ));
+            gep.set_pc(self.allocate_pc());
             log::info!("{}", gep);
 
             let gep = instruction::InstructionInternalRef::new(gep);

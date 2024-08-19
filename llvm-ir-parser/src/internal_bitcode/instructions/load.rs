@@ -1,5 +1,7 @@
 //! (Internal) Load instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -35,6 +37,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 pub struct Load {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Destination operand.
     pub dst_operand: operand::OperandInternalRef,
     /// Source operand.
@@ -43,6 +46,9 @@ pub struct Load {
     pub alignment: usize,
     /// Volatile flag.
     pub volatile: bool,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Load {
@@ -59,6 +65,7 @@ impl Load {
             src_operand,
             alignment,
             volatile,
+            debug_info: None,
         }
     }
 }
@@ -70,6 +77,16 @@ impl ProgramCounter for Load {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Load {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -132,7 +149,13 @@ impl Display for Load {
             self.src_operand.as_ref().internal_typed(),
             self.src_operand,
             self.alignment
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -307,6 +330,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             src_operand,
             alignment,
             volatile,
+            debug_info: None,
         });
         log::info!("{}", load);
 

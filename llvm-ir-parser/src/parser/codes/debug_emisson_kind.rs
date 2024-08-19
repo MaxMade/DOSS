@@ -7,7 +7,7 @@ use crate::error;
 /// Debug Emission Kind.
 ///
 /// See [`DebugInfoMetadata.h`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/IR/DebugInfoMetadata.h#L1120)
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DebugEmissionKind {
     /// No debug information.
     NoDebug = 0,

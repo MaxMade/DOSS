@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use core::fmt::Display;
 
 use crate::bitcode::operand;
@@ -47,6 +49,9 @@ pub struct Br {
     pub if_true_dst: Option<program_counter::PCOffset>,
     /// Conditional destination target (if false) using relative addressing based on the ProgramCounter.
     pub if_false_dst: Option<program_counter::PCOffset>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Br {
@@ -100,6 +105,7 @@ impl Br {
             dst,
             if_true_dst,
             if_false_dst,
+            debug_info: None,
         }
     }
 }
@@ -107,6 +113,16 @@ impl Br {
 impl ProgramCounter for Br {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Br {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -160,7 +176,13 @@ impl Display for Br {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "br ")?;
         if let Some(dst_label) = &self.dst_label {
-            return write!(f, "label %{}", dst_label);
+            write!(f, "label %{}", dst_label)?;
+
+            if let Some(debug_info) = &self.debug_info {
+                write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+            }
+
+            return Ok(());
         }
 
         if let (Some(condition), Some(if_true_dst_label), Some(if_false_dst_label)) = (
@@ -171,6 +193,11 @@ impl Display for Br {
             write!(f, "i1 {}", condition)?;
             write!(f, ", label %{}", if_true_dst_label)?;
             write!(f, ", label %{}", if_false_dst_label)?;
+
+            if let Some(debug_info) = &self.debug_info {
+                write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+            }
+
             return Ok(());
         }
 

@@ -289,6 +289,16 @@ impl Function {
         basic_block.as_mut().instructions.push(instruction);
     }
 
+    /// Get last added [`InstructionInternalRef`].
+    pub fn last_instruction(&self) -> Option<instruction::InstructionInternalRef> {
+        if let Some(basic_block) = self.basic_blocks.last() {
+            if let Some(instruction) = basic_block.as_ref().instructions.last() {
+                return Some(instruction.clone());
+            }
+        }
+        return None;
+    }
+
     /// Get predecessors of provided basic block.
     ///
     /// * `basic_block`: Basic block.
