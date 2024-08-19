@@ -112,6 +112,10 @@ impl BitcodeResolver {
                 dst_operand: self.create_and_resolve_operand(alloca.dst_operand.clone()),
                 src_operand: self.create_and_resolve_operand(alloca.src_operand.clone()),
                 alignment: alloca.alignment.clone(),
+                debug_info: alloca
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -127,6 +131,10 @@ impl BitcodeResolver {
                 src_operand: self.create_and_resolve_operand(store.src_operand.clone()),
                 alignment: store.alignment.clone(),
                 volatile: store.volatile.clone(),
+                debug_info: store
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -142,6 +150,10 @@ impl BitcodeResolver {
                 src_operand: self.create_and_resolve_operand(load.src_operand.clone()),
                 alignment: load.alignment.clone(),
                 volatile: load.volatile.clone(),
+                debug_info: load
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -157,6 +169,10 @@ impl BitcodeResolver {
                     .operand
                     .clone()
                     .map(|operand| self.create_and_resolve_operand(operand.clone())),
+                debug_info: ret
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -182,6 +198,10 @@ impl BitcodeResolver {
                     .collect(),
                 variadic: call.variadic.clone(),
                 call_markers: call.call_markers.iter().cloned().collect(),
+                debug_info: call
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -197,6 +217,10 @@ impl BitcodeResolver {
                 left_src_operand: self.create_and_resolve_operand(icmp.left_src_operand.clone()),
                 right_src_operand: self.create_and_resolve_operand(icmp.right_src_operand.clone()),
                 kind: icmp.kind.clone(),
+                debug_info: icmp
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -218,6 +242,10 @@ impl BitcodeResolver {
                 dst: br.dst.clone(),
                 if_true_dst: br.if_true_dst.clone(),
                 if_false_dst: br.if_false_dst.clone(),
+                debug_info: br
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -237,6 +265,10 @@ impl BitcodeResolver {
                 poison_signed_overflow: bin_op.poison_signed_overflow.clone(),
                 poison_unsigned_overflow: bin_op.poison_unsigned_overflow.clone(),
                 poison_non_exact: bin_op.poison_non_exact.clone(),
+                debug_info: bin_op
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -253,6 +285,10 @@ impl BitcodeResolver {
                 dst_ty: self.create_and_resolve_type(cast_op.dst_ty.clone()),
                 src_ty: self.create_and_resolve_type(cast_op.src_ty.clone()),
                 opcode: cast_op.opcode.clone(),
+                debug_info: cast_op
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -274,6 +310,10 @@ impl BitcodeResolver {
                     .cloned()
                     .map(|offset| self.create_and_resolve_operand(offset))
                     .collect(),
+                debug_info: gep
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -292,6 +332,10 @@ impl BitcodeResolver {
                     .cloned()
                     .map(|(id, operand)| (id, self.create_and_resolve_operand(operand)))
                     .collect(),
+                debug_info: phi
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -314,6 +358,10 @@ impl BitcodeResolver {
                 labels: switch.labels.clone(),
                 default_label_dst: switch.default_label_dst.clone(),
                 labels_dst: switch.labels_dst.clone(),
+                debug_info: switch
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -326,6 +374,10 @@ impl BitcodeResolver {
             bitcode::instructions::instruction::Instruction::Unreachable(
                 bitcode::instructions::unreachable::Unreachable {
                     pc: unreachable.pc.clone(),
+                    debug_info: unreachable
+                        .debug_info
+                        .as_ref()
+                        .map(|debug_info| self.resolve_metadata(debug_info.clone())),
                 },
             ),
         )
@@ -342,6 +394,10 @@ impl BitcodeResolver {
                 condition: self.create_and_resolve_operand(select.condition.clone()),
                 true_operand: self.create_and_resolve_operand(select.true_operand.clone()),
                 false_operand: self.create_and_resolve_operand(select.false_operand.clone()),
+                debug_info: select
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -357,6 +413,10 @@ impl BitcodeResolver {
                     dst_operand: self.create_and_resolve_operand(extract_value.dst_operand.clone()),
                     src_operand: self.create_and_resolve_operand(extract_value.src_operand.clone()),
                     indices: extract_value.indices.clone(),
+                    debug_info: extract_value
+                        .debug_info
+                        .as_ref()
+                        .map(|debug_info| self.resolve_metadata(debug_info.clone())),
                 },
             ),
         )
@@ -381,6 +441,10 @@ impl BitcodeResolver {
                     ssid: cmp_exchange.ssid.clone(),
                     success_ordering: cmp_exchange.success_ordering.clone(),
                     failure_ordering: cmp_exchange.failure_ordering.clone(),
+                    debug_info: cmp_exchange
+                        .debug_info
+                        .as_ref()
+                        .map(|debug_info| self.resolve_metadata(debug_info.clone())),
                 },
             ),
         )
@@ -401,6 +465,10 @@ impl BitcodeResolver {
                 next_value: self.create_and_resolve_operand(atomic_rmw.next_value.clone()),
                 ssid: atomic_rmw.ssid.clone(),
                 ordering: atomic_rmw.ordering.clone(),
+                debug_info: atomic_rmw
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -418,6 +486,10 @@ impl BitcodeResolver {
                 volatile: atomic_load.volatile.clone(),
                 ssid: atomic_load.ssid.clone(),
                 ordering: atomic_load.ordering.clone(),
+                debug_info: atomic_load
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
             },
         ))
     }
@@ -436,6 +508,10 @@ impl BitcodeResolver {
                     volatile: atomic_store.volatile.clone(),
                     ssid: atomic_store.ssid.clone(),
                     ordering: atomic_store.ordering.clone(),
+                    debug_info: atomic_store
+                        .debug_info
+                        .as_ref()
+                        .map(|debug_info| self.resolve_metadata(debug_info.clone())),
                 },
             ),
         )

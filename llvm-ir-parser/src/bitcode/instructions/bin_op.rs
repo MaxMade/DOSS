@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 
@@ -38,6 +40,9 @@ pub struct BinOp {
     pub poison_unsigned_overflow: bool,
     /// Signal error upon non-exect match.
     pub poison_non_exact: bool,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl BinOp {
@@ -105,6 +110,7 @@ impl BinOp {
             poison_signed_overflow,
             poison_unsigned_overflow,
             poison_non_exact,
+            debug_info: None,
         }
     }
 }
@@ -112,6 +118,16 @@ impl BinOp {
 impl ProgramCounter for BinOp {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for BinOp {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -176,6 +192,12 @@ impl Display for BinOp {
         }
         write!(f, " {}", self.dst_operand.typed())?;
         write!(f, " {}", self.left_src_operand)?;
-        write!(f, ", {}", self.right_src_operand)
+        write!(f, ", {}", self.right_src_operand)?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

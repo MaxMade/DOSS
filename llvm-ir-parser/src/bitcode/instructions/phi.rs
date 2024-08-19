@@ -6,6 +6,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::operand;
 use crate::bitcode::r#type::Typed;
 
@@ -36,6 +38,9 @@ pub struct Phi {
 
     /// Source operands.
     pub src_operands: Vec<(basic_block::BasicBlockID, operand::Operand)>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Phi {
@@ -48,6 +53,7 @@ impl Phi {
             pc: 0,
             dst_operand,
             src_operands,
+            debug_info: None,
         }
     }
 }
@@ -55,6 +61,16 @@ impl Phi {
 impl ProgramCounter for Phi {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Phi {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -122,6 +138,12 @@ impl Display for Phi {
                 )
                 .collect::<Vec<String>>()
                 .join(", ")
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

@@ -1,4 +1,6 @@
 //! (Internal) Compare & Exchange instruction.
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 
 use crate::internal_bitcode::blocks::r#type as ty;
@@ -60,6 +62,9 @@ pub struct CompareExchange {
 
     /// Alignment.
     pub alignment: usize,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl CompareExchange {
@@ -88,6 +93,7 @@ impl CompareExchange {
             success_ordering,
             failure_ordering,
             alignment,
+            debug_info: None,
         }
     }
 }
@@ -99,6 +105,16 @@ impl ProgramCounter for CompareExchange {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for CompareExchange {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -178,7 +194,11 @@ impl Display for CompareExchange {
         write!(f, "{}, ", self.failure_ordering)?;
         write!(f, "align {}", self.alignment)?;
 
-        Ok(())
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -382,6 +402,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             success_ordering,
             failure_ordering,
             alignment,
+            debug_info: None,
         });
         log::info!("{}", cmpxchg);
 

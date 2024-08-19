@@ -7,7 +7,7 @@ use crate::error;
 /// Checksum kind codes.
 ///
 /// See [`DebugInfoMetadata.h`](https://github.com/llvm/llvm-project/blob/fac26edae504555e383032fafd7921cb9d9a2022/llvm/include/llvm/IR/DebugInfoMetadata.h#L536)
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChecksumKind {
     /// MD4 Sum.
     MD5 = 1,

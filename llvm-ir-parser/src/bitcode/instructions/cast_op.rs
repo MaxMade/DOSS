@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::program_counter::ProgramCounter;
 use core::fmt::Display;
 
@@ -87,6 +89,9 @@ pub struct CastOp {
     pub src_operand: operand::Operand,
     /// Cast opcode
     pub opcode: codes::opcode::CastOpcode,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl CastOp {
@@ -105,6 +110,7 @@ impl CastOp {
             dst_operand,
             src_operand,
             opcode,
+            debug_info: None,
         }
     }
 }
@@ -112,6 +118,16 @@ impl CastOp {
 impl ProgramCounter for CastOp {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for CastOp {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -167,6 +183,12 @@ impl Display for CastOp {
             f,
             "{} = {} {} {} to {}",
             self.dst_operand, self.opcode, self.src_ty, self.src_operand, self.dst_ty
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

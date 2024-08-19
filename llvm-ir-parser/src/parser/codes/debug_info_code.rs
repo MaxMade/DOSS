@@ -7,7 +7,7 @@ use crate::error;
 /// Debug info flag codes.
 ///
 /// See [`DebugInfoFlags.def`](https://github.com/llvm-mirror/llvm/blob/2c4ca6832fa6b306ee6a7010bfb80a3f2596f824/include/llvm/IR/DebugInfoFlags.def#L27)
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Flag {
     /// Zero Value.
     Zero = 0,

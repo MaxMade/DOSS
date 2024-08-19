@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 
@@ -32,6 +34,7 @@ use crate::bitcode::program_counter;
 pub struct Switch {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Condition variable.
     pub condition: operand::Operand,
 
@@ -48,6 +51,9 @@ pub struct Switch {
     pub default_label_dst: program_counter::PC,
     /// Non-default destination targets using relative addressing based on the ProgramCounter.
     pub labels_dst: Vec<program_counter::PCOffset>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Switch {
@@ -68,6 +74,7 @@ impl Switch {
             labels,
             default_label_dst,
             labels_dst,
+            debug_info: None,
         }
     }
 }
@@ -75,6 +82,16 @@ impl Switch {
 impl ProgramCounter for Switch {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Switch {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -137,6 +154,12 @@ impl Display for Switch {
         for (value, label) in self.values.iter().zip(self.labels.iter()) {
             writeln!(f, "      {} {}, label %{}", value.typed(), value, label)?;
         }
-        write!(f, "    ]")
+        write!(f, "    ]")?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

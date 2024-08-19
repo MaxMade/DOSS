@@ -1,5 +1,7 @@
 //! (Internal) Ret instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -36,12 +38,19 @@ pub struct Ret {
     pub(crate) pc: program_counter::PC,
     /// Optional return value.
     pub operand: Option<operand::OperandInternalRef>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Ret {
     /// Create new `ret` instruction.
     pub fn new(operand: Option<operand::OperandInternalRef>) -> Self {
-        Self { pc: 0, operand }
+        Self {
+            pc: 0,
+            operand,
+            debug_info: None,
+        }
     }
 }
 
@@ -52,6 +61,16 @@ impl ProgramCounter for Ret {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Ret {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -104,10 +123,16 @@ impl HasDestinationOperand for Ret {
 impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(operand) = &self.operand {
-            write!(f, "ret {} {}", operand.as_ref().internal_typed(), operand)
+            write!(f, "ret {} {}", operand.as_ref().internal_typed(), operand)?;
         } else {
-            write!(f, "ret void")
+            write!(f, "ret void")?;
         }
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -146,6 +171,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                 let ret = instruction::Instruction::Ret(Ret {
                     pc: self.allocate_pc(),
                     operand: None,
+                    debug_info: None,
                 });
                 log::info!("{}", ret);
 
@@ -205,6 +231,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
         let ret = instruction::Instruction::Ret(Ret {
             pc: self.allocate_pc(),
             operand: Some(operand),
+            debug_info: None,
         });
         log::info!("{}", ret);
 

@@ -1,5 +1,7 @@
 //! (Internal) Extract a Value instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -35,12 +37,16 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 pub struct ExtractValue {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Source operand.
     pub src_operand: operand::OperandInternalRef,
     /// Destination operand.
     pub dst_operand: operand::OperandInternalRef,
     /// Offsets.
     pub indices: Vec<usize>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl ExtractValue {
@@ -55,6 +61,7 @@ impl ExtractValue {
             src_operand,
             dst_operand,
             indices,
+            debug_info: None,
         }
     }
 }
@@ -66,6 +73,16 @@ impl ProgramCounter for ExtractValue {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for ExtractValue {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -132,7 +149,11 @@ impl Display for ExtractValue {
             }
         }
 
-        Ok(())
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -257,6 +278,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
             src_operand,
             dst_operand,
             indices,
+            debug_info: None,
         });
         log::info!("{}", extractvalue);
 

@@ -1,4 +1,6 @@
 //! Compare & Exchange instruction.
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 
 use crate::bitcode::instructions::instruction::AtomicInstruction;
@@ -52,6 +54,9 @@ pub struct CompareExchange {
 
     /// Alignment.
     pub alignment: usize,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl CompareExchange {
@@ -80,6 +85,7 @@ impl CompareExchange {
             success_ordering,
             failure_ordering,
             alignment,
+            debug_info: None,
         }
     }
 }
@@ -87,6 +93,16 @@ impl CompareExchange {
 impl ProgramCounter for CompareExchange {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for CompareExchange {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -161,6 +177,10 @@ impl Display for CompareExchange {
         write!(f, "{}, ", self.failure_ordering)?;
         write!(f, "align {}", self.alignment)?;
 
-        Ok(())
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

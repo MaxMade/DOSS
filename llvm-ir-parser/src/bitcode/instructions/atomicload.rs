@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 use crate::parser::codes::opcode;
 use core::fmt::Display;
@@ -26,7 +28,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 /// See [`load` Instruction](https://llvm.org/docs/LangRef.html#load-instruction).
 #[derive(Debug, PartialEq, Eq)]
 pub struct AtomicLoad {
-    /// ** program counter.
+    /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
     /// Destination operand.
     pub dst_operand: operand::Operand,
@@ -42,6 +44,9 @@ pub struct AtomicLoad {
     pub ordering: opcode::AtomicOrderingCode,
     /// Alignment.
     pub alignment: usize,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl AtomicLoad {
@@ -62,6 +67,7 @@ impl AtomicLoad {
             volatile,
             ssid,
             ordering,
+            debug_info: None,
         }
     }
 }
@@ -69,6 +75,16 @@ impl AtomicLoad {
 impl ProgramCounter for AtomicLoad {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for AtomicLoad {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -132,6 +148,10 @@ impl Display for AtomicLoad {
         write!(f, " {}", self.ordering)?;
         write!(f, ", align {}", self.alignment)?;
 
-        Ok(())
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }
