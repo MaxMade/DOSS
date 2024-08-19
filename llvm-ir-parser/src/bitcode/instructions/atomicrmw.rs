@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 use crate::parser;
 use core::fmt::Display;
@@ -47,6 +49,9 @@ pub struct AtomicRMW {
     pub ordering: parser::codes::opcode::AtomicOrderingCode,
     /// Alignment.
     pub alignment: usize,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl AtomicRMW {
@@ -71,6 +76,7 @@ impl AtomicRMW {
             ssid,
             ordering,
             alignment,
+            debug_info: None,
         }
     }
 }
@@ -78,6 +84,16 @@ impl AtomicRMW {
 impl ProgramCounter for AtomicRMW {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for AtomicRMW {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -142,6 +158,10 @@ impl Display for AtomicRMW {
         write!(f, "{}, ", self.ordering)?;
         write!(f, "align {}", self.alignment)?;
 
-        Ok(())
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

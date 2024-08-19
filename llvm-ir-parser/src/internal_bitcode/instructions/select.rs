@@ -1,5 +1,7 @@
 //! (Internal) (V)Select instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -46,6 +48,9 @@ pub struct Select {
 
     /// Source operand (in case of `dest_operand` evaluates to false).
     pub false_operand: operand::OperandInternalRef,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Select {
@@ -62,6 +67,7 @@ impl Select {
             dst_operand,
             true_operand,
             false_operand,
+            debug_info: None,
         }
     }
 }
@@ -73,6 +79,16 @@ impl ProgramCounter for Select {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Select {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -134,7 +150,13 @@ impl Display for Select {
             self.true_operand,
             self.false_operand.as_ref().internal_typed(),
             self.false_operand
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -258,6 +280,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
             dst_operand,
             true_operand,
             false_operand,
+            debug_info: None,
         });
         log::info!("{}", select);
 

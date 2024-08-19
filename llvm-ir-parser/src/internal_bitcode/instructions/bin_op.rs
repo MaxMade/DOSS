@@ -1,5 +1,7 @@
 //! (Internal) BinOp instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -44,6 +46,9 @@ pub struct BinOp {
     pub poison_unsigned_overflow: bool,
     /// Signal error upon non-exect match.
     pub poison_non_exact: bool,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl BinOp {
@@ -79,6 +84,7 @@ impl BinOp {
             poison_signed_overflow,
             poison_unsigned_overflow,
             poison_non_exact,
+            debug_info: None,
         }
     }
 }
@@ -90,6 +96,16 @@ impl ProgramCounter for BinOp {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for BinOp {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -154,7 +170,13 @@ impl Display for BinOp {
         }
         write!(f, " {}", self.dst_operand.as_ref().internal_typed())?;
         write!(f, " {}", self.left_src_operand)?;
-        write!(f, ", {}", self.right_src_operand)
+        write!(f, ", {}", self.right_src_operand)?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        Ok(())
     }
 }
 
@@ -360,6 +382,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             poison_signed_overflow,
             poison_unsigned_overflow,
             poison_non_exact,
+            debug_info: None,
         });
         log::info!("{}", bin_op);
 

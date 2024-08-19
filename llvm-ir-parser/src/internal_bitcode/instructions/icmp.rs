@@ -1,5 +1,7 @@
 //! (Internal) ICmp instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -36,6 +38,7 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 pub struct ICmp {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Destination operand.
     pub dst_operand: operand::OperandInternalRef,
     /// Left source operand.
@@ -44,6 +47,9 @@ pub struct ICmp {
     pub right_src_operand: operand::OperandInternalRef,
     /// Comparision kind.
     pub kind: codes::opcode::CmpPredicateCodes,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl ICmp {
@@ -60,6 +66,7 @@ impl ICmp {
             left_src_operand,
             right_src_operand,
             kind,
+            debug_info: None,
         }
     }
 }
@@ -71,6 +78,16 @@ impl ProgramCounter for ICmp {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for ICmp {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -130,7 +147,13 @@ impl Display for ICmp {
             self.left_src_operand.as_ref().internal_typed(),
             self.left_src_operand,
             self.right_src_operand
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -286,6 +309,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
             left_src_operand,
             right_src_operand,
             kind,
+            debug_info: None,
         });
         log::info!("{}", icmp);
 

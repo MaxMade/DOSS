@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 use crate::parser::codes::opcode;
 use alloc::string::String;
@@ -45,6 +47,8 @@ pub struct Call {
     pub call_markers: Vec<opcode::CallMarkersFlag>,
     // Fast-Math marker.
     // fm_marker: opcode::FastMathMap,
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Call {
@@ -65,6 +69,7 @@ impl Call {
             parameters,
             variadic,
             call_markers,
+            debug_info: None,
         }
     }
 }
@@ -72,6 +77,16 @@ impl Call {
 impl ProgramCounter for Call {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Call {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -161,6 +176,12 @@ impl Display for Call {
             .collect();
         write!(f, "{}", parameter_list.join(", "))?;
 
-        write!(f, ")")
+        write!(f, ")")?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

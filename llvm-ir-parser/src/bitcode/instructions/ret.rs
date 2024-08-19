@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 
@@ -28,20 +30,38 @@ use crate::bitcode::program_counter;
 pub struct Ret {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Optional return value.
     pub operand: Option<operand::Operand>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Ret {
     /// Create new `ret` instruction.
     pub fn new(operand: Option<operand::Operand>) -> Self {
-        Self { pc: 0, operand }
+        Self {
+            pc: 0,
+            operand,
+            debug_info: None,
+        }
     }
 }
 
 impl ProgramCounter for Ret {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Ret {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -94,9 +114,15 @@ impl HasDestinationOperand for Ret {
 impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(operand) = &self.operand {
-            write!(f, "ret {} {}", operand.typed(), operand)
+            write!(f, "ret {} {}", operand.typed(), operand)?;
         } else {
-            write!(f, "ret void")
+            write!(f, "ret void")?;
         }
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

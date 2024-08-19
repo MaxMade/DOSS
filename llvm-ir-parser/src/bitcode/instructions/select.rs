@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 
@@ -40,6 +42,9 @@ pub struct Select {
 
     /// Source operand (in case of `dest_operand` evaluates to false).
     pub false_operand: operand::Operand,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Select {
@@ -56,6 +61,7 @@ impl Select {
             dst_operand,
             true_operand,
             false_operand,
+            debug_info: None,
         }
     }
 }
@@ -63,6 +69,16 @@ impl Select {
 impl ProgramCounter for Select {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Select {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -124,6 +140,12 @@ impl Display for Select {
             self.true_operand,
             self.false_operand.typed(),
             self.false_operand
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

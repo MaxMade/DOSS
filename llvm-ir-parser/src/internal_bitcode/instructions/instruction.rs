@@ -4,6 +4,8 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::instructions::alloca;
 use crate::internal_bitcode::instructions::atomicload;
 use crate::internal_bitcode::instructions::atomicrmw;
@@ -1129,6 +1131,56 @@ impl HasDestinationOperand for Instruction {
             Instruction::AtomicRMW(instr) => instr.get_destination_operand(),
             Instruction::AtomicLoad(instr) => instr.get_destination_operand(),
             Instruction::AtomicStore(instr) => instr.get_destination_operand(),
+        }
+    }
+}
+
+impl DebugInformation for Instruction {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        match self {
+            Instruction::Alloca(instruction) => instruction.get_debug_info(),
+            Instruction::Store(instruction) => instruction.get_debug_info(),
+            Instruction::Load(instruction) => instruction.get_debug_info(),
+            Instruction::Ret(instruction) => instruction.get_debug_info(),
+            Instruction::Call(instruction) => instruction.get_debug_info(),
+            Instruction::ICmp(instruction) => instruction.get_debug_info(),
+            Instruction::Br(instruction) => instruction.get_debug_info(),
+            Instruction::BinOp(instruction) => instruction.get_debug_info(),
+            Instruction::CastOp(instruction) => instruction.get_debug_info(),
+            Instruction::Gep(instruction) => instruction.get_debug_info(),
+            Instruction::Phi(instruction) => instruction.get_debug_info(),
+            Instruction::Switch(instruction) => instruction.get_debug_info(),
+            Instruction::Unreachable(instruction) => instruction.get_debug_info(),
+            Instruction::Select(instruction) => instruction.get_debug_info(),
+            Instruction::ExtractValue(instruction) => instruction.get_debug_info(),
+            Instruction::CompareExchange(instruction) => instruction.get_debug_info(),
+            Instruction::AtomicRMW(instruction) => instruction.get_debug_info(),
+            Instruction::AtomicLoad(instruction) => instruction.get_debug_info(),
+            Instruction::AtomicStore(instruction) => instruction.get_debug_info(),
+        }
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        match self {
+            Instruction::Alloca(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Store(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Load(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Ret(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Call(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::ICmp(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Br(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::BinOp(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::CastOp(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Gep(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Phi(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Switch(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Unreachable(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::Select(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::ExtractValue(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::CompareExchange(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::AtomicRMW(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::AtomicLoad(instruction) => instruction.set_debug_info(debug_info),
+            Instruction::AtomicStore(instruction) => instruction.set_debug_info(debug_info),
         }
     }
 }

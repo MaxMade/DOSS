@@ -1,5 +1,7 @@
 //! (Internal) Br instruction
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -53,6 +55,9 @@ pub struct Br {
     pub if_true_dst: Option<program_counter::PCOffset>,
     /// Conditional destination target (if false) using relative addressing based on the ProgramCounter.
     pub if_false_dst: Option<program_counter::PCOffset>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Br {
@@ -80,6 +85,7 @@ impl Br {
             dst,
             if_true_dst,
             if_false_dst,
+            debug_info: None,
         }
     }
 }
@@ -91,6 +97,16 @@ impl ProgramCounter for Br {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Br {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -144,7 +160,13 @@ impl Display for Br {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "br ")?;
         if let Some(dst_label) = &self.dst_label {
-            return write!(f, "label %{}", dst_label);
+            write!(f, "label %{}", dst_label)?;
+
+            if let Some(debug_info) = &self.debug_info {
+                write!(f, "! dbg {}", debug_info)?;
+            }
+
+            return Ok(());
         }
 
         if let (Some(condition), Some(if_true_dst_label), Some(if_false_dst_label)) = (
@@ -155,6 +177,11 @@ impl Display for Br {
             write!(f, "i1 {}", condition)?;
             write!(f, ", label %{}", if_true_dst_label)?;
             write!(f, ", label %{}", if_false_dst_label)?;
+
+            if let Some(debug_info) = &self.debug_info {
+                write!(f, "! dbg {}", debug_info)?;
+            }
+
             return Ok(());
         }
 
@@ -201,6 +228,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 dst: None,
                 if_true_dst: None,
                 if_false_dst: None,
+                debug_info: None,
             });
             log::info!("{}", br);
 
@@ -266,6 +294,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 dst: None,
                 if_true_dst: None,
                 if_false_dst: None,
+                debug_info: None,
             });
             log::info!("{}", br);
 

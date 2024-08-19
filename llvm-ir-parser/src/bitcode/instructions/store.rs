@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 use core::fmt::Display;
 
@@ -29,6 +31,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 pub struct Store {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Destination operand.
     pub dst_operand: operand::Operand,
     /// Source operand.
@@ -37,6 +40,9 @@ pub struct Store {
     pub alignment: usize,
     /// Volatile flag.
     pub volatile: bool,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl ProgramCounter for Store {
@@ -59,7 +65,18 @@ impl Store {
             src_operand,
             alignment,
             volatile,
+            debug_info: None,
         }
+    }
+}
+
+impl DebugInformation for Store {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -123,6 +140,12 @@ impl Display for Store {
             self.dst_operand.typed(),
             self.dst_operand,
             self.alignment
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

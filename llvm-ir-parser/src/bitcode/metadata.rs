@@ -34,7 +34,7 @@ impl MetadataID {
 }
 
 /// Metadata value
-#[derive(Debug, PartialEq, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Metadata {
     /// Single entry of metadata strings list.
     ///
@@ -1031,3 +1031,12 @@ impl Display for Metadata {
 
 /// Mutable (shared) metadata reference.
 pub type MetadataRef = reference::Reference<Metadata>;
+
+/// Trait to receive debugging information.
+pub trait DebugInformation {
+    /// Receive debug information.
+    fn get_debug_info(&self) -> Option<MetadataRef>;
+
+    /// Set debug information.
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>);
+}

@@ -1,5 +1,7 @@
 //! (Internal) Unreachable instruction
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
@@ -34,12 +36,18 @@ use crate::internal_bitcode::program_counter::ProgramCounter;
 pub struct Unreachable {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Unreachable {
     /// Create new `unreachable` instruction.
     pub fn new() -> Self {
-        Self { pc: 0 }
+        Self {
+            pc: 0,
+            debug_info: None,
+        }
     }
 }
 
@@ -50,6 +58,16 @@ impl ProgramCounter for Unreachable {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Unreachable {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -101,7 +119,13 @@ impl HasDestinationOperand for Unreachable {
 
 impl Display for Unreachable {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "unreachable")
+        write!(f, "unreachable")?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -134,6 +158,7 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
 
         let unreachable = instruction::Instruction::Unreachable(Unreachable {
             pc: self.allocate_pc(),
+            debug_info: None,
         });
         log::info!("{}", unreachable);
 

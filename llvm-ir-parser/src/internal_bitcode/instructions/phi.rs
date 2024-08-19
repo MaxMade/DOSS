@@ -1,6 +1,8 @@
 //! (Internal) Phi instruction.
 
 use crate::internal_bitcode::basic_block;
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -44,6 +46,9 @@ pub struct Phi {
 
     /// Source operands.
     pub src_operands: Vec<(basic_block::BasicBlockID, operand::OperandInternalRef)>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Phi {
@@ -56,6 +61,7 @@ impl Phi {
             pc: 0,
             dst_operand,
             src_operands,
+            debug_info: None,
         }
     }
 }
@@ -67,6 +73,16 @@ impl ProgramCounter for Phi {
 
     fn set_pc(&mut self, pc: program_counter::PC) {
         self.pc = pc;
+    }
+}
+
+impl DebugInformation for Phi {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -134,7 +150,13 @@ impl Display for Phi {
                 )
                 .collect::<Vec<String>>()
                 .join(", ")
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -264,6 +286,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                 .cloned()
                 .zip(src_operands.iter().cloned())
                 .collect(),
+            debug_info: None,
         });
         log::info!("{} (XXX: source operands will be resolved later)", phi);
 

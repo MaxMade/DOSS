@@ -1,5 +1,7 @@
 //! (Internal) Store instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::instructions::instruction::AtomicInstruction;
 use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
@@ -43,16 +45,9 @@ pub struct Store {
     pub alignment: usize,
     /// Volatile flag.
     pub volatile: bool,
-}
 
-impl ProgramCounter for Store {
-    fn get_pc(&self) -> program_counter::PC {
-        self.pc
-    }
-
-    fn set_pc(&mut self, pc: program_counter::PC) {
-        self.pc = pc;
-    }
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataInternalRef>,
 }
 
 impl Store {
@@ -69,7 +64,28 @@ impl Store {
             src_operand,
             alignment,
             volatile,
+            debug_info: None,
         }
+    }
+}
+
+impl ProgramCounter for Store {
+    fn get_pc(&self) -> program_counter::PC {
+        self.pc
+    }
+
+    fn set_pc(&mut self, pc: program_counter::PC) {
+        self.pc = pc;
+    }
+}
+
+impl DebugInformation for Store {
+    fn get_debug_info(&self) -> Option<MetadataInternalRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataInternalRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -133,7 +149,13 @@ impl Display for Store {
             self.dst_operand.as_ref().internal_typed(),
             self.dst_operand,
             self.alignment
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, "! dbg {}", debug_info)?;
+        }
+
+        return Ok(());
     }
 }
 
@@ -229,6 +251,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             src_operand,
             alignment,
             volatile,
+            debug_info: None,
         });
         log::info!("{}", store);
 

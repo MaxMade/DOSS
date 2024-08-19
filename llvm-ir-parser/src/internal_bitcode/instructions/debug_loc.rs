@@ -1,5 +1,6 @@
 //! (Internal) Debug Location instruction.
 
+use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::Metadata;
 use crate::parser::codes;
 use core::marker::PhantomData;
@@ -36,9 +37,25 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<DebugLoc>, error::ParserError> {
+        /* Get surrounding function */
+        let function = match self.functions.get(self.current_function_idx) {
+            Some(function) => function.clone(),
+            None => {
+                let error = error::ParserError::UnknownFunction;
+                log::error!("Unable to find invoking function of call: {}", error);
+                return Err(error);
+            }
+        };
+
+        /* Get current instruction */
+        let instruction = function.as_ref().last_instruction().unwrap();
+
         /* Check for DebugLocAgain: Repeating last instruction */
         if record.code == codes::opcode::FunctionCode::DebugLocAgain as usize {
-            // TODO: Add Metadata to last instruction
+            /* Add Metadata to last instruction  */
+            let metadata = self.current_debug_loc.as_ref().unwrap().clone();
+            instruction.as_mut().set_debug_info(Some(metadata.clone()));
+
             return Ok(PhantomData::default());
         }
         /* Parse line */
@@ -86,7 +103,13 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         };
         log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
         self.update_metadata(metadata);
-        // TODO: Add Metadata to last instruction
+        let metadata = self.last_metadata().unwrap();
+
+        /* Add Metadata to last instruction  */
+        instruction.as_mut().set_debug_info(Some(metadata.clone()));
+
+        /* Mark as current debug location */
+        self.current_debug_loc = Some(metadata.clone());
 
         return Ok(PhantomData::default());
     }

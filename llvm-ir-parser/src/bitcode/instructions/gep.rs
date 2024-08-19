@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -34,6 +36,7 @@ use crate::bitcode::program_counter::ProgramCounter;
 pub struct Gep {
     /// *Internal* program counter.
     pub(crate) pc: program_counter::PC,
+
     /// Inbounds flag.
     pub in_bounds: bool,
     /// Underlying type.
@@ -44,6 +47,9 @@ pub struct Gep {
     pub dst_operand: operand::Operand,
     /// Offsets.
     pub offsets: Vec<operand::Operand>,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl Gep {
@@ -119,6 +125,7 @@ impl Gep {
             src_operand,
             dst_operand,
             offsets,
+            debug_info: None,
         }
     }
 }
@@ -126,6 +133,16 @@ impl Gep {
 impl ProgramCounter for Gep {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for Gep {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -206,6 +223,12 @@ impl Display for Gep {
                 .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.typed(), e)))
                 .collect::<Vec<String>>()
                 .join(", ")
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }

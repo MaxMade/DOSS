@@ -5,6 +5,8 @@ use crate::bitcode::instructions::instruction::BinaryInstruction;
 use crate::bitcode::instructions::instruction::HasDestinationOperand;
 use crate::bitcode::instructions::instruction::TerminatorInstruction;
 use crate::bitcode::instructions::instruction::UnaryInstruction;
+use crate::bitcode::metadata::DebugInformation;
+use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::program_counter::ProgramCounter;
 use crate::bitcode::r#type::Typed;
 
@@ -38,6 +40,9 @@ pub struct ICmp {
     pub right_src_operand: operand::Operand,
     /// Comparision kind.
     pub kind: codes::opcode::CmpPredicateCodes,
+
+    /// (Optional) debugging information
+    pub debug_info: Option<MetadataRef>,
 }
 
 impl ICmp {
@@ -54,6 +59,7 @@ impl ICmp {
             left_src_operand,
             right_src_operand,
             kind,
+            debug_info: None,
         }
     }
 }
@@ -61,6 +67,16 @@ impl ICmp {
 impl ProgramCounter for ICmp {
     fn get_pc(&self) -> program_counter::PC {
         self.pc
+    }
+}
+
+impl DebugInformation for ICmp {
+    fn get_debug_info(&self) -> Option<MetadataRef> {
+        self.debug_info.clone()
+    }
+
+    fn set_debug_info(&mut self, debug_info: Option<MetadataRef>) {
+        self.debug_info = debug_info;
     }
 }
 
@@ -120,6 +136,12 @@ impl Display for ICmp {
             self.left_src_operand.typed(),
             self.left_src_operand,
             self.right_src_operand
-        )
+        )?;
+
+        if let Some(debug_info) = &self.debug_info {
+            write!(f, ", !dbg {}", debug_info.id().unwrap())?;
+        }
+
+        return Ok(());
     }
 }
