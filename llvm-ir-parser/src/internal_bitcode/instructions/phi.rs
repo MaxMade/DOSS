@@ -213,7 +213,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                     false => ((!(entry >> 1)) + 1) as isize,
                 };
 
-                let operand = match self.get_or_create_operand_rev(entry as i32) {
+                let operand = match self.get_or_create_operand_rev(entry) {
                     Some(operand) => operand,
                     None => {
                         let error = error::ParserError::UnknownOperand;
