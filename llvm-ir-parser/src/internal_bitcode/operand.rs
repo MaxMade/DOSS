@@ -148,7 +148,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand
-    pub(crate) fn get_or_create_operand_rev(&mut self, idx: i32) -> Option<OperandInternalRef> {
+    pub(crate) fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandInternalRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;

@@ -9,6 +9,7 @@ use alloc::string::ToString;
 
 use crate::error;
 use crate::internal_bitcode::operand;
+use crate::internal_bitcode::operand::Operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::internal_bitcode::reference;
@@ -495,7 +496,7 @@ impl Display for Metadata {
             }
             Metadata::Subprogram {
                 distinct,
-                scope,
+                scope: _,
                 name,
                 linkage_name,
                 file,
@@ -506,7 +507,8 @@ impl Display for Metadata {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DISubprogram(name: {}", name)?;
-                write!(f, ", scope: {}", scope)?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                write!(f, "scope: ..., ")?;
                 if let Some(linkage_name) = linkage_name {
                     write!(f, ", linkageName: {}", linkage_name)?;
                 }
@@ -559,7 +561,7 @@ impl Display for Metadata {
                 file,
                 line,
                 scope,
-                base_ty: base_type,
+                base_ty,
                 size,
                 alignment,
                 offset,
@@ -582,11 +584,12 @@ impl Display for Metadata {
                 if *line != 0 {
                     write!(f, ", line: {}", line)?;
                 }
-                if let Some(scope) = scope {
-                    write!(f, ", scope: {}", scope)?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                if let Some(_) = scope {
+                    write!(f, ", scope: ...")?;
                 }
-                if let Some(base_type) = base_type {
-                    write!(f, ", baseType: {}", base_type)?;
+                if let Some(base_ty) = base_ty {
+                    write!(f, ", baseType: {}", base_ty)?;
                 }
                 if *size != 0 {
                     write!(f, ", size: {}", size)?;
@@ -655,11 +658,9 @@ impl Display for Metadata {
                 write!(f, "!DILocalVariable(")?;
                 write!(f, "name: {}", name)?;
                 write!(f, ", argNr: {}", arg_nr)?;
-                if let Some(scope) = scope {
-                    write!(f, ", scope: {}", scope)?;
-                }
-                if let Some(scope) = scope {
-                    write!(f, ", scope: {}", scope)?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                if let Some(_) = scope {
+                    write!(f, ", scope: ...")?;
                 }
                 if let Some(file) = file {
                     write!(f, ", file: {}", file)?;
@@ -692,8 +693,9 @@ impl Display for Metadata {
                     write!(f, "distinct ")?;
                 }
                 write!(f, "!DILexicalBlock(")?;
-                if let Some(scope) = scope {
-                    write!(f, "scope: {}, ", scope)?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                if let Some(_) = scope {
+                    write!(f, "scope: ..., ")?;
                 }
                 if let Some(file) = file {
                     write!(f, "file: {}, ", file)?;
@@ -705,12 +707,13 @@ impl Display for Metadata {
             Metadata::DebugLocation {
                 line,
                 column,
-                scope,
+                scope: _,
             } => {
                 write!(f, "!DILocation(")?;
                 write!(f, "line: {}, ", line)?;
                 write!(f, "column: {}, ", column)?;
-                write!(f, "scope: {}", scope)?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                write!(f, "scope: ..., ")?;
                 write!(f, ")")
             }
             Metadata::Subrange {
@@ -771,8 +774,9 @@ impl Display for Metadata {
                 if *line != 0 {
                     write!(f, ", line: {}", line)?;
                 }
-                if let Some(scope) = scope {
-                    write!(f, ", scope: {}", scope)?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                if let Some(_) = scope {
+                    write!(f, ", scope: ...")?;
                 }
                 if let Some(base_ty) = base_ty {
                     write!(f, ", baseType: {}", base_ty)?;
@@ -984,7 +988,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let metadata = Metadata::Name { name: name.clone() };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.current_metadata_name = Some(name);
             }
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
@@ -1209,7 +1213,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     .unwrap();
 
                     let metadata = Metadata::String { string };
-                    log::debug!("{}", metadata);
+                    log::debug!("Found {}", metadata);
                     self.update_metadata(metadata);
 
                     drag += length;
@@ -1282,7 +1286,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 let value = self.get_or_create_operand(value_idx);
                 let metadata = Metadata::Value { value };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
@@ -1314,7 +1318,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     distinct: false,
                     values,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Name => todo!(),
@@ -1337,7 +1341,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     distinct: true,
                     values,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Kind => todo!(),
@@ -1358,7 +1362,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 }
 
                 let metadata = Metadata::NamedNode { values };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
 
                 let name = self
                     .current_metadata_name
@@ -1563,7 +1567,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     encoding,
                     debug_info_flag,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::File => {
@@ -1688,7 +1692,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     checksum,
                     source,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::DerivedType => {
@@ -1872,7 +1876,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     address_space,
                     annotations,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::CompositeType => {
@@ -2152,7 +2156,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     ty,
                     cc,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::CompileUnit => {
@@ -2357,7 +2361,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     global_variables,
                     imported_entries,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Subprogram => {
@@ -2467,7 +2471,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     line,
                     ty,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlock => {
@@ -2530,7 +2534,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     line,
                     column,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlockFile => todo!(),
@@ -2831,7 +2835,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     alignment,
                     annotations,
                 };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Expression => {
@@ -2846,7 +2850,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let metadata = Metadata::Expression { distinct };
-                log::debug!("{}", metadata);
+                log::debug!("Found {}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
@@ -2942,6 +2946,61 @@ pub trait DebugInformation {
 }
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {
+    /// Try to get metadata from internal metadata stack.
+    ///
+    /// * `idx`: 1-based index of the referenced metadata
+    pub(crate) fn get_metadata_relative(&mut self, idx: isize) -> Option<MetadataInternalRef> {
+        if idx == 0 {
+            return None;
+        }
+        let mut idx = isize::try_from(idx as i32).unwrap();
+
+        if idx.is_positive() {
+            let base_idx = self.relative_metadata_idx.unwrap();
+            return self
+                .current_metadata
+                .get((base_idx - idx) as usize)
+                .cloned();
+        }
+
+        idx = -idx;
+
+        // XXX: Try to find relative based on the following oberservations:
+        //
+        // 1) **Typically**, the first LLVM debugging intrinsic is `llvm.dbg.declare`
+        // 2) **Typically**, `llvm.dbg.declare` refers to the first local variable operand on
+        //    metadata stack
+        //
+        // This may lead to the following heuristic: If a new function is entered, the base
+        // position will determined as the index of the first local variable operand onto the
+        // stack. All subsequent operations (in the current function scope) will reuse it.
+        log::warn!("Use heuristic to get metadata");
+        let base_idx = match self.relative_metadata_idx {
+            Some(base_idx) => base_idx,
+            None => {
+                let mut base_idx = self
+                    .current_metadata
+                    .iter()
+                    .position(|metadata| match &*metadata.as_ref() {
+                        Metadata::Value { value } => match &*value.as_ref() {
+                            Operand::LocalVariable { .. } => true,
+                            _ => false,
+                        },
+                        _ => false,
+                    })
+                    .unwrap() as isize;
+                base_idx -= idx;
+                self.relative_metadata_idx = Some(base_idx);
+                base_idx
+            }
+        };
+
+        return self
+            .current_metadata
+            .get(usize::try_from(base_idx + idx).unwrap())
+            .cloned();
+    }
+
     /// Get raw metadata for provided index. If no entry with the respective index exists, create
     /// an uninitialized one and return it.
     ///
