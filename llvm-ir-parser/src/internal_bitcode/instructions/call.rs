@@ -10,7 +10,6 @@ use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
 use crate::parser::codes::opcode;
-use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -329,75 +328,49 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        /* XXX: Currently functions involving metadata are *not* supported. Skipping... */
-        if param_tys.iter().any(|p| p.as_ref().eq(&ty::Type::Metadata)) {
-            log::warn!("Skipping LLVM internal function!");
-
-            /* Allocate destination variable (if necessary) */
-            let dst_operand = match &*ret_ty.as_ref() {
-                ty::Type::Void => None,
-                ty::Type::Float
-                | ty::Type::Double
-                | ty::Type::Integer { .. }
-                | ty::Type::Pointer { .. }
-                | ty::Type::OpaquePointer { .. }
-                | ty::Type::Array { .. }
-                | ty::Type::Struct { .. } => {
-                    let local_variable =
-                        match function.as_mut().alloc_local_variable(ret_ty.clone()) {
-                            Ok(local_variable) => local_variable,
-                            Err(error) => {
-                                log::error!(
-                                    "Unable to allocate (destination) local variable of call: {}",
-                                    error
-                                );
-                                return Err(error);
-                            }
-                        };
-
-                    let dst_operand = operand::Operand::LocalVariable(local_variable.clone());
-                    let dst_operand = self.add_operand(dst_operand);
-                    Some(dst_operand)
-                }
-                _ => {
-                    let error = error::ParserError::NonCompatibleType;
-                    log::error!("Unable to process destination type of call: {}", error);
-                    return Err(error);
-                }
-            };
-
-            let call = instruction::Instruction::Call(Call {
-                pc: self.allocate_pc(),
-                ty: func_type,
-                func: func_operand,
-                dst_operand,
-                parameters: vec![],
-                variadic,
-                call_markers,
-                debug_info: None,
-            });
-            log::info!("{}", call);
-            let call = instruction::InstructionInternalRef::new(call);
-            function.as_mut().instructions.push(call.clone());
-            self.instructions.push(call);
-
-            return Ok(PhantomData::default());
+        /* Skip function if debugging is disabled! */
+        if self.ignore_metadata {
+            if param_tys
+                .iter()
+                .any(|ty| matches!(&*ty.as_ref(), ty::Type::Metadata))
+            {
+                return Ok(PhantomData::default());
+            }
         }
 
         /* Parse remaining parameters */
         let mut parameter_operands = Vec::new();
-        for parameter_operand in &record.operands[4..] {
-            let parameter_operand =
-                match self.get_or_create_operand_rev((*parameter_operand).try_into().unwrap()) {
-                    Some(constant) => constant,
-                    None => {
-                        let error = error::ParserError::UnknownOperand;
-                        log::error!("Unable to process parameters of call: {}", error);
-                        return Err(error);
+        for (i, parameter_operand) in record.operands.iter().skip(4).enumerate() {
+            if let Some(ty) = param_tys.get(i) {
+                if *ty.as_ref() == ty::Type::Metadata {
+                    match self.get_metadata_relative((*parameter_operand).try_into().unwrap()) {
+                        Some(metadata) => {
+                            let parameter_operand = operand::OperandInternalRef::new(
+                                operand::Operand::Metadata(metadata),
+                            );
+                            parameter_operands.push(parameter_operand);
+                            continue;
+                        }
+                        None => {
+                            let error = error::ParserError::UnknownOperand;
+                            log::error!("Unable to process parameters of call: {}", error);
+                            return Err(error);
+                        }
                     }
-                };
+                }
+            }
 
-            parameter_operands.push(parameter_operand);
+            match self.get_or_create_operand_rev((*parameter_operand).try_into().unwrap()) {
+                Some(parameter_operand) => {
+                    parameter_operands.push(parameter_operand);
+                    continue;
+                }
+                None => {
+                    let error = error::ParserError::UnknownOperand;
+                    log::error!("Unable to process parameters of call: {}", error);
+                    return Err(error);
+                }
+            }
         }
 
         /* Sanity check of parameters */
