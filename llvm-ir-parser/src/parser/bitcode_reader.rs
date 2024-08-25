@@ -257,6 +257,11 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_idx: usize,
+    /// **Internal** stack of metadata lengths.
+    ///
+    /// Each function block may add new metadata such as constants or local variables to the global
+    /// metadata stack. Upon exit, the metadata stack must be cleaned up.
+    pub(crate) metadata_len_stack: Vec<usize>,
     /// Name of next [Metadata::NamedNode](crate::internal_bitcode::blocks::metadata::Metadata::NamedNode).
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
@@ -315,6 +320,7 @@ impl<'a> BitcodeReader<'a> {
             current_settype: None,
             operands: vec![],
             current_function_idx: 0,
+            metadata_len_stack: vec![],
             current_metadata_idx: 0,
             current_metadata_name: None,
             current_debug_loc: None,
@@ -890,6 +896,7 @@ impl<'a> BitcodeReader<'a> {
         );
         if codes::block_id::BlockID::Function == block_id {
             self.operands_len_stack.push(self.current_operand_idx);
+            self.metadata_len_stack.push(self.current_metadata_idx);
         }
 
         /* Update abbreviation abbreviation definitions */
@@ -1046,6 +1053,13 @@ impl<'a> BitcodeReader<'a> {
                 self.operands.pop();
             }
             self.current_operand_idx = self.operands.len();
+
+            /* Pop old metadata from global metadata stack */
+            let old_metadata_len = self.metadata_len_stack.pop().unwrap();
+            while self.metadata.len() > old_metadata_len {
+                self.metadata.pop();
+            }
+            self.current_metadata_idx = self.metadata.len();
         }
 
         Ok(())
