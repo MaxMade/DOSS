@@ -155,7 +155,7 @@ impl Display for Switch {
         writeln!(
             f,
             "switch {} {}, label %{} [",
-            self.condition.as_ref().internal_typed(),
+            self.condition.as_ref().typed(),
             self.condition,
             self.default_label
         )?;
@@ -164,7 +164,7 @@ impl Display for Switch {
             writeln!(
                 f,
                 "      {} {}, label %{}",
-                value.as_ref().internal_typed(),
+                value.as_ref().typed(),
                 value,
                 label
             )?;

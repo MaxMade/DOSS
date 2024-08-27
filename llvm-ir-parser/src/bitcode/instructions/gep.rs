@@ -8,7 +8,6 @@ use crate::bitcode::instructions::instruction::UnaryInstruction;
 use crate::bitcode::metadata::DebugInformation;
 use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Display;
 
@@ -215,15 +214,9 @@ impl Display for Gep {
         }
         write!(f, ", {} {}", self.src_operand.typed(), self.src_operand)?;
 
-        write!(
-            f,
-            ", {}",
-            self.offsets
-                .iter()
-                .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.typed(), e)))
-                .collect::<Vec<String>>()
-                .join(", ")
-        )?;
+        for offset in self.offsets.iter() {
+            write!(f, ", {} {}", offset.typed(), offset)?;
+        }
 
         if let Some(debug_info) = &self.debug_info {
             write!(f, ", !dbg {}", debug_info.id().unwrap())?;

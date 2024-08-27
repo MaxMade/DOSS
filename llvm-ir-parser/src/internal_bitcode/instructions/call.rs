@@ -10,7 +10,6 @@ use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
 use crate::parser::codes::opcode;
-use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -158,7 +157,7 @@ impl Display for Call {
         }
 
         if let Some(dst_operand) = &self.dst_operand {
-            write!(f, " {}", dst_operand.as_ref().internal_typed())?;
+            write!(f, " {}", dst_operand.as_ref().typed())?;
         } else {
             write!(f, " void")?;
         }
@@ -166,34 +165,30 @@ impl Display for Call {
         write!(f, " {}", self.func)?;
 
         write!(f, "(")?;
+        let parameter_list_len = self.parameters.len();
+        for (i, parameter) in self.parameters.iter().enumerate() {
+            match &*parameter.as_ref() {
+                operand::Operand::Constant(entry) => {
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
+                }
+                operand::Operand::Function(entry) => {
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
+                }
+                operand::Operand::GlobalVariable(entry) => {
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
+                }
+                operand::Operand::LocalVariable(entry) => {
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?
+                }
+                operand::Operand::__UNINITIALIZED => {
+                    panic!("Unable to display __UNINITIALIZED operand of call instruction!");
+                }
+            };
 
-        let parameter_list: Vec<String> =
-            self.parameters
-                .iter()
-                .map(|e| match &*e.as_ref() {
-                    operand::Operand::Constant(entry) => alloc::fmt::format(core::format_args!(
-                        "{} {}",
-                        entry.as_ref().internal_typed(),
-                        entry
-                    )),
-                    operand::Operand::Function(entry) => alloc::fmt::format(core::format_args!(
-                        "{} {}",
-                        entry.as_ref().internal_typed(),
-                        entry
-                    )),
-                    operand::Operand::GlobalVariable(entry) => alloc::fmt::format(
-                        core::format_args!("{} {}", entry.as_ref().internal_typed(), entry),
-                    ),
-                    operand::Operand::LocalVariable(entry) => alloc::fmt::format(
-                        core::format_args!("{} {}", entry.as_ref().internal_typed(), entry),
-                    ),
-                    operand::Operand::__UNINITIALIZED => {
-                        panic!("Unable to display __UNINITIALIZED operand of call instruction!");
-                    }
-                })
-                .collect();
-        write!(f, "{}", parameter_list.join(", "))?;
-
+            if i < parameter_list_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
         write!(f, ")")?;
 
         if let Some(debug_info) = &self.debug_info {
@@ -481,12 +476,12 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         for (parameter_operand, parameter_ty) in parameter_operands.iter_mut().zip(param_tys.iter())
         {
             /* Perform sanity check */
-            if parameter_operand.as_ref().internal_typed() != *parameter_ty {
+            if parameter_operand.as_ref().typed() != *parameter_ty {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!(
                     "Declared and provided parameter type do not match: {} ({} and {})",
                     error,
-                    parameter_operand.as_ref().internal_typed(),
+                    parameter_operand.as_ref().typed(),
                     parameter_ty
                 );
                 return Err(error);

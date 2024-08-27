@@ -2,7 +2,6 @@
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::string::String;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt;
 
@@ -151,16 +150,17 @@ impl DumpIR for Bitcode {
             } = &*struct_ty.as_ref()
             {
                 if let Some(name) = name {
-                    writeln!(
-                        writer,
-                        "%{} = type {{ {} }}",
-                        name,
-                        tys.iter()
-                            .map(|e| e.to_string())
-                            .collect::<Vec<String>>()
-                            .join(", ")
-                    )
-                    .unwrap();
+                    write!(writer, "%{} = type {{", name).unwrap();
+
+                    let tys_len = tys.len();
+                    for (i, ty) in tys.iter().enumerate() {
+                        write!(writer, "{}", ty).unwrap();
+                        if i < tys_len - 1 {
+                            write!(writer, ", ").unwrap();
+                        }
+                    }
+
+                    writeln!(writer, "}}",).unwrap();
                 }
             };
         }

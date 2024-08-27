@@ -144,7 +144,7 @@ impl Display for ICmp {
             "{} = icmp {} {} {}, {}",
             self.dst_operand,
             self.kind,
-            self.left_src_operand.as_ref().internal_typed(),
+            self.left_src_operand.as_ref().typed(),
             self.left_src_operand,
             self.right_src_operand
         )?;

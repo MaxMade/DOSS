@@ -102,53 +102,52 @@ pub struct Function {
 impl DumpIR for Function {
     fn dump_ir(&self, writer: &mut dyn core::fmt::Write) {
         /* Dump Function Attributes */
-        let attributes: Vec<String> = self.attributes.iter().map(|e| e.to_string()).collect();
-        writer
-            .write_fmt(format_args!("; Function Attrs: {}", attributes.join(", ")))
-            .unwrap();
-
-        writer.write_char('\n').unwrap();
+        write!(writer, "; Function Attrs: ").unwrap();
+        let attributes_len = self.attributes.len();
+        for (i, attribute) in self.attributes.iter().enumerate() {
+            write!(writer, "{}", attribute).unwrap();
+            if i < attributes_len - 1 {
+                write!(writer, ", ").unwrap();
+            }
+        }
+        writeln!(writer, "").unwrap();
 
         /* Dump Function Signature */
-        let parameters: Vec<String> = self
-            .parameters
-            .iter()
-            .map(|e| {
-                let e = e.as_ref();
-                let parameter_attributes: Vec<String> =
-                    e.attributes.iter().map(|e| e.clone().to_string()).collect();
-                alloc::fmt::format(core::format_args!(
-                    "{} {} {}",
-                    e.ty,
-                    parameter_attributes.join(" "),
-                    e
-                ))
-            })
-            .collect();
+        let parameters_len = self.parameters.len();
 
         if self.prototype {
-            writer.write_str("declare ").unwrap();
+            write!(writer, "declare ").unwrap();
         } else {
-            writer.write_str("define ").unwrap();
+            write!(writer, "define ").unwrap();
         }
-        writer
-            .write_fmt(format_args!(
-                "{} {} {}({}",
-                self.preemption_specifier,
-                self.ret_ty,
-                self,
-                parameters.join(", ")
-            ))
-            .unwrap();
+
+        write!(
+            writer,
+            "{} {} {}(",
+            self.preemption_specifier, self.ret_ty, self
+        )
+        .unwrap();
+
+        for (i, parameter) in self.parameters.iter().enumerate() {
+            write!(writer, "{}", parameter.as_ref().ty).unwrap();
+            for attribute in parameter.as_ref().attributes.iter() {
+                write!(writer, " {}", attribute).unwrap();
+            }
+            write!(writer, " {}", parameter).unwrap();
+
+            if i < parameters_len - 1 {
+                write!(writer, ", ").unwrap();
+            }
+        }
 
         if self.variadic {
-            if self.parameters.len() > 0 {
+            if parameters_len > 0 {
                 writer.write_str(", ").unwrap();
             }
             writer.write_str("...").unwrap();
         }
 
-        writer.write_char(')').unwrap();
+        write!(writer, ")").unwrap();
 
         /* Dump IR Code (if possible) */
         if self.prototype {
@@ -289,7 +288,7 @@ impl Function {
         basic_block.as_mut().instructions.push(instruction);
     }
 
-    /// Get last added [`InstructionInternalRef`].
+    /// Get last added [`InstructionInternalRef`](instruction::InstructionInternalRef).
     pub fn last_instruction(&self) -> Option<instruction::InstructionInternalRef> {
         if let Some(basic_block) = self.basic_blocks.last() {
             if let Some(instruction) = basic_block.as_ref().instructions.last() {
@@ -749,20 +748,6 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             parameters.push(param.clone());
         }
 
-        if log::log_enabled!(log::Level::Info) {
-            let mut parameter_list: Vec<String> = Vec::new();
-            for parameter in parameters.iter().cloned() {
-                let mut parameter_list_entry = String::new();
-                parameter_list_entry
-                    .push_str(parameter.as_ref().internal_typed().to_string().as_str());
-                parameter_list_entry.push(' ');
-                parameter_list_entry.push_str(parameter.to_string().as_str());
-                parameter_list.push(parameter_list_entry);
-            }
-
-            log::info!("{} @?({}{})", ret_ty, parameter_list.join(", "), variadic);
-        }
-
         let function = Function {
             strtab_offset,
             strtab_size,
@@ -794,6 +779,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             instructions: Vec::new(),
             basic_blocks: Vec::new(),
         };
+        log::info!("{}", function);
 
         let function = FunctionInternalRef::new(function);
         if !prototype {
@@ -808,7 +794,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
 }
 
 impl InternalTyped for Function {
-    fn internal_typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }
@@ -855,7 +841,7 @@ impl CheckHealth for Function {
                 }
             };
 
-            if &param.internal_typed() != param_ty {
+            if &param.typed() != param_ty {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!("Health check of function parameters failed: {}", error);
                 return Err(error);
