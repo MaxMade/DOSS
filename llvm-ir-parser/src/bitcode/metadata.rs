@@ -1,6 +1,5 @@
 //! Metadata values.
 
-use alloc::string::ToString;
 use core::fmt::Display;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
@@ -774,26 +773,29 @@ impl Display for Metadata {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
-                writeln!(
-                    f,
-                    "!{{{}}}",
-                    values
-                        .iter()
-                        .map(|e| e.to_string())
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
+
+                write!(f, "!{{")?;
+                let values_len = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    write!(f, "{}", value)?;
+                    if i < values_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+                writeln!(f, "}}")
             }
             Metadata::Name { name } => write!(f, "{}", name),
-            Metadata::NamedNode { values, .. } => writeln!(
-                f,
-                "!{{{}}}",
-                values
-                    .iter()
-                    .map(|e| e.to_string())
-                    .collect::<Vec<String>>()
-                    .join(", ")
-            ),
+            Metadata::NamedNode { values, .. } => {
+                write!(f, "!{{")?;
+                let values_len = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    write!(f, "{}", value)?;
+                    if i < values_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+                writeln!(f, "}}")
+            }
             Metadata::Subprogram {
                 distinct,
                 scope,

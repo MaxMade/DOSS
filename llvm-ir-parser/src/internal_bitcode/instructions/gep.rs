@@ -8,7 +8,6 @@ use crate::internal_bitcode::instructions::instruction::BinaryInstruction;
 use crate::internal_bitcode::instructions::instruction::HasDestinationOperand;
 use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -169,23 +168,13 @@ impl Display for Gep {
         write!(
             f,
             ", {} {}",
-            self.src_operand.as_ref().internal_typed(),
+            self.src_operand.as_ref().typed(),
             self.src_operand
         )?;
 
-        write!(
-            f,
-            ", {}",
-            self.offsets
-                .iter()
-                .map(|e| alloc::fmt::format(core::format_args!(
-                    "{} {}",
-                    e.as_ref().internal_typed(),
-                    e
-                )))
-                .collect::<Vec<String>>()
-                .join(", ")
-        )?;
+        for offset in self.offsets.iter() {
+            write!(f, ", {} {}", offset.typed(), offset)?;
+        }
 
         if let Some(debug_info) = &self.debug_info {
             write!(f, "! dbg {}", debug_info)?;
@@ -387,12 +376,12 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         };
 
         /* Calculate destination type */
-        let mut dst_ty = match &*src_operand.as_ref().internal_typed().as_ref() {
+        let mut dst_ty = match &*src_operand.as_ref().typed().as_ref() {
             ty::Type::OpaquePointer { addr_space } => ty::TypeInternalRef::new(ty::Type::Pointer {
                 ty: src_ty.clone(),
                 addr_space: *addr_space,
             }),
-            _ => src_operand.as_ref().internal_typed(),
+            _ => src_operand.as_ref().typed(),
         };
         for offset in &offsets {
             match &*dst_ty.clone().as_ref() {

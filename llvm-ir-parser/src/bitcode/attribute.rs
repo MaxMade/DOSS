@@ -1,7 +1,6 @@
 //! LLVM Function-/Parameter-/Return-Value-Attributes.
 
 use alloc::string::String;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::convert::TryFrom;
 use core::fmt::Display;
@@ -651,13 +650,20 @@ pub struct AttributeGroup {
 
 impl Display for AttributeGroup {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let list: Vec<String> = self.attributes.iter().map(|e| e.to_string()).collect();
         write!(
             f,
-            "AttributeGroup(ID: {}, Target: {}, Attributes: {})",
-            self.group_id,
-            self.target,
-            list.join(", ")
-        )
+            "AttributeGroup(ID: {}, Target: {}, Attributes: ",
+            self.group_id, self.target,
+        )?;
+
+        let attributes_len = self.attributes.len();
+        for (i, attribute) in self.attributes.iter().enumerate() {
+            write!(f, "{}", attribute)?;
+            if i < attributes_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+
+        write!(f, ")")
     }
 }

@@ -111,7 +111,7 @@ impl<T> Clone for InternalReference<T> {
 }
 
 impl<T: InternalTyped> InternalTyped for InternalReference<T> {
-    fn internal_typed(&self) -> ty::TypeInternalRef {
-        self.as_ref().internal_typed()
+    fn typed(&self) -> ty::TypeInternalRef {
+        self.as_ref().typed()
     }
 }

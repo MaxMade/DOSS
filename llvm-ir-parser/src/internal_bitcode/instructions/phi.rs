@@ -11,7 +11,6 @@ use crate::internal_bitcode::instructions::instruction::TerminatorInstruction;
 use crate::internal_bitcode::instructions::instruction::UnaryInstruction;
 use crate::internal_bitcode::operand;
 
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -136,24 +135,21 @@ impl Display for Phi {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(
             f,
-            "{} = phi {} {}",
+            "{} = phi {} ",
             self.dst_operand,
-            self.dst_operand.as_ref().internal_typed(),
-            self.src_operands
-                .iter()
-                .map(
-                    |(basic_block_id, src_operand)| alloc::fmt::format(core::format_args!(
-                        "[{}, %{}]",
-                        src_operand,
-                        basic_block_id
-                    ))
-                )
-                .collect::<Vec<String>>()
-                .join(", ")
+            self.dst_operand.typed(),
         )?;
 
+        let src_operands_len = self.src_operands.len();
+        for (i, (basic_block_id, src_operand)) in self.src_operands.iter().enumerate() {
+            write!(f, "[{}, %{}]", src_operand, basic_block_id)?;
+            if i < src_operands_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+
         if let Some(debug_info) = &self.debug_info {
-            write!(f, "! dbg {}", debug_info)?;
+            write!(f, ", !dbg {}", debug_info)?;
         }
 
         return Ok(());

@@ -2,7 +2,6 @@
 
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use alloc::string::String;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::marker::PhantomData;
@@ -174,7 +173,7 @@ impl Constant {
             Constant::Undef { ty } => ty.as_ref().size(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().internal_typed().as_ref().size(),
+            } => left_src_operand.as_ref().typed().as_ref().size(),
         }
     }
 
@@ -210,11 +209,7 @@ impl Constant {
             Constant::Undef { ty } => ty.as_ref().alignment(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand
-                .as_ref()
-                .internal_typed()
-                .as_ref()
-                .alignment(),
+            } => left_src_operand.as_ref().typed().as_ref().alignment(),
         }
     }
 }
@@ -252,30 +247,26 @@ impl Display for Constant {
             }
             Constant::Aggregate { ty, values } => match &*ty.as_ref() {
                 ty::Type::Array { .. } => {
-                    let list: Vec<String> = values
-                        .iter()
-                        .map(|e| {
-                            alloc::fmt::format(core::format_args!(
-                                "{} {}",
-                                e.as_ref().internal_typed(),
-                                e.to_string()
-                            ))
-                        })
-                        .collect();
-                    write!(f, "[{}]", list.join(", "))
+                    write!(f, "[")?;
+                    let values_len = values.len();
+                    for (i, value) in values.iter().enumerate() {
+                        write!(f, "{} {}", value.typed(), value)?;
+                        if i < values_len - 1 {
+                            write!(f, ", ")?;
+                        }
+                    }
+                    write!(f, "]")
                 }
                 ty::Type::Struct { .. } => {
-                    let list: Vec<String> = values
-                        .iter()
-                        .map(|e| {
-                            alloc::fmt::format(core::format_args!(
-                                "{} {}",
-                                e.as_ref().internal_typed(),
-                                e.to_string()
-                            ))
-                        })
-                        .collect();
-                    write!(f, "{{{}}}", list.join(", "))
+                    write!(f, "{{")?;
+                    let values_len = values.len();
+                    for (i, value) in values.iter().enumerate() {
+                        write!(f, "{} {}", value.typed(), value)?;
+                        if i < values_len - 1 {
+                            write!(f, ", ")?;
+                        }
+                    }
+                    write!(f, "}}")
                 }
                 _ => panic!("Aggregate constant must be either a structure or an array!"),
             },
@@ -297,25 +288,21 @@ impl Display for Constant {
                 f,
                 "{} ({} {} to {})",
                 opcode,
-                operand.as_ref().internal_typed(),
+                operand.as_ref().typed(),
                 operand,
                 ty
             ),
             Constant::SetType { ty } => write!(f, "SetType({})", ty),
             Constant::Data { ty: _, values } => {
-                write!(
-                    f,
-                    "[{}]",
-                    values
-                        .iter()
-                        .map(|e| alloc::fmt::format(core::format_args!(
-                            "{} {}",
-                            e.as_ref().internal_typed(),
-                            e.to_string()
-                        )))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
+                write!(f, "[")?;
+                let values_len = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    write!(f, "{} {}", value.typed(), value)?;
+                    if i < values_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+                write!(f, "]")
             }
             Constant::CeInboundsGep {
                 ty: _,
@@ -328,23 +315,19 @@ impl Display for Constant {
                     f,
                     " ({}, {} {}, ",
                     base_ty,
-                    src_operand.as_ref().internal_typed(),
+                    src_operand.typed(),
                     src_operand
                 )?;
 
-                write!(
-                    f,
-                    "{})",
-                    offsets
-                        .iter()
-                        .map(|e| alloc::fmt::format(core::format_args!(
-                            "{} {}",
-                            e.as_ref().internal_typed(),
-                            e
-                        )))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
+                let offsets_len = offsets.len();
+                for (i, offset) in offsets.iter().enumerate() {
+                    write!(f, "{} {}", offset.typed(), offset)?;
+                    if i < offsets_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+
+                write!(f, ")")
             }
             Constant::Inlineasm {
                 ty: _,
@@ -377,9 +360,9 @@ impl Display for Constant {
                     f,
                     "{} ({} {}, {}{})",
                     opcode,
-                    left_src_operand.as_ref().internal_typed(),
+                    left_src_operand.as_ref().typed(),
                     left_src_operand,
-                    right_src_operand.as_ref().internal_typed(),
+                    right_src_operand.as_ref().typed(),
                     right_src_operand
                 )
             }
@@ -1204,7 +1187,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
 }
 
 impl InternalTyped for Constant {
-    fn internal_typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self) -> ty::TypeInternalRef {
         match self {
             Constant::SetType { ty } => ty.clone(),
             Constant::Null { ty, .. } => ty.clone(),
@@ -1219,7 +1202,7 @@ impl InternalTyped for Constant {
             Constant::Undef { ty } => ty.clone(),
             Constant::CeBinop {
                 left_src_operand, ..
-            } => left_src_operand.as_ref().internal_typed(),
+            } => left_src_operand.as_ref().typed(),
         }
     }
 }

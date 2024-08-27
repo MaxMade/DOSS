@@ -50,7 +50,7 @@ impl Operand {
         match self {
             Operand::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
             Operand::Constant(operand) => operand.as_ref().size(),
-            Operand::Function(operand) => operand.internal_typed().as_ref().size(),
+            Operand::Function(operand) => operand.typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
             Operand::LocalVariable(operand) => operand.as_ref().size(),
         }
@@ -86,13 +86,13 @@ impl Display for Operand {
 }
 
 impl InternalTyped for Operand {
-    fn internal_typed(&self) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
+    fn typed(&self) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
         match self {
             Operand::__UNINITIALIZED => ty::TypeInternalRef::new(ty::Type::__UNINITIALIZED),
-            Operand::Constant(entry) => entry.internal_typed(),
-            Operand::Function(entry) => entry.internal_typed(),
-            Operand::GlobalVariable(entry) => entry.internal_typed(),
-            Operand::LocalVariable(entry) => entry.internal_typed(),
+            Operand::Constant(entry) => entry.typed(),
+            Operand::Function(entry) => entry.typed(),
+            Operand::GlobalVariable(entry) => entry.typed(),
+            Operand::LocalVariable(entry) => entry.typed(),
         }
     }
 }

@@ -1,7 +1,5 @@
 //! Application-specific abbreviation definition
 
-use alloc::string::String;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::convert::TryFrom;
 use core::fmt::Display;
@@ -27,8 +25,15 @@ pub struct AbbreviationDefinition {
 
 impl Display for AbbreviationDefinition {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let operand_list: Vec<String> = self.operands.iter().map(|e| e.to_string()).collect();
-        write!(f, "AbbreviationDefinition([{}])", operand_list.join(", "))
+        write!(f, "AbbreviationDefinition([")?;
+        let operands_len = self.operands.len();
+        for (i, operand) in self.operands.iter().enumerate() {
+            write!(f, "{}", operand)?;
+            if i < operands_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "])")
     }
 }
 

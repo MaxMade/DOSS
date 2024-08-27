@@ -153,7 +153,7 @@ impl Display for AtomicLoad {
             write!(f, "volatile ")?;
         }
 
-        write!(f, "{} ", self.dst_operand.as_ref().internal_typed())?;
+        write!(f, "{} ", self.dst_operand.as_ref().typed())?;
 
         if self.volatile {
             write!(f, "volatile ")?;

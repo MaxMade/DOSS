@@ -144,11 +144,11 @@ impl Display for Select {
             f,
             "{} = select {} {}, {} {}, {} {}",
             self.dst_operand,
-            self.condition.as_ref().internal_typed(),
+            self.condition.as_ref().typed(),
             self.condition,
-            self.true_operand.as_ref().internal_typed(),
+            self.true_operand.as_ref().typed(),
             self.true_operand,
-            self.false_operand.as_ref().internal_typed(),
+            self.false_operand.as_ref().typed(),
             self.false_operand
         )?;
 
@@ -260,7 +260,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
 
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(true_operand.as_ref().internal_typed())
+            .alloc_local_variable(true_operand.as_ref().typed())
         {
             Ok(operand) => operand,
             Err(error) => {

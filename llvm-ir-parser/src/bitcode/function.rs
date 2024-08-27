@@ -2,8 +2,6 @@
 
 use crate::bitcode::bitcode::DumpIR;
 
-use alloc::string::ToString;
-
 use alloc::collections::VecDeque;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -67,53 +65,52 @@ pub struct Function {
 impl DumpIR for Function {
     fn dump_ir(&self, writer: &mut dyn core::fmt::Write) {
         /* Dump Function Attributes */
-        let attributes: Vec<String> = self.attributes.iter().map(|e| e.to_string()).collect();
-        writer
-            .write_fmt(format_args!("; Function Attrs: {}", attributes.join(", ")))
-            .unwrap();
-
-        writer.write_char('\n').unwrap();
+        write!(writer, "; Function Attrs: ").unwrap();
+        let attributes_len = self.attributes.len();
+        for (i, attribute) in self.attributes.iter().enumerate() {
+            write!(writer, "{}", attribute).unwrap();
+            if i < attributes_len - 1 {
+                write!(writer, ", ").unwrap();
+            }
+        }
+        writeln!(writer, "").unwrap();
 
         /* Dump Function Signature */
-        let parameters: Vec<String> = self
-            .parameters
-            .iter()
-            .map(|e| {
-                let e = e.as_ref();
-                let parameter_attributes: Vec<String> =
-                    e.attributes.iter().map(|e| e.clone().to_string()).collect();
-                alloc::fmt::format(core::format_args!(
-                    "{} {} {}",
-                    e.ty,
-                    parameter_attributes.join(" "),
-                    e
-                ))
-            })
-            .collect();
+        let parameters_len = self.parameters.len();
 
         if self.prototype {
-            writer.write_str("declare ").unwrap();
+            write!(writer, "declare ").unwrap();
         } else {
-            writer.write_str("define ").unwrap();
+            write!(writer, "define ").unwrap();
         }
-        writer
-            .write_fmt(format_args!(
-                "{} {} {}({}",
-                self.preemption_specifier,
-                self.ret_ty,
-                self,
-                parameters.join(", ")
-            ))
-            .unwrap();
+
+        write!(
+            writer,
+            "{} {} {}(",
+            self.preemption_specifier, self.ret_ty, self
+        )
+        .unwrap();
+
+        for (i, parameter) in self.parameters.iter().enumerate() {
+            write!(writer, "{}", parameter.ty).unwrap();
+            for attribute in parameter.attributes.iter() {
+                write!(writer, " {}", attribute).unwrap();
+            }
+            write!(writer, " {}", parameter).unwrap();
+
+            if i < parameters_len - 1 {
+                write!(writer, ", ").unwrap();
+            }
+        }
 
         if self.variadic {
-            if self.parameters.len() > 0 {
+            if parameters_len > 0 {
                 writer.write_str(", ").unwrap();
             }
             writer.write_str("...").unwrap();
         }
 
-        writer.write_char(')').unwrap();
+        write!(writer, ")").unwrap();
 
         /* Dump IR Code (if possible) */
         if self.prototype {
