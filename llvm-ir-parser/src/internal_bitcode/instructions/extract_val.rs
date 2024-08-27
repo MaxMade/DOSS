@@ -138,7 +138,7 @@ impl Display for ExtractValue {
             f,
             "{} = extractvalue {} {},",
             self.dst_operand,
-            self.src_operand.as_ref().internal_typed(),
+            self.src_operand.as_ref().typed(),
             self.src_operand
         )?;
 
@@ -222,7 +222,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
         }
 
         /* Calculate destination type */
-        let mut dst_ty = src_operand.as_ref().internal_typed();
+        let mut dst_ty = src_operand.as_ref().typed();
         for index in &indices {
             match &*dst_ty.clone().as_ref() {
                 ty::Type::Array { len: _, ty } => {

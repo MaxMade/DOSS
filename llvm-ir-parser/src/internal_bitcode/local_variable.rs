@@ -68,7 +68,7 @@ impl LocalVariable {
 }
 
 impl InternalTyped for LocalVariable {
-    fn internal_typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }

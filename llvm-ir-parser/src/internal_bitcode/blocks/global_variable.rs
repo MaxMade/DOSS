@@ -209,13 +209,13 @@ impl CheckHealth for GlobalVariable {
 
         /* Check compatibility of ty and intializer */
         if let Some(initializer) = &self.initializer {
-            if self.explicit_ty != initializer.as_ref().internal_typed() {
+            if self.explicit_ty != initializer.as_ref().typed() {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!(
                     "Health check of global variable initializer failed: {} (Expected: {}, Got: {})",
                     error,
                     self.explicit_ty,
-                    initializer.as_ref().internal_typed()
+                    initializer.as_ref().typed()
                 );
                 return Err(error);
             }
@@ -1025,7 +1025,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
 }
 
 impl InternalTyped for GlobalVariable {
-    fn internal_typed(&self) -> ty::TypeInternalRef {
+    fn typed(&self) -> ty::TypeInternalRef {
         self.ty.clone()
     }
 }

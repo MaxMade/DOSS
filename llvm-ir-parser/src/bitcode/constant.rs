@@ -1,7 +1,6 @@
 //! Constant operand.
 
 use alloc::string::String;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::Display;
 
@@ -255,30 +254,26 @@ impl Display for Constant {
             }
             Constant::Aggregate { ty, values } => match &*ty.as_ref() {
                 ty::Type::Array { .. } => {
-                    let list: Vec<String> = values
-                        .iter()
-                        .map(|e| {
-                            alloc::fmt::format(core::format_args!(
-                                "{} {}",
-                                e.typed(),
-                                e.to_string()
-                            ))
-                        })
-                        .collect();
-                    write!(f, "[{}]", list.join(", "))
+                    write!(f, "[")?;
+                    let values_len = values.len();
+                    for (i, value) in values.iter().enumerate() {
+                        write!(f, "{} {}", value.typed(), value)?;
+                        if i < values_len - 1 {
+                            write!(f, ", ")?;
+                        }
+                    }
+                    write!(f, "]")
                 }
                 ty::Type::Struct { .. } => {
-                    let list: Vec<String> = values
-                        .iter()
-                        .map(|e| {
-                            alloc::fmt::format(core::format_args!(
-                                "{} {}",
-                                e.typed(),
-                                e.to_string()
-                            ))
-                        })
-                        .collect();
-                    write!(f, "{{{}}}", list.join(", "))
+                    write!(f, "{{")?;
+                    let values_len = values.len();
+                    for (i, value) in values.iter().enumerate() {
+                        write!(f, "{} {}", value.typed(), value)?;
+                        if i < values_len - 1 {
+                            write!(f, ", ")?;
+                        }
+                    }
+                    write!(f, "}}")
                 }
                 _ => panic!("Aggregate constant must be either a structure or an array!"),
             },
@@ -298,19 +293,15 @@ impl Display for Constant {
                 operand,
             } => write!(f, "{} ({} {} to {})", opcode, operand.typed(), operand, ty),
             Constant::Data { ty: _, values } => {
-                write!(
-                    f,
-                    "[{}]",
-                    values
-                        .iter()
-                        .map(|e| alloc::fmt::format(core::format_args!(
-                            "{} {}",
-                            e.typed(),
-                            e.to_string()
-                        )))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
+                write!(f, "[")?;
+                let values_len = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    write!(f, "{} {}", value.typed(), value)?;
+                    if i < values_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+                write!(f, "]")
             }
             Constant::CeInboundsGep {
                 ty: _,
@@ -327,15 +318,15 @@ impl Display for Constant {
                     src_operand
                 )?;
 
-                write!(
-                    f,
-                    "{})",
-                    offsets
-                        .iter()
-                        .map(|e| alloc::fmt::format(core::format_args!("{} {}", e.typed(), e)))
-                        .collect::<Vec<String>>()
-                        .join(", ")
-                )
+                let offsets_len = offsets.len();
+                for (i, offset) in offsets.iter().enumerate() {
+                    write!(f, "{} {}", offset.typed(), offset)?;
+                    if i < offsets_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+
+                write!(f, ")")
             }
             Constant::Inlineasm {
                 ty: _,

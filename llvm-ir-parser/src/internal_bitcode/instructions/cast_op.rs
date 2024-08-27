@@ -251,7 +251,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let src_ty = src_operand.as_ref().internal_typed();
+        let src_ty = src_operand.as_ref().typed();
 
         /* Parse destination type */
         let dst_ty = match record.values.get(2) {

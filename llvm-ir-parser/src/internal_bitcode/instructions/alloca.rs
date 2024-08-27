@@ -65,8 +65,7 @@ impl Alloca {
         alignment: usize,
     ) -> Self {
         assert!(
-            &*dst_operand.as_ref().internal_typed().as_ref()
-                == &ty::Type::OpaquePointer { addr_space: 0 },
+            &*dst_operand.as_ref().typed().as_ref() == &ty::Type::OpaquePointer { addr_space: 0 },
             "Destination type must be an opaque pointer!"
         );
 

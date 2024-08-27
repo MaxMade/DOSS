@@ -1,7 +1,5 @@
 //! Abstraction of a record within blocks of the LLVM 15 bitcode.
 
-use alloc::string::String;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::any::type_name;
 use core::fmt::Display;
@@ -26,8 +24,15 @@ pub struct AbbreviatedRecord {
 
 impl Display for AbbreviatedRecord {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let elements: Vec<String> = self.values.iter().map(|e| e.to_string()).collect();
-        write!(f, "AbbreviatedRecord([{}])", elements.join(", "))
+        write!(f, "AbbreviatedRecord([")?;
+        let values_len = self.values.len();
+        for (i, value) in self.values.iter().enumerate() {
+            write!(f, "{}", value)?;
+            if i < values_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "])")
     }
 }
 
@@ -225,18 +230,29 @@ impl Display for AbbreviatedRecordOperand {
                 write!(f, "VariableWidthOperand({})", value)
             }
             Self::ArrayOperand { values } => {
-                let elements: Vec<String> = values.iter().map(|e| e.to_string()).collect();
-                write!(f, "ArrayOperand([{}])", elements.join(", "))
+                write!(f, "ArrayOperand([")?;
+                let values_len = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    write!(f, "{}", value)?;
+                    if i < values_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+                write!(f, "])")
             }
             Self::Char6Operand { value } => {
                 write!(f, "Char6Operand({})", value)
             }
             Self::BlobOperand { values } => {
-                let elements: Vec<String> = values
-                    .iter()
-                    .map(|e| alloc::fmt::format(core::format_args!("{:02x}", e)))
-                    .collect();
-                write!(f, "BlobOperand([{}])", elements.join(", "))
+                write!(f, "BlobOperand([")?;
+                let values_len = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    write!(f, "{:02x}", value)?;
+                    if i < values_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+                write!(f, "])")
             }
         }
     }
@@ -369,19 +385,15 @@ pub struct UnabbreviatedRecord {
 
 impl Display for UnabbreviatedRecord {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let str_operands: Vec<String> = self
-            .operands
-            .iter()
-            .clone()
-            .map(|e| e.to_string())
-            .collect();
-        let str_operands = str_operands.join(", ");
-
-        write!(
-            f,
-            "UnabbreviatedRecord(Code: {}, Operands: [{}])",
-            self.code, str_operands
-        )
+        write!(f, "UnabbreviatedRecord(Code: {}, Operands: [", self.code)?;
+        let operands_len = self.operands.len();
+        for (i, operand) in self.operands.iter().enumerate() {
+            write!(f, "{}", operand)?;
+            if i < operands_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "])",)
     }
 }
 

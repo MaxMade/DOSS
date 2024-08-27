@@ -9,7 +9,6 @@ use crate::bitcode::metadata::DebugInformation;
 use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::Typed;
 use crate::parser::codes::opcode;
-use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Display;
 
@@ -153,29 +152,27 @@ impl Display for Call {
         write!(f, " {}", self.func)?;
 
         write!(f, "(")?;
-
-        let parameter_list: Vec<String> = self
-            .parameters
-            .iter()
-            .map(|e| match e {
+        let parameter_list_len = self.parameters.len();
+        for (i, parameter) in self.parameters.iter().enumerate() {
+            match parameter {
                 operand::Operand::Constant(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?;
                 }
-                operand::Operand::Function(entry) => alloc::fmt::format(core::format_args!(
-                    "{} {}",
-                    entry.upgrade().unwrap().as_ref().typed(),
-                    entry
-                )),
+                operand::Operand::Function(entry) => {
+                    write!(f, "{} {}", entry.upgrade().unwrap().as_ref().typed(), entry)?
+                }
                 operand::Operand::GlobalVariable(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?;
                 }
                 operand::Operand::LocalVariable(entry) => {
-                    alloc::fmt::format(core::format_args!("{} {}", entry.as_ref().typed(), entry))
+                    write!(f, "{} {}", entry.as_ref().typed(), entry)?;
                 }
-            })
-            .collect();
-        write!(f, "{}", parameter_list.join(", "))?;
+            };
 
+            if i < parameter_list_len - 1 {
+                write!(f, ", ")?;
+            }
+        }
         write!(f, ")")?;
 
         if let Some(debug_info) = &self.debug_info {

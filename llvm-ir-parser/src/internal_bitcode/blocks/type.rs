@@ -500,14 +500,15 @@ impl Display for Type {
                     write!(f, "%{}", name)
                 }
                 None => {
-                    write!(
-                        f,
-                        "{{{}}}",
-                        tys.iter()
-                            .map(|e| e.to_string())
-                            .collect::<Vec<String>>()
-                            .join(", ")
-                    )
+                    write!(f, "{{")?;
+                    let tys_len = tys.len();
+                    for (i, ty) in tys.iter().enumerate() {
+                        write!(f, "{}", ty)?;
+                        if i < tys_len - 1 {
+                            write!(f, ", ")?;
+                        }
+                    }
+                    write!(f, "}}")
                 }
             },
             Self::Function {
@@ -519,9 +520,21 @@ impl Display for Type {
                 if *variadic && param_tys.len() == 0 {
                     write!(f, "{} (...)", ret_ty)
                 } else if *variadic && param_tys.len() != 0 {
-                    write!(f, "{} ({}, ...)", ret_ty, param_tys.join(", "))
+                    write!(f, "{} (", ret_ty)?;
+                    for param_ty in param_tys.iter() {
+                        write!(f, "{}, ", param_ty)?;
+                    }
+                    write!(f, "...)")
                 } else {
-                    write!(f, "{} ({})", ret_ty, param_tys.join(", "))
+                    let param_tys_len = param_tys.len();
+                    write!(f, "{} (", ret_ty)?;
+                    for (i, param_ty) in param_tys.iter().enumerate() {
+                        write!(f, "{}", param_ty)?;
+                        if i < param_tys_len - 1 {
+                            write!(f, ", ")?;
+                        }
+                    }
+                    write!(f, ")")
                 }
             }
             // Self::Token => write!(f, "token"),
@@ -1143,7 +1156,7 @@ pub type TypeInternalRef = reference::InternalReference<Type>;
 /// Return type of LLVM IR object.
 pub trait InternalTyped {
     /// Return the type of a LLVM IR object.
-    fn internal_typed(&self) -> TypeInternalRef;
+    fn typed(&self) -> TypeInternalRef;
 }
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {

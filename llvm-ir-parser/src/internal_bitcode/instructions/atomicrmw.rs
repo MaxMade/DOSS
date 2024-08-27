@@ -167,7 +167,7 @@ impl Display for AtomicRMW {
         write!(
             f,
             "{} {} ",
-            self.next_value.as_ref().internal_typed(),
+            self.next_value.as_ref().typed(),
             self.next_value
         )?;
         write!(f, "syncscope(\"{}\") ", self.ssid)?;
@@ -315,7 +315,7 @@ impl<'a> ProcessRecord<AtomicRMW> for bitcode_reader::BitcodeReader<'a> {
         /* Allocate destination operand */
         let dst_operand = match function
             .as_mut()
-            .alloc_local_variable(next_value.as_ref().internal_typed())
+            .alloc_local_variable(next_value.as_ref().typed())
         {
             Ok(operand) => operand,
             Err(error) => {

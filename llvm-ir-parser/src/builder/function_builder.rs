@@ -277,7 +277,7 @@ impl FunctionBuilder {
         parameters: Vec<operand::OperandInternalRef>,
     ) -> Option<operand::OperandInternalRef> {
         /* Get type of function */
-        let ty = function.as_ref().internal_typed();
+        let ty = function.as_ref().typed();
 
         /* Get types of parameters */
         let (variadic, ret_ty) = match &*ty.as_ref() {
@@ -402,7 +402,7 @@ impl FunctionBuilder {
         right_src_operand: operand::OperandInternalRef,
     ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = left_src_operand.as_ref().internal_typed();
+        let dst_ty = left_src_operand.as_ref().typed();
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);
@@ -446,7 +446,7 @@ impl FunctionBuilder {
         /* Create instruction */
         let instr = instruction::Instruction::CastOp(cast_op::CastOp::new(
             dst_ty,
-            src_operand.as_ref().internal_typed(),
+            src_operand.as_ref().typed(),
             dst_operand.clone(),
             src_operand.clone(),
             opcode,
@@ -539,7 +539,7 @@ impl FunctionBuilder {
         false_operand: operand::OperandInternalRef,
     ) -> operand::OperandInternalRef {
         /* Determine destination type */
-        let dst_ty = true_operand.as_ref().internal_typed();
+        let dst_ty = true_operand.as_ref().typed();
 
         /* Create new local_variable/operand */
         let dst_operand = self.allocate_local_variable(dst_ty);

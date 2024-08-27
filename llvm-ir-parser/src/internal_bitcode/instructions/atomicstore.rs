@@ -156,7 +156,7 @@ impl Display for AtomicStore {
         write!(
             f,
             "{} {}, ptr {} ",
-            self.src_operand.as_ref().internal_typed(),
+            self.src_operand.as_ref().typed(),
             self.src_operand,
             self.dst_operand
         )?;

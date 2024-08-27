@@ -1133,17 +1133,6 @@ impl<'a> BitcodeReader<'a> {
                     let attributes = self.attributes.last_mut().unwrap();
                     attributes.push(attribute_group.clone());
                 }
-
-                if log::log_enabled!(log::Level::Info) {
-                    let list: Vec<String> = self
-                        .attributes
-                        .last()
-                        .unwrap()
-                        .iter()
-                        .map(|e| e.to_string())
-                        .collect();
-                    log::info!("{}", list.join(", "));
-                }
             }
             codes::block_id::BlockID::ParamAttrGroup => {
                 let _: PhantomData<attribute::AttributeGroup> = match self.process_record(record) {
@@ -1335,7 +1324,7 @@ impl<'a> BitcodeReader<'a> {
             let dst_operand = operand::OperandInternalRef::new(dst_operand);
 
             /* Prepare source operand */
-            let src_ty = operand.as_ref().internal_typed();
+            let src_ty = operand.as_ref().typed();
             let src_operand = operand.clone();
 
             /* Add fresh CastOp */
