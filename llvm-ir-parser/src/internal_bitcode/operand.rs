@@ -6,6 +6,7 @@ use core::fmt::Display;
 use crate::internal_bitcode::blocks::constant;
 use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable;
+use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::local_variable;
 use crate::internal_bitcode::reference;
@@ -22,7 +23,7 @@ pub enum Operand {
     /// The LLVM specification allows forward-references to (yet) non-existing operands. Therefore,
     /// the parser will make use of this special operand type to resolve the actual target at some
     /// later point where all operands are known.
-    __UNINITIALIZED,
+    Uninitialized,
     /// Constant.
     ///
     /// See [Constant](crate::internal_bitcode::blocks::constant::Constant).
@@ -39,6 +40,10 @@ pub enum Operand {
     ///
     /// See [Constant](crate::internal_bitcode::local_variable::LocalVariable).
     LocalVariable(local_variable::LocalVariableInternalRef),
+    /// Metadata.
+    ///
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
+    Metadata(metadata::MetadataInternalRef),
 }
 
 impl Operand {
@@ -48,11 +53,12 @@ impl Operand {
     /// This function will panic if `Operand::__UNINITIALIZED` is passed.
     pub fn size(&self) -> usize {
         match self {
-            Operand::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
+            Operand::Uninitialized => panic!("Unable to determine size of '__UNINITIALIZED'!"),
             Operand::Constant(operand) => operand.as_ref().size(),
             Operand::Function(operand) => operand.typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.as_ref().size(),
             Operand::LocalVariable(operand) => operand.as_ref().size(),
+            Operand::Metadata(operand) => panic!("Unable to determine size of '{}'!", operand),
         }
     }
 
@@ -62,13 +68,16 @@ impl Operand {
     /// This function will panic if `Operand::__UNINITIALIZED` is passed.
     pub fn alignment(&self) -> usize {
         match self {
-            Operand::__UNINITIALIZED => {
+            Operand::Uninitialized => {
                 panic!("Unable to determine alignment of '__UNINITIALIZED'!")
             }
             Operand::Constant(operand) => operand.as_ref().alignment(),
             Operand::Function(_) => panic!("Unable to determine alignment of Function"),
             Operand::GlobalVariable(operand) => operand.as_ref().alignment(),
             Operand::LocalVariable(operand) => operand.as_ref().alignment(),
+            Operand::Metadata(operand) => {
+                panic!("Unable to determine alignment of '{}'!", operand)
+            }
         }
     }
 }
@@ -76,11 +85,12 @@ impl Operand {
 impl Display for Operand {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Operand::__UNINITIALIZED => write!(f, "__UNINITIALIZED",),
+            Operand::Uninitialized => write!(f, "__UNINITIALIZED",),
             Operand::Constant(operand) => write!(f, "{}", operand),
             Operand::Function(operand) => write!(f, "{}", operand),
             Operand::GlobalVariable(operand) => write!(f, "{}", operand),
             Operand::LocalVariable(operand) => write!(f, "{}", operand),
+            Operand::Metadata(operand) => write!(f, "{}", operand),
         }
     }
 }
@@ -88,11 +98,12 @@ impl Display for Operand {
 impl InternalTyped for Operand {
     fn typed(&self) -> crate::internal_bitcode::blocks::r#type::TypeInternalRef {
         match self {
-            Operand::__UNINITIALIZED => ty::TypeInternalRef::new(ty::Type::__UNINITIALIZED),
+            Operand::Uninitialized => ty::TypeInternalRef::new(ty::Type::Uninitialized),
             Operand::Constant(entry) => entry.typed(),
             Operand::Function(entry) => entry.typed(),
             Operand::GlobalVariable(entry) => entry.typed(),
             Operand::LocalVariable(entry) => entry.typed(),
+            Operand::Metadata(_) => ty::TypeInternalRef::new(ty::Type::Metadata),
         }
     }
 }
@@ -137,7 +148,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// Try to get operand from internal operand stack.
     ///
     /// * `idx`: 1-based index of the referenced operand
-    pub(crate) fn get_or_create_operand_rev(&mut self, idx: isize) -> Option<OperandInternalRef> {
+    pub(crate) fn get_or_create_operand_rev(&mut self, idx: i32) -> Option<OperandInternalRef> {
         /* Zero is an invalid index */
         if idx == 0 {
             return None;
@@ -156,7 +167,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         let idx = (-idx) as usize;
         while self.current_operand_idx + idx >= self.operands.len() {
             self.operands
-                .push(OperandInternalRef::new(Operand::__UNINITIALIZED));
+                .push(OperandInternalRef::new(Operand::Uninitialized));
         }
 
         /* Return forward reference */
@@ -170,7 +181,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         // Add new default entry (if necessary)
         while self.current_operand_idx >= self.operands.len() {
             self.operands
-                .push(OperandInternalRef::new(Operand::__UNINITIALIZED));
+                .push(OperandInternalRef::new(Operand::Uninitialized));
         }
 
         // Update entry
@@ -190,7 +201,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         // In case of a forward reference, create default value entry
         while idx >= self.operands.len() {
             self.operands
-                .push(OperandInternalRef::new(Operand::__UNINITIALIZED));
+                .push(OperandInternalRef::new(Operand::Uninitialized));
         }
 
         /* Return shallow copy of constant (if possible) */

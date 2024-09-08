@@ -34,7 +34,7 @@ pub enum Type {
     /// The LLVM specification allows forward-references to (yet) non-existing types. Therefore,
     /// the parser will make use of this special type to resolve the actual target at some later
     /// point where all types are known.
-    __UNINITIALIZED,
+    Uninitialized,
 
     /// The `NUMENTRY` record contains a single value which indicates the total number of type code entries in the type table of the module.
     /// Encoding: `[NUMENTRY, numentries]`.
@@ -128,8 +128,8 @@ pub enum Type {
 impl PartialEq for Type {
     fn eq(&self, other: &Self) -> bool {
         match self {
-            Type::__UNINITIALIZED => {
-                if let Type::__UNINITIALIZED = other {
+            Type::Uninitialized => {
+                if let Type::Uninitialized = other {
                     return true;
                 }
             }
@@ -283,7 +283,7 @@ impl Type {
     /// * `Type::Function`
     pub fn size(&self) -> usize {
         match self {
-            Type::__UNINITIALIZED => panic!("Unable to determine size of '__UNINITIALIZED'!"),
+            Type::Uninitialized => panic!("Unable to determine size of '__UNINITIALIZED'!"),
             Type::Numentry { len: _ } => panic!("Unable to determine size of 'NUMENTRY'!"),
             Type::Void => panic!("Unable to determine size of 'void' type"),
             Type::Float => size_of::<f32>(),
@@ -355,7 +355,7 @@ impl Type {
     /// * `Type::Function`
     pub fn alignment(&self) -> usize {
         match self {
-            Type::__UNINITIALIZED => panic!("Unable to determine alignment of '__UNINITIALIZED'!"),
+            Type::Uninitialized => panic!("Unable to determine alignment of '__UNINITIALIZED'!"),
             Type::Numentry { len: _ } => panic!("Unable to determine alignment of 'NUMENTRY'!"),
             Type::Void => panic!("Unable to determine alignment of 'void' type"),
             Type::Float => align_of::<f32>(),
@@ -408,7 +408,7 @@ impl Type {
     /// * `mem_idx`: 0-based member index.
     pub fn offset_of(&self, mem_idx: usize) -> Option<usize> {
         match self {
-            Type::__UNINITIALIZED => None,
+            Type::Uninitialized => None,
             Type::Numentry { len: _ } => None,
             Type::Void => None,
             Type::Float => None,
@@ -473,7 +473,7 @@ impl Type {
 impl Display for Type {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::__UNINITIALIZED => write!(f, "UNINITIALIZED_TYPE"),
+            Self::Uninitialized => write!(f, "UNINITIALIZED_TYPE"),
             Self::Numentry { len } => write!(f, "Numentry({})", len),
             Self::Void => write!(f, "void"),
             Self::Float => write!(f, "float"),
@@ -1167,7 +1167,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     pub(crate) fn get_or_create_type(&mut self, idx: usize) -> TypeInternalRef {
         // In case of a forward reference, create default value entry
         while idx >= self.types.len() {
-            self.types.push(TypeInternalRef::new(Type::__UNINITIALIZED));
+            self.types.push(TypeInternalRef::new(Type::Uninitialized));
         }
 
         return self.types[idx].clone();
@@ -1176,7 +1176,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     pub(crate) fn add_type_definition(&mut self, ty: TypeInternalRef) {
         // Add new default entry (if necessary)
         while self.current_type_idx >= self.types.len() {
-            self.types.push(TypeInternalRef::new(Type::__UNINITIALIZED));
+            self.types.push(TypeInternalRef::new(Type::Uninitialized));
         }
 
         // Update entry

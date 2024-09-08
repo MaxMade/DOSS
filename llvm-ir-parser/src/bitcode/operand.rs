@@ -6,6 +6,7 @@ use crate::bitcode::constant;
 use crate::bitcode::function;
 use crate::bitcode::global_variable;
 use crate::bitcode::local_variable;
+use crate::bitcode::metadata;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
 
@@ -31,6 +32,10 @@ pub enum Operand {
     ///
     /// See [Constant](crate::bitcode::local_variable::LocalVariable).
     LocalVariable(local_variable::LocalVariableRef),
+    /// Metadata.
+    ///
+    /// See [Metadata](crate::bitcode::metadata::Metadata).
+    Metadata(metadata::MetadataRef),
 }
 
 impl Operand {
@@ -56,6 +61,7 @@ impl Operand {
             Operand::Function(operand) => operand.upgrade().unwrap().typed().as_ref().size(),
             Operand::GlobalVariable(operand) => operand.size(),
             Operand::LocalVariable(operand) => operand.size(),
+            Operand::Metadata(operand) => panic!("Unable to determine size of '{}'!", operand),
         }
     }
 
@@ -81,6 +87,7 @@ impl Operand {
             Operand::Function(_) => panic!("Unable to determine alignment of Function"),
             Operand::GlobalVariable(operand) => operand.alignment(),
             Operand::LocalVariable(operand) => operand.alignment(),
+            Operand::Metadata(operand) => panic!("Unable to determine alignment of '{}'!", operand),
         }
     }
 }
@@ -92,6 +99,7 @@ impl Display for Operand {
             Operand::Function(operand) => write!(f, "{}", operand),
             Operand::GlobalVariable(operand) => write!(f, "{}", operand),
             Operand::LocalVariable(operand) => write!(f, "{}", operand),
+            Operand::Metadata(operand) => write!(f, "{}", operand),
         }
     }
 }
@@ -103,6 +111,7 @@ impl Typed for Operand {
             Operand::Function(entry) => entry.upgrade().unwrap().typed(),
             Operand::GlobalVariable(entry) => entry.typed(),
             Operand::LocalVariable(entry) => entry.typed(),
+            Operand::Metadata(entry) => panic!("Unable to determine type of '{}'!", entry),
         }
     }
 }
