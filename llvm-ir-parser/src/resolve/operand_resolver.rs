@@ -17,7 +17,7 @@ impl BitcodeResolver {
         );
 
         return match &*internal_reference.as_ref() {
-            crate::internal_bitcode::operand::Operand::__UNINITIALIZED => {
+            crate::internal_bitcode::operand::Operand::Uninitialized => {
                 panic!("Unable to resolve Operand::__UNINITIALIZED")
             }
             crate::internal_bitcode::operand::Operand::Constant(constant) => {
@@ -35,6 +35,9 @@ impl BitcodeResolver {
                 bitcode::operand::Operand::LocalVariable(
                     self.resolve_local_variable(local_variable.clone()),
                 )
+            }
+            crate::internal_bitcode::operand::Operand::Metadata(metadata) => {
+                bitcode::operand::Operand::Metadata(self.resolve_metadata(metadata.clone()))
             }
         };
     }

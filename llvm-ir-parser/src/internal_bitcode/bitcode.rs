@@ -336,7 +336,7 @@ impl CheckHealth for Bitcode {
             /* Check types */
             for ty in self.types.iter() {
                 match &*ty.as_ref() {
-                    ty::Type::__UNINITIALIZED => {
+                    ty::Type::Uninitialized => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Health check of global variable failed: {}", error);
                         return Err(error);

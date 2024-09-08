@@ -167,6 +167,12 @@ impl Display for Call {
                 operand::Operand::LocalVariable(entry) => {
                     write!(f, "{} {}", entry.as_ref().typed(), entry)?;
                 }
+                operand::Operand::Metadata(entry) => {
+                    match entry.id() {
+                        Some(id) => write!(f, "metadata {}", id)?,
+                        None => write!(f, "metadata {}", entry)?,
+                    };
+                }
             };
 
             if i < parameter_list_len - 1 {

@@ -248,6 +248,10 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Function](crate::internal_bitcode::blocks::function::Function).
     pub(crate) current_function_idx: usize,
+    /// **Internal** Metadata Stack.
+    ///
+    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
+    pub(crate) current_metadata: Vec<metadata::MetadataInternalRef>,
     /// **Internal** metadata counter.
     ///
     /// The LLVM bitcode format allows forward references to metadata entries. Hereby, the
@@ -320,6 +324,7 @@ impl<'a> BitcodeReader<'a> {
             current_settype: None,
             operands: vec![],
             current_function_idx: 0,
+            current_metadata: vec![],
             metadata_len_stack: vec![],
             current_metadata_idx: 0,
             current_metadata_name: None,
@@ -496,6 +501,11 @@ impl<'a> BitcodeReader<'a> {
             log::error!("Unable to sanize parsed LLVM IR: {}", error);
             return Err(error);
         }
+
+        while let Some(metadata) = self.current_metadata.pop() {
+            self.metadata.push(metadata);
+        }
+        self.metadata.reverse();
 
         /* Create Bitcode from parser */
         let mut bitcode = internal_bitcode::bitcode::Bitcode {
@@ -1056,10 +1066,10 @@ impl<'a> BitcodeReader<'a> {
 
             /* Pop old metadata from global metadata stack */
             let old_metadata_len = self.metadata_len_stack.pop().unwrap();
-            while self.metadata.len() > old_metadata_len {
-                self.metadata.pop();
+            while self.current_metadata.len() > old_metadata_len {
+                self.metadata.push(self.current_metadata.pop().unwrap());
             }
-            self.current_metadata_idx = self.metadata.len();
+            self.current_metadata_idx = self.current_metadata.len();
         }
 
         Ok(())
@@ -1520,7 +1530,7 @@ impl<'a> CheckHealth for BitcodeReader<'a> {
             /* Check types */
             for ty in self.types.iter() {
                 match &*ty.as_ref() {
-                    ty::Type::__UNINITIALIZED => {
+                    ty::Type::Uninitialized => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Health check of global variable failed: {}", error);
                         return Err(error);
