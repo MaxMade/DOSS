@@ -30,7 +30,7 @@ impl BitcodeResolver {
         }
 
         let reference = match &*internal_reference.as_ref() {
-            internal_bitcode::blocks::r#type::Type::__UNINITIALIZED => {
+            internal_bitcode::blocks::r#type::Type::Uninitialized => {
                 panic!("Unable to resolve Type::__UNINITIALIZED")
             }
             internal_bitcode::blocks::r#type::Type::Numentry { .. } => {

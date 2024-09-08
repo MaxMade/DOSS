@@ -358,7 +358,7 @@ impl Display for Metadata {
                         write!(f, ", ")?;
                     }
                 }
-                writeln!(f, "}}")
+                write!(f, "}}")
             }
             Metadata::Name { name } => write!(f, "{}", name),
             Metadata::NamedNode { values } => {
@@ -370,7 +370,7 @@ impl Display for Metadata {
                         write!(f, ", ")?;
                     }
                 }
-                writeln!(f, "}}")
+                write!(f, "}}")
             }
             Metadata::Subprogram {
                 distinct,
@@ -2243,13 +2243,13 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
         let idx = idx - 1;
 
         // Create additional entries
-        while idx >= self.metadata.len() {
-            self.metadata
+        while idx >= self.current_metadata.len() {
+            self.current_metadata
                 .push(MetadataInternalRef::new(Metadata::Uninitialized));
         }
 
         // Return reference to entry
-        let metadata = self.metadata[idx].clone();
+        let metadata = self.current_metadata[idx].clone();
         log::trace!(
             "Reading {} from metadata array (position: {})",
             metadata,
@@ -2263,33 +2263,24 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// * `metadata`: Source metadata.
     pub(crate) fn update_metadata(&mut self, metadata: Metadata) {
         // Add new default entry (if necessary)
-        while self.current_metadata_idx >= self.metadata.len() {
-            self.metadata
+        while self.current_metadata_idx >= self.current_metadata.len() {
+            self.current_metadata
                 .push(MetadataInternalRef::new(Metadata::Uninitialized));
         }
 
         // Update entry
-        assert!(*self.metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized);
+        assert!(
+            *self.current_metadata[self.current_metadata_idx].as_ref() == Metadata::Uninitialized
+        );
         log::trace!(
             "Updating metadata array: {} => {} (position: {})",
-            self.metadata[self.current_metadata_idx],
+            self.current_metadata[self.current_metadata_idx],
             metadata,
             self.current_metadata_idx + 1
         );
-        *self.metadata[self.current_metadata_idx].as_mut() = metadata;
+        *self.current_metadata[self.current_metadata_idx].as_mut() = metadata;
 
         // Increment metadata index
         self.current_metadata_idx += 1;
-    }
-
-    /// Get last added [`MetadataInternalRef`].
-    ///
-    /// * `metadata`: Source metadata.
-    pub(crate) fn last_metadata(&mut self) -> Option<MetadataInternalRef> {
-        if self.current_metadata_idx > 0 {
-            return Some(self.metadata[self.current_metadata_idx - 1].clone());
-        }
-
-        None
     }
 }

@@ -180,8 +180,9 @@ impl Display for Call {
                 operand::Operand::LocalVariable(entry) => {
                     write!(f, "{} {}", entry.as_ref().typed(), entry)?
                 }
-                operand::Operand::__UNINITIALIZED => {
-                    panic!("Unable to display __UNINITIALIZED operand of call instruction!");
+                operand::Operand::Metadata(entry) => write!(f, "metadata {}", entry)?,
+                operand::Operand::Uninitialized => {
+                    panic!("Unable to display Uninitialized operand of call instruction!");
                 }
             };
 
@@ -189,6 +190,7 @@ impl Display for Call {
                 write!(f, ", ")?;
             }
         }
+
         write!(f, ")")?;
 
         if let Some(debug_info) = &self.debug_info {

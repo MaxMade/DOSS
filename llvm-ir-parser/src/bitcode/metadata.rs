@@ -782,7 +782,7 @@ impl Display for Metadata {
                         write!(f, ", ")?;
                     }
                 }
-                writeln!(f, "}}")
+                write!(f, "}}")
             }
             Metadata::Name { name } => write!(f, "{}", name),
             Metadata::NamedNode { values, .. } => {
@@ -794,7 +794,7 @@ impl Display for Metadata {
                         write!(f, ", ")?;
                     }
                 }
-                writeln!(f, "}}")
+                write!(f, "}}")
             }
             Metadata::Subprogram {
                 distinct,

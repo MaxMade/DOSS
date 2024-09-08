@@ -2,6 +2,7 @@
 
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::Metadata;
+use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::parser::codes;
 use core::marker::PhantomData;
 
@@ -87,7 +88,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
                 return Err(error);
             }
         };
-        let scope = match self.metadata.get(scope) {
+        let scope = match self.current_metadata.get(scope) {
             Some(scope) => scope.clone(),
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
@@ -96,14 +97,12 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let metadata = Metadata::DebugLocation {
+        let metadata = MetadataInternalRef::new(Metadata::DebugLocation {
             line,
             column,
             scope,
-        };
-        log::info!("{}: {}", self.current_metadata_idx + 1, metadata);
-        self.update_metadata(metadata);
-        let metadata = self.last_metadata().unwrap();
+        });
+        self.metadata.push(metadata.clone());
 
         /* Add Metadata to last instruction  */
         instruction.as_mut().set_debug_info(Some(metadata.clone()));
