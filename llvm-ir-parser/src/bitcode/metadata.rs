@@ -353,6 +353,21 @@ pub enum Metadata {
         /// Identifier.
         identifier: Option<MetadataRef>,
     },
+    /// Location information.
+    ///
+    /// See [`MetadataLoader.cpp#L1300`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1300).
+    Location {
+        /// Unique identifier
+        id: MetadataID,
+        /// Line.
+        line: usize,
+        /// Column.
+        column: usize,
+        /// Scope.
+        scope: MetadataRef,
+        /// Scope.
+        inlined_at: Option<MetadataRef>,
+    },
 }
 
 impl Metadata {
@@ -376,6 +391,7 @@ impl Metadata {
             Metadata::DebugLocation { id, .. } => Some(*id),
             Metadata::Subrange { id, .. } => Some(*id),
             Metadata::CompositeType { id, .. } => Some(*id),
+            Metadata::Location { id, .. } => Some(*id),
         }
     }
 }
@@ -820,8 +836,10 @@ impl DumpIR for Metadata {
                 if *offset != 0 {
                     write!(writer, ", offset: {}", offset).unwrap();
                 }
-                if let Some(_) = flag {
-                    todo!();
+                if let Some(flag) = flag {
+                    if *flag != Flag::Zero {
+                        todo!();
+                    }
                 }
                 if let Some(elements) = elements {
                     write!(writer, ", elements: {}", elements.id().unwrap()).unwrap();
@@ -838,6 +856,31 @@ impl DumpIR for Metadata {
                 if let Some(identifier) = identifier {
                     write!(writer, ", identifier: {}", identifier).unwrap();
                 }
+                write!(writer, ")").unwrap();
+            }
+            Metadata::Location {
+                line,
+                column,
+                scope,
+                inlined_at,
+                ..
+            } => {
+                write!(writer, "!DILocation(").unwrap();
+
+                if *line != 0 {
+                    write!(writer, "line: {}, ", line).unwrap();
+                }
+
+                if *column != 0 {
+                    write!(writer, "column: {}, ", column).unwrap();
+                }
+
+                write!(writer, "scope: {}", scope.id().unwrap()).unwrap();
+
+                if let Some(_) = inlined_at {
+                    todo!();
+                }
+
                 write!(writer, ")").unwrap();
             }
         };
@@ -1271,6 +1314,26 @@ impl Display for Metadata {
                 }
                 if let Some(identifier) = identifier {
                     write!(f, ", identifier: {}", identifier)?;
+                }
+                write!(f, ")")
+            }
+            Metadata::Location {
+                line,
+                column,
+                scope,
+                inlined_at,
+                ..
+            } => {
+                write!(f, "!DILocation(")?;
+                if *line != 0 {
+                    write!(f, "line: {}, ", line)?;
+                }
+                if *column != 0 {
+                    write!(f, "column: {}, ", column)?;
+                }
+                write!(f, "scope: {}", scope.id().unwrap())?;
+                if let Some(_) = inlined_at {
+                    todo!();
                 }
                 write!(f, ")")
             }

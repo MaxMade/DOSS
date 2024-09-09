@@ -320,6 +320,19 @@ pub enum Metadata {
         /// Identifier.
         identifier: Option<MetadataInternalRef>,
     },
+    /// Location information.
+    ///
+    /// See [`MetadataLoader.cpp#L1300`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1300).
+    Location {
+        /// Line.
+        line: usize,
+        /// Column.
+        column: usize,
+        /// Scope.
+        scope: MetadataInternalRef,
+        /// Scope.
+        inlined_at: Option<MetadataInternalRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -407,7 +420,11 @@ impl Display for Metadata {
                 write!(f, "!{{")?;
                 let values_len = values.len();
                 for (i, value) in values.iter().enumerate() {
-                    write!(f, "{}", value)?;
+                    if self as *const Metadata == value.as_ptr() as *const _ {
+                        write!(f, "self")?;
+                    } else {
+                        write!(f, "{}", value)?;
+                    }
                     if i < values_len - 1 {
                         write!(f, ", ")?;
                     }
@@ -740,6 +757,25 @@ impl Display for Metadata {
                 }
                 write!(f, ")")
             }
+            Metadata::Location {
+                line,
+                column,
+                scope,
+                inlined_at,
+            } => {
+                write!(f, "!DILocation(")?;
+                if *line != 0 {
+                    write!(f, "line: {}, ", line)?;
+                }
+                if *column != 0 {
+                    write!(f, "column: {}, ", column)?;
+                }
+                write!(f, "scope: {}", scope)?;
+                if let Some(_) = inlined_at {
+                    todo!();
+                }
+                write!(f, ")")
+            }
         }
     }
 }
@@ -834,7 +870,105 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
             codes::metadata_code::MetadataCode::Kind => todo!(),
-            codes::metadata_code::MetadataCode::Location => todo!(),
+            codes::metadata_code::MetadataCode::Location => {
+                /* Operand 0: Parse line */
+                let line = match record.values.get(2) {
+                    Some(line) => line,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse line of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let line = match line {
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::ParserError::InvalidRecordOperandType;
+                        log::error!("Unable to parse line of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Read column */
+                let column = match record.values.get(3) {
+                    Some(column) => column,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse column of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let column = match column {
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::ParserError::InvalidRecordOperandType;
+                        log::error!("Unable to parse column of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Read scope */
+                let scope = match record.values.get(4) {
+                    Some(scope) => scope,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse scope of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let scope = match scope {
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::ParserError::InvalidRecordOperandType;
+                        log::error!("Unable to parse scope of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let scope = match self.get_or_create_metadata(scope + 1) {
+                    Some(scope) => scope,
+                    None => {
+                        let error = error::ParserError::UnknownMetadata;
+                        log::error!("Unable to parse scope of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 3: Read inlining information */
+                let inlined_at = match record.values.get(5) {
+                    Some(inlined_at) => inlined_at,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse \"inlined-at\" of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let inlined_at = match inlined_at {
+                    record::AbbreviatedRecordOperand::VariableWidthOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::LiteralOperand { value } => *value,
+                    record::AbbreviatedRecordOperand::FixedWidthOperand { value } => *value,
+                    _ => {
+                        let error = error::ParserError::InvalidRecordOperandType;
+                        log::error!("Unable to parse \"inlined-at\" of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let inlined_at = self.get_or_create_metadata(inlined_at);
+
+                let metadata = Metadata::Location {
+                    line,
+                    column,
+                    scope,
+                    inlined_at,
+                };
+                log::debug!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::NamedNode => todo!(),
             codes::metadata_code::MetadataCode::Attachment => todo!(),
             codes::metadata_code::MetadataCode::GenericDebug => todo!(),
