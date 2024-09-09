@@ -266,6 +266,22 @@ pub enum Metadata {
         /// Scope.
         scope: MetadataInternalRef,
     },
+
+    /// Subrange.
+    ///
+    /// See [`MetadataLoader.cpp#L1770`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1338).
+    Subrange {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Cound.
+        count: MetadataInternalRef,
+        /// Lower bound.
+        lower_bound: Option<MetadataInternalRef>,
+        /// Upper bound.
+        upper_bound: Option<MetadataInternalRef>,
+        /// Stride.
+        stride: Option<MetadataInternalRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -590,6 +606,30 @@ impl Display for Metadata {
                 write!(f, "line: {}, ", line)?;
                 write!(f, "column: {}, ", column)?;
                 write!(f, "scope: {}", scope)?;
+                write!(f, ")")
+            }
+            Metadata::Subrange {
+                distinct,
+                count,
+                lower_bound,
+                upper_bound,
+                stride,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+
+                write!(f, "DISubrange(")?;
+                write!(f, "count: {}", count)?;
+                if let Some(_) = lower_bound {
+                    todo!();
+                }
+                if let Some(_) = upper_bound {
+                    todo!();
+                }
+                if let Some(_) = stride {
+                    todo!();
+                }
                 write!(f, ")")
             }
         }
@@ -968,7 +1008,94 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::metadata_code::MetadataCode::Attachment => todo!(),
             codes::metadata_code::MetadataCode::GenericDebug => todo!(),
-            codes::metadata_code::MetadataCode::Subrange => todo!(),
+            codes::metadata_code::MetadataCode::Subrange => {
+                let (version, distinct) = match record.operands.get(0) {
+                    Some(operand) => (operand >> 1, operand & 1 != 0),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                match version {
+                    0 => todo!(),
+                    1 => todo!(),
+                    2 => {
+                        /* Operand 1: Count */
+                        let value_idx = match record.operands.get(1) {
+                            Some(value_idx) => *value_idx,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse value metadata entry: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                        let count = match self.get_or_create_metadata(value_idx) {
+                            Some(count) => count,
+                            None => {
+                                let error = error::ParserError::UnknownMetadata;
+                                log::error!(
+                                    "Unable to parse count of metadata subrange: {}",
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 2: Lower bound */
+                        let value_idx = match record.operands.get(2) {
+                            Some(value_idx) => *value_idx,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse value metadata entry: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                        let lower_bound = self.get_or_create_metadata(value_idx);
+
+                        /* Operand 3: Upper bound */
+                        let value_idx = match record.operands.get(3) {
+                            Some(value_idx) => *value_idx,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse value metadata entry: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                        let upper_bound = self.get_or_create_metadata(value_idx);
+
+                        /* Operand 4: Stride */
+                        let value_idx = match record.operands.get(4) {
+                            Some(value_idx) => *value_idx,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse value metadata entry: {}", error);
+                                return Err(error);
+                            }
+                        };
+
+                        let stride = self.get_or_create_metadata(value_idx);
+
+                        let metadata = Metadata::Subrange {
+                            distinct,
+                            count,
+                            lower_bound,
+                            upper_bound,
+                            stride,
+                        };
+                        log::debug!("{}", metadata);
+                        self.update_metadata(metadata);
+                    }
+                    _ => panic!("Unsupported version of DISubrange: {}", version),
+                }
+            }
             codes::metadata_code::MetadataCode::Enumerator => todo!(),
             codes::metadata_code::MetadataCode::BasicType => {
                 /* Operand 0: Parse distinct */

@@ -219,7 +219,7 @@ compile_and_execute_ir!(validate_ir_main_and, main_and, None, &[], 2);
 parse_ir!(parse_ir_main_and, main_and, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_array_sum, main_array_sum, None, &[], 10);
-// parse_ir!(parse_ir_main_array_sum, main_array_sum, Some("dbg"));
+parse_ir!(parse_ir_main_array_sum, main_array_sum, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_ashr_signed, main_ashr_signed, None, &[], 2);
 parse_ir!(parse_ir_main_ashr_signed, main_ashr_signed, Some("dbg"));
