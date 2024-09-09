@@ -308,6 +308,60 @@ impl BitcodeResolver {
                     .as_ref()
                     .map(|annotation| self.resolve_metadata(annotation.clone())),
             }),
+            internal_bitcode::blocks::metadata::Metadata::CompositeType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_ty,
+                size,
+                alignment,
+                offset,
+                flag,
+                elements,
+                runtime_language,
+                vtable_holder,
+                template_parameters,
+                identifier,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::CompositeType {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                tag: tag.clone(),
+                name: name
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                file: file
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                line: *line,
+                scope: scope
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                base_ty: base_ty
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                size: *size,
+                alignment: *alignment,
+                offset: *offset,
+                flag: flag.clone(),
+                elements: elements
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                runtime_language: runtime_language
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                vtable_holder: vtable_holder
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                template_parameters: template_parameters
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                identifier: identifier
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+            }),
         };
 
         let previous = self.metadata.insert(
