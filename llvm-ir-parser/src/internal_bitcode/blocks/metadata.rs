@@ -16,6 +16,7 @@ use crate::parser::bit_reader;
 use crate::parser::bitcode_reader;
 use crate::parser::codes;
 use crate::parser::codes::debug_info_code::Flag;
+use crate::parser::codes::dwarf_code::Tag;
 
 /// Metadata value
 #[derive(Debug, PartialEq, Clone)]
@@ -269,7 +270,7 @@ pub enum Metadata {
 
     /// Subrange.
     ///
-    /// See [`MetadataLoader.cpp#L1770`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1338).
+    /// See [`MetadataLoader.cpp#L1338`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1338).
     Subrange {
         /// Flag for non-unique metadata values.
         distinct: bool,
@@ -281,6 +282,43 @@ pub enum Metadata {
         upper_bound: Option<MetadataInternalRef>,
         /// Stride.
         stride: Option<MetadataInternalRef>,
+    },
+    /// Composite type.
+    ///
+    /// See [`MetadataLoader.cpp#L1471`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1471).
+    CompositeType {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// DWARF tag.
+        tag: Tag,
+        /// Name.
+        name: Option<MetadataInternalRef>,
+        /// File.
+        file: Option<MetadataInternalRef>,
+        /// Line.
+        line: usize,
+        /// Scope.
+        scope: Option<MetadataInternalRef>,
+        /// Base type.
+        base_ty: Option<MetadataInternalRef>,
+        /// Size.
+        size: usize,
+        /// Alignment.
+        alignment: usize,
+        /// Offset.
+        offset: usize,
+        /// DWARF flags
+        flag: Option<Flag>,
+        /// Elements.
+        elements: Option<MetadataInternalRef>,
+        /// Runtime language.
+        runtime_language: Option<MetadataInternalRef>,
+        /// VTable holder.
+        vtable_holder: Option<MetadataInternalRef>,
+        /// Template parameters.
+        template_parameters: Option<MetadataInternalRef>,
+        /// Identifier.
+        identifier: Option<MetadataInternalRef>,
     },
 }
 
@@ -629,6 +667,76 @@ impl Display for Metadata {
                 }
                 if let Some(_) = stride {
                     todo!();
+                }
+                write!(f, ")")
+            }
+            Metadata::CompositeType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_ty,
+                size,
+                alignment,
+                offset,
+                flag,
+                elements,
+                runtime_language,
+                vtable_holder,
+                template_parameters,
+                identifier,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+
+                write!(f, "DICompositeType(")?;
+                write!(f, "tag: {}", tag)?;
+                if let Some(name) = name {
+                    write!(f, ", name: {}", name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file)?;
+                }
+                if *line != 0 {
+                    write!(f, ", line: {}", line)?;
+                }
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(base_ty) = base_ty {
+                    write!(f, ", baseType: {}", base_ty)?;
+                }
+                if *size != 0 {
+                    write!(f, ", size: {}", size)?;
+                }
+                if *alignment != 0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
+                if *offset != 0 {
+                    write!(f, ", offset: {}", offset)?;
+                }
+                if let Some(flag) = flag {
+                    if *flag != Flag::Zero {
+                        todo!();
+                    }
+                }
+                if let Some(elements) = elements {
+                    write!(f, ", elements: {}", elements)?;
+                }
+                if let Some(_) = runtime_language {
+                    todo!();
+                }
+                if let Some(_) = vtable_holder {
+                    todo!();
+                }
+                if let Some(_) = template_parameters {
+                    todo!();
+                }
+                if let Some(identifier) = identifier {
+                    write!(f, ", identifier: {}", identifier)?;
                 }
                 write!(f, ")")
             }
@@ -1595,7 +1703,266 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
-            codes::metadata_code::MetadataCode::CompositeType => todo!(),
+            codes::metadata_code::MetadataCode::CompositeType => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => *distinct != 0,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse tag */
+                let tag = match record.operands.get(1) {
+                    Some(tag) => *tag,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse tag of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let tag = match codes::dwarf_code::Tag::try_from(tag) {
+                    Ok(tag) => tag,
+                    Err(error) => {
+                        log::error!(
+                            "Unable to parse tag of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(name) => *name,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse name of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let name = self.get_or_create_metadata(name);
+
+                /* Operand 3: Parse file */
+                let file = match record.operands.get(3) {
+                    Some(file) => *file,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse file of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let file = self.get_or_create_metadata(file);
+
+                /* Operand 4: Parse line */
+                let line = match record.operands.get(4) {
+                    Some(line) => *line,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse line of metadata composite tpe entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 5: Parse scope */
+                let scope = match record.operands.get(5) {
+                    Some(scope) => *scope,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse scope of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let scope = self.get_or_create_metadata(scope);
+
+                /* Operand 6: Parse base type */
+                let base_ty = match record.operands.get(6) {
+                    Some(base_ty) => *base_ty,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse base type of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let base_ty = self.get_or_create_metadata(base_ty);
+
+                /* Operand 7: Parse size */
+                let size = match record.operands.get(7) {
+                    Some(size) => *size,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse size of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 8: Parse alignment */
+                let alignment = match record.operands.get(8) {
+                    Some(alignment) => *alignment,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse alignment of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 9: Parse offset */
+                let offset = match record.operands.get(9) {
+                    Some(offset) => *offset,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse offset of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /*  Operand 10: Parse debug info flag */
+                let flag = match record.operands.get(10) {
+                    Some(flag) => match codes::debug_info_code::Flag::try_from(*flag) {
+                        Ok(flag) => Some(flag),
+                        Err(error) => {
+                            log::error!(
+                                    "Unable to parse debug info flag of metadata composite type entry: {}",
+                                    error
+                                );
+                            return Err(error);
+                        }
+                    },
+                    None => None,
+                };
+
+                /* Operand 11: Parse elements */
+                let elements = match record.operands.get(11) {
+                    Some(elements) => *elements,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse elements of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let elements = self.get_or_create_metadata(elements);
+
+                /* Operand 12: Parse runtime language */
+                let runtime_language = match record.operands.get(12) {
+                    Some(runtime_language) => *runtime_language,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse runtime language of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let runtime_language = self.get_or_create_metadata(runtime_language);
+
+                /* Operand 13: Parse vtable holder */
+                let vtable_holder = match record.operands.get(13) {
+                    Some(vtable_holder) => *vtable_holder,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse vtable holder of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let vtable_holder = self.get_or_create_metadata(vtable_holder);
+
+                /* Operand 14: Parse tempalte parameters */
+                let template_parameters = match record.operands.get(14) {
+                    Some(template_parameters) => *template_parameters,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse template parameters of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let template_parameters = self.get_or_create_metadata(template_parameters);
+
+                /* Operand 15: Parse identifier */
+                let identifier = match record.operands.get(15) {
+                    Some(identifier) => *identifier,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse template parameters of metadata composite type entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+                let identifier = self.get_or_create_metadata(identifier);
+
+                /* Operand 16 + n: Unknown operands */
+                if record.operands.len() > 16 {
+                    log::warn!(
+                        "Ignoring remaining {} operand(s) of {}!",
+                        record.operands.len() - 16,
+                        code
+                    );
+                }
+
+                let metadata = Metadata::CompositeType {
+                    distinct,
+                    tag,
+                    name,
+                    file,
+                    line,
+                    scope,
+                    base_ty,
+                    size,
+                    alignment,
+                    offset,
+                    flag,
+                    elements,
+                    runtime_language,
+                    vtable_holder,
+                    template_parameters,
+                    identifier,
+                };
+                log::debug!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::SubroutineType => {
                 /* Operand 0: Parse distinct */
                 let distinct = match record.operands.get(0) {

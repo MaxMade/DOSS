@@ -13,6 +13,7 @@ use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
 use crate::parser::codes;
 use crate::parser::codes::debug_info_code::Flag;
+use crate::parser::codes::dwarf_code::Tag;
 
 /// Unique identifier for each [`Metadata`] entry.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -313,6 +314,45 @@ pub enum Metadata {
         /// Stride.
         stride: Option<MetadataRef>,
     },
+    /// Composite type.
+    ///
+    /// See [`MetadataLoader.cpp#L1471`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1471).
+    CompositeType {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// DWARF tag.
+        tag: Tag,
+        /// Name.
+        name: Option<MetadataRef>,
+        /// File.
+        file: Option<MetadataRef>,
+        /// Line.
+        line: usize,
+        /// Scope.
+        scope: Option<MetadataRef>,
+        /// Base type.
+        base_ty: Option<MetadataRef>,
+        /// Size.
+        size: usize,
+        /// Alignment.
+        alignment: usize,
+        /// Offset.
+        offset: usize,
+        /// DWARF flags
+        flag: Option<Flag>,
+        /// Elements.
+        elements: Option<MetadataRef>,
+        /// Runtime language.
+        runtime_language: Option<MetadataRef>,
+        /// VTable holder.
+        vtable_holder: Option<MetadataRef>,
+        /// Template parameters.
+        template_parameters: Option<MetadataRef>,
+        /// Identifier.
+        identifier: Option<MetadataRef>,
+    },
 }
 
 impl Metadata {
@@ -335,6 +375,7 @@ impl Metadata {
             Metadata::LexicalBlock { id, .. } => Some(*id),
             Metadata::DebugLocation { id, .. } => Some(*id),
             Metadata::Subrange { id, .. } => Some(*id),
+            Metadata::CompositeType { id, .. } => Some(*id),
         }
     }
 }
@@ -730,6 +771,75 @@ impl DumpIR for Metadata {
                 }
                 write!(writer, ")").unwrap();
             }
+            Metadata::CompositeType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_ty,
+                size,
+                alignment,
+                offset,
+                flag,
+                elements,
+                runtime_language,
+                vtable_holder,
+                template_parameters,
+                identifier,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+
+                write!(writer, "DICompositeType(").unwrap();
+                write!(writer, "tag: {}", tag).unwrap();
+                if let Some(name) = name {
+                    write!(writer, ", name: {}", name).unwrap();
+                }
+                if let Some(file) = file {
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
+                }
+                if *line != 0 {
+                    write!(writer, ", line: {}", line).unwrap();
+                }
+                if let Some(scope) = scope {
+                    write!(writer, ", scope: {}", scope).unwrap();
+                }
+                if let Some(base_ty) = base_ty {
+                    write!(writer, ", baseType: {}", base_ty.id().unwrap()).unwrap();
+                }
+                if *size != 0 {
+                    write!(writer, ", size: {}", size).unwrap();
+                }
+                if *alignment != 0 {
+                    write!(writer, ", alignment: {}", alignment).unwrap();
+                }
+                if *offset != 0 {
+                    write!(writer, ", offset: {}", offset).unwrap();
+                }
+                if let Some(_) = flag {
+                    todo!();
+                }
+                if let Some(elements) = elements {
+                    write!(writer, ", elements: {}", elements.id().unwrap()).unwrap();
+                }
+                if let Some(_) = runtime_language {
+                    todo!();
+                }
+                if let Some(_) = vtable_holder {
+                    todo!();
+                }
+                if let Some(_) = template_parameters {
+                    todo!();
+                }
+                if let Some(identifier) = identifier {
+                    write!(writer, ", identifier: {}", identifier).unwrap();
+                }
+                write!(writer, ")").unwrap();
+            }
         };
     }
 }
@@ -1092,6 +1202,75 @@ impl Display for Metadata {
                 }
                 if let Some(_) = stride {
                     todo!();
+                }
+                write!(f, ")")
+            }
+            Metadata::CompositeType {
+                distinct,
+                tag,
+                name,
+                file,
+                line,
+                scope,
+                base_ty,
+                size,
+                alignment,
+                offset,
+                flag,
+                elements,
+                runtime_language,
+                vtable_holder,
+                template_parameters,
+                identifier,
+                ..
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+
+                write!(f, "DICompositeType(")?;
+                write!(f, "tag: {}", tag).unwrap();
+                if let Some(name) = name {
+                    write!(f, ", name: {}", name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, ", file: {}", file.id().unwrap())?;
+                }
+                if *line != 0 {
+                    write!(f, ", line: {}", line)?;
+                }
+                if let Some(scope) = scope {
+                    write!(f, ", scope: {}", scope)?;
+                }
+                if let Some(base_ty) = base_ty {
+                    write!(f, ", baseType: {}", base_ty.id().unwrap())?;
+                }
+                if *size != 0 {
+                    write!(f, ", size: {}", size)?;
+                }
+                if *alignment != 0 {
+                    write!(f, ", alignment: {}", alignment)?;
+                }
+                if *offset != 0 {
+                    write!(f, ", offset: {}", offset)?;
+                }
+                if let Some(_) = flag {
+                    todo!();
+                }
+                if let Some(elements) = elements {
+                    write!(f, ", elements: {}", elements.id().unwrap())?;
+                }
+                if let Some(_) = runtime_language {
+                    todo!();
+                }
+                if let Some(_) = vtable_holder {
+                    todo!();
+                }
+                if let Some(_) = template_parameters {
+                    todo!();
+                }
+                if let Some(identifier) = identifier {
+                    write!(f, ", identifier: {}", identifier)?;
                 }
                 write!(f, ")")
             }
