@@ -108,12 +108,14 @@ impl BitcodeResolver {
                     .map(|source| self.resolve_metadata(source.clone())),
             }),
             internal_bitcode::blocks::metadata::Metadata::Node { distinct, values } => {
+                // XXX: LLVM IR seems to allow self references... we don't oO
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Node {
                     id: MetadataID::new(),
                     distinct: distinct.clone(),
                     values: values
                         .iter()
                         .cloned()
+                        .filter(|value| value.as_ptr() != internal_reference.as_ptr())
                         .map(|value| self.resolve_metadata(value))
                         .collect(),
                 })
@@ -359,6 +361,20 @@ impl BitcodeResolver {
                     .as_ref()
                     .map(|annotation| self.resolve_metadata(annotation.clone())),
                 identifier: identifier
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::Location {
+                line,
+                column,
+                scope,
+                inlined_at,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::Location {
+                id: MetadataID::new(),
+                line: *line,
+                column: *column,
+                scope: self.resolve_metadata(scope.clone()),
+                inlined_at: inlined_at
                     .as_ref()
                     .map(|annotation| self.resolve_metadata(annotation.clone())),
             }),
