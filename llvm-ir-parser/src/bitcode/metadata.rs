@@ -296,6 +296,23 @@ pub enum Metadata {
         /// Scope.
         scope: MetadataRef,
     },
+    /// Subrange.
+    ///
+    /// See [`MetadataLoader.cpp#L1770`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1338).
+    Subrange {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Cound.
+        count: MetadataRef,
+        /// Lower bound.
+        lower_bound: Option<MetadataRef>,
+        /// Upper bound.
+        upper_bound: Option<MetadataRef>,
+        /// Stride.
+        stride: Option<MetadataRef>,
+    },
 }
 
 impl Metadata {
@@ -317,6 +334,7 @@ impl Metadata {
             Metadata::Expression { .. } => None,
             Metadata::LexicalBlock { id, .. } => Some(*id),
             Metadata::DebugLocation { id, .. } => Some(*id),
+            Metadata::Subrange { id, .. } => Some(*id),
         }
     }
 }
@@ -687,6 +705,31 @@ impl DumpIR for Metadata {
                 write!(writer, "scope: {}", scope.id().unwrap()).unwrap();
                 writeln!(writer, ")").unwrap();
             }
+            Metadata::Subrange {
+                distinct,
+                count,
+                lower_bound,
+                upper_bound,
+                stride,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+
+                write!(writer, "DISubrange(").unwrap();
+                write!(writer, "count: {}", count).unwrap();
+                if let Some(_) = lower_bound {
+                    todo!();
+                }
+                if let Some(_) = upper_bound {
+                    todo!();
+                }
+                if let Some(_) = stride {
+                    todo!();
+                }
+                write!(writer, ")").unwrap();
+            }
         };
     }
 }
@@ -1025,6 +1068,31 @@ impl Display for Metadata {
                 write!(f, "line: {}, ", line)?;
                 write!(f, "column: {}, ", column)?;
                 write!(f, "scope: {}", scope)?;
+                write!(f, ")")
+            }
+            Metadata::Subrange {
+                distinct,
+                count,
+                lower_bound,
+                upper_bound,
+                stride,
+                ..
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+
+                write!(f, "DISubrange(")?;
+                write!(f, "count: {}", count)?;
+                if let Some(_) = lower_bound {
+                    todo!();
+                }
+                if let Some(_) = upper_bound {
+                    todo!();
+                }
+                if let Some(_) = stride {
+                    todo!();
+                }
                 write!(f, ")")
             }
         }

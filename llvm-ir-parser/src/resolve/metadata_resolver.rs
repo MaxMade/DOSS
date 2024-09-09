@@ -288,6 +288,26 @@ impl BitcodeResolver {
                 column: *column,
                 scope: self.resolve_metadata(scope.clone()),
             }),
+            internal_bitcode::blocks::metadata::Metadata::Subrange {
+                distinct,
+                count,
+                lower_bound,
+                upper_bound,
+                stride,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::Subrange {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                count: self.resolve_metadata(count.clone()),
+                lower_bound: lower_bound
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                upper_bound: upper_bound
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                stride: stride
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+            }),
         };
 
         let previous = self.metadata.insert(
