@@ -21,102 +21,102 @@ macro_rules! compile_and_execute_ir {
     ($fn_name:ident,$test_name:ident,$version:expr,$args:expr,$exit_status:expr) => {
         #[test]
         fn $fn_name() {
-        /* Prepare (optional) logging */
-        common::init();
+            /* Prepare (optional) logging */
+            common::init();
 
-        let test_name: &str = stringify!($test_name);
-        let args: &[&str] = $args;
-        let version: Option<&str> = $version;
-        let expected_exit_status: i32 = $exit_status;
+            let test_name: &str = stringify!($test_name);
+            let args: &[&str] = $args;
+            let version: Option<&str> = $version;
+            let expected_exit_status: i32 = $exit_status;
 
-        /* Read input file */
-        let input = match version {
-        Some(version) => {
-        std::fs::read(format!("./tests_inputs/{}/test-{}.bc", test_name, version))
-        .unwrap()
-        }
-        None => std::fs::read(format!("./tests_inputs/{}/test.bc", test_name)).unwrap(),
-        };
-        /* Create bitstream reader */
-        let bitreader = parser::bit_reader::BitReader::new(&input[..]);
+            /* Read input file */
+            let input = match version {
+                Some(version) => {
+                    std::fs::read(format!("./tests_inputs/{}/test-{}.bc", test_name, version))
+                        .unwrap()
+                }
+                None => std::fs::read(format!("./tests_inputs/{}/test.bc", test_name)).unwrap(),
+            };
+            /* Create bitstream reader */
+            let bitreader = parser::bit_reader::BitReader::new(&input[..]);
 
-        /* Parse bitcode file */
-        let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, true);
-        let bitcode = bitcode_reader.parse();
-        assert!(bitcode.is_ok());
-        let bitcode = bitcode.unwrap();
+            /* Parse bitcode file */
+            let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, true);
+            let bitcode = bitcode_reader.parse();
+            assert!(bitcode.is_ok());
+            let bitcode = bitcode.unwrap();
 
-        /* Dump parsed IR */
-        let _ = std::fs::create_dir("./tests_outputs/");
-        let output_ll = match version {
-        Some(version) => format!("./tests_outputs/{}-{}.ll", test_name, version),
-        None => format!("./tests_outputs/{}.ll", test_name),
-        };
-        let _ = std::fs::create_dir("./tests_outputs/");
-        let output_elf = match version {
-        Some(version) => format!("./tests_outputs/{}-{}.elf", test_name, version),
-        None => format!("./tests_outputs/{}.elf", test_name),
-        };
-        let mut output_writer =
-        common::WriteWrapper::new(fs::File::create(&output_ll).unwrap());
-        bitcode.dump_ir(&mut output_writer);
+            /* Dump parsed IR */
+            let _ = std::fs::create_dir("./tests_outputs/");
+            let output_ll = match version {
+                Some(version) => format!("./tests_outputs/{}-{}.ll", test_name, version),
+                None => format!("./tests_outputs/{}.ll", test_name),
+            };
+            let _ = std::fs::create_dir("./tests_outputs/");
+            let output_elf = match version {
+                Some(version) => format!("./tests_outputs/{}-{}.elf", test_name, version),
+                None => format!("./tests_outputs/{}.elf", test_name),
+            };
+            let mut output_writer =
+                common::WriteWrapper::new(fs::File::create(&output_ll).unwrap());
+            bitcode.dump_ir(&mut output_writer);
 
-        /* Try to compile output */
-        let output = process::Command::new("clang")
-        .args(&[output_ll.as_str(), "-o", output_elf.as_str()])
-        .stderr(process::Stdio::piped())
-        .output();
-        assert!(output.is_ok());
+            /* Try to compile output */
+            let output = process::Command::new("clang")
+                .args(&[output_ll.as_str(), "-o", output_elf.as_str()])
+                .stderr(process::Stdio::piped())
+                .output();
+            assert!(output.is_ok());
 
-        let output = output.unwrap();
-        assert!(
-        output.status.success(),
-        "Compiling failed:\n{}",
-        String::from_utf8_lossy(&output.stderr)
-        );
+            let output = output.unwrap();
+            assert!(
+                output.status.success(),
+                "Compiling failed:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
 
-        /* Try to run binary */
-        let output = process::Command::new(output_elf)
-        .args(args)
-        .stderr(process::Stdio::piped())
-        .output();
-        assert!(output.is_ok());
-        let output = output.unwrap();
+            /* Try to run binary */
+            let output = process::Command::new(output_elf)
+                .args(args)
+                .stderr(process::Stdio::piped())
+                .output();
+            assert!(output.is_ok());
+            let output = output.unwrap();
 
-        /* Check exit status */
-        let exit_status = output.status.code().unwrap();
-        assert!(
-        exit_status == expected_exit_status,
-        "Expected exit status: {} - Got: {}",
-        expected_exit_status,
-        exit_status
-        );
+            /* Check exit status */
+            let exit_status = output.status.code().unwrap();
+            assert!(
+                exit_status == expected_exit_status,
+                "Expected exit status: {} - Got: {}",
+                expected_exit_status,
+                exit_status
+            );
 
-        /* Check output on stderr */
-        let mut got_output = String::from_utf8(output.stdout.clone()).unwrap();
-        if got_output.ends_with("\n") {
-        got_output.pop();
-        }
-        let mut got_output = got_output.split('\n').into_iter();
+            /* Check output on stderr */
+            let mut got_output = String::from_utf8(output.stdout.clone()).unwrap();
+            if got_output.ends_with("\n") {
+                got_output.pop();
+            }
+            let mut got_output = got_output.split('\n').into_iter();
 
-        let expected_output_file = match version {
-        Some(version) => fs::File::open(&path::Path::new(&format!(
-        "tests_inputs/{}_{}/stdout.txt",
-        test_name, version
-        )))
-        .unwrap(),
-        None => fs::File::open(&path::Path::new(&format!(
-        "tests_inputs/{}/stdout.txt",
-        test_name
-        )))
-        .unwrap(),
-        };
-        let expected_output_file_reader = io::BufReader::new(expected_output_file);
-        let mut expected_output = expected_output_file_reader.lines().map(|l| l.unwrap());
+            let expected_output_file = match version {
+                Some(version) => fs::File::open(&path::Path::new(&format!(
+                    "tests_inputs/{}_{}/stdout.txt",
+                    test_name, version
+                )))
+                .unwrap(),
+                None => fs::File::open(&path::Path::new(&format!(
+                    "tests_inputs/{}/stdout.txt",
+                    test_name
+                )))
+                .unwrap(),
+            };
+            let expected_output_file_reader = io::BufReader::new(expected_output_file);
+            let mut expected_output = expected_output_file_reader.lines().map(|l| l.unwrap());
 
-        loop {
-        match (expected_output.next(), got_output.next()) {
-        (None, None) => break,
+            loop {
+                match (expected_output.next(), got_output.next()) {
+                    (None, None) => break,
                     (None, Some(got_output)) => {
                         panic!("Output was too long! (Did not expect \"{}\")", got_output)
                     }
@@ -138,25 +138,25 @@ macro_rules! parse_ir {
     ($fn_name:ident,$test_name:ident,$version:expr) => {
         #[test]
         fn $fn_name() {
-        /* Prepare (optional) logging */
-        common::init();
+            /* Prepare (optional) logging */
+            common::init();
 
-        let test_name: &str = stringify!($test_name);
-        let version: Option<&str> = $version;
+            let test_name: &str = stringify!($test_name);
+            let version: Option<&str> = $version;
 
-        /* Read input file */
-        let name = match version {
-        Some(version) => format!("./tests_inputs/{}/test_{}.bc", test_name, version),
-        None => format!("./tests_inputs/{}/test.bc", test_name),
-        };
-        let input = std::fs::read(name).unwrap();
-        /* Create bitstream reader */
-        let bitreader = parser::bit_reader::BitReader::new(&input[..]);
+            /* Read input file */
+            let name = match version {
+                Some(version) => format!("./tests_inputs/{}/test_{}.bc", test_name, version),
+                None => format!("./tests_inputs/{}/test.bc", test_name),
+            };
+            let input = std::fs::read(name).unwrap();
+            /* Create bitstream reader */
+            let bitreader = parser::bit_reader::BitReader::new(&input[..]);
 
-        /* Parse bitcode file */
-        let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, false);
-        let bitcode = bitcode_reader.parse();
-        assert!(bitcode.is_ok());
+            /* Parse bitcode file */
+            let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, false);
+            let bitcode = bitcode_reader.parse();
+            assert!(bitcode.is_ok());
         }
     };
 }
@@ -670,7 +670,11 @@ compile_and_execute_ir!(
     &[],
     64
 );
-parse_ir!(parse_main_nested_for_loop, main_nested_for_loop, Some("dbg"));
+parse_ir!(
+    parse_main_nested_for_loop,
+    main_nested_for_loop,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(validate_ir_main_or, main_or, None, &[], 3);
 parse_ir!(parse_ir_main_or, main_or, Some("dbg"));
@@ -708,7 +712,11 @@ compile_and_execute_ir!(
     &[],
     69
 );
-// parse_ir!(parse_main_return_global_var, main_return_global_var, Some("dbg")); // TODO: Fix me
+parse_ir!(
+    parse_main_return_global_var,
+    main_return_global_var,
+    Some("dbg")
+); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_main_return_if_argc,
