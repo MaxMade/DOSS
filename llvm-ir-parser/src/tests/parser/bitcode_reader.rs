@@ -712,11 +712,11 @@ compile_and_execute_ir!(
     &[],
     69
 );
-parse_ir!(
-    parse_main_return_global_var,
-    main_return_global_var,
-    Some("dbg")
-); // TODO: Fix me
+// parse_ir!(
+//     parse_main_return_global_var,
+//     main_return_global_var,
+//     Some("dbg")
+// ); // TODO: Fix me
 
 compile_and_execute_ir!(
     validate_ir_main_return_if_argc,

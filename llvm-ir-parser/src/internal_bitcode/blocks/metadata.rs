@@ -51,29 +51,29 @@ pub enum Metadata {
         /// Programming Source Language.
         source_language: codes::dwarf_code::Language,
         /// File name.
-        file_name: MetadataInternalRef,
+        file_name: MetadataInternalWeakRef,
         /// Producer
-        producer: MetadataInternalRef,
+        producer: MetadataInternalWeakRef,
         /// Flag for optimized code.
         optimized: bool,
         /// Compiler flags.
-        flags: Option<MetadataInternalRef>,
+        flags: Option<MetadataInternalWeakRef>,
         /// Rutime Version
         runtime_version: usize,
         /// File name for (optional) split debug information.
-        split_debug_filename: Option<MetadataInternalRef>,
+        split_debug_filename: Option<MetadataInternalWeakRef>,
         /// Debug symbol emission king.
         emission_kind: codes::debug_emisson_kind::DebugEmissionKind,
         /// Reference for `enum` types.
-        enum_types: Option<MetadataInternalRef>,
+        enum_types: Option<MetadataInternalWeakRef>,
         /// Reference for retained types.
-        retained_types: Option<MetadataInternalRef>,
+        retained_types: Option<MetadataInternalWeakRef>,
         /// List of subprograms.
-        list_subprograms: Option<MetadataInternalRef>,
+        list_subprograms: Option<MetadataInternalWeakRef>,
         /// List of global variables.
-        global_variables: Option<MetadataInternalRef>,
+        global_variables: Option<MetadataInternalWeakRef>,
         /// List of imported entities.
-        imported_entries: Option<MetadataInternalRef>,
+        imported_entries: Option<MetadataInternalWeakRef>,
     },
 
     /// Metadata describing a file.
@@ -83,15 +83,15 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// File name.
-        file: MetadataInternalRef,
+        file: MetadataInternalWeakRef,
         /// Name of directory.
-        directory: MetadataInternalRef,
+        directory: MetadataInternalWeakRef,
         /// Used algorithm for checksum.
         checksum_kind: Option<codes::checksum_kind::ChecksumKind>,
         /// Checksum.
-        checksum: Option<MetadataInternalRef>,
+        checksum: Option<MetadataInternalWeakRef>,
         /// Source.
-        source: Option<MetadataInternalRef>,
+        source: Option<MetadataInternalWeakRef>,
     },
 
     /// Metadata node.
@@ -101,7 +101,7 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Entries within surrounding node.
-        values: Vec<MetadataInternalRef>,
+        values: Vec<MetadataInternalWeakRef>,
     },
 
     /// Name of metadata node.
@@ -115,7 +115,7 @@ pub enum Metadata {
     /// See [`MetadataLoader.cpp#L1289`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1289).
     NamedNode {
         /// Values for named node.
-        values: Vec<MetadataInternalRef>,
+        values: Vec<MetadataInternalWeakRef>,
     },
 
     /// Subprogram node.
@@ -125,17 +125,17 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Function scope.
-        scope: MetadataInternalRef,
+        scope: MetadataInternalWeakRef,
         /// Function name.
-        name: MetadataInternalRef,
+        name: MetadataInternalWeakRef,
         /// Linkage type.
-        linkage_name: Option<MetadataInternalRef>,
+        linkage_name: Option<MetadataInternalWeakRef>,
         /// Associated file name.
-        file: Option<MetadataInternalRef>,
+        file: Option<MetadataInternalWeakRef>,
         /// Associated line number.
         line: usize,
         /// Associated type.
-        ty: Option<MetadataInternalRef>,
+        ty: Option<MetadataInternalWeakRef>,
     },
 
     /// Basic type.
@@ -147,7 +147,7 @@ pub enum Metadata {
         /// Basic type tag.
         tag: codes::dwarf_code::Tag,
         /// Type name.
-        name: MetadataInternalRef,
+        name: MetadataInternalWeakRef,
         /// Size of type.
         size: usize,
         /// Alignment of type.
@@ -167,15 +167,15 @@ pub enum Metadata {
         /// Basic type tag.
         tag: codes::dwarf_code::Tag,
         /// Type name.
-        name: Option<MetadataInternalRef>,
+        name: Option<MetadataInternalWeakRef>,
         /// File name containing definition.
-        file: Option<MetadataInternalRef>,
+        file: Option<MetadataInternalWeakRef>,
         /// Line number containing definition.
         line: usize,
         /// Scope of definition.
-        scope: Option<MetadataInternalRef>,
+        scope: Option<MetadataInternalWeakRef>,
         /// Base type.
-        base_ty: Option<MetadataInternalRef>,
+        base_ty: Option<MetadataInternalWeakRef>,
         /// Size of type.
         size: usize,
         /// Alignment of type.
@@ -185,11 +185,11 @@ pub enum Metadata {
         /// Auxiliary information related to type.
         debug_info_flag: Option<codes::debug_info_code::Flag>,
         /// Extra data related to type.
-        extra_data: Option<MetadataInternalRef>,
+        extra_data: Option<MetadataInternalWeakRef>,
         /// Associated address space.
         address_space: Option<usize>,
         /// Additional annotations.
-        annotations: Option<MetadataInternalRef>,
+        annotations: Option<MetadataInternalWeakRef>,
     },
 
     /// Subroutine type.
@@ -201,7 +201,7 @@ pub enum Metadata {
         /// Auxiliary information related to type.
         debug_info_flag: Option<codes::debug_info_code::Flag>,
         /// Associated type.
-        ty: MetadataInternalRef,
+        ty: MetadataInternalWeakRef,
         /// Calling convention.
         cc: Option<usize>,
     },
@@ -213,23 +213,23 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Definition scope.
-        scope: Option<MetadataInternalRef>,
+        scope: Option<MetadataInternalWeakRef>,
         /// Associated scope.
-        name: MetadataInternalRef,
+        name: MetadataInternalWeakRef,
         /// If non-zero, parameter number.
         arg_nr: usize,
         /// File name containing definition.
-        file: Option<MetadataInternalRef>,
+        file: Option<MetadataInternalWeakRef>,
         /// Line number containing definition.
         line: usize,
         /// Variable type.
-        ty: Option<MetadataInternalRef>,
+        ty: Option<MetadataInternalWeakRef>,
         /// Auxiliary information related to type.
         debug_info_flag: codes::debug_info_code::Flag,
         /// Associated alignment.
         alignment: usize,
         /// Additional annotations.
-        annotations: Option<MetadataInternalRef>,
+        annotations: Option<MetadataInternalWeakRef>,
     },
 
     /// Expression.
@@ -247,9 +247,9 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Definition scope.
-        scope: Option<MetadataInternalRef>,
+        scope: Option<MetadataInternalWeakRef>,
         /// File name.
-        file: Option<MetadataInternalRef>,
+        file: Option<MetadataInternalWeakRef>,
         /// Line number.
         line: usize,
         /// Column number.
@@ -265,7 +265,7 @@ pub enum Metadata {
         /// Column number.
         column: usize,
         /// Scope.
-        scope: MetadataInternalRef,
+        scope: MetadataInternalWeakRef,
     },
 
     /// Subrange.
@@ -275,13 +275,13 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Cound.
-        count: MetadataInternalRef,
+        count: MetadataInternalWeakRef,
         /// Lower bound.
-        lower_bound: Option<MetadataInternalRef>,
+        lower_bound: Option<MetadataInternalWeakRef>,
         /// Upper bound.
-        upper_bound: Option<MetadataInternalRef>,
+        upper_bound: Option<MetadataInternalWeakRef>,
         /// Stride.
-        stride: Option<MetadataInternalRef>,
+        stride: Option<MetadataInternalWeakRef>,
     },
     /// Composite type.
     ///
@@ -292,15 +292,15 @@ pub enum Metadata {
         /// DWARF tag.
         tag: Tag,
         /// Name.
-        name: Option<MetadataInternalRef>,
+        name: Option<MetadataInternalWeakRef>,
         /// File.
-        file: Option<MetadataInternalRef>,
+        file: Option<MetadataInternalWeakRef>,
         /// Line.
         line: usize,
         /// Scope.
-        scope: Option<MetadataInternalRef>,
+        scope: Option<MetadataInternalWeakRef>,
         /// Base type.
-        base_ty: Option<MetadataInternalRef>,
+        base_ty: Option<MetadataInternalWeakRef>,
         /// Size.
         size: usize,
         /// Alignment.
@@ -310,15 +310,15 @@ pub enum Metadata {
         /// DWARF flags
         flag: Option<Flag>,
         /// Elements.
-        elements: Option<MetadataInternalRef>,
+        elements: Option<MetadataInternalWeakRef>,
         /// Runtime language.
-        runtime_language: Option<MetadataInternalRef>,
+        runtime_language: Option<MetadataInternalWeakRef>,
         /// VTable holder.
-        vtable_holder: Option<MetadataInternalRef>,
+        vtable_holder: Option<MetadataInternalWeakRef>,
         /// Template parameters.
-        template_parameters: Option<MetadataInternalRef>,
+        template_parameters: Option<MetadataInternalWeakRef>,
         /// Identifier.
-        identifier: Option<MetadataInternalRef>,
+        identifier: Option<MetadataInternalWeakRef>,
     },
     /// Location information.
     ///
@@ -329,9 +329,9 @@ pub enum Metadata {
         /// Column.
         column: usize,
         /// Scope.
-        scope: MetadataInternalRef,
+        scope: MetadataInternalWeakRef,
         /// Scope.
-        inlined_at: Option<MetadataInternalRef>,
+        inlined_at: Option<MetadataInternalWeakRef>,
     },
     /// Global Variable Annotation.
     ///
@@ -340,29 +340,29 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Scope.
-        scope: Option<reference::InternalReference<Metadata>>,
+        scope: Option<MetadataInternalWeakRef>,
         /// Name.
-        name: Option<reference::InternalReference<Metadata>>,
+        name: Option<MetadataInternalWeakRef>,
         /// Linkage name.
-        linkage_name: Option<reference::InternalReference<Metadata>>,
+        linkage_name: Option<MetadataInternalWeakRef>,
         /// File.
-        file: Option<reference::InternalReference<Metadata>>,
+        file: Option<MetadataInternalWeakRef>,
         /// Line.
         line: usize,
         /// Type
-        ty: Option<reference::InternalReference<Metadata>>,
+        ty: Option<MetadataInternalWeakRef>,
         /// Local flag.
         local: bool,
         /// Definition flag.
         definition: bool,
         /// Declaration.
-        declaration: Option<reference::InternalReference<Metadata>>,
+        declaration: Option<MetadataInternalWeakRef>,
         /// Template parameters.
-        template_parameters: Option<reference::InternalReference<Metadata>>,
+        template_parameters: Option<MetadataInternalWeakRef>,
         /// Alignment.
         alignment: usize,
         /// Annotations.
-        annotations: Option<reference::InternalReference<Metadata>>,
+        annotations: Option<MetadataInternalWeakRef>,
     },
     /// Expression targeting Global Variable.
     ///
@@ -371,9 +371,9 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Target variable.
-        variable: reference::InternalReference<Metadata>,
+        variable: MetadataInternalWeakRef,
         /// Expression.
-        expression: reference::InternalReference<Metadata>,
+        expression: MetadataInternalWeakRef,
     },
 }
 
@@ -3178,6 +3178,9 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 /// Mutable (shared) metadata reference.
 pub type MetadataInternalRef = reference::InternalReference<Metadata>;
 
+/// Weak but mutable (shared) metadata reference.
+pub type MetadataInternalWeakRef = reference::InternalWeakReference<Metadata>;
+
 /// Trait to receive debugging information.
 pub trait DebugInformation {
     /// Receive debug information.
@@ -3192,7 +3195,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
     /// an uninitialized one and return it.
     ///
     /// * `idx`: 1-based index to metadata table.
-    pub(crate) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataInternalRef> {
+    pub(crate) fn get_or_create_metadata(&mut self, idx: usize) -> Option<MetadataInternalWeakRef> {
         if idx == 0 {
             return None;
         }
@@ -3211,7 +3214,7 @@ impl<'a> bitcode_reader::BitcodeReader<'a> {
             metadata,
             idx + 1
         );
-        return Some(metadata);
+        return Some(metadata.downgrade());
     }
 
     /// Update entries of metadata tables.

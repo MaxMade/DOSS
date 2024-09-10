@@ -4,6 +4,7 @@ use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 
 use alloc::rc::Rc;
+use alloc::rc::Weak;
 use core::cell::Ref;
 use core::cell::RefCell;
 use core::cell::RefMut;
@@ -27,6 +28,15 @@ where
         InternalReference(Rc::new(RefCell::new(t)))
     }
 
+    /// Downgrade [`InternalReference`] to [`InternalWeakReference`].
+    ///
+    /// # Panics
+    ///
+    /// Triggers `panic!` if the inner value has since been dropped.
+    pub fn downgrade(&self) -> InternalWeakReference<T> {
+        InternalWeakReference(Rc::<_>::downgrade(&self.0))
+    }
+
     /// Immutably borrows the wrapped value.
     ///
     /// The borrow lasts until the returned Ref exits scope. Multiple immutable borrows can be taken out at the same time.
@@ -48,7 +58,7 @@ where
     }
 
     /// Get pointer to embedded `T`.
-    pub fn as_ptr(&self) -> *mut T {
+    pub fn as_ptr(&self) -> *const T {
         self.0.as_ptr()
     }
 
@@ -113,5 +123,97 @@ impl<T> Clone for InternalReference<T> {
 impl<T: InternalTyped> InternalTyped for InternalReference<T> {
     fn typed(&self) -> ty::TypeInternalRef {
         self.as_ref().typed()
+    }
+}
+
+/// Mutable (shared) reference wrapper.
+pub struct InternalWeakReference<T>(Weak<RefCell<T>>)
+where
+    T: Sized;
+
+impl<T> InternalWeakReference<T>
+where
+    T: Sized,
+{
+    /// Create a new weak reference from (strong) reference `reference`.
+    ///
+    /// * `t`: Owned `T`.
+    pub fn new(reference: &InternalReference<T>) -> Self {
+        InternalWeakReference(Rc::<_>::downgrade(&reference.0))
+    }
+
+    /// Upgrade [`InternalWeakReference`] to [`InternalReference`].
+    ///
+    /// # Panics
+    ///
+    /// Triggers `panic!` if the inner value has since been dropped.
+    pub fn upgrade(&self) -> InternalReference<T> {
+        InternalReference(self.0.upgrade().unwrap())
+    }
+
+    /// Get pointer to embedded `T`.
+    pub fn as_ptr(&self) -> *const T {
+        self.upgrade().as_ptr()
+    }
+}
+
+impl<T: Display> Display for InternalWeakReference<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.clone().upgrade().as_ref())
+    }
+}
+
+impl<T: Debug> Debug for InternalWeakReference<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{:?}", self.clone().upgrade().as_ref())
+    }
+}
+
+impl<T: PartialEq> PartialEq for InternalWeakReference<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.clone()
+            .upgrade()
+            .as_ref()
+            .eq(&other.clone().upgrade().as_ref())
+    }
+}
+
+impl<T: Eq> Eq for InternalWeakReference<T> {
+    fn assert_receiver_is_total_eq(&self) {}
+}
+
+impl<T: PartialOrd> PartialOrd for InternalWeakReference<T> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.clone()
+            .upgrade()
+            .as_ref()
+            .partial_cmp(&other.clone().upgrade().as_ref())
+    }
+}
+
+impl<T: Ord> Ord for InternalWeakReference<T> {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.clone()
+            .upgrade()
+            .as_ref()
+            .cmp(&other.clone().upgrade().as_ref())
+    }
+}
+
+impl<T: Hash> Hash for InternalWeakReference<T> {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.clone().upgrade().as_ref().hash(state);
+    }
+}
+
+impl<T> Clone for InternalWeakReference<T> {
+    fn clone(&self) -> Self {
+        InternalWeakReference(self.0.clone())
+    }
+}
+
+impl<T: InternalTyped> InternalTyped for InternalWeakReference<T> {
+    fn typed(&self) -> ty::TypeInternalRef {
+        self.clone().upgrade().as_ref().typed()
     }
 }
