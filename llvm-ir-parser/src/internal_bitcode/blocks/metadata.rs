@@ -1221,7 +1221,9 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     drag += length;
                 }
             }
-            codes::metadata_code::MetadataCode::GlobalDeclAttachment => todo!(),
+            codes::metadata_code::MetadataCode::GlobalDeclAttachment => {
+                log::warn!("{} are currently unssupported!", code);
+            }
             codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
             codes::metadata_code::MetadataCode::IndexOffset => todo!(),
             codes::metadata_code::MetadataCode::Index => todo!(),
@@ -3102,7 +3104,9 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             codes::metadata_code::MetadataCode::Macro => todo!(),
             codes::metadata_code::MetadataCode::MacroFile => todo!(),
             codes::metadata_code::MetadataCode::Strings => todo!(),
-            codes::metadata_code::MetadataCode::GlobalDeclAttachment => todo!(),
+            codes::metadata_code::MetadataCode::GlobalDeclAttachment => {
+                log::warn!("{} are currently unsupported!", code);
+            }
             codes::metadata_code::MetadataCode::GlobalVarExpr => {
                 /* Operand 0: Parse distinct */
                 let distinct = match record.operands.get(0) {
