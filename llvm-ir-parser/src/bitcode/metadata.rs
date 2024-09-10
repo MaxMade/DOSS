@@ -368,6 +368,39 @@ pub enum Metadata {
         /// Scope.
         inlined_at: Option<MetadataRef>,
     },
+    /// Global Variable Annotation.
+    ///
+    /// See [`MetadataLoader.cpp#L1885`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1885).
+    GlobalVar {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Scope.
+        scope: Option<MetadataRef>,
+        /// Name.
+        name: Option<MetadataRef>,
+        /// Linkage name.
+        linkage_name: Option<MetadataRef>,
+        /// File.
+        file: Option<MetadataRef>,
+        /// Line.
+        line: usize,
+        /// Type
+        ty: Option<MetadataRef>,
+        /// Local flag.
+        local: bool,
+        /// Definition flag.
+        definition: bool,
+        /// Declaration.
+        declaration: Option<MetadataRef>,
+        /// Template parameters.
+        template_parameters: Option<MetadataRef>,
+        /// Alignment.
+        alignment: usize,
+        /// Annotations.
+        annotations: Option<MetadataRef>,
+    },
 }
 
 impl Metadata {
@@ -392,6 +425,7 @@ impl Metadata {
             Metadata::Subrange { id, .. } => Some(*id),
             Metadata::CompositeType { id, .. } => Some(*id),
             Metadata::Location { id, .. } => Some(*id),
+            Metadata::GlobalVar { id, .. } => Some(*id),
         }
     }
 }
@@ -883,6 +917,61 @@ impl DumpIR for Metadata {
 
                 write!(writer, ")").unwrap();
             }
+            Metadata::GlobalVar {
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+                local,
+                definition,
+                declaration,
+                template_parameters,
+                alignment,
+                annotations,
+                ..
+            } => {
+                write!(writer, "!DIGlobalViariable (").unwrap();
+                if let Some(scope) = scope {
+                    write!(writer, "scope: {}, ", scope.id().unwrap()).unwrap();
+                }
+                if let Some(name) = name {
+                    write!(writer, "name: {}, ", name).unwrap();
+                }
+                if let Some(linkage_name) = linkage_name {
+                    write!(writer, "linkageName: {}, ", linkage_name).unwrap();
+                }
+                if let Some(file) = file {
+                    write!(writer, "file: {}, ", file.id().unwrap()).unwrap();
+                }
+                if *line != 0 {
+                    write!(writer, "line: {}, ", line).unwrap();
+                }
+                if let Some(ty) = ty {
+                    write!(writer, "type: {}, ", ty.id().unwrap()).unwrap();
+                }
+                write!(writer, "isLocal: {}, ", local).unwrap();
+                write!(writer, "isDefinition: {}, ", definition).unwrap();
+                if let Some(template_parameters) = template_parameters {
+                    write!(
+                        writer,
+                        "templateParams: {}, ",
+                        template_parameters.id().unwrap()
+                    )
+                    .unwrap();
+                }
+                if let Some(declaration) = declaration {
+                    write!(writer, "declaration: {}, ", declaration.id().unwrap()).unwrap();
+                }
+                if *alignment != 0 {
+                    write!(writer, "align: {}", alignment).unwrap();
+                }
+                if let Some(_) = annotations {
+                    todo!();
+                }
+                write!(writer, ")").unwrap();
+            }
         };
     }
 }
@@ -1333,6 +1422,56 @@ impl Display for Metadata {
                 }
                 write!(f, "scope: {}", scope.id().unwrap())?;
                 if let Some(_) = inlined_at {
+                    todo!();
+                }
+                write!(f, ")")
+            }
+            Metadata::GlobalVar {
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+                local,
+                definition,
+                declaration,
+                template_parameters,
+                alignment,
+                annotations,
+                ..
+            } => {
+                write!(f, "!DIGlobalViariable (")?;
+                if let Some(scope) = scope {
+                    write!(f, "scope: {}, ", scope.id().unwrap())?;
+                }
+                if let Some(name) = name {
+                    write!(f, "name: {}, ", name)?;
+                }
+                if let Some(linkage_name) = linkage_name {
+                    write!(f, "linkageName: {}, ", linkage_name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, "file: {}, ", file.id().unwrap())?;
+                }
+                if *line != 0 {
+                    write!(f, "line: {}, ", line)?;
+                }
+                if let Some(ty) = ty {
+                    write!(f, "type: {}, ", ty.id().unwrap())?;
+                }
+                write!(f, "isLocal: {}, ", local)?;
+                write!(f, "isDefinition: {}, ", definition)?;
+                if let Some(template_parameters) = template_parameters {
+                    write!(f, "templateParams: {}, ", template_parameters.id().unwrap())?;
+                }
+                if let Some(declaration) = declaration {
+                    write!(f, "declaration: {}, ", declaration.id().unwrap())?;
+                }
+                if *alignment != 0 {
+                    write!(f, "align: {}", alignment)?;
+                }
+                if let Some(_) = annotations {
                     todo!();
                 }
                 write!(f, ")")

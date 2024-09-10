@@ -378,6 +378,52 @@ impl BitcodeResolver {
                     .as_ref()
                     .map(|annotation| self.resolve_metadata(annotation.clone())),
             }),
+            internal_bitcode::blocks::metadata::Metadata::GlobalVar {
+                distinct,
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+                local,
+                definition,
+                declaration,
+                template_parameters,
+                alignment,
+                annotations,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::GlobalVar {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                scope: scope
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                name: name
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                linkage_name: linkage_name
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                file: file
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                line: *line,
+                ty: ty
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                local: *local,
+                definition: *definition,
+                declaration: declaration
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                template_parameters: template_parameters
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                alignment: *alignment,
+                annotations: annotations
+                    .as_ref()
+                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+            }),
         };
 
         let previous = self.metadata.insert(

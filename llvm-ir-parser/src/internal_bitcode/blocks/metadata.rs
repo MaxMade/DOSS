@@ -333,6 +333,37 @@ pub enum Metadata {
         /// Scope.
         inlined_at: Option<MetadataInternalRef>,
     },
+    /// Global Variable Annotation.
+    ///
+    /// See [`MetadataLoader.cpp#L1885`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1885).
+    GlobalVar {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Scope.
+        scope: Option<reference::InternalReference<Metadata>>,
+        /// Name.
+        name: Option<reference::InternalReference<Metadata>>,
+        /// Linkage name.
+        linkage_name: Option<reference::InternalReference<Metadata>>,
+        /// File.
+        file: Option<reference::InternalReference<Metadata>>,
+        /// Line.
+        line: usize,
+        /// Type
+        ty: Option<reference::InternalReference<Metadata>>,
+        /// Local flag.
+        local: bool,
+        /// Definition flag.
+        definition: bool,
+        /// Declaration.
+        declaration: Option<reference::InternalReference<Metadata>>,
+        /// Template parameters.
+        template_parameters: Option<reference::InternalReference<Metadata>>,
+        /// Alignment.
+        alignment: usize,
+        /// Annotations.
+        annotations: Option<reference::InternalReference<Metadata>>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -773,6 +804,59 @@ impl Display for Metadata {
                 write!(f, "scope: {}", scope)?;
                 if let Some(_) = inlined_at {
                     todo!();
+                }
+                write!(f, ")")
+            }
+            Metadata::GlobalVar {
+                distinct,
+                scope,
+                name,
+                linkage_name,
+                file,
+                line,
+                ty,
+                local,
+                definition,
+                declaration,
+                template_parameters,
+                alignment,
+                annotations,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIGlobalViariable(")?;
+                if let Some(scope) = scope {
+                    write!(f, "scope: {}, ", scope)?;
+                }
+                if let Some(name) = name {
+                    write!(f, "name: {}, ", name)?;
+                }
+                if let Some(linkage_name) = linkage_name {
+                    write!(f, "linkageName: {}, ", linkage_name)?;
+                }
+                if let Some(file) = file {
+                    write!(f, "file: {}, ", file)?;
+                }
+                if *line != 0 {
+                    write!(f, "line: {}, ", line)?;
+                }
+                if let Some(ty) = ty {
+                    write!(f, "type: {}, ", ty)?;
+                }
+                write!(f, "isLocal: {}, ", local)?;
+                write!(f, "isDefinition: {}, ", definition)?;
+                if let Some(template_parameters) = template_parameters {
+                    write!(f, "templateParams: {}, ", template_parameters)?;
+                }
+                if let Some(declaration) = declaration {
+                    write!(f, "declaration: {}, ", declaration)?;
+                }
+                if *alignment != 0 {
+                    write!(f, "align: {}", alignment)?;
+                }
+                if let Some(annotations) = annotations {
+                    write!(f, "{}", annotations)?;
                 }
                 write!(f, ")")
             }
@@ -1335,7 +1419,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         log::debug!("{}", metadata);
                         self.update_metadata(metadata);
                     }
-                    _ => panic!("Unsupported version of DISubrange: {}", version),
+                    _ => panic!("Unsupported version of {}: {}", code, version),
                 }
             }
             codes::metadata_code::MetadataCode::Enumerator => todo!(),
@@ -2635,7 +2719,166 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             codes::metadata_code::MetadataCode::Namespace => todo!(),
             codes::metadata_code::MetadataCode::TemplateType => todo!(),
             codes::metadata_code::MetadataCode::TemplateValue => todo!(),
-            codes::metadata_code::MetadataCode::GlobalVar => todo!(),
+            codes::metadata_code::MetadataCode::GlobalVar => {
+                let (version, distinct) = match record.operands.get(0) {
+                    Some(operand) => (operand >> 1, operand & 1 != 0),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct flag of metadata subprogram entry: {}",
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                match version {
+                    0 => todo!(),
+                    1 => todo!(),
+                    2 => {
+                        /* Operand 1: Parse scope */
+                        let scope = match record.operands.get(1) {
+                            Some(scope) => self.get_or_create_metadata(*scope),
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse scope of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 2: Parse name */
+                        let name = match record.operands.get(2) {
+                            Some(name) => self.get_or_create_metadata(*name),
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse name of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 3: Parse linkage name */
+                        let linkage_name = match record.operands.get(3) {
+                            Some(linkage_name) => self.get_or_create_metadata(*linkage_name),
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse linkage name of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 4: Parse file */
+                        let file = match record.operands.get(4) {
+                            Some(file) => self.get_or_create_metadata(*file),
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse file of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 5: Parse line */
+                        let line = match record.operands.get(5) {
+                            Some(line) => *line,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse line of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 6: Parse  type */
+                        let ty = match record.operands.get(6) {
+                            Some(ty) => self.get_or_create_metadata(*ty),
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse type of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 7: Parse local */
+                        let local = match record.operands.get(7) {
+                            Some(local) => *local != 0,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse local of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 8: Parse definition */
+                        let definition = match record.operands.get(8) {
+                            Some(definition) => *definition != 0,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse definition of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 9: Parse declaration */
+                        let declaration = match record.operands.get(9) {
+                            Some(declaration) => self.get_or_create_metadata(*declaration),
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse declaration of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 10: Parse template parameters */
+                        let template_parameters = match record.operands.get(10) {
+                            Some(template_parameters) => {
+                                self.get_or_create_metadata(*template_parameters)
+                            }
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!(
+                                    "Unable to parse template parameters of {}: {}",
+                                    code,
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 11: Parse alignment */
+                        let alignment = match record.operands.get(11) {
+                            Some(alignment) => *alignment,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!("Unable to parse alignment of {}: {}", code, error);
+                                return Err(error);
+                            }
+                        };
+
+                        /* Operand 12: Parse annotations */
+                        let annotations = match record.operands.get(11) {
+                            Some(annotations) => self.get_or_create_metadata(*annotations),
+                            None => None,
+                        };
+
+                        let metadata = Metadata::GlobalVar {
+                            distinct,
+                            scope,
+                            name,
+                            linkage_name,
+                            file,
+                            line,
+                            ty,
+                            local,
+                            definition,
+                            declaration,
+                            template_parameters,
+                            alignment,
+                            annotations,
+                        };
+                        log::debug!("{}", metadata);
+                        self.update_metadata(metadata);
+                    }
+                    _ => panic!("Unsupported version of {}: {}", code, version),
+                }
+            }
             codes::metadata_code::MetadataCode::LocalVar => {
                 /* Operand 0: Parse distinct */
                 let distinct = match record.operands.get(0) {
