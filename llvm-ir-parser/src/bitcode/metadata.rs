@@ -401,6 +401,19 @@ pub enum Metadata {
         /// Annotations.
         annotations: Option<MetadataRef>,
     },
+    /// Expression targeting Global Variable.
+    ///
+    /// See [`MetadataLoader.cpp#L2030`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2030).
+    GlobalVarExpr {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Target variable.
+        variable: reference::Reference<Metadata>,
+        /// Expression.
+        expression: reference::Reference<Metadata>,
+    },
 }
 
 impl Metadata {
@@ -426,6 +439,7 @@ impl Metadata {
             Metadata::CompositeType { id, .. } => Some(*id),
             Metadata::Location { id, .. } => Some(*id),
             Metadata::GlobalVar { id, .. } => Some(*id),
+            Metadata::GlobalVarExpr { id, .. } => Some(*id),
         }
     }
 }
@@ -918,6 +932,7 @@ impl DumpIR for Metadata {
                 write!(writer, ")").unwrap();
             }
             Metadata::GlobalVar {
+                distinct,
                 scope,
                 name,
                 linkage_name,
@@ -932,6 +947,9 @@ impl DumpIR for Metadata {
                 annotations,
                 ..
             } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
                 write!(writer, "!DIGlobalViariable (").unwrap();
                 if let Some(scope) = scope {
                     write!(writer, "scope: {}, ", scope.id().unwrap()).unwrap();
@@ -971,6 +989,23 @@ impl DumpIR for Metadata {
                     todo!();
                 }
                 write!(writer, ")").unwrap();
+            }
+            Metadata::GlobalVarExpr {
+                distinct,
+                variable,
+                expression,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(
+                    writer,
+                    "!DIGlobalVariable(var: {}, expr: {})",
+                    variable.id().unwrap(),
+                    expression.id().unwrap()
+                )
+                .unwrap();
             }
         };
     }
@@ -1475,6 +1510,18 @@ impl Display for Metadata {
                     todo!();
                 }
                 write!(f, ")")
+            }
+            Metadata::GlobalVarExpr {
+                variable,
+                expression,
+                ..
+            } => {
+                write!(
+                    f,
+                    "!DIGlobalVariable(var: {}, expr: {})",
+                    variable.id().unwrap(),
+                    expression.id().unwrap()
+                )
             }
         }
     }
