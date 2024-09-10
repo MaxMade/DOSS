@@ -89,7 +89,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             }
         };
         let scope = match self.current_metadata.get(scope) {
-            Some(scope) => scope.clone(),
+            Some(scope) => scope.downgrade(),
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process scope of debugLoc: {}", error);
