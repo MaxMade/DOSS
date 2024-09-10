@@ -30,6 +30,7 @@ use crate::bitcode::metadata::MetadataRef;
 use crate::bitcode::r#type::TypeRef;
 use crate::bitcode::section_name::SectionNameRef;
 
+#[derive(Debug, Clone)]
 pub(in crate::resolve) struct LookupWrapper<T>(InternalReference<T>);
 
 impl<T> LookupWrapper<T> {
@@ -90,6 +91,8 @@ pub struct BitcodeResolver {
 
     pub(in crate::resolve) metadata:
         BTreeMap<LookupWrapper<internal_bitcode::blocks::metadata::Metadata>, MetadataRef>,
+    pub(in crate::resolve) metadata_ids:
+        BTreeMap<LookupWrapper<internal_bitcode::blocks::metadata::Metadata>, MetadataRef>,
 
     pub(in crate::resolve) section_names: BTreeMap<
         LookupWrapper<internal_bitcode::blocks::section_name::SectionName>,
@@ -113,6 +116,7 @@ impl BitcodeResolver {
             instructions: BTreeMap::new(),
             local_variables: BTreeMap::new(),
             metadata: BTreeMap::new(),
+            metadata_ids: BTreeMap::new(),
             section_names: BTreeMap::new(),
             types: BTreeMap::new(),
         }
@@ -336,13 +340,6 @@ impl BitcodeResolver {
 
     /// Resolve `MetadataInternalRef`.
     pub fn resolve_metadata(&mut self, internal_reference: MetadataInternalRef) -> MetadataRef {
-        if let Some(reference) = self
-            .metadata
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
-            return reference.clone();
-        }
-
         return self.create_and_resolve_metadata(internal_reference);
     }
 
