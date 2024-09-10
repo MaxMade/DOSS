@@ -712,11 +712,11 @@ compile_and_execute_ir!(
     &[],
     69
 );
-// parse_ir!(
-//     parse_main_return_global_var,
-//     main_return_global_var,
-//     Some("dbg")
-// ); // TODO: Fix me
+parse_ir!(
+    parse_main_return_global_var,
+    main_return_global_var,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_return_if_argc,
@@ -750,7 +750,7 @@ compile_and_execute_ir!(validate_ir_main_srem, main_srem, None, &[], 2);
 parse_ir!(parse_ir_main_srem, main_srem, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_struct_sum, main_struct_sum, None, &[], 10);
-// parse_ir!(parse_ir_main_struct_sum, main_struct_sum, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_struct_sum, main_struct_sum, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_sub_signed, main_sub_signed, None, &[], 18);
 parse_ir!(parse_ir_main_sub_signed, main_sub_signed, Some("dbg"));
