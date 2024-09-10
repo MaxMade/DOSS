@@ -273,10 +273,10 @@ impl BitcodeResolver {
                 distinct: *distinct,
                 scope: scope
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 file: file
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 line: *line,
                 column: *column,
             }),
@@ -302,13 +302,13 @@ impl BitcodeResolver {
                 count: self.resolve_metadata(count.clone()),
                 lower_bound: lower_bound
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 upper_bound: upper_bound
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 stride: stride
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
             }),
             internal_bitcode::blocks::metadata::Metadata::CompositeType {
                 distinct,
@@ -333,36 +333,36 @@ impl BitcodeResolver {
                 tag: tag.clone(),
                 name: name
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 file: file
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 line: *line,
                 scope: scope
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 base_ty: base_ty
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 size: *size,
                 alignment: *alignment,
                 offset: *offset,
                 flag: flag.clone(),
                 elements: elements
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 runtime_language: runtime_language
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 vtable_holder: vtable_holder
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 template_parameters: template_parameters
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 identifier: identifier
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
             }),
             internal_bitcode::blocks::metadata::Metadata::Location {
                 line,
@@ -376,7 +376,7 @@ impl BitcodeResolver {
                 scope: self.resolve_metadata(scope.clone()),
                 inlined_at: inlined_at
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
             }),
             internal_bitcode::blocks::metadata::Metadata::GlobalVar {
                 distinct,
@@ -397,32 +397,42 @@ impl BitcodeResolver {
                 distinct: *distinct,
                 scope: scope
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 name: name
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 linkage_name: linkage_name
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 file: file
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 line: *line,
                 ty: ty
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 local: *local,
                 definition: *definition,
                 declaration: declaration
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 template_parameters: template_parameters
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
                 alignment: *alignment,
                 annotations: annotations
                     .as_ref()
-                    .map(|annotation| self.resolve_metadata(annotation.clone())),
+                    .map(|metadata| self.resolve_metadata(metadata.clone())),
+            }),
+            internal_bitcode::blocks::metadata::Metadata::GlobalVarExpr {
+                distinct,
+                variable,
+                expression,
+            } => bitcode::reference::Reference::new(bitcode::metadata::Metadata::GlobalVarExpr {
+                id: MetadataID::new(),
+                distinct: *distinct,
+                variable: self.resolve_metadata(variable.clone()),
+                expression: self.resolve_metadata(expression.clone()),
             }),
         };
 
