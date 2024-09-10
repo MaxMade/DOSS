@@ -364,6 +364,17 @@ pub enum Metadata {
         /// Annotations.
         annotations: Option<reference::InternalReference<Metadata>>,
     },
+    /// Expression targeting Global Variable.
+    ///
+    /// See [`MetadataLoader.cpp#L2030`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2030).
+    GlobalVarExpr {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Target variable.
+        variable: reference::InternalReference<Metadata>,
+        /// Expression.
+        expression: reference::InternalReference<Metadata>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -451,6 +462,7 @@ impl Display for Metadata {
                 write!(f, "!{{")?;
                 let values_len = values.len();
                 for (i, value) in values.iter().enumerate() {
+                    // XXX: LLVM IR seems to allow self references... we don't oO
                     if self as *const Metadata == value.as_ptr() as *const _ {
                         write!(f, "self")?;
                     } else {
@@ -825,9 +837,10 @@ impl Display for Metadata {
                 if *distinct {
                     write!(f, "distinct ")?;
                 }
-                write!(f, "!DIGlobalViariable(")?;
-                if let Some(scope) = scope {
-                    write!(f, "scope: {}, ", scope)?;
+                write!(f, "!DIGlobalVariable(")?;
+                // XXX: LLVM IR seems to allow self references... we don't oO
+                if let Some(_) = scope {
+                    write!(f, "scope: ..., ")?;
                 }
                 if let Some(name) = name {
                     write!(f, "name: {}, ", name)?;
@@ -859,6 +872,20 @@ impl Display for Metadata {
                     write!(f, "{}", annotations)?;
                 }
                 write!(f, ")")
+            }
+            Metadata::GlobalVarExpr {
+                distinct,
+                variable,
+                expression,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(
+                    f,
+                    "!DIGlobalVariable(var: {}, expr: {})",
+                    variable, expression
+                )
             }
         }
     }
@@ -3076,7 +3103,61 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             codes::metadata_code::MetadataCode::MacroFile => todo!(),
             codes::metadata_code::MetadataCode::Strings => todo!(),
             codes::metadata_code::MetadataCode::GlobalDeclAttachment => todo!(),
-            codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
+            codes::metadata_code::MetadataCode::GlobalVarExpr => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => (*distinct & 0b1) != 0,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse distinct flag of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse variable */
+                let variable = match record.operands.get(1) {
+                    Some(variable) => variable,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse variable of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let variable = match self.get_or_create_metadata(*variable) {
+                    Some(variable) => variable,
+                    None => {
+                        let error = error::ParserError::UnknownMetadata;
+                        log::error!("Unable to parse variable of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Parse Expression */
+                let expression = match record.operands.get(2) {
+                    Some(expression) => expression,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse expression of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+                let expression = match self.get_or_create_metadata(*expression) {
+                    Some(expression) => expression,
+                    None => {
+                        let error = error::ParserError::UnknownMetadata;
+                        log::error!("Unable to parse expression of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                let metadata = Metadata::GlobalVarExpr {
+                    distinct,
+                    variable,
+                    expression,
+                };
+                log::debug!("{}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::IndexOffset => todo!(),
             codes::metadata_code::MetadataCode::Index => todo!(),
             codes::metadata_code::MetadataCode::Label => todo!(),
