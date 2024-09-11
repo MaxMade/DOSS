@@ -356,6 +356,8 @@ pub enum Metadata {
         template_parameters: Option<MetadataRef>,
         /// Identifier.
         identifier: Option<MetadataRef>,
+        /// Annotations.
+        annotations: Option<MetadataRef>,
     },
     /// Location information.
     ///
@@ -790,8 +792,8 @@ impl DumpIR for Metadata {
                 if *alignment != 0 {
                     write!(writer, ", alignment: {}", alignment).unwrap();
                 }
-                if let Some(annotations) = annotations {
-                    write!(writer, ", annotations: {}", annotations).unwrap();
+                if let Some(_) = annotations {
+                    todo!();
                 }
                 writeln!(writer, ")").unwrap();
             }
@@ -877,6 +879,7 @@ impl DumpIR for Metadata {
                 vtable_holder,
                 template_parameters,
                 identifier,
+                annotations,
                 ..
             } => {
                 if *distinct {
@@ -928,6 +931,9 @@ impl DumpIR for Metadata {
                 }
                 if let Some(identifier) = identifier {
                     write!(writer, ", identifier: {}", identifier).unwrap();
+                }
+                if let Some(_) = annotations {
+                    todo!();
                 }
                 write!(writer, ")").unwrap();
             }
@@ -1411,6 +1417,7 @@ impl Display for Metadata {
                 vtable_holder,
                 template_parameters,
                 identifier,
+                annotations,
                 ..
             } => {
                 if *distinct {
@@ -1460,6 +1467,9 @@ impl Display for Metadata {
                 }
                 if let Some(identifier) = identifier {
                     write!(f, ", identifier: {}", identifier)?;
+                }
+                if let Some(_) = annotations {
+                    todo!();
                 }
                 write!(f, ")")
             }
