@@ -49,12 +49,12 @@ macro_rules! compile_and_execute_ir {
             /* Dump parsed IR */
             let _ = std::fs::create_dir("./tests_outputs/");
             let output_ll = match version {
-                Some(version) => format!("./tests_outputs/{}-{}.ll", test_name, version),
+                Some(version) => format!("./tests_outputs/{}_{}.ll", test_name, version),
                 None => format!("./tests_outputs/{}.ll", test_name),
             };
             let _ = std::fs::create_dir("./tests_outputs/");
             let output_elf = match version {
-                Some(version) => format!("./tests_outputs/{}-{}.elf", test_name, version),
+                Some(version) => format!("./tests_outputs/{}_{}.elf", test_name, version),
                 None => format!("./tests_outputs/{}.elf", test_name),
             };
             let mut output_writer =
@@ -157,6 +157,36 @@ macro_rules! parse_ir {
             let mut bitcode_reader = parser::bitcode_reader::BitcodeReader::new(bitreader, false);
             let bitcode = bitcode_reader.parse();
             assert!(bitcode.is_ok());
+            let bitcode = bitcode.unwrap();
+
+            /* Dump parsed IR */
+            let _ = std::fs::create_dir("./tests_outputs/");
+            let output_ll = match version {
+                Some(version) => format!("./tests_outputs/{}_{}.ll", test_name, version),
+                None => format!("./tests_outputs/{}.ll", test_name),
+            };
+            let _ = std::fs::create_dir("./tests_outputs/");
+            let output_elf = match version {
+                Some(version) => format!("./tests_outputs/{}_{}.elf", test_name, version),
+                None => format!("./tests_outputs/{}.elf", test_name),
+            };
+            let mut output_writer =
+                common::WriteWrapper::new(fs::File::create(&output_ll).unwrap());
+            bitcode.dump_ir(&mut output_writer);
+
+            /* Try to compile output */
+            let output = process::Command::new("clang")
+                .args(&[output_ll.as_str(), "-o", output_elf.as_str()])
+                .stderr(process::Stdio::piped())
+                .output();
+            assert!(output.is_ok());
+
+            let output = output.unwrap();
+            assert!(
+                output.status.success(),
+                "Compiling failed:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
         }
     };
 }

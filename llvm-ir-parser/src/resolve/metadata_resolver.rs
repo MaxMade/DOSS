@@ -75,13 +75,14 @@ impl BitcodeResolver {
                 global_variables,
                 imported_entries,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::CompileUnit {
                     id,
                     language: language.clone(),
-                    file: self.create_and_resolve_metadata(file.upgrade()),
+                    file: self.create_and_resolve_metadata_id(file.upgrade()),
                     producer: producer
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
@@ -101,13 +102,13 @@ impl BitcodeResolver {
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     retained_types: retained_types
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     list_subprograms: list_subprograms
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     global_variables: global_variables
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     imported_entries: imported_entries
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
@@ -121,8 +122,9 @@ impl BitcodeResolver {
                 checksum,
                 source,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::File {
                     id,
@@ -141,8 +143,9 @@ impl BitcodeResolver {
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::Node { distinct, values } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Node {
                     id,
@@ -159,8 +162,9 @@ impl BitcodeResolver {
                 todo!();
             }
             internal_bitcode::blocks::metadata::Metadata::NamedNode { values } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::NamedNode {
                     id,
@@ -180,24 +184,23 @@ impl BitcodeResolver {
                 line,
                 ty,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Subprogram {
                     id,
                     distinct: *distinct,
-                    scope: self.create_and_resolve_metadata(scope.upgrade()),
+                    scope: self.create_and_resolve_metadata_id(scope.upgrade()),
                     name: self.create_and_resolve_metadata(name.upgrade()),
                     linkage_name: linkage_name
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     file: file
                         .as_ref()
-                        .map(|file| self.create_and_resolve_metadata(file.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     line: *line,
-                    ty: ty
-                        .as_ref()
-                        .map(|ty| self.create_and_resolve_metadata(ty.upgrade())),
+                    ty: self.create_and_resolve_metadata_id(ty.as_ref().unwrap().upgrade()),
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::BasicType {
@@ -209,8 +212,9 @@ impl BitcodeResolver {
                 encoding,
                 debug_info_flag,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::BasicType {
                     id,
@@ -239,8 +243,9 @@ impl BitcodeResolver {
                 address_space,
                 annotations,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::DerivedType {
                     id,
@@ -251,14 +256,14 @@ impl BitcodeResolver {
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     file: file
                         .as_ref()
-                        .map(|file| self.create_and_resolve_metadata(file.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     line: *line,
                     scope: scope
                         .as_ref()
-                        .map(|scope| self.create_and_resolve_metadata(scope.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     base_ty: base_ty
                         .as_ref()
-                        .map(|base_ty| self.create_and_resolve_metadata(base_ty.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     size: *size,
                     alignment: *alignment,
                     offset: *offset,
@@ -269,7 +274,7 @@ impl BitcodeResolver {
                     address_space: address_space.clone(),
                     annotations: annotations
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::SubroutineType {
@@ -278,14 +283,15 @@ impl BitcodeResolver {
                 ty,
                 cc,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::SubroutineType {
                     id,
                     distinct: *distinct,
                     debug_info_flag: debug_info_flag.clone(),
-                    ty: self.create_and_resolve_metadata(ty.upgrade()),
+                    ty: self.create_and_resolve_metadata_id(ty.upgrade()),
                     cc: cc.clone(),
                 })
             }
@@ -301,29 +307,28 @@ impl BitcodeResolver {
                 alignment,
                 annotations,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::LocalVariable {
                     id,
                     distinct: *distinct,
                     scope: scope
                         .as_ref()
-                        .map(|scope| self.create_and_resolve_metadata(scope.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     name: self.create_and_resolve_metadata(name.upgrade()),
                     arg_nr: *arg_nr,
                     file: file
                         .as_ref()
-                        .map(|file| self.create_and_resolve_metadata(file.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     line: *line,
-                    ty: ty
-                        .as_ref()
-                        .map(|ty| self.create_and_resolve_metadata(ty.upgrade())),
+                    ty: self.create_and_resolve_metadata_id(ty.as_ref().unwrap().upgrade()),
                     debug_info_flag: debug_info_flag.clone(),
                     alignment: *alignment,
                     annotations: annotations
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::Expression { distinct } => {
@@ -338,18 +343,19 @@ impl BitcodeResolver {
                 line,
                 column,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::LexicalBlock {
                     id,
                     distinct: *distinct,
                     scope: scope
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     file: file
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     line: *line,
                     column: *column,
                 })
@@ -359,14 +365,15 @@ impl BitcodeResolver {
                 column,
                 scope,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::DebugLocation {
                     id,
                     line: *line,
                     column: *column,
-                    scope: self.create_and_resolve_metadata(scope.upgrade()),
+                    scope: self.create_and_resolve_metadata_id(scope.upgrade()),
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::Subrange {
@@ -376,8 +383,9 @@ impl BitcodeResolver {
                 upper_bound,
                 stride,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Subrange {
                     id,
@@ -413,8 +421,9 @@ impl BitcodeResolver {
                 identifier,
                 annotations,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::CompositeType {
                     id,
@@ -425,21 +434,21 @@ impl BitcodeResolver {
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     file: file
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     line: *line,
                     scope: scope
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     base_ty: base_ty
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     size: *size,
                     alignment: *alignment,
                     offset: *offset,
                     flag: flag.clone(),
                     elements: elements
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     runtime_language: runtime_language
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
@@ -454,7 +463,7 @@ impl BitcodeResolver {
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     annotations: annotations
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::Location {
@@ -463,14 +472,15 @@ impl BitcodeResolver {
                 scope,
                 inlined_at,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Location {
                     id,
                     line: *line,
                     column: *column,
-                    scope: self.create_and_resolve_metadata(scope.upgrade()),
+                    scope: self.create_and_resolve_metadata_id(scope.upgrade()),
                     inlined_at: inlined_at
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
@@ -491,15 +501,16 @@ impl BitcodeResolver {
                 alignment,
                 annotations,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::GlobalVar {
                     id,
                     distinct: *distinct,
                     scope: scope
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     name: name
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
@@ -508,23 +519,21 @@ impl BitcodeResolver {
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     file: file
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     line: *line,
-                    ty: ty
-                        .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                    ty: self.create_and_resolve_metadata_id(ty.as_ref().unwrap().upgrade()),
                     local: *local,
                     definition: *definition,
                     declaration: declaration
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     template_parameters: template_parameters
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                     alignment: *alignment,
                     annotations: annotations
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                 })
             }
             internal_bitcode::blocks::metadata::Metadata::GlobalVarExpr {
@@ -532,13 +541,14 @@ impl BitcodeResolver {
                 variable,
                 expression,
             } => {
-                let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
-                self.metadata_ids.insert(wrapper.clone(), id.clone());
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::GlobalVarExpr {
                     id,
                     distinct: *distinct,
-                    variable: self.create_and_resolve_metadata(variable.upgrade()),
+                    variable: self.create_and_resolve_metadata_id(variable.upgrade()),
                     expression: self.create_and_resolve_metadata(expression.upgrade()),
                 })
             }
@@ -554,5 +564,47 @@ impl BitcodeResolver {
         );
 
         return reference;
+    }
+
+    pub(in crate::resolve) fn create_and_resolve_metadata_id(
+        &mut self,
+        internal_reference: MetadataInternalRef,
+    ) -> MetadataID {
+        log::trace!(
+            "ID Resolving {} (@{:p})",
+            internal_reference,
+            internal_reference.as_ptr()
+        );
+
+        // Fast Path: Use cached entry
+        let wrapper = LookupWrapper::new(internal_reference.clone());
+
+        if let Some(id) = self.metadata_ids.get(&wrapper) {
+            log::trace!(
+                "ID Resolved cached {} => {} (@{:p})",
+                internal_reference,
+                id,
+                internal_reference.as_ptr()
+            );
+            match &*self.metadata_ids.get(&wrapper).unwrap().as_ref() {
+                Metadata::ID(id) => return id.clone(),
+                _ => panic!(),
+            }
+        }
+
+        // Slow Path: Try to parse recursively
+        self.create_and_resolve_metadata(internal_reference.clone());
+        match &*self.metadata_ids.get(&wrapper).unwrap().as_ref() {
+            Metadata::ID(id) => {
+                log::trace!(
+                    "ID Resolved cached {} => {} (@{:p})",
+                    internal_reference,
+                    id,
+                    internal_reference.as_ptr()
+                );
+                return id.clone();
+            }
+            _ => panic!(),
+        }
     }
 }
