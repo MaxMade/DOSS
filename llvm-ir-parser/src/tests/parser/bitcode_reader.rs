@@ -592,7 +592,7 @@ parse_ir!(
 );
 
 compile_and_execute_ir!(validate_ir_main_fake_init, main_fake_init, None, &[], 2);
-// parse_ir!(parse_ir_main_fake_init, main_fake_init, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_fake_init, main_fake_init, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_fibonacci, main_fibonacci, None, &[], 55);
 parse_ir!(parse_ir_main_fibonacci, main_fibonacci, Some("dbg"));
@@ -818,7 +818,11 @@ compile_and_execute_ir!(
     &[],
     15
 );
-// parse_ir!(parse_main_variadic_add_mul, main_variadic_add_mul, Some("dbg")); // TODO: Fix me
+parse_ir!(
+    parse_main_variadic_add_mul,
+    main_variadic_add_mul,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_variadic_fn,
@@ -839,19 +843,19 @@ compile_and_execute_ir!(
     &[],
     0
 );
-// parse_ir!(parse_ir_printf_hello_world, printf_hello_world, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_printf_hello_world, printf_hello_world, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_printf_integer, printf_integer, None, &[], 0);
-// parse_ir!(parse_ir_printf_integer, printf_integer, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_printf_integer, printf_integer, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_strcmp_eq, strcmp_eq, None, &[], 0);
-// parse_ir!(parse_ir_strcmp_eq, strcmp_eq, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_strcmp_eq, strcmp_eq, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_strcmp_ne, strcmp_ne, None, &[], 1);
-// parse_ir!(parse_ir_strcmp_ne, strcmp_ne, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_strcmp_ne, strcmp_ne, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_strlen, strlen, None, &[], 12);
-// parse_ir!(parse_ir_strlen, strlen, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_strlen, strlen, Some("dbg"));
 
 compile_and_execute_ir!(
     validate_ir_write_shared_library,
@@ -885,10 +889,10 @@ compile_and_execute_ir!(
     &[],
     1
 );
-// parse_ir!(parse_ir_main_store_ce_cast, main_store_ce_cast, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_store_ce_cast, main_store_ce_cast, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_ret_ce_cast, main_ret_ce_cast, None, &[], 1);
-// parse_ir!(parse_ir_main_ret_ce_cast, main_ret_ce_cast, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_ret_ce_cast, main_ret_ce_cast, Some("dbg"));
 
 #[cfg(target_arch = "x86_64")]
 compile_and_execute_ir!(validate_ir_main_x86_cpuid, main_x86_cpuid, None, &[], 1);
@@ -907,7 +911,11 @@ compile_and_execute_ir!(
     &[],
     128
 );
-// parse_ir!(parse_main_global_zero_array, main_global_zero_array, Some("dbg")); // TODO: Fix me
+parse_ir!(
+    parse_main_global_zero_array,
+    main_global_zero_array,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(validate_ir_main_module_asm, main_module_asm, None, &[], 24);
 parse_ir!(parse_ir_main_module_asm, main_module_asm, Some("dbg"));
@@ -919,7 +927,11 @@ compile_and_execute_ir!(
     &[],
     42
 );
-// parse_ir!(parse_main_special_section, main_special_section, Some("dbg")); // TODO: Fix me
+parse_ir!(
+    parse_main_special_section,
+    main_special_section,
+    Some("dbg")
+);
 
 compile_and_execute_ir!(
     validate_ir_main_atomic_store,

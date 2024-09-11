@@ -1607,9 +1607,12 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 let directory = match self.get_or_create_metadata(directory) {
                     Some(directory) => directory,
                     None => {
-                        let error = error::ParserError::UnknownMetadata;
-                        log::error!("Unable to parse directory of {}: {}", code, error);
-                        return Err(error);
+                        log::warn!("Unknown directory, assuming \"\"");
+                        self.metadata
+                            .push(MetadataInternalRef::new(Metadata::String {
+                                string: "".to_string(),
+                            }));
+                        self.metadata.last().unwrap().downgrade()
                     }
                 };
 
