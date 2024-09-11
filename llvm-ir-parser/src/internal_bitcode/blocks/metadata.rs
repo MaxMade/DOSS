@@ -1219,8 +1219,14 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 log::warn!("{} are currently unssupported!", code);
             }
             codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
-            codes::metadata_code::MetadataCode::IndexOffset => todo!(),
-            codes::metadata_code::MetadataCode::Index => todo!(),
+            codes::metadata_code::MetadataCode::IndexOffset => {
+                /* Nothing to do here! */
+                log::debug!("Ignoring {}", code);
+            }
+            codes::metadata_code::MetadataCode::Index => {
+                /* Nothing to do here! */
+                log::debug!("Ignoring {}", code);
+            }
             codes::metadata_code::MetadataCode::Label => todo!(),
             codes::metadata_code::MetadataCode::StringType => todo!(),
             codes::metadata_code::MetadataCode::CommonBlock => todo!(),
