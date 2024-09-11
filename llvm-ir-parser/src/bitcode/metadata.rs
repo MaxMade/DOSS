@@ -63,11 +63,11 @@ pub enum Metadata {
         /// Unique identifier
         id: MetadataRef,
         /// Programming Source Language.
-        source_language: codes::dwarf_code::Language,
+        language: codes::dwarf_code::Language,
         /// File name.
         file: MetadataRef,
         /// Producer
-        producer: MetadataRef,
+        producer: Option<MetadataRef>,
         /// Flag for optimized code.
         optimized: bool,
         /// Compiler flags.
@@ -507,8 +507,8 @@ impl DumpIR for Metadata {
             Metadata::String { string } => writeln!(writer, "\"{}\"", string).unwrap(),
             Metadata::Value { value } => writeln!(writer, "{} {}", value.typed(), value).unwrap(),
             Metadata::CompileUnit {
-                source_language,
-                file: file_name,
+                language,
+                file,
                 producer,
                 optimized,
                 flags,
@@ -523,12 +523,12 @@ impl DumpIR for Metadata {
                 ..
             } => {
                 write!(writer, "distinct !DICompileUnit(").unwrap();
-                write!(
-                    writer,
-                    "language: {}, file: {}, producer: {}, isOptimized: {}",
-                    source_language, file_name, producer, optimized
-                )
-                .unwrap();
+                write!(writer, "language: {}", language).unwrap();
+                write!(writer, ", file: {}", file).unwrap();
+                if let Some(producer) = producer {
+                    write!(writer, ", producer: {}", producer).unwrap();
+                }
+                write!(writer, ", isOptimized: {}", optimized).unwrap();
                 if let Some(flags) = flags {
                     write!(writer, ", flags: {}", flags).unwrap();
                 }
@@ -1043,8 +1043,8 @@ impl Display for Metadata {
             Metadata::String { string } => write!(f, "\"{}\"", string),
             Metadata::Value { value } => write!(f, "{} {}", value.typed(), value),
             Metadata::CompileUnit {
-                source_language,
-                file: file_name,
+                language,
+                file,
                 producer,
                 optimized,
                 flags,
@@ -1059,11 +1059,12 @@ impl Display for Metadata {
                 ..
             } => {
                 write!(f, "distinct !DICompileUnit(")?;
-                write!(
-                    f,
-                    "language: {}, file: {}, producer: {}, isOptimized: {}",
-                    source_language, file_name, producer, optimized
-                )?;
+                write!(f, "language: {}", language)?;
+                write!(f, ", file: {}", file)?;
+                if let Some(producer) = producer {
+                    write!(f, ", producer: {}", producer)?;
+                }
+                write!(f, ", isOptimized: {}", optimized)?;
                 if let Some(flags) = flags {
                     write!(f, ", flags: {}", flags)?;
                 }
