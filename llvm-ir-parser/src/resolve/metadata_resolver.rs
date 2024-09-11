@@ -24,19 +24,22 @@ impl BitcodeResolver {
 
         // Fast Path: Use cached entry
         let wrapper = LookupWrapper::new(internal_reference.clone());
-        if let Some(reference) = self.metadata_ids.get(&wrapper) {
+
+        if let Some(reference) = self.metadata.get(&wrapper) {
             log::trace!(
-                "Resolved cached {} (@{:p})",
+                "Resolved cached {} => {} (@{:p})",
                 internal_reference,
+                reference,
                 internal_reference.as_ptr()
             );
             return reference.clone();
         }
 
-        if let Some(reference) = self.metadata.get(&wrapper) {
+        if let Some(reference) = self.metadata_ids.get(&wrapper) {
             log::trace!(
-                "Resolved cached {} (@{:p})",
+                "Resolved cached {} => {} (@{:p})",
                 internal_reference,
+                reference,
                 internal_reference.as_ptr()
             );
             return reference.clone();
@@ -144,7 +147,7 @@ impl BitcodeResolver {
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::Node {
                     id,
                     distinct: distinct.clone(),
-                    ids: values
+                    values: values
                         .iter()
                         .cloned()
                         .filter(|value| value.as_ptr() != internal_reference.as_ptr())
@@ -161,7 +164,7 @@ impl BitcodeResolver {
 
                 bitcode::reference::Reference::new(bitcode::metadata::Metadata::NamedNode {
                     id,
-                    ids: values
+                    values: values
                         .iter()
                         .cloned()
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade()))
@@ -544,8 +547,9 @@ impl BitcodeResolver {
         self.metadata.insert(wrapper, reference.clone());
 
         log::trace!(
-            "Resolved {} (@{:p})",
+            "Resolved {} => {} (@{:p})",
             internal_reference,
+            reference,
             internal_reference.as_ptr()
         );
 
