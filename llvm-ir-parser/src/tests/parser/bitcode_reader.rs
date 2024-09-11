@@ -598,7 +598,7 @@ compile_and_execute_ir!(validate_ir_main_fibonacci, main_fibonacci, None, &[], 5
 parse_ir!(parse_ir_main_fibonacci, main_fibonacci, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_fn_ptr, main_fn_ptr, None, &[], 42);
-// parse_ir!(parse_ir_main_fn_ptr, main_fn_ptr, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_fn_ptr, main_fn_ptr, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_for_loop, main_for_loop, None, &[], 8);
 parse_ir!(parse_ir_main_for_loop, main_for_loop, Some("dbg"));
@@ -827,7 +827,7 @@ compile_and_execute_ir!(
     &[],
     36
 );
-// parse_ir!(parse_ir_main_variadic_fn, main_variadic_fn, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_variadic_fn, main_variadic_fn, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_xor, main_xor, None, &[], 3);
 parse_ir!(parse_ir_main_xor, main_xor, Some("dbg"));
@@ -895,7 +895,7 @@ compile_and_execute_ir!(validate_ir_main_x86_cpuid, main_x86_cpuid, None, &[], 1
 parse_ir!(parse_ir_main_x86_cpuid, main_x86_cpuid, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_spinlock, main_spinlock, None, &[], 1);
-// parse_ir!(parse_ir_main_spinlock, main_spinlock, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_spinlock, main_spinlock, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_atomic_add, main_atomic_add, None, &[], 1);
 parse_ir!(parse_ir_main_atomic_add, main_atomic_add, Some("dbg"));
@@ -910,7 +910,7 @@ compile_and_execute_ir!(
 // parse_ir!(parse_main_global_zero_array, main_global_zero_array, Some("dbg")); // TODO: Fix me
 
 compile_and_execute_ir!(validate_ir_main_module_asm, main_module_asm, None, &[], 24);
-// parse_ir!(parse_ir_main_module_asm, main_module_asm, Some("dbg")); // TODO: Fix me
+parse_ir!(parse_ir_main_module_asm, main_module_asm, Some("dbg"));
 
 compile_and_execute_ir!(
     validate_ir_main_special_section,

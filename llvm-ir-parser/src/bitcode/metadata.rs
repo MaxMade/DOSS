@@ -119,7 +119,7 @@ pub enum Metadata {
         /// Flag for non-unique metadata values.
         distinct: bool,
         /// Entries within surrounding node.
-        ids: Vec<MetadataRef>,
+        values: Vec<MetadataRef>,
     },
 
     /// Name of metadata node.
@@ -135,7 +135,7 @@ pub enum Metadata {
         /// Unique identifier
         id: MetadataRef,
         /// Values for named node.
-        ids: Vec<MetadataRef>,
+        values: Vec<MetadataRef>,
     },
 
     /// Subprogram node.
@@ -524,7 +524,7 @@ impl DumpIR for Metadata {
             } => {
                 write!(writer, "distinct !DICompileUnit(").unwrap();
                 write!(writer, "language: {}", language).unwrap();
-                write!(writer, ", file: {}", file).unwrap();
+                write!(writer, ", file: {}", file.id().unwrap()).unwrap();
                 if let Some(producer) = producer {
                     write!(writer, ", producer: {}", producer).unwrap();
                 }
@@ -583,27 +583,35 @@ impl DumpIR for Metadata {
                 };
                 writeln!(writer, ")").unwrap();
             }
-            Metadata::Node { distinct, ids, .. } => {
+            Metadata::Node {
+                distinct, values, ..
+            } => {
                 if *distinct {
                     write!(writer, "distinct ").unwrap();
                 }
                 write!(writer, "!{{").unwrap();
-                let num_ids = ids.len();
-                for (i, id) in ids.iter().enumerate() {
-                    write!(writer, "{}", id).unwrap();
-                    if i < num_ids - 1 {
+                let num_values = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    match value.id() {
+                        Some(id) => write!(writer, "{}", id).unwrap(),
+                        None => write!(writer, "{}", value).unwrap(),
+                    };
+                    if i < num_values - 1 {
                         write!(writer, ", ").unwrap();
                     }
                 }
                 writeln!(writer, "}}").unwrap();
             }
             Metadata::Name { name } => write!(writer, "{}", name).unwrap(),
-            Metadata::NamedNode { ids, .. } => {
+            Metadata::NamedNode { values, .. } => {
                 write!(writer, "!{{").unwrap();
-                let num_ids = ids.len();
-                for (i, id) in ids.iter().enumerate() {
-                    write!(writer, "{}", id).unwrap();
-                    if i < num_ids - 1 {
+                let num_values = values.len();
+                for (i, value) in values.iter().enumerate() {
+                    match value.id() {
+                        Some(id) => write!(writer, "{}", id).unwrap(),
+                        None => write!(writer, "{}", value).unwrap(),
+                    };
+                    if i < num_values - 1 {
                         write!(writer, ", ").unwrap();
                     }
                 }
@@ -623,16 +631,16 @@ impl DumpIR for Metadata {
                     write!(writer, "distinct ").unwrap();
                 }
                 write!(writer, "!DISubprogram(name: {}", name).unwrap();
-                write!(writer, ", scope: {}", scope).unwrap();
+                write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
                 if let Some(linkage_name) = linkage_name {
                     write!(writer, ", linkageName: {}", linkage_name).unwrap();
                 }
                 if let Some(file) = file {
-                    write!(writer, ", file: {}", file).unwrap();
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
                 }
                 write!(writer, ", line: {}", line).unwrap();
                 if let Some(ty) = ty {
-                    write!(writer, ", type: {}", ty).unwrap();
+                    write!(writer, ", type: {}", ty.id().unwrap()).unwrap();
                 }
                 writeln!(writer, ")").unwrap();
             }
@@ -696,16 +704,16 @@ impl DumpIR for Metadata {
                     write!(writer, ", name: {}", name).unwrap();
                 }
                 if let Some(file) = file {
-                    write!(writer, ", file: {}", file).unwrap();
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
                 }
                 if *line != 0 {
                     write!(writer, ", line: {}", line).unwrap();
                 }
                 if let Some(scope) = scope {
-                    write!(writer, ", scope: {}", scope).unwrap();
+                    write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
                 }
                 if let Some(base_type) = base_type {
-                    write!(writer, ", baseType: {}", base_type).unwrap();
+                    write!(writer, ", baseType: {}", base_type.id().unwrap()).unwrap();
                 }
                 if *size != 0 {
                     write!(writer, ", size: {}", size).unwrap();
@@ -744,7 +752,7 @@ impl DumpIR for Metadata {
                     write!(writer, "distinct ").unwrap();
                 }
                 write!(writer, "!DISubroutineType(").unwrap();
-                write!(writer, "types: {}", ty).unwrap();
+                write!(writer, "types: {}", ty.id().unwrap()).unwrap();
                 match debug_info_flag {
                     Some(debug_info_flag) if *debug_info_flag != Flag::Zero => {
                         write!(writer, ", debugInfoFlag: {}", debug_info_flag).unwrap()
@@ -777,14 +785,14 @@ impl DumpIR for Metadata {
                 write!(writer, "name: {}", name).unwrap();
                 write!(writer, ", arg: {}", arg_nr).unwrap();
                 if let Some(scope) = scope {
-                    write!(writer, ", scope: {}", scope).unwrap();
+                    write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
                 }
                 if let Some(file) = file {
-                    write!(writer, ", file: {}", file).unwrap();
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
                 }
                 write!(writer, ", line: {}", line).unwrap();
                 if let Some(ty) = ty {
-                    write!(writer, ", type: {}", ty).unwrap();
+                    write!(writer, ", type: {}", ty.id().unwrap()).unwrap();
                 }
                 if *debug_info_flag != Flag::Zero {
                     write!(writer, ", debugInfoFlag: {}", debug_info_flag).unwrap();
@@ -816,10 +824,10 @@ impl DumpIR for Metadata {
                 }
                 write!(writer, "!DILexicalBlock(").unwrap();
                 if let Some(scope) = scope {
-                    write!(writer, "scope: {}, ", scope).unwrap();
+                    write!(writer, "scope: {}, ", scope.id().unwrap()).unwrap();
                 }
                 if let Some(file) = file {
-                    write!(writer, "file: {}, ", file).unwrap();
+                    write!(writer, "file: {}, ", file.id().unwrap()).unwrap();
                 }
                 write!(writer, "line: {}, ", line).unwrap();
                 write!(writer, "column: {}", column).unwrap();
@@ -834,7 +842,7 @@ impl DumpIR for Metadata {
                 write!(writer, "!DILocation(").unwrap();
                 write!(writer, "line: {}, ", line).unwrap();
                 write!(writer, "column: {}, ", column).unwrap();
-                write!(writer, "scope: {}", scope).unwrap();
+                write!(writer, "scope: {}", scope.id().unwrap()).unwrap();
                 writeln!(writer, ")").unwrap();
             }
             Metadata::Subrange {
@@ -892,16 +900,16 @@ impl DumpIR for Metadata {
                     write!(writer, ", name: {}", name).unwrap();
                 }
                 if let Some(file) = file {
-                    write!(writer, ", file: {}", file).unwrap();
+                    write!(writer, ", file: {}", file.id().unwrap()).unwrap();
                 }
                 if *line != 0 {
                     write!(writer, ", line: {}", line).unwrap();
                 }
                 if let Some(scope) = scope {
-                    write!(writer, ", scope: {}", scope).unwrap();
+                    write!(writer, ", scope: {}", scope.id().unwrap()).unwrap();
                 }
                 if let Some(base_ty) = base_ty {
-                    write!(writer, ", baseType: {}", base_ty).unwrap();
+                    write!(writer, ", baseType: {}", base_ty.id().unwrap()).unwrap();
                 }
                 if *size != 0 {
                     write!(writer, ", size: {}", size).unwrap();
@@ -954,7 +962,7 @@ impl DumpIR for Metadata {
                     write!(writer, "column: {}, ", column).unwrap();
                 }
 
-                write!(writer, "scope: {}", scope).unwrap();
+                write!(writer, "scope: {}", scope.id().unwrap()).unwrap();
 
                 if let Some(_) = inlined_at {
                     todo!();
@@ -983,7 +991,7 @@ impl DumpIR for Metadata {
                 }
                 write!(writer, "!DIGlobalViariable (").unwrap();
                 if let Some(scope) = scope {
-                    write!(writer, "scope: {}, ", scope).unwrap();
+                    write!(writer, "scope: {}, ", scope.id().unwrap()).unwrap();
                 }
                 if let Some(name) = name {
                     write!(writer, "name: {}, ", name).unwrap();
@@ -992,13 +1000,13 @@ impl DumpIR for Metadata {
                     write!(writer, "linkageName: {}, ", linkage_name).unwrap();
                 }
                 if let Some(file) = file {
-                    write!(writer, "file: {}, ", file).unwrap();
+                    write!(writer, "file: {}, ", file.id().unwrap()).unwrap();
                 }
                 if *line != 0 {
                     write!(writer, "line: {}, ", line).unwrap();
                 }
                 if let Some(ty) = ty {
-                    write!(writer, "type: {}, ", ty).unwrap();
+                    write!(writer, "type: {}, ", ty.id().unwrap()).unwrap();
                 }
                 write!(writer, "isLocal: {}, ", local).unwrap();
                 write!(writer, "isDefinition: {}, ", definition).unwrap();
@@ -1115,9 +1123,7 @@ impl Display for Metadata {
                 write!(f, ")")
             }
             Metadata::Node {
-                distinct,
-                ids: values,
-                ..
+                distinct, values, ..
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
@@ -1134,7 +1140,7 @@ impl Display for Metadata {
                 write!(f, "}}")
             }
             Metadata::Name { name } => write!(f, "{}", name),
-            Metadata::NamedNode { ids: values, .. } => {
+            Metadata::NamedNode { values, .. } => {
                 write!(f, "!{{")?;
                 let values_len = values.len();
                 for (i, value) in values.iter().enumerate() {

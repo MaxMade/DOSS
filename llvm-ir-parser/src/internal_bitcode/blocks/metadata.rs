@@ -1281,12 +1281,22 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::metadata_code::MetadataCode::Node => {
                 let mut values = Vec::new();
-                for operand in &record.operands {
+                for (i, operand) in record.operands.iter().enumerate() {
+                    if *operand == 0 {
+                        continue;
+                    }
                     let metadata = match self.get_or_create_metadata(*operand) {
                         Some(metadata) => metadata,
                         None => {
                             let error = error::ParserError::UnknownMetadata;
-                            log::error!("Unable to parse value of {}: {}", code, error);
+                            log::error!(
+                                "Unable to parse value {} ({}/{}) of {}: {}",
+                                operand,
+                                i,
+                                record.operands.len(),
+                                code,
+                                error
+                            );
                             return Err(error);
                         }
                     };
