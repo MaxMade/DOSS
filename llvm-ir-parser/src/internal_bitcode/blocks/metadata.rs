@@ -49,11 +49,11 @@ pub enum Metadata {
     /// See [`MetadataLoader.cpp#L2140`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1631).
     CompileUnit {
         /// Programming Source Language.
-        source_language: codes::dwarf_code::Language,
+        language: codes::dwarf_code::Language,
         /// File name.
-        file_name: MetadataInternalWeakRef,
+        file: MetadataInternalWeakRef,
         /// Producer
-        producer: MetadataInternalWeakRef,
+        producer: Option<MetadataInternalWeakRef>,
         /// Flag for optimized code.
         optimized: bool,
         /// Compiler flags.
@@ -392,8 +392,8 @@ impl Display for Metadata {
             Metadata::String { string } => write!(f, "!\"{}\"", string),
             Metadata::Value { value } => write!(f, "{}", value),
             Metadata::CompileUnit {
-                source_language,
-                file_name,
+                language,
+                file,
                 producer,
                 optimized,
                 flags,
@@ -407,11 +407,12 @@ impl Display for Metadata {
                 imported_entries,
             } => {
                 write!(f, "distinct !DICompileUnit(")?;
-                write!(
-                    f,
-                    "language: {}, file: {}, producer: {}, isOptimized: {}",
-                    source_language, file_name, producer, optimized
-                )?;
+                write!(f, "language: {}", language)?;
+                write!(f, ", file: {}", file)?;
+                if let Some(producer) = producer {
+                    write!(f, ", producer: {}", producer)?;
+                }
+                write!(f, ", isOptimized: {}", optimized)?;
                 if let Some(flags) = flags {
                     write!(f, ", flags: {}", flags)?;
                 }
@@ -2156,16 +2157,16 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 /* Operand 2: Parse file name */
-                let file_name = match record.operands.get(2) {
-                    Some(file_name_idx) => *file_name_idx,
+                let file = match record.operands.get(2) {
+                    Some(file_idx) => *file_idx,
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse file name of {}: {}", code, error);
                         return Err(error);
                     }
                 };
-                let file_name = match self.get_or_create_metadata(file_name) {
-                    Some(file_name) => file_name,
+                let file = match self.get_or_create_metadata(file) {
+                    Some(file) => file,
                     None => {
                         let error = error::ParserError::UnknownMetadata;
                         log::error!("Unable to parse file name of {}: {}", code, error);
@@ -2175,20 +2176,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 /* Operand 3: Parse producer */
                 let producer = match record.operands.get(3) {
-                    Some(producer) => *producer,
-                    None => {
-                        let error = error::ParserError::InvalidRecordOperandNumber;
-                        log::error!("Unable to parse producer of {}: {}", code, error);
-                        return Err(error);
-                    }
-                };
-                let producer = match self.get_or_create_metadata(producer) {
-                    Some(producer) => producer,
-                    None => {
-                        let error = error::ParserError::UnknownMetadata;
-                        log::error!("Unable to parse producer of {}: {}", code, error);
-                        return Err(error);
-                    }
+                    Some(producer) => self.get_or_create_metadata(*producer),
+                    None => None,
                 };
 
                 /* Operand 4: Optimization flag */
@@ -2335,8 +2324,8 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 }
 
                 let metadata = Metadata::CompileUnit {
-                    source_language,
-                    file_name,
+                    language: source_language,
+                    file,
                     producer,
                     optimized,
                     flags,
