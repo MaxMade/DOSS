@@ -406,6 +406,7 @@ impl BitcodeResolver {
                 vtable_holder,
                 template_parameters,
                 identifier,
+                annotations
             } => {
                 let id = MetadataRef::new(Metadata::ID(MetadataID::new()));
                 self.metadata_ids.insert(wrapper.clone(), id.clone());
@@ -444,6 +445,9 @@ impl BitcodeResolver {
                         .as_ref()
                         .map(|metadata| self.resolve_metadata(metadata.upgrade())),
                     identifier: identifier
+                        .as_ref()
+                        .map(|metadata| self.resolve_metadata(metadata.upgrade())),
+                    annotations: annotations
                         .as_ref()
                         .map(|metadata| self.resolve_metadata(metadata.upgrade())),
                 })

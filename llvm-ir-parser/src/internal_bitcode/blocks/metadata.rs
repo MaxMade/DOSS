@@ -121,6 +121,10 @@ pub enum Metadata {
     /// Subprogram node.
     ///
     /// See [`MetadataLoader.cpp#L1660`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1660).
+    ///
+    /// # TODO
+    ///
+    /// - TODO: Add annotations information.
     Subprogram {
         /// Flag for non-unique metadata values.
         distinct: bool,
@@ -319,6 +323,8 @@ pub enum Metadata {
         template_parameters: Option<MetadataInternalWeakRef>,
         /// Identifier.
         identifier: Option<MetadataInternalWeakRef>,
+        /// Additional annotations.
+        annotations: Option<MetadataInternalWeakRef>,
     },
     /// Location information.
     ///
@@ -747,6 +753,7 @@ impl Display for Metadata {
                 vtable_holder,
                 template_parameters,
                 identifier,
+                annotations,
             } => {
                 if *distinct {
                     write!(f, "distinct ")?;
@@ -794,6 +801,9 @@ impl Display for Metadata {
                 }
                 if let Some(_) = template_parameters {
                     todo!();
+                }
+                if let Some(annotations) = annotations {
+                    write!(f, ", annotations: {}", annotations)?;
                 }
                 if let Some(identifier) = identifier {
                     write!(f, ", identifier: {}", identifier)?;
@@ -1791,7 +1801,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     None => None,
                 };
 
-                /* Operand 11: Parse extra_data */
+                /* Operand 11: Parse extra data */
                 let extra_data = match record.operands.get(11) {
                     Some(extra_data) => *extra_data,
                     None => {
@@ -1802,7 +1812,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
                 let extra_data = self.get_or_create_metadata(extra_data);
 
-                /* Operand 12: Parse address_space */
+                /* Operand 12: Parse address space */
                 let address_space = match record.operands.get(12) {
                     Some(address_space) => match address_space {
                         0 => None,
@@ -2018,20 +2028,24 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     Some(identifier) => *identifier,
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
-                        log::error!("Unable to parse template parameters of {}: {}", code, error);
+                        log::error!("Unable to parse identifier of {}: {}", code, error);
                         return Err(error);
                     }
                 };
                 let identifier = self.get_or_create_metadata(identifier);
 
-                /* Operand 16 + n: Unknown operands */
-                if record.operands.len() > 16 {
-                    log::warn!(
-                        "Ignoring remaining {} operand(s) of {}!",
-                        record.operands.len() - 16,
-                        code
-                    );
+                /* Operands: Unknown operands */
+                for i in 16..21 {
+                    if let Some(value) = record.operands.get(i) {
+                        log::warn!("Ignoring {}th operand of {}: {}!", i, code, value);
+                    }
                 }
+
+                /* Operand 21: Parse annotations */
+                let annotations = match record.operands.get(21) {
+                    Some(annotations) => self.get_or_create_metadata(*annotations),
+                    None => None,
+                };
 
                 let metadata = Metadata::CompositeType {
                     distinct,
@@ -2050,6 +2064,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     vtable_holder,
                     template_parameters,
                     identifier,
+                    annotations,
                 };
                 log::debug!("{}", metadata);
                 self.update_metadata(metadata);
