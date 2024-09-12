@@ -413,7 +413,7 @@ impl BitcodeResolver {
                 size,
                 alignment,
                 offset,
-                flag,
+                flags: flag,
                 elements,
                 runtime_language,
                 vtable_holder,
@@ -445,7 +445,7 @@ impl BitcodeResolver {
                     size: *size,
                     alignment: *alignment,
                     offset: *offset,
-                    flag: flag.clone(),
+                    flags: flag.clone(),
                     elements: elements
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
