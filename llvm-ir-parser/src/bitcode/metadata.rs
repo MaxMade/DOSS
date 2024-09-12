@@ -79,7 +79,7 @@ pub enum Metadata {
         /// Debug symbol emission king.
         emission_kind: codes::debug_emisson_kind::DebugEmissionKind,
         /// Reference for `enum` types.
-        enum_types: Option<MetadataRef>,
+        enums: Option<MetadataID>,
         /// Reference for retained types.
         retained_types: Option<MetadataID>,
         /// List of subprograms.
@@ -420,6 +420,21 @@ pub enum Metadata {
         /// Expression.
         expression: MetadataRef,
     },
+    /// Enum entry.
+    ///
+    /// See [`MetadataLoader.cpp#L1383`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1383).
+    Enumerator {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Target value.
+        value: usize,
+        /// Unsigned flag.
+        unsigned: bool,
+        /// (Optional) associated name.
+        name: Option<MetadataRef>,
+    },
 }
 
 impl Metadata {
@@ -447,6 +462,7 @@ impl Metadata {
             Metadata::Location { id, .. } => Some(*id),
             Metadata::GlobalVar { id, .. } => Some(*id),
             Metadata::GlobalVarExpr { id, .. } => Some(*id),
+            Metadata::Enumerator { id, .. } => Some(*id),
         }
     }
 }
@@ -493,7 +509,7 @@ impl DumpIR for Metadata {
                 runtime_version,
                 split_debug_filename,
                 emission_kind,
-                enum_types,
+                enums: enum_types,
                 retained_types,
                 list_subprograms,
                 global_variables,
@@ -515,7 +531,7 @@ impl DumpIR for Metadata {
                 }
                 write!(writer, "emissionKind: {}, ", emission_kind).unwrap();
                 if let Some(enum_types) = enum_types {
-                    write!(writer, "enumTypes: {}, ", enum_types).unwrap();
+                    write!(writer, "enums: {}, ", enum_types).unwrap();
                 }
                 if let Some(retained_types) = retained_types {
                     write!(writer, "retainedTypes: {}, ", retained_types).unwrap();
@@ -1021,6 +1037,24 @@ impl DumpIR for Metadata {
                 )
                 .unwrap();
             }
+            Metadata::Enumerator {
+                distinct,
+                value,
+                unsigned,
+                name,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DIEnumerator(").unwrap();
+                write!(writer, "value: {}", value).unwrap();
+                if let Some(name) = name {
+                    write!(writer, ", name: {}", name).unwrap();
+                }
+                write!(writer, ", isUnsigned: {}", unsigned).unwrap();
+                writeln!(writer, ")").unwrap();
+            }
         };
     }
 }
@@ -1040,7 +1074,7 @@ impl Display for Metadata {
                 runtime_version,
                 split_debug_filename,
                 emission_kind,
-                enum_types,
+                enums: enum_types,
                 retained_types,
                 list_subprograms,
                 global_variables,
@@ -1062,7 +1096,7 @@ impl Display for Metadata {
                 }
                 write!(f, "emissionKind: {}, ", emission_kind)?;
                 if let Some(enum_types) = enum_types {
-                    write!(f, "enumTypes: {}, ", enum_types)?;
+                    write!(f, "enums: {}, ", enum_types)?;
                 }
                 if let Some(retained_types) = retained_types {
                     write!(f, "retainedTypes: {}, ", retained_types)?;
@@ -1545,6 +1579,24 @@ impl Display for Metadata {
                     "!DIGlobalVariableExpression(var: {}, expr: {})",
                     variable, expression
                 )
+            }
+            Metadata::Enumerator {
+                distinct,
+                value,
+                unsigned,
+                name,
+                ..
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIEnumerator(")?;
+                write!(f, "value: {}", value)?;
+                if let Some(name) = name {
+                    write!(f, ", name: {}", name)?;
+                }
+                write!(f, ", isUnsigned: {}", unsigned)?;
+                writeln!(f, ")")
             }
         }
     }
