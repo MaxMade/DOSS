@@ -66,7 +66,7 @@ pub enum Metadata {
         /// Debug symbol emission king.
         emission_kind: codes::debug_emisson_kind::DebugEmissionKind,
         /// Reference for `enum` types.
-        enum_types: Option<MetadataInternalWeakRef>,
+        enums: Option<MetadataInternalWeakRef>,
         /// Reference for retained types.
         retained_types: Option<MetadataInternalWeakRef>,
         /// List of subprograms.
@@ -382,6 +382,19 @@ pub enum Metadata {
         /// Expression.
         expression: MetadataInternalWeakRef,
     },
+    /// Enum entry.
+    ///
+    /// See [`MetadataLoader.cpp#L1383`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L1383).
+    Enumerator {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Target value.
+        value: usize,
+        /// Unsigned flag.
+        unsigned: bool,
+        /// (Optional) associated name.
+        name: Option<MetadataInternalWeakRef>,
+    },
 }
 
 impl Eq for Metadata {}
@@ -401,7 +414,7 @@ impl Display for Metadata {
                 runtime_version,
                 split_debug_filename,
                 emission_kind,
-                enum_types,
+                enums: enum_types,
                 retained_types,
                 list_subprograms,
                 global_variables,
@@ -423,7 +436,7 @@ impl Display for Metadata {
                 }
                 write!(f, ", emissionKind: {}", emission_kind)?;
                 if let Some(enum_types) = enum_types {
-                    write!(f, ", enumTypes: {}", enum_types)?;
+                    write!(f, ", enums: {}", enum_types)?;
                 }
                 if let Some(retained_types) = retained_types {
                     write!(f, ", retainedTypes: {}", retained_types)?;
@@ -811,7 +824,8 @@ impl Display for Metadata {
                 if let Some(_) = vtable_holder {
                     todo!();
                 }
-                if let Some(_) = template_parameters { todo!();
+                if let Some(_) = template_parameters {
+                    todo!();
                 }
                 if let Some(annotations) = annotations {
                     write!(f, ", annotations: {}", annotations)?;
@@ -907,6 +921,23 @@ impl Display for Metadata {
                     "!DIGlobalVariable(var: {}, expr: {})",
                     variable, expression
                 )
+            }
+            Metadata::Enumerator {
+                distinct,
+                value,
+                unsigned,
+                name,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DIEnumerator(")?;
+                write!(f, "value: {}", value)?;
+                if let Some(name) = name {
+                    write!(f, ", name: {}", name)?;
+                }
+                write!(f, ", isUnsigned: {}", unsigned)?;
+                write!(f, ")")
             }
         }
     }
@@ -1462,7 +1493,85 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     _ => panic!("Unsupported version of {}: {}", code, version),
                 }
             }
-            codes::metadata_code::MetadataCode::Enumerator => todo!(),
+            codes::metadata_code::MetadataCode::Enumerator => {
+                /* Operand 0: Parse distinct, unsigned/big integer flag */
+                let (distinct, unsigned, big) = match record.operands.get(0) {
+                    Some(operand) => (
+                        operand & 0b1 != 0,
+                        operand & 0b10 != 0,
+                        operand & 0b100 != 0,
+                    ),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!(
+                            "Unable to parse distinct, unsigned and big-integer flag of {}: {}",
+                            code,
+                            error
+                        );
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse value */
+                let value = match big {
+                    true => {
+                        let bits = match record.operands.get(1) {
+                            Some(bits) => bits,
+                            None => {
+                                let error = error::ParserError::InvalidRecordOperandNumber;
+                                log::error!(
+                                    "Unable to parse number of bits of {}: {}",
+                                    code,
+                                    error
+                                );
+                                return Err(error);
+                            }
+                        };
+
+                        let words = record.operands.len() - 3;
+
+                        let mut value: u64 = 0;
+                        for i in 0..words {
+                            let mut tmp = match record.operands.get(3 + i) {
+                                Some(tmp) => *tmp as u64,
+                                None => {
+                                    let error = error::ParserError::InvalidRecordOperandNumber;
+                                    log::error!("Unable to parse value of {}: {}", code, error);
+                                    return Err(error);
+                                }
+                            };
+
+                            tmp = match (tmp & 1) == 0 {
+                                true => tmp >> 1,
+                                false => (!(tmp >> 1)) + 1,
+                            };
+                            value |= tmp << (bits * i);
+                        }
+
+                        value as usize
+                    }
+                    false => todo!(),
+                };
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(idx) => self.get_or_create_metadata(*idx),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse number of bits of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                let metadata = Metadata::Enumerator {
+                    distinct,
+                    value,
+                    unsigned,
+                    name,
+                };
+                log::debug!("Found {}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::BasicType => {
                 /* Operand 0: Parse distinct */
                 let distinct = match record.operands.get(0) {
@@ -2352,7 +2461,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     runtime_version,
                     split_debug_filename,
                     emission_kind,
-                    enum_types,
+                    enums: enum_types,
                     retained_types,
                     list_subprograms,
                     global_variables,
