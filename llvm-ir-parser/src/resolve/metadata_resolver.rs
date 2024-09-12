@@ -572,6 +572,26 @@ impl BitcodeResolver {
                         .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                 })
             }
+            internal_bitcode::blocks::metadata::Metadata::Label {
+                distinct,
+                scope,
+                name,
+                file,
+                line,
+            } => {
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
+
+                bitcode::reference::Reference::new(bitcode::metadata::Metadata::Label {
+                    id,
+                    distinct: *distinct,
+                    scope: self.create_and_resolve_metadata_id(scope.upgrade()),
+                    name: self.create_and_resolve_metadata(name.upgrade()),
+                    file: self.create_and_resolve_metadata_id(file.upgrade()),
+                    line: *line,
+                })
+            }
         };
 
         self.metadata.insert(wrapper, reference.clone());
