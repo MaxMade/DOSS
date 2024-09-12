@@ -345,7 +345,7 @@ pub enum Metadata {
         /// Offset.
         offset: usize,
         /// DWARF flags
-        flag: Option<Flag>,
+        flags: usize,
         /// Elements.
         elements: Option<MetadataID>,
         /// Runtime language.
@@ -857,7 +857,7 @@ impl DumpIR for Metadata {
                 size,
                 alignment,
                 offset,
-                flag,
+                flags,
                 elements,
                 runtime_language,
                 vtable_holder,
@@ -895,9 +895,16 @@ impl DumpIR for Metadata {
                 if *offset != 0 {
                     write!(writer, "offset: {}, ", offset).unwrap();
                 }
-                if let Some(flag) = flag {
-                    if *flag != Flag::Zero {
-                        todo!();
+                if *flags != Flag::Zero as usize {
+                    write!(writer, ", flags: {}", Flag::Zero).unwrap();
+                    let mut i = 1;
+                    while i <= 1 << 32 {
+                        if flags & i != 0 {
+                            if let Ok(flag) = Flag::try_from(i) {
+                                write!(writer, " | {}", flag).unwrap();
+                            }
+                        }
+                        i <<= 1;
                     }
                 }
                 if let Some(elements) = elements {
@@ -1389,7 +1396,7 @@ impl Display for Metadata {
                 size,
                 alignment,
                 offset,
-                flag,
+                flags,
                 elements,
                 runtime_language,
                 vtable_holder,
@@ -1427,9 +1434,16 @@ impl Display for Metadata {
                 if *offset != 0 {
                     write!(f, "offset: {}, ", offset)?;
                 }
-                if let Some(flag) = flag {
-                    if *flag != Flag::Zero {
-                        todo!();
+                if *flags != Flag::Zero as usize {
+                    write!(f, ", flags: {}", Flag::Zero)?;
+                    let mut i = 1;
+                    while i <= 1 << 32 {
+                        if flags & i != 0 {
+                            if let Ok(flag) = Flag::try_from(i) {
+                                write!(f, " | {}", flag)?;
+                            }
+                        }
+                        i <<= 1;
                     }
                 }
                 if let Some(elements) = elements {

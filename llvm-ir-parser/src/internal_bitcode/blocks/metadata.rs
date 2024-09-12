@@ -313,7 +313,7 @@ pub enum Metadata {
         /// Offset.
         offset: usize,
         /// DWARF flags
-        flag: Option<Flag>,
+        flags: usize,
         /// Elements.
         elements: Option<MetadataInternalWeakRef>,
         /// Runtime language.
@@ -751,7 +751,7 @@ impl Display for Metadata {
                 size,
                 alignment,
                 offset,
-                flag,
+                flags,
                 elements,
                 runtime_language,
                 vtable_holder,
@@ -790,9 +790,16 @@ impl Display for Metadata {
                 if *offset != 0 {
                     write!(f, ", offset: {}", offset)?;
                 }
-                if let Some(flag) = flag {
-                    if *flag != Flag::Zero {
-                        todo!();
+                if *flags != Flag::Zero as usize {
+                    write!(f, ", flags: {}", Flag::Zero)?;
+                    let mut i = 1;
+                    while i <= 1 << 32 {
+                        if flags & i != 0 {
+                            if let Ok(flag) = Flag::try_from(i) {
+                                write!(f, " | {}", flag)?;
+                            }
+                        }
+                        i <<= 1;
                     }
                 }
                 if let Some(elements) = elements {
@@ -804,8 +811,7 @@ impl Display for Metadata {
                 if let Some(_) = vtable_holder {
                     todo!();
                 }
-                if let Some(_) = template_parameters {
-                    todo!();
+                if let Some(_) = template_parameters { todo!();
                 }
                 if let Some(annotations) = annotations {
                     write!(f, ", annotations: {}", annotations)?;
@@ -1653,14 +1659,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         };
                     }
 
-                    checksum = match self.get_or_create_metadata(cs) {
-                        Some(cs) => Some(cs),
-                        None => {
-                            let error = error::ParserError::UnknownMetadata;
-                            log::error!("Unable to parse checksum of {}: {}", code, error);
-                            return Err(error);
-                        }
-                    };
+                    checksum = self.get_or_create_metadata(cs);
                 }
 
                 /* Parse source */
@@ -1991,16 +1990,14 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     }
                 };
 
-                /*  Operand 10: Parse debug info flag */
-                let flag = match record.operands.get(10) {
-                    Some(flag) => match codes::debug_info_code::Flag::try_from(*flag) {
-                        Ok(flag) => Some(flag),
-                        Err(error) => {
-                            log::error!("Unable to parse debug info flag of {}: {}", code, error);
-                            return Err(error);
-                        }
-                    },
-                    None => None,
+                /*  Operand 10: Parse debug info flags */
+                let flags = match record.operands.get(10) {
+                    Some(flags) => *flags,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse offset of {}: {}", code, error);
+                        return Err(error);
+                    }
                 };
 
                 /* Operand 11: Parse elements */
@@ -2082,7 +2079,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     size,
                     alignment,
                     offset,
-                    flag,
+                    flags,
                     elements,
                     runtime_language,
                     vtable_holder,
