@@ -46,6 +46,7 @@ C_SRCS = \
 	main_cmp_unsigned_ne_one_zero \
 	main_cmp_unsigned_ne_zero_neg_one \
 	main_cmp_unsigned_ne_zero_one \
+	main_enum \
 	main_fake_init \
 	main_fibonacci \
 	main_fn_ptr \
