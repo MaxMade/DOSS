@@ -328,12 +328,29 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        /* Skip function if debugging is disabled! */
-        if self.ignore_metadata {
-            if param_tys
-                .iter()
-                .any(|ty| matches!(&*ty.as_ref(), ty::Type::Metadata))
-            {
+        let has_metadata = param_tys
+            .iter()
+            .any(|ty| *ty.as_ref() == ty::Type::Metadata);
+        if has_metadata {
+            if self.ignore_metadata {
+                /* Skip function if debugging is disabled! */
+                return Ok(PhantomData::default());
+            }
+
+            let mut may_be_llvm_dbg_declare = false;
+            if matches!(param_tys.get(0), Some(ty) if *ty.as_ref() == ty::Type::Metadata) {
+                if matches!(param_tys.get(1), Some(ty) if *ty.as_ref() == ty::Type::Metadata) {
+                    if matches!(param_tys.get(2), Some(ty) if *ty.as_ref() == ty::Type::Metadata) {
+                        if *ret_ty.as_ref() == ty::Type::Void {
+                            may_be_llvm_dbg_declare = true;
+                        }
+                    }
+                }
+            }
+
+            if !may_be_llvm_dbg_declare {
+                /* Skip function if debugging is disabled! */
+                log::warn!("Ignore unsupported debugging intrinstics");
                 return Ok(PhantomData::default());
             }
         }
