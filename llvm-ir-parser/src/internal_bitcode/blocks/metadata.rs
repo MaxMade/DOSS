@@ -601,8 +601,9 @@ impl Display for Metadata {
                 if let Some(_) = scope {
                     write!(f, ", scope: ...")?;
                 }
-                if let Some(base_ty) = base_ty {
-                    write!(f, ", baseType: {}", base_ty)?;
+                // XXX: LLVM IR seems to allow self references... we don't ;-)
+                if let Some(_) = base_ty {
+                    write!(f, ", baseType: ...")?;
                 }
                 if *size != 0 {
                     write!(f, ", size: {}", size)?;
@@ -791,8 +792,9 @@ impl Display for Metadata {
                 if let Some(_) = scope {
                     write!(f, ", scope: ...")?;
                 }
-                if let Some(base_ty) = base_ty {
-                    write!(f, ", baseType: {}", base_ty)?;
+                // XXX: LLVM IR seems to allow self references... we don't ;-)
+                if let Some(_) = base_ty {
+                    write!(f, ", baseType: ...")?;
                 }
                 if *size != 0 {
                     write!(f, ", size: {}", size)?;
