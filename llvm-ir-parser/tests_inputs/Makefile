@@ -51,6 +51,7 @@ C_SRCS = \
 	main_fibonacci \
 	main_fn_ptr \
 	main_for_loop \
+	main_goto_label \
 	main_global_zero_array \
 	main_lshr_unsigned \
 	main_module_asm \
