@@ -69,7 +69,7 @@ impl BitcodeResolver {
                 runtime_version,
                 split_debug_filename,
                 emission_kind,
-                enum_types,
+                enums,
                 retained_types,
                 list_subprograms,
                 global_variables,
@@ -97,9 +97,9 @@ impl BitcodeResolver {
                         },
                     ),
                     emission_kind: emission_kind.clone(),
-                    enum_types: enum_types
+                    enums: enums
                         .as_ref()
-                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
+                        .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
                     retained_types: retained_types
                         .as_ref()
                         .map(|metadata| self.create_and_resolve_metadata_id(metadata.upgrade())),
@@ -550,6 +550,26 @@ impl BitcodeResolver {
                     distinct: *distinct,
                     variable: self.create_and_resolve_metadata_id(variable.upgrade()),
                     expression: self.create_and_resolve_metadata(expression.upgrade()),
+                })
+            }
+            internal_bitcode::blocks::metadata::Metadata::Enumerator {
+                distinct,
+                value,
+                unsigned,
+                name,
+            } => {
+                let id = MetadataID::new();
+                self.metadata_ids
+                    .insert(wrapper.clone(), MetadataRef::new(Metadata::ID(id)));
+
+                bitcode::reference::Reference::new(bitcode::metadata::Metadata::Enumerator {
+                    id,
+                    distinct: *distinct,
+                    value: *value,
+                    unsigned: *unsigned,
+                    name: name
+                        .as_ref()
+                        .map(|metadata| self.create_and_resolve_metadata(metadata.upgrade())),
                 })
             }
         };
