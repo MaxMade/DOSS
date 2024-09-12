@@ -435,6 +435,23 @@ pub enum Metadata {
         /// (Optional) associated name.
         name: Option<MetadataRef>,
     },
+    /// Label.
+    ///
+    /// See [`MetadataLoader.cpp#L2000`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2000).
+    Label {
+        /// Unique identifier
+        id: MetadataID,
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Scope.
+        scope: MetadataID,
+        /// Label identifier.
+        name: MetadataRef,
+        /// File.
+        file: MetadataID,
+        /// Line number.
+        line: usize,
+    },
 }
 
 impl Metadata {
@@ -463,6 +480,7 @@ impl Metadata {
             Metadata::GlobalVar { id, .. } => Some(*id),
             Metadata::GlobalVarExpr { id, .. } => Some(*id),
             Metadata::Enumerator { id, .. } => Some(*id),
+            Metadata::Label { id, .. } => Some(*id),
         }
     }
 }
@@ -1055,6 +1073,26 @@ impl DumpIR for Metadata {
                 write!(writer, ", isUnsigned: {}", unsigned).unwrap();
                 writeln!(writer, ")").unwrap();
             }
+            Metadata::Label {
+                distinct,
+                scope,
+                name,
+                file,
+                line,
+                ..
+            } => {
+                if *distinct {
+                    write!(writer, "distinct ").unwrap();
+                }
+                write!(writer, "!DILabel(").unwrap();
+                write!(writer, "name: {}", name).unwrap();
+                write!(writer, ", file: {}", file).unwrap();
+                if *line != 0 {
+                    write!(writer, ", line: {}", line).unwrap();
+                }
+                write!(writer, ", scope: {}", scope).unwrap();
+                write!(writer, ")").unwrap();
+            }
         };
     }
 }
@@ -1137,7 +1175,7 @@ impl Display for Metadata {
                     write!(f, "source: {}, ", source)?;
                 };
                 write!(f, "directory: {}", directory)?;
-                writeln!(f, ")")
+                write!(f, ")")
             }
             Metadata::Node {
                 distinct, values, ..
@@ -1596,7 +1634,27 @@ impl Display for Metadata {
                     write!(f, ", name: {}", name)?;
                 }
                 write!(f, ", isUnsigned: {}", unsigned)?;
-                writeln!(f, ")")
+                write!(f, ")")
+            }
+            Metadata::Label {
+                distinct,
+                scope,
+                name,
+                file,
+                line,
+                ..
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DILabel(")?;
+                write!(f, "name: {}", name)?;
+                write!(f, ", file: {}", file)?;
+                if *line != 0 {
+                    write!(f, ", line: {}", line)?;
+                }
+                write!(f, ", scope: {}", scope)?;
+                write!(f, ")")
             }
         }
     }

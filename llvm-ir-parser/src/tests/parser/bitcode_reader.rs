@@ -983,3 +983,6 @@ parse_ir!(parse_ir_main_atomic_load, main_atomic_load, Some("dbg"));
 
 compile_and_execute_ir!(validate_ir_main_enum, main_enum, None, &[], 0);
 parse_ir!(parse_ir_main_enum, main_enum, Some("dbg"));
+
+compile_and_execute_ir!(validate_ir_main_goto_label, main_goto_label, None, &[], 1);
+parse_ir!(parse_ir_main_goto_label, main_goto_label, Some("dbg"));

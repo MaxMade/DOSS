@@ -395,6 +395,21 @@ pub enum Metadata {
         /// (Optional) associated name.
         name: Option<MetadataInternalWeakRef>,
     },
+    /// Label.
+    ///
+    /// See [`MetadataLoader.cpp#L2000`](https://github.com/llvm/llvm-project/blob/08bd84e8a6358eb412fcef279f8875e2d69a3374/llvm/lib/Bitcode/Reader/MetadataLoader.cpp#L2000).
+    Label {
+        /// Flag for non-unique metadata values.
+        distinct: bool,
+        /// Scope.
+        scope: MetadataInternalWeakRef,
+        /// Label identifier.
+        name: MetadataInternalWeakRef,
+        /// File.
+        file: MetadataInternalWeakRef,
+        /// Line number.
+        line: usize,
+    },
 }
 
 impl Eq for Metadata {}
@@ -939,6 +954,25 @@ impl Display for Metadata {
                     write!(f, ", name: {}", name)?;
                 }
                 write!(f, ", isUnsigned: {}", unsigned)?;
+                write!(f, ")")
+            }
+            Metadata::Label {
+                distinct,
+                scope,
+                name,
+                file,
+                line,
+            } => {
+                if *distinct {
+                    write!(f, "distinct ")?;
+                }
+                write!(f, "!DILabel(")?;
+                write!(f, "name: {}", name)?;
+                write!(f, ", file: {}", file)?;
+                if *line != 0 {
+                    write!(f, ", line: {}", line)?;
+                }
+                write!(f, ", scope: {}", scope)?;
                 write!(f, ")")
             }
         }
@@ -3027,7 +3061,67 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::metadata_code::MetadataCode::IndexOffset => todo!(),
             codes::metadata_code::MetadataCode::Index => todo!(),
-            codes::metadata_code::MetadataCode::Label => todo!(),
+            codes::metadata_code::MetadataCode::Label => {
+                /* Operand 0: Parse distinct */
+                let distinct = match record.operands.get(0) {
+                    Some(distinct) => (*distinct & 0b1) != 0,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse distinct flag of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 1: Parse scope */
+                let scope = match record.operands.get(1) {
+                    Some(scope) => self.get_or_create_metadata(*scope).unwrap(),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse scope of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 2: Parse name */
+                let name = match record.operands.get(2) {
+                    Some(name) => self.get_or_create_metadata(*name).unwrap(),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse name of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 3: Parse file */
+                let file = match record.operands.get(3) {
+                    Some(file) => self.get_or_create_metadata(*file).unwrap(),
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse file of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                /* Operand 4: Parse line */
+                let line = match record.operands.get(4) {
+                    Some(line) => *line,
+                    None => {
+                        let error = error::ParserError::InvalidRecordOperandNumber;
+                        log::error!("Unable to parse line of {}: {}", code, error);
+                        return Err(error);
+                    }
+                };
+
+                let metadata = Metadata::Label {
+                    distinct,
+                    scope,
+                    name,
+                    file,
+                    line,
+                };
+                log::debug!("Found {}", metadata);
+                self.update_metadata(metadata);
+            }
             codes::metadata_code::MetadataCode::StringType => todo!(),
             codes::metadata_code::MetadataCode::CommonBlock => todo!(),
             codes::metadata_code::MetadataCode::GenericSubrange => todo!(),
