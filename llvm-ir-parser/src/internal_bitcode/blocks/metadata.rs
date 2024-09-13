@@ -9,7 +9,6 @@ use alloc::string::ToString;
 
 use crate::error;
 use crate::internal_bitcode::operand;
-use crate::internal_bitcode::operand::Operand;
 use crate::internal_bitcode::record;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::internal_bitcode::reference;
@@ -3148,59 +3147,38 @@ pub trait DebugInformation {
 }
 
 impl<'a> bitcode_reader::BitcodeReader<'a> {
-    /// Try to get metadata from internal metadata stack.
-    ///
-    /// * `idx`: 1-based index of the referenced metadata
-    pub(crate) fn get_metadata_relative(&mut self, idx: isize) -> Option<MetadataInternalRef> {
-        if idx == 0 {
-            return None;
-        }
-        let mut idx = isize::try_from(idx as i32).unwrap();
+    pub(crate) fn parse_llvm_dbg_declare(
+        &self,
+        idx_operand: usize,
+        idx_local_var: usize,
+        idx_expression: usize,
+    ) -> (
+        MetadataInternalRef,
+        MetadataInternalRef,
+        MetadataInternalRef,
+    ) {
+        let idx_operand = isize::try_from(idx_operand as i32).unwrap();
+        let idx_local_var = isize::try_from(idx_local_var as i32).unwrap();
+        let idx_expression = isize::try_from(idx_expression as i32).unwrap();
 
-        if idx.is_positive() {
-            let base_idx = self.relative_metadata_idx.unwrap();
-            return self
-                .current_metadata
-                .get((base_idx - idx) as usize)
-                .cloned();
-        }
+        let offset_operand = idx_operand - idx_expression;
+        let offset_local_var = idx_local_var - idx_expression;
+        let offset_expression = idx_expression - idx_expression;
 
-        idx = -idx;
-
-        // XXX: Try to find relative based on the following oberservations:
-        //
-        // 1) **Typically**, the first LLVM debugging intrinsic is `llvm.dbg.declare`
-        // 2) **Typically**, `llvm.dbg.declare` refers to the first local variable operand on
-        //    metadata stack
-        //
-        // This may lead to the following heuristic: If a new function is entered, the base
-        // position will determined as the index of the first local variable operand onto the
-        // stack. All subsequent operations (in the current function scope) will reuse it.
-        log::warn!("Use heuristic to get metadata");
-        let base_idx = match self.relative_metadata_idx {
-            Some(base_idx) => base_idx,
-            None => {
-                let mut base_idx = self
-                    .current_metadata
-                    .iter()
-                    .position(|metadata| match &*metadata.as_ref() {
-                        Metadata::Value { value } => match &*value.as_ref() {
-                            Operand::LocalVariable { .. } => true,
-                            _ => false,
-                        },
-                        _ => false,
-                    })
-                    .unwrap() as isize;
-                base_idx -= idx;
-                self.relative_metadata_idx = Some(base_idx);
-                base_idx
-            }
-        };
-
-        return self
+        let idx_base = self
             .current_metadata
-            .get(usize::try_from(base_idx + idx).unwrap())
-            .cloned();
+            .iter()
+            .position(|metadata| matches!(&*metadata.as_ref(), Metadata::Expression { .. }))
+            .unwrap() as isize;
+
+        let operand =
+            self.current_metadata[usize::try_from(idx_base - offset_operand).unwrap()].clone();
+        let local_var =
+            self.current_metadata[usize::try_from(idx_base - offset_local_var).unwrap()].clone();
+        let expression =
+            self.current_metadata[usize::try_from(idx_base - offset_expression).unwrap()].clone();
+
+        (operand, local_var, expression)
     }
 
     /// Get raw metadata for provided index. If no entry with the respective index exists, create

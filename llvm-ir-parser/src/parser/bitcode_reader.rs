@@ -261,8 +261,6 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_idx: usize,
-    /// TODO: LLVM seems to use an arbitrary (?) relative offset.
-    pub(crate) relative_metadata_idx: Option<isize>,
     /// **Internal** stack of metadata lengths.
     ///
     /// Each function block may add new metadata such as constants or local variables to the global
@@ -329,7 +327,6 @@ impl<'a> BitcodeReader<'a> {
             current_metadata: vec![],
             metadata_len_stack: vec![],
             current_metadata_idx: 0,
-            relative_metadata_idx: None,
             current_metadata_name: None,
             current_debug_loc: None,
         }
