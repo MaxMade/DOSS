@@ -328,64 +328,61 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        let has_metadata = param_tys
+        /* Parse parameters (remaining operands) */
+        let mut parameter_operands = Vec::new();
+        if param_tys
             .iter()
-            .any(|ty| *ty.as_ref() == ty::Type::Metadata);
-        if has_metadata {
+            .any(|ty| *ty.as_ref() == ty::Type::Metadata)
+        {
+            /* Skip function if debugging is disabled! */
             if self.ignore_metadata {
-                /* Skip function if debugging is disabled! */
                 return Ok(PhantomData::default());
             }
 
-            let mut may_be_llvm_dbg_declare = false;
+            /* Try to match @llvm.dbg.declare */
+            let mut found_llvm_dbg_declare = false;
             if matches!(param_tys.get(0), Some(ty) if *ty.as_ref() == ty::Type::Metadata) {
                 if matches!(param_tys.get(1), Some(ty) if *ty.as_ref() == ty::Type::Metadata) {
                     if matches!(param_tys.get(2), Some(ty) if *ty.as_ref() == ty::Type::Metadata) {
                         if *ret_ty.as_ref() == ty::Type::Void {
-                            may_be_llvm_dbg_declare = true;
+                            log::warn!("Assume @llvm.dbg.declare");
+                            let (operand, local_var, expression) = self.parse_llvm_dbg_declare(
+                                record.operands[4],
+                                record.operands[5],
+                                record.operands[6],
+                            );
+                            parameter_operands.push(operand::OperandInternalRef::new(
+                                operand::Operand::Metadata(operand),
+                            ));
+                            parameter_operands.push(operand::OperandInternalRef::new(
+                                operand::Operand::Metadata(local_var),
+                            ));
+                            parameter_operands.push(operand::OperandInternalRef::new(
+                                operand::Operand::Metadata(expression),
+                            ));
+                            found_llvm_dbg_declare = true;
                         }
                     }
                 }
             }
 
-            if !may_be_llvm_dbg_declare {
-                /* Skip function if debugging is disabled! */
-                log::warn!("Ignore unsupported debugging intrinstics");
+            if !found_llvm_dbg_declare {
+                /* Unkown LLVM intrinstic */
+                log::error!("Unknown LLVM intrinstic");
                 return Ok(PhantomData::default());
             }
-        }
-
-        /* Parse remaining parameters */
-        let mut parameter_operands = Vec::new();
-        for (i, parameter_operand) in record.operands.iter().skip(4).enumerate() {
-            if let Some(ty) = param_tys.get(i) {
-                if *ty.as_ref() == ty::Type::Metadata {
-                    match self.get_metadata_relative((*parameter_operand).try_into().unwrap()) {
-                        Some(metadata) => {
-                            let parameter_operand = operand::OperandInternalRef::new(
-                                operand::Operand::Metadata(metadata),
-                            );
-                            parameter_operands.push(parameter_operand);
-                            continue;
-                        }
-                        None => {
-                            let error = error::ParserError::UnknownOperand;
-                            log::error!("Unable to process parameters of call: {}", error);
-                            return Err(error);
-                        }
+        } else {
+            for parameter_operand in record.operands.iter().skip(4) {
+                match self.get_or_create_operand_rev((*parameter_operand).try_into().unwrap()) {
+                    Some(parameter_operand) => {
+                        parameter_operands.push(parameter_operand);
+                        continue;
                     }
-                }
-            }
-
-            match self.get_or_create_operand_rev((*parameter_operand).try_into().unwrap()) {
-                Some(parameter_operand) => {
-                    parameter_operands.push(parameter_operand);
-                    continue;
-                }
-                None => {
-                    let error = error::ParserError::UnknownOperand;
-                    log::error!("Unable to process parameters of call: {}", error);
-                    return Err(error);
+                    None => {
+                        let error = error::ParserError::UnknownOperand;
+                        log::error!("Unable to process parameters of call: {}", error);
+                        return Err(error);
+                    }
                 }
             }
         }
