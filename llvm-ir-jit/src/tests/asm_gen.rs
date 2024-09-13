@@ -228,11 +228,13 @@ macro_rules! compile_and_execute {
             // Prepare (optional) logging
             common::init();
 
-            // Get suffix based on version(dbg/opt/...)
-            let suffix = match $version {
+            // Get suffix based on version (dbg/opt/...)
+            let version: Option<&str> = $version;
+            let suffix = match version {
                 Some(suffix) => std::format!("-{}", suffix),
                 None => String::new(),
             };
+            let ignore_metadata = version != Some("dbg");
 
             // Compile assembly file
             let output = OsString::from(std::format!(
@@ -266,7 +268,7 @@ macro_rules! compile_and_execute {
 
                 // Parse bitcode file
                 log::info!("{}: Parse bitcode", stringify!($fn_name));
-                let mut bitcode_reader = BitcodeReader::new(bit_reader, true);
+                let mut bitcode_reader = BitcodeReader::new(bit_reader, ignore_metadata);
                 let bitcode = bitcode_reader.parse();
                 assert!(bitcode.is_ok());
                 let bitcode = bitcode.expect("Unable to process bitcode");
@@ -410,37 +412,31 @@ macro_rules! compile_and_execute {
     };
 }
 
-compile_and_execute!(main_return_42, main_return_42, None::<&str>, &[], 42);
+compile_and_execute!(main_return_42, main_return_42, None, &[], 42);
 
 compile_and_execute!(main_return_42_dbg, main_return_42, Some("dbg"), &[], 42);
 
 compile_and_execute!(main_return_42_opt, main_return_42, Some("opt"), &[], 42);
 
-compile_and_execute!(main_for_loop, main_for_loop, None::<&str>, &[], 8);
+compile_and_execute!(main_for_loop, main_for_loop, None, &[], 8);
 
 compile_and_execute!(main_for_loop_dbg, main_for_loop, Some("dbg"), &[], 8);
 
 compile_and_execute!(main_for_loop_opt, main_for_loop, Some("opt"), &[], 8);
 
-compile_and_execute!(main_if_else_0, main_if_else, None::<&str>, &[], 1);
+compile_and_execute!(main_if_else_0, main_if_else, None, &[], 1);
 
 compile_and_execute!(main_if_else_dbg_0, main_if_else, Some("dbg"), &[], 1);
 
 compile_and_execute!(main_if_else_opt_0, main_if_else, Some("opt"), &[], 1);
 
-compile_and_execute!(main_if_else_1, main_if_else, None::<&str>, &["foo"], 2);
+compile_and_execute!(main_if_else_1, main_if_else, None, &["foo"], 2);
 
 compile_and_execute!(main_if_else_dbg_1, main_if_else, Some("dbg"), &["foo"], 2);
 
 compile_and_execute!(main_if_else_opt_1, main_if_else, Some("opt"), &["foo"], 2);
 
-compile_and_execute!(
-    main_if_else_2,
-    main_if_else,
-    None::<&str>,
-    &["foo", "bar"],
-    2
-);
+compile_and_execute!(main_if_else_2, main_if_else, None, &["foo", "bar"], 2);
 
 compile_and_execute!(
     main_if_else_dbg_2,
@@ -458,25 +454,25 @@ compile_and_execute!(
     2
 );
 
-compile_and_execute!(main_switch_0, main_switch, None::<&str>, &[], 42);
+compile_and_execute!(main_switch_0, main_switch, None, &[], 42);
 
 compile_and_execute!(main_switch_dbg_0, main_switch, Some("dbg"), &[], 42);
 
 compile_and_execute!(main_switch_opt_0, main_switch, Some("opt"), &[], 42);
 
-compile_and_execute!(main_switch_1, main_switch, None::<&str>, &["foo"], 64);
+compile_and_execute!(main_switch_1, main_switch, None, &["foo"], 64);
 
 compile_and_execute!(main_switch_dbg_1, main_switch, Some("dbg"), &["foo"], 64);
 
 compile_and_execute!(main_switch_opt_1, main_switch, Some("opt"), &["foo"], 64);
 
-compile_and_execute!(main_call, main_call, None::<&str>, &[], 3);
+compile_and_execute!(main_call, main_call, None, &[], 3);
 
 compile_and_execute!(main_call_dbg, main_call, Some("dbg"), &[], 3);
 
 compile_and_execute!(main_call_opt, main_call, Some("opt"), &[], 3);
 
-compile_and_execute!(main_return_argc_0, main_return_argc, None::<&str>, &[], 1);
+compile_and_execute!(main_return_argc_0, main_return_argc, None, &[], 1);
 
 compile_and_execute!(
     main_return_argc_dbg_0,
@@ -497,7 +493,7 @@ compile_and_execute!(
 compile_and_execute!(
     main_return_argc_1,
     main_return_argc,
-    None::<&str>,
+    None,
     &["foo", "bar"],
     3
 );
@@ -518,55 +514,55 @@ compile_and_execute!(
     3
 );
 
-compile_and_execute!(main_add, main_add, None::<&str>, &["foo", "bar"], 6);
+compile_and_execute!(main_add, main_add, None, &["foo", "bar"], 6);
 
 compile_and_execute!(main_add_dbg, main_add, Some("dbg"), &["foo", "bar"], 6);
 
 compile_and_execute!(main_add_opt, main_add, Some("opt"), &["foo", "bar"], 6);
 
-compile_and_execute!(main_sub, main_sub, None::<&str>, &["foo", "bar"], 78);
+compile_and_execute!(main_sub, main_sub, None, &["foo", "bar"], 78);
 
 compile_and_execute!(main_sub_dbg, main_sub, Some("dbg"), &["foo", "bar"], 78);
 
 compile_and_execute!(main_sub_opt, main_sub, Some("opt"), &["foo", "bar"], 78);
 
-compile_and_execute!(main_mul, main_mul, None::<&str>, &["foo", "bar"], 189);
+compile_and_execute!(main_mul, main_mul, None, &["foo", "bar"], 189);
 
 compile_and_execute!(main_mul_dbg, main_mul, Some("dbg"), &["foo", "bar"], 189);
 
 compile_and_execute!(main_mul_opt, main_mul, Some("opt"), &["foo", "bar"], 189);
 
-compile_and_execute!(main_or, main_or, None::<&str>, &["foo"], 11);
+compile_and_execute!(main_or, main_or, None, &["foo"], 11);
 
 compile_and_execute!(main_or_dbg, main_or, Some("dbg"), &["foo"], 11);
 
 compile_and_execute!(main_or_opt, main_or, Some("opt"), &["foo"], 11);
 
-compile_and_execute!(main_xor, main_xor, None::<&str>, &["foo"], 11);
+compile_and_execute!(main_xor, main_xor, None, &["foo"], 11);
 
 compile_and_execute!(main_xor_dbg, main_xor, Some("dbg"), &["foo"], 11);
 
 compile_and_execute!(main_xor_opt, main_xor, Some("opt"), &["foo"], 11);
 
-compile_and_execute!(main_array, main_array, None::<&str>, &["foo"], 3);
+compile_and_execute!(main_array, main_array, None, &["foo"], 3);
 
 compile_and_execute!(main_array_dbg, main_array, Some("dbg"), &["foo"], 3);
 
 compile_and_execute!(main_array_opt, main_array, Some("opt"), &["foo"], 3);
 
-compile_and_execute!(main_struct, main_struct, None::<&str>, &["foo"], 74);
+compile_and_execute!(main_struct, main_struct, None, &["foo"], 74);
 
 compile_and_execute!(main_struct_dbg, main_struct, Some("dbg"), &["foo"], 74);
 
 compile_and_execute!(main_struct_opt, main_struct, Some("opt"), &["foo"], 74);
 
-compile_and_execute!(main_trunc, main_trunc, None::<&str>, &["foo"], 0xc2);
+compile_and_execute!(main_trunc, main_trunc, None, &["foo"], 0xc2);
 
 compile_and_execute!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
 
 compile_and_execute!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
 
-compile_and_execute!(main_fibonacci, main_fibonacci, None::<&str>, &["foo"], 55);
+compile_and_execute!(main_fibonacci, main_fibonacci, None, &["foo"], 55);
 
 compile_and_execute!(
     main_fibonacci_dbg,
@@ -584,7 +580,7 @@ compile_and_execute!(
     55
 );
 
-compile_and_execute!(main_global_var, main_global_var, None::<&str>, &["foo"], 42);
+compile_and_execute!(main_global_var, main_global_var, None, &["foo"], 42);
 
 compile_and_execute!(
     main_global_var_dbg,
@@ -605,7 +601,7 @@ compile_and_execute!(
 compile_and_execute!(
     main_global_var_array,
     main_global_var_array,
-    None::<&str>,
+    None,
     &["foo"],
     3
 );
@@ -629,7 +625,7 @@ compile_and_execute!(
 compile_and_execute!(
     main_global_var_struct,
     main_global_var_struct,
-    None::<&str>,
+    None,
     &["foo"],
     6
 );
@@ -650,19 +646,13 @@ compile_and_execute!(
     6
 );
 
-compile_and_execute!(main_fn_ptr, main_fn_ptr, None::<&str>, &["foo"], 42);
+compile_and_execute!(main_fn_ptr, main_fn_ptr, None, &["foo"], 42);
 
 compile_and_execute!(main_fn_ptr_dbg, main_fn_ptr, Some("dbg"), &["foo"], 42);
 
 compile_and_execute!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
 
-compile_and_execute!(
-    intrinsic_memcpy,
-    intrinsic_memcpy,
-    None::<&str>,
-    &["foo"],
-    55
-);
+compile_and_execute!(intrinsic_memcpy, intrinsic_memcpy, None, &["foo"], 55);
 
 compile_and_execute!(
     intrinsic_memcpy_dbg,
@@ -680,13 +670,7 @@ compile_and_execute!(
     55
 );
 
-compile_and_execute!(
-    bubble_sort_generic,
-    bubble_sort_generic,
-    None::<&str>,
-    &["foo"],
-    3
-);
+compile_and_execute!(bubble_sort_generic, bubble_sort_generic, None, &["foo"], 3);
 
 compile_and_execute!(
     bubble_sort_generic_dbg,
@@ -706,7 +690,7 @@ compile_and_execute!(
 //     llvm_ir_symbol_map::SymbolMap::new()
 // );
 
-compile_and_execute!(main_strlen, main_strlen, None::<&str>, &["foo"], 3);
+compile_and_execute!(main_strlen, main_strlen, None, &["foo"], 3);
 
 compile_and_execute!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
 
@@ -715,7 +699,7 @@ compile_and_execute!(main_strlen_opt, main_strlen, Some("opt"), &["foo"], 3);
 compile_and_execute!(
     main_strlen_extended,
     main_strlen_extended,
-    None::<&str>,
+    None,
     &["foo", "bar", "baz"],
     9
 );
@@ -736,19 +720,13 @@ compile_and_execute!(
     9
 );
 
-compile_and_execute!(main_strcmp_0, main_strcmp, None::<&str>, &[], 254);
+compile_and_execute!(main_strcmp_0, main_strcmp, None, &[], 254);
 
 compile_and_execute!(main_strcmp_0_dbg, main_strcmp, Some("dbg"), &[], 254);
 
 compile_and_execute!(main_strcmp_0_opt, main_strcmp, Some("opt"), &[], 254);
 
-compile_and_execute!(
-    main_strcmp_1,
-    main_strcmp,
-    None::<&str>,
-    &["123", "321"],
-    255
-);
+compile_and_execute!(main_strcmp_1, main_strcmp, None, &["123", "321"], 255);
 
 compile_and_execute!(
     main_strcmp_1_dbg,
@@ -766,7 +744,7 @@ compile_and_execute!(
     255
 );
 
-compile_and_execute!(main_strcmp_2, main_strcmp, None::<&str>, &["321", "123"], 1);
+compile_and_execute!(main_strcmp_2, main_strcmp, None, &["321", "123"], 1);
 
 compile_and_execute!(
     main_strcmp_2_dbg,
@@ -784,7 +762,7 @@ compile_and_execute!(
     1
 );
 
-compile_and_execute!(main_strcmp_3, main_strcmp, None::<&str>, &["123", "123"], 0);
+compile_and_execute!(main_strcmp_3, main_strcmp, None, &["123", "123"], 0);
 
 compile_and_execute!(
     main_strcmp_3_dbg,
@@ -802,45 +780,39 @@ compile_and_execute!(
     0
 );
 
-compile_and_execute!(atoi_0, atoi, None::<&str>, &["0"], 0);
+compile_and_execute!(atoi_0, atoi, None, &["0"], 0);
 
 compile_and_execute!(atoi_0_dbg, atoi, Some("dbg"), &["0"], 0);
 
 compile_and_execute!(atoi_0_opt, atoi, Some("opt"), &["0"], 0);
 
-compile_and_execute!(atoi_1, atoi, None::<&str>, &["42"], 42);
+compile_and_execute!(atoi_1, atoi, None, &["42"], 42);
 
 compile_and_execute!(atoi_1_dbg, atoi, Some("dbg"), &["42"], 42);
 
 compile_and_execute!(atoi_1_opt, atoi, Some("opt"), &["42"], 42);
 
-compile_and_execute!(atoi_2, atoi, None::<&str>, &["-2"], 254);
+compile_and_execute!(atoi_2, atoi, None, &["-2"], 254);
 
 compile_and_execute!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
 
 compile_and_execute!(atoi_2_opt, atoi, Some("opt"), &["-2"], 254);
 
-compile_and_execute!(main_div, main_div, None::<&str>, &["1", "2", "3",], 8);
+compile_and_execute!(main_div, main_div, None, &["1", "2", "3",], 8);
 
 compile_and_execute!(main_div_dbg, main_div, Some("dbg"), &["1", "2", "3",], 8);
 
 compile_and_execute!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 
-compile_and_execute!(spinlock, spinlock, None::<&str>, &[], 156);
+compile_and_execute!(spinlock, spinlock, None, &[], 156);
 
 compile_and_execute!(spinlock_dbg, spinlock, Some("dbg"), &[], 156);
 
 compile_and_execute!(spinlock_opt, spinlock, Some("opt"), &[], 156);
 
-compile_and_execute!(main_spilling, main_spilling, None::<&str>, &[], 120);
+compile_and_execute!(main_spilling, main_spilling, None, &[], 120);
 
-compile_and_execute!(
-    parameter_on_stack,
-    parameter_on_stack,
-    None::<&str>,
-    &[],
-    36
-);
+compile_and_execute!(parameter_on_stack, parameter_on_stack, None, &[], 36);
 
 compile_and_execute!(
     parameter_on_stack_dbg,
@@ -858,7 +830,7 @@ compile_and_execute!(
     36
 );
 
-compile_and_execute!(var_args, var_args, None::<&str>, &[], 36);
+compile_and_execute!(var_args, var_args, None, &[], 36);
 
 compile_and_execute!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 
@@ -869,7 +841,7 @@ compile_and_execute!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 //
 // compile_and_execute!(var_args_opt, var_args, Some("opt"), &[], 36);
 
-compile_and_execute!(ticketlock, ticketlock, None::<&str>, &[], 156);
+compile_and_execute!(ticketlock, ticketlock, None, &[], 156);
 
 compile_and_execute!(ticketlock_dbg, ticketlock, Some("dbg"), &[], 156);
 
@@ -878,7 +850,7 @@ compile_and_execute!(ticketlock_opt, ticketlock, Some("opt"), &[], 156);
 compile_and_execute!(
     var_args_stack_alignment,
     var_args_stack_alignment,
-    None::<&str>,
+    None,
     &[],
     0
 );
@@ -899,7 +871,7 @@ compile_and_execute!(
     0
 );
 
-compile_and_execute!(libc_printf, libc_printf, None::<&str>, &[], 31);
+compile_and_execute!(libc_printf, libc_printf, None, &[], 31);
 
 compile_and_execute!(libc_printf_dbg, libc_printf, Some("dbg"), &[], 31);
 
@@ -908,7 +880,7 @@ compile_and_execute!(libc_printf_opt, libc_printf, Some("opt"), &[], 31);
 compile_and_execute!(
     list,
     list,
-    None::<&str>,
+    None,
     &[
         "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
         "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
@@ -948,14 +920,14 @@ compile_and_execute!(
 //     0
 // );
 
-compile_and_execute!(printf, printf, None::<&str>, &[], 0);
+compile_and_execute!(printf, printf, None, &[], 0);
 
 compile_and_execute!(printf_dbg, printf, Some("dbg"), &[], 0);
 
 // TODO: Requires support for additional attributes in parser
 // compile_and_execute!(printf_opt, printf, Some("opt"), &[], 0);
 
-compile_and_execute!(libc_fprintf, libc_fprintf, None::<&str>, &["foo", "bar"], 0);
+compile_and_execute!(libc_fprintf, libc_fprintf, None, &["foo", "bar"], 0);
 
 compile_and_execute!(
     libc_fprintf_dbg,
@@ -976,7 +948,7 @@ compile_and_execute!(
 compile_and_execute!(
     main_reachable_no_return,
     main_reachable_no_return,
-    None::<&str>,
+    None,
     &[],
     5 /* SIGTRAP */
 );
@@ -997,19 +969,13 @@ compile_and_execute!(
     5 /* SIGTRAP */
 );
 
-compile_and_execute!(main_assert, main_assert, None::<&str>, &["42"], 42);
+compile_and_execute!(main_assert, main_assert, None, &["42"], 42);
 
 compile_and_execute!(main_assert_dbg, main_assert, Some("dbg"), &["42"], 42);
 
 compile_and_execute!(main_assert_opt, main_assert, Some("opt"), &["42"], 42);
 
-compile_and_execute!(
-    main_int_ptr_casts,
-    main_int_ptr_casts,
-    None::<&str>,
-    &["42"],
-    2
-);
+compile_and_execute!(main_int_ptr_casts, main_int_ptr_casts, None, &["42"], 2);
 
 compile_and_execute!(
     main_int_ptr_casts_dbg,
@@ -1027,13 +993,7 @@ compile_and_execute!(
     2
 );
 
-compile_and_execute!(
-    main_atomic_add_sub,
-    main_atomic_add_sub,
-    None::<&str>,
-    &[],
-    4
-);
+compile_and_execute!(main_atomic_add_sub, main_atomic_add_sub, None, &[], 4);
 
 compile_and_execute!(
     main_atomic_add_sub_dbg,
@@ -1051,13 +1011,13 @@ compile_and_execute!(
     4
 );
 
-compile_and_execute!(main_array_odd, main_array_odd, None::<&str>, &[], 0);
+compile_and_execute!(main_array_odd, main_array_odd, None, &[], 0);
 
 compile_and_execute!(main_array_odd_dbg, main_array_odd, Some("dbg"), &[], 0);
 
 compile_and_execute!(main_array_odd_opt, main_array_odd, Some("opt"), &[], 0);
 
-compile_and_execute!(main_ptr_constants, main_ptr_constants, None::<&str>, &[], 0);
+compile_and_execute!(main_ptr_constants, main_ptr_constants, None, &[], 0);
 
 compile_and_execute!(
     main_ptr_constants_dbg,
@@ -1075,13 +1035,13 @@ compile_and_execute!(
     0
 );
 
-compile_and_execute!(main_callbacks_0, main_callbacks, None::<&str>, &[], 4);
+compile_and_execute!(main_callbacks_0, main_callbacks, None, &[], 4);
 
 compile_and_execute!(main_callbacks_dbg_0, main_callbacks, Some("dbg"), &[], 4);
 
 compile_and_execute!(main_callbacks_opt_0, main_callbacks, Some("opt"), &[], 4);
 
-compile_and_execute!(main_callbacks_1, main_callbacks, None::<&str>, &["foo"], 9);
+compile_and_execute!(main_callbacks_1, main_callbacks, None, &["foo"], 9);
 
 compile_and_execute!(
     main_callbacks_dbg_1,
@@ -1099,7 +1059,7 @@ compile_and_execute!(
     9
 );
 
-compile_and_execute!(main_128_byte_reg, main_128_byte_reg, None::<&str>, &[], 66);
+compile_and_execute!(main_128_byte_reg, main_128_byte_reg, None, &[], 66);
 
 compile_and_execute!(
     main_128_byte_reg_dbg,
@@ -1112,19 +1072,13 @@ compile_and_execute!(
 // TODO: Requires support for aggregated constants in parser
 // compile_and_execute!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
 
-compile_and_execute!(duffs_device, duffs_device, None::<&str>, &[], 0);
+compile_and_execute!(duffs_device, duffs_device, None, &[], 0);
 
 compile_and_execute!(duffs_device_dbg, duffs_device, Some("dbg"), &[], 0);
 
 compile_and_execute!(duffs_device_opt, duffs_device, Some("opt"), &[], 0);
 
-compile_and_execute!(
-    intrinsic_memset,
-    intrinsic_memset,
-    None::<&str>,
-    &["foo"],
-    10
-);
+compile_and_execute!(intrinsic_memset, intrinsic_memset, None, &["foo"], 10);
 
 compile_and_execute!(
     intrinsic_memset_dbg,
@@ -1142,7 +1096,7 @@ compile_and_execute!(
     10
 );
 
-compile_and_execute!(atomic_fn, atomic_fn, None::<&str>, &["foo"], 0);
+compile_and_execute!(atomic_fn, atomic_fn, None, &["foo"], 0);
 
 compile_and_execute!(atomic_fn_dbg, atomic_fn, Some("dbg"), &["foo"], 0);
 
