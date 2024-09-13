@@ -2814,7 +2814,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                         };
 
                         /* Operand 12: Parse annotations */
-                        let annotations = match record.operands.get(11) {
+                        let annotations = match record.operands.get(12) {
                             Some(annotations) => self.get_or_create_metadata(*annotations),
                             None => None,
                         };
