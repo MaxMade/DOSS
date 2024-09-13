@@ -87,18 +87,15 @@ impl LoweringPass {
     /// Resolve a opearnd
     fn resolve_operand(&mut self, operand: LLVMOperand) -> Operand {
         match operand {
-            llvm_ir_parser::bitcode::operand::Operand::Constant(constant) => {
+            LLVMOperand::Constant(constant) => {
                 self.resolve_constant(constant)
             }
-            llvm_ir_parser::bitcode::operand::Operand::Function(function) => {
+            LLVMOperand::Function(function) => {
                 self.resolve_function(function.upgrade().unwrap())
             }
-            llvm_ir_parser::bitcode::operand::Operand::GlobalVariable(global_var) => {
-                self.resolve_global_variable(global_var)
-            }
-            llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => {
-                self.resolve_local_variable(local_var)
-            }
+            LLVMOperand::GlobalVariable(global_var) => self.resolve_global_variable(global_var),
+            LLVMOperand::LocalVariable(local_var) => self.resolve_local_variable(local_var),
+            LLVMOperand::Metadata(_) => todo!(),
         }
     }
 
@@ -130,6 +127,7 @@ impl LoweringPass {
                 self.resolve_static_global_variable(global_var.clone())
             }
             LLVMOperand::LocalVariable(_) => panic!(),
+            LLVMOperand::Metadata(_) => todo!(),
         }
     }
 
@@ -364,12 +362,14 @@ impl LoweringPass {
                 LLVMOperand::Function(_) => arch::WORD_SIZE,
                 LLVMOperand::GlobalVariable(global_var) => global_var.size(),
                 LLVMOperand::LocalVariable(local_var) => local_var.size(),
+                LLVMOperand::Metadata(_) => todo!(),
             };
             let alignment = match value {
                 LLVMOperand::Constant(constant) => constant.alignment(),
                 LLVMOperand::Function(_) => arch::WORD_SIZE,
                 LLVMOperand::GlobalVariable(global_var) => global_var.alignment(),
                 LLVMOperand::LocalVariable(local_var) => local_var.alignment(),
+                LLVMOperand::Metadata(_) => todo!(),
             };
 
             let operand = match value {
@@ -401,6 +401,7 @@ impl LoweringPass {
                     self.resolve_static_global_variable(global_var.clone())
                 }
                 LLVMOperand::LocalVariable(_) => panic!(),
+                LLVMOperand::Metadata(_) => todo!(),
             };
 
             let rem = offset % alignment;
@@ -430,6 +431,7 @@ impl LoweringPass {
                     self.resolve_static_global_variable(global_var.clone())
                 }
                 LLVMOperand::LocalVariable(_) => todo!(),
+                LLVMOperand::Metadata(_) => todo!(),
             })
             .collect();
         Operand::Blob(operands)
@@ -1067,7 +1069,7 @@ impl Pass for LoweringPass {
 
                             let operand = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(size, alignment));
                             match &instruction.dst_operand {
-                                llvm_ir_parser::bitcode::operand::Operand::LocalVariable(local_var) => {
+                                LLVMOperand::LocalVariable(local_var) => {
                                     self.local_var_to_operand.insert(local_var.clone(), operand.clone());
                                 }
                                 _ => panic!("Destination of alloca must be local variable!")
@@ -1203,9 +1205,14 @@ impl Pass for LoweringPass {
                             self.curr_function_mut().append_instruction(instruction);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
-                            // Skip LLVM lifetime intrinsics
                             if let LLVMOperand::Function(function) = &instruction.func {
+                                // Skip LLVM lifetime intrinsics
                                 if function.upgrade().unwrap().identifier.starts_with("llvm.lifetime") {
+                                    continue;
+                                }
+
+                                // Skip LLVM debug intrinsics
+                                if function.upgrade().unwrap().identifier.starts_with("llvm.dbg") {
                                     continue;
                                 }
                             }
@@ -1257,6 +1264,7 @@ impl Pass for LoweringPass {
                                         };
                                         parameters.push(parameter);
                                     }
+                                    LLVMOperand::Metadata(_) => todo!(),
                                 }
                             }
                             let target = match &instruction.func {
@@ -1275,7 +1283,6 @@ impl Pass for LoweringPass {
 
                             self.curr_function_mut().append_instruction(call);
                         }
-                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::DebugLoc(_) => { /* Nothing to do here! */ }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
                             let left_src = self.resolve_operand(instruction.left_src_operand.clone());
                             let right_src = self.resolve_operand(instruction.right_src_operand.clone());
