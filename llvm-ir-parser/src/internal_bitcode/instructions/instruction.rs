@@ -535,10 +535,6 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
         }
 
-        if matches!(self.instructions.last(), Some(instruction) if instruction.as_ref().is_terminator())
-        {
-            self.relative_metadata_idx = None;
-        }
         return Ok(PhantomData::default());
     }
 
@@ -763,10 +759,6 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
         }
 
-        if matches!(self.instructions.last(), Some(instruction) if instruction.as_ref().is_terminator())
-        {
-            self.relative_metadata_idx = None;
-        }
         return Ok(PhantomData::default());
     }
 }
