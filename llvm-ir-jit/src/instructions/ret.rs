@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::debug::location::Location;
 use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
@@ -11,10 +12,15 @@ use crate::instructions::operand::Operand;
 pub struct Ret {
     idx: InstructionIndex,
     operand: Option<Operand>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(f, "ret")
     }
 }
@@ -25,6 +31,7 @@ impl Ret {
         Self {
             idx: InstructionIndex::new(0),
             operand,
+            debug_loc: None,
         }
     }
 
@@ -50,6 +57,14 @@ impl LoweredInstruction for Ret {
 
     fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {

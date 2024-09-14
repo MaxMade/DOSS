@@ -8,6 +8,7 @@ use alloc::vec::Vec;
 use core::fmt::Display;
 use core::hash::Hash;
 
+use crate::debug::location::Location;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::instruction::Instruction;
@@ -59,6 +60,8 @@ pub struct Function {
     predicate_virt_regs: BTreeMap<VirtualRegister, Predicate>,
     labels: Vec<Label>,
     spill_slots: BTreeMap<PhysicalRegister, LocalSymbol>,
+
+    debug_loc: Option<Location>,
 }
 
 impl PartialEq for Function {
@@ -89,6 +92,9 @@ impl Hash for Function {
 
 impl Display for Function {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         writeln!(f, "{}:", self.identifier)?;
         for basic_block in self.regular_basic_blocks() {
             writeln!(f, "  {}:", basic_block.label())?;
@@ -125,6 +131,7 @@ impl Function {
             labels: Vec::new(),
             basic_blocks: alloc::vec![BasicBlock::ENTRY.clone(), BasicBlock::EXIT.clone()],
             spill_slots: BTreeMap::new(),
+            debug_loc: None,
         }
     }
 
