@@ -1102,9 +1102,26 @@ compile_and_execute!(atomic_fn_dbg, atomic_fn, Some("dbg"), &["foo"], 0);
 
 compile_and_execute!(atomic_fn_opt, atomic_fn, Some("opt"), &["foo"], 0);
 
+compile_and_execute!(
+    main_large_intermediate,
+    main_large_intermediate,
+    None::<&str>,
+    &["foo"],
+    0
+);
 
-compile_and_execute!(main_large_intermediate, main_large_intermediate, None::<&str>, &["foo"], 0);
+compile_and_execute!(
+    main_large_intermediate_dbg,
+    main_large_intermediate,
+    Some("dbg"),
+    &["foo"],
+    0
+);
 
-compile_and_execute!(main_large_intermediate_dbg, main_large_intermediate, Some("dbg"), &["foo"], 0);
-
-compile_and_execute!(main_large_intermediate_opt, main_large_intermediate, Some("opt"), &["foo"], 0);
+compile_and_execute!(
+    main_large_intermediate_opt,
+    main_large_intermediate,
+    Some("opt"),
+    &["foo"],
+    0
+);

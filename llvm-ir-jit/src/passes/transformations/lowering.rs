@@ -87,12 +87,8 @@ impl LoweringPass {
     /// Resolve a opearnd
     fn resolve_operand(&mut self, operand: LLVMOperand) -> Operand {
         match operand {
-            LLVMOperand::Constant(constant) => {
-                self.resolve_constant(constant)
-            }
-            LLVMOperand::Function(function) => {
-                self.resolve_function(function.upgrade().unwrap())
-            }
+            LLVMOperand::Constant(constant) => self.resolve_constant(constant),
+            LLVMOperand::Function(function) => self.resolve_function(function.upgrade().unwrap()),
             LLVMOperand::GlobalVariable(global_var) => self.resolve_global_variable(global_var),
             LLVMOperand::LocalVariable(local_var) => self.resolve_local_variable(local_var),
             LLVMOperand::Metadata(_) => todo!(),

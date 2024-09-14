@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::debug::location::Location;
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
 use crate::instructions::atomics::CompareExchange as AtomicCompareExchange;
@@ -258,6 +259,12 @@ pub trait LoweredInstruction {
     /// Set (0-based) index of instruction within the surrounding function..
     fn set_idx(&mut self, idx: InstructionIndex);
 
+    /// Get [`Location`] (if available)
+    fn get_debug_loc(&self) -> Option<&Location>;
+
+    /// Set [`Location`].
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>);
+
     /// Return `true` if an instruction is a `Terminator`.
     fn is_terminator(&self) -> bool;
 
@@ -380,6 +387,70 @@ impl LoweredInstruction for Instruction {
             Instruction::Sub(instruction) => instruction.set_idx(idx),
             Instruction::Unreachable(instruction) => instruction.set_idx(idx),
             Instruction::Shift(instruction) => instruction.set_idx(idx),
+        }
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        match self {
+            Instruction::Add(instruction) => instruction.get_debug_loc(),
+            Instruction::And(instruction) => instruction.get_debug_loc(),
+            Instruction::Xor(instruction) => instruction.get_debug_loc(),
+            Instruction::Or(instruction) => instruction.get_debug_loc(),
+            Instruction::Call(instruction) => instruction.get_debug_loc(),
+            Instruction::Cmp(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicExchange(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicCompareExchange(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicExchangeAdd(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicExchangeSub(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicLoad(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicStore(instruction) => instruction.get_debug_loc(),
+            Instruction::UDiv(instruction) => instruction.get_debug_loc(),
+            Instruction::SDiv(instruction) => instruction.get_debug_loc(),
+            Instruction::Jmp(instruction) => instruction.get_debug_loc(),
+            Instruction::Lea(instruction) => instruction.get_debug_loc(),
+            Instruction::Mov(instruction) => instruction.get_debug_loc(),
+            Instruction::MovSx(instruction) => instruction.get_debug_loc(),
+            Instruction::MovZx(instruction) => instruction.get_debug_loc(),
+            Instruction::Mul(instruction) => instruction.get_debug_loc(),
+            Instruction::CMov(instruction) => instruction.get_debug_loc(),
+            Instruction::Push(instruction) => instruction.get_debug_loc(),
+            Instruction::Pop(instruction) => instruction.get_debug_loc(),
+            Instruction::Ret(instruction) => instruction.get_debug_loc(),
+            Instruction::Sub(instruction) => instruction.get_debug_loc(),
+            Instruction::Unreachable(instruction) => instruction.get_debug_loc(),
+            Instruction::Shift(instruction) => instruction.get_debug_loc(),
+        }
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        match self {
+            Instruction::Add(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::And(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Xor(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Or(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Call(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Cmp(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicExchange(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicCompareExchange(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicExchangeAdd(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicExchangeSub(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicLoad(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicStore(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::UDiv(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::SDiv(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Jmp(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Lea(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Mov(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovSx(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovZx(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Mul(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::CMov(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Push(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Pop(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Ret(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Sub(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Unreachable(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Shift(instruction) => instruction.set_debug_loc(debug_loc),
         }
     }
 
