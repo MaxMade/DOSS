@@ -2,7 +2,6 @@
 
 #![no_std]
 #![warn(missing_docs)]
-#![feature(error_in_core)]
 
 extern crate alloc;
 
@@ -12,4 +11,5 @@ pub mod instructions;
 pub mod jit;
 pub mod passes;
 
+pub mod debug;
 mod tests;

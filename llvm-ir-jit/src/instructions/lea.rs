@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::debug::location::Location;
 use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Immediate;
@@ -22,10 +23,15 @@ pub struct Lea {
     scale: Option<Immediate>,
     /// (Optional) offset for e.g. structs.
     displacement: Option<Immediate>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for Lea {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(
             f,
             "lea {}, {} + {} * {} + {}",
@@ -56,6 +62,7 @@ impl Lea {
             index,
             scale,
             displacement,
+            debug_loc: None,
         }
     }
 
@@ -117,6 +124,14 @@ impl LoweredInstruction for Lea {
 
     fn get_idx(&self) -> InstructionIndex {
         self.idx
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 
     fn set_idx(&mut self, idx: InstructionIndex) {

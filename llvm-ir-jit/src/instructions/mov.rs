@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::debug::location::Location;
 use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
@@ -16,10 +17,15 @@ pub struct Mov {
     src: Operand,
     /// Destination operand.
     dst: Operand,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for Mov {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(f, "mov {}, {}", self.src, self.dst)
     }
 }
@@ -31,6 +37,7 @@ impl Mov {
             idx: InstructionIndex::new(0),
             src,
             dst,
+            debug_loc: None,
         }
     }
 
@@ -68,6 +75,14 @@ impl LoweredInstruction for Mov {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -98,10 +113,15 @@ pub struct MovSx {
     src: Operand,
     /// Destination operand.
     dst: Operand,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for MovSx {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(f, "movsx {}, {}", self.src, self.dst)
     }
 }
@@ -113,6 +133,7 @@ impl MovSx {
             idx: InstructionIndex::new(0),
             src,
             dst,
+            debug_loc: None,
         }
     }
 
@@ -150,6 +171,14 @@ impl LoweredInstruction for MovSx {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -180,10 +209,15 @@ pub struct MovZx {
     src: Operand,
     /// Destination operand.
     dst: Operand,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for MovZx {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(f, "movzx {}, {}", self.src, self.dst)
     }
 }
@@ -195,6 +229,7 @@ impl MovZx {
             idx: InstructionIndex::new(0),
             src,
             dst,
+            debug_loc: None,
         }
     }
 
@@ -232,6 +267,14 @@ impl LoweredInstruction for MovZx {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -266,10 +309,15 @@ pub struct CMov {
     src: Operand,
     /// Destination operand.
     dst: Operand,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for CMov {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(f, "cmov{} {}, {}", self.predicate, self.src, self.dst)
     }
 }
@@ -283,6 +331,7 @@ impl CMov {
             predicate,
             src,
             dst,
+            debug_loc: None,
         }
     }
 
@@ -338,6 +387,14 @@ impl LoweredInstruction for CMov {
 
     fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {

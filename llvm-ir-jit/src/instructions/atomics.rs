@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use crate::debug::location::Location;
 use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::Operand;
@@ -64,10 +65,15 @@ pub struct Exchange {
 
     /// Ordering
     ordering: Ordering,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for Exchange {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(f, "{} = exchange {}, {}", self.dst, self.target, self.src)
     }
 }
@@ -81,6 +87,7 @@ impl Exchange {
             dst,
             target,
             ordering,
+            debug_loc: None,
         }
     }
 
@@ -138,6 +145,14 @@ impl LoweredInstruction for Exchange {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -177,10 +192,15 @@ pub struct ExchangeAdd {
 
     /// Ordering
     ordering: Ordering,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for ExchangeAdd {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(
             f,
             "{} = exchange add {}, {}",
@@ -198,6 +218,7 @@ impl ExchangeAdd {
             dst,
             target,
             ordering,
+            debug_loc: None,
         }
     }
 
@@ -255,6 +276,14 @@ impl LoweredInstruction for ExchangeAdd {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -294,10 +323,15 @@ pub struct ExchangeSub {
 
     /// Ordering
     ordering: Ordering,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for ExchangeSub {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(
             f,
             "{} = exchange sub {}, {}",
@@ -315,6 +349,7 @@ impl ExchangeSub {
             dst,
             target,
             ordering,
+            debug_loc: None,
         }
     }
 
@@ -372,6 +407,14 @@ impl LoweredInstruction for ExchangeSub {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -407,10 +450,15 @@ pub struct Store {
 
     /// Ordering
     ordering: Ordering,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for Store {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(
             f,
             "atomic store {}, {}, {}",
@@ -427,6 +475,7 @@ impl Store {
             src,
             dst,
             ordering,
+            debug_loc: None,
         }
     }
 
@@ -474,6 +523,14 @@ impl LoweredInstruction for Store {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -507,10 +564,15 @@ pub struct Load {
 
     /// Ordering
     ordering: Ordering,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for Load {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(
             f,
             "{} = atomic load {}, {}",
@@ -527,6 +589,7 @@ impl Load {
             src,
             dst,
             ordering,
+            debug_loc: None,
         }
     }
 
@@ -574,6 +637,14 @@ impl LoweredInstruction for Load {
         self.idx = idx;
     }
 
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
         f(&self.src);
@@ -614,10 +685,15 @@ pub struct CompareExchange {
 
     /// Ordering
     ordering: Ordering,
+
+    debug_loc: Option<Location>,
 }
 
 impl Display for CompareExchange {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
         write!(
             f,
             "{} = exchange {}, {}, {}, {}",
@@ -642,6 +718,7 @@ impl CompareExchange {
             src,
             dst,
             ordering,
+            debug_loc: None,
         }
     }
 
@@ -707,6 +784,14 @@ impl LoweredInstruction for CompareExchange {
 
     fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {

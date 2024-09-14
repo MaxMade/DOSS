@@ -3,6 +3,7 @@
 use core::fmt::Display;
 use core::hash::Hash;
 
+use crate::debug::location::Location;
 use crate::instructions::instruction::InstructionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 
@@ -71,6 +72,15 @@ impl LoweredInstruction for Label {
 
     fn set_idx(&mut self, idx: InstructionIndex) {
         self.idx = idx;
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        panic!();
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        let _ = debug_loc;
+        panic!();
     }
 
     fn is_terminator(&self) -> bool {
