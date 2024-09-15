@@ -8,12 +8,15 @@ use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `DIV` instruction
 #[derive(Debug, Clone)]
 pub struct Div {
     divisor: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Div {
@@ -22,6 +25,7 @@ impl Div {
         Self {
             divisor,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -30,6 +34,7 @@ impl Div {
         Self {
             divisor,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -73,6 +78,14 @@ impl AssemblyInstruction for Div {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `IDIV` instruction
@@ -80,6 +93,8 @@ impl AssemblyInstruction for Div {
 pub struct IDiv {
     divisor: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl IDiv {
@@ -88,6 +103,7 @@ impl IDiv {
         Self {
             divisor,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -96,6 +112,7 @@ impl IDiv {
         Self {
             divisor,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -138,5 +155,13 @@ impl AssemblyInstruction for IDiv {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

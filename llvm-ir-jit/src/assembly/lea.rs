@@ -7,6 +7,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `LEA` instruction
 #[derive(Debug, Clone)]
@@ -14,6 +15,8 @@ pub struct Lea {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Lea {
@@ -23,6 +26,7 @@ impl Lea {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -32,6 +36,7 @@ impl Lea {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -64,5 +69,13 @@ impl AssemblyInstruction for Lea {
 
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

@@ -8,6 +8,7 @@ use alloc::{string::String, vec::Vec};
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// Generic abstraction
 pub trait Operand {
@@ -940,6 +941,15 @@ impl AssemblyInstruction for Label {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        panic!();
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        let _ = debug_loc;
+        panic!();
     }
 }
 

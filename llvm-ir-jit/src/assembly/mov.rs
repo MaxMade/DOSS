@@ -7,6 +7,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `MOV` instruction
 #[derive(Debug, Clone)]
@@ -14,6 +15,8 @@ pub struct Mov {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Mov {
@@ -23,6 +26,7 @@ impl Mov {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
     /// Create a new `MOV` instruction with [`Prefix`].
@@ -31,6 +35,7 @@ impl Mov {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -77,6 +82,14 @@ impl AssemblyInstruction for Mov {
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `MOVSX` instruction
@@ -85,6 +98,8 @@ pub struct MovSX {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl MovSX {
@@ -94,6 +109,7 @@ impl MovSX {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -103,6 +119,7 @@ impl MovSX {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -142,6 +159,14 @@ impl AssemblyInstruction for MovSX {
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `MOVZX` instruction
@@ -150,6 +175,8 @@ pub struct MovZX {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl MovZX {
@@ -159,6 +186,7 @@ impl MovZX {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -168,6 +196,7 @@ impl MovZX {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -207,24 +236,38 @@ impl AssemblyInstruction for MovZX {
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `MOVSB` instruction
 #[derive(Debug, Clone)]
 pub struct MovSB {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl MovSB {
     /// Create a new `MOVS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `MOVS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -258,24 +301,38 @@ impl AssemblyInstruction for MovSB {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `MOVSW` instruction
 #[derive(Debug, Clone)]
 pub struct MovSW {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl MovSW {
     /// Create a new `MOVS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `MOVS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -309,24 +366,38 @@ impl AssemblyInstruction for MovSW {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `MOVSD` instruction
 #[derive(Debug, Clone)]
 pub struct MovSD {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl MovSD {
     /// Create a new `MOVS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `MOVS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -360,24 +431,38 @@ impl AssemblyInstruction for MovSD {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `MOVSQ` instruction
 #[derive(Debug, Clone)]
 pub struct MovSQ {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl MovSQ {
     /// Create a new `MOVS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `MOVS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -411,24 +496,38 @@ impl AssemblyInstruction for MovSQ {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `STOSB` instruction
 #[derive(Debug, Clone)]
 pub struct StoSB {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl StoSB {
     /// Create a new `STOS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `STOS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -462,24 +561,38 @@ impl AssemblyInstruction for StoSB {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `STOSW` instruction
 #[derive(Debug, Clone)]
 pub struct StoSW {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl StoSW {
     /// Create a new `STOS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `STOS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -513,24 +626,37 @@ impl AssemblyInstruction for StoSW {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `STOSD` instruction
 #[derive(Debug, Clone)]
 pub struct StoSD {
     prefix: Option<Prefix>,
+    debug_loc: Option<Location>,
 }
 
 impl StoSD {
     /// Create a new `STOS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `STOS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -564,24 +690,38 @@ impl AssemblyInstruction for StoSD {
     fn get_src(&self) -> Option<Operands> {
         None
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `STOSQ` instruction
 #[derive(Debug, Clone)]
 pub struct StoSQ {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl StoSQ {
     /// Create a new `STOS` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `STOS` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -614,5 +754,13 @@ impl AssemblyInstruction for StoSQ {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

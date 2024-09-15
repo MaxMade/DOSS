@@ -1,11 +1,15 @@
 //! Lower LLVM IR to low-level internal intermediate representation.
 
+use core::mem;
+
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::debug::location::Location as DebugLocation;
+use crate::debug::state::State as DebugState;
 use crate::instructions::add::Add;
 use crate::instructions::and::And;
 use crate::instructions::atomics::CompareExchange as AtomicCompareExchange;
@@ -21,6 +25,7 @@ use crate::instructions::div::SDiv;
 use crate::instructions::div::UDiv;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
+use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::jmp::Jmp;
 use crate::instructions::lea::Lea;
 use crate::instructions::mov::CMov;
@@ -53,6 +58,9 @@ use llvm_ir_parser::bitcode::constant::ConstantRef as LLVMConstantRef;
 use llvm_ir_parser::bitcode::function::FunctionRef as LLVMFunctionRef;
 use llvm_ir_parser::bitcode::global_variable::GlobalVariableRef as LLVMGlobalVariableRef;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
+use llvm_ir_parser::bitcode::metadata::DebugInformation;
+use llvm_ir_parser::bitcode::metadata::Metadata as LLVMMetadata;
+use llvm_ir_parser::bitcode::metadata::MetadataRef as LLVMMetadataRef;
 use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 use llvm_ir_parser::bitcode::r#type::TypeRef as LLVMTypeRef;
@@ -67,6 +75,7 @@ pub struct LoweringPass {
     global_var_to_global_symbol: BTreeMap<LLVMGlobalVariableRef, GlobalSymbol>,
     local_var_to_operand: BTreeMap<LLVMLocalVariableRef, Operand>,
     functions: Vec<Function>,
+    debug_state: DebugState,
 }
 
 impl LoweringPass {
@@ -76,6 +85,7 @@ impl LoweringPass {
             global_var_to_global_symbol: BTreeMap::new(),
             local_var_to_operand: BTreeMap::new(),
             functions: Vec::new(),
+            debug_state: DebugState::new(),
         }
     }
 
@@ -991,6 +1001,74 @@ impl LoweringPass {
         }
     }
 
+    fn resolve_metadata_location(
+        &mut self,
+        jit: &JITCompiler,
+        metadata: LLVMMetadataRef,
+    ) -> DebugLocation {
+        if let LLVMMetadata::DebugLocation {
+            line,
+            column,
+            scope,
+            ..
+        } = &*metadata.as_ref()
+        {
+            let scope = jit.bitcode.get_metadata_by_id(*scope);
+            if let LLVMMetadata::Subprogram { file, .. } = &*scope.as_ref() {
+                let file = jit.bitcode.get_metadata_by_id(file.unwrap());
+                if let LLVMMetadata::File {
+                    file, directory, ..
+                } = &*file.as_ref()
+                {
+                    if let (
+                        LLVMMetadata::String { string: directory },
+                        LLVMMetadata::String { string: file },
+                    ) = (&*directory.as_ref(), &*file.as_ref())
+                    {
+                        let file = alloc::format!("{}/{}", directory, file);
+                        return self.debug_state.create_location(file, *line, *column);
+                    }
+                }
+            }
+
+            if let LLVMMetadata::LexicalBlock { file, .. } = &*scope.as_ref() {
+                let file = jit.bitcode.get_metadata_by_id(file.unwrap());
+                if let LLVMMetadata::File {
+                    file, directory, ..
+                } = &*file.as_ref()
+                {
+                    if let (
+                        LLVMMetadata::String { string: directory },
+                        LLVMMetadata::String { string: file },
+                    ) = (&*directory.as_ref(), &*file.as_ref())
+                    {
+                        let file = alloc::format!("{}/{}", directory, file);
+                        return self.debug_state.create_location(file, *line, *column);
+                    }
+                }
+            }
+        }
+
+        if let LLVMMetadata::Subprogram { scope, line, .. } = &*metadata.as_ref() {
+            let scope = jit.bitcode.get_metadata_by_id(*scope);
+            if let LLVMMetadata::File {
+                file, directory, ..
+            } = &*scope.as_ref()
+            {
+                if let (
+                    LLVMMetadata::String { string: directory },
+                    LLVMMetadata::String { string: file },
+                ) = (&*directory.as_ref(), &*file.as_ref())
+                {
+                    let file = alloc::format!("{}/{}", directory, file);
+                    return self.debug_state.create_location(file, *line, 0);
+                }
+            }
+        }
+
+        panic!("Unsupported location metadata: {}", metadata);
+    }
+
     fn curr_function_mut(&mut self) -> &mut Function {
         self.functions.last_mut().unwrap()
     }
@@ -1023,6 +1101,13 @@ impl Pass for LoweringPass {
             self.curr_function_mut()
                 .mark_as_global(function.visibility == LLVMVisibilityCode::Default);
 
+            // Update debugging location
+            if let Some(metadata) = &function.metadata {
+                let metadata = jit.bitcode.get_metadata_by_id(*metadata);
+                let debug_location = self.resolve_metadata_location(jit, metadata);
+                self.curr_function_mut().set_debug_loc(Some(debug_location));
+            }
+
             // Mark function as (if necessary)
             self.curr_function_mut().mark_as_variadic(function.variadic);
 
@@ -1047,7 +1132,7 @@ impl Pass for LoweringPass {
             }
 
             //
-            // Step 2.1: Lower instructions
+            // Step 2: Lower instructions
             //
             log::debug!("Lower instructions");
             for basic_block in function.basic_blocks.iter() {
@@ -1058,6 +1143,13 @@ impl Pass for LoweringPass {
                 self.curr_function_mut().create_basic_block(label);
 
                 for instruction in basic_block.instructions.iter() {
+                    let location = match instruction.get_debug_info() {
+                        Some(debug_info) => {
+                            Some(self.resolve_metadata_location(jit, debug_info.clone()))
+                        }
+                        None => None,
+                    };
+
                     match &*instruction.as_ref() {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Alloca(instruction) => {
                             let size = instruction.ty.as_ref().size() as u32;
@@ -1084,7 +1176,7 @@ impl Pass for LoweringPass {
                                 dst => dst,
                             };
 
-                            let mov = Instruction::Mov(Mov::new(src, dst));
+                            let mut mov = Instruction::Mov(Mov::new(src, dst));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -1092,6 +1184,7 @@ impl Pass for LoweringPass {
                                 mov
                             );
 
+                            mov.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(mov);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
@@ -1103,85 +1196,94 @@ impl Pass for LoweringPass {
 
                             match (src, dst) {
                                 (Operand::LocalSymbol(src), Operand::VirtualRegister(dst)) => {
-                                    let mov = Instruction::Mov(Mov::new(Operand::LocalSymbol(src), Operand::VirtualRegister(dst)));
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::LocalSymbol(src), Operand::VirtualRegister(dst)));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
                                         mov
                                     );
 
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                 }
                                 (Operand::VirtualRegisterIndirect(src), Operand::VirtualRegister(dst)) => {
-                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(src), Operand::VirtualRegister(dst)));
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(src), Operand::VirtualRegister(dst)));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
                                         mov
                                     );
 
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                 }
                                 (Operand::LocalSymbol(src), Operand::VirtualRegisterPair(dst_a, dst_b)) => {
                                     let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
-                                    let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src.clone()), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(0))));
+                                    let mut lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src.clone()), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(0))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         lea
                                     );
+                                    lea.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(lea);
 
-                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_a.size() as u32}), Operand::VirtualRegister(dst_a.clone())));
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_a.size() as u32}), Operand::VirtualRegister(dst_a.clone())));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
 
                                     let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
-                                    let lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
+                                    let mut lea = Instruction::Lea(Lea::new(Operand::LocalSymbol(src), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         lea
                                     );
+                                    lea.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(lea);
 
-                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                 }
                                 (Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src, size}), Operand::VirtualRegisterPair(dst_a, dst_b)) => {
                                     assert!(size as usize == dst_a.size() + dst_b.size());
-                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src.clone(), size: dst_a.size() as u32}), Operand::VirtualRegister(dst_a.clone())));
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src.clone(), size: dst_a.size() as u32}), Operand::VirtualRegister(dst_a.clone())));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
 
                                     let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
-                                    let lea = Instruction::Lea(Lea::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src, size}), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
+                                    let mut lea = Instruction::Lea(Lea::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: src, size}), Operand::VirtualRegister(tmp.clone()), None, None, Some(Immediate::Imm8(dst_a.size() as u8))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         lea
                                     );
+                                    lea.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(lea);
 
-                                    let mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegisterIndirect(VirtualRegisterIndirect{virt_reg: tmp, size: dst_b.size() as u32}), Operand::VirtualRegister(dst_b.clone())));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                 }
                                 (src, dst) => panic!("Unexpected source/destination combination for MOV: {}/{} ({})", src, dst, instruction),
@@ -1190,7 +1292,7 @@ impl Pass for LoweringPass {
 
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
                             let operand = ret.operand.as_ref().map(|operand| self.resolve_operand(operand.clone()));
-                            let instruction = Instruction::Ret(Ret::new(operand));
+                            let mut instruction = Instruction::Ret(Ret::new(operand));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -1198,6 +1300,7 @@ impl Pass for LoweringPass {
                                 instruction
                             );
 
+                            instruction.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(instruction);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Call(instruction) => {
@@ -1221,12 +1324,13 @@ impl Pass for LoweringPass {
                                         // Generate immediate mov instruction
                                         let src = self.resolve_operand(LLVMOperand::Function(func.clone()));
                                         let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
-                                        let lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
+                                        let mut lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
                                         log::trace!(
                                             "Lowered '{}' to '{}' (as preparation)",
                                             instruction,
                                             lea
                                         );
+                                        lea.set_debug_loc(location.clone());
                                         self.curr_function_mut().append_instruction(lea);
                                         parameters.push(dst);
                                     }
@@ -1238,18 +1342,19 @@ impl Pass for LoweringPass {
                                         let parameter = self.resolve_operand(parameter.clone());
                                         let parameter = match parameter {
                                             Operand::LocalSymbol(_) => {
-                                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
-                                                    let src = parameter;
+                                                let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
+                                                let src = parameter;
 
-                                                    // Generate immediate mov instruction
-                                                    let lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
-                                                    log::trace!(
-                                                        "Lowered '{}' to '{}' (as preparation)",
-                                                        instruction,
-                                                        lea
-                                                    );
-                                                    self.curr_function_mut().append_instruction(lea);
-                                                    dst
+                                                // Generate immediate mov instruction
+                                                let mut lea = Instruction::Lea(Lea::new(src, dst.clone(), None, None, None));
+                                                log::trace!(
+                                                    "Lowered '{}' to '{}' (as preparation)",
+                                                    instruction,
+                                                    lea
+                                                );
+                                                lea.set_debug_loc(location.clone());
+                                                self.curr_function_mut().append_instruction(lea);
+                                                dst
                                             }
                                             Operand::GlobalSymbol(_) => todo!(),
                                             Operand::FunctionSymbol(_) => todo!(),
@@ -1270,13 +1375,14 @@ impl Pass for LoweringPass {
                             let dst = instruction.dst_operand.clone().map(|operand| self.resolve_operand(operand));
 
                             // Generate call instruction
-                            let call = Instruction::Call(Call::new(parameters.into_iter(), target, dst));
+                            let mut call = Instruction::Call(Call::new(parameters.into_iter(), target, dst));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
                                 call
                             );
 
+                            call.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(call);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
@@ -1302,13 +1408,14 @@ impl Pass for LoweringPass {
                             self.curr_function_mut().mark_as_flag(VirtualRegister::try_from(dst.clone()).unwrap(), predicate.clone());
 
                             // Generate cmp instruction
-                            let cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst, predicate));
+                            let mut cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst, predicate));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
                                 cmp
                             );
 
+                            cmp.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(cmp);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Br(instruction) => {
@@ -1316,13 +1423,14 @@ impl Pass for LoweringPass {
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
 
                                 // Generate jmp instruction
-                                let jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(label)));
+                                let mut jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(label)));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     jmp
                                 );
 
+                                jmp.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(jmp);
                                 continue;
                             } else if let (Some(condition), Some(true_basic_block_id), Some(false_basic_block_id)) = (instruction.condition.clone(), instruction.if_true_dst_label, instruction.if_false_dst_label) {
@@ -1331,21 +1439,23 @@ impl Pass for LoweringPass {
                                 let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
 
                                 // Generate first jmp instruction
-                                let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, Predicate::True));
+                                let mut jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, Predicate::True));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     jmp
                                 );
+                                jmp.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(jmp);
 
                                 // Generate second jmp instruction
-                                let jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(false_label)));
+                                let mut jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(false_label)));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     jmp
                                 );
+                                jmp.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(jmp);
                                 continue;
                             }
@@ -1359,12 +1469,13 @@ impl Pass for LoweringPass {
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                let sdiv = Instruction::SDiv(SDiv::new(dividend, divisor, quotient, remainder));
+                                let mut sdiv = Instruction::SDiv(SDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     sdiv
                                 );
+                                sdiv.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(sdiv);
                                 continue;
 
@@ -1374,12 +1485,13 @@ impl Pass for LoweringPass {
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                let udiv = Instruction::UDiv(UDiv::new(dividend, divisor, quotient, remainder));
+                                let mut udiv = Instruction::UDiv(UDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     udiv
                                 );
+                                udiv.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(udiv);
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
@@ -1388,12 +1500,13 @@ impl Pass for LoweringPass {
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                let sdiv = Instruction::SDiv(SDiv::new(dividend, divisor, quotient, remainder));
+                                let mut sdiv = Instruction::SDiv(SDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     sdiv
                                 );
+                                sdiv.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(sdiv);
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
@@ -1402,12 +1515,13 @@ impl Pass for LoweringPass {
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
-                                let udiv = Instruction::UDiv(UDiv::new(dividend, divisor, quotient, remainder));
+                                let mut udiv = Instruction::UDiv(UDiv::new(dividend, divisor, quotient, remainder));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     udiv
                                 );
+                                udiv.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(udiv);
                                 continue;
                             }
@@ -1416,12 +1530,13 @@ impl Pass for LoweringPass {
                             let src = self.resolve_operand(instruction.left_src_operand.clone());
 
                             // Generate immediate mov instruction
-                            let mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                            let mut mov = Instruction::Mov(Mov::new(src, dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}' (as preparation)",
                                 instruction,
                                 mov
                             );
+                            mov.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(mov);
 
                             let src = self.resolve_operand(instruction.right_src_operand.clone());
@@ -1429,32 +1544,35 @@ impl Pass for LoweringPass {
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
                                     // Generate add instruction
-                                    let add = Instruction::Add(Add::new(src, dst.clone() ));
+                                    let mut add = Instruction::Add(Add::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         add
                                     );
+                                    add.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(add);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sub => {
                                     // Generate add instruction
-                                    let sub = Instruction::Sub(Sub::new(src, dst.clone() ));
+                                    let mut sub = Instruction::Sub(Sub::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         sub
                                     );
+                                    sub.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(sub);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Mul => {
                                     // Generate add instruction
-                                    let mul = Instruction::Mul(Mul::new(src, dst.clone()));
+                                    let mut mul = Instruction::Mul(Mul::new(src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         mul
                                     );
+                                    mul.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mul);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv => panic!("Udiv requires special handling due to being three-address instruction"),
@@ -1463,74 +1581,81 @@ impl Pass for LoweringPass {
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem => panic!("Urem requires special handling due to being three-address instruction"),
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Shl => {
                                     // Generate shift instruction
-                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Left, src, dst.clone()));
+                                    let mut shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Left, src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         shift
                                     );
+                                    shift.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(shift);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Lshr => {
                                     // Generate shift instruction
-                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Right, src, dst.clone()));
+                                    let mut shift = Instruction::Shift(Shift::new(shift::Mode::Logical, shift::Direction::Right, src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         shift
                                     );
+                                    shift.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(shift);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Ashr => {
                                     // Generate shift instruction
-                                    let shift = Instruction::Shift(Shift::new(shift::Mode::Arithmtic, shift::Direction::Right, src, dst.clone()));
+                                    let mut shift = Instruction::Shift(Shift::new(shift::Mode::Arithmtic, shift::Direction::Right, src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         shift
                                     );
+                                    shift.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(shift);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::And => {
                                     // Generate and instruction
-                                    let and = Instruction::And(And::new(src, dst.clone() ));
+                                    let mut and = Instruction::And(And::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         and
                                     );
+                                    and.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(and);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Or => {
                                     // Generate and instruction
-                                    let and = Instruction::Or(Or::new(src, dst.clone() ));
+                                    let mut and = Instruction::Or(Or::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         and
                                     );
+                                    and.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(and);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Xor => {
                                     // Generate and instruction
-                                    let and = Instruction::Xor(Xor::new(src, dst.clone() ));
+                                    let mut and = Instruction::Xor(Xor::new(src, dst.clone() ));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         and
                                     );
+                                    and.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(and);
                                 }
                             }
 
                             if matches!(instruction.dst_operand.typed().as_ref(), LLVMType::Integer { width } if *width == 1) {
-                                    let and = Instruction::And(And::new(Operand::Immediate(Immediate::Imm8(1)), dst));
-                                    log::trace!(
-                                        "Lowered '{}' to '{}' (as postprocessing)",
-                                        instruction,
-                                        and
-                                    );
-                                    self.curr_function_mut().append_instruction(and);
+                                let mut and = Instruction::And(And::new(Operand::Immediate(Immediate::Imm8(1)), dst));
+                                log::trace!(
+                                    "Lowered '{}' to '{}' (as postprocessing)",
+                                    instruction,
+                                    and
+                                );
+                                and.set_debug_loc(location.clone());
+                                self.curr_function_mut().append_instruction(and);
                             }
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
@@ -1542,20 +1667,22 @@ impl Pass for LoweringPass {
                                     let tmp = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(instruction.src_operand.size() as u32, instruction.src_operand.alignment() as u32));
 
                                     // Generate mov instructions
-                                    let mov0 = Instruction::Mov(Mov::new(src.clone(), tmp.clone()));
+                                    let mut mov0 = Instruction::Mov(Mov::new(src.clone(), tmp.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         mov0
                                     );
+                                    mov0.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov0);
 
-                                    let mov1 = Instruction::Mov(Mov::new(tmp.clone(), dst.clone()));
+                                    let mut mov1 = Instruction::Mov(Mov::new(tmp.clone(), dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         mov1
                                     );
+                                    mov1.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov1);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
@@ -1571,27 +1698,29 @@ impl Pass for LoweringPass {
                                     // i8 y` will effectively result in `zext i8 x, i8 y` aka. a
                                     // normal `mov` instruction.
                                     if src_size == dst_size {
-                                        let mov = Instruction::Mov(Mov::new(src, dst ));
+                                        let mut mov = Instruction::Mov(Mov::new(src, dst ));
                                         log::trace!(
                                             "Lowered '{}' to '{}'",
                                             instruction,
                                             mov
-                                            );
+                                        );
 
+                                        mov.set_debug_loc(location.clone());
                                         self.curr_function_mut().append_instruction(mov);
                                         continue;
                                     }
 
                                     if src_size < 4 {
 
-                                        let mov = Instruction::MovZx(MovZx::new(src, dst ));
+                                        let mut mov = Instruction::MovZx(MovZx::new(src, dst ));
 
                                         log::trace!(
                                             "Lowered '{}' to '{}'",
                                             instruction,
                                             mov
-                                            );
+                                        );
 
+                                        mov.set_debug_loc(location.clone());
                                         self.curr_function_mut().append_instruction(mov);
                                     } else {
                                         let size = usize::max(src_size, dst_size);
@@ -1606,31 +1735,34 @@ impl Pass for LoweringPass {
                                             8 => Operand::Immediate(Immediate::Imm64(0)),
                                             _ => panic!(),
                                         };
-                                        let mov = Instruction::Mov(Mov::new(zero, tmp.clone() ));
+                                        let mut mov = Instruction::Mov(Mov::new(zero, tmp.clone() ));
                                         log::trace!(
                                             "Lowered '{}' to '{}'",
                                             instruction,
                                             mov
-                                            );
+                                        );
 
+                                        mov.set_debug_loc(location.clone());
                                         self.curr_function_mut().append_instruction(mov);
 
-                                        let mov = Instruction::Mov(Mov::new(src, tmp.clone() ));
+                                        let mut mov = Instruction::Mov(Mov::new(src, tmp.clone() ));
                                         log::trace!(
                                             "Lowered '{}' to '{}'",
                                             instruction,
                                             mov
-                                            );
+                                        );
 
+                                        mov.set_debug_loc(location.clone());
                                         self.curr_function_mut().append_instruction(mov);
 
-                                        let mov = Instruction::Mov(Mov::new(tmp, dst ));
+                                        let mut mov = Instruction::Mov(Mov::new(tmp, dst ));
                                         log::trace!(
                                             "Lowered '{}' to '{}'",
                                             instruction,
                                             mov
-                                            );
+                                        );
 
+                                        mov.set_debug_loc(location.clone());
                                         self.curr_function_mut().append_instruction(mov);
                                     }
                                 }
@@ -1638,7 +1770,7 @@ impl Pass for LoweringPass {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    let mov = Instruction::MovSx(MovSx::new(src, dst ));
+                                    let mut mov = Instruction::MovSx(MovSx::new(src, dst ));
 
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
@@ -1646,6 +1778,7 @@ impl Pass for LoweringPass {
                                         mov
                                     );
 
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::FpToUi => {
@@ -1677,7 +1810,7 @@ impl Pass for LoweringPass {
                                         panic!();
                                     }
 
-                                    let lowered = match src {
+                                    let mut lowered = match src {
                                         Operand::LocalSymbol(_) | Operand::GlobalSymbol(_) | Operand::FunctionSymbol(_) => {
                                             Instruction::Lea(Lea::new(src, dst, None, None, None))
                                         }
@@ -1691,6 +1824,7 @@ impl Pass for LoweringPass {
                                         instruction,
                                         lowered
                                     );
+                                    lowered.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(lowered);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
@@ -1704,7 +1838,7 @@ impl Pass for LoweringPass {
                                         panic!();
                                     }
 
-                                    let lowered = match src {
+                                    let mut lowered = match src {
                                         Operand::LocalSymbol(_) | Operand::GlobalSymbol(_) | Operand::FunctionSymbol(_) => {
                                             Instruction::Lea(Lea::new(src, dst, None, None, None))
                                         }
@@ -1718,6 +1852,7 @@ impl Pass for LoweringPass {
                                         instruction,
                                         lowered
                                     );
+                                    lowered.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(lowered);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::BitCast => todo!(),
@@ -1761,39 +1896,43 @@ impl Pass for LoweringPass {
                                     .allocate_virtual_register(arch::WORD_SIZE as u32));
 
                                 // Generate cmp instruction
-                                let cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone(), Predicate::Eq));
+                                let mut cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone(), Predicate::Eq));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     cmp
                                 );
 
+                                cmp.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(cmp);
 
                                 // Generate jmp instruction
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
-                                let jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(label), dst, Predicate::Eq ));
+                                let mut jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(label), dst, Predicate::Eq ));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
                                     jmp
                                 );
 
+                                jmp.set_debug_loc(location.clone());
                                 self.curr_function_mut().append_instruction(jmp);
                             }
 
                             // Generate jmp instruction
                             let label = basic_block_id_to_label.get(&instruction.default_label).unwrap().clone();
-                            let jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(label)));
+                            let mut jmp = Instruction::Jmp(Jmp::new_unconditional(Operand::Label(label)));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
                                 jmp
                             );
 
+                            jmp.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(jmp);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Unreachable(_) => {
+                            Instruction::Unreachable(Unreachable::new()).set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(Instruction::Unreachable(Unreachable::new()));
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(select) => {
@@ -1804,12 +1943,13 @@ impl Pass for LoweringPass {
                                 Operand::Immediate(imm) => {
                                     let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.true_operand.size() as u32));
                                     let src = Operand::Immediate(imm);
-                                    let mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                                    let mut mov = Instruction::Mov(Mov::new(src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         select,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                     dst
                                 }
@@ -1819,32 +1959,35 @@ impl Pass for LoweringPass {
                                 Operand::Immediate(imm) => {
                                     let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.false_operand.size() as u32));
                                     let src = Operand::Immediate(imm);
-                                    let mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                                    let mut mov = Instruction::Mov(Mov::new(src, dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         select,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                     dst
                                 }
                                 operand => operand,
                             };
 
-                            let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::True, true_src.clone(), dst.clone()));
+                            let mut cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::True, true_src.clone(), dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 select,
                                 cmov
                             );
+                            cmov.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(cmov);
 
-                            let cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::False, false_src, dst.clone()));
+                            let mut cmov = Instruction::CMov(CMov::new(condition.clone(), Predicate::False, false_src, dst.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 select,
                                 cmov
                             );
+                            cmov.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(cmov);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => {
@@ -1884,34 +2027,35 @@ impl Pass for LoweringPass {
                             todo!();
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => {
-                                let src = match self.resolve_operand(instruction.src_operand.clone()) {
-                                    Operand::VirtualRegister(operand) => {
-                                        let virtual_reg_indirect= VirtualRegisterIndirect {
-                                            virt_reg: operand,
-                                            size: instruction.next_value.size() as u32,
-                                        };
-                                        Operand::VirtualRegisterIndirect(virtual_reg_indirect)
-                                    }
-                                    _ => todo!(),
-                                };
-                                let expected = self.resolve_operand(instruction.expected_value.clone());
-                                let desired = self.resolve_operand(instruction.next_value.clone());
-                                let dst = self.resolve_operand(instruction.dst_operand.clone());
-                                // XXX: Hacky way to simplify ordering constraints
-                                let failure_ordering = Self::reslove_ordering(instruction.failure_ordering);
-                                let success_ordering = Self::reslove_ordering(instruction.success_ordering);
-                                let ordering = match success_ordering == failure_ordering {
-                                    true => success_ordering,
-                                    false => Ordering::SeqentialConsistency,
-                                };
+                            let src = match self.resolve_operand(instruction.src_operand.clone()) {
+                                Operand::VirtualRegister(operand) => {
+                                    let virtual_reg_indirect= VirtualRegisterIndirect {
+                                        virt_reg: operand,
+                                        size: instruction.next_value.size() as u32,
+                                    };
+                                    Operand::VirtualRegisterIndirect(virtual_reg_indirect)
+                                }
+                                _ => todo!(),
+                            };
+                            let expected = self.resolve_operand(instruction.expected_value.clone());
+                            let desired = self.resolve_operand(instruction.next_value.clone());
+                            let dst = self.resolve_operand(instruction.dst_operand.clone());
+                            // XXX: Hacky way to simplify ordering constraints
+                            let failure_ordering = Self::reslove_ordering(instruction.failure_ordering);
+                            let success_ordering = Self::reslove_ordering(instruction.success_ordering);
+                            let ordering = match success_ordering == failure_ordering {
+                                true => success_ordering,
+                                false => Ordering::SeqentialConsistency,
+                            };
 
-                                let cmpxchg = Instruction::AtomicCompareExchange(AtomicCompareExchange::new(dst, src, expected, desired, ordering));
-                                log::trace!(
-                                    "Lowered '{}' to '{}'",
-                                    instruction,
-                                    cmpxchg
-                                );
-                                self.curr_function_mut().append_instruction(cmpxchg);
+                            let mut cmpxchg = Instruction::AtomicCompareExchange(AtomicCompareExchange::new(dst, src, expected, desired, ordering));
+                            log::trace!(
+                                "Lowered '{}' to '{}'",
+                                instruction,
+                                cmpxchg
+                            );
+                            cmpxchg.set_debug_loc(location.clone());
+                            self.curr_function_mut().append_instruction(cmpxchg);
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(instruction) => {
                             match instruction.opcode {
@@ -1932,21 +2076,23 @@ impl Pass for LoweringPass {
                                     let next_value = self.resolve_operand(instruction.next_value.clone());
 
                                     // Generate immediate mov instruction
-                                    let mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
+                                    let mut mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                     let next_value = dst.clone();
 
-                                    let exchange = Instruction::AtomicExchange(AtomicExchange::new(src, next_value, dst, ordering));
+                                    let mut exchange = Instruction::AtomicExchange(AtomicExchange::new(src, next_value, dst, ordering));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         exchange
                                     );
+                                    exchange.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(exchange);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Add => {
@@ -1966,21 +2112,23 @@ impl Pass for LoweringPass {
                                     let next_value = self.resolve_operand(instruction.next_value.clone());
 
                                     // Generate immediate mov instruction
-                                    let mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
+                                    let mut mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                     let next_value = dst.clone();
 
-                                    let exchange_add = Instruction::AtomicExchangeAdd(AtomicExchangeAdd::new(src, next_value, dst, ordering));
+                                    let mut exchange_add = Instruction::AtomicExchangeAdd(AtomicExchangeAdd::new(src, next_value, dst, ordering));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         exchange_add
                                     );
+                                    exchange_add.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(exchange_add);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Sub => {
@@ -2000,21 +2148,23 @@ impl Pass for LoweringPass {
                                     let next_value = self.resolve_operand(instruction.next_value.clone());
 
                                     // Generate immediate mov instruction
-                                    let mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
+                                    let mut mov = Instruction::Mov(Mov::new(next_value.clone(), dst.clone()));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
                                         mov
                                     );
+                                    mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                     let next_value = dst.clone();
 
-                                    let exchange_sub = Instruction::AtomicExchangeSub(AtomicExchangeSub::new(src, next_value, dst, ordering));
+                                    let mut exchange_sub = Instruction::AtomicExchangeSub(AtomicExchangeSub::new(src, next_value, dst, ordering));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         instruction,
                                         exchange_sub
                                     );
+                                    exchange_sub.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(exchange_sub);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::And => todo!(),
@@ -2039,7 +2189,7 @@ impl Pass for LoweringPass {
                             };
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                            let atomic_load = Instruction::AtomicLoad(AtomicLoad::new(src, dst, ordering));
+                            let mut atomic_load = Instruction::AtomicLoad(AtomicLoad::new(src, dst, ordering));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -2047,6 +2197,7 @@ impl Pass for LoweringPass {
                                 atomic_load
                             );
 
+                            atomic_load.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(atomic_load);
 
                         }
@@ -2058,7 +2209,7 @@ impl Pass for LoweringPass {
                                 dst => dst,
                             };
 
-                            let atomic_store = Instruction::AtomicStore(AtomicStore::new(src, dst, ordering));
+                            let mut atomic_store = Instruction::AtomicStore(AtomicStore::new(src, dst, ordering));
 
                             log::trace!(
                                 "Lowered '{}' to '{}'",
@@ -2066,6 +2217,7 @@ impl Pass for LoweringPass {
                                 atomic_store
                             );
 
+                            atomic_store.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(atomic_store);
                         }
                     }
@@ -2111,6 +2263,8 @@ impl Pass for LoweringPass {
         while let Some((_, global_symbol)) = self.global_var_to_global_symbol.pop_first() {
             jit.add_global_symbol(global_symbol);
         }
+
+        mem::swap(&mut jit.debug_state, &mut self.debug_state);
 
         Ok(())
     }

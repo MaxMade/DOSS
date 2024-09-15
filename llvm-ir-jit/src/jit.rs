@@ -11,8 +11,9 @@ use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
 use crate::assembly::function::Function as AsmFunction;
-use crate::assembly::instruction::Instruction as AsmInstruction;
+use crate::assembly::instruction::{AssemblyInstruction, Instruction as AsmInstruction};
 use crate::assembly::operand::{Operands, Symbol as AsmSymbol};
+use crate::debug::state::State as DebugState;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
@@ -57,6 +58,9 @@ pub struct JITCompiler {
 
     /// Generated assembler
     pub(crate) assembly_global_symbols: BTreeSet<AsmSymbol>,
+
+    /// State of the debugging information.
+    pub(crate) debug_state: DebugState,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -91,6 +95,7 @@ impl<'a> JITCompiler {
             lifetimes: BTreeMap::new(),
             assembly_functions: BTreeSet::new(),
             assembly_global_symbols: BTreeSet::new(),
+            debug_state: DebugState::new(),
         }
     }
 
@@ -484,6 +489,11 @@ impl<'a> JITCompiler {
 
     /// Dump assembler (in AT&T syntax).
     pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
+        // Dump debug locations
+        for (file_name, file_no) in self.debug_state.files() {
+            writeln!(writer, ".file {} \"{}\"", file_no, file_name).unwrap();
+        }
+
         // Dump globally visible functions
         for function in self.lowered_functions.iter() {
             if function.is_global() {
@@ -502,6 +512,9 @@ impl<'a> JITCompiler {
         // Dump functions
         writeln!(writer, ".text").unwrap();
         for func in self.assembly_functions.iter() {
+            if let Some(debug_loc) = func.get_debug_loc() {
+                writeln!(writer, "{}", debug_loc).unwrap();
+            }
             writeln!(writer, "{}:", func.identifier()).unwrap();
 
             for basic_block in func.basic_blocks() {
@@ -510,7 +523,10 @@ impl<'a> JITCompiler {
                         AsmInstruction::Label(_) => {
                             writeln!(writer, "  {}:", instruction).unwrap();
                         }
-                        _ => {
+                        instruction => {
+                            if let Some(debug_loc) = instruction.get_debug_loc() {
+                                writeln!(writer, "    {}", debug_loc).unwrap();
+                            }
                             writeln!(writer, "    {}", instruction).unwrap();
                         }
                     }

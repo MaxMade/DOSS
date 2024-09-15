@@ -6,6 +6,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::assembly::basic_block::BasicBlock;
+use crate::debug::location::Location;
 
 /// Function containing assembly instructions.
 #[derive(Debug, Clone)]
@@ -13,6 +14,7 @@ pub struct Function {
     identifier: String,
     global: bool,
     basic_blocks: Vec<BasicBlock>,
+    debug_loc: Option<Location>,
 }
 
 impl Borrow<String> for Function {
@@ -54,6 +56,7 @@ impl Function {
             identifier,
             global,
             basic_blocks: Vec::new(),
+            debug_loc: None,
         }
     }
 
@@ -80,5 +83,15 @@ impl Function {
     /// Append a new `basic_block`.
     pub fn append_basic_block(&mut self, basic_block: BasicBlock) {
         self.basic_blocks.push(basic_block);
+    }
+
+    /// Get [`Location`] (if available).
+    pub fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    /// Set [`Location`].
+    pub fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }
