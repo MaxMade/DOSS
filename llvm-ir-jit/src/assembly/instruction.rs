@@ -47,6 +47,7 @@ use crate::assembly::sub::Sub;
 use crate::assembly::xadd::XAdd;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
+use crate::debug::location::Location;
 
 use super::status_flags::StatusFlags;
 
@@ -205,6 +206,12 @@ pub trait AssemblyInstruction {
     /// Get required flags.
     fn requires_flags(&self) -> StatusFlags;
 
+    /// Get [`Location`] (if available).
+    fn get_debug_loc(&self) -> Option<&Location>;
+
+    /// Set [`Location`].
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>);
+
     /// Get condtion.
     fn get_condition(&self) -> Option<Condition>;
 
@@ -313,6 +320,106 @@ impl AssemblyInstruction for Instruction {
             Instruction::XChg(instruction) => instruction.requires_flags(),
             Instruction::XAdd(instruction) => instruction.requires_flags(),
             Instruction::CmpXChg(instruction) => instruction.requires_flags(),
+        }
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        match self {
+            Instruction::Label(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Add(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::And(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Call(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Cmp(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::CWD(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::CDQ(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::CQO(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Div(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::IDiv(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::IMul(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Jmp(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Int(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Int0(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Int1(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Int3(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Lea(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MFence(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Mov(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovSX(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovZX(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::CMov(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovSB(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovSW(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovSD(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::MovSQ(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::StoSB(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::StoSW(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::StoSD(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::StoSQ(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Or(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Xor(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Pop(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Neg(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Push(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Ret(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Sub(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::SAL(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::SAR(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::SetCC(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::SHL(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::SHR(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::XChg(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::XAdd(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::CmpXChg(instruction) => instruction.set_debug_loc(debug_loc),
+        }
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        match self {
+            Instruction::Label(instruction) => instruction.get_debug_loc(),
+            Instruction::Add(instruction) => instruction.get_debug_loc(),
+            Instruction::And(instruction) => instruction.get_debug_loc(),
+            Instruction::Call(instruction) => instruction.get_debug_loc(),
+            Instruction::Cmp(instruction) => instruction.get_debug_loc(),
+            Instruction::CWD(instruction) => instruction.get_debug_loc(),
+            Instruction::CDQ(instruction) => instruction.get_debug_loc(),
+            Instruction::CQO(instruction) => instruction.get_debug_loc(),
+            Instruction::Div(instruction) => instruction.get_debug_loc(),
+            Instruction::IDiv(instruction) => instruction.get_debug_loc(),
+            Instruction::IMul(instruction) => instruction.get_debug_loc(),
+            Instruction::Jmp(instruction) => instruction.get_debug_loc(),
+            Instruction::Int(instruction) => instruction.get_debug_loc(),
+            Instruction::Int0(instruction) => instruction.get_debug_loc(),
+            Instruction::Int1(instruction) => instruction.get_debug_loc(),
+            Instruction::Int3(instruction) => instruction.get_debug_loc(),
+            Instruction::Lea(instruction) => instruction.get_debug_loc(),
+            Instruction::MFence(instruction) => instruction.get_debug_loc(),
+            Instruction::Mov(instruction) => instruction.get_debug_loc(),
+            Instruction::MovSX(instruction) => instruction.get_debug_loc(),
+            Instruction::MovZX(instruction) => instruction.get_debug_loc(),
+            Instruction::CMov(instruction) => instruction.get_debug_loc(),
+            Instruction::MovSB(instruction) => instruction.get_debug_loc(),
+            Instruction::MovSW(instruction) => instruction.get_debug_loc(),
+            Instruction::MovSD(instruction) => instruction.get_debug_loc(),
+            Instruction::MovSQ(instruction) => instruction.get_debug_loc(),
+            Instruction::StoSB(instruction) => instruction.get_debug_loc(),
+            Instruction::StoSW(instruction) => instruction.get_debug_loc(),
+            Instruction::StoSD(instruction) => instruction.get_debug_loc(),
+            Instruction::StoSQ(instruction) => instruction.get_debug_loc(),
+            Instruction::Or(instruction) => instruction.get_debug_loc(),
+            Instruction::Xor(instruction) => instruction.get_debug_loc(),
+            Instruction::Pop(instruction) => instruction.get_debug_loc(),
+            Instruction::Neg(instruction) => instruction.get_debug_loc(),
+            Instruction::Push(instruction) => instruction.get_debug_loc(),
+            Instruction::Ret(instruction) => instruction.get_debug_loc(),
+            Instruction::Sub(instruction) => instruction.get_debug_loc(),
+            Instruction::SAL(instruction) => instruction.get_debug_loc(),
+            Instruction::SAR(instruction) => instruction.get_debug_loc(),
+            Instruction::SetCC(instruction) => instruction.get_debug_loc(),
+            Instruction::SHL(instruction) => instruction.get_debug_loc(),
+            Instruction::SHR(instruction) => instruction.get_debug_loc(),
+            Instruction::XChg(instruction) => instruction.get_debug_loc(),
+            Instruction::XAdd(instruction) => instruction.get_debug_loc(),
+            Instruction::CmpXChg(instruction) => instruction.get_debug_loc(),
         }
     }
 

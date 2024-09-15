@@ -140,6 +140,16 @@ impl Function {
         self.identifier.as_str()
     }
 
+    /// Get [`Location`] (if available)
+    pub fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    /// Set [`Location`].
+    pub fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
     /// Get [`FunctionIndex`].
     pub fn get_idx(&self) -> FunctionIndex {
         self.index

@@ -8,6 +8,7 @@ use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `SAL` instruction
 #[derive(Debug, Clone)]
@@ -15,6 +16,8 @@ pub struct SAL {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl SAL {
@@ -24,6 +27,7 @@ impl SAL {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -33,6 +37,7 @@ impl SAL {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -77,6 +82,14 @@ impl AssemblyInstruction for SAL {
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `SAR` instruction
@@ -85,6 +98,8 @@ pub struct SAR {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl SAR {
@@ -94,6 +109,7 @@ impl SAR {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -103,6 +119,7 @@ impl SAR {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -147,6 +164,14 @@ impl AssemblyInstruction for SAR {
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 
 /// `SHL` instruction
@@ -155,6 +180,8 @@ pub struct SHL {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl SHL {
@@ -164,6 +191,7 @@ impl SHL {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -173,6 +201,7 @@ impl SHL {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -220,6 +249,14 @@ impl AssemblyInstruction for SHL {
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
     }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
 }
 /// `SHR` instruction
 #[derive(Debug, Clone)]
@@ -227,6 +264,8 @@ pub struct SHR {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl SHR {
@@ -236,6 +275,7 @@ impl SHR {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -245,6 +285,7 @@ impl SHR {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -288,5 +329,13 @@ impl AssemblyInstruction for SHR {
 
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

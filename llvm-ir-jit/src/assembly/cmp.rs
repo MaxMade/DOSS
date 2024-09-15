@@ -8,6 +8,7 @@ use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `CMP` instruction
 #[derive(Debug, Clone)]
@@ -15,6 +16,8 @@ pub struct Cmp {
     left_src: Operands,
     right_src: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Cmp {
@@ -24,6 +27,7 @@ impl Cmp {
             left_src,
             right_src,
             prefix: None,
+            debug_loc: None,
         }
     }
     /// Create a new `CMP` instruction with [`Prefix`].
@@ -32,6 +36,7 @@ impl Cmp {
             left_src,
             right_src,
             prefix: None,
+            debug_loc: None,
         }
     }
 }
@@ -75,5 +80,13 @@ impl AssemblyInstruction for Cmp {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

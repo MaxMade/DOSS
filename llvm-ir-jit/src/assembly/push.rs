@@ -7,12 +7,15 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `PUSH` instruction
 #[derive(Debug, Clone)]
 pub struct Push {
     operand: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Push {
@@ -21,6 +24,7 @@ impl Push {
         Self {
             operand,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -29,6 +33,7 @@ impl Push {
         Self {
             operand,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -65,5 +70,13 @@ impl AssemblyInstruction for Push {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

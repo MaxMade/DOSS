@@ -7,6 +7,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `JMP`/`JMPcc` instruction
 #[derive(Debug, Clone)]
@@ -14,6 +15,8 @@ pub struct Jmp {
     operand: Operands,
     condition: Option<Condition>,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Jmp {
@@ -23,6 +26,7 @@ impl Jmp {
             operand,
             condition,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -36,6 +40,7 @@ impl Jmp {
             operand,
             condition,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -76,5 +81,13 @@ impl AssemblyInstruction for Jmp {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }
