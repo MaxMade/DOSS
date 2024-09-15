@@ -77,10 +77,20 @@ pub struct Bitcode {
     ///
     /// See [Metadata](crate::bitcode::metadata::Metadata).
     pub named_metadata: BTreeMap<String, metadata::MetadataRef>,
+    /// Shallow copy of [`Metadata`](metadata::Metadata) indexed by
+    /// [`MetadataID`](metadata::Metadata).
+    pub(crate) metadata_by_id: BTreeMap<metadata::MetadataID, metadata::MetadataRef>,
     /// Comdat Entries.
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
     pub comdats: Vec<comdat::ComdatRef>,
+}
+
+impl Bitcode {
+    /// Get [`Metadata`](metadata::Metadata) by associated [`MetadataID`](metadata::MetadataID).
+    pub fn get_metadata_by_id(&self, id: metadata::MetadataID) -> metadata::MetadataRef {
+        self.metadata_by_id.get(&id).unwrap().clone()
+    }
 }
 
 /// Trait for outputting **valid** LLVM IR assembler.
