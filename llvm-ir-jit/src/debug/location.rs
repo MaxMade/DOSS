@@ -2,14 +2,14 @@
 
 use core::fmt::Display;
 
-use crate::debug::FileNo;
+use crate::debug::state::FileNo;
 
 /// Location (`.loc` directive) used by DWARF debugging format.
 #[derive(Debug, Clone, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct Location {
-    file_no: FileNo,
-    line: usize,
-    col: Option<usize>,
+    pub(crate) file_no: FileNo,
+    pub(crate) line: usize,
+    pub(crate) col: Option<usize>,
 }
 
 impl Display for Location {

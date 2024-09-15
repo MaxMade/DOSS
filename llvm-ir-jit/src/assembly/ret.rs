@@ -7,23 +7,30 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 /// `RET` instruction
 #[derive(Debug, Clone)]
 pub struct Ret {
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl Ret {
     /// Create a new `RET` instruction.
     pub const fn new() -> Self {
-        Self { prefix: None }
+        Self {
+            prefix: None,
+            debug_loc: None,
+        }
     }
 
     /// Create a new `RET` instruction with [`Prefix`].
     pub const fn new_with_prefix(prefix: Prefix) -> Self {
         Self {
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -56,5 +63,13 @@ impl AssemblyInstruction for Ret {
 
     fn get_src(&self) -> Option<Operands> {
         None
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }

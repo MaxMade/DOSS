@@ -7,6 +7,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Operands;
 use crate::assembly::status_flags::StatusFlags;
+use crate::debug::location::Location;
 
 use super::status_flags::StatusFlag;
 
@@ -16,6 +17,8 @@ pub struct CmpXChg {
     src: Operands,
     dst: Operands,
     prefix: Option<Prefix>,
+
+    debug_loc: Option<Location>,
 }
 
 impl CmpXChg {
@@ -25,6 +28,7 @@ impl CmpXChg {
             src,
             dst,
             prefix: None,
+            debug_loc: None,
         }
     }
 
@@ -34,6 +38,7 @@ impl CmpXChg {
             src,
             dst,
             prefix: Some(prefix),
+            debug_loc: None,
         }
     }
 }
@@ -71,5 +76,13 @@ impl AssemblyInstruction for CmpXChg {
 
     fn get_src(&self) -> Option<Operands> {
         Some(self.src.clone())
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
     }
 }
