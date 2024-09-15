@@ -194,6 +194,14 @@ impl BitcodeResolver {
             .iter()
             .map(|(name, metadata)| (name.clone(), self.resolve_metadata(metadata.clone())))
             .collect();
+
+        let mut metadata_by_id = BTreeMap::new();
+        for metadata in metadata.iter().chain(named_metadata.values()) {
+            if let Some(id) = metadata.id() {
+                metadata_by_id.insert(id, metadata.clone());
+            }
+        }
+
         let comdats: Vec<_> = internal_bitcode
             .comdats
             .iter()
@@ -217,6 +225,7 @@ impl BitcodeResolver {
             constants,
             metadata,
             named_metadata,
+            metadata_by_id,
             comdats,
         }
     }
