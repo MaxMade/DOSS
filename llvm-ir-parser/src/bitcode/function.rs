@@ -12,6 +12,7 @@ use crate::bitcode::attribute;
 use crate::bitcode::basic_block;
 use crate::bitcode::instructions::instruction;
 use crate::bitcode::local_variable;
+use crate::bitcode::metadata;
 use crate::bitcode::r#type as ty;
 use crate::bitcode::r#type::Typed;
 use crate::bitcode::reference;
@@ -60,6 +61,9 @@ pub struct Function {
     pub attributes: Vec<attribute::Attribute>,
     /// Return value attributes.
     pub ret_attributes: Vec<attribute::Attribute>,
+
+    /// Optional Metadata [`Subprogram`](metadata::Metadata).
+    pub metadata: Option<metadata::MetadataID>,
 }
 
 impl DumpIR for Function {
@@ -111,6 +115,10 @@ impl DumpIR for Function {
         }
 
         write!(writer, ")").unwrap();
+
+        if let Some(metadata) = &self.metadata {
+            write!(writer, " !dbg {}", metadata).unwrap();
+        }
 
         /* Dump IR Code (if possible) */
         if self.prototype {
@@ -221,6 +229,7 @@ impl Function {
             basic_blocks: Vec::new(),
             attributes,
             ret_attributes,
+            metadata: None,
         }
     }
 
