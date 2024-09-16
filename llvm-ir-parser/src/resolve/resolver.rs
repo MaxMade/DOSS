@@ -125,6 +125,26 @@ impl BitcodeResolver {
         &mut self,
         internal_bitcode: internal_bitcode::bitcode::Bitcode,
     ) -> bitcode::bitcode::Bitcode {
+        let mut metadata: Vec<_> = internal_bitcode
+            .metadata
+            .iter()
+            .map(|metadata| self.resolve_metadata(metadata.clone()))
+            .collect();
+        metadata.sort_by(|a, b| a.cmp(b));
+
+        let named_metadata: BTreeMap<_, _> = internal_bitcode
+            .named_metadata
+            .iter()
+            .map(|(name, metadata)| (name.clone(), self.resolve_metadata(metadata.clone())))
+            .collect();
+
+        let mut metadata_by_id = BTreeMap::new();
+        for metadata in metadata.iter().chain(named_metadata.values()) {
+            if let Some(id) = metadata.id() {
+                metadata_by_id.insert(id, metadata.clone());
+            }
+        }
+
         // XXX: Reslove functions operands first
         for function in internal_bitcode.functions.iter() {
             self.resolve_function_operand(function.clone());
@@ -181,26 +201,6 @@ impl BitcodeResolver {
             })
             .map(|constant| self.resolve_constant(constant.clone()))
             .collect();
-
-        let mut metadata: Vec<_> = internal_bitcode
-            .metadata
-            .iter()
-            .map(|metadata| self.resolve_metadata(metadata.clone()))
-            .collect();
-        metadata.sort_by(|a, b| a.cmp(b));
-
-        let named_metadata: BTreeMap<_, _> = internal_bitcode
-            .named_metadata
-            .iter()
-            .map(|(name, metadata)| (name.clone(), self.resolve_metadata(metadata.clone())))
-            .collect();
-
-        let mut metadata_by_id = BTreeMap::new();
-        for metadata in metadata.iter().chain(named_metadata.values()) {
-            if let Some(id) = metadata.id() {
-                metadata_by_id.insert(id, metadata.clone());
-            }
-        }
 
         let comdats: Vec<_> = internal_bitcode
             .comdats

@@ -30,8 +30,20 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
+        let identifier = internal_reference.as_ref().identifier.clone();
+        let mut metadata = None;
+        for m in self.metadata.values() {
+            if let bitcode::metadata::Metadata::Subprogram { id, name, .. } = &*m.as_ref() {
+                if let bitcode::metadata::Metadata::String { string } = &*name.as_ref() {
+                    if string == &identifier {
+                        metadata = Some(*id);
+                    }
+                }
+            }
+        }
+
         let reference = Reference::new(bitcode::function::Function {
-            identifier: internal_reference.as_ref().identifier.clone(),
+            identifier,
             parameters: internal_reference
                 .as_ref()
                 .parameters
@@ -84,6 +96,7 @@ impl BitcodeResolver {
                 .iter()
                 .map(|attribute| self.resolve_attribute(&attribute))
                 .collect(),
+            metadata,
         });
 
         let previous = self.functions.insert(
@@ -111,6 +124,18 @@ impl BitcodeResolver {
             return reference.clone();
         }
 
+        let identifier = internal_reference.as_ref().identifier.clone();
+        let mut metadata = None;
+        for m in self.metadata.values() {
+            if let bitcode::metadata::Metadata::Subprogram { id, name, .. } = &*m.as_ref() {
+                if let bitcode::metadata::Metadata::String { string } = &*name.as_ref() {
+                    if string == &identifier {
+                        metadata = Some(*id);
+                    }
+                }
+            }
+        }
+
         let reference = Reference::from(Rc::new_cyclic(
             |weak_reference: &Weak<bitcode::function::Function>| {
                 // Insert weak reference into lookup table
@@ -120,7 +145,7 @@ impl BitcodeResolver {
                 );
 
                 let function = bitcode::function::Function {
-                    identifier: internal_reference.as_ref().identifier.clone(),
+                    identifier,
                     parameters: internal_reference
                         .as_ref()
                         .parameters
@@ -174,6 +199,7 @@ impl BitcodeResolver {
                         .iter()
                         .map(|attribute| self.resolve_attribute(&attribute))
                         .collect(),
+                    metadata,
                 };
 
                 return function;
