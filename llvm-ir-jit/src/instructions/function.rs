@@ -52,6 +52,7 @@ pub struct Function {
     index: FunctionIndex,
     global: bool,
     variadic: bool,
+    external: bool,
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalSymbol>,
     virt_regs: Vec<VirtualRegister>,
@@ -123,6 +124,7 @@ impl Function {
             ),
             global: false,
             variadic: false,
+            external: false,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
             parameter_virt_regs: Vec::new(),
@@ -510,9 +512,19 @@ impl Function {
         self.variadic = variadic;
     }
 
-    /// Check if function is variadicly visible
+    /// Check if function is variadic.
     pub fn is_variadic(&self) -> bool {
         self.variadic
+    }
+
+    /// Make function as external.
+    pub fn mark_as_external(&mut self, variadic: bool) {
+        self.external = variadic;
+    }
+
+    /// Check if function is external defined.
+    pub fn is_external(&self) -> bool {
+        self.external
     }
 }
 
