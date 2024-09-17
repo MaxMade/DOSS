@@ -504,6 +504,9 @@ impl<'a> JITCompiler {
         // Dump global symbols
         writeln!(writer, ".data").unwrap();
         for global_var in self.assembly_global_symbols.iter() {
+            if global_var.external() {
+                continue;
+            }
             writeln!(writer, ".align {}", global_var.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
             Self::dump_operand(writer, global_var.initializer());

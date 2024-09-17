@@ -196,7 +196,7 @@ impl CallingConventionPass {
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(FunctionSymbol { identifier }) =
+                    if let Operand::FunctionSymbol(FunctionSymbol { identifier, .. }) =
                         call.get_target()
                     {
                         if identifier.starts_with("llvm.lifetime")
@@ -255,7 +255,7 @@ impl CallingConventionPass {
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(FunctionSymbol { identifier }) =
+                    if let Operand::FunctionSymbol(FunctionSymbol { identifier, .. }) =
                         call.get_target()
                     {
                         if identifier.starts_with("llvm.lifetime")

@@ -291,8 +291,13 @@ impl AsmGenPass {
                 let alignment = lir_global_symbol.alignment();
                 let initializer =
                     Self::resolve_static_lir_operand(lir_global_symbol.initializer.as_ref());
-                let global_symbol =
-                    AsmSymbol::new_global_var(identifier.to_string(), size, alignment, initializer);
+                let global_symbol = AsmSymbol::new_global_var(
+                    identifier.to_string(),
+                    size,
+                    alignment,
+                    initializer,
+                    lir_global_symbol.external,
+                );
 
                 self.global_symbols.insert(global_symbol);
                 self.global_symbols.get(identifier).unwrap().clone()
@@ -305,7 +310,13 @@ impl AsmGenPass {
         let size = lir_global_symbol.size();
         let alignment = lir_global_symbol.alignment();
         let initializer = AsmOperand::Null(0);
-        AsmSymbol::new_global_var(identifier, size, alignment, initializer)
+        AsmSymbol::new_global_var(
+            identifier,
+            size,
+            alignment,
+            initializer,
+            lir_global_symbol.external,
+        )
     }
 
     fn resolve_lir_local_symbol(&self, lir_local_symbol: &LirLocalSymbol) -> AsmMemory {
@@ -318,7 +329,7 @@ impl AsmGenPass {
     }
 
     fn resolve_static_lir_function_symbol(lir_function_symbol: &LirFunctionSymbol) -> AsmSymbol {
-        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16)
+        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16, false)
     }
 
     fn resolve_lir_label(&self, lir_label: &LirLabel) -> AsmLabel {
@@ -840,7 +851,7 @@ impl AsmGenPass {
                             asm_basic_block.append_instruction(asm_and);
                         }
                         crate::instructions::instruction::Instruction::Call(lir_call) => {
-                            if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier }) if identifier == "llvm.va_start" )
+                            if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier, .. }) if identifier == "llvm.va_start" )
                             {
                                 let lir_va_reg_save_area = lir_va_reg_save_area.as_ref().unwrap();
 
@@ -933,7 +944,7 @@ impl AsmGenPass {
                                 asm_basic_block.append_instruction(asm_sub);
 
                                 continue;
-                            } else if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier }) if identifier == "llvm.va_end" )
+                            } else if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier, .. }) if identifier == "llvm.va_end" )
                             {
                                 // Nothing to do here!
                             } else {

@@ -192,6 +192,7 @@ impl LoweringPass {
                     size,
                     alignment,
                     initializer,
+                    external: global_var.initializer.is_none(),
                 };
 
                 self.global_var_to_global_symbol
@@ -225,6 +226,7 @@ impl LoweringPass {
                     size,
                     alignment,
                     initializer,
+                    external: global_var.initializer.is_none(),
                 };
                 self.global_var_to_global_symbol
                     .insert(global_var.clone(), global_symbol);
@@ -2249,6 +2251,7 @@ impl Pass for LoweringPass {
                     size,
                     alignment,
                     initializer,
+                    external: global_var.initializer.is_none(),
                 };
 
                 self.global_var_to_global_symbol

@@ -225,6 +225,8 @@ pub struct GlobalSymbol {
     pub alignment: u32,
     /// Initializer
     pub initializer: Box<Operand>,
+    /// External Symbol.
+    pub external: bool,
 }
 
 impl GlobalSymbol {
@@ -297,7 +299,7 @@ impl Hash for GlobalSymbol {
 /// Unresolved function operand in the scope of the compilation unit.
 #[derive(Debug, Clone)]
 pub struct FunctionSymbol {
-    /// Actual symbol of the register.
+    /// Actual symbol of the function.
     pub identifier: String,
 }
 
