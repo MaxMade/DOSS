@@ -15,6 +15,9 @@ pub const SUPPORTED_IMMEDIATE_SIZE_INSTRUCTIONS: usize = 4;
 /// [SUPPORTED_IMMEDIATE_SIZE_INSTRUCTIONS].
 pub const SUPPORTED_IMMEDIATE_SIGN_EXTENSION: bool = true;
 
+/// Support size of displacement values (in bytes) in instruction encoding
+pub const SUPPORTED_DISPLACEMENT_SIZE_INSTRUCTIONS: usize = 2;
+
 /// Number of parameter registers.
 pub const NUM_PARAM_REGS: usize = INSTRUCTION_PARAM_REGS.len();
 
