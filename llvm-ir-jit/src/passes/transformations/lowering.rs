@@ -908,9 +908,9 @@ impl LoweringPass {
                                 Immediate::Imm32(imm) => imm as usize,
                                 Immediate::Imm64(imm) => imm as usize,
                             };
-                            Some(Immediate::from(displacement + curr_displacement))
+                            Some(Immediate::Imm64((displacement + curr_displacement) as u64))
                         }
-                        None => Some(Immediate::from(displacement)),
+                        None => Some(Immediate::Imm64(displacement as u64)),
                     };
 
                     ty = next_ty;

@@ -34,6 +34,7 @@ C_SRCS = \
 	main_strlen \
 	main_strlen_extended \
 	main_struct \
+	main_struct_thread \
 	main_sub \
 	main_switch \
 	main_trunc \

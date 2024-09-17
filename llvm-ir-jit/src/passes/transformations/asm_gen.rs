@@ -324,7 +324,7 @@ impl AsmGenPass {
         AsmMemory::base_displacement(
             lir_local_symbol.size as usize,
             AsmRegister::RBP,
-            AsmImmediate::Immediate32(-i32::try_from(offset).unwrap()),
+            AsmImmediate::Immediate64(-i64::try_from(offset).unwrap()),
         )
     }
 
@@ -351,7 +351,7 @@ impl AsmGenPass {
                 AsmImmediate::Immediate32(*value as _)
             }
             crate::instructions::operand::Immediate::Imm64(value) => {
-                AsmImmediate::Immediate64(*value as _)
+                AsmImmediate::Immediate64(*value as i64)
             }
         }
     }
@@ -1053,8 +1053,37 @@ impl AsmGenPass {
                                 Self::resolve_static_lir_immediate(&displacement)
                             });
 
+                            let (displacement, overflow_displacement) = match displacement {
+                                Some(displacement) => {
+                                    let value: i64 = displacement.try_into().unwrap();
+                                    let (min, max) =
+                                        match arch::SUPPORTED_DISPLACEMENT_SIZE_INSTRUCTIONS {
+                                            1 => (i8::MIN as i64, i8::MAX as i64),
+                                            2 => (i16::MIN as i64, i16::MAX as i64),
+                                            3 => (i32::MIN as i64, i32::MAX as i64),
+                                            4 => (i64::MIN as i64, i64::MAX as i64),
+                                            _ => panic!(),
+                                        };
+
+                                    if value < min {
+                                        (
+                                            Some(AsmImmediate::smallest_imm(min)),
+                                            Some(AsmImmediate::smallest_imm(value - min)),
+                                        )
+                                    } else if value > max {
+                                        (
+                                            Some(AsmImmediate::smallest_imm(max)),
+                                            Some(AsmImmediate::smallest_imm(value - max)),
+                                        )
+                                    } else {
+                                        (Some(displacement), None)
+                                    }
+                                }
+                                None => (None, None),
+                            };
+
                             let mut asm_lea = match (&src, &index, scale, displacement) {
-                                (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(src.clone()), dst)),
+                                (AsmOperand::Memory(src), None, None, None) => AsmInstruction::Lea(AsmLea::new(AsmOperand::Memory(src.clone()), dst.clone())),
                                 (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
                                         Some(mem_displacement) => (*mem_displacement).try_into().unwrap(),
@@ -1069,7 +1098,7 @@ impl AsmGenPass {
                                     let displacement = mem_displacement + lea_displacement + lea_index * lea_scale;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), None, _, lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
@@ -1083,7 +1112,7 @@ impl AsmGenPass {
                                     let displacement = mem_displacement + lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Register(reg), None, _, lea_displacement) => {
                                     let lea_displacement: i64 = match lea_displacement {
@@ -1093,7 +1122,7 @@ impl AsmGenPass {
                                     let displacement = lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(8, *reg, displacement));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Memory(AsmMemory { size, base: Some(mem_base), index: None, scale: _, displacement: mem_displacement, symbol: None}), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let mem_displacement: i64 = match mem_displacement {
@@ -1109,7 +1138,7 @@ impl AsmGenPass {
                                     let displacement = mem_displacement + lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_index_scale_displacement(*size, *mem_base, *lea_index, lea_scale, displacement));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Register(reg), Some(AsmOperand::Register(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let lea_scale: i64 = lea_scale.try_into().unwrap();
@@ -1131,7 +1160,7 @@ impl AsmGenPass {
                                     let displacement = lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_index_scale_displacement(8, *reg, lea_index, lea_scale, displacement));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Register(reg), Some(AsmOperand::Immediate(lea_index)), Some(lea_scale), lea_displacement) => {
                                     let lea_index: i64 = lea_index.clone().try_into().unwrap();
@@ -1143,16 +1172,25 @@ impl AsmGenPass {
                                     let displacement = lea_displacement + lea_index * lea_scale;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(8, *reg, displacement));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Symbol(symbol) , None, None, None) => {
                                     let src = AsmOperand::Memory(AsmMemory::symbol(symbol.size(), symbol.clone()));
-                                    AsmInstruction::Lea(AsmLea::new(src, dst))
+                                    AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 _ => todo!("Did not expect following as valid combination for LEA instruction: src: {:?}, dst: {:?}, index: {:?}, scale: {:?}, displacement: {:?}", src, dst, index, scale, displacement),
                             };
                             asm_lea.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_lea);
+
+                            if let Some(displacement) = overflow_displacement {
+                                let mut asm_add = AsmInstruction::Add(AsmAdd::new(
+                                    AsmOperand::Immediate(displacement),
+                                    dst,
+                                ));
+                                asm_add.set_debug_loc(lir_instruction.get_debug_loc().cloned());
+                                asm_basic_block.append_instruction(asm_add);
+                            }
                         }
                         crate::instructions::instruction::Instruction::Mov(lir_mov) => {
                             let src = self.resolve_lir_operand(lir_mov.get_src());
