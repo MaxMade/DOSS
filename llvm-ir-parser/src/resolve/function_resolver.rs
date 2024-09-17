@@ -33,10 +33,20 @@ impl BitcodeResolver {
         let identifier = internal_reference.as_ref().identifier.clone();
         let mut metadata = None;
         for m in self.metadata.values() {
-            if let bitcode::metadata::Metadata::Subprogram { id, name, .. } = &*m.as_ref() {
+            if let bitcode::metadata::Metadata::Subprogram { id, name, linkage_name, .. } = &*m.as_ref() {
                 if let bitcode::metadata::Metadata::String { string } = &*name.as_ref() {
                     if string == &identifier {
                         metadata = Some(*id);
+                        break;
+                    }
+                }
+
+                if let Some(linkage_name) = linkage_name {
+                    if let bitcode::metadata::Metadata::String { string } = &*linkage_name.as_ref() {
+                        if string == &identifier {
+                            metadata = Some(*id);
+                            break;
+                        }
                     }
                 }
             }
@@ -127,10 +137,20 @@ impl BitcodeResolver {
         let identifier = internal_reference.as_ref().identifier.clone();
         let mut metadata = None;
         for m in self.metadata.values() {
-            if let bitcode::metadata::Metadata::Subprogram { id, name, .. } = &*m.as_ref() {
+            if let bitcode::metadata::Metadata::Subprogram { id, name, linkage_name, .. } = &*m.as_ref() {
                 if let bitcode::metadata::Metadata::String { string } = &*name.as_ref() {
                     if string == &identifier {
                         metadata = Some(*id);
+                        break;
+                    }
+                }
+
+                if let Some(linkage_name) = linkage_name {
+                    if let bitcode::metadata::Metadata::String { string } = &*linkage_name.as_ref() {
+                        if string == &identifier {
+                            metadata = Some(*id);
+                            break;
+                        }
                     }
                 }
             }
