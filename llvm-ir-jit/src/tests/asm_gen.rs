@@ -1125,3 +1125,27 @@ compile_and_execute!(
     &["foo"],
     0
 );
+
+compile_and_execute!(
+    main_struct_thread,
+    main_struct_thread,
+    None::<&str>,
+    &["foo"],
+    0
+);
+
+compile_and_execute!(
+    main_struct_thread_dbg,
+    main_struct_thread,
+    Some("dbg"),
+    &["foo"],
+    0
+);
+
+compile_and_execute!(
+    main_struct_thread_opt,
+    main_struct_thread,
+    Some("opt"),
+    &["foo"],
+    0
+);
