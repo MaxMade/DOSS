@@ -960,6 +960,7 @@ pub struct Symbol {
     alignment: usize,
     size: usize,
     initializer: Box<Operands>,
+    external: bool,
 }
 
 impl Symbol {
@@ -969,22 +970,25 @@ impl Symbol {
         size: usize,
         alignment: usize,
         initializer: Operands,
+        external: bool,
     ) -> Symbol {
         Self {
             identifier,
             alignment,
             size,
             initializer: Box::new(initializer),
+            external,
         }
     }
 
     /// Create a new function symbol.
-    pub fn new_function(identifier: String, alignment: usize) -> Symbol {
+    pub fn new_function(identifier: String, alignment: usize, external: bool) -> Symbol {
         Self {
             identifier,
             alignment,
             size: 8,
             initializer: Box::new(Operands::Blob(Vec::new())),
+            external,
         }
     }
 
@@ -1011,6 +1015,11 @@ impl Symbol {
     /// Get (mutable) initializer values of [`Symbol`]
     pub fn initializer_mut(&mut self) -> &mut Operands {
         self.initializer.as_mut()
+    }
+
+    /// Check if [`Symbol`] is externally defined.
+    pub fn external(&self) -> bool {
+        self.external
     }
 }
 
