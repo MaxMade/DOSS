@@ -368,7 +368,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
 
             if !found_llvm_dbg_declare {
                 /* Unkown LLVM intrinstic */
-                log::error!("Unknown LLVM intrinstic");
+                log::warn!("Unknown LLVM intrinstic");
                 return Ok(PhantomData::default());
             }
         } else {
