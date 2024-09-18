@@ -298,6 +298,17 @@ impl Type {
                         size += ty.as_ref().size();
                     }
 
+                    // XXX: According to section 6.7.2.1 of C99 standard, "[t]here may be unnamed
+                    // padding at the end of a structure or union". Clang/LLVM (version 18.1.8)
+                    // seems to pad structs the required alignment of the first member.
+                    if let Some(ty) = tys.first() {
+                        let alignment = ty.alignment();
+                        let reminder = size % alignment;
+                        if reminder != 0 {
+                            size += alignment - reminder;
+                        }
+                    }
+
                     return size;
                 }
             }
