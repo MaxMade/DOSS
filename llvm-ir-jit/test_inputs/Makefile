@@ -17,6 +17,7 @@ C_SRCS = \
 	main_fibonacci \
 	main_fn_ptr \
 	main_for_loop \
+	main_for_loop_2 \
 	main_global_var \
 	main_global_var_array \
 	main_global_var_struct \

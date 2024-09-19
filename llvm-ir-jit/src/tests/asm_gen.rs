@@ -1149,3 +1149,28 @@ compile_and_execute!(
     &["foo"],
     0
 );
+
+
+compile_and_execute!(
+    main_for_loop_2,
+    main_for_loop_2,
+    None::<&str>,
+    &["1", "2", "3"],
+    4
+);
+
+compile_and_execute!(
+    main_for_loop_2_dbg,
+    main_for_loop_2,
+    Some("dbg"),
+    &["1", "2", "3"],
+    4
+);
+
+compile_and_execute!(
+    main_for_loop_2_opt,
+    main_for_loop_2,
+    Some("opt"),
+    &["1", "2", "3"],
+    4
+);
