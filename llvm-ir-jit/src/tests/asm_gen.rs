@@ -804,11 +804,11 @@ compile_and_execute!(main_div_dbg, main_div, Some("dbg"), &["1", "2", "3",], 8);
 
 compile_and_execute!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 
-compile_and_execute!(spinlock, spinlock, None, &[], 156);
+compile_and_execute!(jitty_spinlock, jitty_spinlock, None, &[], 156);
 
-compile_and_execute!(spinlock_dbg, spinlock, Some("dbg"), &[], 156);
+compile_and_execute!(jitty_spinlock_dbg, jitty_spinlock, Some("dbg"), &[], 156);
 
-compile_and_execute!(spinlock_opt, spinlock, Some("opt"), &[], 156);
+compile_and_execute!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
 
 compile_and_execute!(main_spilling, main_spilling, None, &[], 120);
 
@@ -841,11 +841,11 @@ compile_and_execute!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 //
 // compile_and_execute!(var_args_opt, var_args, Some("opt"), &[], 36);
 
-compile_and_execute!(ticketlock, ticketlock, None, &[], 156);
+compile_and_execute!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
 
-compile_and_execute!(ticketlock_dbg, ticketlock, Some("dbg"), &[], 156);
+compile_and_execute!(jitty_ticketlock_dbg, jitty_ticketlock, Some("dbg"), &[], 156);
 
-compile_and_execute!(ticketlock_opt, ticketlock, Some("opt"), &[], 156);
+compile_and_execute!(jitty_ticketlock_opt, jitty_ticketlock, Some("opt"), &[], 156);
 
 compile_and_execute!(
     var_args_stack_alignment,
@@ -920,12 +920,12 @@ compile_and_execute!(
 //     0
 // );
 
-compile_and_execute!(printf, printf, None, &[], 0);
+compile_and_execute!(jitty_printf, jitty_printf, None, &[], 0);
 
-compile_and_execute!(printf_dbg, printf, Some("dbg"), &[], 0);
+compile_and_execute!(jitty_printf_dbg, jitty_printf, Some("dbg"), &[], 0);
 
 // TODO: Requires support for additional attributes in parser
-// compile_and_execute!(printf_opt, printf, Some("opt"), &[], 0);
+// compile_and_execute!(jitty_printf_opt, jitty_printf, Some("opt"), &[], 0);
 
 compile_and_execute!(libc_fprintf, libc_fprintf, None, &["foo", "bar"], 0);
 
@@ -1127,49 +1127,48 @@ compile_and_execute!(
 );
 
 compile_and_execute!(
-    main_struct_thread,
-    main_struct_thread,
+    jitty_struct_thread,
+    jitty_struct_thread,
     None::<&str>,
     &["foo"],
     0
 );
 
 compile_and_execute!(
-    main_struct_thread_dbg,
-    main_struct_thread,
+    jitty_struct_thread_dbg,
+    jitty_struct_thread,
     Some("dbg"),
     &["foo"],
     0
 );
 
 compile_and_execute!(
-    main_struct_thread_opt,
-    main_struct_thread,
+    jitty_struct_thread_opt,
+    jitty_struct_thread,
     Some("opt"),
     &["foo"],
     0
 );
 
-
 compile_and_execute!(
-    main_for_loop_2,
-    main_for_loop_2,
+    main_rev_for_loop,
+    main_rev_for_loop,
     None::<&str>,
     &["1", "2", "3"],
     4
 );
 
 compile_and_execute!(
-    main_for_loop_2_dbg,
-    main_for_loop_2,
+    main_rev_for_loop_dbg,
+    main_rev_for_loop,
     Some("dbg"),
     &["1", "2", "3"],
     4
 );
 
 compile_and_execute!(
-    main_for_loop_2_opt,
-    main_for_loop_2,
+    main_rev_for_loop_opt,
+    main_rev_for_loop,
     Some("opt"),
     &["1", "2", "3"],
     4
