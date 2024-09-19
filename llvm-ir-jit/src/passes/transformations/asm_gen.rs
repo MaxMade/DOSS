@@ -960,9 +960,37 @@ impl AsmGenPass {
                                     let left_src = self.resolve_lir_operand(lir_cmp.get_left_src());
                                     let right_src =
                                         self.resolve_lir_operand(lir_cmp.get_right_src());
-                                    let condition = Self::resolve_static_lir_predicate(
-                                        lir_cmp.get_predicate().negate(),
-                                    );
+                                    let condition = match Self::resolve_static_lir_predicate(
+                                        *lir_cmp.get_predicate(),
+                                    ) {
+                                        AsmCondition::A => AsmCondition::B,
+                                        AsmCondition::AE => AsmCondition::BE,
+                                        AsmCondition::B => AsmCondition::A,
+                                        AsmCondition::BE => AsmCondition::AE,
+                                        AsmCondition::E => AsmCondition::E,
+                                        AsmCondition::NE => AsmCondition::NE,
+                                        AsmCondition::G => AsmCondition::L,
+                                        AsmCondition::GE => AsmCondition::LE,
+                                        AsmCondition::L => AsmCondition::G,
+                                        AsmCondition::LE => AsmCondition::GE,
+                                        AsmCondition::NG => todo!(),
+                                        AsmCondition::NGE => todo!(),
+                                        AsmCondition::NL => todo!(),
+                                        AsmCondition::NLE => todo!(),
+                                        AsmCondition::C => todo!(),
+                                        AsmCondition::NC => todo!(),
+                                        AsmCondition::ECXZ => todo!(),
+                                        AsmCondition::RCXZ => todo!(),
+                                        AsmCondition::NO => todo!(),
+                                        AsmCondition::NP => todo!(),
+                                        AsmCondition::NS => todo!(),
+                                        AsmCondition::NZ => todo!(),
+                                        AsmCondition::O => todo!(),
+                                        AsmCondition::PE => todo!(),
+                                        AsmCondition::PO => todo!(),
+                                        AsmCondition::S => todo!(),
+                                        AsmCondition::Z => todo!(),
+                                    };
                                     (condition, right_src, left_src)
                                 } else {
                                     let left_src = self.resolve_lir_operand(lir_cmp.get_left_src());

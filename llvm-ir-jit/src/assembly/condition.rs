@@ -62,41 +62,6 @@ pub enum Condition {
     Z,
 }
 
-impl Condition {
-    /// Negate the [`Condition`].
-    pub fn negate(self) -> Self {
-        match self {
-            Condition::E => Condition::NE,
-            Condition::NE => Condition::E,
-            Condition::G => Condition::NG,
-            Condition::GE => Condition::NGE,
-            Condition::NG => Condition::G,
-            Condition::NGE => Condition::GE,
-            Condition::L => Condition::NL,
-            Condition::LE => Condition::NLE,
-            Condition::NL => Condition::L,
-            Condition::NLE => Condition::LE,
-            Condition::C => Condition::NC,
-            Condition::NC => Condition::C,
-            Condition::ECXZ => todo!(),
-            Condition::RCXZ => todo!(),
-            Condition::NO => Condition::O,
-            Condition::NP => Condition::PE,
-            Condition::NS => Condition::S,
-            Condition::NZ => Condition::Z,
-            Condition::O => Condition::NO,
-            Condition::PE => Condition::PO,
-            Condition::PO => Condition::PE,
-            Condition::S => Condition::NS,
-            Condition::Z => Condition::NZ,
-            Condition::A => Condition::BE,
-            Condition::AE => Condition::B,
-            Condition::B => Condition::AE,
-            Condition::BE => Condition::A,
-        }
-    }
-}
-
 impl Display for Condition {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
