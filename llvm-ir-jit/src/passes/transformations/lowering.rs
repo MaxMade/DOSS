@@ -67,7 +67,7 @@ use llvm_ir_parser::bitcode::r#type::TypeRef as LLVMTypeRef;
 use llvm_ir_parser::bitcode::r#type::Typed;
 use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMOrdering;
 use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
-use llvm_ir_parser::parser::codes::visibility_code::VisibilityCode as LLVMVisibilityCode;
+use llvm_ir_parser::parser::codes::linkage_code::LinkageCode as LLVMLinkageCode;
 
 /// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]
@@ -1101,7 +1101,7 @@ impl Pass for LoweringPass {
 
             // Update visibility of function
             self.curr_function_mut()
-                .mark_as_global(function.visibility == LLVMVisibilityCode::Default);
+                .mark_as_global(function.linkage != LLVMLinkageCode::Internal);
 
             // Update debugging location
             if let Some(metadata) = &function.metadata {
