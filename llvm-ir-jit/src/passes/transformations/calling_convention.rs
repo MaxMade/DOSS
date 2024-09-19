@@ -201,6 +201,7 @@ impl CallingConventionPass {
                     {
                         if identifier.starts_with("llvm.lifetime")
                             || identifier.starts_with("llvm.va")
+                            || identifier.starts_with("llvm.dbg")
                         {
                             // Skip: Internal functions
                             continue;
@@ -233,21 +234,7 @@ impl CallingConventionPass {
             }
         }
 
-        // Step 3: Save used caller-saved registers
-        for (position, phys_regs) in used_caller_saved_regs.iter() {
-            for phys_reg in phys_regs.iter() {
-                let spill_slot = spill_slots.get(phys_reg).unwrap();
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::PhysicalRegister(*phys_reg),
-                    Operand::LocalSymbol(spill_slot.clone()),
-                ));
-                let update = Update::Insertion(Insertion::new(*position, instruction));
-                log::trace!("Save used caller-saved register: {}", update);
-                self.patching.add_update(update);
-            }
-        }
-
-        // Step 4: Move parameter registers/return values
+        // Step 3: Actual magic!
         for basic_block in function.regular_basic_blocks() {
             let basic_block_id = basic_block.get_id();
 
@@ -268,7 +255,21 @@ impl CallingConventionPass {
 
                     let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-                    // Step 4.1: Move parameter to registers
+                    // Step 3.1: Save used caller-saved registers
+                    if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
+                        for phys_reg in phys_regs.iter() {
+                            let spill_slot = spill_slots.get(phys_reg).unwrap();
+                            let instruction = Instruction::Mov(Mov::new(
+                                Operand::PhysicalRegister(*phys_reg),
+                                Operand::LocalSymbol(spill_slot.clone()),
+                            ));
+                            let update = Update::Insertion(Insertion::new(position, instruction));
+                            log::trace!("Save used caller-saved register: {}", update);
+                            self.patching.add_update(update);
+                        }
+                    }
+
+                    // Step 3.2: Move parameter to registers
                     assert!(call.get_parameters().len() <= arch::NUM_PARAM_REGS);
                     for (i, parameter) in call.get_parameters().enumerate() {
                         match parameter {
@@ -316,7 +317,7 @@ impl CallingConventionPass {
                         }
                     }
 
-                    // Step 4.4: Move return value to registers
+                    // Step 3.3: Move return value to registers
                     match call.get_dst() {
                         Some(Operand::PhysicalRegister(phys_reg)) => {
                             let instruction = Instruction::Mov(Mov::new(
@@ -373,21 +374,22 @@ impl CallingConventionPass {
                         Some(dst) => panic!("Unexpected call destination operand: {}", dst),
                         None => { /* Nothing to do here! */ }
                     }
-                }
-            }
-        }
 
-        // Step 5: Restore used caller-saved registers
-        for (position, phys_regs) in used_caller_saved_regs.iter() {
-            for phys_reg in phys_regs.iter() {
-                let spill_slot = spill_slots.get(phys_reg).unwrap();
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::LocalSymbol(spill_slot.clone()),
-                    Operand::PhysicalRegister(*phys_reg),
-                ));
-                let update = Update::Insertion(Insertion::new(*position + 1usize, instruction));
-                log::trace!("Restore used caller-saved register: {}", update);
-                self.patching.add_update(update);
+                    // Step 3.4: Restore used caller-saved registers
+                    if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
+                        for phys_reg in phys_regs.iter() {
+                            let spill_slot = spill_slots.get(phys_reg).unwrap();
+                            let instruction = Instruction::Mov(Mov::new(
+                                Operand::LocalSymbol(spill_slot.clone()),
+                                Operand::PhysicalRegister(*phys_reg),
+                            ));
+                            let update =
+                                Update::Insertion(Insertion::new(position + 1usize, instruction));
+                            log::trace!("Restore used caller-saved register: {}", update);
+                            self.patching.add_update(update);
+                        }
+                    }
+                }
             }
         }
     }

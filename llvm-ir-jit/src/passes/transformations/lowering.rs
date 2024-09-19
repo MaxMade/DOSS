@@ -65,9 +65,9 @@ use llvm_ir_parser::bitcode::operand::Operand as LLVMOperand;
 use llvm_ir_parser::bitcode::r#type::Type as LLVMType;
 use llvm_ir_parser::bitcode::r#type::TypeRef as LLVMTypeRef;
 use llvm_ir_parser::bitcode::r#type::Typed;
+use llvm_ir_parser::parser::codes::linkage_code::LinkageCode as LLVMLinkageCode;
 use llvm_ir_parser::parser::codes::opcode::AtomicOrderingCode as LLVMOrdering;
 use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
-use llvm_ir_parser::parser::codes::linkage_code::LinkageCode as LLVMLinkageCode;
 
 /// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]

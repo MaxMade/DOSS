@@ -843,9 +843,21 @@ compile_and_execute!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 
 compile_and_execute!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
 
-compile_and_execute!(jitty_ticketlock_dbg, jitty_ticketlock, Some("dbg"), &[], 156);
+compile_and_execute!(
+    jitty_ticketlock_dbg,
+    jitty_ticketlock,
+    Some("dbg"),
+    &[],
+    156
+);
 
-compile_and_execute!(jitty_ticketlock_opt, jitty_ticketlock, Some("opt"), &[], 156);
+compile_and_execute!(
+    jitty_ticketlock_opt,
+    jitty_ticketlock,
+    Some("opt"),
+    &[],
+    156
+);
 
 compile_and_execute!(
     var_args_stack_alignment,
