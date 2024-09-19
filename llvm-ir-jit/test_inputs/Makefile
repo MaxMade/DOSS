@@ -17,7 +17,6 @@ C_SRCS = \
 	main_fibonacci \
 	main_fn_ptr \
 	main_for_loop \
-	main_for_loop_2 \
 	main_global_var \
 	main_global_var_array \
 	main_global_var_struct \
@@ -31,11 +30,11 @@ C_SRCS = \
 	main_reachable_no_return \
 	main_return_42 \
 	main_return_argc \
+	main_rev_for_loop \
 	main_strcmp \
 	main_strlen \
 	main_strlen_extended \
 	main_struct \
-	main_struct_thread \
 	main_sub \
 	main_switch \
 	main_trunc \
@@ -43,17 +42,26 @@ C_SRCS = \
 	\
 	atoi \
 	atomic_fn \
+	\
 	bubble_sort_generic \
+	\
 	duffs_device \
+	\
 	intrinsic_memcpy \
 	intrinsic_memset \
+	\
+	jitty_spinlock \
+	jitty_ticketlock \
+	jitty_printf \
+	jitty_struct_thread \
+	\
 	libc_fprintf \
 	libc_printf \
+	\
 	list \
+	\
 	parameter_on_stack \
-	printf \
-	spinlock \
-	ticketlock \
+	\
 	var_args \
 	var_args_stack_alignment \
 
