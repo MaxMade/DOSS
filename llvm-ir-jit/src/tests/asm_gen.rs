@@ -1173,3 +1173,9 @@ compile_and_execute!(
     &["1", "2", "3"],
     4
 );
+
+compile_and_execute!(main_nested_call, main_nested_call, None::<&str>, &[], 5);
+
+compile_and_execute!(main_nested_call_dbg, main_nested_call, Some("dbg"), &[], 5);
+
+compile_and_execute!(main_nested_call_opt, main_nested_call, Some("opt"), &[], 5);
