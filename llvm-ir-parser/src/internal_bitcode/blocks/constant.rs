@@ -219,7 +219,22 @@ impl Eq for Constant {}
 impl Display for Constant {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Constant::Integer { ty: _, value } => write!(f, "{}", value),
+            Constant::Integer { ty, value } => {
+                let width = match &*ty.as_ref() {
+                    ty::Type::Integer { width } => *width,
+                    _ => panic!(),
+                };
+
+                if width == 1 {
+                    if *value != 0 {
+                        write!(f, "true")
+                    } else {
+                        write!(f, "false")
+                    }
+                } else {
+                    write!(f, "{}", value)
+                }
+            }
             Constant::Float { ty: _, value } => write!(f, "{}", value),
             Constant::String { ty, value } => {
                 let expected_length = match &*ty.as_ref() {
@@ -476,18 +491,33 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     }
                 };
 
-                /* value is postive value */
-                if value & 0b1 == 0 {
-                    Constant::Integer {
-                        ty,
-                        value: (value >> 1) as isize,
-                    }
+                /* Get width */
+                let width = match &*ty.as_ref() {
+                    ty::Type::Integer { width } => *width,
+                    _ => panic!(),
+                };
 
-                    /* value is negative value */
+                /* Handle boolean values appropiately */
+                if width == 1 {
+                    if value != 0 {
+                        Constant::Integer { ty, value: 1 }
+                    } else {
+                        Constant::Integer { ty, value: 0 }
+                    }
                 } else {
-                    Constant::Integer {
-                        ty,
-                        value: -((value >> 1) as isize),
+                    /* value is postive value */
+                    if value & 0b1 == 0 {
+                        Constant::Integer {
+                            ty,
+                            value: (value >> 1) as isize,
+                        }
+
+                        /* value is negative value */
+                    } else {
+                        Constant::Integer {
+                            ty,
+                            value: -((value >> 1) as isize),
+                        }
                     }
                 }
             }
