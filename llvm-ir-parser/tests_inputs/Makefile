@@ -18,6 +18,7 @@ C_SRCS = \
 	main_atomic_load \
 	main_atomic_store \
 	main_bubble_sort \
+	main_bool \
 	main_cmp_signed_eq_neg_one_neg_one \
 	main_cmp_signed_eq_one_one \
 	main_cmp_signed_eq_zero_zero \
