@@ -226,7 +226,22 @@ impl Eq for Constant {}
 impl Display for Constant {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Constant::Integer { ty: _, value } => write!(f, "{}", value),
+            Constant::Integer { ty, value } => {
+                let width = match &*ty.as_ref() {
+                    ty::Type::Integer { width } => *width,
+                    _ => panic!(),
+                };
+
+                if width == 1 {
+                    if *value != 0 {
+                        write!(f, "true")
+                    } else {
+                        write!(f, "false")
+                    }
+                } else {
+                    write!(f, "{}", value)
+                }
+            }
             Constant::Float { ty: _, value } => write!(f, "{}", value),
             Constant::String { ty, value } => {
                 let expected_length = match &*ty.as_ref() {
