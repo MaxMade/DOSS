@@ -524,18 +524,10 @@ impl AsmGenPass {
             }
 
             //
-            // Check for variadic functions and prepare necessary structs
-            //
-            let is_variadic = lir_function.is_variadic();
-            let lir_va_reg_save_area = match is_variadic {
-                true => Some(lir_function.allocate_symbol(48, 8)),
-                false => None,
-            };
-
-            //
             // Allocate spill slots for every operand associated with an instruction that requires
             // special registers.
             //
+            self.spill_slots.clear();
             let lir_tmp_registers = [LirPhysRegister::RAX, LirPhysRegister::RCX];
             let mut lir_req_registers = BTreeSet::new();
             for lir_basic_block in lir_function.basic_blocks() {
@@ -673,15 +665,18 @@ impl AsmGenPass {
             }
 
             //
+            // Check for variadic functions and prepare necessary structs
+            //
+            let is_variadic = lir_function.is_variadic();
+            let lir_va_reg_save_area = match is_variadic {
+                true => Some(lir_function.allocate_symbol(48, 8)),
+                false => None,
+            };
+
+            //
             // Sort local variables by alignment
             //
             let mut local_symbols: Vec<_> = lir_function.local_symbols().cloned().collect();
-            if is_variadic {
-                local_symbols.push(lir_va_reg_save_area.as_ref().unwrap().clone());
-            }
-            for lir_phys_reg_spill_slot in self.spill_slots.values().cloned() {
-                local_symbols.push(lir_phys_reg_spill_slot);
-            }
             local_symbols.sort_by(|x, y| y.alignment.cmp(&x.alignment));
             if let Some(local_symbol) = local_symbols.first() {
                 if local_symbol.alignment as usize > arch::STACK_ALIGNMENT {
@@ -692,6 +687,7 @@ impl AsmGenPass {
             //
             // Calculate stack layout based on required alignment/size
             //
+            self.stack_frame.clear();
             let mut stack_frame_size = 0;
             for local_symbol in local_symbols.iter().cloned() {
                 let alignment = local_symbol.alignment;
@@ -711,7 +707,10 @@ impl AsmGenPass {
                     stack_frame_size
                 );
 
-                self.stack_frame.insert(local_symbol, stack_frame_size);
+                let prior = self.stack_frame.insert(local_symbol, stack_frame_size);
+                if let Some(local_symbol) = prior {
+                    panic!("Found duplicate local symbol: {}", local_symbol);
+                }
             }
             stack_frame_size = (stack_frame_size + arch::STACK_ALIGNMENT as u32 - 1)
                 & !(arch::STACK_ALIGNMENT as u32 - 1);
