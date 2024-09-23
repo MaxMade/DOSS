@@ -1,0 +1,8 @@
+//! Intel 64 architecture assembler.
+//!
+//! For details, see:
+//! - Sektion `2.1 INSTRUCTION FORMAT FOR PROTECTED MODE, REAL-ADDRESS MODE, AND VIRTUAL-8086 MODE`
+//! of `Intel® 64 and IA-32 Architectures Software Developer’s Manual Volume 2`
+
+pub mod prefix;
+
