@@ -296,6 +296,7 @@ impl AsmGenPass {
                     size,
                     alignment,
                     initializer,
+                    lir_global_symbol.global,
                     lir_global_symbol.external,
                 );
 
@@ -315,6 +316,7 @@ impl AsmGenPass {
             size,
             alignment,
             initializer,
+            lir_global_symbol.global,
             lir_global_symbol.external,
         )
     }
@@ -329,7 +331,7 @@ impl AsmGenPass {
     }
 
     fn resolve_static_lir_function_symbol(lir_function_symbol: &LirFunctionSymbol) -> AsmSymbol {
-        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16, false)
+        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16, false, false)
     }
 
     fn resolve_lir_label(&self, lir_label: &LirLabel) -> AsmLabel {

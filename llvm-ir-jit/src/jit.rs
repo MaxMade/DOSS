@@ -494,10 +494,15 @@ impl<'a> JITCompiler {
             writeln!(writer, ".file {} \"{}\"", file_no, file_name).unwrap();
         }
 
-        // Dump globally visible functions
+        // Dump globally visible symbols
         for function in self.lowered_functions.iter() {
             if function.is_global() {
                 writeln!(writer, ".global {}", function.identifier()).unwrap();
+            }
+        }
+        for global_var in self.assembly_global_symbols.iter() {
+            if global_var.global() {
+                writeln!(writer, ".global {}", global_var.identifier()).unwrap();
             }
         }
 

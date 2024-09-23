@@ -225,6 +225,8 @@ pub struct GlobalSymbol {
     pub alignment: u32,
     /// Initializer
     pub initializer: Box<Operand>,
+    /// Global Symbol.
+    pub global: bool,
     /// External Symbol.
     pub external: bool,
 }

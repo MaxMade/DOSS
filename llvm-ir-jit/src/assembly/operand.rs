@@ -960,6 +960,7 @@ pub struct Symbol {
     alignment: usize,
     size: usize,
     initializer: Box<Operands>,
+    global: bool,
     external: bool,
 }
 
@@ -970,6 +971,7 @@ impl Symbol {
         size: usize,
         alignment: usize,
         initializer: Operands,
+        global: bool,
         external: bool,
     ) -> Symbol {
         Self {
@@ -977,17 +979,24 @@ impl Symbol {
             alignment,
             size,
             initializer: Box::new(initializer),
+            global,
             external,
         }
     }
 
     /// Create a new function symbol.
-    pub fn new_function(identifier: String, alignment: usize, external: bool) -> Symbol {
+    pub fn new_function(
+        identifier: String,
+        alignment: usize,
+        global: bool,
+        external: bool,
+    ) -> Symbol {
         Self {
             identifier,
             alignment,
             size: 8,
             initializer: Box::new(Operands::Blob(Vec::new())),
+            global,
             external,
         }
     }
@@ -1020,6 +1029,11 @@ impl Symbol {
     /// Check if [`Symbol`] is externally defined.
     pub fn external(&self) -> bool {
         self.external
+    }
+
+    /// Check if [`Symbol`] is globally defined.
+    pub fn global(&self) -> bool {
+        self.global
     }
 }
 
