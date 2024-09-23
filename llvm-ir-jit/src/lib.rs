@@ -13,3 +13,4 @@ pub mod passes;
 
 pub mod debug;
 mod tests;
+pub mod assembler;
