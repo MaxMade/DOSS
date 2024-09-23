@@ -192,6 +192,7 @@ impl LoweringPass {
                     size,
                     alignment,
                     initializer,
+                    global: global_var.linkage == LLVMLinkageCode::External,
                     external: global_var.initializer.is_none(),
                 };
 
@@ -226,6 +227,7 @@ impl LoweringPass {
                     size,
                     alignment,
                     initializer,
+                    global: global_var.linkage == LLVMLinkageCode::External,
                     external: global_var.initializer.is_none(),
                 };
                 self.global_var_to_global_symbol
@@ -2251,6 +2253,7 @@ impl Pass for LoweringPass {
                     size,
                     alignment,
                     initializer,
+                    global: global_var.linkage == LLVMLinkageCode::External,
                     external: global_var.initializer.is_none(),
                 };
 
