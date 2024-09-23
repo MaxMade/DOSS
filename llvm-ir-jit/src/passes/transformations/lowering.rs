@@ -116,8 +116,8 @@ impl LoweringPass {
                 LLVMConstant::String { value, .. } => {
                     self.resolve_static_constant_string(value.clone())
                 }
-                LLVMConstant::Aggregate { values, .. } => {
-                    self.resolve_static_constant_aggregate(&values[..])
+                LLVMConstant::Aggregate { ty, values } => {
+                    self.resolve_static_constant_aggregate(ty.clone(), &values[..])
                 }
                 LLVMConstant::Data { values, .. } => self.resovle_static_constant_data(&values[..]),
                 LLVMConstant::CeBinop { .. } => panic!("No support for constant operation"),
@@ -362,26 +362,16 @@ impl LoweringPass {
         panic!();
     }
 
-    fn resolve_static_constant_aggregate(&mut self, values: &[LLVMOperand]) -> Operand {
+    fn resolve_static_constant_aggregate(
+        &mut self,
+        tys: LLVMTypeRef,
+        values: &[LLVMOperand],
+    ) -> Operand {
         let mut offset = 0;
         let mut blob = Vec::new();
 
-        for value in values {
-            let size = match value {
-                LLVMOperand::Constant(constant) => constant.size(),
-                LLVMOperand::Function(_) => arch::WORD_SIZE,
-                LLVMOperand::GlobalVariable(global_var) => global_var.size(),
-                LLVMOperand::LocalVariable(local_var) => local_var.size(),
-                LLVMOperand::Metadata(_) => todo!(),
-            };
-            let alignment = match value {
-                LLVMOperand::Constant(constant) => constant.alignment(),
-                LLVMOperand::Function(_) => arch::WORD_SIZE,
-                LLVMOperand::GlobalVariable(global_var) => global_var.alignment(),
-                LLVMOperand::LocalVariable(local_var) => local_var.alignment(),
-                LLVMOperand::Metadata(_) => todo!(),
-            };
-
+        for (i, value) in values.iter().enumerate() {
+            // Resolve operand
             let operand = match value {
                 LLVMOperand::Constant(constant) => match &*constant.as_ref() {
                     llvm_ir_parser::bitcode::constant::Constant::Null { ty } => {
@@ -396,8 +386,8 @@ impl LoweringPass {
                     llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
                         self.resolve_static_constant_string(value.clone())
                     }
-                    llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
-                        self.resolve_static_constant_aggregate(&values[..])
+                    llvm_ir_parser::bitcode::constant::Constant::Aggregate { ty, values } => {
+                        self.resolve_static_constant_aggregate(ty.clone(), &values[..])
                     }
                     llvm_ir_parser::bitcode::constant::Constant::Float { .. } => {
                         panic!("No support for floating-point values")
@@ -414,16 +404,45 @@ impl LoweringPass {
                 LLVMOperand::Metadata(_) => todo!(),
             };
 
-            let rem = offset % alignment;
-            if rem != 0 {
-                for _ in 0..alignment - rem {
-                    blob.push(Operand::Immediate(Immediate::Imm8(0)));
-                    offset += 1;
-                }
-            };
+            // Update offset based on type
+            let total_size = tys.size();
+            match &*tys.as_ref() {
+                LLVMType::Array { .. } => {
+                    blob.push(operand);
 
-            blob.push(operand);
-            offset += size;
+                    // XXX: In case of a constant array, we can simply output each operand one
+                    // after another!
+                }
+                LLVMType::Struct { packed, tys, .. } => {
+                    let size = tys[i].size();
+                    let alignment = match packed {
+                        true => 1,
+                        false => tys[i].alignment(),
+                    };
+
+                    // Add padding
+                    let rem = offset % alignment;
+                    if rem != 0 {
+                        for _ in 0..alignment - rem {
+                            blob.push(Operand::Immediate(Immediate::Imm8(0)));
+                            offset += 1;
+                        }
+                    };
+
+                    // Add operand
+                    blob.push(operand);
+                    offset += size;
+
+                    // Add padding (at end of struct)
+                    if i == values.len() - 1 {
+                        while offset < total_size {
+                            blob.push(Operand::Immediate(Immediate::Imm8(0)));
+                            offset += 1;
+                        }
+                    }
+                }
+                _ => panic!(),
+            };
         }
 
         Operand::Blob(blob)
@@ -463,8 +482,8 @@ impl LoweringPass {
                 self.resolve_constant_immediate(ty.clone(), *value)
             }
             llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
-            llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
-                self.resolve_static_constant_aggregate(&values[..])
+            llvm_ir_parser::bitcode::constant::Constant::Aggregate { ty, values } => {
+                self.resolve_static_constant_aggregate(ty.clone(), &values[..])
             }
             llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
                 self.resolve_static_constant_string(value.clone())
@@ -474,10 +493,13 @@ impl LoweringPass {
                 left_src_operand,
                 right_src_operand,
             } => {
-                let dst_operand =
-                    Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(
-                        usize::max(left_src_operand.size(), right_src_operand.size()) as u32,
-                    ));
+                let dst_operand = Operand::VirtualRegister(
+                    self.curr_function_mut()
+                        .allocate_virtual_register(usize::max(
+                            left_src_operand.typed().size(),
+                            right_src_operand.typed().size(),
+                        ) as u32),
+                );
                 let left_src_operand = self.resolve_operand(left_src_operand.clone());
                 let right_src_operand = self.resolve_operand(right_src_operand.clone());
 
@@ -561,8 +583,8 @@ impl LoweringPass {
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
                 self.resolve_static_constant_immediate(ty.clone(), *value)
             }
-            llvm_ir_parser::bitcode::constant::Constant::Aggregate { values, .. } => {
-                self.resolve_static_constant_aggregate(&values[..])
+            llvm_ir_parser::bitcode::constant::Constant::Aggregate { ty, values } => {
+                self.resolve_static_constant_aggregate(ty.clone(), &values[..])
             }
             llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
                 self.resolve_static_constant_string(value.clone())
@@ -1176,7 +1198,7 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
                             let src = self.resolve_operand(store.src_operand.clone());
                             let dst = match self.resolve_operand(store.dst_operand.clone()) {
-                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: store.src_operand.size() as u32}),
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: store.src_operand.typed().size() as u32}),
                                 dst => dst,
                             };
 
@@ -1193,7 +1215,7 @@ impl Pass for LoweringPass {
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
                             let src = match self.resolve_operand(load.src_operand.clone()) {
-                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: load.dst_operand.size() as u32}),
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: load.dst_operand.typed().size() as u32}),
                                 src => src,
                             };
                             let dst = self.resolve_operand(load.dst_operand.clone());
@@ -1469,7 +1491,7 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
                             if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv {
                                 let quotient = self.resolve_operand(instruction.dst_operand.clone());
-                                let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
@@ -1485,7 +1507,7 @@ impl Pass for LoweringPass {
 
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv {
                                 let quotient = self.resolve_operand(instruction.dst_operand.clone());
-                                let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let remainder = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
 
@@ -1499,7 +1521,7 @@ impl Pass for LoweringPass {
                                 self.curr_function_mut().append_instruction(udiv);
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
-                                let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
                                 let remainder = self.resolve_operand(instruction.dst_operand.clone());
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
@@ -1514,7 +1536,7 @@ impl Pass for LoweringPass {
                                 self.curr_function_mut().append_instruction(sdiv);
                                 continue;
                             } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
-                                let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.size() as u32));
+                                let quotient = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
                                 let remainder = self.resolve_operand(instruction.dst_operand.clone());
                                 let dividend = self.resolve_operand(instruction.left_src_operand.clone());
                                 let divisor = self.resolve_operand(instruction.right_src_operand.clone());
@@ -1668,7 +1690,7 @@ impl Pass for LoweringPass {
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    let tmp = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(instruction.src_operand.size() as u32, instruction.src_operand.alignment() as u32));
+                                    let tmp = Operand::LocalSymbol(self.curr_function_mut().allocate_symbol(instruction.src_operand.typed().size() as u32, instruction.src_operand.typed().alignment() as u32));
 
                                     // Generate mov instructions
                                     let mut mov0 = Instruction::Mov(Mov::new(src.clone(), tmp.clone()));
@@ -1690,11 +1712,11 @@ impl Pass for LoweringPass {
                                     self.curr_function_mut().append_instruction(mov1);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
-                                    let src_size = instruction.src_operand.size();
+                                    let src_size = instruction.src_operand.typed().size();
                                     let src_alignment = instruction.src_operand.alignment();
                                     let src = self.resolve_operand(instruction.src_operand.clone());
 
-                                    let dst_size = instruction.dst_operand.size();
+                                    let dst_size = instruction.dst_operand.typed().size();
                                     let dst_alignment = instruction.dst_operand.alignment();
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
@@ -1804,10 +1826,10 @@ impl Pass for LoweringPass {
                                     panic!("Unsupported floating-pointer instruction!");
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => {
-                                    let src_size = instruction.src_operand.size();
+                                    let src_size = instruction.src_operand.typed().size();
                                     let src = self.resolve_operand(instruction.src_operand.clone());
 
-                                    let dst_size = instruction.dst_operand.size();
+                                    let dst_size = instruction.dst_operand.typed().size();
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
                                     if src_size != dst_size {
@@ -1832,10 +1854,10 @@ impl Pass for LoweringPass {
                                     self.curr_function_mut().append_instruction(lowered);
                                 }
                                 llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
-                                    let src_size = instruction.src_operand.size();
+                                    let src_size = instruction.src_operand.typed().size();
                                     let src = self.resolve_operand(instruction.src_operand.clone());
 
-                                    let dst_size = instruction.dst_operand.size();
+                                    let dst_size = instruction.dst_operand.typed().size();
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
                                     if src_size != dst_size {
@@ -1945,7 +1967,7 @@ impl Pass for LoweringPass {
 
                             let true_src = match self.resolve_operand(select.true_operand.clone()) {
                                 Operand::Immediate(imm) => {
-                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.true_operand.size() as u32));
+                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.true_operand.typed().size() as u32));
                                     let src = Operand::Immediate(imm);
                                     let mut mov = Instruction::Mov(Mov::new(src, dst.clone()));
                                     log::trace!(
@@ -1961,7 +1983,7 @@ impl Pass for LoweringPass {
                             };
                             let false_src = match self.resolve_operand(select.false_operand.clone()) {
                                 Operand::Immediate(imm) => {
-                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.false_operand.size() as u32));
+                                    let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(select.false_operand.typed().size() as u32));
                                     let src = Operand::Immediate(imm);
                                     let mut mov = Instruction::Mov(Mov::new(src, dst.clone()));
                                     log::trace!(
@@ -2035,7 +2057,7 @@ impl Pass for LoweringPass {
                                 Operand::VirtualRegister(operand) => {
                                     let virtual_reg_indirect= VirtualRegisterIndirect {
                                         virt_reg: operand,
-                                        size: instruction.next_value.size() as u32,
+                                        size: instruction.next_value.typed().size() as u32,
                                     };
                                     Operand::VirtualRegisterIndirect(virtual_reg_indirect)
                                 }
@@ -2071,7 +2093,7 @@ impl Pass for LoweringPass {
                                         Operand::VirtualRegister(operand) => {
                                             let virtual_reg_indirect= VirtualRegisterIndirect {
                                                 virt_reg: operand,
-                                                size: instruction.next_value.size() as u32,
+                                                size: instruction.next_value.typed().size() as u32,
                                             };
                                             Operand::VirtualRegisterIndirect(virtual_reg_indirect)
                                         }
@@ -2107,7 +2129,7 @@ impl Pass for LoweringPass {
                                         Operand::VirtualRegister(operand) => {
                                             let virtual_reg_indirect = VirtualRegisterIndirect {
                                                 virt_reg: operand,
-                                                size: instruction.next_value.size() as u32,
+                                                size: instruction.next_value.typed().size() as u32,
                                             };
                                             Operand::VirtualRegisterIndirect(virtual_reg_indirect)
                                         }
@@ -2143,7 +2165,7 @@ impl Pass for LoweringPass {
                                         Operand::VirtualRegister(operand) => {
                                             let virtual_reg_indirect = VirtualRegisterIndirect {
                                                 virt_reg: operand,
-                                                size: instruction.next_value.size() as u32,
+                                                size: instruction.next_value.typed().size() as u32,
                                             };
                                             Operand::VirtualRegisterIndirect(virtual_reg_indirect)
                                         }
@@ -2188,7 +2210,7 @@ impl Pass for LoweringPass {
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicLoad(instruction) => {
                             let ordering = Self::reslove_ordering(instruction.ordering);
                             let src = match self.resolve_operand(instruction.src_operand.clone()) {
-                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: instruction.dst_operand.size() as u32}),
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: instruction.dst_operand.typed().size() as u32}),
                                 src => src,
                             };
                             let dst = self.resolve_operand(instruction.dst_operand.clone());
@@ -2209,7 +2231,7 @@ impl Pass for LoweringPass {
                             let ordering = Self::reslove_ordering(instruction.ordering);
                             let src = self.resolve_operand(instruction.src_operand.clone());
                             let dst = match self.resolve_operand(instruction.dst_operand.clone()) {
-                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: instruction.src_operand.size() as u32}),
+                                Operand::VirtualRegister(virt_reg) => Operand::VirtualRegisterIndirect(VirtualRegisterIndirect { virt_reg, size: instruction.src_operand.typed().size() as u32}),
                                 dst => dst,
                             };
 
@@ -2241,7 +2263,7 @@ impl Pass for LoweringPass {
             if !self.global_var_to_global_symbol.contains_key(global_var) {
                 // Create new global variable
                 let identifier = global_var.identifier.clone();
-                let size = global_var.typed().as_ref().size().try_into().unwrap();
+                let size = global_var.typed().size().try_into().unwrap();
                 let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
                 let initializer = match &global_var.initializer {
                     Some(initializer) => self.resolve_static_operand(initializer.clone()),
