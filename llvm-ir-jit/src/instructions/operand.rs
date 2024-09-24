@@ -218,20 +218,44 @@ impl Hash for LocalSymbol {
 #[derive(Debug, Clone)]
 pub struct GlobalSymbol {
     /// Identifier of global symbol.
-    pub identifier: String,
+    identifier: String,
     /// Size of symbol in bytes.
-    pub size: u32,
+    size: u32,
     /// Alignment of symbol in bytes.
-    pub alignment: u32,
+    alignment: u32,
     /// Initializer
-    pub initializer: Box<Operand>,
+    initializer: Box<Operand>,
     /// Global Symbol.
-    pub global: bool,
+    global: bool,
     /// External Symbol.
-    pub external: bool,
+    external: bool,
 }
 
 impl GlobalSymbol {
+    /// Create a new [`GlobalSymbol`].
+    pub fn new(
+        identifier: String,
+        size: u32,
+        alignment: u32,
+        initializer: Box<Operand>,
+        global: bool,
+        external: bool,
+    ) -> Self {
+        Self {
+            identifier,
+            size,
+            alignment,
+            initializer,
+            global,
+            external,
+        }
+    }
+
+    /// Get identifier of [`GlobalSymbol`].
+    pub fn identifier(&self) -> &str {
+        self.identifier.as_str()
+    }
+
     /// Get size of [`GlobalSymbol`] in bytes.
     pub fn size(&self) -> usize {
         self.size as usize
@@ -240,6 +264,21 @@ impl GlobalSymbol {
     /// Get alignment of [`GlobalSymbol`].
     pub fn alignment(&self) -> usize {
         self.alignment as usize
+    }
+
+    /// Get initializer op [`GlobalSymbol`].
+    pub fn initializer(&self) -> &Operand {
+        self.initializer.as_ref()
+    }
+
+    /// Check if [`GlobalSymbol`] is globally visibile.
+    pub fn global(&self) -> bool {
+        self.global
+    }
+
+    /// Check if [`GlobalSymbol`] is exernaliy defined.
+    pub fn external(&self) -> bool {
+        self.external
     }
 }
 

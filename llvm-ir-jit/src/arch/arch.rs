@@ -104,3 +104,6 @@ pub const ASSEMBLY_CALLEE_SAVED_REGS: [crate::assembly::operand::Register; 5] = 
     crate::assembly::operand::Register::R14,
     crate::assembly::operand::Register::R15,
 ];
+
+/// Maximum instruction size (in bytes).
+pub const MAXIMUM_INSTRUCTION_SIZE: usize = 17;

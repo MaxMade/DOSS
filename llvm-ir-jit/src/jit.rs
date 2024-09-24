@@ -1,7 +1,9 @@
 //! Just-In-Time compiler.
 
 use crate::alloc::string::ToString;
+use crate::assembler::assembler::AssemblerError;
 use crate::instructions::position::Position;
+use core::error::Error;
 use core::fmt::Write;
 
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -11,8 +13,10 @@ use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::bitcode;
 
 use crate::assembly::function::Function as AsmFunction;
-use crate::assembly::instruction::{AssemblyInstruction, Instruction as AsmInstruction};
-use crate::assembly::operand::{Operands, Symbol as AsmSymbol};
+use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Instruction as AsmInstruction;
+use crate::assembly::operand::Operands;
+use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::debug::state::State as DebugState;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::function::Function;
@@ -68,13 +72,30 @@ pub struct JITCompiler {
 pub enum JITCompilerError {
     /// Error during related to pass execution.
     PassError(PassError),
+    /// Error during related to pass execution.
+    AssemblerError(AssemblerError),
 }
 
 impl fmt::Display for JITCompilerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            JITCompilerError::PassError(err) => write!(f, "{}", err),
+            JITCompilerError::PassError(err) => write!(f, "Pass Error: {}", err),
+            JITCompilerError::AssemblerError(err) => write!(f, "Assembler Error: {}", err),
         }
+    }
+}
+
+impl Error for JITCompilerError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        None
+    }
+
+    fn description(&self) -> &str {
+        "description() is deprecated; use Display"
+    }
+
+    fn cause(&self) -> Option<&dyn Error> {
+        self.source()
     }
 }
 
