@@ -352,7 +352,7 @@ impl AsmGenPass {
                 AsmImmediate::Immediate32(*value as _)
             }
             crate::instructions::operand::Immediate::Imm64(value) => {
-                AsmImmediate::Immediate64(*value as i64)
+                AsmImmediate::Immediate64(*value as _)
             }
         }
     }
@@ -503,11 +503,31 @@ impl AsmGenPass {
             let lifetimes = jit.lifetimes.get(lir_function.identifier()).unwrap();
 
             //
+            // Try to find symbol associated with function (otherwise: create a new one)
+            //
+            let symbol = match self.global_symbols.get(lir_function.identifier()) {
+                Some(symbol) => symbol,
+                None => {
+                    let global_symbol = AsmSymbol::new_function(
+                        lir_function.identifier().to_string(),
+                        16,
+                        lir_function.is_global(),
+                        lir_function.is_external(),
+                    );
+
+                    self.global_symbols.insert(global_symbol);
+                    self.global_symbols.get(lir_function.identifier()).unwrap()
+                }
+            };
+
+            //
             // Create empty function
             //
             let mut asm_function = AsmFunction::new(
+                symbol.id(),
                 lir_function.identifier().to_string(),
                 lir_function.is_global(),
+                lir_function.is_external(),
             );
             asm_function.set_debug_loc(lir_function.get_debug_loc().cloned());
 

@@ -163,7 +163,13 @@ fn main() -> process::ExitCode {
     pass_manager.register_pass(intrinsic_pass);
 
     // Prepare JIT
-    let mut jit = JITCompiler::new(bitcode);
+    let mut jit = match JITCompiler::new(bitcode) {
+        Ok(jit) => jit,
+        Err(error) => {
+            eprintln!("Unable to create JIT compiler instance: {}", error);
+            return process::ExitCode::FAILURE;
+        }
+    };
 
     // Prepare arguments
     let mut args = std::vec![String::from("test")];
@@ -289,7 +295,13 @@ fn main() -> process::ExitCode {
         jit.dump_asm(&mut file);
     }
 
-    // TODO: Start JIT
-
-    process::ExitCode::from(ExitCode::SUCCESS)
+    // Prepare JIT
+    let exit_code = match jit.run(&args[..]) {
+        Ok(exit_code) => exit_code,
+        Err(err) => {
+            log::error!("Unable to invoke JIT compiler: {}", err);
+            return process::ExitCode::from(ExitCode::FAILURE);
+        }
+    };
+    process::ExitCode::from(exit_code as u8)
 }
