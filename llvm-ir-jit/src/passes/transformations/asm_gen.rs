@@ -283,21 +283,21 @@ impl AsmGenPass {
     }
 
     fn resolve_lir_global_symbol(&mut self, lir_global_symbol: &LirGlobalSymbol) -> AsmSymbol {
-        let identifier = lir_global_symbol.identifier.as_str();
+        let identifier = lir_global_symbol.identifier();
         match self.global_symbols.get(identifier) {
             Some(asm_global_symbol) => asm_global_symbol.clone(),
             None => {
                 let size = lir_global_symbol.size();
                 let alignment = lir_global_symbol.alignment();
                 let initializer =
-                    Self::resolve_static_lir_operand(lir_global_symbol.initializer.as_ref());
+                    Self::resolve_static_lir_operand(lir_global_symbol.initializer());
                 let global_symbol = AsmSymbol::new_global_var(
                     identifier.to_string(),
                     size,
                     alignment,
                     initializer,
-                    lir_global_symbol.global,
-                    lir_global_symbol.external,
+                    lir_global_symbol.global(),
+                    lir_global_symbol.external(),
                 );
 
                 self.global_symbols.insert(global_symbol);
@@ -307,7 +307,7 @@ impl AsmGenPass {
     }
 
     fn resolve_static_lir_global_symbol(lir_global_symbol: &LirGlobalSymbol) -> AsmSymbol {
-        let identifier = lir_global_symbol.identifier.clone();
+        let identifier = lir_global_symbol.identifier().to_string();
         let size = lir_global_symbol.size();
         let alignment = lir_global_symbol.alignment();
         let initializer = AsmOperand::Null(0);
@@ -316,8 +316,8 @@ impl AsmGenPass {
             size,
             alignment,
             initializer,
-            lir_global_symbol.global,
-            lir_global_symbol.external,
+            lir_global_symbol.global(),
+            lir_global_symbol.external(),
         )
     }
 
@@ -484,7 +484,7 @@ impl AsmGenPass {
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
             log::debug!(
                 "Generate assembly for global symbol \"{}\"",
-                lir_global_symbol.identifier
+                lir_global_symbol.identifier()
             );
             let asm_global_symbol = self.resolve_lir_global_symbol(lir_global_symbol);
             jit.assembly_global_symbols.insert(asm_global_symbol);

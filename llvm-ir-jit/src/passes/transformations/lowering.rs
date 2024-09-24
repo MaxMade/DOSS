@@ -187,14 +187,10 @@ impl LoweringPass {
                 let initializer = Box::new(initializer);
 
                 // Create new global variable
-                let global_symbol = GlobalSymbol {
-                    identifier,
-                    size,
-                    alignment,
-                    initializer,
-                    global: global_var.linkage == LLVMLinkageCode::External,
-                    external: global_var.initializer.is_none(),
-                };
+                let global = global_var.linkage == LLVMLinkageCode::External;
+                let external = global_var.initializer.is_none();
+                let global_symbol =
+                    GlobalSymbol::new(identifier, size, alignment, initializer, global, external);
 
                 self.global_var_to_global_symbol
                     .insert(global_var.clone(), global_symbol.clone());
@@ -222,14 +218,10 @@ impl LoweringPass {
                     None => Operand::Null(0),
                 };
                 let initializer = Box::new(initializer);
-                let global_symbol = GlobalSymbol {
-                    identifier,
-                    size,
-                    alignment,
-                    initializer,
-                    global: global_var.linkage == LLVMLinkageCode::External,
-                    external: global_var.initializer.is_none(),
-                };
+                let global = global_var.linkage == LLVMLinkageCode::External;
+                let external = global_var.initializer.is_none();
+                let global_symbol =
+                    GlobalSymbol::new(identifier, size, alignment, initializer, global, external);
                 self.global_var_to_global_symbol
                     .insert(global_var.clone(), global_symbol);
                 let global_symbol = self.global_var_to_global_symbol.get(&global_var).unwrap();
@@ -2270,14 +2262,10 @@ impl Pass for LoweringPass {
                     None => Operand::Null(global_var.typed().size()),
                 };
                 let initializer = Box::new(initializer);
-                let global_symbol = GlobalSymbol {
-                    identifier,
-                    size,
-                    alignment,
-                    initializer,
-                    global: global_var.linkage == LLVMLinkageCode::External,
-                    external: global_var.initializer.is_none(),
-                };
+                let global = global_var.linkage == LLVMLinkageCode::External;
+                let external = global_var.initializer.is_none();
+                let global_symbol =
+                    GlobalSymbol::new(identifier, size, alignment, initializer, global, external);
 
                 self.global_var_to_global_symbol
                     .insert(global_var.clone(), global_symbol.clone());
