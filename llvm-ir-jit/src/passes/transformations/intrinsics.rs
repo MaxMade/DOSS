@@ -16,6 +16,7 @@ use crate::assembly::mov::StoSQ;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
+use crate::assembly::operand::Symbol;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
@@ -35,7 +36,7 @@ impl IntrinsicPass {
         Self {}
     }
 
-    fn memcpy() -> Function {
+    fn memcpy(jit: &mut crate::jit::JITCompiler) -> Function {
         // Create memcpy function
         //
         // memcpy:
@@ -55,7 +56,23 @@ impl IntrinsicPass {
         //  movq %rbp, %rsp
         //  popq %rbp
         //  ret
-        let mut function = Function::new("llvm.memcpy.p0.p0.i64".to_string(), false);
+
+        // Generate Symbol (if necessary)
+        let identifier = "llvm.memcpy.p0.p0.i64".to_string();
+        let symbol = match jit.assembly_global_symbols.get(identifier.as_str()) {
+            Some(symbol) => symbol,
+            None => {
+                let global_symbol = Symbol::new_function(identifier.clone(), 16, false, false);
+
+                jit.assembly_global_symbols.insert(global_symbol);
+                jit.assembly_global_symbols
+                    .get(identifier.as_str())
+                    .unwrap()
+            }
+        };
+
+        // Create function
+        let mut function = Function::new(symbol.id(), identifier, false, false);
 
         let imm_3 = Operands::Immediate(Immediate::Immediate8(3));
         let imm_7 = Operands::Immediate(Immediate::Immediate64(7));
@@ -87,7 +104,7 @@ impl IntrinsicPass {
         function
     }
 
-    fn memset() -> Function {
+    fn memset(jit: &mut crate::jit::JITCompiler) -> Function {
         // Create memset function
         //
         // memset:
@@ -119,7 +136,21 @@ impl IntrinsicPass {
         //  movq %rbp, %rsp
         //  popq %rbp
         //  ret
-        let mut function = Function::new("llvm.memset.p0.i64".to_string(), false);
+        let identifier = "llvm.memset.p0.i64".to_string();
+        let symbol = match jit.assembly_global_symbols.get(identifier.as_str()) {
+            Some(symbol) => symbol,
+            None => {
+                let global_symbol = Symbol::new_function(identifier.clone(), 16, false, false);
+
+                jit.assembly_global_symbols.insert(global_symbol);
+                jit.assembly_global_symbols
+                    .get(identifier.as_str())
+                    .unwrap()
+            }
+        };
+
+        // Create function
+        let mut function = Function::new(symbol.id(), identifier, false, false);
 
         let imm_3 = Operands::Immediate(Immediate::Immediate8(3));
         let imm_7 = Operands::Immediate(Immediate::Immediate64(7));
@@ -186,8 +217,11 @@ impl Pass for IntrinsicPass {
         &mut self,
         jit: &mut crate::jit::JITCompiler,
     ) -> Result<(), crate::passes::pass::PassError> {
-        jit.assembly_functions.insert(Self::memcpy());
-        jit.assembly_functions.insert(Self::memset());
+        let function = Self::memcpy(jit);
+        jit.assembly_functions.insert(function);
+
+        let function = Self::memset(jit);
+        jit.assembly_functions.insert(function);
 
         Ok(())
     }

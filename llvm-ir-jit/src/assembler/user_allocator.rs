@@ -345,3 +345,6 @@ impl<
         return buffer;
     }
 }
+
+/// [`UserspaceAllocator`] with sane default configuration options.
+pub type DefaultUserspaceAllocator = UserspaceAllocator<1024, 16, 1014, 32>;
