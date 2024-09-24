@@ -8,6 +8,9 @@ pub const STACK_ALIGNMENT: usize = 16;
 /// Natural CPU word size of the x86_64 architecture.
 pub const WORD_SIZE: usize = 8;
 
+/// Minimum CPU cache line size for the x86_64 architecture.
+pub const CACHE_LINE_SIZE: usize = 64;
+
 /// Support size of immediate values (in bytes) in instruction encoding
 pub const SUPPORTED_IMMEDIATE_SIZE_INSTRUCTIONS: usize = 4;
 

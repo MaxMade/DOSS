@@ -6,26 +6,29 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::assembly::basic_block::BasicBlock;
+use crate::assembly::operand::SymbolID;
 use crate::debug::location::Location;
 
 /// Function containing assembly instructions.
 #[derive(Debug, Clone)]
 pub struct Function {
+    symbol: SymbolID,
     identifier: String,
     global: bool,
+    external: bool,
     basic_blocks: Vec<BasicBlock>,
     debug_loc: Option<Location>,
 }
 
-impl Borrow<String> for Function {
-    fn borrow(&self) -> &String {
-        self.identifier.borrow()
+impl Borrow<SymbolID> for Function {
+    fn borrow(&self) -> &SymbolID {
+        self.symbol.borrow()
     }
 }
 
-impl BorrowMut<String> for Function {
-    fn borrow_mut(&mut self) -> &mut String {
-        self.identifier.borrow_mut()
+impl BorrowMut<SymbolID> for Function {
+    fn borrow_mut(&mut self) -> &mut SymbolID {
+        self.symbol.borrow_mut()
     }
 }
 
@@ -39,25 +42,32 @@ impl PartialEq for Function {
 
 impl Ord for Function {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.identifier.cmp(&other.identifier)
+        self.symbol.cmp(&other.symbol)
     }
 }
 
 impl PartialOrd for Function {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.identifier.partial_cmp(&other.identifier)
+        self.symbol.partial_cmp(&other.symbol)
     }
 }
 
 impl Function {
     /// Create a new function.
-    pub fn new(identifier: String, global: bool) -> Self {
+    pub fn new(symbol: SymbolID, identifier: String, global: bool, external: bool) -> Self {
         Self {
+            symbol,
             identifier,
             global,
+            external,
             basic_blocks: Vec::new(),
             debug_loc: None,
         }
+    }
+
+    /// Get [`SymbolID`].
+    pub fn id(&self) -> SymbolID {
+        self.symbol.clone()
     }
 
     /// Get function identifier.
@@ -68,6 +78,11 @@ impl Function {
     /// Check if function is globally visible.
     pub fn is_global(&self) -> bool {
         self.global
+    }
+
+    /// Check if function is externally visible.
+    pub fn is_external(&self) -> bool {
+        self.external
     }
 
     /// Get an interator over all [`BasicBlock`]

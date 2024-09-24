@@ -300,7 +300,7 @@ macro_rules! compile_and_execute {
 
                 // Create JIT
                 log::info!("{}: Prepare JITCompiler instance", stringify!($fn_name));
-                let mut jit = JITCompiler::new(bitcode);
+                let mut jit = JITCompiler::new(bitcode).expect("Unable to create JIT compiler instance");
 
                 // Register passes
                 let mut pass_manager = PassManager::new();

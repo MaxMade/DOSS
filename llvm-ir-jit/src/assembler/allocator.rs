@@ -304,7 +304,7 @@ impl WritableBuffer {
         // Copy data
         let buffer: &mut [u8] =
             unsafe { core::slice::from_raw_parts_mut(self.start.as_ptr().cast(), self.size) };
-        buffer[self.position..].copy_from_slice(bytes);
+        buffer[self.position..self.position + num].copy_from_slice(bytes);
 
         // Check bounds
         self.position += num;
@@ -330,7 +330,9 @@ impl WritableBuffer {
         let buffer: &mut [u8] =
             unsafe { core::slice::from_raw_parts_mut(self.start.as_ptr().cast(), self.size) };
         for i in 0..num {
-            buffer[i * pattern.len()..].copy_from_slice(pattern);
+            let start = i * pattern.len();
+            let end = start + pattern.len();
+            buffer[start..end].copy_from_slice(pattern);
         }
     }
 }
