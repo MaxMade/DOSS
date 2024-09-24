@@ -397,29 +397,38 @@ pub trait Allocator {
     ///
     /// If the underlying allocations suceeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
-    fn allocate_executable_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError>;
+    fn allocate_executable_buffer(
+        &mut self,
+        layout: Layout,
+    ) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`ExecutableBuffer`].
-    fn deallocate_executable_buffer(&self, buffer: ExecutableBuffer);
+    fn deallocate_executable_buffer(&mut self, buffer: ExecutableBuffer);
 
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ReadOnlyBuffer`] using
     /// [`make_read_only`](Allocator::make_read_only).
     ///
     /// If the underlying allocations suceeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
-    fn allocate_read_only_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError>;
+    fn allocate_read_only_buffer(
+        &mut self,
+        layout: Layout,
+    ) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`ReadOnlyBuffer`].
-    fn deallocate_read_only_buffer(&self, buffer: ExecutableBuffer);
+    fn deallocate_read_only_buffer(&mut self, buffer: ExecutableBuffer);
 
     /// Allocate a new [`WritableBuffer`] (which can not be promoted).
     ///
     /// If the underlying allocations suceeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
-    fn allocate_read_write_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError>;
+    fn allocate_read_write_buffer(
+        &mut self,
+        layout: Layout,
+    ) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`ReadOnlyBuffer`].
-    fn deallocate_read_write_buffer(&self, buffer: ExecutableBuffer);
+    fn deallocate_read_write_buffer(&mut self, buffer: ExecutableBuffer);
 
     /// Convert a [`WritableBuffer`] to [`ExecutableBuffer`].
     ///

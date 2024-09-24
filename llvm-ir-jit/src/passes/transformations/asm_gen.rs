@@ -289,8 +289,7 @@ impl AsmGenPass {
             None => {
                 let size = lir_global_symbol.size();
                 let alignment = lir_global_symbol.alignment();
-                let initializer =
-                    Self::resolve_static_lir_operand(lir_global_symbol.initializer());
+                let initializer = Self::resolve_static_lir_operand(lir_global_symbol.initializer());
                 let global_symbol = AsmSymbol::new_global_var(
                     identifier.to_string(),
                     size,
