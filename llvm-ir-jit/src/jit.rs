@@ -623,7 +623,10 @@ impl<'a> JITCompiler {
         let main: fn(c_int, *mut c_void) -> c_int =
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
-        // TODO: Prepare parameter
+        // Prepare parameter
+        //
+        // TODO: Implement me (arguments are currently ignored)
+        let _ = args;
 
         Ok(main(1, core::ptr::null_mut()))
     }

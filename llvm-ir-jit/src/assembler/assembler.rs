@@ -11,10 +11,12 @@ use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
+use crate::assembler::allocator::Buffer;
 use crate::assembler::allocator::ExecutableBuffer;
 use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::WritableBuffer;
 use crate::assembly::function::Function;
+use crate::assembly::instruction::Instruction;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Symbol;
@@ -59,7 +61,7 @@ impl Error for AssemblerError {
 pub struct Assembler<A: Allocator> {
     allocator: A,
     symbols: BTreeMap<SymbolID, NonNull<c_void>>,
-    gfp: Option<ExecutableBuffer>,
+    gfp: Option<Buffer>,
     global_symbols: Vec<WritableBuffer>,
     const_global_symbols: Vec<ReadOnlyBuffer>,
     functions: Vec<ExecutableBuffer>,
@@ -178,6 +180,8 @@ impl<A: Allocator> Assembler<A> {
         log::debug!("Assembling global function table");
         // Code template for invoking the JIT to compile the referenced function. Ultimately, this
         // will call [`assemble_function`]:
+        //
+        // TODO: Replace absolute by intruction-pointer-relative addresses.
         #[rustfmt::skip]
         let compile_code_template: &[u8] = &[
                                                                    // L0:
@@ -207,9 +211,9 @@ impl<A: Allocator> Assembler<A> {
             /* 0x5b: */ 0x5d,                                      // pop    %rbp
             /* 0x5c: */ 0xeb, 0xa2                                 // jmp    L0
         ];
-        let compile_code_offset_jit = 10;
-        let compile_code_offset_symbol_id = 20;
-        let compile_code_offset_compile = 30;
+        let compile_code_offset_jit = 0x22;
+        let compile_code_offset_symbol_id = 0x2c;
+        let compile_code_offset_compile = 0x36;
 
         // Code to initialize potentially unused bytes of each global function pointer table entry.
         // The instruction (sequence) should trap to indicate an error situation.
@@ -255,7 +259,6 @@ impl<A: Allocator> Assembler<A> {
             buffer.set_cursor_position(offset);
             self.symbols
                 .insert(function.id(), buffer.get_cursor_position_as_address());
-
             // Step 2.2: Write template code into entry
             buffer.write_bytes(compile_code_template);
 
@@ -276,14 +279,110 @@ impl<A: Allocator> Assembler<A> {
         //
         // Step 3: Commit changes and make buffer executable
         //
-        self.gfp = Some(self.allocator.make_executable(buffer));
+        self.gfp = Some(Buffer::Executable(
+            self.allocator.promote_executable(buffer),
+        ));
 
         Ok(())
     }
 
     /// Try to assemble a [`Function`].
     pub(crate) fn assemble_function(&mut self, function: &Function) -> Result<(), AssemblerError> {
-        todo!();
+        log::trace!("Assembling function \"{}\"", function.identifier());
+
+        //
+        // Step 1: Allocate buffer
+        //
+        let mut num_instructions = 0;
+        for basic_block in function.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                if !matches!(instruction, Instruction::Label(_)) {
+                    num_instructions += 1;
+                }
+            }
+        }
+        let size = num_instructions * arch::MAXIMUM_INSTRUCTION_SIZE;
+        let alignment = arch::FUNCTION_ALIGNMENT;
+        let layout = Layout::from_size_align(size, alignment).unwrap();
+        let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                log::error!(
+                    "Unable to allocate buffer for function \"{}\": {}",
+                    function.identifier(),
+                    error
+                );
+                return Err(error);
+            }
+        };
+        log::trace!(
+            "Allocated buffer {} for function \"{}\"",
+            buffer,
+            function.identifier()
+        );
+
+        //
+        // Step 2: Fill buffer with valid code
+        //
+        //
+        // XXX: Must be a single byte instruction to fit into buffer on any occasion! See
+        // limitations the used fill function.
+        let fill_code: &[u8] = &[
+            0xcc, // CC    int3
+        ];
+        buffer.fill(fill_code);
+
+        //
+        // Step 3: Assemble code and commit changes
+        //
+        for basic_block in function.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                let _ = instruction;
+            }
+        }
+        let dst = buffer.get_start();
+        let buffer = self.allocator.promote_executable(buffer);
+        self.functions.push(buffer);
+
+        //
+        // Step 4: Update global function pointer table
+        //
+        let gfp = match self.gfp.take().unwrap() {
+            Buffer::Executable(buffer) => buffer,
+            Buffer::ReadOnly(buffer) => {
+                panic!("Did not expect {} as global function pointer table", buffer)
+            }
+            Buffer::Writable(buffer) => {
+                panic!("Did not expect {} as global function pointer table", buffer)
+            }
+        };
+        let mut buffer = self.allocator.demote_from_executable(gfp);
+        let buffer_entry = self.symbols.get(&function.id()).unwrap();
+        buffer.set_cursor_position_by_address(*buffer_entry);
+
+        // Step 4.1: Write code tempalte
+        //
+        // TODO: Replace absolute by intruction-pointer-relative addresses.
+        #[rustfmt::skip]
+        let compile_code_template: &[u8] = &[
+            /* 0x0: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rax
+            /* 0x7: */ 0xcc, 0xbb, 0xaa,
+            /* 0xa: */ 0xff, 0xe0,                                // jmp    *%rax
+            /* 0xc: */ 0xcc                                       // int3
+        ];
+        let redirect_code_offset_dst = 0x2;
+        buffer.write_bytes(compile_code_template);
+
+        // Step 4.2: Patch address of dst
+        buffer.set_cursor_position_by_address(*buffer_entry);
+        buffer.set_cursor_position(buffer.get_cursor_position() + redirect_code_offset_dst);
+        buffer.write_bytes(&(dst.as_ptr() as u64).to_le_bytes());
+
+        // Step 4.3: Commit changes
+        let buffer = self.allocator.promote_executable(buffer);
+        self.gfp = Some(Buffer::Executable(buffer));
+
+        Ok(())
     }
 
     /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.

@@ -110,3 +110,6 @@ pub const ASSEMBLY_CALLEE_SAVED_REGS: [crate::assembly::operand::Register; 5] = 
 
 /// Maximum instruction size (in bytes).
 pub const MAXIMUM_INSTRUCTION_SIZE: usize = 17;
+
+/// Required function alignment (in bytes).
+pub const FUNCTION_ALIGNMENT: usize = 16;
