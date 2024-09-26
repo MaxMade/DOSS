@@ -1,6 +1,7 @@
 //! Specialized Allocator Trait for JIT Compilers (based on [`Allocator`](core::alloc::Allocator)).
 
 use core::alloc::Layout;
+use core::borrow::{Borrow, BorrowMut};
 use core::ffi::c_void;
 use core::fmt::Display;
 use core::hash::Hash;
@@ -22,7 +23,7 @@ impl ExecutableBuffer {
     /// # Unsafe
     ///
     /// This function is marked as `unsafe` due to being part of the buffer management und, thus,
-    /// dealing with raw pointers. Only [`make_executable`](Allocator::make_executable) should
+    /// dealing with raw pointers. Only [`promote_executable`](Allocator::promote_executable) should
     /// invoke this function if no other object reference the underlying memory.
     pub unsafe fn new(start: NonNull<c_void>, size: usize, alignment: usize) -> Self {
         Self {
@@ -45,6 +46,26 @@ impl ExecutableBuffer {
     /// Get minimum requested alignment of [`ExecutableBuffer`].
     pub fn get_alignment(&self) -> usize {
         self.alignment
+    }
+
+    /// Destory [`ExecutableBuffer`] and return raw pointer.
+    ///
+    /// The underlying memory of every [`ExecutableBuffer`] is solely managed by its [`Allocator`]
+    /// implementation, thus, it must never be returned to an other allocator. As a consequence,
+    /// the [`Allocator`] must use [`destory`](ExecutableBuffer::destroy) for its implementation of
+    /// [`deallocate_executable_buffer`](Allocator::deallocate_executable_buffer), i.e.
+    /// [`drop`]ping a buffer will [`panic`].
+    #[must_use]
+    pub unsafe fn destroy(self) -> (NonNull<c_void>, Layout) {
+        let ret = (
+            self.start,
+            Layout::from_size_align(self.size, self.alignment).unwrap(),
+        );
+
+        // XXX: Prevent calling `drop`. See implementation of `Drop` trait below.
+        core::mem::forget(self);
+
+        ret
     }
 }
 
@@ -96,6 +117,31 @@ impl Hash for ExecutableBuffer {
     }
 }
 
+impl Borrow<NonNull<c_void>> for ExecutableBuffer {
+    fn borrow(&self) -> &NonNull<c_void> {
+        self.start.borrow()
+    }
+}
+
+impl BorrowMut<NonNull<c_void>> for ExecutableBuffer {
+    fn borrow_mut(&mut self) -> &mut NonNull<c_void> {
+        self.start.borrow_mut()
+    }
+}
+
+impl Drop for ExecutableBuffer {
+    /// Drop [`ExecutableBuffer`] - not really.
+    ///
+    /// # Safety
+    /// The [`Allocator`] trait assumes that every allocated [`ExecutableBuffer`] will be freed using
+    /// [`deallocate_executable_buffer`](Allocator::deallocate_executable_buffer). Hereby, every
+    /// implementation *must* use [`destroy`](ExecutableBuffer::destroy). Otherwise, [`drop`] will
+    /// trigger [`panic`].
+    fn drop(&mut self) {
+        panic!("ExecutableBuffers must never be droped! Use ExecutableBuffer::destroy instead!")
+    }
+}
+
 /// Read-only buffer which can be used to execute instructions.
 #[derive(Debug)]
 pub struct ReadOnlyBuffer {
@@ -110,7 +156,7 @@ impl ReadOnlyBuffer {
     /// # Unsafe
     ///
     /// This function is marked as `unsafe` due to being part of the buffer management und, thus,
-    /// dealing with raw pointers. Only [`make_read_only`](Allocator::make_read_only) should
+    /// dealing with raw pointers. Only [`promote_read_only`](Allocator::promote_read_only) should
     /// invoke this function if no other object reference the underlying memory.
     pub unsafe fn new(start: NonNull<c_void>, size: usize, alignment: usize) -> Self {
         Self {
@@ -133,6 +179,26 @@ impl ReadOnlyBuffer {
     /// Get minimum requested alignment of [`ReadOnlyBuffer`].
     pub fn get_alignment(&self) -> usize {
         self.alignment
+    }
+
+    /// Destory [`ReadOnlyBuffer`] and return raw pointer.
+    ///
+    /// The underlying memory of every [`ReadOnlyBuffer`] is solely managed by its [`Allocator`]
+    /// implementation, thus, it must never be returned to an other allocator. As a consequence,
+    /// the [`Allocator`] must use [`destory`](ReadOnlyBuffer::destroy) for its implementation of
+    /// [`deallocate_read_only_buffer`](Allocator::deallocate_read_only_buffer), i.e. [`drop`]ping
+    /// a buffer will [`panic`].
+    #[must_use]
+    pub unsafe fn destroy(self) -> (NonNull<c_void>, Layout) {
+        let ret = (
+            self.start,
+            Layout::from_size_align(self.size, self.alignment).unwrap(),
+        );
+
+        // XXX: Prevent calling `drop`. See implementation of `Drop` trait below.
+        core::mem::forget(self);
+
+        ret
     }
 }
 
@@ -181,6 +247,31 @@ impl PartialOrd for ReadOnlyBuffer {
 impl Hash for ReadOnlyBuffer {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.get_start().hash(state)
+    }
+}
+
+impl Borrow<NonNull<c_void>> for ReadOnlyBuffer {
+    fn borrow(&self) -> &NonNull<c_void> {
+        self.start.borrow()
+    }
+}
+
+impl BorrowMut<NonNull<c_void>> for ReadOnlyBuffer {
+    fn borrow_mut(&mut self) -> &mut NonNull<c_void> {
+        self.start.borrow_mut()
+    }
+}
+
+impl Drop for ReadOnlyBuffer {
+    /// Drop [`ReadOnlyBuffer`] - not really.
+    ///
+    /// # Safety
+    /// The [`Allocator`] trait assumes that every allocated [`ReadOnlyBuffer`] will be freed using
+    /// [`deallocate_read_only_buffer`](Allocator::deallocate_read_only_buffer). Hereby, every
+    /// implementation *must* use [`destroy`](ReadOnlyBuffer::destroy). Otherwise, [`drop`] will
+    /// trigger [`panic`].
+    fn drop(&mut self) {
+        panic!("ReadOnlyBuffers must never be droped! Use ReadOnlyBuffer::destroy instead!")
     }
 }
 
@@ -268,6 +359,28 @@ impl WritableBuffer {
         unsafe { self.start.byte_add(self.position) }
     }
 
+    /// Get current (write) cursor position as `NonNull<c_void>`.
+    ///
+    /// # Panics
+    /// If `addr` lays outside of the addressible area of the [`WritableBuffer`], this function
+    /// will `panic`.
+    pub fn set_cursor_position_by_address(&mut self, addr: NonNull<c_void>) {
+        let start = self.start;
+        let end = unsafe { start.byte_add(self.size) };
+        if addr < start || end <= addr {
+            panic!(
+                "Value of address exceeds bounds of buffer (expected: [{:p}, {:p}), got: {:p})",
+                start, end, addr
+            );
+        }
+
+        // Calculate offset
+        let offset = unsafe { usize::try_from(addr.byte_offset_from(start)).unwrap() };
+
+        // Update cursor
+        self.position = offset;
+    }
+
     /// Set current (write) cursor position.
     ///
     /// # Panics
@@ -335,6 +448,26 @@ impl WritableBuffer {
             buffer[start..end].copy_from_slice(pattern);
         }
     }
+
+    /// Destory [`WritableBuffer`] and return raw pointer.
+    ///
+    /// The underlying memory of every [`WritableBuffer`] is solely managed by its [`Allocator`]
+    /// implementation, thus, it must never be returned to an other allocator. As a consequence,
+    /// the [`Allocator`] must use [`destory`](WritableBuffer::destroy) for its implementation of
+    /// [`deallocate_writable_buffer`](Allocator::deallocate_writable_buffer), i.e.
+    /// [`drop`]ping a buffer will [`panic`].
+    #[must_use]
+    pub unsafe fn destroy(self) -> (NonNull<c_void>, Layout) {
+        let ret = (
+            self.start,
+            Layout::from_size_align(self.size, self.alignment).unwrap(),
+        );
+
+        // XXX: Prevent calling `drop`. See implementation of `Drop` trait below.
+        core::mem::forget(self);
+
+        ret
+    }
 }
 
 impl Display for WritableBuffer {
@@ -392,12 +525,77 @@ impl Hash for WritableBuffer {
     }
 }
 
+impl Borrow<NonNull<c_void>> for WritableBuffer {
+    fn borrow(&self) -> &NonNull<c_void> {
+        self.start.borrow()
+    }
+}
+
+impl BorrowMut<NonNull<c_void>> for WritableBuffer {
+    fn borrow_mut(&mut self) -> &mut NonNull<c_void> {
+        self.start.borrow_mut()
+    }
+}
+
+impl Drop for WritableBuffer {
+    /// Drop [`WritableBuffer`] - not really.
+    ///
+    /// # Safety
+    /// The [`Allocator`] trait assumes that every allocated [`WritableBuffer`] will be freed using
+    /// [`deallocate_writable_buffer`](Allocator::deallocate_writable_buffer). Hereby, every
+    /// implementation *must* use [`destroy`](WritableBuffer::destroy). Otherwise, [`drop`] will
+    /// trigger [`panic`].
+    fn drop(&mut self) {
+        panic!("WritableBuffers must never be droped! Use WritableBuffer::destroy instead!")
+    }
+}
+
+/// Wrapper for [`WritableBuffer`], [`ReadOnlyBuffer`] and [`ExecutableBuffer`].
+#[derive(Debug)]
+pub enum Buffer {
+    /// Wrapper for [`WritableBuffer`].
+    Writable(WritableBuffer),
+    /// Wrapper for [`ReadOnlyBuffer`].
+    ReadOnly(ReadOnlyBuffer),
+    /// Wrapper for [`ExecutableBuffer`].
+    Executable(ExecutableBuffer),
+}
+
+impl Buffer {
+    /// Get start (logical) address of [`Buffer`].
+    pub fn get_start(&self) -> NonNull<c_void> {
+        match self {
+            Buffer::Writable(buffer) => buffer.get_start(),
+            Buffer::ReadOnly(buffer) => buffer.get_start(),
+            Buffer::Executable(buffer) => buffer.get_start(),
+        }
+    }
+
+    /// Get size (in bytes) of [`Buffer`].
+    pub fn get_size(&self) -> usize {
+        match self {
+            Buffer::Writable(buffer) => buffer.get_size(),
+            Buffer::ReadOnly(buffer) => buffer.get_size(),
+            Buffer::Executable(buffer) => buffer.get_size(),
+        }
+    }
+
+    /// Get minimum requested alignment of [`Buffer`].
+    pub fn get_alignment(&self) -> usize {
+        match self {
+            Buffer::Writable(buffer) => buffer.get_alignment(),
+            Buffer::ReadOnly(buffer) => buffer.get_alignment(),
+            Buffer::Executable(buffer) => buffer.get_alignment(),
+        }
+    }
+}
+
 /// Specialized Allocator Trait for JIT Compilers.
 pub trait Allocator {
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ExecutableBuffer`] using
-    /// [`make_executable`](Allocator::make_executable).
+    /// [`promote_executable`](Allocator::promote_executable).
     ///
-    /// If the underlying allocations suceeds `Some(buffer)` is returned, otherwise `None` is
+    /// If the underlying allocations succeeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
     fn allocate_executable_buffer(
         &mut self,
@@ -408,9 +606,9 @@ pub trait Allocator {
     fn deallocate_executable_buffer(&mut self, buffer: ExecutableBuffer);
 
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ReadOnlyBuffer`] using
-    /// [`make_read_only`](Allocator::make_read_only).
+    /// [`promote_read_only`](Allocator::promote_read_only).
     ///
-    /// If the underlying allocations suceeds `Some(buffer)` is returned, otherwise `None` is
+    /// If the underlying allocations succeeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
     fn allocate_read_only_buffer(
         &mut self,
@@ -422,27 +620,33 @@ pub trait Allocator {
 
     /// Allocate a new [`WritableBuffer`] (which can not be promoted).
     ///
-    /// If the underlying allocations suceeds `Some(buffer)` is returned, otherwise `None` is
+    /// If the underlying allocations succeeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
     fn allocate_read_write_buffer(
         &mut self,
         layout: Layout,
     ) -> Result<WritableBuffer, AssemblerError>;
 
-    /// Free the underlying memory of a [`ReadOnlyBuffer`].
-    fn deallocate_read_write_buffer(&mut self, buffer: ExecutableBuffer);
+    /// Free the underlying memory of a [`WritableBuffer`].
+    fn deallocate_writable_buffer(&mut self, buffer: WritableBuffer);
 
     /// Convert a [`WritableBuffer`] to [`ExecutableBuffer`].
     ///
     /// # Panics
     /// If `buffer.get_target_buffer_type()` does not return
     /// [`ExecutableBuffer`](TargetBufferType::ExecutableBuffer), this function will panic.
-    fn make_executable(&mut self, buffer: WritableBuffer) -> ExecutableBuffer;
+    fn promote_executable(&mut self, buffer: WritableBuffer) -> ExecutableBuffer;
+
+    /// Convert a [`ExecutableBuffer`] back again to a [`WritableBuffer`].
+    fn demote_from_executable(&mut self, buffer: ExecutableBuffer) -> WritableBuffer;
 
     /// Convert a [`ReadOnlyBuffer`] to [`ExecutableBuffer`].
     ///
     /// # Panics
     /// If `buffer.get_target_buffer_type()` does not return
     /// [`ReadOnlyBuffer`](TargetBufferType::ReadOnlyBuffer), this function will panic.
-    fn make_read_only(&mut self, buffer: WritableBuffer) -> ReadOnlyBuffer;
+    fn promote_read_only(&mut self, buffer: WritableBuffer) -> ReadOnlyBuffer;
+
+    /// Convert a [`ReadOnlyBuffer`] back again to a [`WritableBuffer`].
+    fn demote_from_read_only(&mut self, buffer: ReadOnlyBuffer) -> WritableBuffer;
 }
