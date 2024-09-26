@@ -1,10 +1,10 @@
 //! Specialized Allocator JIT Compilers in Userspace.
 
-use buddy_system_allocator::Heap;
 use libc;
 
 use core::alloc::Layout;
 use core::ffi::c_void;
+use core::ffi::CStr;
 use core::fmt::Display;
 use core::ptr;
 use core::ptr::NonNull;
@@ -15,6 +15,7 @@ use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::TargetBufferType;
 use crate::assembler::allocator::WritableBuffer;
 use crate::assembler::assembler::AssemblerError;
+use crate::assembler::buddy_allocator::BuddyAllocator;
 
 #[derive(Debug, Clone, Copy)]
 enum Protection {
@@ -41,9 +42,10 @@ pub struct UserspaceAllocator<
     const READWRITE_BUFFER_PAGES: usize,
     const ORDER: usize,
 > {
-    executable_buffer_allocator: Heap<ORDER>,
-    read_only_buffer_allocator: Heap<ORDER>,
-    read_write_buffer_allocator: Heap<ORDER>,
+    executable_buffer_allocator: BuddyAllocator<5, 16>, /* Min. Size: 32 Bytes (2^5 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    read_only_buffer_allocator: BuddyAllocator<3, 16>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    read_write_buffer_allocator: BuddyAllocator<3, 16>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    page_size: usize,
     raw_mem: *mut c_void,
     raw_size: usize,
 }
@@ -65,9 +67,10 @@ impl<
     pub fn new() -> Result<Self, AssemblerError> {
         // Create an empty allocator
         let mut allocator = Self {
-            executable_buffer_allocator: Heap::new(),
-            read_only_buffer_allocator: Heap::new(),
-            read_write_buffer_allocator: Heap::new(),
+            executable_buffer_allocator: BuddyAllocator::new(),
+            read_only_buffer_allocator: BuddyAllocator::new(),
+            read_write_buffer_allocator: BuddyAllocator::new(),
+            page_size: 0,
             raw_mem: ptr::null_mut(),
             raw_size: 0,
         };
@@ -111,12 +114,13 @@ impl<
                 0,
             );
             if mem == libc::MAP_FAILED {
+                log::error!("Unable to initialize allocator: {}", Self::errno());
                 let error = AssemblerError::OutOfMemory;
-                log::error!("Unable to initialize allocator: {}", error);
                 return Err(error);
             }
             allocator.raw_mem = mem;
             allocator.raw_size = total_size;
+            allocator.page_size = page_size;
             log::trace!(
                 "Allocated {} bytes in total for UserspaceAllocator: {:p}",
                 total_size,
@@ -124,35 +128,45 @@ impl<
             );
 
             // Assign memory to heaps
-            let mut offset = 0;
+            let mut ptr: NonNull<c_void> = NonNull::new(mem).unwrap().cast();
             allocator
                 .executable_buffer_allocator
-                .init(mem as usize + offset, total_executable_buffer_size);
-            offset += total_executable_buffer_size;
+                .initialize(ptr, total_executable_buffer_size);
+            ptr = ptr.byte_add(total_executable_buffer_size);
 
             allocator
                 .read_only_buffer_allocator
-                .init(mem as usize + offset, total_read_only_buffer_size);
-            offset += total_read_only_buffer_size;
+                .initialize(ptr, total_read_only_buffer_size);
+            ptr = ptr.byte_add(total_read_only_buffer_size);
 
             allocator
                 .read_write_buffer_allocator
-                .init(mem as usize + offset, total_read_write_buffer_size);
+                .initialize(ptr, total_read_write_buffer_size);
         }
 
         Ok(allocator)
     }
 
-    fn update_protection(ptr: NonNull<c_void>, size: usize, protection: Protection) {
-        let start_addr = ptr.as_ptr();
+    fn update_protection(&self, ptr: NonNull<c_void>, size: usize, protection: Protection) {
+        let start_addr = ptr;
         let end_addr = unsafe { ptr.byte_add(size) };
+
+        let page_offset = ptr.as_ptr() as usize % self.page_size;
+        let ptr = unsafe { ptr.byte_sub(page_offset) };
+        let size = size + page_offset;
         let prot = protection as i32;
 
-        let ret = unsafe { libc::mprotect(start_addr.cast(), size, prot) };
+        let ret = unsafe { libc::mprotect(ptr.as_ptr(), size, prot) };
         if ret != 0 {
+            let start_addr = ptr;
+            let end_addr = unsafe { ptr.byte_add(size) };
+
             panic!(
-                "Unable to update protection of range [{:p}:{:p}] to {}",
-                start_addr, end_addr, protection
+                "Unable to update protection of range {:p}:{:p}] to {} ({})",
+                start_addr,
+                end_addr,
+                protection,
+                Self::errno()
             );
         }
 
@@ -162,6 +176,14 @@ impl<
             end_addr,
             protection
         );
+    }
+
+    fn errno() -> &'static str {
+        unsafe {
+            let errno = libc::__errno_location().read();
+            let msg = libc::strerror(errno);
+            CStr::from_ptr(msg).to_str().unwrap()
+        }
     }
 }
 
@@ -182,7 +204,7 @@ impl<
         unsafe {
             let ret = libc::munmap(self.raw_mem, self.raw_size);
             if ret == -1 {
-                panic!("Unable to drop UserspaceAllocator")
+                panic!("Unable to drop UserspaceAllocator ({})", Self::errno())
             }
         }
     }
@@ -205,9 +227,9 @@ impl<
         &mut self,
         layout: Layout,
     ) -> Result<WritableBuffer, AssemblerError> {
-        match self.executable_buffer_allocator.alloc(layout) {
+        match self.executable_buffer_allocator.allocate(layout) {
             Ok(ptr) => {
-                Self::update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
+                self.update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
                 let buffer = unsafe {
                     WritableBuffer::new(
                         ptr.cast(),
@@ -229,19 +251,19 @@ impl<
 
     fn deallocate_executable_buffer(&mut self, buffer: ExecutableBuffer) {
         log::trace!("Freeing {}", buffer);
-        self.executable_buffer_allocator.dealloc(
-            buffer.get_start().cast(),
-            Layout::from_size_align(buffer.get_size(), buffer.get_alignment()).unwrap(),
-        )
+        let (ptr, layout) = unsafe { buffer.destroy() };
+
+        self.executable_buffer_allocator
+            .deallocate(ptr.cast(), layout)
     }
 
     fn allocate_read_only_buffer(
         &mut self,
         layout: Layout,
     ) -> Result<WritableBuffer, AssemblerError> {
-        match self.read_only_buffer_allocator.alloc(layout) {
+        match self.read_only_buffer_allocator.allocate(layout) {
             Ok(ptr) => {
-                Self::update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
+                self.update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
                 let buffer = unsafe {
                     WritableBuffer::new(
                         ptr.cast(),
@@ -263,19 +285,19 @@ impl<
 
     fn deallocate_read_only_buffer(&mut self, buffer: ExecutableBuffer) {
         log::trace!("Freeing {}", buffer);
-        self.read_only_buffer_allocator.dealloc(
-            buffer.get_start().cast(),
-            Layout::from_size_align(buffer.get_size(), buffer.get_alignment()).unwrap(),
-        )
+        let (ptr, layout) = unsafe { buffer.destroy() };
+
+        self.read_only_buffer_allocator
+            .deallocate(ptr.cast(), layout)
     }
 
     fn allocate_read_write_buffer(
         &mut self,
         layout: Layout,
     ) -> Result<WritableBuffer, AssemblerError> {
-        match self.read_write_buffer_allocator.alloc(layout) {
+        match self.read_write_buffer_allocator.allocate(layout) {
             Ok(ptr) => {
-                Self::update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
+                self.update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
                 let buffer =
                     unsafe { WritableBuffer::new(ptr.cast(), layout.size(), layout.align(), None) };
                 log::trace!("Allocated {}", buffer);
@@ -289,15 +311,15 @@ impl<
         }
     }
 
-    fn deallocate_read_write_buffer(&mut self, buffer: ExecutableBuffer) {
+    fn deallocate_writable_buffer(&mut self, buffer: WritableBuffer) {
         log::trace!("Freeing {}", buffer);
-        self.read_write_buffer_allocator.dealloc(
-            buffer.get_start().cast(),
-            Layout::from_size_align(buffer.get_size(), buffer.get_alignment()).unwrap(),
-        )
+        let (ptr, layout) = unsafe { buffer.destroy() };
+
+        self.read_write_buffer_allocator
+            .deallocate(ptr.cast(), layout)
     }
 
-    fn make_executable(&mut self, buffer: WritableBuffer) -> ExecutableBuffer {
+    fn promote_executable(&mut self, buffer: WritableBuffer) -> ExecutableBuffer {
         if !matches!(
             buffer.get_target_buffer_type(),
             Some(TargetBufferType::ExecutableBuffer)
@@ -306,15 +328,10 @@ impl<
         }
 
         log::trace!("Converting {}", buffer);
-        let buffer = unsafe {
-            ExecutableBuffer::new(
-                buffer.get_start(),
-                buffer.get_size(),
-                buffer.get_alignment(),
-            )
-        };
+        let (ptr, layout) = unsafe { buffer.destroy() };
+        let buffer = unsafe { ExecutableBuffer::new(ptr, layout.size(), layout.align()) };
 
-        Self::update_protection(
+        self.update_protection(
             buffer.get_start(),
             buffer.get_size(),
             Protection::Executable,
@@ -323,7 +340,7 @@ impl<
         return buffer;
     }
 
-    fn make_read_only(&mut self, buffer: WritableBuffer) -> ReadOnlyBuffer {
+    fn promote_read_only(&mut self, buffer: WritableBuffer) -> ReadOnlyBuffer {
         if !matches!(
             buffer.get_target_buffer_type(),
             Some(TargetBufferType::ReadOnlyBuffer)
@@ -332,19 +349,46 @@ impl<
         }
 
         log::trace!("Converting {}", buffer);
-        let buffer = unsafe {
-            ReadOnlyBuffer::new(
-                buffer.get_start(),
-                buffer.get_size(),
-                buffer.get_alignment(),
-            )
-        };
+        let (ptr, layout) = unsafe { buffer.destroy() };
+        let buffer = unsafe { ReadOnlyBuffer::new(ptr, layout.size(), layout.align()) };
 
-        Self::update_protection(buffer.get_start(), buffer.get_size(), Protection::ReadOnly);
+        self.update_protection(buffer.get_start(), buffer.get_size(), Protection::ReadOnly);
 
         return buffer;
+    }
+
+    fn demote_from_executable(&mut self, buffer: ExecutableBuffer) -> WritableBuffer {
+        let (ptr, layout) = unsafe { buffer.destroy() };
+        let buffer = unsafe {
+            WritableBuffer::new(
+                ptr,
+                layout.size(),
+                layout.align(),
+                Some(TargetBufferType::ExecutableBuffer),
+            )
+        };
+        self.update_protection(buffer.get_start(), buffer.get_size(), Protection::ReadWrite);
+        log::trace!("Converted {}", buffer);
+
+        buffer
+    }
+
+    fn demote_from_read_only(&mut self, buffer: ReadOnlyBuffer) -> WritableBuffer {
+        let (ptr, layout) = unsafe { buffer.destroy() };
+        let buffer = unsafe {
+            WritableBuffer::new(
+                ptr,
+                layout.size(),
+                layout.align(),
+                Some(TargetBufferType::ReadOnlyBuffer),
+            )
+        };
+        self.update_protection(buffer.get_start(), buffer.get_size(), Protection::ReadWrite);
+        log::trace!("Converted {}", buffer);
+
+        buffer
     }
 }
 
 /// [`UserspaceAllocator`] with sane default configuration options.
-pub type DefaultUserspaceAllocator = UserspaceAllocator<1024, 16, 1014, 32>;
+pub type DefaultUserspaceAllocator = UserspaceAllocator<1024, 16, 1024, 32>;
