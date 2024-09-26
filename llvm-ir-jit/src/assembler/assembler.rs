@@ -181,26 +181,31 @@ impl<A: Allocator> Assembler<A> {
         #[rustfmt::skip]
         let compile_code_template: &[u8] = &[
                                                                    // L0:
-            /* 00: */ 0x57,                                        // push   %rdi
-            /* 01: */ 0x56,                                        // push   %rsi
-            /* 02: */ 0x52,                                        // push   %rdx
-            /* 03: */ 0x51,                                        // push   %rcx
-            /* 04: */ 0x41, 0x50,                                  // push   %r8
-            /* 06: */ 0x41, 0x51,                                  // push   %r9
-            /* 08: */ 0x48, 0xbf, 0x11, 0x00, 0xff, 0xee, 0xdd,    // movabs $0xaabbccddeeff0011, %rdi ; rdi shoud contains address of JITCompiler
-            /* 15: */ 0xcc, 0xbb, 0xaa,
-            /* 18: */ 0x48, 0xbe, 0x11, 0x00, 0xff, 0xee, 0xdd,    // movabs $0xaabbccddeeff0011, %rsi ; rsi shoud contains function symbol ID
-            /* 25: */ 0xcc, 0xbb, 0xaa,
-            /* 28: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,    // movabs $0xaabbccddeeff0011, %rax ; rax shoud contains address of compile function
-            /* 35: */ 0xcc, 0xbb, 0xaa,
-            /* 38: */ 0xff, 0xd0,                                  // call   *%rax
-            /* 40: */ 0x41, 0x59,                                  // pop    %r9
-            /* 42: */ 0x41, 0x58,                                  // pop    %r8
-            /* 44: */ 0x59,                                        // pop    %rcx
-            /* 45: */ 0x5a,                                        // pop    %rdx
-            /* 46: */ 0x5e,                                        // pop    %rsi
-            /* 47: */ 0x5f,                                        // pop    %rdi
-            /* 48: */ 0xeb, 0xce                                   // jmp    L0
+            /* 0x00: */ 0x55,                                      // push   %rbp
+            /* 0x01: */ 0x48, 0x89, 0xe5,                          // mov    %rsp,%rbp
+            /* 0x04: */ 0x48, 0x83, 0xec, 0x30,                    // sub    $0x30,%rsp
+            /* 0x08: */ 0x48, 0x89, 0x7d, 0xd0,                    // mov    %rdi,-0x30(%rbp)
+            /* 0x0c: */ 0x48, 0x89, 0x75, 0xd8,                    // mov    %rsi,-0x28(%rbp)
+            /* 0x10: */ 0x48, 0x89, 0x55, 0xe0,                    // mov    %rdx,-0x20(%rbp)
+            /* 0x14: */ 0x48, 0x89, 0x4d, 0xe8,                    // mov    %rcx,-0x18(%rbp)
+            /* 0x18: */ 0x4c, 0x89, 0x45, 0xf0,                    // mov    %r8,-0x10(%rbp)
+            /* 0x1c: */ 0x4c, 0x89, 0x4d, 0xf8,                    // mov    %r9,-0x8(%rbp)
+            /* 0x20: */ 0x48, 0xbf, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rdi
+            /* 0x27: */ 0xcc, 0xbb, 0xaa,
+            /* 0x2a: */ 0x48, 0xbe, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rsi
+            /* 0x31: */ 0xcc, 0xbb, 0xaa,
+            /* 0x34: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rax
+            /* 0x3b: */ 0xcc, 0xbb, 0xaa,
+            /* 0x3e: */ 0xff, 0xd0,                                // call   *%rax
+            /* 0x40: */ 0x4c, 0x8b, 0x4d, 0xf8,                    // mov    -0x8(%rbp),%r9
+            /* 0x44: */ 0x4c, 0x8b, 0x45, 0xf0,                    // mov    -0x10(%rbp),%r8
+            /* 0x48: */ 0x48, 0x8b, 0x4d, 0xe8,                    // mov    -0x18(%rbp),%rcx
+            /* 0x4c: */ 0x48, 0x8b, 0x55, 0xe0,                    // mov    -0x20(%rbp),%rdx
+            /* 0x50: */ 0x48, 0x8b, 0x75, 0xd8,                    // mov    -0x28(%rbp),%rsi
+            /* 0x54: */ 0x48, 0x8b, 0x7d, 0xd0,                    // mov    -0x30(%rbp),%rdi
+            /* 0x58: */ 0x48, 0x89, 0xec,                          // mov    %rbp,%rsp
+            /* 0x5b: */ 0x5d,                                      // pop    %rbp
+            /* 0x5c: */ 0xeb, 0xa2                                 // jmp    L0
         ];
         let compile_code_offset_jit = 10;
         let compile_code_offset_symbol_id = 20;
