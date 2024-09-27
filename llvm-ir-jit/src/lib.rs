@@ -2,6 +2,7 @@
 
 #![no_std]
 #![warn(missing_docs)]
+#![cfg_attr(test, feature(allocator_api))]
 
 extern crate alloc;
 

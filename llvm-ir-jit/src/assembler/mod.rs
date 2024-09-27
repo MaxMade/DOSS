@@ -8,4 +8,5 @@ pub mod allocator;
 pub mod assembler;
 pub mod prefix;
 
+pub mod buddy_allocator;
 pub mod user_allocator;
