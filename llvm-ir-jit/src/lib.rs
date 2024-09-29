@@ -15,3 +15,4 @@ pub mod passes;
 pub mod assembler;
 pub mod debug;
 mod tests;
+pub mod utils;
