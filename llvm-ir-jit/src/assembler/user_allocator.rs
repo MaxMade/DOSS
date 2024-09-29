@@ -15,7 +15,7 @@ use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::TargetBufferType;
 use crate::assembler::allocator::WritableBuffer;
 use crate::assembler::assembler::AssemblerError;
-use crate::assembler::buddy_allocator::BuddyAllocator;
+use crate::utils::buddy_allocator::BuddyAllocator;
 
 #[derive(Debug, Clone, Copy)]
 enum Protection {

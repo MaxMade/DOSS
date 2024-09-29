@@ -12,8 +12,8 @@ use alloc::vec::Vec;
 
 use std::sync::Mutex;
 
-use crate::assembler::buddy_allocator::BuddyAllocator;
 use crate::tests::common;
+use crate::utils::buddy_allocator::BuddyAllocator;
 
 #[derive(Debug)]
 struct LockedBuddyAllocator<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>(
