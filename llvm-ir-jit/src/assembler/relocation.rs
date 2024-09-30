@@ -87,8 +87,8 @@ impl Relocation {
     /// Therefore, the current `instruction_len` is required.
     ///
     /// # Panic
-    /// If the `offset` combinded with the `width` is greater than `instruction_len`, [`new`] will
-    /// [`panic`]!
+    /// If the `offset` combinded with the `width` is greater than `instruction_len`,
+    /// [`new`](Relocation::new) will [`panic`]!
     pub fn new(
         instruction_offset: usize,
         instruction_len: usize,
@@ -139,8 +139,8 @@ impl Relocation {
     /// Resolve relocation based on current instruction pointer (`ip`).
     ///
     /// # Panics
-    /// If a [`Relocation`] of type [`Label`](RelocationType::Label) is passed, [`resolve_address`]
-    /// will [`panic`].
+    /// If a [`Relocation`] of type [`Label`](RelocationType::Label) is passed,
+    /// [`resolve`](Relocation::resolve) will [`panic`].
     pub fn resolve(&self, buffer: &mut WritableBuffer) -> Result<(), AssemblerError> {
         // Get target absolute address from relocation
         let addr = match self.ty {
