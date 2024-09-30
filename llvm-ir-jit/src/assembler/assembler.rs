@@ -29,15 +29,18 @@ pub enum AssemblerError {
     /// Out of memory.
     OutOfMemory,
 
-    /// Invalid buffer.
-    InvalidBuffer,
+    /// Invalid relocation.
+    ///
+    /// An invalid relocation may occur due to
+    /// - a mismatch between the relocation value and its declared width
+    InvalidRelocation,
 }
 
 impl Display for AssemblerError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             AssemblerError::OutOfMemory => write!(f, "Out of memory"),
-            AssemblerError::InvalidBuffer => write!(f, "Invalid buffer"),
+            AssemblerError::InvalidRelocation => write!(f, "Invalid relocation"),
         }
     }
 }
@@ -59,12 +62,12 @@ impl Error for AssemblerError {
 /// x86_64 Assembler using [`Allocator`].
 #[derive(Debug)]
 pub struct Assembler<A: Allocator> {
-    allocator: A,
-    symbols: BTreeMap<SymbolID, NonNull<c_void>>,
-    gfp: Option<Buffer>,
-    global_symbols: Vec<WritableBuffer>,
-    const_global_symbols: Vec<ReadOnlyBuffer>,
-    functions: Vec<ExecutableBuffer>,
+    pub(in crate::assembler) allocator: A,
+    pub(in crate::assembler) symbols: BTreeMap<SymbolID, NonNull<c_void>>,
+    pub(in crate::assembler) gfp: Option<Buffer>,
+    pub(in crate::assembler) global_symbols: Vec<WritableBuffer>,
+    pub(in crate::assembler) const_global_symbols: Vec<ReadOnlyBuffer>,
+    pub(in crate::assembler) functions: Vec<ExecutableBuffer>,
 }
 
 impl<A: Allocator> Assembler<A> {
