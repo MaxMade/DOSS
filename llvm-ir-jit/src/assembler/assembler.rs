@@ -65,8 +65,12 @@ pub struct Assembler<A: Allocator> {
     pub(in crate::assembler) allocator: A,
     pub(in crate::assembler) symbols: BTreeMap<SymbolID, NonNull<c_void>>,
     pub(in crate::assembler) gfp: Option<Buffer>,
+
     pub(in crate::assembler) global_symbols: Vec<WritableBuffer>,
+
+    #[allow(dead_code)]
     pub(in crate::assembler) const_global_symbols: Vec<ReadOnlyBuffer>,
+
     pub(in crate::assembler) functions: Vec<ExecutableBuffer>,
 }
 
@@ -307,7 +311,7 @@ impl<A: Allocator> Assembler<A> {
         let size = num_instructions * arch::MAXIMUM_INSTRUCTION_SIZE;
         let alignment = arch::FUNCTION_ALIGNMENT;
         let layout = Layout::from_size_align(size, alignment).unwrap();
-        let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
+        let mut fn_buffer = match self.allocator.allocate_executable_buffer(layout) {
             Ok(buffer) => buffer,
             Err(error) => {
                 log::error!(
@@ -320,7 +324,7 @@ impl<A: Allocator> Assembler<A> {
         };
         log::trace!(
             "Allocated buffer {} for function \"{}\"",
-            buffer,
+            fn_buffer,
             function.identifier()
         );
 
@@ -333,7 +337,7 @@ impl<A: Allocator> Assembler<A> {
         let fill_code: &[u8] = &[
             0xcc, // CC    int3
         ];
-        buffer.fill(fill_code);
+        fn_buffer.fill(fill_code);
 
         //
         // Step 3: Assemble code and commit changes
@@ -343,9 +347,9 @@ impl<A: Allocator> Assembler<A> {
                 let _ = instruction;
             }
         }
-        let dst = buffer.get_start();
-        let buffer = self.allocator.promote_executable(buffer);
-        self.functions.push(buffer);
+        let fn_ptr = fn_buffer.get_start();
+        let fn_buffer = self.allocator.promote_executable(fn_buffer);
+        self.functions.push(fn_buffer);
 
         //
         // Step 4: Update global function pointer table
@@ -359,30 +363,31 @@ impl<A: Allocator> Assembler<A> {
                 panic!("Did not expect {} as global function pointer table", buffer)
             }
         };
-        let mut buffer = self.allocator.demote_from_executable(gfp);
-        let buffer_entry = self.symbols.get(&function.id()).unwrap();
-        buffer.set_cursor_position_by_address(*buffer_entry);
+        let mut gfp_buffer = self.allocator.demote_from_executable(gfp);
+        let gfp_entry_ptr = self.symbols.get(&function.id()).unwrap();
+        gfp_buffer.set_cursor_position_by_address(*gfp_entry_ptr);
 
         // Step 4.1: Write code tempalte
-        //
-        // TODO: Replace absolute by intruction-pointer-relative addresses.
         #[rustfmt::skip]
         let compile_code_template: &[u8] = &[
-            /* 0x0: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rax
-            /* 0x7: */ 0xcc, 0xbb, 0xaa,
-            /* 0xa: */ 0xff, 0xe0,                                // jmp    *%rax
-            /* 0xc: */ 0xcc                                       // int3
+            /* 0x0: */  0x48, 0x8d, 0x05, 0x10, 0x32, 0x54, 0x76, // lea    0x76543210(%rip),%rax        # 76543217 <main+0x76543217>
+            /* 0x7: */  0xff, 0xe0,                               // jmp    *%rax
+            /* 0x9: */  0xcc                                      // int3
         ];
-        let redirect_code_offset_dst = 0x2;
-        buffer.write_bytes(compile_code_template);
+        let redirect_code_offset_dst = 0x3;
+        let redirect_code_rel_base_dst = 0x7;
+        gfp_buffer.write_bytes(compile_code_template);
 
         // Step 4.2: Patch address of dst
-        buffer.set_cursor_position_by_address(*buffer_entry);
-        buffer.set_cursor_position(buffer.get_cursor_position() + redirect_code_offset_dst);
-        buffer.write_bytes(&(dst.as_ptr() as u64).to_le_bytes());
+        let displacement =
+            unsafe { fn_ptr.offset_from(gfp_entry_ptr.byte_add(redirect_code_rel_base_dst)) };
+        let displacement = i32::try_from(displacement).unwrap();
+        gfp_buffer.set_cursor_position_by_address(*gfp_entry_ptr);
+        gfp_buffer.set_cursor_position(gfp_buffer.get_cursor_position() + redirect_code_offset_dst);
+        gfp_buffer.write_bytes(&displacement.to_le_bytes());
 
         // Step 4.3: Commit changes
-        let buffer = self.allocator.promote_executable(buffer);
+        let buffer = self.allocator.promote_executable(gfp_buffer);
         self.gfp = Some(Buffer::Executable(buffer));
 
         Ok(())
