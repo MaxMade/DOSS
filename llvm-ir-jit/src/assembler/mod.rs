@@ -7,4 +7,6 @@
 pub mod allocator;
 pub mod assembler;
 pub mod prefix;
+pub mod relocation;
+pub mod state;
 pub mod user_allocator;
