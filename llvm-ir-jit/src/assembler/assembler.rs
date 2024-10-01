@@ -15,6 +15,7 @@ use crate::assembler::allocator::Buffer;
 use crate::assembler::allocator::ExecutableBuffer;
 use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::WritableBuffer;
+use crate::assembler::state::State;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::operand::Immediate;
@@ -62,16 +63,16 @@ impl Error for AssemblerError {
 /// x86_64 Assembler using [`Allocator`].
 #[derive(Debug)]
 pub struct Assembler<A: Allocator> {
-    pub(in crate::assembler) allocator: A,
-    pub(in crate::assembler) symbols: BTreeMap<SymbolID, NonNull<c_void>>,
-    pub(in crate::assembler) gfp: Option<Buffer>,
+    allocator: A,
+    symbols: BTreeMap<SymbolID, NonNull<c_void>>,
+    gfp: Option<Buffer>,
 
-    pub(in crate::assembler) global_symbols: Vec<WritableBuffer>,
+    global_symbols: Vec<WritableBuffer>,
 
     #[allow(dead_code)]
-    pub(in crate::assembler) const_global_symbols: Vec<ReadOnlyBuffer>,
+    const_global_symbols: Vec<ReadOnlyBuffer>,
 
-    pub(in crate::assembler) functions: Vec<ExecutableBuffer>,
+    functions: Vec<ExecutableBuffer>,
 }
 
 impl<A: Allocator> Assembler<A> {
@@ -297,62 +298,75 @@ impl<A: Allocator> Assembler<A> {
     pub(crate) fn assemble_function(&mut self, function: &Function) -> Result<(), AssemblerError> {
         log::trace!("Assembling function \"{}\"", function.identifier());
 
-        //
-        // Step 1: Allocate buffer
-        //
-        let mut num_instructions = 0;
+        // Step 1: Assemble function instruction-wise
+        let mut state = State::new();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
-                if !matches!(instruction, Instruction::Label(_)) {
-                    num_instructions += 1;
+                match instruction {
+                    Instruction::Label(label) => state.add_label(*label),
+                    Instruction::Add(_) => todo!(),
+                    Instruction::And(_) => todo!(),
+                    Instruction::Call(_) => todo!(),
+                    Instruction::Cmp(_) => todo!(),
+                    Instruction::CWD(_) => todo!(),
+                    Instruction::CDQ(_) => todo!(),
+                    Instruction::CQO(_) => todo!(),
+                    Instruction::Div(_) => todo!(),
+                    Instruction::IDiv(_) => todo!(),
+                    Instruction::IMul(_) => todo!(),
+                    Instruction::Jmp(_) => todo!(),
+                    Instruction::Int(_) => todo!(),
+                    Instruction::Int0(_) => todo!(),
+                    Instruction::Int1(_) => todo!(),
+                    Instruction::Int3(_) => todo!(),
+                    Instruction::Lea(_) => todo!(),
+                    Instruction::MFence(_) => todo!(),
+                    Instruction::Mov(_) => todo!(),
+                    Instruction::MovSX(_) => todo!(),
+                    Instruction::MovZX(_) => todo!(),
+                    Instruction::CMov(_) => todo!(),
+                    Instruction::MovSB(_) => todo!(),
+                    Instruction::MovSW(_) => todo!(),
+                    Instruction::MovSD(_) => todo!(),
+                    Instruction::MovSQ(_) => todo!(),
+                    Instruction::StoSB(_) => todo!(),
+                    Instruction::StoSW(_) => todo!(),
+                    Instruction::StoSD(_) => todo!(),
+                    Instruction::StoSQ(_) => todo!(),
+                    Instruction::Or(_) => todo!(),
+                    Instruction::Xor(_) => todo!(),
+                    Instruction::Neg(_) => todo!(),
+                    Instruction::Pop(_) => todo!(),
+                    Instruction::Push(_) => todo!(),
+                    Instruction::Ret(_) => todo!(),
+                    Instruction::Sub(_) => todo!(),
+                    Instruction::SAL(_) => todo!(),
+                    Instruction::SAR(_) => todo!(),
+                    Instruction::SetCC(_) => todo!(),
+                    Instruction::SHL(_) => todo!(),
+                    Instruction::SHR(_) => todo!(),
+                    Instruction::XChg(_) => todo!(),
+                    Instruction::XAdd(_) => todo!(),
+                    Instruction::CmpXChg(_) => todo!(),
                 }
             }
         }
-        let size = num_instructions * arch::MAXIMUM_INSTRUCTION_SIZE;
-        let alignment = arch::FUNCTION_ALIGNMENT;
-        let layout = Layout::from_size_align(size, alignment).unwrap();
-        let mut fn_buffer = match self.allocator.allocate_executable_buffer(layout) {
+        let fn_buffer = match self.finalize(state) {
             Ok(buffer) => buffer,
             Err(error) => {
                 log::error!(
-                    "Unable to allocate buffer for function \"{}\": {}",
+                    "Unable to assemble function \"{}\": {}",
                     function.identifier(),
                     error
                 );
                 return Err(error);
             }
         };
-        log::trace!(
-            "Allocated buffer {} for function \"{}\"",
-            fn_buffer,
-            function.identifier()
-        );
-
-        //
-        // Step 2: Fill buffer with valid code
-        //
-        //
-        // XXX: Must be a single byte instruction to fit into buffer on any occasion! See
-        // limitations the used fill function.
-        let fill_code: &[u8] = &[
-            0xcc, // CC    int3
-        ];
-        fn_buffer.fill(fill_code);
-
-        //
-        // Step 3: Assemble code and commit changes
-        //
-        for basic_block in function.basic_blocks() {
-            for instruction in basic_block.instructions() {
-                let _ = instruction;
-            }
-        }
         let fn_ptr = fn_buffer.get_start();
-        let fn_buffer = self.allocator.promote_executable(fn_buffer);
         self.functions.push(fn_buffer);
 
         //
-        // Step 4: Update global function pointer table
+        // Step 2: Update global function pointer table
         //
         let gfp = match self.gfp.take().unwrap() {
             Buffer::Executable(buffer) => buffer,
@@ -367,7 +381,7 @@ impl<A: Allocator> Assembler<A> {
         let gfp_entry_ptr = self.symbols.get(&function.id()).unwrap();
         gfp_buffer.set_cursor_position_by_address(*gfp_entry_ptr);
 
-        // Step 4.1: Write code tempalte
+        // Step 2.1: Write code tempalte
         #[rustfmt::skip]
         let compile_code_template: &[u8] = &[
             /* 0x0: */  0x48, 0x8d, 0x05, 0x10, 0x32, 0x54, 0x76, // lea    0x76543210(%rip),%rax        # 76543217 <main+0x76543217>
@@ -378,7 +392,7 @@ impl<A: Allocator> Assembler<A> {
         let redirect_code_rel_base_dst = 0x7;
         gfp_buffer.write_bytes(compile_code_template);
 
-        // Step 4.2: Patch address of dst
+        // Step 2.2: Patch address of dst
         let displacement =
             unsafe { fn_ptr.offset_from(gfp_entry_ptr.byte_add(redirect_code_rel_base_dst)) };
         let displacement = i32::try_from(displacement).unwrap();
@@ -386,11 +400,50 @@ impl<A: Allocator> Assembler<A> {
         gfp_buffer.set_cursor_position(gfp_buffer.get_cursor_position() + redirect_code_offset_dst);
         gfp_buffer.write_bytes(&displacement.to_le_bytes());
 
-        // Step 4.3: Commit changes
+        // Step 2.3: Commit changes
         let buffer = self.allocator.promote_executable(gfp_buffer);
         self.gfp = Some(Buffer::Executable(buffer));
 
+        // Step 2.4: Make speculative execution happy ;-)
+        //
+        // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
+        // IA-32 Architectures Software Developer’s Manual Volume 3`
+        unsafe { core::arch::x86_64::__cpuid(0x80000001) };
+
         Ok(())
+    }
+
+    /// Write [`State`] to
+    pub(crate) fn finalize(
+        &mut self,
+        mut state: State,
+    ) -> Result<ExecutableBuffer, AssemblerError> {
+        // Step 1: Allocate writable buffer
+        let layout =
+            Layout::from_size_align(state.get_buffer().len(), arch::FUNCTION_ALIGNMENT).unwrap();
+        let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
+            Ok(buffer) => buffer,
+            Err(error) => {
+                log::error!("Unable to allocate writable buffer: {}", error);
+                return Err(error);
+            }
+        };
+
+        // Step 2: Copy internal buffer to buffer
+        buffer.write_bytes(state.get_buffer());
+
+        // Step 3: Replace all relocation using labels to ones with absolute addresses.
+        state.resolve_local_relocations(buffer.get_start());
+
+        // Step 4: Apply relocations
+        for relocation in state.relocations() {
+            if let Err(error) = relocation.resolve(&mut buffer) {
+                log::error!("Unable to resolve relocation {}: {}", relocation, error);
+                return Err(error);
+            }
+        }
+
+        Ok(self.allocator.promote_executable(buffer))
     }
 
     /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.
