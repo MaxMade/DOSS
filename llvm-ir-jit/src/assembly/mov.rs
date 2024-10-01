@@ -75,12 +75,12 @@ impl AssemblyInstruction for Mov {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
-        Some(self.dst.clone())
+    fn get_dst(&self) -> Option<&Operands> {
+        Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<Operands> {
-        Some(self.src.clone())
+    fn get_src(&self) -> Option<&Operands> {
+        Some(&self.src)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
@@ -152,12 +152,12 @@ impl AssemblyInstruction for MovSX {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
-        Some(self.dst.clone())
+    fn get_dst(&self) -> Option<&Operands> {
+        Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<Operands> {
-        Some(self.src.clone())
+    fn get_src(&self) -> Option<&Operands> {
+        Some(&self.src)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
@@ -229,12 +229,12 @@ impl AssemblyInstruction for MovZX {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
-        Some(self.dst.clone())
+    fn get_dst(&self) -> Option<&Operands> {
+        Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<Operands> {
-        Some(self.src.clone())
+    fn get_src(&self) -> Option<&Operands> {
+        Some(&self.src)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
@@ -294,11 +294,11 @@ impl AssemblyInstruction for MovSB {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -359,11 +359,11 @@ impl AssemblyInstruction for MovSW {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -424,11 +424,11 @@ impl AssemblyInstruction for MovSD {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -489,11 +489,11 @@ impl AssemblyInstruction for MovSQ {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -554,11 +554,11 @@ impl AssemblyInstruction for StoSB {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -619,11 +619,11 @@ impl AssemblyInstruction for StoSW {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -683,11 +683,11 @@ impl AssemblyInstruction for StoSD {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -748,11 +748,11 @@ impl AssemblyInstruction for StoSQ {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 

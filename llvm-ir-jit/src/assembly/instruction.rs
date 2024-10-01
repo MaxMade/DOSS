@@ -216,10 +216,10 @@ pub trait AssemblyInstruction {
     fn get_condition(&self) -> Option<Condition>;
 
     /// Get destintation operand.
-    fn get_dst(&self) -> Option<Operands>;
+    fn get_dst(&self) -> Option<&Operands>;
 
     /// Get source operand.
-    fn get_src(&self) -> Option<Operands>;
+    fn get_src(&self) -> Option<&Operands>;
 }
 
 impl AssemblyInstruction for Instruction {
@@ -473,7 +473,7 @@ impl AssemblyInstruction for Instruction {
         }
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         match self {
             Instruction::Label(instruction) => instruction.get_dst(),
             Instruction::Add(instruction) => instruction.get_dst(),
@@ -523,7 +523,7 @@ impl AssemblyInstruction for Instruction {
         }
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         match self {
             Instruction::Label(instruction) => instruction.get_src(),
             Instruction::Add(instruction) => instruction.get_src(),
