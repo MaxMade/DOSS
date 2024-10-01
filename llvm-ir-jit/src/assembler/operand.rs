@@ -75,6 +75,12 @@ impl ModRM {
     }
 }
 
+impl From<ModRM> for u8 {
+    fn from(value: ModRM) -> Self {
+        value.0
+    }
+}
+
 /// *S*cale-*I*ndex-*B*ase byte.
 /// ```text
 ///  7 6 5 4 3 2 1 0
@@ -89,3 +95,9 @@ impl ModRM {
 /// ```
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub struct SIB(u8);
+
+impl From<SIB> for u8 {
+    fn from(value: SIB) -> Self {
+        value.0
+    }
+}
