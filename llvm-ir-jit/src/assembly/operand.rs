@@ -732,6 +732,25 @@ impl Operand for Memory {
 }
 
 impl Memory {
+    /// Convert `displacement` to [`Immediate8`](Immediate) or [`Immediate32`](Immediate).
+    fn fixup_displacement(displacement: Immediate) -> Immediate {
+        match displacement {
+            Immediate::Immediate8(imm) => Immediate::Immediate8(imm),
+            Immediate::Immediate16(imm) => match i8::try_from(imm) {
+                Ok(imm) => Immediate::Immediate8(imm),
+                Err(_) => Immediate::Immediate32(imm as i32),
+            },
+            Immediate::Immediate32(imm) => match i8::try_from(imm) {
+                Ok(imm) => Immediate::Immediate8(imm),
+                Err(_) => Immediate::Immediate32(imm),
+            },
+            Immediate::Immediate64(imm) => match i8::try_from(imm) {
+                Ok(imm) => Immediate::Immediate8(imm),
+                Err(_) => Immediate::Immediate32(i32::try_from(imm).unwrap()),
+            },
+        }
+    }
+
     /// Get [`Memory`] operand for e.g. `mov %eax, (foo)`.
     pub fn symbol(size: usize, symbol: Symbol) -> Memory {
         Self {
@@ -743,6 +762,7 @@ impl Memory {
             displacement: None,
         }
     }
+
     /// Get [`Memory`] operand for e.g. `mov %eax, ($42)`.
     pub fn displacement(size: usize, displacement: Immediate) -> Memory {
         Self {
@@ -751,7 +771,7 @@ impl Memory {
             symbol: None,
             index: None,
             scale: None,
-            displacement: Some(displacement),
+            displacement: Some(Self::fixup_displacement(displacement)),
         }
     }
 
@@ -787,7 +807,7 @@ impl Memory {
             symbol: None,
             index: None,
             scale: Some(Scale::Scale1),
-            displacement: Some(displacement),
+            displacement: Some(Self::fixup_displacement(displacement)),
         }
     }
 
@@ -804,7 +824,7 @@ impl Memory {
             symbol: None,
             index: Some(index),
             scale: Some(Scale::Scale1),
-            displacement: Some(displacement),
+            displacement: Some(Self::fixup_displacement(displacement)),
         }
     }
 
@@ -833,7 +853,7 @@ impl Memory {
             symbol: None,
             index: Some(index),
             scale: Some(scale),
-            displacement: Some(displacement),
+            displacement: Some(Self::fixup_displacement(displacement)),
         }
     }
 
@@ -851,7 +871,7 @@ impl Memory {
             symbol: None,
             index: Some(index),
             scale: Some(scale),
-            displacement: Some(displacement),
+            displacement: Some(Self::fixup_displacement(displacement)),
         }
     }
 }
