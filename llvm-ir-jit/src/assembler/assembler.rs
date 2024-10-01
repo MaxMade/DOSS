@@ -26,6 +26,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::mov::Mov;
 use crate::assembly::operand::Immediate;
+use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
@@ -979,6 +980,53 @@ impl<A: Allocator> Assembler<A> {
         }
     }
 
+    fn assemble_memory(&self, memory: &Memory, reg: u8) -> (ModRM, Option<SIB>, Option<Immediate>) {
+        // Handle special case: Symbols, e.g. `mov %eax, (foo)`.
+        if let Some(_) = &memory.symbol {
+            todo!();
+        }
+
+        match (
+            &memory.base,
+            &memory.index,
+            &memory.scale,
+            &memory.displacement,
+        ) {
+            (None, None, _, None) => todo!(),
+            (None, None, _, Some(_)) => todo!(),
+            (None, Some(_), None, None) => todo!(),
+            (None, Some(_), None, Some(_)) => todo!(),
+            (None, Some(_), Some(_), None) => todo!(),
+            (None, Some(_), Some(_), Some(_)) => todo!(),
+            (Some(_), None, _, None) => todo!(),
+            (Some(base), None, _, Some(displacement)) => {
+                // XXX: Currently only 8-byte registers are supported as base
+                assert!(base.size() == 8);
+
+                let mode = match displacement {
+                    Immediate::Immediate8(_) => Mod::IndirectDisplacement8,
+                    Immediate::Immediate32(_) => Mod::IndirectDisplacement32,
+                    _ => panic!("Unsupported displacement {:?}", displacement),
+                };
+                let (rm, _, _) = self.assemble_register(base);
+
+                // Check if SIB byte is required!
+                if rm as u8 == 0b100 {
+                    todo!();
+                }
+
+                // Combine RegRM byte
+                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
+
+                return (modrm, None, Some(*displacement));
+            }
+            (Some(_), Some(_), None, None) => todo!(),
+            (Some(_), Some(_), None, Some(_)) => todo!(),
+            (Some(_), Some(_), Some(_), None) => todo!(),
+            (Some(_), Some(_), Some(_), Some(_)) => todo!(),
+        };
+    }
+
     fn assemble_binary_operands(
         &self,
         src: &Operands,
@@ -989,8 +1037,11 @@ impl<A: Allocator> Assembler<A> {
         Option<Prefix>,
         ModRM,
         Option<SIB>,
-        Option<Immediate>,
+        Option<Immediate>, /* displacement */
+        Option<Immediate>, /* immediate */
     ) {
+        assert!(src.size() == dst.size());
+
         match (src, dst) {
             (Operands::Register(src), Operands::Register(dst)) => {
                 // Combine RegRM byte
@@ -1020,10 +1071,22 @@ impl<A: Allocator> Assembler<A> {
                     _ => panic!(),
                 };
 
-                (rex, prefix, modrm, None, None)
+                (rex, prefix, modrm, None, None, None)
             }
 
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(imm), Operands::Memory(mem)) => {
+                let (modrm, sib, displacement) = self.assemble_memory(mem, opcode.unwrap());
+
+                // Calculate REX/PREFIX based on immediate src
+                let (rex, prefix) = match imm {
+                    Immediate::Immediate8(_) => todo!(),
+                    Immediate::Immediate16(_) => todo!(),
+                    Immediate::Immediate32(_) => (None, None),
+                    Immediate::Immediate64(_) => todo!(),
+                };
+
+                (rex, prefix, modrm, sib, displacement, Some(*imm))
+            }
 
             (Operands::Immediate(imm), Operands::Register(reg)) => {
                 // Combine RegRM byte
@@ -1032,7 +1095,7 @@ impl<A: Allocator> Assembler<A> {
                 let reg = opcode.unwrap();
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
-                (rex, prefix, modrm, None, Some(*imm))
+                (rex, prefix, modrm, None, None, Some(*imm))
             }
 
             (Operands::Register(_), Operands::Memory(_))
@@ -1069,7 +1132,7 @@ impl<A: Allocator> Assembler<A> {
 
         let end = state.get_buffer().len();
         log::trace!(
-            "Assembled '{}' to {:x?}",
+            "Assembled '{}' to {:02x?}",
             push,
             &state.get_buffer()[start..end]
         );
@@ -1083,7 +1146,8 @@ impl<A: Allocator> Assembler<A> {
         let dst = mov.get_dst().unwrap();
         assert!(src.size() == dst.size());
         let size = src.size();
-        let (rex, prefix, modrm, sib, immediate) = self.assemble_binary_operands(src, dst, None);
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(src, dst, Some(0));
 
         // Write REX (if any)
         if let Some(rex) = rex {
@@ -1104,7 +1168,13 @@ impl<A: Allocator> Assembler<A> {
                     0x89
                 }
             }
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(_), Operands::Memory(_)) => {
+                if size == 1 {
+                    0xC6
+                } else {
+                    0xC7
+                }
+            }
             (Operands::Register(_), Operands::Immediate(_))
             | (Operands::Immediate(_), Operands::Register(_)) => todo!(),
             (Operands::Register(_), Operands::Memory(_))
@@ -1124,6 +1194,17 @@ impl<A: Allocator> Assembler<A> {
             state.add(&[u8::from(sib)]);
         }
 
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
         if let Some(immediate) = immediate {
             match immediate {
                 Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
@@ -1135,7 +1216,7 @@ impl<A: Allocator> Assembler<A> {
 
         let end = state.get_buffer().len();
         log::trace!(
-            "Assembled '{}' to {:x?}",
+            "Assembled '{}' to {:02x?}",
             mov,
             &state.get_buffer()[start..end]
         );
@@ -1149,7 +1230,8 @@ impl<A: Allocator> Assembler<A> {
         let dst = sub.get_dst().unwrap();
         assert!(src.size() == dst.size());
         let size = src.size();
-        let (rex, prefix, modrm, sib, immediate) = self.assemble_binary_operands(src, dst, Some(5));
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(src, dst, Some(5));
 
         // Write REX (if any)
         if let Some(rex) = rex {
@@ -1193,6 +1275,17 @@ impl<A: Allocator> Assembler<A> {
             state.add(&[u8::from(sib)]);
         }
 
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
         if let Some(immediate) = immediate {
             match immediate {
                 Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
@@ -1204,7 +1297,7 @@ impl<A: Allocator> Assembler<A> {
 
         let end = state.get_buffer().len();
         log::trace!(
-            "Assembled '{}' to {:x?}",
+            "Assembled '{}' to {:02x?}",
             sub,
             &state.get_buffer()[start..end]
         );
