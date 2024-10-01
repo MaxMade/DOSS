@@ -13,7 +13,7 @@ use crate::debug::location::Location;
 /// `INT` instruction
 #[derive(Debug, Clone)]
 pub struct Int {
-    src: Immediate,
+    src: Operands,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -23,7 +23,7 @@ impl Int {
     /// Create a new `INT0` instruction.
     pub const fn new(vector: Immediate) -> Self {
         Self {
-            src: vector,
+            src: Operands::Immediate(vector),
             prefix: None,
             debug_loc: None,
         }
@@ -32,7 +32,7 @@ impl Int {
     /// Create a new `INT0` instruction with [`Prefix`].
     pub const fn new_with_prefix(vector: Immediate, prefix: Prefix) -> Self {
         Self {
-            src: vector,
+            src: Operands::Immediate(vector),
             prefix: Some(prefix),
             debug_loc: None,
         }
@@ -61,12 +61,12 @@ impl AssemblyInstruction for Int {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
-        Some(Operands::Immediate(self.src))
+    fn get_src(&self) -> Option<&Operands> {
+        Some(&self.src)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
@@ -126,11 +126,11 @@ impl AssemblyInstruction for Int0 {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -191,11 +191,11 @@ impl AssemblyInstruction for Int1 {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -256,11 +256,11 @@ impl AssemblyInstruction for Int3 {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 

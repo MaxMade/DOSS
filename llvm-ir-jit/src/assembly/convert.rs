@@ -57,11 +57,11 @@ impl AssemblyInstruction for CWD {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -121,11 +121,11 @@ impl AssemblyInstruction for CDQ {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -186,11 +186,11 @@ impl AssemblyInstruction for CQO {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 

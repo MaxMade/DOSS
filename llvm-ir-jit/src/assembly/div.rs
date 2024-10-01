@@ -71,11 +71,11 @@ impl AssemblyInstruction for Div {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 
@@ -149,11 +149,11 @@ impl AssemblyInstruction for IDiv {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 

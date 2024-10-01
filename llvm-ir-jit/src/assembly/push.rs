@@ -64,12 +64,12 @@ impl AssemblyInstruction for Push {
         None
     }
 
-    fn get_dst(&self) -> Option<Operands> {
+    fn get_dst(&self) -> Option<&Operands> {
         None
     }
 
-    fn get_src(&self) -> Option<Operands> {
-        None
+    fn get_src(&self) -> Option<&Operands> {
+        Some(&self.operand)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {

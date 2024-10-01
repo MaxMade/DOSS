@@ -78,12 +78,12 @@ impl AssemblyInstruction for CMov {
         Some(self.condition)
     }
 
-    fn get_dst(&self) -> Option<Operands> {
-        Some(self.dst.clone())
+    fn get_dst(&self) -> Option<&Operands> {
+        Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<Operands> {
-        Some(self.src.clone())
+    fn get_src(&self) -> Option<&Operands> {
+        Some(&self.src)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
