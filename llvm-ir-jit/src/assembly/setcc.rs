@@ -63,11 +63,11 @@ impl AssemblyInstruction for SetCC {
         Some(self.condition)
     }
 
-    fn get_dst(&self) -> Option<Operands> {
-        Some(self.dst.clone())
+    fn get_dst(&self) -> Option<&Operands> {
+        Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<Operands> {
+    fn get_src(&self) -> Option<&Operands> {
         None
     }
 

@@ -64,6 +64,17 @@ pub enum Reg {
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub struct ModRM(u8);
 
+impl ModRM {
+    /// Create a new [`ModRM`] byte from raw components.
+    pub const fn new(mode: u8, reg: u8, rm: u8) -> Self {
+        assert!(mode < (1 << 2));
+        assert!(reg < (1 << 3));
+        assert!(rm < (1 << 3));
+
+        Self(mode << 6 | reg << 3 | rm)
+    }
+}
+
 /// *S*cale-*I*ndex-*B*ase byte.
 /// ```text
 ///  7 6 5 4 3 2 1 0

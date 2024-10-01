@@ -17,12 +17,20 @@ use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::WritableBuffer;
 use crate::assembler::state::State;
 use crate::assembly::function::Function;
+use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
+use crate::assembly::mov::Mov;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Operands;
+use crate::assembly::operand::Register;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
+use crate::assembly::push::Push;
 use crate::jit::JITCompiler;
+
+use super::operand::Reg;
+use super::prefix::Prefix;
+use super::prefix::REX;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -321,7 +329,7 @@ impl<A: Allocator> Assembler<A> {
                     Instruction::Int3(_) => todo!(),
                     Instruction::Lea(_) => todo!(),
                     Instruction::MFence(_) => todo!(),
-                    Instruction::Mov(_) => todo!(),
+                    Instruction::Mov(mov) => self.assemble_mov(&mut state, mov),
                     Instruction::MovSX(_) => todo!(),
                     Instruction::MovZX(_) => todo!(),
                     Instruction::CMov(_) => todo!(),
@@ -337,7 +345,7 @@ impl<A: Allocator> Assembler<A> {
                     Instruction::Xor(_) => todo!(),
                     Instruction::Neg(_) => todo!(),
                     Instruction::Pop(_) => todo!(),
-                    Instruction::Push(_) => todo!(),
+                    Instruction::Push(push) => self.assemble_push(&mut state, push),
                     Instruction::Ret(_) => todo!(),
                     Instruction::Sub(_) => todo!(),
                     Instruction::SAL(_) => todo!(),
@@ -453,5 +461,552 @@ impl<A: Allocator> Assembler<A> {
     /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
     pub(crate) fn get_function(&self, id: SymbolID) -> NonNull<c_void> {
         *self.symbols.get(&id).unwrap()
+    }
+
+    fn assemble_register(&self, register: &Register) -> (Reg, Option<REX>, Option<Prefix>) {
+        match register {
+            Register::RAX => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RBX => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RCX => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RDX => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RDI => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RSI => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RBP => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RSP => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R8 => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R9 => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R10 => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R11 => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R12 => (
+                Reg::RspR12,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R13 => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R14 => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R15 => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: true,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::RIP => panic!("Unable to directly address {}", register),
+            Register::RFLAGS => panic!("Unable to directly address {}", register),
+            Register::EAX => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::EBX => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::ECX => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::EDX => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::EDI => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::ESI => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::EBP => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::ESP => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R8D => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R9D => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R10D => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R11D => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R12D => (
+                Reg::RspR12,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R13D => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R14D => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::R15D => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                None,
+            ),
+            Register::EIP => panic!("Unable to directly address {}", register),
+            Register::EFLAGS => panic!("Unable to directly address {}", register),
+            Register::AX => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::BX => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::CX => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::DX => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::DI => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::SI => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::BP => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::SP => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: false,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R8W => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R9W => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R10W => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R11W => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R12W => (
+                Reg::RspR12,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R13W => (
+                Reg::RbpR13,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R14W => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::R15W => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: false,
+                    r: false,
+                    x: true,
+                    b: false,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
+            Register::IP => panic!("Unable to directly address {}", register),
+            Register::FLAGS => panic!("Unable to directly address {}", register),
+            Register::AH => todo!(),
+            Register::BH => todo!(),
+            Register::CH => todo!(),
+            Register::DH => todo!(),
+            Register::AL => todo!(),
+            Register::BL => todo!(),
+            Register::CL => todo!(),
+            Register::DL => todo!(),
+            Register::SIL => todo!(),
+            Register::DIL => todo!(),
+            Register::BPL => todo!(),
+            Register::SPL => todo!(),
+            Register::R8B => todo!(),
+            Register::R9B => todo!(),
+            Register::R10B => todo!(),
+            Register::R11B => todo!(),
+            Register::R12B => todo!(),
+            Register::R13B => todo!(),
+            Register::R14B => todo!(),
+            Register::R15B => todo!(),
+        }
+    }
+
+    fn assemble_push(&self, state: &mut State, push: &Push) {
+        match push.get_src().unwrap() {
+            Operands::Register(register) => {
+                let start = state.get_buffer().len();
+
+                // Translate register
+                let (reg, _, prefix) = self.assemble_register(register);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add_instruction(&[prefix as u8]);
+                }
+
+                // Write opcode
+                let opcode = 0x50 + reg as u8;
+                state.add_instruction(&[opcode]);
+
+                let end = state.get_buffer().len();
+
+                log::trace!(
+                    "Assembled '{}' to {:x?}",
+                    push,
+                    &state.get_buffer()[start..end]
+                );
+            }
+            Operands::Immediate(_) => todo!(),
+            Operands::Memory(_) => todo!(),
+            operand => panic!("Did not expect {} as input operand of PUSH!", operand),
+        }
+    }
+
+    fn assemble_mov(&self, state: &mut State, mov: &Mov) {
+        let src = mov.get_src().unwrap();
+        let dst = mov.get_dst().unwrap();
     }
 }
