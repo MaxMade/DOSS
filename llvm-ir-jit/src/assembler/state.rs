@@ -1,15 +1,12 @@
 //! (Volatile) State of assembler targeting individual functions.
 
-use core::alloc::Layout;
+use core::ffi::c_void;
+use core::ptr::NonNull;
+use core::slice::Iter;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::vec::Vec;
 
-use crate::arch::arch;
-use crate::assembler::allocator::Allocator;
-use crate::assembler::allocator::ExecutableBuffer;
-use crate::assembler::assembler::Assembler;
-use crate::assembler::assembler::AssemblerError;
 use crate::assembler::relocation::Relocation;
 use crate::assembler::relocation::RelocationType;
 use crate::assembly::operand::Label;
@@ -48,30 +45,21 @@ impl State {
         self.relocations.push(relocation);
     }
 
-    /// Get current offset in internal instruction buffer.
-    pub fn get_offset(&self) -> usize {
-        self.buffer.len()
+    /// Get current (internal) buffer content
+    pub fn get_buffer(&self) -> &[u8] {
+        &self.buffer[..]
     }
-}
 
-impl<A: Allocator> Assembler<A> {
-    /// Write [`State`] to
-    pub fn finalize(&mut self, mut state: State) -> Result<ExecutableBuffer, AssemblerError> {
-        // Step 1: Allocate writable buffer
-        let layout = Layout::from_size_align(state.buffer.len(), arch::FUNCTION_ALIGNMENT).unwrap();
-        let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                log::error!("Unable to allocate writable buffer: {}", error);
-                return Err(error);
-            }
-        };
+    /// Get an [`Iterator`] over all [`Relocation`]s.
+    pub fn relocations(&self) -> Iter<Relocation> {
+        self.relocations.iter()
+    }
 
-        // Step 2: Copy internal buffer to buffer
-        buffer.write_bytes(&state.buffer[..]);
-
-        // Step 3: Replace all relocation using labels to ones with absolute addresses.
-        for relocation in state.relocations.iter_mut() {
+    /// Resolve all [`Relocation`]s of type [`RelocationType::Label`] using the (start) position of
+    /// the corrosponding allocated
+    /// [`WritableBuffer`](crate::assembler::allocator::WritableBuffer).
+    pub fn resolve_local_relocations(&mut self, position: NonNull<c_void>) {
+        for relocation in self.relocations.iter_mut() {
             let label = match relocation.get_ty() {
                 RelocationType::Label(label) => label,
                 RelocationType::Address(_) => {
@@ -80,20 +68,10 @@ impl<A: Allocator> Assembler<A> {
                 }
             };
 
-            let offset = state.labels.get(&label).unwrap();
-            let addr = unsafe { buffer.get_start().byte_add(*offset) };
+            let offset = self.labels.get(&label).unwrap();
+            let addr = unsafe { position.byte_add(*offset) };
 
             relocation.set_address(addr);
         }
-
-        // Step 4: Apply relocations
-        for relocation in state.relocations {
-            if let Err(error) = relocation.resolve(&mut buffer) {
-                log::error!("Unable to resolve relocation {}: {}", relocation, error);
-                return Err(error);
-            }
-        }
-
-        Ok(self.allocator.promote_executable(buffer))
     }
 }

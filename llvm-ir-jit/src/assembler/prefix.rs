@@ -15,6 +15,8 @@ pub enum Prefix {
     RepNERepNZ = 0xf2,
     /// `REP` or `REPE`/`REPZ` Prefix.
     PepRepERepZ = 0xf3,
+    /// Operand-size overwrite
+    OperandSizeOverwrite = 0x66,
 }
 
 impl Display for Prefix {
@@ -23,17 +25,14 @@ impl Display for Prefix {
             Prefix::Lock => write!(f, "LOCK"),
             Prefix::RepNERepNZ => write!(f, "REPNE/REPNZ"),
             Prefix::PepRepERepZ => write!(f, "REP/REPE/REPZ"),
+            Prefix::OperandSizeOverwrite => write!(f, ""),
         }
     }
 }
 
 impl From<Prefix> for u8 {
     fn from(value: Prefix) -> Self {
-        match value {
-            Prefix::Lock => todo!(),
-            Prefix::RepNERepNZ => todo!(),
-            Prefix::PepRepERepZ => todo!(),
-        }
+        value as u8
     }
 }
 
@@ -41,11 +40,11 @@ impl From<Prefix> for u8 {
 pub struct REX {
     /// 64-bit operand size if set, otherwise operand size determined by `CS.D`.
     pub w: bool,
-    /// Extension of the `ModR/M` reg field.
+    /// Extension of the `ModR/M.reg` field.
     pub r: bool,
-    /// Extension of the `SIB` index field.
+    /// Extension of the `SIB.index` field.
     pub x: bool,
-    /// Extension of the `ModR/M` `r/m` field, `SIB` base field, or Opcode `reg` field.
+    /// Extension of the `ModR/M.r/m` field, `SIB.base` field, or `Opcode.reg` field.
     pub b: bool,
 }
 
