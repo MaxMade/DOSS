@@ -32,6 +32,7 @@ use crate::assembly::operand::Register;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
 use crate::assembly::push::Push;
+use crate::assembly::sub::Sub;
 use crate::jit::JITCompiler;
 
 use super::operand::Mod;
@@ -351,7 +352,7 @@ impl<A: Allocator> Assembler<A> {
                     Instruction::Pop(_) => todo!(),
                     Instruction::Push(push) => self.assemble_push(&mut state, push),
                     Instruction::Ret(_) => todo!(),
-                    Instruction::Sub(_) => todo!(),
+                    Instruction::Sub(sub) => self.assemble_sub(&mut state, sub),
                     Instruction::SAL(_) => todo!(),
                     Instruction::SAR(_) => todo!(),
                     Instruction::SetCC(_) => todo!(),
@@ -982,15 +983,20 @@ impl<A: Allocator> Assembler<A> {
         &self,
         src: &Operands,
         dst: &Operands,
-    ) -> (Option<REX>, Option<Prefix>, ModRM, Option<SIB>) {
+        opcode: Option<u8>,
+    ) -> (
+        Option<REX>,
+        Option<Prefix>,
+        ModRM,
+        Option<SIB>,
+        Option<Immediate>,
+    ) {
         match (src, dst) {
             (Operands::Register(src), Operands::Register(dst)) => {
+                // Combine RegRM byte
                 let mode = Mod::Direct;
-
                 let (reg, src_rex, src_prefix) = self.assemble_register(src);
                 let (rm, dst_rex, dst_prefix) = self.assemble_register(dst);
-
-                // Combine RegRM byte
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
                 // Combine REX byte
@@ -1014,13 +1020,20 @@ impl<A: Allocator> Assembler<A> {
                     _ => panic!(),
                 };
 
-                (rex, prefix, modrm, None)
+                (rex, prefix, modrm, None, None)
             }
 
             (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
 
-            (Operands::Register(_), Operands::Immediate(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Immediate(imm), Operands::Register(reg)) => {
+                // Combine RegRM byte
+                let mode = Mod::Direct;
+                let (rm, rex, prefix) = self.assemble_register(reg);
+                let reg = opcode.unwrap();
+                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
+
+                (rex, prefix, modrm, None, Some(*imm))
+            }
 
             (Operands::Register(_), Operands::Memory(_))
             | (Operands::Memory(_), Operands::Register(_)) => todo!(),
@@ -1068,7 +1081,9 @@ impl<A: Allocator> Assembler<A> {
         // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
-        let (rex, prefix, modrm, sib) = self.assemble_binary_operands(src, dst);
+        assert!(src.size() == dst.size());
+        let size = src.size();
+        let (rex, prefix, modrm, sib, immediate) = self.assemble_binary_operands(src, dst, None);
 
         // Write REX (if any)
         if let Some(rex) = rex {
@@ -1082,8 +1097,8 @@ impl<A: Allocator> Assembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(src), Operands::Register(dst)) => {
-                if usize::max(src.size(), dst.size()) == 1 {
+            (Operands::Register(_), Operands::Register(_)) => {
+                if size == 1 {
                     0x88
                 } else {
                     0x89
@@ -1109,10 +1124,88 @@ impl<A: Allocator> Assembler<A> {
             state.add(&[u8::from(sib)]);
         }
 
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
+
         let end = state.get_buffer().len();
         log::trace!(
             "Assembled '{}' to {:x?}",
             mov,
+            &state.get_buffer()[start..end]
+        );
+    }
+
+    fn assemble_sub(&self, state: &mut State, sub: &Sub) {
+        let start = state.get_buffer().len();
+
+        // Resolve operands
+        let src = sub.get_src().unwrap();
+        let dst = sub.get_dst().unwrap();
+        assert!(src.size() == dst.size());
+        let size = src.size();
+        let (rex, prefix, modrm, sib, immediate) = self.assemble_binary_operands(src, dst, Some(5));
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        let opcode = match (src, dst) {
+            (Operands::Register(_), Operands::Register(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x80
+                } else {
+                    0x81
+                }
+            }
+
+            (Operands::Register(_), Operands::Memory(_))
+            | (Operands::Memory(_), Operands::Register(_)) => todo!(),
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+        state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
+
+        let end = state.get_buffer().len();
+        log::trace!(
+            "Assembled '{}' to {:x?}",
+            sub,
             &state.get_buffer()[start..end]
         );
     }
