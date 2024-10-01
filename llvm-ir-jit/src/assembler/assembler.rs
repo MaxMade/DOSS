@@ -15,12 +15,18 @@ use crate::assembler::allocator::Buffer;
 use crate::assembler::allocator::ExecutableBuffer;
 use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::WritableBuffer;
+use crate::assembler::operand::ModRM;
+use crate::assembler::operand::Reg;
+use crate::assembler::operand::SIB;
+use crate::assembler::prefix::Prefix;
+use crate::assembler::prefix::REX;
 use crate::assembler::state::State;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::mov::Mov;
 use crate::assembly::operand::Immediate;
+use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Symbol;
@@ -28,9 +34,7 @@ use crate::assembly::operand::SymbolID;
 use crate::assembly::push::Push;
 use crate::jit::JITCompiler;
 
-use super::operand::Reg;
-use super::prefix::Prefix;
-use super::prefix::REX;
+use super::operand::Mod;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -536,7 +540,7 @@ impl<A: Allocator> Assembler<A> {
                 None,
             ),
             Register::RSP => (
-                Reg::RbpR13,
+                Reg::RspR12,
                 Some(REX {
                     w: true,
                     r: false,
@@ -698,7 +702,7 @@ impl<A: Allocator> Assembler<A> {
                 None,
             ),
             Register::ESP => (
-                Reg::RbpR13,
+                Reg::RspR12,
                 Some(REX {
                     w: false,
                     r: false,
@@ -860,7 +864,7 @@ impl<A: Allocator> Assembler<A> {
                 Some(Prefix::OperandSizeOverwrite),
             ),
             Register::SP => (
-                Reg::RbpR13,
+                Reg::RspR12,
                 Some(REX {
                     w: false,
                     r: false,
@@ -974,39 +978,142 @@ impl<A: Allocator> Assembler<A> {
         }
     }
 
+    fn assemble_binary_operands(
+        &self,
+        src: &Operands,
+        dst: &Operands,
+    ) -> (Option<REX>, Option<Prefix>, ModRM, Option<SIB>) {
+        match (src, dst) {
+            (Operands::Register(src), Operands::Register(dst)) => {
+                let mode = Mod::Direct;
+
+                let (reg, src_rex, src_prefix) = self.assemble_register(src);
+                let (rm, dst_rex, dst_prefix) = self.assemble_register(dst);
+
+                // Combine RegRM byte
+                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
+
+                // Combine REX byte
+                let rex = match (src_rex, dst_rex) {
+                    (None, None) => None,
+                    (None, Some(rex)) | (Some(rex), None) => Some(rex),
+                    (Some(src_rex), Some(dst_rex)) => Some(REX {
+                        w: src_rex.w || dst_rex.w,
+                        r: src_rex.r || dst_rex.r,
+                        x: src_rex.x || dst_rex.x,
+                        b: src_rex.b || dst_rex.b,
+                    }),
+                };
+
+                let prefix = match (src_prefix, dst_prefix) {
+                    (None, None) => None,
+                    (Some(src_prefix), Some(dst_prefix)) => {
+                        assert!(src_prefix == dst_prefix);
+                        Some(src_prefix)
+                    }
+                    _ => panic!(),
+                };
+
+                (rex, prefix, modrm, None)
+            }
+
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+
+            (Operands::Register(_), Operands::Immediate(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+
+            (Operands::Register(_), Operands::Memory(_))
+            | (Operands::Memory(_), Operands::Register(_)) => todo!(),
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for binary instruction",
+                src, dst
+            ),
+        }
+    }
+
     fn assemble_push(&self, state: &mut State, push: &Push) {
+        let start = state.get_buffer().len();
+
         match push.get_src().unwrap() {
             Operands::Register(register) => {
-                let start = state.get_buffer().len();
-
-                // Translate register
+                // Resolve register
                 let (reg, _, prefix) = self.assemble_register(register);
 
                 // Write prefix (if any)
                 if let Some(prefix) = prefix {
-                    state.add_instruction(&[prefix as u8]);
+                    state.add(&[prefix as u8]);
                 }
 
                 // Write opcode
                 let opcode = 0x50 + reg as u8;
-                state.add_instruction(&[opcode]);
-
-                let end = state.get_buffer().len();
-
-                log::trace!(
-                    "Assembled '{}' to {:x?}",
-                    push,
-                    &state.get_buffer()[start..end]
-                );
+                state.add(&[opcode]);
             }
             Operands::Immediate(_) => todo!(),
             Operands::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of PUSH!", operand),
         }
+
+        let end = state.get_buffer().len();
+        log::trace!(
+            "Assembled '{}' to {:x?}",
+            push,
+            &state.get_buffer()[start..end]
+        );
     }
 
     fn assemble_mov(&self, state: &mut State, mov: &Mov) {
+        let start = state.get_buffer().len();
+
+        // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
+        let (rex, prefix, modrm, sib) = self.assemble_binary_operands(src, dst);
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        let opcode = match (src, dst) {
+            (Operands::Register(src), Operands::Register(dst)) => {
+                if usize::max(src.size(), dst.size()) == 1 {
+                    0x88
+                } else {
+                    0x89
+                }
+            }
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Register(_), Operands::Immediate(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Memory(_))
+            | (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+        state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        let end = state.get_buffer().len();
+        log::trace!(
+            "Assembled '{}' to {:x?}",
+            mov,
+            &state.get_buffer()[start..end]
+        );
     }
 }

@@ -68,10 +68,8 @@ impl Display for REX {
     }
 }
 
-impl TryFrom<REX> for u8 {
-    type Error = ();
-
-    fn try_from(value: REX) -> Result<Self, Self::Error> {
+impl From<REX> for u8 {
+    fn from(value: REX) -> Self {
         let mut ret = 0b01000000;
         if value.w {
             ret |= 1 << 3;
@@ -85,6 +83,7 @@ impl TryFrom<REX> for u8 {
         if value.b {
             ret |= 1 << 0;
         }
-        Ok(ret)
+
+        ret
     }
 }

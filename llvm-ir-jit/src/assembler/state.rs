@@ -29,8 +29,8 @@ impl State {
         }
     }
 
-    /// Add raw instruction sequence.
-    pub fn add_instruction(&mut self, instruction: &[u8]) {
+    /// Add raw byte sequence.
+    pub fn add(&mut self, instruction: &[u8]) {
         self.buffer.extend_from_slice(instruction);
     }
 
@@ -74,4 +74,10 @@ impl State {
             relocation.set_address(addr);
         }
     }
+}
+
+/// Convert entry to raw (little-endian) byte sequence.
+pub trait ByteSequence {
+    /// Convert entry to raw (little-endian) byte sequence.
+    fn to_bytes(&self) -> &[u8];
 }
