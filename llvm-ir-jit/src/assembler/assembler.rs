@@ -1098,8 +1098,15 @@ impl<A: Allocator> Assembler<A> {
                 (rex, prefix, modrm, None, None, Some(*imm))
             }
 
-            (Operands::Register(_), Operands::Memory(_))
-            | (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(reg), Operands::Memory(mem))
+            | (Operands::Memory(mem), Operands::Register(reg)) => {
+                // Calculate REX/PREFIX based on source register
+                let (reg, rex, prefix) = self.assemble_register(reg);
+
+                let (modrm, sib, displacement) = self.assemble_memory(mem, reg as u8);
+
+                (rex, prefix, modrm, sib, displacement, None)
+            }
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for binary instruction",
@@ -1175,10 +1182,16 @@ impl<A: Allocator> Assembler<A> {
                     0xC7
                 }
             }
-            (Operands::Register(_), Operands::Immediate(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => todo!(),
-            (Operands::Register(_), Operands::Memory(_))
-            | (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Immediate(_)) => todo!(),
+            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Memory(_)) => {
+                if size == 1 {
+                    0x88
+                } else {
+                    0x89
+                }
+            }
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
                 src, dst
