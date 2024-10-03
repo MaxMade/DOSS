@@ -689,12 +689,6 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
             None => panic!("Invalid pointer {:?}", ptr),
         };
 
-        // Overwrite memory with pattern
-        unsafe {
-            let slice = core::slice::from_raw_parts_mut(ptr.as_ptr().cast::<u8>(), *size);
-            slice.fill(0xaa);
-        }
-
         // Try to merge with other entries
         let (mut start_end_entry, mut end_start_entry) = self.create_entries(*ptr, *size);
         let (start_end_entry, end_start_entry) = loop {
