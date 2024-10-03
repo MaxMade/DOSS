@@ -11,7 +11,6 @@ use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
-use crate::assembler::allocator::Buffer;
 use crate::assembler::allocator::ExecutableBuffer;
 use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::WritableBuffer;
@@ -81,7 +80,7 @@ impl Error for AssemblerError {
 pub struct Assembler<A: Allocator> {
     allocator: A,
     symbols: BTreeMap<SymbolID, NonNull<c_void>>,
-    gfp: Option<Buffer>,
+    gfp: Option<ExecutableBuffer>,
 
     global_symbols: Vec<WritableBuffer>,
 
@@ -303,9 +302,7 @@ impl<A: Allocator> Assembler<A> {
         //
         // Step 3: Commit changes and make buffer executable
         //
-        self.gfp = Some(Buffer::Executable(
-            self.allocator.promote_executable(buffer),
-        ));
+        self.gfp = Some(self.allocator.promote_executable(buffer));
 
         Ok(())
     }
@@ -384,15 +381,7 @@ impl<A: Allocator> Assembler<A> {
         //
         // Step 2: Update global function pointer table
         //
-        let gfp = match self.gfp.take().unwrap() {
-            Buffer::Executable(buffer) => buffer,
-            Buffer::ReadOnly(buffer) => {
-                panic!("Did not expect {} as global function pointer table", buffer)
-            }
-            Buffer::Writable(buffer) => {
-                panic!("Did not expect {} as global function pointer table", buffer)
-            }
-        };
+        let gfp = self.gfp.take().unwrap();
         let mut gfp_buffer = self.allocator.demote_from_executable(gfp);
         let gfp_entry_ptr = self.symbols.get(&function.id()).unwrap();
         gfp_buffer.set_cursor_position_by_address(*gfp_entry_ptr);
@@ -418,7 +407,7 @@ impl<A: Allocator> Assembler<A> {
 
         // Step 2.3: Commit changes
         let buffer = self.allocator.promote_executable(gfp_buffer);
-        self.gfp = Some(Buffer::Executable(buffer));
+        self.gfp = Some(buffer);
 
         // Step 2.4: Make speculative execution happy ;-)
         //
@@ -1362,5 +1351,26 @@ impl<A: Allocator> Assembler<A> {
             ret,
             &state.get_buffer()[start..end]
         );
+    }
+}
+
+impl<A: Allocator> Drop for Assembler<A> {
+    fn drop(&mut self) {
+        while let Some(global_symbol) = self.global_symbols.pop() {
+            self.allocator.deallocate_writable_buffer(global_symbol);
+        }
+
+        while let Some(const_global_symbol) = self.global_symbols.pop() {
+            self.allocator
+                .deallocate_writable_buffer(const_global_symbol);
+        }
+
+        while let Some(function) = self.functions.pop() {
+            self.allocator.deallocate_executable_buffer(function);
+        }
+
+        if let Some(gfp) = self.gfp.take() {
+            self.allocator.deallocate_executable_buffer(gfp);
+        }
     }
 }
