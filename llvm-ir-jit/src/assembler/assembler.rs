@@ -32,6 +32,7 @@ use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
+use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::sub::Sub;
 use crate::jit::JITCompiler;
@@ -350,7 +351,7 @@ impl<A: Allocator> Assembler<A> {
                     Instruction::Or(_) => todo!(),
                     Instruction::Xor(_) => todo!(),
                     Instruction::Neg(_) => todo!(),
-                    Instruction::Pop(_) => todo!(),
+                    Instruction::Pop(pop) => self.assemble_pop(&mut state, pop),
                     Instruction::Push(push) => self.assemble_push(&mut state, push),
                     Instruction::Ret(_) => todo!(),
                     Instruction::Sub(sub) => self.assemble_sub(&mut state, sub),
@@ -1318,6 +1319,35 @@ impl<A: Allocator> Assembler<A> {
         log::trace!(
             "Assembled '{}' to {:02x?}",
             sub,
+            &state.get_buffer()[start..end]
+        );
+    }
+
+    fn assemble_pop(&self, state: &mut State, pop: &Pop) {
+        let start = state.get_buffer().len();
+
+        match pop.get_dst().unwrap() {
+            Operands::Register(register) => {
+                // Resolve register
+                let (reg, _, prefix) = self.assemble_register(register);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write opcode
+                let opcode = 0x58 + reg as u8;
+                state.add(&[opcode]);
+            }
+            Operands::Memory(_) => todo!(),
+            operand => panic!("Did not expect {} as input operand of POP!", operand),
+        }
+
+        let end = state.get_buffer().len();
+        log::trace!(
+            "Assembled '{}' to {:02x?}",
+            pop,
             &state.get_buffer()[start..end]
         );
     }

@@ -66,7 +66,7 @@ impl AssemblyInstruction for Pop {
     }
 
     fn get_dst(&self) -> Option<&Operands> {
-        None
+        Some(&self.operand)
     }
 
     fn get_src(&self) -> Option<&Operands> {
