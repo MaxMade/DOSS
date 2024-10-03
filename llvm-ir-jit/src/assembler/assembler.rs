@@ -1183,7 +1183,13 @@ impl<A: Allocator> Assembler<A> {
                 }
             }
             (Operands::Register(_), Operands::Immediate(_)) => todo!(),
-            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Immediate(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0xC6
+                } else {
+                    0xC7
+                }
+            }
             (Operands::Register(_), Operands::Memory(_)) => {
                 if size == 1 {
                     0x88
