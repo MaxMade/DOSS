@@ -34,6 +34,7 @@ use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
+use crate::assembly::ret::Ret;
 use crate::assembly::sub::Sub;
 use crate::jit::JITCompiler;
 
@@ -353,7 +354,7 @@ impl<A: Allocator> Assembler<A> {
                     Instruction::Neg(_) => todo!(),
                     Instruction::Pop(pop) => self.assemble_pop(&mut state, pop),
                     Instruction::Push(push) => self.assemble_push(&mut state, push),
-                    Instruction::Ret(_) => todo!(),
+                    Instruction::Ret(ret) => self.assemble_ret(&mut state, ret),
                     Instruction::Sub(sub) => self.assemble_sub(&mut state, sub),
                     Instruction::SAL(_) => todo!(),
                     Instruction::SAR(_) => todo!(),
@@ -1041,8 +1042,6 @@ impl<A: Allocator> Assembler<A> {
         Option<Immediate>, /* displacement */
         Option<Immediate>, /* immediate */
     ) {
-        assert!(src.size() == dst.size());
-
         match (src, dst) {
             (Operands::Register(src), Operands::Register(dst)) => {
                 // Combine RegRM byte
@@ -1248,7 +1247,6 @@ impl<A: Allocator> Assembler<A> {
         // Resolve operands
         let src = sub.get_src().unwrap();
         let dst = sub.get_dst().unwrap();
-        assert!(src.size() == dst.size());
         let size = src.size();
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(5));
@@ -1277,8 +1275,8 @@ impl<A: Allocator> Assembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_))
-            | (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Memory(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -1348,6 +1346,20 @@ impl<A: Allocator> Assembler<A> {
         log::trace!(
             "Assembled '{}' to {:02x?}",
             pop,
+            &state.get_buffer()[start..end]
+        );
+    }
+
+    fn assemble_ret(&self, state: &mut State, ret: &Ret) {
+        let start = state.get_buffer().len();
+
+        let _ = ret;
+        state.add(&[0xC3]);
+
+        let end = state.get_buffer().len();
+        log::trace!(
+            "Assembled '{}' to {:02x?}",
+            ret,
             &state.get_buffer()[start..end]
         );
     }
