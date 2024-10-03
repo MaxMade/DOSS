@@ -550,46 +550,6 @@ impl Drop for WritableBuffer {
     }
 }
 
-/// Wrapper for [`WritableBuffer`], [`ReadOnlyBuffer`] and [`ExecutableBuffer`].
-#[derive(Debug)]
-pub enum Buffer {
-    /// Wrapper for [`WritableBuffer`].
-    Writable(WritableBuffer),
-    /// Wrapper for [`ReadOnlyBuffer`].
-    ReadOnly(ReadOnlyBuffer),
-    /// Wrapper for [`ExecutableBuffer`].
-    Executable(ExecutableBuffer),
-}
-
-impl Buffer {
-    /// Get start (logical) address of [`Buffer`].
-    pub fn get_start(&self) -> NonNull<c_void> {
-        match self {
-            Buffer::Writable(buffer) => buffer.get_start(),
-            Buffer::ReadOnly(buffer) => buffer.get_start(),
-            Buffer::Executable(buffer) => buffer.get_start(),
-        }
-    }
-
-    /// Get size (in bytes) of [`Buffer`].
-    pub fn get_size(&self) -> usize {
-        match self {
-            Buffer::Writable(buffer) => buffer.get_size(),
-            Buffer::ReadOnly(buffer) => buffer.get_size(),
-            Buffer::Executable(buffer) => buffer.get_size(),
-        }
-    }
-
-    /// Get minimum requested alignment of [`Buffer`].
-    pub fn get_alignment(&self) -> usize {
-        match self {
-            Buffer::Writable(buffer) => buffer.get_alignment(),
-            Buffer::ReadOnly(buffer) => buffer.get_alignment(),
-            Buffer::Executable(buffer) => buffer.get_alignment(),
-        }
-    }
-}
-
 /// Specialized Allocator Trait for JIT Compilers.
 pub trait Allocator {
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ExecutableBuffer`] using
