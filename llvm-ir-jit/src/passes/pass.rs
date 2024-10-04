@@ -4,13 +4,15 @@ use core::error::Error;
 use core::fmt::Debug;
 use core::fmt::Display;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
 
 /// Abstraction of a pass.
 ///
 /// The `Pass`es allow to collect and process information about intermediate code and enable its
 /// transformation. Its insights will be later used for optimizations and code generation.
-pub trait Pass: Debug {
+pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
     /// Get associated [`PassIdentifier`s](crate::passes::pass::PassIdentifier).
     fn pass_identifiers(&self) -> &[PassIdentifier];
 
@@ -32,10 +34,10 @@ pub trait Pass: Debug {
     fn invalidated_passes(&self) -> &[PassIdentifier];
 
     /// Run transformation pass on function.
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError>;
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError>;
 }
 
-impl PartialEq for dyn Pass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> PartialEq for dyn Pass<Alloc, Asm> {
     fn eq(&self, other: &Self) -> bool {
         self.pass_identifiers() == other.pass_identifiers()
     }

@@ -1,24 +1,34 @@
 //! Transformation pass to eliminate dead code
 
+use core::marker::PhantomData;
+
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassIdentifier;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct DCEPass {}
+pub struct DCEPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl DCEPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> DCEPass<Alloc, Asm> {
     /// Generate a new [`DCEPass`] instance.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 }
 
-impl Pass for DCEPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         &[PassIdentifier::DCE]
     }
@@ -33,7 +43,7 @@ impl Pass for DCEPass {
 
     fn run_pass(
         &mut self,
-        jit: &mut crate::jit::JITCompiler,
+        jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
     ) -> Result<(), crate::passes::pass::PassError> {
         for function in jit.lowered_functions.iter_mut() {
             log::debug!("Running DCE pass on function '{}'", function.identifier());

@@ -1,44 +1,45 @@
 //! Just-In-Time compiler.
 
-use crate::alloc::string::ToString;
-use crate::assembler::assembler::Assembler;
-use crate::assembler::assembler::AssemblerError;
-use crate::assembler::user_allocator::DefaultUserspaceAllocator;
-use crate::assembly::operand::SymbolID;
-use crate::instructions::position::Position;
 use core::error::Error;
 use core::ffi::c_int;
 use core::ffi::c_void;
 use core::fmt::Write;
+use core::marker::PhantomData;
 use core::ptr::NonNull;
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::fmt;
-
-use alloc::string::String;
 use alloc::vec::Vec;
-use llvm_ir_parser::bitcode::bitcode;
 
+use crate::alloc::string::ToString;
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
+use crate::assembler::assembler::AssemblerError;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Symbol as AsmSymbol;
+use crate::assembly::operand::SymbolID;
 use crate::debug::state::State as DebugState;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::GlobalSymbol;
+use crate::instructions::position::Position;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::dfs::DFS;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
 use crate::passes::pass::PassError;
+
+use llvm_ir_parser::bitcode::bitcode;
+
 /// Just-In-Time Compiler.
 #[derive(Debug)]
-pub struct JITCompiler {
+pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
@@ -73,7 +74,8 @@ pub struct JITCompiler {
     pub(crate) debug_state: DebugState,
 
     /// Assembler.
-    pub(crate) assembler: Assembler<DefaultUserspaceAllocator>,
+    pub(crate) assembler: Asm,
+    allocator: PhantomData<Alloc>,
 }
 
 /// Errors related to Just-In-Time compiling.
@@ -108,19 +110,11 @@ impl Error for JITCompilerError {
     }
 }
 
-impl<'a> JITCompiler {
+impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     /// Create a new [`JITCompiler`] instance.
-    pub fn new(bitcode: bitcode::Bitcode) -> Result<Self, JITCompilerError> {
+    pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, JITCompilerError> {
         let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
         let lowered_functions = Vec::with_capacity(bitcode.functions.len());
-
-        let allocator = match DefaultUserspaceAllocator::new() {
-            Ok(allocator) => allocator,
-            Err(error) => {
-                log::error!("Unable to initializer allocator: {}", error);
-                return Err(JITCompilerError::AssemblerError(error));
-            }
-        };
 
         let jit = Self {
             bitcode,
@@ -135,6 +129,7 @@ impl<'a> JITCompiler {
             assembly_global_symbols: BTreeSet::new(),
             debug_state: DebugState::new(),
             assembler: Assembler::new(allocator),
+            allocator: PhantomData,
         };
 
         Ok(jit)
@@ -594,12 +589,12 @@ impl<'a> JITCompiler {
     ) -> Result<c_int, JITCompilerError> {
         // Prepare global function pointer table
         let jit: NonNull<Self> = NonNull::new(self as _).unwrap();
-        let compile: NonNull<fn(*mut JITCompiler, u64)> = NonNull::new(compile as _).unwrap();
+        let compile: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
+            NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let functions = self.assembly_functions.iter();
-        let num_functions = self.assembly_functions.len();
-        if let Err(error) =
-            self.assembler
-                .prepare_function_table(functions, num_functions, jit, compile)
+        if let Err(error) = self
+            .assembler
+            .prepare_function_table(functions, jit, compile)
         {
             log::error!("Unable to initialize function pointer table: {}", error);
             return Err(JITCompilerError::AssemblerError(error));
@@ -644,7 +639,10 @@ impl<'a> JITCompiler {
 /// The embedded code does not/can not known the restrictions imposed by the Rust's safety
 /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
 /// that, there is only one mutable reference to the `jit` object.
-pub(crate) unsafe extern "C" fn compile(jit: *mut JITCompiler, function_id: u64) {
+pub(crate) unsafe extern "C" fn compile<Alloc: Allocator, Asm: Assembler<Alloc>>(
+    jit: *mut JITCompiler<Alloc, Asm>,
+    function_id: u64,
+) {
     let id = SymbolID::new_from_raw(function_id);
     let jit = jit.as_mut().unwrap();
 

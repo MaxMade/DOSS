@@ -4,12 +4,15 @@
 
 use core::cmp::Ordering;
 use core::fmt::Display;
+use core::marker::PhantomData;
 use core::slice::Iter;
 
 use alloc::collections::BTreeSet;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
@@ -138,16 +141,22 @@ impl Loops {
 
 /// Pass to construct control flow graph of every function known to bitcode module.
 #[derive(Debug)]
-pub struct LoopsPass {}
+pub struct LoopsPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl LoopsPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoopsPass<Alloc, Asm> {
     /// Create a new Loops pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 }
 
-impl Pass for LoopsPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::Loops];
     }
@@ -166,7 +175,7 @@ impl Pass for LoopsPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         for func in &jit.lowered_functions {
             log::debug!("Running Loops pass on function '{}'", func.identifier());
 

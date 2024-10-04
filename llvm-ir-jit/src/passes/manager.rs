@@ -1,11 +1,15 @@
 //! Pass manager.
 
+use core::marker::PhantomData;
+
 use alloc::boxed;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use graphlib::VertexId;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -13,9 +17,22 @@ use crate::passes::pass::PassIdentifier;
 
 /// Entry marker
 #[derive(Debug)]
-struct RootPass {}
+struct RootPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl Pass for RootPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> RootPass<Alloc, Asm> {
+    /// Create a new [`RootPass`].
+    pub fn new() -> Self {
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
+    }
+}
+
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for RootPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[super::pass::PassIdentifier] {
         &[]
     }
@@ -30,7 +47,7 @@ impl Pass for RootPass {
 
     fn run_pass(
         &mut self,
-        _jit: &mut crate::jit::JITCompiler,
+        _jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
     ) -> Result<(), super::pass::PassError> {
         Ok(())
     }
@@ -41,19 +58,19 @@ impl Pass for RootPass {
 /// The [`Pass`] resolves the dependency graph and invoke the registered [`Pass`]es
 /// in topological order.
 #[derive(Debug)]
-pub struct PassManager<'a> {
-    dependency_graph: graphlib::Graph<boxed::Box<dyn Pass + 'a>>,
+pub struct PassManager<'a, Alloc: Allocator, Asm: Assembler<Alloc>> {
+    dependency_graph: graphlib::Graph<boxed::Box<dyn Pass<Alloc, Asm> + 'a>>,
     root_pass_vert_id: graphlib::VertexId,
 }
 
-impl<'a> PassManager<'a> {
+impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Alloc, Asm> {
     /// Create an empty [`PassManager`].
     pub fn new() -> Self {
         // Create empty graph
         let mut graph = graphlib::Graph::new();
 
         // Add initial root node
-        let root_pass: boxed::Box<dyn Pass> = boxed::Box::new(RootPass {});
+        let root_pass: boxed::Box<dyn Pass<Alloc, Asm>> = boxed::Box::new(RootPass::new());
         let root_pass_vert_id = graph.add_vertex(root_pass);
 
         Self {
@@ -63,12 +80,12 @@ impl<'a> PassManager<'a> {
     }
 
     /// Register new pass.
-    pub fn register_pass<T: Pass + 'a>(&mut self, pass: T) {
+    pub fn register_pass<T: Pass<Alloc, Asm> + 'a>(&mut self, pass: T) {
         self.dependency_graph.add_vertex(boxed::Box::new(pass));
     }
 
     /// Try to compute dependency graph and run all register passes in topological order.
-    pub fn run_passes(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    pub fn run_passes(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         // Check if identical pass already exists
         log::debug!("Check if duplicate passes exists");
         let mut vert_id_to_pass_ids: BTreeMap<VertexId, BTreeSet<PassIdentifier>> = BTreeMap::new();

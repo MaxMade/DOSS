@@ -1,8 +1,12 @@
 //! Transformation pass to resolve LLVM intrinsics such as `@llvm.memcpy`, `@llvm.memmove`,
 //! `@llvm.memset`, etc.
 
+use core::marker::PhantomData;
+
 use alloc::string::ToString;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::assembly::and::And;
 use crate::assembly::basic_block::BasicBlock;
 use crate::assembly::function::Function;
@@ -28,15 +32,21 @@ use crate::passes::pass::PassIdentifier;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct IntrinsicPass {}
+pub struct IntrinsicPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl IntrinsicPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
     /// Generate a new [`IntrinsicPass`] instance.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 
-    fn memcpy(jit: &mut crate::jit::JITCompiler) -> Function {
+    fn memcpy(jit: &mut crate::jit::JITCompiler<Alloc, Asm>) -> Function {
         // Create memcpy function
         //
         // memcpy:
@@ -104,7 +114,7 @@ impl IntrinsicPass {
         function
     }
 
-    fn memset(jit: &mut crate::jit::JITCompiler) -> Function {
+    fn memset(jit: &mut crate::jit::JITCompiler<Alloc, Asm>) -> Function {
         // Create memset function
         //
         // memset:
@@ -200,7 +210,7 @@ impl IntrinsicPass {
     }
 }
 
-impl Pass for IntrinsicPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for IntrinsicPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         &[PassIdentifier::Intrinsics]
     }
@@ -215,7 +225,7 @@ impl Pass for IntrinsicPass {
 
     fn run_pass(
         &mut self,
-        jit: &mut crate::jit::JITCompiler,
+        jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
     ) -> Result<(), crate::passes::pass::PassError> {
         let function = Self::memcpy(jit);
         jit.assembly_functions.insert(function);

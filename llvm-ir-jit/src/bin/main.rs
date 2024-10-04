@@ -6,6 +6,9 @@ use std::process;
 
 use std::process::ExitCode;
 
+use llvm_ir_jit::assembler::user_allocator::DefaultUserspaceAllocator;
+use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
+use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
 use llvm_ir_jit::jit::JITCompiler;
 use llvm_ir_jit::passes::analysis::cfg::CFGPass;
 use llvm_ir_jit::passes::analysis::dfs::DFSPass;
@@ -81,6 +84,9 @@ struct Cli {
     #[clap(value_parser, value_name = "ARGS")]
     args: Vec<String>,
 }
+
+type UserspaceJITCompiler =
+    JITCompiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
 
 fn main() -> process::ExitCode {
     // Process command line arguments
@@ -163,7 +169,14 @@ fn main() -> process::ExitCode {
     pass_manager.register_pass(intrinsic_pass);
 
     // Prepare JIT
-    let mut jit = match JITCompiler::new(bitcode) {
+    let allocator = match UserspaceAllocator::new() {
+        Ok(allocator) => allocator,
+        Err(error) => {
+            eprintln!("Unable to initialize allocator: {}", error);
+            return process::ExitCode::FAILURE;
+        }
+    };
+    let mut jit = match UserspaceJITCompiler::new(bitcode, allocator) {
         Ok(jit) => jit,
         Err(error) => {
             eprintln!("Unable to create JIT compiler instance: {}", error);
