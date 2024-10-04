@@ -1,6 +1,6 @@
 #![cfg(test)]
 
-mod asm_gen;
-mod buddy_allocator;
+mod asm_gen_test;
+mod buddy_allocator_test;
 
 mod common;
