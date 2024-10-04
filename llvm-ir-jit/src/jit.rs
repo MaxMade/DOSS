@@ -588,7 +588,10 @@ impl<'a> JITCompiler {
     }
 
     /// Run the `main` function with the specified `args`.
-    pub fn run(&mut self, args: &[String]) -> Result<c_int, JITCompilerError> {
+    pub fn run<Iter: Iterator<Item = &'a str>>(
+        &mut self,
+        args: Iter,
+    ) -> Result<c_int, JITCompilerError> {
         // Prepare global function pointer table
         let jit: NonNull<Self> = NonNull::new(self as _).unwrap();
         let compile: NonNull<fn(*mut JITCompiler, u64)> = NonNull::new(compile as _).unwrap();
