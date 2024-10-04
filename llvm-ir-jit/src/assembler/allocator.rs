@@ -3,6 +3,7 @@
 use core::alloc::Layout;
 use core::borrow::{Borrow, BorrowMut};
 use core::ffi::c_void;
+use core::fmt::Debug;
 use core::fmt::Display;
 use core::hash::Hash;
 use core::ptr::NonNull;
@@ -551,7 +552,7 @@ impl Drop for WritableBuffer {
 }
 
 /// Specialized Allocator Trait for JIT Compilers.
-pub trait Allocator {
+pub trait Allocator: Debug {
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ExecutableBuffer`] using
     /// [`promote_executable`](Allocator::promote_executable).
     ///

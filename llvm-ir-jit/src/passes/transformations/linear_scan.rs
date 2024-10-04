@@ -8,6 +8,7 @@
 
 use core::cmp::Ordering;
 use core::fmt::Display;
+use core::marker::PhantomData;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
@@ -16,6 +17,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::function::Function;
 use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
@@ -220,17 +223,21 @@ impl Ord for Interval {
 
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
-pub struct LinearScanPass {
+pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
     patching: Patching,
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
 }
 
-impl LinearScanPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     /// Create a new instance of the linear scan pass.
     pub fn new() -> Self {
         Self {
             intervals: BTreeMap::new(),
             patching: Patching::new(),
+            allocator: PhantomData,
+            assembler: PhantomData,
         }
     }
 
@@ -859,7 +866,7 @@ impl LinearScanPass {
         }
     }
 
-    fn update_lifetimes(&self, jit: &mut JITCompiler) {
+    fn update_lifetimes(&self, jit: &mut JITCompiler<Alloc, Asm>) {
         let mut lifetimes_per_function = BTreeMap::new();
         // Iterate over every function
         for function_identifier in jit.lifetimes.keys() {
@@ -924,7 +931,7 @@ impl LinearScanPass {
     }
 }
 
-impl Pass for LinearScanPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[
             PassIdentifier::RegisterAllocation,
@@ -945,7 +952,7 @@ impl Pass for LinearScanPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         log::debug!("Perform Linear Scan Algorithm");
 
         // Step 1: Run Linear Scan on every function

@@ -6,7 +6,10 @@ use alloc::collections;
 use alloc::collections::BTreeMap;
 use alloc::string::ToString;
 use core::fmt;
+use core::marker::PhantomData;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::instruction::Instruction;
@@ -103,16 +106,22 @@ impl CFG {
 
 /// Pass to construct control flow graph of every function known to bitcode module.
 #[derive(Debug)]
-pub struct CFGPass {}
+pub struct CFGPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl CFGPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> CFGPass<Alloc, Asm> {
     /// Create a new CFG pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 }
 
-impl Pass for CFGPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::CFG];
     }
@@ -125,7 +134,7 @@ impl Pass for CFGPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         for func in &jit.lowered_functions {
             log::debug!("Running CFG pass on function '{}'", func.identifier());
 

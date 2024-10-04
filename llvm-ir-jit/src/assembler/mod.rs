@@ -10,4 +10,9 @@ pub mod operand;
 pub mod prefix;
 pub mod relocation;
 pub mod state;
+
+#[cfg(feature = "std")]
 pub mod user_allocator;
+
+#[cfg(feature = "std")]
+pub mod user_assembler;

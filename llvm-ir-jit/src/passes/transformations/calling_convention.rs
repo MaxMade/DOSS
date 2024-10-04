@@ -1,9 +1,13 @@
 //! Transformation pass to respect the System V calling convention.
 
+use core::marker::PhantomData;
+
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
 use crate::arch::arch;
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block;
 use crate::instructions::function::Function;
 use crate::instructions::instruction::Instruction;
@@ -26,11 +30,13 @@ use crate::passes::patching::Update;
 
 /// Pass to respect the System V calling convention.
 #[derive(Debug)]
-pub struct CallingConventionPass {
+pub struct CallingConventionPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     patching: Patching,
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
 }
 
-impl CallingConventionPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> {
     const RET_VAL_REGS: [PhysicalRegister; 2] = [PhysicalRegister::RAX, PhysicalRegister::RDX];
 
     const PARAM_REGS: [PhysicalRegister; 6] = [
@@ -66,6 +72,8 @@ impl CallingConventionPass {
     pub fn new() -> Self {
         Self {
             patching: Patching::new(),
+            allocator: PhantomData,
+            assembler: PhantomData,
         }
     }
 
@@ -452,7 +460,9 @@ impl CallingConventionPass {
     }
 }
 
-impl Pass for CallingConventionPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
+    for CallingConventionPass<Alloc, Asm>
+{
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::CallingConvention]
     }
@@ -472,7 +482,7 @@ impl Pass for CallingConventionPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         log::debug!("Promote to System V ABI Calling Convention");
 
         // Iterate over function to insert appropriates move operations

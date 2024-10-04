@@ -4,6 +4,7 @@
 
 use core::borrow::Borrow;
 use core::fmt::Display;
+use core::marker::PhantomData;
 use core::mem;
 
 use alloc::collections::btree_set::Iter;
@@ -12,6 +13,8 @@ use alloc::collections::BTreeSet;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::instructions::function::Function;
@@ -579,12 +582,18 @@ impl Lifetime {
 
 /// Pass to gather lifetime information for each function known to bitcode module.
 #[derive(Debug)]
-pub struct LifetimePass {}
+pub struct LifetimePass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl LifetimePass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> LifetimePass<Alloc, Asm> {
     /// Create a new Lifetime pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 
     fn define_register(
@@ -662,7 +671,7 @@ impl LifetimePass {
     }
 }
 
-impl Pass for LifetimePass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         &[PassIdentifier::Lifetime]
     }
@@ -680,7 +689,7 @@ impl Pass for LifetimePass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         for func in &jit.lowered_functions {
             log::debug!("Running Lifetime pass on function '{}'", func.identifier());
 
@@ -821,7 +830,7 @@ impl Pass for LifetimePass {
                     let callback_defintion = |operand: &Operand| {
                         match operand {
                             Operand::VirtualRegister(virt_reg) => {
-                                LifetimePass::define_register(
+                                Self::define_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
@@ -831,7 +840,7 @@ impl Pass for LifetimePass {
                                 );
                             }
                             Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                LifetimePass::define_register(
+                                Self::define_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
@@ -840,7 +849,7 @@ impl Pass for LifetimePass {
                                     virt_reg_a,
                                 );
 
-                                LifetimePass::define_register(
+                                Self::define_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
@@ -871,7 +880,7 @@ impl Pass for LifetimePass {
                                 virt_reg,
                                 size: _,
                             }) => {
-                                LifetimePass::use_register(
+                                Self::use_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
@@ -881,7 +890,7 @@ impl Pass for LifetimePass {
                                 );
                             }
                             Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                LifetimePass::use_register(
+                                Self::use_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
@@ -890,7 +899,7 @@ impl Pass for LifetimePass {
                                     virt_reg_a,
                                 );
 
-                                LifetimePass::use_register(
+                                Self::use_register(
                                     &mut live,
                                     &mut intervals,
                                     func,
@@ -910,7 +919,7 @@ impl Pass for LifetimePass {
                             ..
                         }) = operand
                         {
-                            LifetimePass::use_register(
+                            Self::use_register(
                                 &mut live,
                                 &mut intervals,
                                 func,
