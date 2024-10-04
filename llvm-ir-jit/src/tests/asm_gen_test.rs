@@ -13,6 +13,7 @@ use std::fs;
 use std::fs::OpenOptions;
 use std::io;
 use std::io::BufRead;
+use std::io::Write;
 use std::path;
 use std::path::Path;
 use std::process::Command;
@@ -36,7 +37,6 @@ use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
-use crate::tests::asm_gen_test::std::io::Write;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;

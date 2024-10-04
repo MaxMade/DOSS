@@ -296,7 +296,7 @@ fn main() -> process::ExitCode {
     }
 
     // Prepare JIT
-    let exit_code = match jit.run(&args[..]) {
+    let exit_code = match jit.run(args.iter().map(|arg| arg.as_str())) {
         Ok(exit_code) => exit_code,
         Err(err) => {
             log::error!("Unable to invoke JIT compiler: {}", err);
