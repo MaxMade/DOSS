@@ -1,0 +1,139 @@
+#![cfg(test)]
+
+extern crate std;
+
+use std::fs;
+use std::path::Path;
+use std::string::String;
+
+use crate::jit::JITCompiler;
+use crate::passes::analysis::cfg::CFGPass;
+use crate::passes::analysis::dfs::DFSPass;
+use crate::passes::analysis::dom::DomTreePass;
+use crate::passes::analysis::lifetime::LifetimePass;
+use crate::passes::analysis::loops::LoopsPass;
+use crate::passes::manager::PassManager;
+use crate::passes::transformations::asm_gen::AsmGenPass;
+use crate::passes::transformations::calling_convention::CallingConventionPass;
+use crate::passes::transformations::dce::DCEPass;
+use crate::passes::transformations::intrinsics::IntrinsicPass;
+use crate::passes::transformations::linear_scan::LinearScanPass;
+use crate::passes::transformations::lowering::LoweringPass;
+use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
+use crate::tests::common;
+
+use llvm_ir_parser::parser::bit_reader::BitReader;
+use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
+
+macro_rules! jit {
+    ($fn_name:ident, $test_name:ident, $version:expr, $args:expr, $exit_value:expr) => {
+        #[test]
+        fn $fn_name() {
+            // Prepare (optional) logging
+            common::init();
+
+            // Get suffix based on version (dbg/opt/...)
+            let version: Option<&str> = $version;
+            let suffix = match version {
+                Some(suffix) => std::format!("-{}", suffix),
+                None => String::new(),
+            };
+            let ignore_metadata = version != Some("dbg");
+
+            let input_bc_str =
+                std::format!("./test_inputs/{}/test{}.bc", stringify!($test_name), suffix);
+            let input_bc_path = Path::new(input_bc_str.as_str());
+
+            let output_txt_str = std::format!("./test_outputs/{}.txt", stringify!($fn_name));
+            let output_txt_path = Path::new(output_txt_str.as_str());
+
+            // Read input file
+            log::info!("{}: Read input file {}", stringify!($fn_name), input_bc_str);
+            let input = fs::read(input_bc_path).expect("Unable to read input file");
+
+            // Create bitstream reader
+            log::info!("{}: Create bitstream reader", stringify!($fn_name));
+            let bit_reader = BitReader::new(&input[..]);
+
+            // Parse bitcode file
+            log::info!("{}: Parse bitcode", stringify!($fn_name));
+            let mut bitcode_reader = BitcodeReader::new(bit_reader, ignore_metadata);
+            let bitcode = bitcode_reader.parse();
+            assert!(bitcode.is_ok());
+            let bitcode = bitcode.expect("Unable to process bitcode");
+
+            // Open output file
+            log::info!("{}: Open output file", stringify!($fn_name));
+            let _ = fs::create_dir_all(
+                output_txt_path
+                    .parent()
+                    .expect("Unable to create output directory"),
+            );
+
+            // Create JIT
+            log::info!("{}: Prepare JITCompiler instance", stringify!($fn_name));
+            let mut jit =
+                JITCompiler::new(bitcode).expect("Unable to create JIT compiler instance");
+
+            // Register passes
+            let mut pass_manager = PassManager::new();
+
+            let lowering_pass = LoweringPass::new();
+            pass_manager.register_pass(lowering_pass);
+
+            let pre_simplification_pass = PreSimplificationPass::new();
+            pass_manager.register_pass(pre_simplification_pass);
+
+            let cfg_pass = CFGPass::new();
+            pass_manager.register_pass(cfg_pass);
+
+            let dce_pass = DCEPass::new();
+            pass_manager.register_pass(dce_pass);
+
+            let dfs_pass = DFSPass::new();
+            pass_manager.register_pass(dfs_pass);
+
+            let dom_pass = DomTreePass::new();
+            pass_manager.register_pass(dom_pass);
+
+            let loop_pass = LoopsPass::new();
+            pass_manager.register_pass(loop_pass);
+
+            let lifetime_pass = LifetimePass::new();
+            pass_manager.register_pass(lifetime_pass);
+
+            let linear_scan = LinearScanPass::new();
+            pass_manager.register_pass(linear_scan);
+
+            let calling_convention = CallingConventionPass::new();
+            pass_manager.register_pass(calling_convention);
+
+            let asm_gen = AsmGenPass::new();
+            pass_manager.register_pass(asm_gen);
+
+            let intrinsic_pass = IntrinsicPass::new();
+            pass_manager.register_pass(intrinsic_pass);
+
+            // Run passes
+            pass_manager
+                .run_passes(&mut jit)
+                .expect("Unable to run JIT");
+
+            // Run JIT
+            let args: &[&str] = $args;
+            let result = jit.run(args.iter().map(|arg| *arg));
+            match result {
+                Ok(code) => assert!(code == $exit_value),
+                Err(error) => panic!("Unable to execute JIT: {}", error),
+            };
+
+            // TODO: Compare output
+        }
+    };
+}
+
+jit!(main_return_42, main_return_42, None, &[], 42);
+
+jit!(main_return_42_dbg, main_return_42, Some("dbg"), &[], 42);
+
+jit!(main_return_42_opt, main_return_42, Some("opt"), &[], 42);
