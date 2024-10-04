@@ -3,6 +3,7 @@
 use core::alloc::Layout;
 use core::error::Error;
 use core::ffi::c_void;
+use core::fmt::Debug;
 use core::fmt::Display;
 use core::ptr::NonNull;
 
@@ -75,9 +76,55 @@ impl Error for AssemblerError {
     }
 }
 
-/// x86_64 Assembler using [`Allocator`].
+/// Abstraction of an [`Assembler`] implementations.
+pub trait Assembler<A: Allocator>: Debug {
+    /// Create a new [`Assembler`] using the given [`Allocator`].
+    fn new(allocator: A) -> Self;
+
+    /// Prepare global symbols.
+    ///
+    /// Prior to the actual assembling process, the location (address) of every global variable
+    /// must be fixed. [`prepare_global_variables`](Assembler::prepare_global_variables) will allocate and
+    /// initialize the required memory.
+    ///
+    /// As the global variables may be initialized with function pointers, the respective address
+    /// must be known at the point in time. Therefore,
+    /// [`prepare_function_table`](Assembler::prepare_function_table`) must be used beforehand,
+    /// otherwise `panic` may be triggered.
+    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
+        &mut self,
+        global_symbols: Iter,
+    ) -> Result<(), AssemblerError>;
+
+    /// Prepare global function table.
+    ///
+    /// To provide seamless compiling/updating mechanism for the
+    /// [`JITCompiler`], every [`Function`] is address using a separate
+    /// entry in the **global function pointer table** (*GFP*) which will be allocated and
+    /// initialized by [`prepare_function_table`](Assembler::prepare_function_table`).
+    fn prepare_function_table<'a, Iter: ExactSizeIterator<Item = &'a Function>, Asm: Assembler<A>>(
+        &mut self,
+        functions: Iter,
+        jit: NonNull<JITCompiler<A, Asm>>,
+        compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
+    ) -> Result<(), AssemblerError>;
+
+    /// Try to compile a [`Function`].
+    fn assemble_function(&mut self, function: &Function) -> Result<(), AssemblerError>;
+
+    /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.
+    ///
+    /// # Panics
+    ///
+    /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
+    fn get_function(&self, id: SymbolID) -> NonNull<c_void>;
+}
+
+/// Generic x86_64 Assembler implementing [`Allocator`].
+///
+/// The [`GenericAssembler`] is intended as teh base
 #[derive(Debug)]
-pub struct Assembler<A: Allocator> {
+pub struct GenericAssembler<A: Allocator> {
     allocator: A,
     symbols: BTreeMap<SymbolID, NonNull<c_void>>,
     gfp: Option<ExecutableBuffer>,
@@ -90,9 +137,8 @@ pub struct Assembler<A: Allocator> {
     functions: Vec<ExecutableBuffer>,
 }
 
-impl<A: Allocator> Assembler<A> {
-    /// Create a new [`Assembler`] using the given [`Allocator`].
-    pub(crate) fn new(allocator: A) -> Self {
+impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
+    fn new(allocator: A) -> Self {
         Self {
             allocator,
             symbols: BTreeMap::new(),
@@ -103,17 +149,7 @@ impl<A: Allocator> Assembler<A> {
         }
     }
 
-    /// Prepare global symbols.
-    ///
-    /// Prior to the actual assembling process, the location (address) of every global variable
-    /// must be fixed. [`prepare_global_variables`](Self::prepare_global_variables) will allocate and
-    /// initialize the required memory.
-    ///
-    /// As the global variables may be initialized with function pointers, the respective address
-    /// must be known at the point in time. Therefore,
-    /// [`prepare_function_table`](Self::prepare_function_table`) must be used beforehand,
-    /// otherwise `panic` may be triggered.
-    pub(crate) fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
+    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
         &mut self,
         global_symbols: Iter,
     ) -> Result<(), AssemblerError> {
@@ -153,162 +189,24 @@ impl<A: Allocator> Assembler<A> {
         Ok(())
     }
 
-    fn initialize_global_symbol(&self, initializer: &Operands, buffer: &mut WritableBuffer) {
-        match initializer {
-            Operands::Immediate(Immediate::Immediate8(operand)) => {
-                buffer.write_bytes(&operand.to_le_bytes())
-            }
-            Operands::Immediate(Immediate::Immediate16(operand)) => {
-                buffer.write_bytes(&operand.to_le_bytes())
-            }
-            Operands::Immediate(Immediate::Immediate32(operand)) => {
-                buffer.write_bytes(&operand.to_le_bytes())
-            }
-            Operands::Immediate(Immediate::Immediate64(operand)) => {
-                buffer.write_bytes(&operand.to_le_bytes())
-            }
-            Operands::Memory(_) => todo!(),
-            Operands::Symbol(operand) => {
-                let addr = self.symbols.get(&operand.id()).unwrap().as_ptr() as u64;
-                buffer.write_bytes(&addr.to_le_bytes())
-            }
-            Operands::Blob(operands) => {
-                for operand in operands {
-                    self.initialize_global_symbol(operand, buffer);
-                }
-            }
-            Operands::Null(operand) => {
-                for _ in 0..*operand {
-                    buffer.write_bytes(&[0x00])
-                }
-            }
-            Operands::String(_) => todo!(),
-            _ => panic!("Unable to initialize global variable with {}", initializer),
-        }
-    }
-
-    /// Prepare global function table.
-    ///
-    /// To provide seamless compiling/updating mechanism for the
-    /// [`JITCompiler`], every [`Function`] is address using a separate
-    /// entry in the **global function pointer table** (*GFP*) which will be allocated and
-    /// initialized by [`prepare_function_table`](Self::prepare_function_table`).
-    pub(crate) fn prepare_function_table<'a, Iter: Iterator<Item = &'a Function>>(
+    fn prepare_function_table<
+        'a,
+        Iter: ExactSizeIterator<Item = &'a Function>,
+        Asm: Assembler<A>,
+    >(
         &mut self,
         functions: Iter,
-        num_functions: usize,
-        jit: NonNull<JITCompiler>,
-        compile: NonNull<fn(*mut JITCompiler, u64)>,
+        jit: NonNull<JITCompiler<A, Asm>>,
+        compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
-        log::debug!("Assembling global function table");
-        // Code template for invoking the JIT to compile the referenced function. Ultimately, this
-        // will call [`assemble_function`]:
-        //
-        // TODO: Replace absolute by intruction-pointer-relative addresses.
-        #[rustfmt::skip]
-        let compile_code_template: &[u8] = &[
-                                                                   // L0:
-            /* 0x00: */ 0x55,                                      // push   %rbp
-            /* 0x01: */ 0x48, 0x89, 0xe5,                          // mov    %rsp,%rbp
-            /* 0x04: */ 0x48, 0x83, 0xec, 0x30,                    // sub    $0x30,%rsp
-            /* 0x08: */ 0x48, 0x89, 0x7d, 0xd0,                    // mov    %rdi,-0x30(%rbp)
-            /* 0x0c: */ 0x48, 0x89, 0x75, 0xd8,                    // mov    %rsi,-0x28(%rbp)
-            /* 0x10: */ 0x48, 0x89, 0x55, 0xe0,                    // mov    %rdx,-0x20(%rbp)
-            /* 0x14: */ 0x48, 0x89, 0x4d, 0xe8,                    // mov    %rcx,-0x18(%rbp)
-            /* 0x18: */ 0x4c, 0x89, 0x45, 0xf0,                    // mov    %r8,-0x10(%rbp)
-            /* 0x1c: */ 0x4c, 0x89, 0x4d, 0xf8,                    // mov    %r9,-0x8(%rbp)
-            /* 0x20: */ 0x48, 0xbf, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rdi
-            /* 0x27: */ 0xcc, 0xbb, 0xaa,
-            /* 0x2a: */ 0x48, 0xbe, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rsi
-            /* 0x31: */ 0xcc, 0xbb, 0xaa,
-            /* 0x34: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rax
-            /* 0x3b: */ 0xcc, 0xbb, 0xaa,
-            /* 0x3e: */ 0xff, 0xd0,                                // call   *%rax
-            /* 0x40: */ 0x4c, 0x8b, 0x4d, 0xf8,                    // mov    -0x8(%rbp),%r9
-            /* 0x44: */ 0x4c, 0x8b, 0x45, 0xf0,                    // mov    -0x10(%rbp),%r8
-            /* 0x48: */ 0x48, 0x8b, 0x4d, 0xe8,                    // mov    -0x18(%rbp),%rcx
-            /* 0x4c: */ 0x48, 0x8b, 0x55, 0xe0,                    // mov    -0x20(%rbp),%rdx
-            /* 0x50: */ 0x48, 0x8b, 0x75, 0xd8,                    // mov    -0x28(%rbp),%rsi
-            /* 0x54: */ 0x48, 0x8b, 0x7d, 0xd0,                    // mov    -0x30(%rbp),%rdi
-            /* 0x58: */ 0x48, 0x89, 0xec,                          // mov    %rbp,%rsp
-            /* 0x5b: */ 0x5d,                                      // pop    %rbp
-            /* 0x5c: */ 0xeb, 0xa2                                 // jmp    L0
-        ];
-        let compile_code_offset_jit = 0x22;
-        let compile_code_offset_symbol_id = 0x2c;
-        let compile_code_offset_compile = 0x36;
+        let _ = functions;
+        let _ = jit;
+        let _ = compile;
 
-        // Code to initialize potentially unused bytes of each global function pointer table entry.
-        // The instruction (sequence) should trap to indicate an error situation.
-        //
-        // XXX: Must be a single byte instruction to fit into buffer on any occasion! See
-        // limitations the used fill function.
-        let fill_code: &[u8] = &[
-            0xcc, // CC    int3
-        ];
-
-        //
-        // Step 1: Allocate global function pointer table
-        //
-
-        // Step 1.1: Calculate entry size and round it up to the next multiple of cache line size.
-        let entry_size = (compile_code_template.len() + arch::CACHE_LINE_SIZE - 1)
-            & !(arch::CACHE_LINE_SIZE - 1);
-
-        // Step 1.2: Allocate function table
-        let size = entry_size * num_functions;
-        let alignment = arch::CACHE_LINE_SIZE;
-        let layout = Layout::from_size_align(size, alignment).unwrap();
-        let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
-            Ok(buffer) => buffer,
-            Err(error) => {
-                log::error!(
-                    "Unable to allocate buffer for global function pointer table: {}",
-                    error
-                );
-                return Err(error);
-            }
-        };
-
-        // Step 1.3: Fill uninitialized global function pointer table with valid code.
-        buffer.fill(fill_code);
-
-        //
-        // Step 2: Initialize function table
-        //
-        for (i, function) in functions.enumerate() {
-            // Step 2.1: Adjust cursor
-            let offset = i * entry_size;
-            buffer.set_cursor_position(offset);
-            self.symbols
-                .insert(function.id(), buffer.get_cursor_position_as_address());
-            // Step 2.2: Write template code into entry
-            buffer.write_bytes(compile_code_template);
-
-            // Step 2.3: Patch template code to contain the correct function addresses/parameters
-            buffer.set_cursor_position(offset + compile_code_offset_jit);
-            buffer.write_bytes(&(jit.as_ptr() as u64).to_le_bytes());
-
-            buffer.set_cursor_position(offset + compile_code_offset_jit);
-            buffer.write_bytes(&(jit.as_ptr() as u64).to_le_bytes());
-
-            buffer.set_cursor_position(offset + compile_code_offset_symbol_id);
-            buffer.write_bytes(&function.id().raw().to_le_bytes());
-
-            buffer.set_cursor_position(offset + compile_code_offset_compile);
-            buffer.write_bytes(&(compile.as_ptr() as u64).to_le_bytes());
-        }
-
-        //
-        // Step 3: Commit changes and make buffer executable
-        //
-        self.gfp = Some(self.allocator.promote_executable(buffer));
-
-        Ok(())
+        panic!("The GenericAssembler does not prepare the global function pointer table! Instead implement a specialized Assembler which wraps around the GenericAssembler.")
     }
 
-    /// Try to assemble a [`Function`].
-    pub(crate) fn assemble_function(&mut self, function: &Function) -> Result<(), AssemblerError> {
+    fn assemble_function(&mut self, function: &Function) -> Result<(), AssemblerError> {
         log::trace!("Assembling function \"{}\"", function.identifier());
 
         // Step 1: Assemble function instruction-wise
@@ -364,22 +262,42 @@ impl<A: Allocator> Assembler<A> {
                 }
             }
         }
-        let fn_buffer = match self.finalize(state) {
-            Ok(buffer) => buffer,
+
+        //
+        // Step 2: Write interal state to buffer
+        //
+        let layout =
+            Layout::from_size_align(state.get_buffer().len(), arch::FUNCTION_ALIGNMENT).unwrap();
+
+        // Step 2.1: Allocate writable buffer
+        let mut fn_buffer = match self.allocator.allocate_executable_buffer(layout) {
+            Ok(fn_buffer) => fn_buffer,
             Err(error) => {
-                log::error!(
-                    "Unable to assemble function \"{}\": {}",
-                    function.identifier(),
-                    error
-                );
+                log::error!("Unable to allocate writable buffer: {}", error);
                 return Err(error);
             }
         };
+
+        // Step 2.2: Copy internal buffer to buffer
+        fn_buffer.write_bytes(state.get_buffer());
+
+        // Step 2.3: Replace all relocation using labels to ones with absolute addresses.
+        state.resolve_local_relocations(fn_buffer.get_start());
+
+        // Step 2.4: Apply relocations
+        for relocation in state.relocations() {
+            if let Err(error) = relocation.resolve(&mut fn_buffer) {
+                log::error!("Unable to resolve relocation {}: {}", relocation, error);
+                return Err(error);
+            }
+        }
+
+        let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
         self.functions.push(fn_buffer);
 
         //
-        // Step 2: Update global function pointer table
+        // Step 3: Update global function pointer table
         //
         let gfp = self.gfp.take().unwrap();
         let mut gfp_buffer = self.allocator.demote_from_executable(gfp);
@@ -389,7 +307,7 @@ impl<A: Allocator> Assembler<A> {
         // Step 2.1: Write code tempalte
         #[rustfmt::skip]
         let compile_code_template: &[u8] = &[
-            /* 0x0: */  0x48, 0x8d, 0x05, 0x10, 0x32, 0x54, 0x76, // lea    0x76543210(%rip),%rax        # 76543217 <main+0x76543217>
+            /* 0x0: */  0x48, 0x8d, 0x05, 0x10, 0x32, 0x54, 0x76, // lea    0x76543210(%rip),%rax
             /* 0x7: */  0xff, 0xe0,                               // jmp    *%rax
             /* 0x9: */  0xcc                                      // int3
         ];
@@ -418,46 +336,111 @@ impl<A: Allocator> Assembler<A> {
         Ok(())
     }
 
-    /// Write [`State`] to
-    pub(crate) fn finalize(
+    fn get_function(&self, id: SymbolID) -> NonNull<c_void> {
+        *self.symbols.get(&id).unwrap()
+    }
+}
+
+impl<A: Allocator> GenericAssembler<A> {
+    /// Intialize *global function pointer* table (**GFP**) from `callback` of specialized
+    /// [`Assembler`].
+    pub fn initialize_function_pointer_table<
+        'a,
+        Iter: ExactSizeIterator<Item = &'a Function>,
+        Fn: FnMut(&'a Function) -> Vec<u8>,
+    >(
         &mut self,
-        mut state: State,
-    ) -> Result<ExecutableBuffer, AssemblerError> {
-        // Step 1: Allocate writable buffer
-        let layout =
-            Layout::from_size_align(state.get_buffer().len(), arch::FUNCTION_ALIGNMENT).unwrap();
+        functions: Iter,
+        callback: Fn,
+    ) -> Result<(), AssemblerError> {
+        let mut callback = callback;
+
+        //
+        // Step 1: Create global function pointer entry for each function
+        //
+        let mut offset = 0;
+        let mut entries = Vec::new();
+        let mut offsets = BTreeMap::new();
+        for function in functions {
+            offsets.insert(function.id(), offset);
+            let entry = callback(function);
+            offset += entry.len();
+            entries.push(entry);
+        }
+
+        //
+        // Step 2: Allocate global function pointer table
+        //
+        let size = offset;
+        let alignment = arch::CACHE_LINE_SIZE;
+        let layout = Layout::from_size_align(size, alignment).unwrap();
         let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
             Ok(buffer) => buffer,
             Err(error) => {
-                log::error!("Unable to allocate writable buffer: {}", error);
+                log::error!(
+                    "Unable to allocate buffer for global function pointer table: {}",
+                    error
+                );
                 return Err(error);
             }
         };
+        let start_addr = buffer.get_start();
 
-        // Step 2: Copy internal buffer to buffer
-        buffer.write_bytes(state.get_buffer());
-
-        // Step 3: Replace all relocation using labels to ones with absolute addresses.
-        state.resolve_local_relocations(buffer.get_start());
-
-        // Step 4: Apply relocations
-        for relocation in state.relocations() {
-            if let Err(error) = relocation.resolve(&mut buffer) {
-                log::error!("Unable to resolve relocation {}: {}", relocation, error);
-                return Err(error);
-            }
+        //
+        // Step 3: Initialize global function pointer table
+        //
+        for entry in entries {
+            buffer.write_bytes(entry.as_slice());
         }
 
-        Ok(self.allocator.promote_executable(buffer))
+        //
+        // Step 4: Initialize symbol map
+        //
+        for (id, offset) in offsets {
+            self.symbols
+                .insert(id, unsafe { start_addr.byte_add(offset) });
+        }
+
+        //
+        // Step 5: Commit changes
+        //
+        self.gfp = Some(self.allocator.promote_executable(buffer));
+
+        Ok(())
     }
 
-    /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.
-    ///
-    /// # Panics
-    ///
-    /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
-    pub(crate) fn get_function(&self, id: SymbolID) -> NonNull<c_void> {
-        *self.symbols.get(&id).unwrap()
+    fn initialize_global_symbol(&self, initializer: &Operands, buffer: &mut WritableBuffer) {
+        match initializer {
+            Operands::Immediate(Immediate::Immediate8(operand)) => {
+                buffer.write_bytes(&operand.to_le_bytes())
+            }
+            Operands::Immediate(Immediate::Immediate16(operand)) => {
+                buffer.write_bytes(&operand.to_le_bytes())
+            }
+            Operands::Immediate(Immediate::Immediate32(operand)) => {
+                buffer.write_bytes(&operand.to_le_bytes())
+            }
+            Operands::Immediate(Immediate::Immediate64(operand)) => {
+                buffer.write_bytes(&operand.to_le_bytes())
+            }
+            Operands::Memory(_) => todo!(),
+            Operands::Symbol(operand) => {
+                let addr = self.symbols.get(&operand.id()).unwrap().as_ptr() as u64;
+                buffer.write_bytes(&addr.to_le_bytes())
+            }
+            Operands::Blob(operands) => {
+                for operand in operands {
+                    self.initialize_global_symbol(operand, buffer);
+                }
+            }
+            Operands::Null(operand) => {
+                for _ in 0..*operand {
+                    buffer.write_bytes(&[0x00])
+                }
+            }
+            Operands::String(_) => todo!(),
+            _ => panic!("Unable to initialize global variable with {}", initializer),
+        }
     }
 
     fn assemble_register(&self, register: &Register) -> (Reg, Option<REX>, Option<Prefix>) {
@@ -1354,7 +1337,7 @@ impl<A: Allocator> Assembler<A> {
     }
 }
 
-impl<A: Allocator> Drop for Assembler<A> {
+impl<A: Allocator> Drop for GenericAssembler<A> {
     fn drop(&mut self) {
         while let Some(global_symbol) = self.global_symbols.pop() {
             self.allocator.deallocate_writable_buffer(global_symbol);

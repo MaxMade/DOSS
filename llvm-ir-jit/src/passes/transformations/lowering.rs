@@ -1,5 +1,6 @@
 //! Lower LLVM IR to low-level internal intermediate representation.
 
+use core::marker::PhantomData;
 use core::mem;
 
 use alloc::boxed::Box;
@@ -8,6 +9,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::debug::location::Location as DebugLocation;
 use crate::debug::state::State as DebugState;
 use crate::instructions::add::Add;
@@ -71,14 +74,16 @@ use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 
 /// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]
-pub struct LoweringPass {
+pub struct LoweringPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     global_var_to_global_symbol: BTreeMap<LLVMGlobalVariableRef, GlobalSymbol>,
     local_var_to_operand: BTreeMap<LLVMLocalVariableRef, Operand>,
     functions: Vec<Function>,
     debug_state: DebugState,
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
 }
 
-impl LoweringPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     /// Create a new `Lowering` pass.
     pub fn new() -> Self {
         Self {
@@ -86,6 +91,8 @@ impl LoweringPass {
             local_var_to_operand: BTreeMap::new(),
             functions: Vec::new(),
             debug_state: DebugState::new(),
+            allocator: PhantomData,
+            assembler: PhantomData,
         }
     }
 
@@ -1021,7 +1028,7 @@ impl LoweringPass {
 
     fn resolve_metadata_location(
         &mut self,
-        jit: &JITCompiler,
+        jit: &JITCompiler<Alloc, Asm>,
         metadata: LLVMMetadataRef,
     ) -> DebugLocation {
         if let LLVMMetadata::DebugLocation {
@@ -1092,7 +1099,7 @@ impl LoweringPass {
     }
 }
 
-impl Pass for LoweringPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::Lowering]
     }
@@ -1105,7 +1112,7 @@ impl Pass for LoweringPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         //
         // Step 1: Lower functions
         //

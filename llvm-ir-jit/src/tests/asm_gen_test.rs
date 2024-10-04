@@ -23,6 +23,8 @@ use std::sync::Condvar;
 use std::sync::Mutex;
 use std::thread;
 
+use crate::assembler::user_allocator::DefaultUserspaceAllocator;
+use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::jit::JITCompiler;
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::dfs::DFSPass;
@@ -41,6 +43,9 @@ use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
+
+type UserspaceJITCompiler =
+    JITCompiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
 
 static QUERY_EXECUTOR: QueryExecutor = QueryExecutor::new();
 
@@ -300,7 +305,8 @@ macro_rules! compile_and_execute {
 
                 // Create JIT
                 log::info!("{}: Prepare JITCompiler instance", stringify!($fn_name));
-                let mut jit = JITCompiler::new(bitcode).expect("Unable to create JIT compiler instance");
+                let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
+                let mut jit = UserspaceJITCompiler::new(bitcode, allocator).expect("Unable to create JIT compiler instance");
 
                 // Register passes
                 let mut pass_manager = PassManager::new();

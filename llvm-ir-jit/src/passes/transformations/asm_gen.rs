@@ -1,11 +1,15 @@
 //! Transformations of (lowered) intermediate representation to individual assembly instructions.
 
+use core::marker::PhantomData;
+
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operand as _;
 use crate::instructions::instruction::LoweredInstruction;
@@ -76,14 +80,16 @@ use crate::assembly::xor::Xor as AsmXor;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct AsmGenPass {
+pub struct AsmGenPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     stack_frame: BTreeMap<LirLocalSymbol, u32>,
     spill_slots: BTreeMap<LirPhysRegister, LirLocalSymbol>,
     labels: BTreeMap<LirLabel, AsmLabel>,
     global_symbols: BTreeSet<AsmSymbol>,
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
 }
 
-impl AsmGenPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     /// Create a new `AsmGenPass` pass.
     pub fn new() -> Self {
         Self {
@@ -91,6 +97,8 @@ impl AsmGenPass {
             spill_slots: BTreeMap::new(),
             labels: BTreeMap::new(),
             global_symbols: BTreeSet::new(),
+            allocator: PhantomData,
+            assembler: PhantomData,
         }
     }
 
@@ -479,7 +487,7 @@ impl AsmGenPass {
         )
     }
 
-    fn generate_asm_global_symbols(&mut self, jit: &mut JITCompiler) {
+    fn generate_asm_global_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
             log::debug!(
                 "Generate assembly for global symbol \"{}\"",
@@ -490,7 +498,7 @@ impl AsmGenPass {
         }
     }
 
-    fn generate_asm_global_functions(&mut self, jit: &mut JITCompiler) {
+    fn generate_asm_global_functions(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         let mut assembly = BTreeSet::new();
         let mut label_count = 0;
         for lir_function in jit.lowered_functions.iter_mut() {
@@ -2316,7 +2324,7 @@ impl AsmGenPass {
     }
 }
 
-impl Pass for AsmGenPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::AsmGeneration]
     }
@@ -2335,7 +2343,7 @@ impl Pass for AsmGenPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         // Step 1: Generate assembly for global symbols
         log::info!("Generate assembly for global symbols");
         self.generate_asm_global_symbols(jit);

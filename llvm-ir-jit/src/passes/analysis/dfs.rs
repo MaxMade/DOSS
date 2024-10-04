@@ -1,10 +1,13 @@
 //!  pass to perform stable Depth-First-Search.
-//!
 //! Based on `9.6.2 Depth-First Ordering` of `Compilers: Principles, Techniques, and Tools`.
+use core::marker::PhantomData;
+
 use alloc::collections;
 use alloc::string::ToString;
 use alloc::vec;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
@@ -56,16 +59,22 @@ impl DFS {
 
 /// Pass to perfrom Depth-First-Search on every function known to bitcode module.
 #[derive(Debug)]
-pub struct DFSPass {}
+pub struct DFSPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl DFSPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> DFSPass<Alloc, Asm> {
     /// Create a new DFS pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 }
 
-impl Pass for DFSPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::DFS];
     }
@@ -84,7 +93,7 @@ impl Pass for DFSPass {
 
     fn run_pass(
         &mut self,
-        jit: &mut crate::jit::JITCompiler,
+        jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
     ) -> Result<(), crate::passes::pass::PassError> {
         for func in jit.lowered_functions.iter() {
             log::debug!("Running DFS pass on function '{}'", func);

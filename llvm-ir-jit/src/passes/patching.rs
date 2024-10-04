@@ -5,6 +5,8 @@ use core::fmt::Display;
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::position::Position;
 use crate::jit::JITCompiler;
@@ -153,7 +155,10 @@ impl Patching {
     /// will be updated as well (e.g. the information of the
     /// [`LifetimePass`](crate::passes::analysis::lifetime::LifetimePass) will be updated and,
     /// thus, will remain valid).
-    pub fn apply_updates(&mut self, jit: &mut JITCompiler) {
+    pub fn apply_updates<Alloc: Allocator, Asm: Assembler<Alloc>>(
+        &mut self,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) {
         // Sort updates stably
         self.updates
             .make_contiguous()

@@ -1,8 +1,12 @@
 //! Early simplication pass operating on lowered intermediate representation.
 
+use core::marker::PhantomData;
+
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::add::Add;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
@@ -21,19 +25,23 @@ use crate::passes::patching::Update;
 
 /// Early simplication pass operating on lowered intermediate representation.
 #[derive(Debug)]
-pub struct PreSimplificationPass {
+pub struct PreSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     patching: Patching,
+    allocaotor: PhantomData<Asm>,
+    assembler: PhantomData<Alloc>,
 }
 
-impl PreSimplificationPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> {
     /// Create a new instance of [`PreSimplificationPass`]
     pub fn new() -> Self {
         Self {
             patching: Patching::new(),
+            allocaotor: PhantomData,
+            assembler: PhantomData,
         }
     }
 
-    fn move_additional_params_to_stack(&mut self, jit: &mut JITCompiler) {
+    fn move_additional_params_to_stack(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         for function in jit.lowered_functions.iter_mut() {
             let function_idx = function.get_idx();
             for basic_block in function.basic_blocks_mut() {
@@ -90,7 +98,9 @@ impl PreSimplificationPass {
     }
 }
 
-impl Pass for PreSimplificationPass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
+    for PreSimplificationPass<Alloc, Asm>
+{
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::PreSimplification]
     }
@@ -103,7 +113,7 @@ impl Pass for PreSimplificationPass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         log::debug!("Apply early simplifications to lowered intermediate representation");
         self.move_additional_params_to_stack(jit);
 

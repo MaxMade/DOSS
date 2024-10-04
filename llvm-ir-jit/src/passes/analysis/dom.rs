@@ -2,6 +2,8 @@
 //!
 //! Based on `9.6.1 Dominators` of `Compilers: Principles, Techniques, and Tools`.
 
+use core::marker::PhantomData;
+
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::string::ToString;
@@ -31,6 +33,8 @@ impl DomTree {
         }
     }
 }
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block::BasicBlockID;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
@@ -39,16 +43,22 @@ use crate::passes::pass::PassIdentifier;
 
 /// Pass to perfrom Depth-First-Search on every function known to bitcode module.
 #[derive(Debug)]
-pub struct DomTreePass {}
+pub struct DomTreePass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
 
-impl DomTreePass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> DomTreePass<Alloc, Asm> {
     /// Create a new DomTree pass.
     pub fn new() -> Self {
-        Self {}
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
     }
 }
 
-impl Pass for DomTreePass {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::DOM];
     }
@@ -66,7 +76,7 @@ impl Pass for DomTreePass {
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler) -> Result<(), PassError> {
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         for func in jit.lowered_functions.iter() {
             log::debug!("Running DomTree pass on function '{}'", func);
             let mut doms = BTreeMap::new();
