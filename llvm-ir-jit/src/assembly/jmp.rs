@@ -80,7 +80,7 @@ impl AssemblyInstruction for Jmp {
     }
 
     fn get_src(&self) -> Option<&Operands> {
-        None
+        Some(&self.operand)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {

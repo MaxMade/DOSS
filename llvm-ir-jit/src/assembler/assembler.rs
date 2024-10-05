@@ -15,15 +15,20 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::allocator::ExecutableBuffer;
 use crate::assembler::allocator::ReadOnlyBuffer;
 use crate::assembler::allocator::WritableBuffer;
+use crate::assembler::operand::Mod;
 use crate::assembler::operand::ModRM;
 use crate::assembler::operand::Reg;
 use crate::assembler::operand::SIB;
 use crate::assembler::prefix::Prefix;
 use crate::assembler::prefix::REX;
+use crate::assembler::relocation::Relocation;
+use crate::assembler::relocation::RelocationType;
+use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
+use crate::assembly::jmp::Jmp;
 use crate::assembly::mov::Mov;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
@@ -37,8 +42,6 @@ use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
 use crate::assembly::sub::Sub;
 use crate::jit::JITCompiler;
-
-use super::operand::Mod;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -213,6 +216,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         let mut state = State::new();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
+                let start = state.get_buffer().len();
                 match instruction {
                     Instruction::Label(label) => state.add_label(*label),
                     Instruction::Add(_) => todo!(),
@@ -225,7 +229,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Div(_) => todo!(),
                     Instruction::IDiv(_) => todo!(),
                     Instruction::IMul(_) => todo!(),
-                    Instruction::Jmp(_) => todo!(),
+                    Instruction::Jmp(jmp) => self.assemble_jmp(&mut state, jmp),
                     Instruction::Int(_) => todo!(),
                     Instruction::Int0(_) => todo!(),
                     Instruction::Int1(_) => todo!(),
@@ -260,6 +264,13 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::XAdd(_) => todo!(),
                     Instruction::CmpXChg(_) => todo!(),
                 }
+
+                let end = state.get_buffer().len();
+                log::trace!(
+                    "Assembled '{}' to {:02x?}",
+                    instruction,
+                    &state.get_buffer()[start..end]
+                );
             }
         }
 
@@ -1088,8 +1099,6 @@ impl<A: Allocator> GenericAssembler<A> {
     }
 
     fn assemble_push(&self, state: &mut State, push: &Push) {
-        let start = state.get_buffer().len();
-
         match push.get_src().unwrap() {
             Operands::Register(register) => {
                 // Resolve register
@@ -1108,18 +1117,9 @@ impl<A: Allocator> GenericAssembler<A> {
             Operands::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of PUSH!", operand),
         }
-
-        let end = state.get_buffer().len();
-        log::trace!(
-            "Assembled '{}' to {:02x?}",
-            push,
-            &state.get_buffer()[start..end]
-        );
     }
 
     fn assemble_mov(&self, state: &mut State, mov: &Mov) {
-        let start = state.get_buffer().len();
-
         // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
@@ -1204,18 +1204,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
         }
-
-        let end = state.get_buffer().len();
-        log::trace!(
-            "Assembled '{}' to {:02x?}",
-            mov,
-            &state.get_buffer()[start..end]
-        );
     }
 
     fn assemble_sub(&self, state: &mut State, sub: &Sub) {
-        let start = state.get_buffer().len();
-
         // Resolve operands
         let src = sub.get_src().unwrap();
         let dst = sub.get_dst().unwrap();
@@ -1284,18 +1275,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
         }
-
-        let end = state.get_buffer().len();
-        log::trace!(
-            "Assembled '{}' to {:02x?}",
-            sub,
-            &state.get_buffer()[start..end]
-        );
     }
 
     fn assemble_pop(&self, state: &mut State, pop: &Pop) {
-        let start = state.get_buffer().len();
-
         match pop.get_dst().unwrap() {
             Operands::Register(register) => {
                 // Resolve register
@@ -1313,27 +1295,43 @@ impl<A: Allocator> GenericAssembler<A> {
             Operands::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of POP!", operand),
         }
-
-        let end = state.get_buffer().len();
-        log::trace!(
-            "Assembled '{}' to {:02x?}",
-            pop,
-            &state.get_buffer()[start..end]
-        );
     }
 
     fn assemble_ret(&self, state: &mut State, ret: &Ret) {
-        let start = state.get_buffer().len();
-
         let _ = ret;
         state.add(&[0xC3]);
+    }
 
-        let end = state.get_buffer().len();
-        log::trace!(
-            "Assembled '{}' to {:02x?}",
-            ret,
-            &state.get_buffer()[start..end]
-        );
+    fn assemble_jmp(&self, state: &mut State, jmp: &Jmp) {
+        match (jmp.get_condition(), jmp.get_src().unwrap()) {
+            (None, Operands::Register(_)) => todo!(),
+            (None, Operands::Immediate(_)) => todo!(),
+            (None, Operands::Memory(_)) => todo!(),
+            (None, Operands::Label(label)) => {
+                // Use 32bit displacement, just to be sure ;-)
+                // Encoding: E9 aa bb cc dd
+                let relocation = Relocation::new(
+                    state.get_buffer().len(),
+                    5,
+                    1,
+                    RelocationType::Label(*label),
+                    RelocationWidth::Word,
+                );
+                state.add_relocation(relocation);
+                state.add(&[0xE9, 0x00, 0x00, 0x00, 0x00]);
+            }
+            (None, Operands::Symbol(_)) => todo!(),
+            (Some(_), Operands::Register(_)) => todo!(),
+            (Some(_), Operands::Immediate(_)) => todo!(),
+            (Some(_), Operands::Memory(_)) => todo!(),
+            (Some(_), Operands::Label(_)) => todo!(),
+            (Some(_), Operands::Symbol(_)) => todo!(),
+            (None, operand) => panic!("Did not expect {} as input operand of JMP!", operand),
+            (Some(condition), operand) => panic!(
+                "Did not expect {} as input operand of J{}!",
+                operand, condition
+            ),
+        }
     }
 }
 
