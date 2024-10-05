@@ -1169,7 +1169,13 @@ impl<A: Allocator> GenericAssembler<A> {
                     0x89
                 }
             }
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x8A
+                } else {
+                    0x8B
+                }
+            }
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
                 src, dst
