@@ -455,15 +455,21 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_register(&self, register: &Register) -> (Reg, Option<REX>, Option<Prefix>) {
+    fn assemble_register(
+        &self,
+        register: &Register,
+        is_modrm_reg: bool,
+        is_sib_index: bool,
+        is_modrm_rm_sib_base: bool,
+    ) -> (Reg, Option<REX>, Option<Prefix>) {
         match register {
             Register::RAX => (
                 Reg::RaxR8,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -471,9 +477,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbxR11,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -481,9 +487,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RcxR9,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -491,9 +497,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdxR10,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -501,9 +507,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdiR15,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -511,9 +517,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RsiR14,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -521,9 +527,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbpR13,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -531,9 +537,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RspR12,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -541,9 +547,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RaxR8,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -551,9 +557,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RcxR9,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -561,9 +567,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdxR10,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -571,9 +577,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbxR11,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -581,9 +587,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RspR12,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -591,9 +597,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbpR13,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -601,9 +607,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RsiR14,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -611,9 +617,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdiR15,
                 Some(REX {
                     w: true,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -623,9 +629,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RaxR8,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -633,9 +639,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbxR11,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -643,9 +649,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RcxR9,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -653,9 +659,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdxR10,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -663,9 +669,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdiR15,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -673,9 +679,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RsiR14,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -683,9 +689,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbpR13,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -693,9 +699,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RspR12,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -703,9 +709,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RaxR8,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -713,9 +719,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RcxR9,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -723,9 +729,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdxR10,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -733,9 +739,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbxR11,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -743,9 +749,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RspR12,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -753,9 +759,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbpR13,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -763,9 +769,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RsiR14,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -773,9 +779,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdiR15,
                 Some(REX {
                     w: false,
-                    r: true,
-                    x: false,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 None,
             ),
@@ -785,9 +791,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RaxR8,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -795,9 +801,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbxR11,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -805,9 +811,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RcxR9,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -815,9 +821,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdxR10,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -825,9 +831,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdiR15,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -835,9 +841,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RsiR14,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -845,9 +851,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbpR13,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -855,9 +861,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RspR12,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: false,
-                    b: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -865,9 +871,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RaxR8,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -875,9 +881,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RcxR9,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -885,9 +891,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdxR10,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -895,9 +901,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbxR11,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -905,9 +911,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RspR12,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -915,9 +921,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RbpR13,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -925,9 +931,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RsiR14,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -935,9 +941,9 @@ impl<A: Allocator> GenericAssembler<A> {
                 Reg::RdiR15,
                 Some(REX {
                     w: false,
-                    r: false,
-                    x: true,
-                    b: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
                 }),
                 Some(Prefix::OperandSizeOverwrite),
             ),
@@ -994,7 +1000,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     Immediate::Immediate32(_) => Mod::IndirectDisplacement32,
                     _ => panic!("Unsupported displacement {:?}", displacement),
                 };
-                let (rm, _, _) = self.assemble_register(base);
+                let (rm, _, _) = self.assemble_register(base, false, false, true);
 
                 // Check if SIB byte is required!
                 if rm as u8 == 0b100 {
@@ -1030,8 +1036,8 @@ impl<A: Allocator> GenericAssembler<A> {
             (Operands::Register(src), Operands::Register(dst)) => {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
-                let (reg, src_rex, src_prefix) = self.assemble_register(src);
-                let (rm, dst_rex, dst_prefix) = self.assemble_register(dst);
+                let (reg, src_rex, src_prefix) = self.assemble_register(src, true, false, false);
+                let (rm, dst_rex, dst_prefix) = self.assemble_register(dst, false, true, false);
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
                 // Combine REX byte
@@ -1075,7 +1081,7 @@ impl<A: Allocator> GenericAssembler<A> {
             (Operands::Immediate(imm), Operands::Register(reg)) => {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
-                let (rm, rex, prefix) = self.assemble_register(reg);
+                let (rm, rex, prefix) = self.assemble_register(reg, true, false, false);
                 let reg = opcode.unwrap();
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
@@ -1085,7 +1091,7 @@ impl<A: Allocator> GenericAssembler<A> {
             (Operands::Register(reg), Operands::Memory(mem))
             | (Operands::Memory(mem), Operands::Register(reg)) => {
                 // Calculate REX/PREFIX based on source register
-                let (reg, rex, prefix) = self.assemble_register(reg);
+                let (reg, rex, prefix) = self.assemble_register(reg, true, false, false);
 
                 let (modrm, sib, displacement) = self.assemble_memory(mem, reg as u8);
 
@@ -1103,7 +1109,7 @@ impl<A: Allocator> GenericAssembler<A> {
         match push.get_src().unwrap() {
             Operands::Register(register) => {
                 // Resolve register
-                let (reg, _, prefix) = self.assemble_register(register);
+                let (reg, _, prefix) = self.assemble_register(register, true, false, false);
 
                 // Write prefix (if any)
                 if let Some(prefix) = prefix {
@@ -1288,7 +1294,7 @@ impl<A: Allocator> GenericAssembler<A> {
         match pop.get_dst().unwrap() {
             Operands::Register(register) => {
                 // Resolve register
-                let (reg, _, prefix) = self.assemble_register(register);
+                let (reg, _, prefix) = self.assemble_register(register, true, false, false);
 
                 // Write prefix (if any)
                 if let Some(prefix) = prefix {
