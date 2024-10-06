@@ -977,7 +977,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     x: true && is_sib_index,
                     b: true && is_modrm_rm_sib_base,
                 }),
-                Some(Prefix::OperandSizeOverwrite),
+                None,
             ),
             Register::R15B => todo!(),
         }
