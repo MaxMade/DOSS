@@ -1088,6 +1088,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, None, None, Some(*imm))
             }
 
+            (Operands::Register(reg), Operands::Immediate(imm)) => {
+                // Combine RegRM byte
+                let mode = Mod::Direct;
+                let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
+                let reg = opcode.unwrap();
+                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
+
+                (rex, prefix, modrm, None, None, Some(*imm))
+            }
+
             (Operands::Register(reg), Operands::Memory(mem))
             | (Operands::Memory(mem), Operands::Register(reg)) => {
                 // Calculate REX/PREFIX based on source register
@@ -1352,7 +1362,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let right_src = cmp.get_right_src();
         let size = right_src.size();
         let (rex, prefix, modrm, sib, displacement, immediate) =
-            self.assemble_binary_operands(right_src, left_src, Some(7));
+            self.assemble_binary_operands(left_src, right_src, Some(7));
 
         // Write REX (if any)
         if let Some(rex) = rex {
