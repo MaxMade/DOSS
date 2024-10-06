@@ -26,6 +26,7 @@ use crate::assembler::relocation::RelocationType;
 use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
 use crate::assembly::cmp::Cmp;
+use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
@@ -41,6 +42,7 @@ use crate::assembly::operand::SymbolID;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
+use crate::assembly::setcc::SetCC;
 use crate::assembly::sub::Sub;
 use crate::jit::JITCompiler;
 
@@ -258,7 +260,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Sub(sub) => self.assemble_sub(&mut state, sub),
                     Instruction::SAL(_) => todo!(),
                     Instruction::SAR(_) => todo!(),
-                    Instruction::SetCC(_) => todo!(),
+                    Instruction::SetCC(setcc) => self.assemble_setcc(&mut state, setcc),
                     Instruction::SHL(_) => todo!(),
                     Instruction::SHR(_) => todo!(),
                     Instruction::XChg(_) => todo!(),
@@ -967,7 +969,16 @@ impl<A: Allocator> GenericAssembler<A> {
             Register::R11B => todo!(),
             Register::R12B => todo!(),
             Register::R13B => todo!(),
-            Register::R14B => todo!(),
+            Register::R14B => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                Some(Prefix::OperandSizeOverwrite),
+            ),
             Register::R15B => todo!(),
         }
     }
@@ -1112,6 +1123,39 @@ impl<A: Allocator> GenericAssembler<A> {
                 "Unexpected src ({}) and dst ({}) combination for binary instruction",
                 src, dst
             ),
+        }
+    }
+
+    fn assemble_condition(&self, condition: Condition) -> u8 {
+        match condition {
+            Condition::A => 0x97,
+            Condition::AE => 0x93,
+            Condition::B => 0x92,
+            Condition::BE => 0x96,
+            Condition::C => 0x92,
+            Condition::E => 0x94,
+            Condition::G => 0x9F,
+            Condition::GE => 0x9D,
+            Condition::L => 0x9C,
+            Condition::LE => 0x9E,
+            Condition::NC => 0x93,
+            Condition::NE => 0x95,
+            Condition::NG => 0x9E,
+            Condition::NGE => 0x9C,
+            Condition::NL => 0x9D,
+            Condition::NLE => 0x9F,
+            Condition::NO => 0x91,
+            Condition::NP => 0x9B,
+            Condition::NS => 0x99,
+            Condition::NZ => 0x95,
+            Condition::O => 0x90,
+            Condition::PE => 0x9A,
+            Condition::PO => 0x9B,
+            Condition::S => 0x98,
+            Condition::Z => 0x94,
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+
         }
     }
 
@@ -1424,6 +1468,38 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
+        }
+    }
+
+    fn assemble_setcc(&self, state: &mut State, setcc: &SetCC) {
+        let condition = self.assemble_condition(setcc.get_condition().unwrap());
+
+        match setcc.get_dst().unwrap() {
+            Operands::Register(register) => {
+                // Resolve register
+                let (rm, rex, prefix) = self.assemble_register(register, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                state.add(&[0x0f]);
+
+                // Write Condition
+                state.add(&[condition]);
+
+                let modrm = ModRM::new(Mod::Direct as u8, 0, rm as u8);
+                state.add(&[u8::from(modrm)]);
+            }
+            Operands::Memory(_) => todo!(),
+            operand => panic!("Did not expect {} as input operand of POP!", operand),
         }
     }
 }
