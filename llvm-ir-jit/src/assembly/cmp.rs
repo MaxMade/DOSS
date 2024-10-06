@@ -39,6 +39,16 @@ impl Cmp {
             debug_loc: None,
         }
     }
+
+    /// Get left [`Operand`](Operands).
+    pub fn get_left_src(&self) -> &Operands {
+        &self.left_src
+    }
+
+    /// Get right [`Operand`](Operands).
+    pub fn get_right_src(&self) -> &Operands {
+        &self.right_src
+    }
 }
 
 impl Display for Cmp {
