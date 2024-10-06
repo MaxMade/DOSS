@@ -25,6 +25,7 @@ use crate::assembler::relocation::Relocation;
 use crate::assembler::relocation::RelocationType;
 use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
+use crate::assembly::cmp::Cmp;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
@@ -222,7 +223,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Add(_) => todo!(),
                     Instruction::And(_) => todo!(),
                     Instruction::Call(_) => todo!(),
-                    Instruction::Cmp(_) => todo!(),
+                    Instruction::Cmp(cmp) => self.assemble_cmp(&mut state, cmp),
                     Instruction::CWD(_) => todo!(),
                     Instruction::CDQ(_) => todo!(),
                     Instruction::CQO(_) => todo!(),
@@ -1337,6 +1338,76 @@ impl<A: Allocator> GenericAssembler<A> {
                 "Did not expect {} as input operand of J{}!",
                 operand, condition
             ),
+        }
+    }
+
+    fn assemble_cmp(&self, state: &mut State, cmp: &Cmp) {
+        let left_src = cmp.get_left_src();
+        let right_src = cmp.get_right_src();
+        let size = right_src.size();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(right_src, left_src, Some(7));
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        let opcode = match (right_src, left_src) {
+            (Operands::Register(_), Operands::Register(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x80
+                } else {
+                    0x81
+                }
+            }
+
+            (Operands::Register(_), Operands::Memory(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+
+            _ => panic!(
+                "Unexpected left source operand ({}) and right source operand ({}) combination for CMP instruction",
+                left_src, right_src
+            ),
+        };
+        state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
         }
     }
 }
