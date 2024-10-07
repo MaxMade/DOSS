@@ -583,7 +583,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     }
 
     /// Run the `main` function with the specified `args`.
-    pub fn run<Iter: Iterator<Item = &'a str>>(
+    pub fn run<Iter: Iterator<Item = &'a str> + Clone>(
         &mut self,
         args: Iter,
     ) -> Result<c_int, JITCompilerError> {
@@ -621,12 +621,29 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         let main: fn(c_int, *mut c_void) -> c_int =
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
-        // Prepare parameter
-        //
-        // TODO: Implement me (arguments are currently ignored)
-        let _ = args;
+        // Prepare parameters
+        let argc = args.clone().count();
+        let num_bytes: usize = args.clone().map(|string| string.as_bytes().len() + 1).sum();
+        let mut strings = Vec::new();
+        strings.resize(num_bytes, 0u8);
+        let mut strings = strings.into_boxed_slice();
 
-        Ok(main(1, core::ptr::null_mut()))
+        let mut ptrs = Vec::new();
+        ptrs.resize(8 * (argc + 1), 0u8);
+        let mut ptrs = ptrs.into_boxed_slice();
+
+        let mut offset = 0;
+        for (i, string) in args.enumerate() {
+            let ptr = unsafe { strings.as_ptr().add(offset) };
+            ptrs[i * 8..(i + 1) * 8].copy_from_slice(&(ptr as u64).to_le_bytes());
+
+            strings[offset..offset + string.bytes().len()].copy_from_slice(string.as_bytes());
+
+            offset += string.bytes().len() + 1;
+        }
+        let argv: *mut c_void = ptrs.as_mut_ptr().cast();
+
+        Ok(main(argc as i32, argv))
     }
 }
 
