@@ -172,7 +172,7 @@ impl Relocation {
 
         // Apply relocation
         let saved_offset = buffer.get_cursor_position();
-        buffer.set_cursor_position(self.offset);
+        buffer.set_cursor_position(self.instruction_offset + self.offset);
         buffer.write_bytes(value);
         buffer.set_cursor_position(saved_offset);
 
@@ -185,8 +185,8 @@ impl Display for Relocation {
         write!(
             f,
             "Relocation[{}:{}]({})",
-            self.offset,
-            self.offset + usize::from(self.width),
+            self.instruction_offset + self.offset,
+            self.instruction_offset + self.offset + usize::from(self.width),
             self.ty
         )
     }
