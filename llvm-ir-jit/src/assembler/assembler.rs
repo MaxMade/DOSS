@@ -1126,39 +1126,6 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_condition(&self, condition: Condition) -> u8 {
-        match condition {
-            Condition::A => 0x97,
-            Condition::AE => 0x93,
-            Condition::B => 0x92,
-            Condition::BE => 0x96,
-            Condition::C => 0x92,
-            Condition::E => 0x94,
-            Condition::G => 0x9F,
-            Condition::GE => 0x9D,
-            Condition::L => 0x9C,
-            Condition::LE => 0x9E,
-            Condition::NC => 0x93,
-            Condition::NE => 0x95,
-            Condition::NG => 0x9E,
-            Condition::NGE => 0x9C,
-            Condition::NL => 0x9D,
-            Condition::NLE => 0x9F,
-            Condition::NO => 0x91,
-            Condition::NP => 0x9B,
-            Condition::NS => 0x99,
-            Condition::NZ => 0x95,
-            Condition::O => 0x90,
-            Condition::PE => 0x9A,
-            Condition::PO => 0x9B,
-            Condition::S => 0x98,
-            Condition::Z => 0x94,
-            Condition::ECXZ => todo!(),
-            Condition::RCXZ => todo!(),
-
-        }
-    }
-
     fn assemble_push(&self, state: &mut State, push: &Push) {
         match push.get_src().unwrap() {
             Operands::Register(register) => {
@@ -1370,7 +1337,37 @@ impl<A: Allocator> GenericAssembler<A> {
     }
 
     fn assemble_jmp(&self, state: &mut State, jmp: &Jmp) {
-        match (jmp.get_condition(), jmp.get_src().unwrap()) {
+        let condition: Option<u8> = jmp.get_condition().map(|condition| match condition {
+            Condition::A => 0x87,
+            Condition::AE => 0x83,
+            Condition::B => 0x82,
+            Condition::BE => 0x86,
+            Condition::C => 0x82,
+            Condition::E => 0x84,
+            Condition::G => 0x8F,
+            Condition::GE => 0x8D,
+            Condition::L => 0x8C,
+            Condition::LE => 0x8E,
+            Condition::NC => 0x83,
+            Condition::NE => 0x85,
+            Condition::NG => 0x8E,
+            Condition::NGE => 0x8C,
+            Condition::NL => 0x8D,
+            Condition::NLE => 0x8F,
+            Condition::NO => 0x81,
+            Condition::NP => 0x8B,
+            Condition::NS => 0x89,
+            Condition::NZ => 0x85,
+            Condition::O => 0x80,
+            Condition::PE => 0x8A,
+            Condition::PO => 0x8B,
+            Condition::S => 0x88,
+            Condition::Z => 0x84,
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+        });
+
+        match (condition, jmp.get_src().unwrap()) {
             (None, Operands::Register(_)) => todo!(),
             (None, Operands::Immediate(_)) => todo!(),
             (None, Operands::Memory(_)) => todo!(),
@@ -1391,7 +1388,21 @@ impl<A: Allocator> GenericAssembler<A> {
             (Some(_), Operands::Register(_)) => todo!(),
             (Some(_), Operands::Immediate(_)) => todo!(),
             (Some(_), Operands::Memory(_)) => todo!(),
-            (Some(_), Operands::Label(_)) => todo!(),
+            (Some(condition), Operands::Label(label)) => {
+                // Use 32bit displacement, just to be sure ;-)
+                // Encoding: 0F XX aa bb cc dd
+                let relocation = Relocation::new(
+                    state.get_buffer().len(),
+                    6,
+                    2,
+                    RelocationType::Label(*label),
+                    RelocationWidth::Word,
+                );
+                state.add_relocation(relocation);
+                state.add(&[0x0F]);
+                state.add(&[condition]);
+                state.add(&[0x00, 0x00, 0x00, 0x00]);
+            }
             (Some(_), Operands::Symbol(_)) => todo!(),
             (None, operand) => panic!("Did not expect {} as input operand of JMP!", operand),
             (Some(condition), operand) => panic!(
@@ -1472,7 +1483,35 @@ impl<A: Allocator> GenericAssembler<A> {
     }
 
     fn assemble_setcc(&self, state: &mut State, setcc: &SetCC) {
-        let condition = self.assemble_condition(setcc.get_condition().unwrap());
+        let condition = match setcc.get_condition().unwrap() {
+            Condition::A => 0x97,
+            Condition::AE => 0x93,
+            Condition::B => 0x92,
+            Condition::BE => 0x96,
+            Condition::C => 0x92,
+            Condition::E => 0x94,
+            Condition::G => 0x9F,
+            Condition::GE => 0x9D,
+            Condition::L => 0x9C,
+            Condition::LE => 0x9E,
+            Condition::NC => 0x93,
+            Condition::NE => 0x95,
+            Condition::NG => 0x9E,
+            Condition::NGE => 0x9C,
+            Condition::NL => 0x9D,
+            Condition::NLE => 0x9F,
+            Condition::NO => 0x91,
+            Condition::NP => 0x9B,
+            Condition::NS => 0x99,
+            Condition::NZ => 0x95,
+            Condition::O => 0x90,
+            Condition::PE => 0x9A,
+            Condition::PO => 0x9B,
+            Condition::S => 0x98,
+            Condition::Z => 0x94,
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+        };
 
         match setcc.get_dst().unwrap() {
             Operands::Register(register) => {

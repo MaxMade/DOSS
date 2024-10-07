@@ -389,7 +389,7 @@ impl WritableBuffer {
     /// self.get_size()`), this function will `panic`.
     pub fn set_cursor_position(&mut self, cursor: usize) {
         // Check bounds
-        if cursor >= self.size {
+        if cursor > self.size {
             panic!(
                 "Value of cursor exceeds bounds of buffer (expected: [0, {}), got: {})",
                 self.size, cursor
