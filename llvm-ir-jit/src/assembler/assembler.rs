@@ -1049,7 +1049,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
                 let (reg, src_rex, src_prefix) = self.assemble_register(src, true, false, false);
-                let (rm, dst_rex, dst_prefix) = self.assemble_register(dst, false, true, false);
+                let (rm, dst_rex, dst_prefix) = self.assemble_register(dst, false, false, true);
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
                 // Combine REX byte
