@@ -5,6 +5,7 @@ extern crate std;
 use std::fs;
 use std::path::Path;
 use std::string::String;
+use std::vec::Vec;
 
 use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
@@ -33,8 +34,7 @@ use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 macro_rules! jit {
     ($fn_name:ident, $test_name:ident, $version:expr, $args:expr, $exit_value:expr) => {
         #[test]
-        fn $fn_name() {
-            // Prepare (optional) logging
+        fn $fn_name() { // Prepare (optional) logging
             common::init();
 
             // Get suffix based on version (dbg/opt/...)
@@ -128,6 +128,8 @@ macro_rules! jit {
 
             // Run JIT
             let args: &[&str] = $args;
+            let mut args: Vec<&str> = Vec::from(args);
+            args.insert(0, "test");
             let result = jit.run(args.iter().map(|arg| *arg));
             match result {
                 Ok(code) => assert!(code == $exit_value),
