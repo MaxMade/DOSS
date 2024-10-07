@@ -26,6 +26,7 @@ use crate::assembler::relocation::RelocationType;
 use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
 use crate::assembly::add::Add;
+use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
@@ -243,7 +244,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Mov(mov) => self.assemble_mov(&mut state, mov),
                     Instruction::MovSX(_) => todo!(),
                     Instruction::MovZX(_) => todo!(),
-                    Instruction::CMov(_) => todo!(),
+                    Instruction::CMov(cmov) => self.assemble_cmov(&mut state, cmov),
                     Instruction::MovSB(_) => todo!(),
                     Instruction::MovSW(_) => todo!(),
                     Instruction::MovSD(_) => todo!(),
@@ -1595,6 +1596,90 @@ impl<A: Allocator> GenericAssembler<A> {
             ),
         };
         state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
+    }
+
+    fn assemble_cmov(&self, state: &mut State, cmov: &CMov) {
+        // Resolve condition
+        let condition: u8 = match cmov.get_condition().unwrap() {
+            Condition::A => 0x47,
+            Condition::AE => 0x43,
+            Condition::B => 0x42,
+            Condition::BE => 0x46,
+            Condition::C => 0x42,
+            Condition::E => 0x44,
+            Condition::G => 0x4F,
+            Condition::GE => 0x4D,
+            Condition::L => 0x4C,
+            Condition::LE => 0x4E,
+            Condition::NC => 0x43,
+            Condition::NE => 0x45,
+            Condition::NG => 0x4E,
+            Condition::NGE => 0x4C,
+            Condition::NL => 0x4D,
+            Condition::NLE => 0x4F,
+            Condition::NO => 0x41,
+            Condition::NP => 0x4B,
+            Condition::NS => 0x49,
+            Condition::NZ => 0x45,
+            Condition::O => 0x40,
+            Condition::PE => 0x4A,
+            Condition::PO => 0x4B,
+            Condition::S => 0x48,
+            Condition::Z => 0x44,
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+        };
+
+        // Resolve operands
+        let src = cmov.get_src().unwrap();
+        let dst = cmov.get_dst().unwrap();
+        assert!(src.size() == dst.size());
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(dst, src, Some(0));
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        state.add(&[0x0F]);
+
+        // Write condition
+        state.add(&[condition]);
 
         // Write ModRM
         state.add(&[u8::from(modrm)]);
