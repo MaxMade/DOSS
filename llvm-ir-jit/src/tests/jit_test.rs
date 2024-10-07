@@ -182,3 +182,15 @@ jit!(
     &["foo", "bar"],
     2
 );
+
+jit!(main_switch_0, main_switch, None, &[], 42);
+
+jit!(main_switch_dbg_0, main_switch, Some("dbg"), &[], 42);
+
+jit!(main_switch_opt_0, main_switch, Some("opt"), &[], 42);
+
+jit!(main_switch_1, main_switch, None, &["foo"], 64);
+
+jit!(main_switch_dbg_1, main_switch, Some("dbg"), &["foo"], 64);
+
+jit!(main_switch_opt_1, main_switch, Some("opt"), &["foo"], 64);
