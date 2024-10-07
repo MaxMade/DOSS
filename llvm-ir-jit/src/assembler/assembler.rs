@@ -25,6 +25,7 @@ use crate::assembler::relocation::Relocation;
 use crate::assembler::relocation::RelocationType;
 use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
+use crate::assembly::add::Add;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
@@ -222,7 +223,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                 let start = state.get_buffer().len();
                 match instruction {
                     Instruction::Label(label) => state.add_label(*label),
-                    Instruction::Add(_) => todo!(),
+                    Instruction::Add(add) => self.assemble_add(&mut state, add),
                     Instruction::And(_) => todo!(),
                     Instruction::Call(_) => todo!(),
                     Instruction::Cmp(cmp) => self.assemble_cmp(&mut state, cmp),
@@ -1092,7 +1093,7 @@ impl<A: Allocator> GenericAssembler<A> {
             (Operands::Immediate(imm), Operands::Register(reg)) => {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
-                let (rm, rex, prefix) = self.assemble_register(reg, true, false, false);
+                let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
                 let reg = opcode.unwrap();
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
@@ -1381,6 +1382,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Label(*label),
                     RelocationWidth::Word,
                 );
+                log::trace!("Adding relocation {}", relocation);
                 state.add_relocation(relocation);
                 state.add(&[0xE9, 0x00, 0x00, 0x00, 0x00]);
             }
@@ -1398,6 +1400,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Label(*label),
                     RelocationWidth::Word,
                 );
+                log::trace!("Adding relocation {}", relocation);
                 state.add_relocation(relocation);
                 state.add(&[0x0F]);
                 state.add(&[condition]);
@@ -1539,6 +1542,77 @@ impl<A: Allocator> GenericAssembler<A> {
             }
             Operands::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of POP!", operand),
+        }
+    }
+
+    fn assemble_add(&self, state: &mut State, add: &Add) {
+        // Resolve operands
+        let src = add.get_src().unwrap();
+        let dst = add.get_dst().unwrap();
+        let size = src.size();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(src, dst, Some(0));
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        let opcode = match (src, dst) {
+            (Operands::Register(_), Operands::Register(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x80
+                } else {
+                    0x81
+                }
+            }
+
+            (Operands::Register(_), Operands::Memory(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+        state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
         }
     }
 }
