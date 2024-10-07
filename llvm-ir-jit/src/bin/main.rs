@@ -185,7 +185,7 @@ fn main() -> process::ExitCode {
     };
 
     // Prepare arguments
-    let mut args = std::vec![String::from("test")];
+    let mut args = std::vec![cli.file];
     args.extend_from_slice(&cli.args[..]);
 
     // Run passes
