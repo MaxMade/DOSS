@@ -150,3 +150,33 @@ jit!(main_for_loop, main_for_loop, None, &[], 8);
 jit!(main_for_loop_dbg, main_for_loop, Some("dbg"), &[], 8);
 
 jit!(main_for_loop_opt, main_for_loop, Some("opt"), &[], 8);
+
+jit!(main_if_else_0, main_if_else, None, &[], 1);
+
+jit!(main_if_else_dbg_0, main_if_else, Some("dbg"), &[], 1);
+
+jit!(main_if_else_opt_0, main_if_else, Some("opt"), &[], 1);
+
+jit!(main_if_else_1, main_if_else, None, &["foo"], 2);
+
+jit!(main_if_else_dbg_1, main_if_else, Some("dbg"), &["foo"], 2);
+
+jit!(main_if_else_opt_1, main_if_else, Some("opt"), &["foo"], 2);
+
+jit!(main_if_else_2, main_if_else, None, &["foo", "bar"], 2);
+
+jit!(
+    main_if_else_dbg_2,
+    main_if_else,
+    Some("dbg"),
+    &["foo", "bar"],
+    2
+);
+
+jit!(
+    main_if_else_opt_2,
+    main_if_else,
+    Some("opt"),
+    &["foo", "bar"],
+    2
+);
