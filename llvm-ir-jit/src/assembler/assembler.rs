@@ -980,7 +980,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 }),
                 None,
             ),
-            Register::R15B => todo!(),
+            Register::R15B => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
         }
     }
 
