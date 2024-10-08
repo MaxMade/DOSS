@@ -24,7 +24,6 @@ use crate::passes::pass::PassIdentifier;
 use crate::instructions::atomics::Ordering as LirOrdering;
 use crate::instructions::label::Label as LirLabel;
 use crate::instructions::operand::FunctionSymbol as LirFunctionSymbol;
-use crate::instructions::operand::GlobalSymbol as LirGlobalSymbol;
 use crate::instructions::operand::Immediate as LirImmediate;
 use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
 use crate::instructions::operand::Operand as LirOperand;
@@ -217,11 +216,42 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     fn resolve_lir_operand(&mut self, operand: &LirOperand) -> AsmOperand {
         match operand {
             LirOperand::GlobalSymbol(lir_global_symbol) => {
-                AsmOperand::Symbol(self.resolve_lir_global_symbol(lir_global_symbol))
+                let identifier = lir_global_symbol.identifier();
+                let asm_symbol = match self.global_symbols.get(identifier) {
+                    Some(asm_global_symbol) => asm_global_symbol.clone(),
+                    None => {
+                        let size = lir_global_symbol.size();
+                        let alignment = lir_global_symbol.alignment();
+                        let initializer = AsmOperand::Null(0); // XXX: Resolve initializer later on ;-)
+                        let global_symbol = AsmSymbol::new_global_var(
+                            identifier.to_string(),
+                            size,
+                            alignment,
+                            initializer,
+                            lir_global_symbol.global(),
+                            lir_global_symbol.external(),
+                        );
+
+                        self.global_symbols.insert(global_symbol);
+                        self.global_symbols.get(identifier).unwrap().clone()
+                    }
+                };
+                AsmOperand::Symbol(asm_symbol)
             }
-            LirOperand::FunctionSymbol(lir_function_symbol) => AsmOperand::Symbol(
-                Self::resolve_static_lir_function_symbol(&lir_function_symbol),
-            ),
+            LirOperand::FunctionSymbol(lir_function_symbol) => {
+                let identifier = lir_function_symbol.identifier.as_str();
+                let asm_symbol = match self.global_symbols.get(identifier) {
+                    Some(asm_global_symbol) => asm_global_symbol.clone(),
+                    None => {
+                        let global_symbol =
+                            AsmSymbol::new_function(identifier.to_string(), 16, false, true);
+
+                        self.global_symbols.insert(global_symbol);
+                        self.global_symbols.get(identifier).unwrap().clone()
+                    }
+                };
+                AsmOperand::Symbol(asm_symbol)
+            }
             LirOperand::LocalSymbol(lir_local_symbol) => {
                 AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_local_symbol))
             }
@@ -251,83 +281,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_static_lir_operand(operand: &LirOperand) -> AsmOperand {
-        match operand {
-            LirOperand::GlobalSymbol(lir_global_symbol) => {
-                AsmOperand::Symbol(Self::resolve_static_lir_global_symbol(lir_global_symbol))
-            }
-            LirOperand::FunctionSymbol(lir_function_symbol) => AsmOperand::Symbol(
-                Self::resolve_static_lir_function_symbol(&lir_function_symbol),
-            ),
-            LirOperand::Immediate(lir_immediate) => {
-                AsmOperand::Immediate(Self::resolve_static_lir_immediate(lir_immediate))
-            }
-            LirOperand::Null(size) => AsmOperand::Null(*size),
-            LirOperand::String(string) => AsmOperand::String(string.clone()),
-            LirOperand::Blob(lir_operands) => Self::resolve_static_lir_blob(&lir_operands[..]),
-            LirOperand::PhysicalRegister(lir_phys_reg) => {
-                AsmOperand::Register(Self::resolve_static_lir_phys_reg(lir_phys_reg))
-            }
-            LirOperand::PhysicalRegisterIndirect(lir_phys_reg_indirect) => AsmOperand::Memory(
-                Self::resolve_static_lir_phys_reg_indirect(lir_phys_reg_indirect),
-            ),
-            LirOperand::PhysicalRegisterPair(_, _) => todo!(),
-            LirOperand::LocalSymbol(_) => {
-                panic!("Unable to resolve local symbol statically without necessary context!");
-            }
-            LirOperand::Label(_) => {
-                panic!("Unable to resolve local symbol statically without necessary context!");
-            }
-            LirOperand::VirtualRegister(_) => {
-                panic!("The input (lowered) code must not contain any virtual registers!")
-            }
-            LirOperand::VirtualRegisterIndirect(_) => {
-                panic!("The input (lowered) code must not contain any virtual registers!")
-            }
-            LirOperand::VirtualRegisterPair(_, _) => {
-                panic!("The input (lowered) code must not contain any virtual registers!")
-            }
-        }
-    }
-
-    fn resolve_lir_global_symbol(&mut self, lir_global_symbol: &LirGlobalSymbol) -> AsmSymbol {
-        let identifier = lir_global_symbol.identifier();
-        match self.global_symbols.get(identifier) {
-            Some(asm_global_symbol) => asm_global_symbol.clone(),
-            None => {
-                let size = lir_global_symbol.size();
-                let alignment = lir_global_symbol.alignment();
-                let initializer = Self::resolve_static_lir_operand(lir_global_symbol.initializer());
-                let global_symbol = AsmSymbol::new_global_var(
-                    identifier.to_string(),
-                    size,
-                    alignment,
-                    initializer,
-                    lir_global_symbol.global(),
-                    lir_global_symbol.external(),
-                );
-
-                self.global_symbols.insert(global_symbol);
-                self.global_symbols.get(identifier).unwrap().clone()
-            }
-        }
-    }
-
-    fn resolve_static_lir_global_symbol(lir_global_symbol: &LirGlobalSymbol) -> AsmSymbol {
-        let identifier = lir_global_symbol.identifier().to_string();
-        let size = lir_global_symbol.size();
-        let alignment = lir_global_symbol.alignment();
-        let initializer = AsmOperand::Null(0);
-        AsmSymbol::new_global_var(
-            identifier,
-            size,
-            alignment,
-            initializer,
-            lir_global_symbol.global(),
-            lir_global_symbol.external(),
-        )
-    }
-
     fn resolve_lir_local_symbol(&self, lir_local_symbol: &LirLocalSymbol) -> AsmMemory {
         let offset = *self.stack_frame.get(&lir_local_symbol).unwrap();
         AsmMemory::base_displacement(
@@ -335,10 +288,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             AsmRegister::RBP,
             AsmImmediate::Immediate64(-i64::try_from(offset).unwrap()),
         )
-    }
-
-    fn resolve_static_lir_function_symbol(lir_function_symbol: &LirFunctionSymbol) -> AsmSymbol {
-        AsmSymbol::new_function(lir_function_symbol.identifier.clone(), 16, false, false)
     }
 
     fn resolve_lir_label(&self, lir_label: &LirLabel) -> AsmLabel {
@@ -478,22 +427,33 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         )
     }
 
-    fn resolve_static_lir_blob(lir_blob: &[LirOperand]) -> AsmOperand {
-        AsmOperand::Blob(
-            lir_blob
-                .iter()
-                .map(|lir_operand| Self::resolve_static_lir_operand(lir_operand))
-                .collect(),
-        )
-    }
-
     fn generate_asm_global_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
-            log::debug!(
-                "Generate assembly for global symbol \"{}\"",
-                lir_global_symbol.identifier()
-            );
-            let asm_global_symbol = self.resolve_lir_global_symbol(lir_global_symbol);
+            let identifier = lir_global_symbol.identifier();
+            log::debug!("Generate assembly for global symbol \"{}\"", identifier);
+
+            //
+            // Try to find symbol associated with function (otherwise: create a new one)
+            //
+            let asm_global_symbol = match self.global_symbols.get(identifier) {
+                Some(asm_global_symbol) => asm_global_symbol.clone(),
+                None => {
+                    let size = lir_global_symbol.size();
+                    let alignment = lir_global_symbol.alignment();
+                    let initializer = AsmOperand::Null(0); // XXX: Resolve initializer later on ;-)
+                    let global_symbol = AsmSymbol::new_global_var(
+                        identifier.to_string(),
+                        size,
+                        alignment,
+                        initializer,
+                        lir_global_symbol.global(),
+                        lir_global_symbol.external(),
+                    );
+
+                    self.global_symbols.insert(global_symbol);
+                    self.global_symbols.get(identifier).unwrap().clone()
+                }
+            };
             jit.assembly_global_symbols.insert(asm_global_symbol);
         }
     }
@@ -503,18 +463,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         let mut label_count = 0;
         for lir_function in jit.lowered_functions.iter_mut() {
             log::debug!(
-                "Generate assembly for function \"{}\"",
+                "Generate assembly symbol for function \"{}\"",
                 lir_function.identifier()
             );
-
-            let lir_function_idx = lir_function.get_idx();
-            let lifetimes = jit.lifetimes.get(lir_function.identifier()).unwrap();
 
             //
             // Try to find symbol associated with function (otherwise: create a new one)
             //
-            let symbol = match self.global_symbols.get(lir_function.identifier()) {
-                Some(symbol) => symbol,
+            match self.global_symbols.get(lir_function.identifier()) {
+                Some(_) => { /* Nothing to do here! */ }
                 None => {
                     let global_symbol = AsmSymbol::new_function(
                         lir_function.identifier().to_string(),
@@ -524,13 +481,22 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                     );
 
                     self.global_symbols.insert(global_symbol);
-                    self.global_symbols.get(lir_function.identifier()).unwrap()
                 }
             };
+        }
+
+        for lir_function in jit.lowered_functions.iter_mut() {
+            log::debug!(
+                "Generate assembly for function \"{}\"",
+                lir_function.identifier()
+            );
 
             //
             // Create empty function
             //
+            let lir_function_idx = lir_function.get_idx();
+            let lifetimes = jit.lifetimes.get(lir_function.identifier()).unwrap();
+            let symbol = self.global_symbols.get(lir_function.identifier()).unwrap();
             let mut asm_function = AsmFunction::new(
                 symbol.id(),
                 lir_function.identifier().to_string(),
@@ -2322,6 +2288,30 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
 
         jit.assembly_functions = assembly;
     }
+
+    fn generate_asm_global_symbol_initializers(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+        let mut updated_global_symbols = Vec::new();
+        for lir_global_symbol in jit.lowered_global_symbols.iter() {
+            let identifier = lir_global_symbol.identifier();
+            log::debug!(
+                "Generate assembly initializer for global symbol \"{}\"",
+                identifier
+            );
+
+            // Find symbol associated with function
+            let mut asm_global_symbol = self.global_symbols.take(identifier).unwrap();
+            *asm_global_symbol.initializer_mut() =
+                self.resolve_lir_operand(lir_global_symbol.initializer());
+
+            updated_global_symbols.push(asm_global_symbol);
+        }
+
+        // Re-add updated global symbols
+        for asm_global_symbol in updated_global_symbols {
+            jit.assembly_global_symbols.remove(asm_global_symbol.identifier());
+            jit.assembly_global_symbols.insert(asm_global_symbol);
+        }
+    }
 }
 
 impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Alloc, Asm> {
@@ -2351,6 +2341,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Al
         // Step 2: Generate assembly for functions
         log::info!("Generate assembly for global functions");
         self.generate_asm_global_functions(jit);
+
+        // Step 3: Generate initializer for global symbols
+        log::info!("Generate assembly initializer for global symbols");
+        self.generate_asm_global_symbol_initializers(jit);
 
         Ok(())
     }
