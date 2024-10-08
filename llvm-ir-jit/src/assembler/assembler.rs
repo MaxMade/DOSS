@@ -31,6 +31,7 @@ use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
+use crate::assembly::imul::IMul;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
@@ -239,7 +240,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::CQO(_) => todo!(),
                     Instruction::Div(_) => todo!(),
                     Instruction::IDiv(_) => todo!(),
-                    Instruction::IMul(_) => todo!(),
+                    Instruction::IMul(imul) => self.assemble_imul(&mut state, imul),
                     Instruction::Jmp(jmp) => self.assemble_jmp(&mut state, jmp),
                     Instruction::Int(_) => todo!(),
                     Instruction::Int0(_) => todo!(),
@@ -1759,7 +1760,9 @@ impl<A: Allocator> GenericAssembler<A> {
         let size = src.size();
 
         match (src, dst) {
-            (Operands::Register(src), Operands::Register(dst)) if Register::in_group(*src, Register::RCX) => {
+            (Operands::Register(src), Operands::Register(dst))
+                if Register::in_group(*src, Register::RCX) =>
+            {
                 // Resolve register
                 let (rm, rex, prefix) = self.assemble_register(dst, false, false, true);
 
@@ -1774,11 +1777,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
 
                 // Write opcode
-                let opcode = if size == 1 {
-                    0xD0
-                } else {
-                    0xD1
-                };
+                let opcode = if size == 1 { 0xD0 } else { 0xD1 };
                 state.add(&[opcode]);
 
                 let modrm = ModRM::new(Mod::Direct as u8, 4, rm as u8);
@@ -1793,6 +1792,64 @@ impl<A: Allocator> GenericAssembler<A> {
                 src, dst
             ),
         };
+    }
+
+    fn assemble_imul(&self, state: &mut State, imul: &IMul) {
+        // Resolve operands
+        let src = imul.get_src().unwrap();
+        let dst = imul.get_dst().unwrap();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(dst, src, Some(0));
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        let opcode = match (src, dst) {
+            (Operands::Register(_), Operands::Register(_)) => &[0x0F, 0xAF],
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+        state.add(opcode);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
     }
 }
 
