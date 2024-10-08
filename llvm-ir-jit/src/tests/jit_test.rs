@@ -249,3 +249,9 @@ jit!(main_add, main_add, None, &["foo", "bar"], 6);
 jit!(main_add_dbg, main_add, Some("dbg"), &["foo", "bar"], 6);
 
 jit!(main_add_opt, main_add, Some("opt"), &["foo", "bar"], 6);
+
+jit!(main_sub, main_sub, None, &["foo", "bar"], 78);
+
+jit!(main_sub_dbg, main_sub, Some("dbg"), &["foo", "bar"], 78);
+
+jit!(main_sub_opt, main_sub, Some("opt"), &["foo", "bar"], 78);
