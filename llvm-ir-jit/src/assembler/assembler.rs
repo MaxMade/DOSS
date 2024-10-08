@@ -1795,25 +1795,71 @@ impl<A: Allocator> GenericAssembler<A> {
     }
 
     fn assemble_imul(&self, state: &mut State, imul: &IMul) {
-        // Resolve operands
         let src = imul.get_src().unwrap();
         let dst = imul.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            self.assemble_binary_operands(dst, src, Some(0));
+        match (src, dst) {
+            (Operands::Register(_), Operands::Register(_)) => {
+                // Resolve operands
+                let (rex, prefix, modrm, sib, _, _) =
+                    self.assemble_binary_operands(dst, src, Some(0));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
 
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.add(&[u8::from(prefix)]);
-        }
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+                // Write opcode
+                state.add(&[0x0F, 0xAF]);
 
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => &[0x0F, 0xAF],
+                // Write ModRM
+                state.add(&[u8::from(modrm)]);
+
+                // Write sib (if any)
+                if let Some(sib) = sib {
+                    state.add(&[u8::from(sib)]);
+                }
+            }
+            (Operands::Immediate(src), Operands::Register(_)) => {
+                // Resolve operands
+                let (rex, prefix, modrm, sib, _, _) =
+                    self.assemble_binary_operands(dst, dst, Some(0));
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+                // Write opcode
+                let opcode = match src.size() {
+                    1 => 0x6B,
+                    _ => 0x69,
+                };
+                state.add(&[opcode]);
+
+                // Write ModRM
+                state.add(&[u8::from(modrm)]);
+
+                // Write sib (if any)
+                if let Some(sib) = sib {
+                    state.add(&[u8::from(sib)]);
+                }
+
+                // Write immediate
+                match src {
+                    Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                    Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                    Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                    Immediate::Immediate64(_) => panic!(),
+                }
+            }
             (Operands::Memory(_), Operands::Register(_)) => todo!(),
 
             _ => panic!(
@@ -1821,35 +1867,6 @@ impl<A: Allocator> GenericAssembler<A> {
                 src, dst
             ),
         };
-        state.add(opcode);
-
-        // Write ModRM
-        state.add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
-                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
-                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
-                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
-            }
-        }
     }
 }
 

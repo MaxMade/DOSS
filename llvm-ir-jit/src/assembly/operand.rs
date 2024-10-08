@@ -316,7 +316,6 @@ impl Register {
     pub fn in_group(reg_a: Register, reg_b: Register) -> bool {
         reg_a.resize(8) == reg_b.resize(8)
     }
-
 }
 
 impl Display for Register {
