@@ -194,3 +194,9 @@ jit!(main_switch_1, main_switch, None, &["foo"], 64);
 jit!(main_switch_dbg_1, main_switch, Some("dbg"), &["foo"], 64);
 
 jit!(main_switch_opt_1, main_switch, Some("opt"), &["foo"], 64);
+
+jit!(main_call, main_call, None, &[], 3);
+
+jit!(main_call_dbg, main_call, Some("dbg"), &[], 3);
+
+jit!(main_call_opt, main_call, Some("opt"), &[], 3);
