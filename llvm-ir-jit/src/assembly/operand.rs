@@ -311,6 +311,12 @@ impl Register {
             size => panic!("Unable to convert {} to {}-bit register", self, size * 8),
         }
     }
+
+    /// Check if two registers belong to the same group, e.g. [`Register::RAX`], [`Register::EAX`], etc.
+    pub fn in_group(reg_a: Register, reg_b: Register) -> bool {
+        reg_a.resize(8) == reg_b.resize(8)
+    }
+
 }
 
 impl Display for Register {
