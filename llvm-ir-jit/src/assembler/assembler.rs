@@ -43,6 +43,7 @@ use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
+use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
@@ -260,7 +261,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::StoSW(_) => todo!(),
                     Instruction::StoSD(_) => todo!(),
                     Instruction::StoSQ(_) => todo!(),
-                    Instruction::Or(_) => todo!(),
+                    Instruction::Or(or) => self.assemble_or(&mut state, or),
                     Instruction::Xor(_) => todo!(),
                     Instruction::Neg(_) => todo!(),
                     Instruction::Pop(pop) => self.assemble_pop(&mut state, pop),
@@ -1867,6 +1868,77 @@ impl<A: Allocator> GenericAssembler<A> {
                 src, dst
             ),
         };
+    }
+
+    fn assemble_or(&self, state: &mut State, or: &Or) {
+        // Resolve operands
+        let src = or.get_src().unwrap();
+        let dst = or.get_dst().unwrap();
+        let size = src.size();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(src, dst, Some(1));
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        let opcode = match (src, dst) {
+            (Operands::Register(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x08
+                } else {
+                    0x09
+                }
+            }
+
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+
+            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+
+            (Operands::Register(_), Operands::Memory(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+        state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
     }
 }
 
