@@ -2308,7 +2308,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
 
         // Re-add updated global symbols
         for asm_global_symbol in updated_global_symbols {
-            jit.assembly_global_symbols.remove(asm_global_symbol.identifier());
+            jit.assembly_global_symbols
+                .remove(asm_global_symbol.identifier());
             jit.assembly_global_symbols.insert(asm_global_symbol);
         }
     }
