@@ -1900,7 +1900,13 @@ impl<A: Allocator> GenericAssembler<A> {
 
             (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
 
-            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Immediate(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x80
+                } else {
+                    0x81
+                }
+            }
 
             (Operands::Register(_), Operands::Memory(_)) => todo!(),
             (Operands::Memory(_), Operands::Register(_)) => todo!(),
