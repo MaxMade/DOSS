@@ -36,6 +36,16 @@ impl Call {
             debug_loc: None,
         }
     }
+
+    /// Get target [`Operand`](Operands).
+    pub fn get_target(&self) -> &Operands {
+        &self.target
+    }
+
+    /// Set target [`Operand`](Operands).
+    pub fn set_target(&mut self, target: Operands) {
+        self.target = target;
+    }
 }
 
 impl Display for Call {

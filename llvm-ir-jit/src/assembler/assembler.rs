@@ -26,6 +26,7 @@ use crate::assembler::relocation::RelocationType;
 use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
 use crate::assembly::add::Add;
+use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
@@ -164,6 +165,10 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         log::debug!("Assembling global variables");
 
         for global_symbol in global_symbols {
+            if !global_symbol.is_global_var() {
+                continue;
+            }
+
             // Step 1: Allocate memory
             //
             // TODO: Distinguish between read-only and read-/writable symbols!
@@ -226,7 +231,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Label(label) => state.add_label(*label),
                     Instruction::Add(add) => self.assemble_add(&mut state, add),
                     Instruction::And(_) => todo!(),
-                    Instruction::Call(_) => todo!(),
+                    Instruction::Call(call) => self.assemble_call(&mut state, call),
                     Instruction::Cmp(cmp) => self.assemble_cmp(&mut state, cmp),
                     Instruction::CWD(_) => todo!(),
                     Instruction::CDQ(_) => todo!(),
@@ -369,6 +374,7 @@ impl<A: Allocator> GenericAssembler<A> {
         functions: Iter,
         callback: Fn,
     ) -> Result<(), AssemblerError> {
+        log::debug!("Initializing global function pointer table");
         let mut callback = callback;
 
         //
@@ -1707,6 +1713,30 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
+        }
+    }
+
+    fn assemble_call(&self, state: &mut State, call: &Call) {
+        match call.get_target() {
+            Operands::Register(_) => todo!(),
+            Operands::Immediate(_) => todo!(),
+            Operands::Memory(_) => todo!(),
+            Operands::Symbol(symbol) => {
+                let address = self.symbols.get(&symbol.id()).unwrap();
+                // Use 32bit displacement, just to be sure ;-)
+                // Encoding: E8 aa bb cc dd
+                let relocation = Relocation::new(
+                    state.get_buffer().len(),
+                    5,
+                    1,
+                    RelocationType::Address(*address),
+                    RelocationWidth::Word,
+                );
+                log::trace!("Adding relocation {}", relocation);
+                state.add_relocation(relocation);
+                state.add(&[0xE8, 0x00, 0x00, 0x00, 0x00]);
+            }
+            target => panic!("Unexpected target ({}) for CALL instruction", target),
         }
     }
 }
