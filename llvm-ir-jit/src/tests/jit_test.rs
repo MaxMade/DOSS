@@ -34,7 +34,8 @@ use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 macro_rules! jit {
     ($fn_name:ident, $test_name:ident, $version:expr, $args:expr, $exit_value:expr) => {
         #[test]
-        fn $fn_name() { // Prepare (optional) logging
+        fn $fn_name() {
+            // Prepare (optional) logging
             common::init();
 
             // Get suffix based on version (dbg/opt/...)
@@ -200,3 +201,45 @@ jit!(main_call, main_call, None, &[], 3);
 jit!(main_call_dbg, main_call, Some("dbg"), &[], 3);
 
 jit!(main_call_opt, main_call, Some("opt"), &[], 3);
+
+jit!(main_return_argc_0, main_return_argc, None, &[], 1);
+
+jit!(
+    main_return_argc_dbg_0,
+    main_return_argc,
+    Some("dbg"),
+    &[],
+    1
+);
+
+jit!(
+    main_return_argc_opt_0,
+    main_return_argc,
+    Some("opt"),
+    &[],
+    1
+);
+
+jit!(
+    main_return_argc_1,
+    main_return_argc,
+    None,
+    &["foo", "bar"],
+    3
+);
+
+jit!(
+    main_return_argc_dbg_1,
+    main_return_argc,
+    Some("dbg"),
+    &["foo", "bar"],
+    3
+);
+
+jit!(
+    main_return_argc_opt_1,
+    main_return_argc,
+    Some("opt"),
+    &["foo", "bar"],
+    3
+);
