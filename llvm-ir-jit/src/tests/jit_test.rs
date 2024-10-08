@@ -267,3 +267,9 @@ jit!(main_or, main_or, None, &["foo"], 11);
 jit!(main_or_dbg, main_or, Some("dbg"), &["foo"], 11);
 
 jit!(main_or_opt, main_or, Some("opt"), &["foo"], 11);
+
+jit!(main_xor, main_xor, None, &["foo"], 11);
+
+jit!(main_xor_dbg, main_xor, Some("dbg"), &["foo"], 11);
+
+jit!(main_xor_opt, main_xor, Some("opt"), &["foo"], 11);
