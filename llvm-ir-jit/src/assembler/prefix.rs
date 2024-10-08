@@ -48,6 +48,18 @@ pub struct REX {
     pub b: bool,
 }
 
+impl REX {
+    /// Merge two [`REX`] prefixes.
+    pub fn merge(a: Self, b: Self) -> Self {
+        Self {
+            w: a.w || b.w,
+            r: a.r || b.r,
+            x: a.x || b.x,
+            b: a.b || b.b,
+        }
+    }
+}
+
 impl Display for REX {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "REX")?;
