@@ -1278,7 +1278,13 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x28
+                } else {
+                    0x29
+                }
+            }
 
             (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
 
