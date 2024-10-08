@@ -1005,7 +1005,17 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_memory(&self, memory: &Memory, reg: u8) -> (ModRM, Option<SIB>, Option<Immediate>) {
+    fn assemble_memory(
+        &self,
+        memory: &Memory,
+        reg: u8,
+    ) -> (
+        Option<REX>,
+        Option<Prefix>,
+        ModRM,
+        Option<SIB>,
+        Option<Immediate>,
+    ) {
         // Handle special case: Symbols, e.g. `mov %eax, (foo)`.
         if let Some(_) = &memory.symbol {
             todo!();
@@ -1027,7 +1037,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 // XXX: Currently only 8-byte registers are supported as base
                 assert!(base.size() == 8);
 
-                let (rm, _, _) = self.assemble_register(base, false, false, true);
+                let (rm, rex, prefix) = self.assemble_register(base, false, false, true);
+                let rex = match rex {
+                    Some(rex) => Some(REX {
+                        w: false,
+                        r: rex.r,
+                        x: rex.x,
+                        b: rex.b,
+                    }),
+                    None => None,
+                };
 
                 // Check if SIB byte is required!
                 if rm as u8 == 0b100 {
@@ -1037,7 +1056,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Combine RegRM byte
                 let modrm = ModRM::new(Mod::Indirect as u8, reg as u8, rm as u8);
 
-                return (modrm, None, None);
+                return (rex, prefix, modrm, None, None);
             }
             (Some(base), None, _, Some(displacement)) => {
                 // XXX: Currently only 8-byte registers are supported as base
@@ -1048,7 +1067,16 @@ impl<A: Allocator> GenericAssembler<A> {
                     Immediate::Immediate32(_) => Mod::IndirectDisplacement32,
                     _ => panic!("Unsupported displacement {:?}", displacement),
                 };
-                let (rm, _, _) = self.assemble_register(base, false, false, true);
+                let (rm, rex, prefix) = self.assemble_register(base, false, false, true);
+                let rex = match rex {
+                    Some(rex) => Some(REX {
+                        w: false,
+                        r: rex.r,
+                        x: rex.x,
+                        b: rex.b,
+                    }),
+                    None => None,
+                };
 
                 // Check if SIB byte is required!
                 if rm as u8 == 0b100 {
@@ -1058,7 +1086,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Combine RegRM byte
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
-                return (modrm, None, Some(*displacement));
+                return (rex, prefix, modrm, None, Some(*displacement));
             }
             (Some(_), Some(_), None, None) => todo!(),
             (Some(_), Some(_), None, Some(_)) => todo!(),
@@ -1092,12 +1120,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 let rex = match (src_rex, dst_rex) {
                     (None, None) => None,
                     (None, Some(rex)) | (Some(rex), None) => Some(rex),
-                    (Some(src_rex), Some(dst_rex)) => Some(REX {
-                        w: src_rex.w || dst_rex.w,
-                        r: src_rex.r || dst_rex.r,
-                        x: src_rex.x || dst_rex.x,
-                        b: src_rex.b || dst_rex.b,
-                    }),
+                    (Some(src_rex), Some(dst_rex)) => Some(REX::merge(src_rex, dst_rex)),
                 };
 
                 let prefix = match (src_prefix, dst_prefix) {
@@ -1113,14 +1136,32 @@ impl<A: Allocator> GenericAssembler<A> {
             }
 
             (Operands::Immediate(imm), Operands::Memory(mem)) => {
-                let (modrm, sib, displacement) = self.assemble_memory(mem, opcode.unwrap());
+                let (rex_mem, prefix_mem, modrm, sib, displacement) =
+                    self.assemble_memory(mem, opcode.unwrap());
 
                 // Calculate REX/PREFIX based on immediate src
-                let (rex, prefix) = match imm {
+                let (rex_imm, prefix_imm) = match imm {
                     Immediate::Immediate8(_) => todo!(),
                     Immediate::Immediate16(_) => todo!(),
                     Immediate::Immediate32(_) => (None, None),
                     Immediate::Immediate64(_) => todo!(),
+                };
+
+                let rex = match (rex_mem, rex_imm) {
+                    (None, None) => None,
+                    (None, Some(rex_imm)) => Some(rex_imm),
+                    (Some(rex_mem), None) => Some(rex_mem),
+                    (Some(rex_mem), Some(rex_imm)) => Some(REX::merge(rex_mem, rex_imm)),
+                };
+
+                let prefix = match (prefix_mem, prefix_imm) {
+                    (None, None) => None,
+                    (None, Some(prefix_imm)) => Some(prefix_imm),
+                    (Some(prefix_mem), None) => Some(prefix_mem),
+                    (Some(prefix_mem), Some(prefix_imm)) => {
+                        assert!(prefix_mem == prefix_imm);
+                        Some(prefix_mem)
+                    }
                 };
 
                 (rex, prefix, modrm, sib, displacement, Some(*imm))
@@ -1146,12 +1187,55 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, None, None, Some(*imm))
             }
 
-            (Operands::Register(reg), Operands::Memory(mem))
-            | (Operands::Memory(mem), Operands::Register(reg)) => {
+            (Operands::Register(reg), Operands::Memory(mem)) => {
                 // Calculate REX/PREFIX based on source register
-                let (reg, rex, prefix) = self.assemble_register(reg, true, false, false);
+                let (reg, rex_reg, prefix_reg) = self.assemble_register(reg, true, false, false);
 
-                let (modrm, sib, displacement) = self.assemble_memory(mem, reg as u8);
+                let (rex_mem, prefix_mem, modrm, sib, displacement) =
+                    self.assemble_memory(mem, reg as u8);
+
+                let rex = match (rex_mem, rex_reg) {
+                    (None, None) => None,
+                    (None, Some(rex_reg)) => Some(rex_reg),
+                    (Some(rex_mem), None) => Some(rex_mem),
+                    (Some(rex_mem), Some(rex_reg)) => Some(REX::merge(rex_mem, rex_reg)),
+                };
+
+                let prefix = match (prefix_mem, prefix_reg) {
+                    (None, None) => None,
+                    (None, Some(prefix_reg)) => Some(prefix_reg),
+                    (Some(prefix_mem), None) => Some(prefix_mem),
+                    (Some(prefix_mem), Some(prefix_reg)) => {
+                        assert!(prefix_mem == prefix_reg);
+                        Some(prefix_mem)
+                    }
+                };
+
+                (rex, prefix, modrm, sib, displacement, None)
+            }
+            (Operands::Memory(mem), Operands::Register(reg)) => {
+                // Calculate REX/PREFIX based on source register
+                let (reg, rex_reg, prefix_reg) = self.assemble_register(reg, true, false, false);
+
+                let (rex_mem, prefix_mem, modrm, sib, displacement) =
+                    self.assemble_memory(mem, reg as u8);
+
+                let rex = match (rex_mem, rex_reg) {
+                    (None, None) => None,
+                    (None, Some(rex_reg)) => Some(rex_reg),
+                    (Some(rex_mem), None) => Some(rex_mem),
+                    (Some(rex_mem), Some(rex_reg)) => Some(REX::merge(rex_mem, rex_reg)),
+                };
+
+                let prefix = match (prefix_mem, prefix_reg) {
+                    (None, None) => None,
+                    (None, Some(prefix_reg)) => Some(prefix_reg),
+                    (Some(prefix_mem), None) => Some(prefix_mem),
+                    (Some(prefix_mem), Some(prefix_reg)) => {
+                        assert!(prefix_mem == prefix_reg);
+                        Some(prefix_mem)
+                    }
+                };
 
                 (rex, prefix, modrm, sib, displacement, None)
             }
