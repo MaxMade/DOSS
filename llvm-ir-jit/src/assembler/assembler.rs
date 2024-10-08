@@ -35,6 +35,7 @@ use crate::assembly::imul::IMul;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
+use crate::assembly::lea::Lea;
 use crate::assembly::mov::Mov;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
@@ -248,7 +249,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Int0(_) => todo!(),
                     Instruction::Int1(_) => todo!(),
                     Instruction::Int3(_) => todo!(),
-                    Instruction::Lea(_) => todo!(),
+                    Instruction::Lea(lea) => self.assemble_lea(&mut state, lea),
                     Instruction::MFence(_) => todo!(),
                     Instruction::Mov(mov) => self.assemble_mov(&mut state, mov),
                     Instruction::MovSX(_) => todo!(),
@@ -1022,7 +1023,22 @@ impl<A: Allocator> GenericAssembler<A> {
             (None, Some(_), None, Some(_)) => todo!(),
             (None, Some(_), Some(_), None) => todo!(),
             (None, Some(_), Some(_), Some(_)) => todo!(),
-            (Some(_), None, _, None) => todo!(),
+            (Some(base), None, _, None) => {
+                // XXX: Currently only 8-byte registers are supported as base
+                assert!(base.size() == 8);
+
+                let (rm, _, _) = self.assemble_register(base, false, false, true);
+
+                // Check if SIB byte is required!
+                if rm as u8 == 0b100 {
+                    todo!();
+                }
+
+                // Combine RegRM byte
+                let modrm = ModRM::new(Mod::Indirect as u8, reg as u8, rm as u8);
+
+                return (modrm, None, None);
+            }
             (Some(base), None, _, Some(displacement)) => {
                 // XXX: Currently only 8-byte registers are supported as base
                 assert!(base.size() == 8);
@@ -1995,6 +2011,54 @@ impl<A: Allocator> GenericAssembler<A> {
             ),
         };
         state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
+    }
+
+    fn assemble_lea(&self, state: &mut State, lea: &Lea) {
+        let src = lea.get_src().unwrap();
+        let dst = lea.get_dst().unwrap();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(src, dst, None);
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write opcode
+        state.add(&[0x8D]);
 
         // Write ModRM
         state.add(&[u8::from(modrm)]);
