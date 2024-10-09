@@ -375,3 +375,9 @@ jit!(
     &["foo"],
     6
 );
+
+jit!(main_fn_ptr, main_fn_ptr, None, &["foo"], 42);
+
+jit!(main_fn_ptr_dbg, main_fn_ptr, Some("dbg"), &["foo"], 42);
+
+jit!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
