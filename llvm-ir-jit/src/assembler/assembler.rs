@@ -1019,9 +1019,10 @@ impl<A: Allocator> GenericAssembler<A> {
         Option<SIB>,
         Option<Immediate>,
     ) {
-        // Handle special case: Symbols, e.g. `mov %eax, (foo)`.
+        // XXX: Symbols and their associated relocation must be handled by each instruction
+        // individually
         if let Some(_) = &memory.symbol {
-            todo!();
+            panic!("Symbols and their associated relocation must be handled by each instruction individually");
         }
 
         match (
@@ -2221,48 +2222,110 @@ impl<A: Allocator> GenericAssembler<A> {
     fn assemble_lea(&self, state: &mut State, lea: &Lea) {
         let src = lea.get_src().unwrap();
         let dst = lea.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            self.assemble_binary_operands(src, dst, None);
 
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.add(&[u8::from(prefix)]);
-        }
+        match (src, dst) {
+            (Operands::Symbol(symbol), Operands::Register(register))
+            | (
+                Operands::Memory(Memory {
+                    size: _,
+                    base: None,
+                    symbol: Some(symbol),
+                    index: None,
+                    scale: _,
+                    displacement: None,
+                }),
+                Operands::Register(register),
+            ) => {
+                let (reg, rex, prefix) = self.assemble_register(register, true, false, false);
+                let modrm = ModRM::new(0b00, reg as u8, 0b101);
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
 
-        // Write opcode
-        state.add(&[0x8D]);
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
 
-        // Write ModRM
-        state.add(&[u8::from(modrm)]);
+                // Prepare location Encoding 8D XX aa bb cc dd
+                let addr = *self.symbols.get(&symbol.id()).unwrap();
+                let relocation = Relocation::new(
+                    state.get_buffer().len(),
+                    6,
+                    2,
+                    RelocationType::Address(addr),
+                    RelocationWidth::Word,
+                );
+                state.add_relocation(relocation);
 
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.add(&[u8::from(sib)]);
-        }
+                // Write opcode
+                state.add(&[0x8D]);
 
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
-                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
-                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
-                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+                // Write ModRM
+                state.add(&[u8::from(modrm)]);
+
+                // Write displacement
+                state.add(&[0x00, 0x00, 0x00, 0x00]);
             }
-        }
+            (Operands::Memory(_), Operands::Register(_)) => {
+                let (rex, prefix, modrm, sib, displacement, immediate) =
+                    self.assemble_binary_operands(src, dst, None);
 
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                state.add(&[0x8D]);
+
+                // Write ModRM
+                state.add(&[u8::from(modrm)]);
+
+                // Write sib (if any)
+                if let Some(sib) = sib {
+                    state.add(&[u8::from(sib)]);
+                }
+
+                // Write displacement (if any)
+                if let Some(displacement) = displacement {
+                    match displacement {
+                        Immediate::Immediate8(displacement) => {
+                            state.add(&displacement.to_le_bytes())
+                        }
+                        Immediate::Immediate16(displacement) => {
+                            state.add(&displacement.to_le_bytes())
+                        }
+                        Immediate::Immediate32(displacement) => {
+                            state.add(&displacement.to_le_bytes())
+                        }
+                        Immediate::Immediate64(displacement) => {
+                            state.add(&displacement.to_le_bytes())
+                        }
+                    }
+                }
+
+                // Write immediate (if any)
+                if let Some(immediate) = immediate {
+                    match immediate {
+                        Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                        Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                        Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                        Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+                    }
+                }
             }
+            _ => panic!(
+                "Did not expect src ({}) and dst ({}) operand combination for LEA",
+                src, dst
+            ),
         }
     }
 
