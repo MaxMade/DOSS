@@ -185,8 +185,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             None => {
                 // Slow path: Cache global symbol
                 let identifier = global_var.identifier.clone();
-                let size: u32 = global_var.typed().as_ref().size().try_into().unwrap();
-                let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let ty = global_var.explicit_ty.clone();
+                let size = ty.size().try_into().unwrap();
+                let alignment = ty.alignment().try_into().unwrap();
                 let initializer = match &global_var.initializer {
                     Some(initializer) => self.resolve_static_operand(initializer.clone()),
                     None => Operand::Null(0),
@@ -218,8 +219,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             }
             None => {
                 let identifier = global_var.identifier.clone();
-                let size: u32 = global_var.typed().as_ref().size().try_into().unwrap();
-                let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let ty = global_var.explicit_ty.clone();
+                let size = ty.size().try_into().unwrap();
+                let alignment = ty.alignment().try_into().unwrap();
                 let initializer = match &global_var.initializer {
                     Some(operand) => self.resolve_static_operand(operand.clone()),
                     None => Operand::Null(0),
@@ -2262,8 +2264,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             if !self.global_var_to_global_symbol.contains_key(global_var) {
                 // Create new global variable
                 let identifier = global_var.identifier.clone();
-                let size = global_var.typed().size().try_into().unwrap();
-                let alignment = global_var.typed().as_ref().alignment().try_into().unwrap();
+                let ty = global_var.explicit_ty.clone();
+                let size = ty.size().try_into().unwrap();
+                let alignment = ty.alignment().try_into().unwrap();
                 let initializer = match &global_var.initializer {
                     Some(initializer) => self.resolve_static_operand(initializer.clone()),
                     None => Operand::Null(global_var.typed().size()),
