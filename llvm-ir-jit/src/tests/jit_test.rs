@@ -291,3 +291,21 @@ jit!(main_trunc, main_trunc, None, &["foo"], 0xc2);
 jit!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
 
 jit!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
+
+jit!(main_fibonacci, main_fibonacci, None, &["foo"], 55);
+
+jit!(
+    main_fibonacci_dbg,
+    main_fibonacci,
+    Some("dbg"),
+    &["foo"],
+    55
+);
+
+jit!(
+    main_fibonacci_opt,
+    main_fibonacci,
+    Some("opt"),
+    &["foo"],
+    55
+);
