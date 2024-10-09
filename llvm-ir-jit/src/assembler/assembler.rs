@@ -1945,7 +1945,26 @@ impl<A: Allocator> GenericAssembler<A> {
 
     fn assemble_call(&self, state: &mut State, call: &Call) {
         match call.get_target() {
-            Operands::Register(_) => todo!(),
+            Operands::Register(register) => {
+                let (rm, rex, prefix) = self.assemble_register(register, false, false, true);
+                let modrm = ModRM::new(Mod::Direct as u8, 2, rm as u8);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                state.add(&[0xFF]);
+
+                // Write modrm
+                state.add(&[u8::from(modrm)]);
+            }
             Operands::Immediate(_) => todo!(),
             Operands::Memory(_) => todo!(),
             Operands::Symbol(symbol) => {
