@@ -96,6 +96,17 @@ impl From<ModRM> for u8 {
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub struct SIB(u8);
 
+impl SIB {
+    /// Create a new [`SIB`] byte from raw components.
+    pub const fn new(scale: u8, index: u8, base: u8) -> Self {
+        assert!(scale < (1 << 2));
+        assert!(index < (1 << 3));
+        assert!(base < (1 << 3));
+
+        Self(scale << 6 | index << 3 | base)
+    }
+}
+
 impl From<SIB> for u8 {
     fn from(value: SIB) -> Self {
         value.0
