@@ -1637,7 +1637,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let left_src = cmp.get_left_src();
         let right_src = cmp.get_right_src();
         let size = right_src.size();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
+        let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(left_src, right_src, Some(7));
 
         // Write prefix (if any)
@@ -1654,9 +1654,20 @@ impl<A: Allocator> GenericAssembler<A> {
         let opcode = match (right_src, left_src) {
             (Operands::Register(_), Operands::Register(_)) => todo!(),
 
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
+            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+                // Check if immediate is sign extensible
+                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
+                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
+                    immediate = Some(Immediate::Immediate32(*imm as i32));
+                    0x81
+                } else {
+                    todo!();
+                }
+            }
 
-            (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operands::Immediate(_), Operands::Memory(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2258,6 +2269,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Address(addr),
                     RelocationWidth::Word,
                 );
+                log::trace!("Adding relocation {}", relocation);
                 state.add_relocation(relocation);
 
                 // Write opcode
