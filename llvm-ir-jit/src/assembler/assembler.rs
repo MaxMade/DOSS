@@ -1213,7 +1213,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Calculate REX/PREFIX based on immediate src
                 let (rex_imm, prefix_imm) = match imm {
                     Immediate::Immediate8(_) => todo!(),
-                    Immediate::Immediate16(_) => todo!(),
+                    Immediate::Immediate16(_) => (None, Some(Prefix::OperandSizeOverwrite)),
                     Immediate::Immediate32(_) => (None, None),
                     Immediate::Immediate64(_) => todo!(),
                 };
@@ -1347,14 +1347,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -1439,14 +1439,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(5));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -1618,14 +1618,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(left_src, right_src, Some(7));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -1749,14 +1749,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -1856,14 +1856,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(dst, src, Some(0));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -1975,15 +1975,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 let (rex, prefix, modrm, sib, _, _) =
                     self.assemble_binary_operands(dst, src, Some(0));
 
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+
                 // Write REX (if any)
                 if let Some(rex) = rex {
                     state.add(&[u8::from(rex)]);
                 }
 
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.add(&[u8::from(prefix)]);
-                }
                 // Write opcode
                 state.add(&[0x0F, 0xAF]);
 
@@ -2000,15 +2001,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 let (rex, prefix, modrm, sib, _, _) =
                     self.assemble_binary_operands(dst, dst, Some(0));
 
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+
                 // Write REX (if any)
                 if let Some(rex) = rex {
                     state.add(&[u8::from(rex)]);
                 }
 
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.add(&[u8::from(prefix)]);
-                }
                 // Write opcode
                 let opcode = match src.size() {
                     1 => 0x6B,
@@ -2049,14 +2051,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(1));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -2126,14 +2128,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(6));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -2201,14 +2203,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, None);
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
@@ -2251,14 +2253,14 @@ impl<A: Allocator> GenericAssembler<A> {
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(dst, src, None);
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.add(&[u8::from(rex)]);
-        }
-
         // Write prefix (if any)
         if let Some(prefix) = prefix {
             state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
         }
 
         // Write opcode
