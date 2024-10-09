@@ -1041,6 +1041,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 // XXX: Currently only 8-byte registers are supported as base
                 assert!(base.size() == 8);
 
+                let mut mode = Mod::Indirect;
+
                 let (rm, rex, prefix) = self.assemble_register(base, false, false, true);
                 let rex = match rex {
                     Some(rex) => Some(REX {
@@ -1057,10 +1059,17 @@ impl<A: Allocator> GenericAssembler<A> {
                     todo!();
                 }
 
-                // Combine RegRM byte
-                let modrm = ModRM::new(Mod::Indirect as u8, reg as u8, rm as u8);
+                // Handle special case: RIP-relative addressing
+                let mut displacement = None;
+                if rm as u8 == 0b101 {
+                    mode = Mod::IndirectDisplacement8;
+                    displacement = Some(Immediate::Immediate8(0));
+                }
 
-                return (rex, prefix, modrm, None, None);
+                // Combine RegRM byte
+                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
+
+                return (rex, prefix, modrm, None, displacement);
             }
             (Some(base), None, _, Some(displacement)) => {
                 // XXX: Currently only 8-byte registers are supported as base
