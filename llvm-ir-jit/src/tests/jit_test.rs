@@ -279,3 +279,9 @@ jit!(main_array, main_array, None, &["foo"], 3);
 jit!(main_array_dbg, main_array, Some("dbg"), &["foo"], 3);
 
 jit!(main_array_opt, main_array, Some("opt"), &["foo"], 3);
+
+jit!(main_struct, main_struct, None, &["foo"], 74);
+
+jit!(main_struct_dbg, main_struct, Some("dbg"), &["foo"], 74);
+
+jit!(main_struct_opt, main_struct, Some("opt"), &["foo"], 74);
