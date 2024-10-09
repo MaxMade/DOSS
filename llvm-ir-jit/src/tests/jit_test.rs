@@ -309,3 +309,21 @@ jit!(
     &["foo"],
     55
 );
+
+jit!(main_global_var, main_global_var, None, &["foo"], 42);
+
+jit!(
+    main_global_var_dbg,
+    main_global_var,
+    Some("dbg"),
+    &["foo"],
+    42
+);
+
+jit!(
+    main_global_var_opt,
+    main_global_var,
+    Some("opt"),
+    &["foo"],
+    42
+);
