@@ -1219,7 +1219,15 @@ impl<A: Allocator> GenericAssembler<A> {
                     Immediate::Immediate8(_) => todo!(),
                     Immediate::Immediate16(_) => (None, Some(Prefix::OperandSizeOverwrite)),
                     Immediate::Immediate32(_) => (None, None),
-                    Immediate::Immediate64(_) => (Some(REX{ w: true, r: false, x: false, b: false }), Some(Prefix::OperandSizeOverwrite)),
+                    Immediate::Immediate64(_) => (
+                        Some(REX {
+                            w: true,
+                            r: false,
+                            x: false,
+                            b: false,
+                        }),
+                        Some(Prefix::OperandSizeOverwrite),
+                    ),
                 };
 
                 let rex = match (rex_mem, rex_imm) {
@@ -1347,7 +1355,6 @@ impl<A: Allocator> GenericAssembler<A> {
         // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
-        let size = src.size();
         let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
 
@@ -1363,7 +1370,8 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operands::Register(src), Operands::Register(_)) => {
+                let size = src.size();
                 if size == 1 {
                     0x88
                 } else {
@@ -1383,22 +1391,25 @@ impl<A: Allocator> GenericAssembler<A> {
                     todo!();
                 }
             }
-            (Operands::Immediate(_), Operands::Register(_))
-            | (Operands::Immediate(_), Operands::Memory(_)) => {
+            (Operands::Immediate(imm), Operands::Register(_))
+            | (Operands::Immediate(imm), Operands::Memory(_)) => {
+                let size = imm.size();
                 if size == 1 {
                     0xC6
                 } else {
                     0xC7
                 }
             }
-            (Operands::Register(_), Operands::Memory(_)) => {
+            (Operands::Register(src), Operands::Memory(_)) => {
+                let size = src.size();
                 if size == 1 {
                     0x88
                 } else {
                     0x89
                 }
             }
-            (Operands::Memory(_), Operands::Register(_)) => {
+            (Operands::Memory(_), Operands::Register(dst)) => {
+                let size = dst.size();
                 if size == 1 {
                     0x8A
                 } else {
@@ -2318,6 +2329,7 @@ impl<A: Allocator> GenericAssembler<A> {
             }
         }
     }
+
     fn assemble_sar(&self, state: &mut State, sar: &SAR) {
         // Resolve operands
         let src = sar.get_src().unwrap();
