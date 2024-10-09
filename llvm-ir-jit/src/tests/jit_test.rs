@@ -351,3 +351,27 @@ jit!(
     &["foo"],
     3
 );
+
+jit!(
+    main_global_var_struct,
+    main_global_var_struct,
+    None,
+    &["foo"],
+    6
+);
+
+jit!(
+    main_global_var_struct_dbg,
+    main_global_var_struct,
+    Some("dbg"),
+    &["foo"],
+    6
+);
+
+jit!(
+    main_global_var_struct_opt,
+    main_global_var_struct,
+    Some("opt"),
+    &["foo"],
+    6
+);
