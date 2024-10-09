@@ -327,3 +327,27 @@ jit!(
     &["foo"],
     42
 );
+
+jit!(
+    main_global_var_array,
+    main_global_var_array,
+    None,
+    &["foo"],
+    3
+);
+
+jit!(
+    main_global_var_array_dbg,
+    main_global_var_array,
+    Some("dbg"),
+    &["foo"],
+    3
+);
+
+jit!(
+    main_global_var_array_opt,
+    main_global_var_array,
+    Some("opt"),
+    &["foo"],
+    3
+);
