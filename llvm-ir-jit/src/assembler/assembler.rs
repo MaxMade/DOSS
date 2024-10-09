@@ -1343,7 +1343,6 @@ impl<A: Allocator> GenericAssembler<A> {
         // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
-        assert!(src.size() == dst.size());
         let size = src.size();
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
