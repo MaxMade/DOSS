@@ -43,6 +43,7 @@ use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
+use crate::assembly::operand::Scale;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
 use crate::assembly::or::Or;
@@ -1092,7 +1093,76 @@ impl<A: Allocator> GenericAssembler<A> {
             (Some(_), Some(_), None, None) => todo!(),
             (Some(_), Some(_), None, Some(_)) => todo!(),
             (Some(_), Some(_), Some(_), None) => todo!(),
-            (Some(_), Some(_), Some(_), Some(_)) => todo!(),
+            (Some(base), Some(index), Some(scale), Some(displacement)) => {
+                // XXX: Currently only 8-byte registers are supported as base
+                assert!(base.size() == 8);
+
+                let mode = match displacement {
+                    Immediate::Immediate8(_) => Mod::IndirectDisplacement8,
+                    Immediate::Immediate32(_) => Mod::IndirectDisplacement32,
+                    _ => panic!("Unsupported displacement {:?}", displacement),
+                };
+
+                let rm = 0b100; // Use SIB byte
+
+                let (reg_base, rex_base, prefix_base) =
+                    self.assemble_register(base, false, false, true);
+                let rex_base = match rex_base {
+                    Some(rex) => Some(REX {
+                        w: false,
+                        r: rex.r,
+                        x: rex.x,
+                        b: rex.b,
+                    }),
+                    None => None,
+                };
+
+                let (reg_index, rex_index, prefix_index) =
+                    self.assemble_register(index, false, true, false);
+                let rex_index = match rex_index {
+                    Some(rex) => Some(REX {
+                        w: false,
+                        r: rex.r,
+                        x: rex.x,
+                        b: rex.b,
+                    }),
+                    None => None,
+                };
+
+                let scale = match scale {
+                    Scale::Scale1 => 0b00,
+                    Scale::Scale2 => 0b01,
+                    Scale::Scale4 => 0b10,
+                    Scale::Scale8 => 0b11,
+                };
+
+                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
+
+                // Combine REX byte
+                let rex = match (rex_base, rex_index) {
+                    (None, None) => None,
+                    (None, Some(rex)) | (Some(rex), None) => Some(rex),
+                    (Some(rex_base), Some(rex_index)) => Some(REX::merge(rex_base, rex_index)),
+                };
+
+                // Combine prefix byte
+                let prefix = match (prefix_base, prefix_index) {
+                    (None, None) => None,
+                    (Some(prefix_base), Some(prefix_index)) => {
+                        assert!(prefix_base == prefix_index);
+                        Some(prefix_base)
+                    }
+                    _ => panic!(),
+                };
+
+                return (
+                    rex,
+                    prefix,
+                    modrm,
+                    Some(SIB::new(scale, reg_index as u8, reg_base as u8)),
+                    Some(*displacement),
+                );
+            }
         };
     }
 
