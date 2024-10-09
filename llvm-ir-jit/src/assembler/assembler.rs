@@ -1196,11 +1196,14 @@ impl<A: Allocator> GenericAssembler<A> {
 
                 let prefix = match (src_prefix, dst_prefix) {
                     (None, None) => None,
+                    (Some(_), None) | (None, Some(_)) => {
+                        // XXX: Only used by sign extending instructions, can be ignored
+                        None
+                    }
                     (Some(src_prefix), Some(dst_prefix)) => {
                         assert!(src_prefix == dst_prefix);
                         Some(src_prefix)
                     }
-                    _ => panic!(),
                 };
 
                 (rex, prefix, modrm, None, None, None)
@@ -2249,7 +2252,6 @@ impl<A: Allocator> GenericAssembler<A> {
         // Resolve operands
         let src = movsx.get_src().unwrap();
         let dst = movsx.get_dst().unwrap();
-        let size = src.size();
         let (rex, prefix, modrm, sib, displacement, immediate) =
             self.assemble_binary_operands(dst, src, None);
 
@@ -2264,21 +2266,24 @@ impl<A: Allocator> GenericAssembler<A> {
         }
 
         // Write opcode
-        let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
-                if size == 1 {
-                    0xBE
-                } else {
-                    0x63
+        match (src, dst) {
+            (Operands::Register(_), Operands::Register(_))
+            | (Operands::Register(_), Operands::Memory(_)) => {
+                match (src.size(), dst.size()) {
+                    (1, 2) | (1, 4) | (1, 8) => state.add(&[0x0F, 0xBE]),
+                    (2, 4) | (2, 8) => state.add(&[0x0F, 0xBF]),
+                    (4, 8) => state.add(&[0x63]),
+                    (src_size, dst_size) => panic!("Unexpected src size ({}) and dst size ({}) combination for MOVSX instruction",
+                        src_size,
+                        dst_size
+                    ),
                 }
             }
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
             _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                "Unexpected src ({}) and dst ({}) combination for MOVSX instruction",
                 src, dst
             ),
         };
-        state.add(&[opcode]);
 
         // Write ModRM
         state.add(&[u8::from(modrm)]);
