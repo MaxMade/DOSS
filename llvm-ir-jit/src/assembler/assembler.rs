@@ -1970,7 +1970,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
 
                 // Write opcode
-                let opcode = if size == 1 { 0xD0 } else { 0xD1 };
+                let opcode = if size == 1 { 0xD2 } else { 0xD3 };
                 state.add(&[opcode]);
 
                 let modrm = ModRM::new(Mod::Direct as u8, 4, rm as u8);
