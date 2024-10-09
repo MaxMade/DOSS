@@ -133,7 +133,7 @@ macro_rules! jit {
             args.insert(0, "test");
             let result = jit.run(args.iter().map(|arg| *arg));
             match result {
-                Ok(code) => assert!(code == $exit_value),
+                Ok(code) => assert!(code as u8 == $exit_value),
                 Err(error) => panic!("Unable to execute JIT: {}", error),
             };
 
@@ -285,3 +285,9 @@ jit!(main_struct, main_struct, None, &["foo"], 74);
 jit!(main_struct_dbg, main_struct, Some("dbg"), &["foo"], 74);
 
 jit!(main_struct_opt, main_struct, Some("opt"), &["foo"], 74);
+
+jit!(main_trunc, main_trunc, None, &["foo"], 0xc2);
+
+jit!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
+
+jit!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
