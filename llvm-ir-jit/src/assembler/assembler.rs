@@ -51,6 +51,7 @@ use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
 use crate::assembly::setcc::SetCC;
+use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::sub::Sub;
 use crate::assembly::xor::Xor;
@@ -273,7 +274,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Ret(ret) => self.assemble_ret(&mut state, ret),
                     Instruction::Sub(sub) => self.assemble_sub(&mut state, sub),
                     Instruction::SAL(_) => todo!(),
-                    Instruction::SAR(_) => todo!(),
+                    Instruction::SAR(sar) => self.assemble_sar(&mut state, sar),
                     Instruction::SetCC(setcc) => self.assemble_setcc(&mut state, setcc),
                     Instruction::SHL(shl) => self.assemble_shl(&mut state, shl),
                     Instruction::SHR(_) => todo!(),
@@ -2312,6 +2313,46 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
         }
+    }
+fn assemble_sar(&self, state: &mut State, sar: &SAR) {
+        // Resolve operands
+        let src = sar.get_src().unwrap();
+        let dst = sar.get_dst().unwrap();
+        let size = src.size();
+
+        match (src, dst) {
+            (Operands::Register(src), Operands::Register(dst))
+                if Register::in_group(*src, Register::RCX) =>
+            {
+                // Resolve register
+                let (rm, rex, prefix) = self.assemble_register(dst, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                let opcode = if size == 1 { 0xD2 } else { 0xD3 };
+                state.add(&[opcode]);
+
+                let modrm = ModRM::new(Mod::Direct as u8, 7, rm as u8);
+                state.add(&[u8::from(modrm)]);
+            }
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Memory(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for SHL instruction",
+                src, dst
+            ),
+        };
     }
 }
 
