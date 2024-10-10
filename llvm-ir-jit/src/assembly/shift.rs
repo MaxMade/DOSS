@@ -71,6 +71,9 @@ impl AssemblyInstruction for SAL {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -153,6 +156,9 @@ impl AssemblyInstruction for SAR {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -238,6 +244,9 @@ impl AssemblyInstruction for SHL {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -319,6 +328,9 @@ impl AssemblyInstruction for SHR {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }

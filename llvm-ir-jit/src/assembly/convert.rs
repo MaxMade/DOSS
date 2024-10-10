@@ -53,6 +53,9 @@ impl AssemblyInstruction for CWD {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -117,6 +120,9 @@ impl AssemblyInstruction for CDQ {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -182,6 +188,9 @@ impl AssemblyInstruction for CQO {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }

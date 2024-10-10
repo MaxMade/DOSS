@@ -15,6 +15,8 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
+use super::instruction::Prefix;
+
 /// Generic abstraction
 pub trait Operand {
     /// Get size of Operands in bytes.
@@ -959,6 +961,10 @@ impl AssemblyInstruction for Label {
 
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
+    }
+
+    fn get_prefix(&self) -> Option<Prefix> {
+        None
     }
 
     fn get_condition(&self) -> Option<Condition> {

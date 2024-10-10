@@ -71,6 +71,9 @@ impl AssemblyInstruction for Mov {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -148,6 +151,9 @@ impl AssemblyInstruction for MovSX {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -225,6 +231,9 @@ impl AssemblyInstruction for MovZX {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -290,6 +299,9 @@ impl AssemblyInstruction for MovSB {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -355,6 +367,9 @@ impl AssemblyInstruction for MovSW {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -420,6 +435,9 @@ impl AssemblyInstruction for MovSD {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -485,6 +503,9 @@ impl AssemblyInstruction for MovSQ {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -550,6 +571,9 @@ impl AssemblyInstruction for StoSB {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -615,6 +639,9 @@ impl AssemblyInstruction for StoSW {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -679,6 +706,9 @@ impl AssemblyInstruction for StoSD {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -744,6 +774,9 @@ impl AssemblyInstruction for StoSQ {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
