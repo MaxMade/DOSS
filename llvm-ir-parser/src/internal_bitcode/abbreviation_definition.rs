@@ -75,7 +75,7 @@ impl AbbreviationDefinition {
                     return Err(error);
                 }
             };
-            log::debug!("Found {}", operand);
+            log::trace!("Found {}", operand);
 
             operands.push(operand);
         }

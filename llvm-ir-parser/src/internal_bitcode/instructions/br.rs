@@ -230,7 +230,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 if_false_dst: None,
                 debug_info: None,
             });
-            log::info!("{}", br);
+            log::debug!("{}", br);
 
             /* Get function */
             let function = match self.functions.get(self.current_function_idx) {
@@ -296,7 +296,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 if_false_dst: None,
                 debug_info: None,
             });
-            log::info!("{}", br);
+            log::debug!("{}", br);
 
             /* Get function */
             let function = match self.functions.get(self.current_function_idx) {

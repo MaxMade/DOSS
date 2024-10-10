@@ -59,7 +59,7 @@ impl<'a> ProcessRecord<DeclareBlocks> for bitcode_reader::BitcodeReader<'a> {
         };
 
         let declare_blocks = DeclareBlocks { n };
-        log::info!("{}", declare_blocks);
+        log::debug!("{}", declare_blocks);
 
         /* Push arguments onto operand stack */
         let function = match self.functions.get(self.current_function_idx) {

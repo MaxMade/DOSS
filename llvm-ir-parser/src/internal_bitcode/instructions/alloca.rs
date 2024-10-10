@@ -313,7 +313,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
             alignment,
             debug_info: None,
         });
-        log::info!("{}", alloca);
+        log::debug!("{}", alloca);
 
         let alloca = instruction::InstructionInternalRef::new(alloca);
         self.instructions.push(alloca.clone());

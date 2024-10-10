@@ -49,7 +49,7 @@ impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
             let chararcter = char::from_u32(*character as u32).unwrap_or('�');
             entry.push(chararcter);
         }
-        log::info!("\"{}\"", entry);
+        log::debug!("\"{}\"", entry);
 
         self.strtab.push(entry);
         return Ok(PhantomData::default());
@@ -68,7 +68,7 @@ impl<'a> ProcessRecord<Strtab> for bitcode_reader::BitcodeReader<'a> {
             entry.push(chararcter);
         }
         let entry = entry.trim();
-        log::info!("\"{}\"", entry);
+        log::debug!("\"{}\"", entry);
 
         self.strtab.push(entry.to_string());
         return Ok(PhantomData::default());

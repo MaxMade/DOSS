@@ -53,7 +53,7 @@ impl<'a> ProcessRecord<BlockInfo> for bitcode_reader::BitcodeReader<'a> {
                     }
                 };
                 let block_id = codes::block_id::BlockID::from(block_id);
-                log::info!("Set Block ID: {}", block_id);
+                log::debug!("Set Block ID: {}", block_id);
                 self.block_info_target = Some(block_id);
             }
             codes::block_info_code::BlockInfoCode::BlockName => todo!(),

@@ -306,7 +306,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             alignment,
             debug_info: None,
         });
-        log::info!("{}", store_atomic);
+        log::debug!("{}", store_atomic);
 
         let store_atomic = instruction::InstructionInternalRef::new(store_atomic);
         self.instructions.push(store_atomic.clone());

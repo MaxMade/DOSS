@@ -38,7 +38,7 @@ impl<'a> ProcessRecord<Symtab> for bitcode_reader::BitcodeReader<'a> {
             let chararcter = char::from_u32(*character as u32).unwrap_or('�');
             entry.push(chararcter);
         }
-        log::info!("\"{}\"", entry);
+        log::debug!("\"{}\"", entry);
 
         self.symtab.push(entry);
         return Ok(PhantomData::default());

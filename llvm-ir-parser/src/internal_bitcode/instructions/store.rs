@@ -253,7 +253,7 @@ impl<'a> ProcessRecord<Store> for bitcode_reader::BitcodeReader<'a> {
             volatile,
             debug_info: None,
         });
-        log::info!("{}", store);
+        log::debug!("{}", store);
 
         let function = match self.functions.get(self.current_function_idx) {
             Some(function) => function,

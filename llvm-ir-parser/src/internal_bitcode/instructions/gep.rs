@@ -476,7 +476,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
             offsets,
             debug_info: None,
         });
-        log::info!("{}", gep);
+        log::debug!("{}", gep);
 
         let gep = instruction::InstructionInternalRef::new(gep);
         self.instructions.push(gep.clone());
