@@ -60,6 +60,9 @@ impl AssemblyInstruction for Push {
     fn requires_flags(&self) -> StatusFlags {
         StatusFlags::empty()
     }
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }

@@ -236,6 +236,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
                 let start = state.get_buffer().len();
+
                 match instruction {
                     Instruction::Label(label) => state.add_label(*label),
                     Instruction::Add(add) => self.assemble_add(&mut state, add),

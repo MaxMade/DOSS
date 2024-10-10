@@ -59,6 +59,9 @@ impl AssemblyInstruction for SetCC {
         StatusFlags::from(self.condition)
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         Some(self.condition)
     }
