@@ -409,3 +409,9 @@ jit!(
     &["foo"],
     3
 );
+
+jit!(main_strlen, main_strlen, None, &["foo"], 3);
+
+jit!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
+
+jit!(main_strlen_opt, main_strlen, Some("opt"), &["foo"], 3);
