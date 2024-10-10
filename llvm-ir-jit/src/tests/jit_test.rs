@@ -381,3 +381,21 @@ jit!(main_fn_ptr, main_fn_ptr, None, &["foo"], 42);
 jit!(main_fn_ptr_dbg, main_fn_ptr, Some("dbg"), &["foo"], 42);
 
 jit!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
+
+jit!(intrinsic_memcpy, intrinsic_memcpy, None, &["foo"], 55);
+
+jit!(
+    intrinsic_memcpy_dbg,
+    intrinsic_memcpy,
+    Some("dbg"),
+    &["foo"],
+    55
+);
+
+jit!(
+    intrinsic_memcpy_opt,
+    intrinsic_memcpy,
+    Some("opt"),
+    &["foo"],
+    55
+);
