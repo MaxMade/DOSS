@@ -439,3 +439,63 @@ jit!(
     &["foo", "bar", "baz"],
     9
 );
+
+jit!(main_strcmp_0, main_strcmp, None, &[], 254);
+
+jit!(main_strcmp_0_dbg, main_strcmp, Some("dbg"), &[], 254);
+
+jit!(main_strcmp_0_opt, main_strcmp, Some("opt"), &[], 254);
+
+jit!(main_strcmp_1, main_strcmp, None, &["123", "321"], 255);
+
+jit!(
+    main_strcmp_1_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &["123", "321"],
+    255
+);
+
+jit!(
+    main_strcmp_1_opt,
+    main_strcmp,
+    Some("opt"),
+    &["123", "321"],
+    255
+);
+
+jit!(main_strcmp_2, main_strcmp, None, &["321", "123"], 1);
+
+jit!(
+    main_strcmp_2_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &["321", "123"],
+    1
+);
+
+jit!(
+    main_strcmp_2_opt,
+    main_strcmp,
+    Some("opt"),
+    &["321", "123"],
+    1
+);
+
+jit!(main_strcmp_3, main_strcmp, None, &["123", "123"], 0);
+
+jit!(
+    main_strcmp_3_dbg,
+    main_strcmp,
+    Some("dbg"),
+    &["123", "123"],
+    0
+);
+
+jit!(
+    main_strcmp_3_opt,
+    main_strcmp,
+    Some("opt"),
+    &["123", "123"],
+    0
+);
