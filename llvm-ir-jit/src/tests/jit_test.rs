@@ -399,3 +399,13 @@ jit!(
     &["foo"],
     55
 );
+
+jit!(bubble_sort_generic, bubble_sort_generic, None, &["foo"], 3);
+
+jit!(
+    bubble_sort_generic_dbg,
+    bubble_sort_generic,
+    Some("dbg"),
+    &["foo"],
+    3
+);
