@@ -79,7 +79,7 @@ impl AssemblyInstruction for Div {
     }
 
     fn get_src(&self) -> Option<&Operands> {
-        None
+        Some(&self.divisor)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
@@ -160,7 +160,7 @@ impl AssemblyInstruction for IDiv {
     }
 
     fn get_src(&self) -> Option<&Operands> {
-        None
+        Some(&self.divisor)
     }
 
     fn get_debug_loc(&self) -> Option<&Location> {
