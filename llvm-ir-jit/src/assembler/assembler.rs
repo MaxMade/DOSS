@@ -1082,8 +1082,11 @@ impl<A: Allocator> GenericAssembler<A> {
                 };
 
                 // Check if SIB byte is required!
+                let mut sib = None;
                 if rm as u8 == 0b100 {
-                    todo!();
+                    let ss = 0b00;
+                    let index = 0b100;
+                    sib = Some(SIB::new(ss, index, rm as u8));
                 }
 
                 // Handle special case: RIP-relative addressing
@@ -1096,7 +1099,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Combine RegRM byte
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
-                return (rex, prefix, modrm, None, displacement);
+                return (rex, prefix, modrm, sib, displacement);
             }
             (Some(base), None, _, Some(displacement)) => {
                 // XXX: Currently only 8-byte registers are supported as base
@@ -1119,14 +1122,17 @@ impl<A: Allocator> GenericAssembler<A> {
                 };
 
                 // Check if SIB byte is required!
+                let mut sib = None;
                 if rm as u8 == 0b100 {
-                    todo!();
+                    let ss = 0b00;
+                    let index = 0b100;
+                    sib = Some(SIB::new(ss, index, rm as u8));
                 }
 
                 // Combine RegRM byte
                 let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
 
-                return (rex, prefix, modrm, None, Some(*displacement));
+                return (rex, prefix, modrm, sib, Some(*displacement));
             }
             (Some(_), Some(_), None, None) => todo!(),
             (Some(_), Some(_), None, Some(_)) => todo!(),
