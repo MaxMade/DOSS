@@ -2315,7 +2315,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
 
         // Add remaining symbols
         for asm_global_symbol in self.global_symbols.iter() {
-            jit.assembly_global_symbols.insert(asm_global_symbol.clone());
+            jit.assembly_global_symbols
+                .insert(asm_global_symbol.clone());
         }
     }
 }

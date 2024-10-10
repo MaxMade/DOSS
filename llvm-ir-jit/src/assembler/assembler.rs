@@ -53,6 +53,7 @@ use crate::assembly::ret::Ret;
 use crate::assembly::setcc::SetCC;
 use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
+use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 use crate::assembly::xor::Xor;
 use crate::jit::JITCompiler;
@@ -277,7 +278,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::SAR(sar) => self.assemble_sar(&mut state, sar),
                     Instruction::SetCC(setcc) => self.assemble_setcc(&mut state, setcc),
                     Instruction::SHL(shl) => self.assemble_shl(&mut state, shl),
-                    Instruction::SHR(_) => todo!(),
+                    Instruction::SHR(shr) => self.assemble_shr(&mut state, shr),
                     Instruction::XChg(_) => todo!(),
                     Instruction::XAdd(_) => todo!(),
                     Instruction::CmpXChg(_) => todo!(),
@@ -2027,6 +2028,76 @@ impl<A: Allocator> GenericAssembler<A> {
             }
             (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
             (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Memory(_)) => todo!(),
+            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for SHL instruction",
+                src, dst
+            ),
+        };
+    }
+
+    fn assemble_shr(&self, state: &mut State, shr: &SHR) {
+        // Resolve operands
+        let src = shr.get_src().unwrap();
+        let dst = shr.get_dst().unwrap();
+        let size = dst.size();
+
+        match (src, dst) {
+            (Operands::Register(src), Operands::Register(dst))
+                if Register::in_group(*src, Register::RCX) =>
+            {
+                // Resolve register
+                let (rm, rex, prefix) = self.assemble_register(dst, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                let opcode = if size == 1 { 0xD2 } else { 0xD3 };
+                state.add(&[opcode]);
+
+                let modrm = ModRM::new(Mod::Direct as u8, 5, rm as u8);
+                state.add(&[u8::from(modrm)]);
+            }
+            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(imm), Operands::Register(dst)) => {
+                // Resolve register
+                let (rm, rex, prefix) = self.assemble_register(dst, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                let opcode = if size == 1 { 0xC0 } else { 0xC1 };
+                state.add(&[opcode]);
+
+                let modrm = ModRM::new(Mod::Direct as u8, 5, rm as u8);
+                state.add(&[u8::from(modrm)]);
+
+                // Write immeidate
+                let immediate = match imm {
+                    Immediate::Immediate8(imm) => *imm as u8,
+                    Immediate::Immediate16(imm) => i8::try_from(*imm).unwrap() as u8,
+                    Immediate::Immediate32(imm) => i8::try_from(*imm).unwrap() as u8,
+                    Immediate::Immediate64(imm) => i8::try_from(*imm).unwrap() as u8,
+                };
+                state.add(&[immediate]);
+            }
             (Operands::Register(_), Operands::Memory(_)) => todo!(),
             (Operands::Memory(_), Operands::Register(_)) => todo!(),
             _ => panic!(
