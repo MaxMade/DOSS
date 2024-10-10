@@ -64,6 +64,7 @@ use crate::assembly::shift::SAR;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
+use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 use crate::jit::JITCompiler;
 
@@ -313,7 +314,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::SetCC(setcc) => self.assemble_setcc(&mut state, setcc),
                     Instruction::SHL(shl) => self.assemble_shl(&mut state, shl),
                     Instruction::SHR(shr) => self.assemble_shr(&mut state, shr),
-                    Instruction::XChg(_) => todo!(),
+                    Instruction::XChg(xchg) => self.assemble_xchg(&mut state, xchg),
                     Instruction::XAdd(_) => todo!(),
                     Instruction::CmpXChg(_) => todo!(),
                 }
@@ -2913,6 +2914,60 @@ impl<A: Allocator> GenericAssembler<A> {
 
     fn assemble_cqo(&self, state: &mut State, _: &CQO) {
         state.add(&[0x48, 0x99]);
+    }
+
+    fn assemble_xchg(&self, state: &mut State, xchg: &XChg) {
+        // Resolve operands
+        let src = xchg.get_src().unwrap();
+        let dst = xchg.get_dst().unwrap();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(src, dst, None);
+        assert!(immediate.is_none());
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write opcode
+        let opcode = match (src, dst) {
+            (Operands::Register(reg), Operands::Memory(_))
+            | (Operands::Memory(_), Operands::Register(reg)) => {
+                if reg.size() == 1 {
+                    0x86
+                } else {
+                    0x87
+                }
+            }
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+        state.add(&[opcode]);
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
     }
 }
 
