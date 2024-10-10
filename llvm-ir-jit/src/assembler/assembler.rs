@@ -1439,7 +1439,23 @@ impl<A: Allocator> GenericAssembler<A> {
                 let opcode = 0x50 + reg as u8;
                 state.add(&[opcode]);
             }
-            Operands::Immediate(_) => todo!(),
+            Operands::Immediate(Immediate::Immediate8(immediate)) => {
+                state.add(&[0x6A]);
+                state.add(&immediate.to_le_bytes());
+            }
+            Operands::Immediate(Immediate::Immediate16(immediate)) => {
+                state.add(&[0x68]);
+                state.add(&immediate.to_le_bytes());
+            }
+            Operands::Immediate(Immediate::Immediate32(immediate)) => {
+                state.add(&[0x68]);
+                state.add(&immediate.to_le_bytes());
+            }
+            Operands::Immediate(Immediate::Immediate64(immediate)) => {
+                let immediate = i32::try_from(*immediate).unwrap();
+                state.add(&[0x68]);
+                state.add(&immediate.to_le_bytes());
+            }
             Operands::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of PUSH!", operand),
         }
