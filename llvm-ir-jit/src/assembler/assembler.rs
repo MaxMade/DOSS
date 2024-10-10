@@ -1336,7 +1336,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, None, None, None)
             }
 
-            (Operands::Immediate(imm), Operands::Memory(mem)) => {
+            (Operands::Memory(mem), Operands::Immediate(imm))
+            | (Operands::Immediate(imm), Operands::Memory(mem)) => {
                 let (rex_mem, prefix_mem, modrm, sib, displacement) =
                     self.assemble_memory(mem, opcode.unwrap());
 
@@ -1376,7 +1377,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, sib, displacement, Some(*imm))
             }
 
-            (Operands::Immediate(imm), Operands::Register(reg)) => {
+            (Operands::Immediate(imm), Operands::Register(reg))
+            | (Operands::Register(reg), Operands::Immediate(imm)) => {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
                 let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
@@ -1386,43 +1388,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, None, None, Some(*imm))
             }
 
-            (Operands::Register(reg), Operands::Immediate(imm)) => {
-                // Combine RegRM byte
-                let mode = Mod::Direct;
-                let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
-                let reg = opcode.unwrap();
-                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
-
-                (rex, prefix, modrm, None, None, Some(*imm))
-            }
-
-            (Operands::Register(reg), Operands::Memory(mem)) => {
-                // Calculate REX/PREFIX based on source register
-                let (reg, rex_reg, prefix_reg) = self.assemble_register(reg, true, false, false);
-
-                let (rex_mem, prefix_mem, modrm, sib, displacement) =
-                    self.assemble_memory(mem, reg as u8);
-
-                let rex = match (rex_mem, rex_reg) {
-                    (None, None) => None,
-                    (None, Some(rex_reg)) => Some(rex_reg),
-                    (Some(rex_mem), None) => Some(rex_mem),
-                    (Some(rex_mem), Some(rex_reg)) => Some(REX::merge(rex_mem, rex_reg)),
-                };
-
-                let prefix = match (prefix_mem, prefix_reg) {
-                    (None, None) => None,
-                    (None, Some(prefix_reg)) => Some(prefix_reg),
-                    (Some(prefix_mem), None) => Some(prefix_mem),
-                    (Some(prefix_mem), Some(prefix_reg)) => {
-                        assert!(prefix_mem == prefix_reg);
-                        Some(prefix_mem)
-                    }
-                };
-
-                (rex, prefix, modrm, sib, displacement, None)
-            }
-            (Operands::Memory(mem), Operands::Register(reg)) => {
+            (Operands::Register(reg), Operands::Memory(mem))
+            | (Operands::Memory(mem), Operands::Register(reg)) => {
                 // Calculate REX/PREFIX based on source register
                 let (reg, rex_reg, prefix_reg) = self.assemble_register(reg, true, false, false);
 
