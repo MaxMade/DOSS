@@ -82,7 +82,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                             };
                         }
 
-                        log::info!("Producer: {}", string);
+                        log::debug!("Producer: {}", string);
                         self.producer = string;
                         return Ok(PhantomData::default());
                     }
@@ -101,7 +101,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
             /* Process record as epoch entry */
             codes::identification_code::IdentificationCode::Epoch => match record.values[1] {
                 record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                    log::info!("Epoch: {}", value);
+                    log::debug!("Epoch: {}", value);
                     self.epoch = Some(value);
                     return Ok(PhantomData::default());
                 }

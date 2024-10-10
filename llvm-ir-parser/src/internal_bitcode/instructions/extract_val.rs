@@ -280,7 +280,7 @@ impl<'a> ProcessRecord<ExtractValue> for bitcode_reader::BitcodeReader<'a> {
             indices,
             debug_info: None,
         });
-        log::info!("{}", extractvalue);
+        log::debug!("{}", extractvalue);
 
         let extractvalue = instruction::InstructionInternalRef::new(extractvalue);
         self.instructions.push(extractvalue.clone());

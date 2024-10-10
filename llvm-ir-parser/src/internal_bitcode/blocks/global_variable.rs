@@ -507,7 +507,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             section_name,
         };
 
-        log::info!(
+        log::debug!(
             "Global Variable: {} = {} {}, align {}",
             global_variable,
             global_variable.linkage,
@@ -1007,7 +1007,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             section_name,
         };
 
-        log::info!(
+        log::debug!(
             "Global Variable: {} = {} {}, align {}",
             global_variable,
             global_variable.linkage,

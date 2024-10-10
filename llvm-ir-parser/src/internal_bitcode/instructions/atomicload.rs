@@ -325,7 +325,7 @@ impl<'a> ProcessRecord<AtomicLoad> for bitcode_reader::BitcodeReader<'a> {
             alignment,
             debug_info: None,
         });
-        log::info!("{}", load_atomic);
+        log::debug!("{}", load_atomic);
 
         let load_atomic = instruction::InstructionInternalRef::new(load_atomic);
         self.instructions.push(load_atomic.clone());

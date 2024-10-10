@@ -284,7 +284,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                 .collect(),
             debug_info: None,
         });
-        log::info!("{} (XXX: source operands will be resolved later)", phi);
+        log::debug!("{} (XXX: source operands will be resolved later)", phi);
 
         let phi = instruction::InstructionInternalRef::new(phi);
         self.instructions.push(phi.clone());

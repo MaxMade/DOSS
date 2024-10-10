@@ -282,7 +282,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
             false_operand,
             debug_info: None,
         });
-        log::info!("{}", select);
+        log::debug!("{}", select);
 
         let select = instruction::InstructionInternalRef::new(select);
         self.instructions.push(select.clone());

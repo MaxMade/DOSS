@@ -519,7 +519,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             call_markers,
             debug_info: None,
         });
-        log::info!("{}", call);
+        log::debug!("{}", call);
 
         let call = instruction::InstructionInternalRef::new(call);
         self.instructions.push(call.clone());

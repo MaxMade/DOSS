@@ -124,7 +124,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                log::info!("VSTOffset: {}", vstoffset);
+                log::debug!("VSTOffset: {}", vstoffset);
 
                 self.vstoffset = Some(vstoffset);
                 return Ok(PhantomData::default());
@@ -179,7 +179,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                         }
                     }
                 }
-                log::info!("Source Filename: {}", src_filename);
+                log::debug!("Source Filename: {}", src_filename);
 
                 self.source_filename = Some(src_filename);
                 return Ok(PhantomData::default());
@@ -218,7 +218,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                log::info!("Version: {}", version);
+                log::debug!("Version: {}", version);
 
                 self.version = Some(version);
                 return Ok(PhantomData::default());
@@ -234,7 +234,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                     let character = char::from_u32(*character as u32).unwrap_or('�');
                     triple.push(character);
                 }
-                log::info!("Triple: {}", triple);
+                log::debug!("Triple: {}", triple);
 
                 self.triple = Some(triple);
                 return Ok(PhantomData::default());
@@ -249,7 +249,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                     let character = char::from_u32(*character as u32).unwrap_or('�');
                     data_layout.push(character);
                 }
-                log::info!("Datalayout: {}", data_layout);
+                log::debug!("Datalayout: {}", data_layout);
 
                 self.data_layout = Some(data_layout);
                 return Ok(PhantomData::default());

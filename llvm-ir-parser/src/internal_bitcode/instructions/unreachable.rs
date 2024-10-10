@@ -160,7 +160,7 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
             pc: self.allocate_pc(),
             debug_info: None,
         });
-        log::info!("{}", unreachable);
+        log::debug!("{}", unreachable);
 
         let unreachable = instruction::InstructionInternalRef::new(unreachable);
         self.instructions.push(unreachable.clone());

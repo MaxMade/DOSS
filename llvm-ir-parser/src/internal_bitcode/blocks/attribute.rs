@@ -991,7 +991,7 @@ impl<'a> ProcessRecord<AttributeGroup> for bitcode_reader::BitcodeReader<'a> {
             target,
             attributes,
         };
-        log::info!("{}", attr_group);
+        log::debug!("{}", attr_group);
 
         self.attribute_group_table
             .insert(attr_group.group_id, attr_group);

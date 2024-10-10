@@ -779,7 +779,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             instructions: Vec::new(),
             basic_blocks: Vec::new(),
         };
-        log::info!("{}", function);
+        log::debug!("{}", function);
 
         let function = FunctionInternalRef::new(function);
         if !prototype {

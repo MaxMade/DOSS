@@ -454,7 +454,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
-                log::info!("Set type: {}", ty);
+                log::debug!("Set type: {}", ty);
 
                 self.current_settype = Some(ty.clone());
                 Constant::SetType { ty }
@@ -740,7 +740,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             codes::constant_code::ConstantCode::NoCfiValue => todo!(),
             codes::constant_code::ConstantCode::Inlineasm => todo!(),
         };
-        log::info!("{}", constant);
+        log::debug!("{}", constant);
         let constant = ConstantInternalRef::new(constant);
         self.constants.push(constant.clone());
 
@@ -1193,7 +1193,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             }
         };
 
-        log::info!("{}", constant);
+        log::debug!("{}", constant);
         let constant = ConstantInternalRef::new(constant);
         self.constants.push(constant.clone());
 
