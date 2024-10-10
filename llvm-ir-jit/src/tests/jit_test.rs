@@ -517,3 +517,9 @@ jit!(atoi_2, atoi, None, &["-2"], 254);
 jit!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
 
 jit!(atoi_2_opt, atoi, Some("opt"), &["-2"], 254);
+
+jit!(main_div, main_div, None, &["1", "2", "3",], 8);
+
+jit!(main_div_dbg, main_div, Some("dbg"), &["1", "2", "3",], 8);
+
+jit!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
