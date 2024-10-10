@@ -37,6 +37,7 @@ use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
 use crate::assembly::mov::Mov;
+use crate::assembly::mov::MovSQ;
 use crate::assembly::mov::MovSX;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
@@ -237,6 +238,10 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             for instruction in basic_block.instructions() {
                 let start = state.get_buffer().len();
 
+                if let Some(prefix) = instruction.get_prefix() {
+                    state.add(&[u8::from(Prefix::from(prefix))]);
+                };
+
                 match instruction {
                     Instruction::Label(label) => state.add_label(*label),
                     Instruction::Add(add) => self.assemble_add(&mut state, add),
@@ -263,7 +268,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::MovSB(_) => todo!(),
                     Instruction::MovSW(_) => todo!(),
                     Instruction::MovSD(_) => todo!(),
-                    Instruction::MovSQ(_) => todo!(),
+                    Instruction::MovSQ(movsq) => self.assemble_movsq(&mut state, movsq),
                     Instruction::StoSB(_) => todo!(),
                     Instruction::StoSW(_) => todo!(),
                     Instruction::StoSD(_) => todo!(),
@@ -2512,6 +2517,10 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
         }
+    }
+
+    fn assemble_movsq(&self, state: &mut State, _: &MovSQ) {
+        state.add(&[0x48, 0xa5]);
     }
 
     fn assemble_sar(&self, state: &mut State, sar: &SAR) {
