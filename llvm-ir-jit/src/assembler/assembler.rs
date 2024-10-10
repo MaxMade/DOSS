@@ -77,6 +77,7 @@ pub enum AssemblerError {
     ///
     /// An invalid relocation may occur due to
     /// - a mismatch between the relocation value and its declared width
+    /// - an unknown external symbol
     InvalidRelocation,
 }
 
@@ -107,6 +108,13 @@ impl Error for AssemblerError {
 pub trait Assembler<A: Allocator>: Debug {
     /// Create a new [`Assembler`] using the given [`Allocator`].
     fn new(allocator: A) -> Self;
+
+    /// Add an external symbol.
+    ///
+    /// # Panics
+    ///
+    /// If a symbol with the given `id` already exists, this function will [`panic`].
+    fn add_external_symbol(&mut self, id: SymbolID, addr: NonNull<c_void>);
 
     /// Prepare global symbols.
     ///
@@ -174,6 +182,18 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             const_global_symbols: Vec::new(),
             functions: Vec::new(),
         }
+    }
+
+    fn add_external_symbol(&mut self, id: SymbolID, addr: NonNull<c_void>) {
+        if let Some(prev) = self.symbols.get(&id) {
+            panic!(
+                "Unable to overwrite {}! Previous address {:p}, new address: {:p}",
+                id, prev, addr
+            );
+        }
+
+        let prev = self.symbols.insert(id, addr);
+        assert!(prev.is_none());
     }
 
     fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(

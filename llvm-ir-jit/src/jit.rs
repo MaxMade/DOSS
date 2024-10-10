@@ -8,6 +8,7 @@ use core::marker::PhantomData;
 use core::ptr::NonNull;
 
 use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::ffi::CString;
 use alloc::fmt;
 use alloc::vec::Vec;
 
@@ -610,6 +611,37 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             return Err(JITCompilerError::AssemblerError(error));
         }
 
+        // Resolve external functions
+        let mut libc: Option<NonNull<c_void>> = None;
+        if cfg!(feature = "std") {
+            unsafe {
+                let handle = libc::dlopen(c"/usr/lib/libc.so.6".as_ptr(), libc::RTLD_LAZY);
+                if !handle.is_null() {
+                    libc = Some(NonNull::new(handle).unwrap());
+                    for symbol in self.assembly_global_symbols.iter() {
+                        if symbol.external() && !symbol.identifier().starts_with("llvm.") {
+                            log::debug!("Resolving external symbol \"{}\"", symbol.identifier());
+                            let identifier = CString::new(symbol.identifier()).unwrap();
+                            let addr = match NonNull::new(libc::dlsym(handle, identifier.as_ptr()))
+                            {
+                                Some(ptr) => ptr,
+                                None => {
+                                    log::error!(
+                                        "Unable to resolve external symbol \"{}\"",
+                                        symbol.identifier()
+                                    );
+                                    return Err(JITCompilerError::AssemblerError(
+                                        AssemblerError::InvalidRelocation,
+                                    ));
+                                }
+                            };
+                            self.assembler.add_external_symbol(symbol.id(), addr);
+                        }
+                    }
+                }
+            }
+        }
+
         log::info!("Run main function");
         let function = self
             .assembly_functions
@@ -643,7 +675,16 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
         let argv: *mut c_void = ptrs.as_mut_ptr().cast();
 
-        Ok(main(argc as i32, argv))
+        let result = Ok(main(argc as i32, argv));
+
+        // Perform cleanup
+        if cfg!(feature = "std") {
+            if let Some(libc) = libc {
+                unsafe { libc::dlclose(libc.as_ptr()) };
+            }
+        }
+
+        result
     }
 }
 

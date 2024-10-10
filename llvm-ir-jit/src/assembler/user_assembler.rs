@@ -29,6 +29,10 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
         }
     }
 
+    fn add_external_symbol(&mut self, id: SymbolID, addr: NonNull<c_void>) {
+        self.assembler.add_external_symbol(id, addr);
+    }
+
     fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
         &mut self,
         global_symbols: Iter,
