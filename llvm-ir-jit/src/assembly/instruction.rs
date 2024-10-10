@@ -212,8 +212,11 @@ pub trait AssemblyInstruction {
     /// Set [`Location`].
     fn set_debug_loc(&mut self, debug_loc: Option<Location>);
 
-    /// Get condtion.
+    /// Get [`Condition`].
     fn get_condition(&self) -> Option<Condition>;
+
+    /// Get [`Prefix`].
+    fn get_prefix(&self) -> Option<Prefix>;
 
     /// Get destintation operand.
     fn get_dst(&self) -> Option<&Operands>;
@@ -570,6 +573,56 @@ impl AssemblyInstruction for Instruction {
             Instruction::XChg(instruction) => instruction.get_src(),
             Instruction::XAdd(instruction) => instruction.get_src(),
             Instruction::CmpXChg(instruction) => instruction.get_src(),
+        }
+    }
+
+    fn get_prefix(&self) -> Option<Prefix> {
+        match self {
+            Instruction::Label(instruction) => instruction.get_prefix(),
+            Instruction::Add(instruction) => instruction.get_prefix(),
+            Instruction::And(instruction) => instruction.get_prefix(),
+            Instruction::Call(instruction) => instruction.get_prefix(),
+            Instruction::Cmp(instruction) => instruction.get_prefix(),
+            Instruction::CWD(instruction) => instruction.get_prefix(),
+            Instruction::CDQ(instruction) => instruction.get_prefix(),
+            Instruction::CQO(instruction) => instruction.get_prefix(),
+            Instruction::Div(instruction) => instruction.get_prefix(),
+            Instruction::IDiv(instruction) => instruction.get_prefix(),
+            Instruction::IMul(instruction) => instruction.get_prefix(),
+            Instruction::Jmp(instruction) => instruction.get_prefix(),
+            Instruction::Int(instruction) => instruction.get_prefix(),
+            Instruction::Int0(instruction) => instruction.get_prefix(),
+            Instruction::Int1(instruction) => instruction.get_prefix(),
+            Instruction::Int3(instruction) => instruction.get_prefix(),
+            Instruction::Lea(instruction) => instruction.get_prefix(),
+            Instruction::MFence(instruction) => instruction.get_prefix(),
+            Instruction::Mov(instruction) => instruction.get_prefix(),
+            Instruction::MovSX(instruction) => instruction.get_prefix(),
+            Instruction::MovZX(instruction) => instruction.get_prefix(),
+            Instruction::CMov(instruction) => instruction.get_prefix(),
+            Instruction::MovSB(instruction) => instruction.get_prefix(),
+            Instruction::MovSW(instruction) => instruction.get_prefix(),
+            Instruction::MovSD(instruction) => instruction.get_prefix(),
+            Instruction::MovSQ(instruction) => instruction.get_prefix(),
+            Instruction::StoSB(instruction) => instruction.get_prefix(),
+            Instruction::StoSW(instruction) => instruction.get_prefix(),
+            Instruction::StoSD(instruction) => instruction.get_prefix(),
+            Instruction::StoSQ(instruction) => instruction.get_prefix(),
+            Instruction::Or(instruction) => instruction.get_prefix(),
+            Instruction::Xor(instruction) => instruction.get_prefix(),
+            Instruction::Pop(instruction) => instruction.get_prefix(),
+            Instruction::Neg(instruction) => instruction.get_prefix(),
+            Instruction::Push(instruction) => instruction.get_prefix(),
+            Instruction::Ret(instruction) => instruction.get_prefix(),
+            Instruction::Sub(instruction) => instruction.get_prefix(),
+            Instruction::SAL(instruction) => instruction.get_prefix(),
+            Instruction::SAR(instruction) => instruction.get_prefix(),
+            Instruction::SetCC(instruction) => instruction.get_prefix(),
+            Instruction::SHL(instruction) => instruction.get_prefix(),
+            Instruction::SHR(instruction) => instruction.get_prefix(),
+            Instruction::XChg(instruction) => instruction.get_prefix(),
+            Instruction::XAdd(instruction) => instruction.get_prefix(),
+            Instruction::CmpXChg(instruction) => instruction.get_prefix(),
         }
     }
 }

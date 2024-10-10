@@ -53,6 +53,9 @@ impl AssemblyInstruction for MFence {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }

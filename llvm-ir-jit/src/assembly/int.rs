@@ -57,6 +57,9 @@ impl AssemblyInstruction for Int {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -122,6 +125,9 @@ impl AssemblyInstruction for Int0 {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -187,6 +193,9 @@ impl AssemblyInstruction for Int1 {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
@@ -252,6 +261,9 @@ impl AssemblyInstruction for Int3 {
         StatusFlags::empty()
     }
 
+    fn get_prefix(&self) -> Option<Prefix> {
+        self.prefix.clone()
+    }
     fn get_condition(&self) -> Option<Condition> {
         None
     }
