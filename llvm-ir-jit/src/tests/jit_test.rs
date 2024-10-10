@@ -499,3 +499,21 @@ jit!(
     &["123", "123"],
     0
 );
+
+jit!(atoi_0, atoi, None, &["0"], 0);
+
+jit!(atoi_0_dbg, atoi, Some("dbg"), &["0"], 0);
+
+jit!(atoi_0_opt, atoi, Some("opt"), &["0"], 0);
+
+jit!(atoi_1, atoi, None, &["42"], 42);
+
+jit!(atoi_1_dbg, atoi, Some("dbg"), &["42"], 42);
+
+jit!(atoi_1_opt, atoi, Some("opt"), &["42"], 42);
+
+jit!(atoi_2, atoi, None, &["-2"], 254);
+
+jit!(atoi_2_dbg, atoi, Some("dbg"), &["-2"], 254);
+
+jit!(atoi_2_opt, atoi, Some("opt"), &["-2"], 254);
