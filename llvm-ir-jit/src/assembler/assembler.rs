@@ -34,6 +34,8 @@ use crate::assembly::condition::Condition;
 use crate::assembly::convert::CDQ;
 use crate::assembly::convert::CQO;
 use crate::assembly::convert::CWD;
+use crate::assembly::div::Div;
+use crate::assembly::div::IDiv;
 use crate::assembly::function::Function;
 use crate::assembly::imul::IMul;
 use crate::assembly::instruction::AssemblyInstruction;
@@ -257,8 +259,8 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::CWD(cwd) => self.assemble_cwd(&mut state, cwd),
                     Instruction::CDQ(cdq) => self.assemble_cdq(&mut state, cdq),
                     Instruction::CQO(cqo) => self.assemble_cqo(&mut state, cqo),
-                    Instruction::Div(_) => todo!(),
-                    Instruction::IDiv(_) => todo!(),
+                    Instruction::Div(div) => self.assemble_div(&mut state, div),
+                    Instruction::IDiv(idiv) => self.assemble_idiv(&mut state, idiv),
                     Instruction::IMul(imul) => self.assemble_imul(&mut state, imul),
                     Instruction::Jmp(jmp) => self.assemble_jmp(&mut state, jmp),
                     Instruction::Int(_) => todo!(),
@@ -2296,6 +2298,70 @@ impl<A: Allocator> GenericAssembler<A> {
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
                 src, dst
             ),
+        };
+    }
+
+    fn assemble_div(&self, state: &mut State, div: &Div) {
+        let src = div.get_src().unwrap();
+        match src {
+            Operands::Register(register) => {
+                let (rm, rex, prefix) = self.assemble_register(register, true, false, false);
+                let modrm = ModRM::new(0b11, 6, rm as u8);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                if register.size() == 1 {
+                    state.add(&[0xF6])
+                } else {
+                    state.add(&[0xF7])
+                };
+
+                // Write ModRM
+                state.add(&[u8::from(modrm)]);
+            }
+            Operands::Memory(_) => todo!(),
+            _ => panic!("Unexpected divisor ({}) for DIV instruction", src),
+        };
+    }
+
+    fn assemble_idiv(&self, state: &mut State, idiv: &IDiv) {
+        let src = idiv.get_src().unwrap();
+        match src {
+            Operands::Register(register) => {
+                let (rm, rex, prefix) = self.assemble_register(register, true, false, false);
+                let modrm = ModRM::new(0b11, 7, rm as u8);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[u8::from(prefix)]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                if register.size() == 1 {
+                    state.add(&[0xF6])
+                } else {
+                    state.add(&[0xF7])
+                };
+
+                // Write ModRM
+                state.add(&[u8::from(modrm)]);
+            }
+            Operands::Memory(_) => todo!(),
+            _ => panic!("Unexpected divisor ({}) for DIV instruction", src),
         };
     }
 
