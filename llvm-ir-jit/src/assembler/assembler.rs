@@ -1557,7 +1557,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let src = sub.get_src().unwrap();
         let dst = sub.get_dst().unwrap();
         let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
+        let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(5));
 
         // Write prefix (if any)
@@ -1580,9 +1580,20 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
+            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+                // Check if immediate is sign extensible
+                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
+                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
+                    immediate = Some(Immediate::Immediate32(*imm as i32));
+                    0x81
+                } else {
+                    todo!();
+                }
+            }
 
-            (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operands::Immediate(_), Operands::Memory(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -1687,6 +1698,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         match (condition, jmp.get_src().unwrap()) {
             (None, Operands::Register(_)) => todo!(),
+            (None, Operands::Immediate(Immediate::Immediate64(_))) => todo!(),
             (None, Operands::Immediate(_)) => todo!(),
             (None, Operands::Memory(_)) => todo!(),
             (None, Operands::Label(label)) => {
@@ -1705,6 +1717,7 @@ impl<A: Allocator> GenericAssembler<A> {
             }
             (None, Operands::Symbol(_)) => todo!(),
             (Some(_), Operands::Register(_)) => todo!(),
+            (Some(_), Operands::Immediate(Immediate::Immediate64(_))) => todo!(),
             (Some(_), Operands::Immediate(_)) => todo!(),
             (Some(_), Operands::Memory(_)) => todo!(),
             (Some(condition), Operands::Label(label)) => {
@@ -1884,7 +1897,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let src = add.get_src().unwrap();
         let dst = add.get_dst().unwrap();
         let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
+        let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
 
         // Write prefix (if any)
@@ -1906,9 +1919,20 @@ impl<A: Allocator> GenericAssembler<A> {
                     0x01
                 }
             }
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
+            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+                // Check if immediate is sign extensible
+                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
+                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
+                    immediate = Some(Immediate::Immediate32(*imm as i32));
+                    0x81
+                } else {
+                    todo!();
+                }
+            }
 
-            (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operands::Immediate(_), Operands::Memory(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2061,6 +2085,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Write modrm
                 state.add(&[u8::from(modrm)]);
             }
+            Operands::Immediate(Immediate::Immediate64(_)) => todo!(),
             Operands::Immediate(_) => todo!(),
             Operands::Memory(_) => todo!(),
             Operands::Symbol(symbol) => {
@@ -2363,7 +2388,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let src = or.get_src().unwrap();
         let dst = or.get_dst().unwrap();
         let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
+        let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(1));
 
         // Write prefix (if any)
@@ -2386,9 +2411,20 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
+            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+                // Check if immediate is sign extensible
+                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
+                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
+                    immediate = Some(Immediate::Immediate32(*imm as i32));
+                    0x81
+                } else {
+                    todo!();
+                }
+            }
 
-            (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operands::Immediate(_), Operands::Memory(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2440,7 +2476,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let src = xor.get_src().unwrap();
         let dst = xor.get_dst().unwrap();
         let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
+        let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(6));
 
         // Write prefix (if any)
@@ -2463,9 +2499,20 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
+            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
+            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+                // Check if immediate is sign extensible
+                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
+                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
+                    immediate = Some(Immediate::Immediate32(*imm as i32));
+                    0x81
+                } else {
+                    todo!();
+                }
+            }
 
-            (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operands::Immediate(_), Operands::Memory(_))
+            | (Operands::Immediate(_), Operands::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
