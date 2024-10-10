@@ -332,7 +332,7 @@ impl<'a> ProcessRecord<Load> for bitcode_reader::BitcodeReader<'a> {
             volatile,
             debug_info: None,
         });
-        log::info!("{}", load);
+        log::debug!("{}", load);
 
         let load = instruction::InstructionInternalRef::new(load);
         self.instructions.push(load.clone());

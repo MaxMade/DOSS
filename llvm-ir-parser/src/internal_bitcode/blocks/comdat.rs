@@ -103,7 +103,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
             name: String::new(),
             kind: selection_kind,
         };
-        log::info!("{}", comdat);
+        log::debug!("{}", comdat);
 
         let comdat = ComdatInternalRef::new(comdat);
         self.comdats.push(comdat);

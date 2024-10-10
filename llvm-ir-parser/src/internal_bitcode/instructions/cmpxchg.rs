@@ -404,7 +404,7 @@ impl<'a> ProcessRecord<CompareExchange> for bitcode_reader::BitcodeReader<'a> {
             alignment,
             debug_info: None,
         });
-        log::info!("{}", cmpxchg);
+        log::debug!("{}", cmpxchg);
 
         let cmpxchg = instruction::InstructionInternalRef::new(cmpxchg);
         self.instructions.push(cmpxchg.clone());

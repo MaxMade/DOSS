@@ -311,7 +311,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
             kind,
             debug_info: None,
         });
-        log::info!("{}", icmp);
+        log::debug!("{}", icmp);
 
         let icmp = instruction::InstructionInternalRef::new(icmp);
         self.instructions.push(icmp.clone());

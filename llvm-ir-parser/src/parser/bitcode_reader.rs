@@ -270,7 +270,7 @@ pub struct BitcodeReader<'a> {
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_metadata_name: Option<String>,
-    /// **Internal** current debug location
+    /// **Internal** current trace location
     ///
     /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
     pub(crate) current_debug_loc: Option<metadata::MetadataInternalRef>,
@@ -355,6 +355,8 @@ impl<'a> BitcodeReader<'a> {
     /// println!("Producer of bitcode file: {}", bitcode.producer);
     /// ```
     pub fn parse(&mut self) -> Result<bitcode::bitcode::Bitcode, error::ParserError> {
+        log::info!("Start parsing");
+
         /* Verify magic string */
         if let Err(error) = Self::verify_magic_string(&mut self.bitreader) {
             log::error!("Unable to verify magic string: {}", error);
@@ -389,7 +391,7 @@ impl<'a> BitcodeReader<'a> {
             /* Process entry */
             match abbreviation_id {
                 abbreviation_id::AbbreviationID::EndBlock => {
-                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+                    log::trace!("Found abbreviation ID {}", abbreviation_id);
 
                     if let Err(error) = self.process_end_block() {
                         log::error!(
@@ -402,7 +404,7 @@ impl<'a> BitcodeReader<'a> {
                 }
 
                 abbreviation_id::AbbreviationID::EnterSubblock => {
-                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+                    log::trace!("Found abbreviation ID {}", abbreviation_id);
 
                     if let Err(error) = self.process_enter_subblock() {
                         log::error!(
@@ -415,7 +417,7 @@ impl<'a> BitcodeReader<'a> {
                 }
 
                 abbreviation_id::AbbreviationID::DefineAbbreviation => {
-                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+                    log::trace!("Found abbreviation ID {}", abbreviation_id);
 
                     /* Try to read abbreviation definition */
                     if let Err(error) = self.process_define_abbreviation() {
@@ -437,7 +439,7 @@ impl<'a> BitcodeReader<'a> {
                             return Err(error);
                         }
                     };
-                    log::debug!("Found {}", record);
+                    log::trace!("Found {}", record);
 
                     /* Further process unabbreviated record */
                     if let Err(error) =
@@ -449,7 +451,7 @@ impl<'a> BitcodeReader<'a> {
                 }
 
                 abbreviation_id::AbbreviationID::AbbreviatedRecord(id) => {
-                    log::debug!("Found abbreviation ID {}", abbreviation_id);
+                    log::trace!("Found abbreviation ID {}", abbreviation_id);
 
                     /* Get abbreviation definitions */
                     let abbreviation_definitions = match self.abbreviation_definition_stack.last() {
@@ -484,7 +486,7 @@ impl<'a> BitcodeReader<'a> {
                             return Err(error);
                         }
                     };
-                    log::debug!("Found {}", record);
+                    log::trace!("Found {}", record);
 
                     /* Further process abbreviated record */
                     if let Err(error) =
@@ -551,6 +553,7 @@ impl<'a> BitcodeReader<'a> {
 
         /* TODO: Perform cleanup */
 
+        log::info!("Resolve bitcode");
         let mut resolver = resolver::BitcodeResolver::new();
         let bitcode = resolver.resolve_bitcode(bitcode);
         Ok(bitcode)
@@ -889,7 +892,7 @@ impl<'a> BitcodeReader<'a> {
             }
         };
 
-        log::info!(
+        log::trace!(
             "Entered block with {} (New abbreviation ID width: {}, Block Length: {})",
             block_id,
             new_abbrev_id_width,
@@ -949,7 +952,7 @@ impl<'a> BitcodeReader<'a> {
                     return Err(error);
                 }
             };
-        log::info!("{}", abbreviation_definition);
+        log::trace!("{}", abbreviation_definition);
 
         /* Check for local or global definition */
         let block_id = match self.block_id_stack.last() {
@@ -1044,7 +1047,7 @@ impl<'a> BitcodeReader<'a> {
             self.abbreviation_id_width_stack.len() == self.abbreviation_definition_stack.len() + 1
         );
 
-        log::info!("Leave block with {}", block_id);
+        log::trace!("Leave block with {}", block_id);
 
         /* Align to 32 bits */
         if let Err(error) = self.bitreader.align(32) {
@@ -1346,7 +1349,7 @@ impl<'a> BitcodeReader<'a> {
                 opcode.clone(),
             ));
             cast_op.set_pc(self.allocate_pc());
-            log::info!("{}", cast_op);
+            log::trace!("{}", cast_op);
 
             let cast = instruction::InstructionInternalRef::new(cast_op);
             self.instructions.push(cast.clone());
@@ -1416,7 +1419,7 @@ impl<'a> BitcodeReader<'a> {
                 offsets.iter().cloned().collect(),
             ));
             gep.set_pc(self.allocate_pc());
-            log::info!("{}", gep);
+            log::trace!("{}", gep);
 
             let gep = instruction::InstructionInternalRef::new(gep);
             self.instructions.push(gep.clone());

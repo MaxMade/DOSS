@@ -40,7 +40,7 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
             String::from_utf8(record.operands.iter().map(|c| *c as u8).collect()).unwrap();
 
         let section_name = SectionNameInternalRef::new(SectionName::new(assembler.to_string()));
-        log::info!("{}", section_name);
+        log::debug!("{}", section_name);
         self.section_names.push(section_name);
 
         return Ok(PhantomData::default());

@@ -270,7 +270,7 @@ impl<'a> ProcessRecord<Switch> for bitcode_reader::BitcodeReader<'a> {
             labels_dst,
             debug_info: None,
         });
-        log::info!("{}", switch);
+        log::debug!("{}", switch);
 
         /* Get function */
         let function = match self.functions.get(self.current_function_idx) {

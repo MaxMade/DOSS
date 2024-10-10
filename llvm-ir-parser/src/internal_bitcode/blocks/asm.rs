@@ -39,7 +39,7 @@ impl<'a> ProcessRecord<Asm> for bitcode_reader::BitcodeReader<'a> {
 
         for assembler in assembler.lines() {
             let asm = Asm::new(assembler.to_string());
-            log::info!("{}", asm);
+            log::debug!("{}", asm);
             self.assembler.push(asm);
         }
 

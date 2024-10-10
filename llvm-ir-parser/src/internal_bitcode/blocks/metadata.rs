@@ -1060,7 +1060,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let metadata = Metadata::Name { name: name.clone() };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.current_metadata_name = Some(name);
             }
             codes::metadata_code::MetadataCode::DistinctNode => todo!(),
@@ -1285,7 +1285,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     .unwrap();
 
                     let metadata = Metadata::String { string };
-                    log::debug!("Found {}", metadata);
+                    log::debug!("{}", metadata);
                     self.update_metadata(metadata);
 
                     drag += length;
@@ -1297,11 +1297,11 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
             codes::metadata_code::MetadataCode::GlobalVarExpr => todo!(),
             codes::metadata_code::MetadataCode::IndexOffset => {
                 /* Nothing to do here! */
-                log::debug!("Ignoring {}", code);
+                log::trace!("Ignoring {}", code);
             }
             codes::metadata_code::MetadataCode::Index => {
                 /* Nothing to do here! */
-                log::debug!("Ignoring {}", code);
+                log::trace!("Ignoring {}", code);
             }
             codes::metadata_code::MetadataCode::Label => todo!(),
             codes::metadata_code::MetadataCode::StringType => todo!(),
@@ -1358,7 +1358,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
 
                 let value = self.get_or_create_operand(value_idx);
                 let metadata = Metadata::Value { value };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Node => {
@@ -1390,7 +1390,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     distinct: false,
                     values,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Name => todo!(),
@@ -1413,7 +1413,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     distinct: true,
                     values,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Kind => todo!(),
@@ -1434,7 +1434,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 }
 
                 let metadata = Metadata::NamedNode { values };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
 
                 let name = self
                     .current_metadata_name
@@ -1604,7 +1604,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     unsigned,
                     name,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::BasicType => {
@@ -1717,7 +1717,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     encoding,
                     debug_info_flag,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::File => {
@@ -1835,7 +1835,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     checksum,
                     source,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::DerivedType => {
@@ -2019,7 +2019,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     address_space,
                     annotations,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::CompositeType => {
@@ -2297,7 +2297,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     ty,
                     cc,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::CompileUnit => {
@@ -2502,7 +2502,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     global_variables,
                     imported_entries,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Subprogram => {
@@ -2612,7 +2612,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     line,
                     ty,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlock => {
@@ -2675,7 +2675,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     line,
                     column,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::LexicalBlockFile => todo!(),
@@ -2976,7 +2976,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     alignment,
                     annotations,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::Expression => {
@@ -2991,7 +2991,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let metadata = Metadata::Expression { distinct };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::ObjcProperty => todo!(),
@@ -3118,7 +3118,7 @@ impl<'a> ProcessRecord<Metadata> for bitcode_reader::BitcodeReader<'a> {
                     file,
                     line,
                 };
-                log::debug!("Found {}", metadata);
+                log::debug!("{}", metadata);
                 self.update_metadata(metadata);
             }
             codes::metadata_code::MetadataCode::StringType => todo!(),

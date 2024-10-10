@@ -173,7 +173,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
                     operand: None,
                     debug_info: None,
                 });
-                log::info!("{}", ret);
+                log::debug!("{}", ret);
 
                 /* Type compatibility check: Return type must be void */
                 match *function.as_ref().ret_ty.as_ref() {
@@ -233,7 +233,7 @@ impl<'a> ProcessRecord<Ret> for bitcode_reader::BitcodeReader<'a> {
             operand: Some(operand),
             debug_info: None,
         });
-        log::info!("{}", ret);
+        log::debug!("{}", ret);
 
         let ret = instruction::InstructionInternalRef::new(ret);
         self.instructions.push(ret.clone());

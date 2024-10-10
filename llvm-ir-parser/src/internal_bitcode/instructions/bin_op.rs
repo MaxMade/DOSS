@@ -384,7 +384,7 @@ impl<'a> ProcessRecord<BinOp> for bitcode_reader::BitcodeReader<'a> {
             poison_non_exact,
             debug_info: None,
         });
-        log::info!("{}", bin_op);
+        log::debug!("{}", bin_op);
 
         let bin_op = instruction::InstructionInternalRef::new(bin_op);
         self.instructions.push(bin_op.clone());

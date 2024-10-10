@@ -362,7 +362,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             opcode,
             debug_info: None,
         });
-        log::info!("{}", cast_op);
+        log::debug!("{}", cast_op);
 
         let cast = instruction::InstructionInternalRef::new(cast_op);
         self.instructions.push(cast.clone());

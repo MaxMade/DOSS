@@ -631,7 +631,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let pointer = Type::Pointer { ty, addr_space };
-                log::info!("{}", pointer);
+                log::debug!("{}", pointer);
 
                 let pointer = TypeInternalRef::new(pointer);
                 self.add_type_definition(pointer);
@@ -682,7 +682,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 let ty = self.get_or_create_type(ty_idx);
 
                 let array = Type::Array { len, ty };
-                log::info!("{}", array);
+                log::debug!("{}", array);
 
                 let array = TypeInternalRef::new(array);
                 self.add_type_definition(array);
@@ -694,7 +694,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
             codes::type_code::TypeCode::Metadata => {
                 let metadata = Type::Metadata;
-                log::info!("{}", metadata);
+                log::debug!("{}", metadata);
 
                 let metadata = TypeInternalRef::new(metadata);
                 self.add_type_definition(metadata);
@@ -770,7 +770,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     packed,
                     tys: member_types,
                 };
-                log::info!("{}", structure);
+                log::debug!("{}", structure);
 
                 let structure = TypeInternalRef::new(structure);
                 self.add_type_definition(structure);
@@ -886,7 +886,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     packed,
                     tys: member_types,
                 };
-                log::info!("{}", structure);
+                log::debug!("{}", structure);
 
                 let structure = TypeInternalRef::new(structure);
                 self.add_type_definition(structure);
@@ -974,7 +974,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                     ret_ty: ret_param_types[0].clone(),
                     param_tys: ret_param_types[1..].iter().cloned().collect(),
                 };
-                log::info!("{}", function);
+                log::debug!("{}", function);
 
                 let function = TypeInternalRef::new(function);
                 self.add_type_definition(function);
@@ -1012,7 +1012,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let opaque_ptr = Type::OpaquePointer { addr_space };
-                log::info!("{}", opaque_ptr);
+                log::debug!("{}", opaque_ptr);
 
                 let opaque_ptr = TypeInternalRef::new(opaque_ptr);
                 self.add_type_definition(opaque_ptr);
@@ -1052,12 +1052,12 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let numentry = Type::Numentry { len };
-                log::info!("{}", numentry);
+                log::debug!("{}", numentry);
                 return Ok(PhantomData::default());
             }
             codes::type_code::TypeCode::Void => {
                 let void = Type::Void;
-                log::info!("{}", void);
+                log::debug!("{}", void);
 
                 let void = TypeInternalRef::new(void);
                 self.add_type_definition(void);
@@ -1065,7 +1065,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::type_code::TypeCode::Float => {
                 let float = Type::Float;
-                log::info!("{}", float);
+                log::debug!("{}", float);
 
                 let float = TypeInternalRef::new(float);
                 self.add_type_definition(float);
@@ -1073,7 +1073,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::type_code::TypeCode::Double => {
                 let double = Type::Double;
-                log::info!("{}", double);
+                log::debug!("{}", double);
 
                 let double = TypeInternalRef::new(double);
                 self.add_type_definition(double);
@@ -1081,7 +1081,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::type_code::TypeCode::Label => {
                 let label = Type::Label;
-                log::info!("{}", label);
+                log::debug!("{}", label);
 
                 let label = TypeInternalRef::new(label);
                 self.add_type_definition(label);
@@ -1099,7 +1099,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let opaque = Type::Opaque { name };
-                log::info!("{}", opaque);
+                log::debug!("{}", opaque);
 
                 let opaque = TypeInternalRef::new(opaque);
                 self.add_type_definition(opaque);
@@ -1116,7 +1116,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
                 };
 
                 let integer = Type::Integer { width };
-                log::info!("{}", integer);
+                log::debug!("{}", integer);
 
                 let integer = TypeInternalRef::new(integer);
                 self.add_type_definition(integer);
@@ -1131,7 +1131,7 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             codes::type_code::TypeCode::PPCFP128 => todo!("TODO: Implement PPCFP128"),
             codes::type_code::TypeCode::Metadata => {
                 let metadata = Type::Metadata;
-                log::info!("{}", metadata);
+                log::debug!("{}", metadata);
 
                 let metadata = TypeInternalRef::new(metadata);
                 self.add_type_definition(metadata);
