@@ -38,6 +38,7 @@ use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
 use crate::assembly::mov::Mov;
+use crate::assembly::mov::MovSB;
 use crate::assembly::mov::MovSQ;
 use crate::assembly::mov::MovSX;
 use crate::assembly::operand::Immediate;
@@ -266,7 +267,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::MovSX(movsx) => self.assemble_movsx(&mut state, movsx),
                     Instruction::MovZX(_) => todo!(),
                     Instruction::CMov(cmov) => self.assemble_cmov(&mut state, cmov),
-                    Instruction::MovSB(_) => todo!(),
+                    Instruction::MovSB(movsb) => self.assemble_movsb(&mut state, movsb),
                     Instruction::MovSW(_) => todo!(),
                     Instruction::MovSD(_) => todo!(),
                     Instruction::MovSQ(movsq) => self.assemble_movsq(&mut state, movsq),
@@ -2606,6 +2607,10 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
             }
         }
+    }
+
+    fn assemble_movsb(&self, state: &mut State, _: &MovSB) {
+        state.add(&[0xa4]);
     }
 
     fn assemble_movsq(&self, state: &mut State, _: &MovSQ) {
