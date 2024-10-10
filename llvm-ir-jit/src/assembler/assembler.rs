@@ -477,7 +477,10 @@ impl<A: Allocator> GenericAssembler<A> {
                     buffer.write_bytes(&[0x00])
                 }
             }
-            Operands::String(_) => todo!(),
+            Operands::String(string) => {
+                buffer.write_bytes(string.as_bytes());
+                buffer.write_bytes(&[0x00])
+            }
             _ => panic!("Unable to initialize global variable with {}", initializer),
         }
     }
