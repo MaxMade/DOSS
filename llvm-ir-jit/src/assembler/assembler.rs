@@ -995,16 +995,70 @@ impl<A: Allocator> GenericAssembler<A> {
                 }),
                 None,
             ),
-            Register::DL => todo!(),
+            Register::DL => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
             Register::SIL => todo!(),
             Register::DIL => todo!(),
             Register::BPL => todo!(),
             Register::SPL => todo!(),
-            Register::R8B => todo!(),
-            Register::R9B => todo!(),
-            Register::R10B => todo!(),
-            Register::R11B => todo!(),
-            Register::R12B => todo!(),
+            Register::R8B => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
+            Register::R9B => (
+                Reg::RcxR9,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
+            Register::R10B => (
+                Reg::RdxR10,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
+            Register::R11B => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
+            Register::R12B => (
+                Reg::RspR12,
+                Some(REX {
+                    w: false,
+                    r: true && is_modrm_reg,
+                    x: true && is_sib_index,
+                    b: true && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
             Register::R13B => (
                 Reg::RbpR13,
                 Some(REX {
