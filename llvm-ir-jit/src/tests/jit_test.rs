@@ -415,3 +415,27 @@ jit!(main_strlen, main_strlen, None, &["foo"], 3);
 jit!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
 
 jit!(main_strlen_opt, main_strlen, Some("opt"), &["foo"], 3);
+
+jit!(
+    main_strlen_extended,
+    main_strlen_extended,
+    None,
+    &["foo", "bar", "baz"],
+    9
+);
+
+jit!(
+    main_strlen_extended_dbg,
+    main_strlen_extended,
+    Some("dbg"),
+    &["foo", "bar", "baz"],
+    9
+);
+
+jit!(
+    main_strlen_extended_opt,
+    main_strlen_extended,
+    Some("opt"),
+    &["foo", "bar", "baz"],
+    9
+);
