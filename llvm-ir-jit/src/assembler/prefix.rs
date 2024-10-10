@@ -30,6 +30,15 @@ impl Display for Prefix {
     }
 }
 
+impl From<crate::assembly::instruction::Prefix> for Prefix {
+    fn from(value: crate::assembly::instruction::Prefix) -> Self {
+        match value {
+            crate::assembly::instruction::Prefix::Lock => Self::Lock,
+            crate::assembly::instruction::Prefix::Rep => Self::PepRepERepZ,
+        }
+    }
+}
+
 impl From<Prefix> for u8 {
     fn from(value: Prefix) -> Self {
         value as u8
