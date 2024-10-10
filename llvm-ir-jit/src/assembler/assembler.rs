@@ -31,6 +31,9 @@ use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
 use crate::assembly::condition::Condition;
+use crate::assembly::convert::CDQ;
+use crate::assembly::convert::CQO;
+use crate::assembly::convert::CWD;
 use crate::assembly::function::Function;
 use crate::assembly::imul::IMul;
 use crate::assembly::instruction::AssemblyInstruction;
@@ -251,9 +254,9 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::And(and) => self.assemble_and(&mut state, and),
                     Instruction::Call(call) => self.assemble_call(&mut state, call),
                     Instruction::Cmp(cmp) => self.assemble_cmp(&mut state, cmp),
-                    Instruction::CWD(_) => todo!(),
-                    Instruction::CDQ(_) => todo!(),
-                    Instruction::CQO(_) => todo!(),
+                    Instruction::CWD(cwd) => self.assemble_cwd(&mut state, cwd),
+                    Instruction::CDQ(cdq) => self.assemble_cdq(&mut state, cdq),
+                    Instruction::CQO(cqo) => self.assemble_cqo(&mut state, cqo),
                     Instruction::Div(_) => todo!(),
                     Instruction::IDiv(_) => todo!(),
                     Instruction::IMul(imul) => self.assemble_imul(&mut state, imul),
@@ -2845,6 +2848,18 @@ impl<A: Allocator> GenericAssembler<A> {
                 src, dst
             ),
         };
+    }
+
+    fn assemble_cdq(&self, state: &mut State, _: &CDQ) {
+        state.add(&[0x99]);
+    }
+
+    fn assemble_cwd(&self, state: &mut State, _: &CWD) {
+        state.add(&[0x99]);
+    }
+
+    fn assemble_cqo(&self, state: &mut State, _: &CQO) {
+        state.add(&[0x48, 0x99]);
     }
 }
 
