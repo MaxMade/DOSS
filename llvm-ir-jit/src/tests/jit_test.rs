@@ -530,3 +530,21 @@ jit!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 // jit!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
 
 jit!(main_spilling, main_spilling, None, &[], 120);
+
+jit!(parameter_on_stack, parameter_on_stack, None, &[], 36);
+
+jit!(
+    parameter_on_stack_dbg,
+    parameter_on_stack,
+    Some("dbg"),
+    &[],
+    36
+);
+
+jit!(
+    parameter_on_stack_opt,
+    parameter_on_stack,
+    Some("opt"),
+    &[],
+    36
+);
