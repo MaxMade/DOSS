@@ -561,9 +561,9 @@ jit!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 // jit!(var_args_opt, var_args, Some("opt"), &[], 36);
 
 // TODO: Multithreaded applications are currently unsupported
-// compile_and_execute!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
+// jit!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
 //
-// compile_and_execute!(
+// jit!(
 //     jitty_ticketlock_dbg,
 //     jitty_ticketlock,
 //     Some("dbg"),
@@ -571,10 +571,34 @@ jit!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 //     156
 // );
 //
-// compile_and_execute!(
+// jit!(
 //     jitty_ticketlock_opt,
 //     jitty_ticketlock,
 //     Some("opt"),
 //     &[],
 //     156
 // );
+
+jit!(
+    var_args_stack_alignment,
+    var_args_stack_alignment,
+    None,
+    &[],
+    0
+);
+
+jit!(
+    var_args_stack_alignment_dbg,
+    var_args_stack_alignment,
+    Some("dbg"),
+    &[],
+    0
+);
+
+jit!(
+    var_args_stack_alignment_opt,
+    var_args_stack_alignment,
+    Some("opt"),
+    &[],
+    0
+);
