@@ -1665,7 +1665,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let right_src = cmp.get_right_src();
         let size = right_src.size();
         let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            self.assemble_binary_operands(left_src, right_src, Some(7));
+            self.assemble_binary_operands(right_src, left_src, Some(7));
 
         // Write prefix (if any)
         if let Some(prefix) = prefix {
@@ -1679,7 +1679,13 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (right_src, left_src) {
-            (Operands::Register(_), Operands::Register(_)) => todo!(),
+            (Operands::Register(_), Operands::Register(_)) => {
+                if size == 1 {
+                    0x38
+                } else {
+                    0x39
+                }
+            }
 
             (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
             | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
