@@ -632,3 +632,16 @@ jit!(
     &["foo"],
     9
 );
+
+jit!(main_128_byte_reg, main_128_byte_reg, None, &[], 66);
+
+jit!(
+    main_128_byte_reg_dbg,
+    main_128_byte_reg,
+    Some("dbg"),
+    &[],
+    66
+);
+
+// TODO: Requires support for aggregated constants in parser
+// jit!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
