@@ -602,3 +602,9 @@ jit!(
     &[],
     0
 );
+
+jit!(main_assert, main_assert, None, &["42"], 42);
+
+jit!(main_assert_dbg, main_assert, Some("dbg"), &["42"], 42);
+
+jit!(main_assert_opt, main_assert, Some("opt"), &["42"], 42);
