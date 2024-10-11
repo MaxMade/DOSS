@@ -681,3 +681,21 @@ jit!(
     &["42"],
     2
 );
+
+jit!(main_ptr_constants, main_ptr_constants, None, &[], 0);
+
+jit!(
+    main_ptr_constants_dbg,
+    main_ptr_constants,
+    Some("dbg"),
+    &[],
+    0
+);
+
+jit!(
+    main_ptr_constants_opt,
+    main_ptr_constants,
+    Some("opt"),
+    &[],
+    0
+);
