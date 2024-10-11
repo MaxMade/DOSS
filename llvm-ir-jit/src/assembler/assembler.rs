@@ -1482,6 +1482,44 @@ impl<A: Allocator> GenericAssembler<A> {
         // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
+
+        // Handle MOVABS
+        if let (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(reg)) =
+            (src, dst)
+        {
+            // Check if immediate is *not* sign extensible
+            let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
+            if *imm as u64 & mask != mask && *imm as u64 & mask != 0 {
+                // Resolve register
+                let (reg, rex_reg, prefix_reg) = self.assemble_register(reg, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix_reg {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX
+                let rex = REX {
+                    w: true,
+                    r: false,
+                    x: false,
+                    b: false,
+                };
+                match rex_reg {
+                    Some(rex_reg) => state.add(&[u8::from(REX::merge(rex_reg, rex))]),
+                    None => state.add(&[u8::from(rex)]),
+                }
+
+                // Write opcode
+                let opcode = 0xB8 + reg as u8;
+                state.add(&[opcode]);
+
+                // Write immediate
+                state.add(&imm.to_le_bytes());
+                return;
+            }
+        }
+
         let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
 
