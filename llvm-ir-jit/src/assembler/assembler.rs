@@ -208,6 +208,10 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                 continue;
             }
 
+            if global_symbol.external() {
+                continue;
+            }
+
             // Step 1: Allocate memory
             //
             // TODO: Distinguish between read-only and read-/writable symbols!
