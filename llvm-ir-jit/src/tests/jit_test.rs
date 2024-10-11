@@ -699,3 +699,9 @@ jit!(
     &[],
     0
 );
+
+jit!(main_nested_call, main_nested_call, None::<&str>, &[], 5);
+
+jit!(main_nested_call_dbg, main_nested_call, Some("dbg"), &[], 5);
+
+jit!(main_nested_call_opt, main_nested_call, Some("opt"), &[], 5);
