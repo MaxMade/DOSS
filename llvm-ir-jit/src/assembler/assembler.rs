@@ -2161,7 +2161,36 @@ impl<A: Allocator> GenericAssembler<A> {
                 state.add(&[u8::from(modrm)]);
             }
             (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
-            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
+            (Operands::Immediate(imm), Operands::Register(reg)) => {
+                // Resolve register
+                let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                let opcode = if size == 1 { 0xC0 } else { 0xC1 };
+                state.add(&[opcode]);
+
+                let modrm = ModRM::new(Mod::Direct as u8, 4, rm as u8);
+                state.add(&[u8::from(modrm)]);
+
+                // Write immeidate
+                let immediate = match imm {
+                    Immediate::Immediate8(imm) => *imm as u8,
+                    Immediate::Immediate16(imm) => i8::try_from(*imm).unwrap() as u8,
+                    Immediate::Immediate32(imm) => i8::try_from(*imm).unwrap() as u8,
+                    Immediate::Immediate64(imm) => i8::try_from(*imm).unwrap() as u8,
+                };
+                state.add(&[immediate]);
+            }
             (Operands::Register(_), Operands::Memory(_)) => todo!(),
             (Operands::Memory(_), Operands::Register(_)) => todo!(),
             _ => panic!(
