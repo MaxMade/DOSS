@@ -283,10 +283,11 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
                 writeln!(
                     writer,
-                    "    {}_{} [label=\"{}\\l | {}\\l\"];",
+                    "    {}_{} [label=\"{} (DFS: {})\\l | {}\\l\"];",
                     function.identifier(),
                     basic_block.get_id(),
                     basic_block.get_id(),
+                    dfs.get_in_order_num(basic_block.get_id()),
                     instructions.join("\\l")
                 )
                 .unwrap();
@@ -464,9 +465,9 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                         if lifetime
                             .ranges()
                             .iter()
-                            .any(|range| range.contains(basic_block.first_position()))
+                            .any(|range| range.contains(position))
                         {
-                            live_operands.push(position);
+                            live_operands.push(lifetime.get_operand());
                         }
                     }
                     writeln!(
