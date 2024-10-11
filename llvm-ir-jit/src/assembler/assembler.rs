@@ -1036,7 +1036,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 }),
                 None,
             ),
-            Register::SIL => todo!(),
+            Register::SIL => (
+                Reg::RsiR14,
+                Some(REX {
+                    w: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
             Register::DIL => todo!(),
             Register::BPL => todo!(),
             Register::SPL => todo!(),
