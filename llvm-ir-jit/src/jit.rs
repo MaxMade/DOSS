@@ -508,7 +508,15 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                 writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
             }
             crate::assembly::operand::Operands::String(string) => {
-                writeln!(writer, ".asciz \"{}\"", string.escape_default()).unwrap()
+                write!(writer, ".ascii \"").unwrap();
+                for character in string.chars() {
+                    if character == '\0' {
+                        write!(writer, "\\0").unwrap();
+                    } else {
+                        write!(writer, "{}", character.escape_default()).unwrap();
+                    }
+                }
+                writeln!(writer, "\"").unwrap()
             }
             crate::assembly::operand::Operands::Null(size) => {
                 if *size > 0 {
