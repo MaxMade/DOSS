@@ -663,3 +663,21 @@ jit!(
     &["foo"],
     10
 );
+
+jit!(main_int_ptr_casts, main_int_ptr_casts, None, &["42"], 2);
+
+jit!(
+    main_int_ptr_casts_dbg,
+    main_int_ptr_casts,
+    Some("dbg"),
+    &["42"],
+    2
+);
+
+jit!(
+    main_int_ptr_casts_opt,
+    main_int_ptr_casts,
+    Some("opt"),
+    &["42"],
+    2
+);
