@@ -235,14 +235,8 @@ impl Display for Constant {
                     write!(f, "{}", value)
                 }
             }
-            Constant::Float { ty: _, value } => write!(f, "{}", value),
-            Constant::String { ty, value } => {
-                let expected_length = match &*ty.as_ref() {
-                    ty::Type::Array { len, ty: _ } => *len,
-                    _ => panic!("Type of CString must be an array!"),
-                };
-
-                let mut got_length = 0;
+            Constant::Float { value, .. } => write!(f, "{}", value),
+            Constant::String { value, .. } => {
                 write!(f, "c\"")?;
                 for character in value.chars() {
                     if character.is_ascii() && character.ne(&'\"') {
@@ -250,12 +244,6 @@ impl Display for Constant {
                     } else {
                         write!(f, "\\{:02x}", character as u8)?;
                     }
-
-                    got_length += 1;
-                }
-
-                if got_length < expected_length {
-                    write!(f, "\\00")?;
                 }
 
                 write!(f, "\"")
@@ -624,6 +612,18 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                         return Err(error);
                     }
                 };
+
+                /* Append null byte if necessary */
+                let ty_len = match &*ty.as_ref() {
+                    ty::Type::Array { len, .. } => *len,
+                    _ => panic!(
+                        "Did not expected {} as associated type of string constant",
+                        ty
+                    ),
+                };
+                while string.len() < ty_len {
+                    string.push('\0');
+                }
 
                 Constant::String { ty, value: string }
             }
