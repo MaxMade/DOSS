@@ -40,6 +40,7 @@ use crate::assembly::function::Function;
 use crate::assembly::imul::IMul;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
+use crate::assembly::int::Int3;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
 use crate::assembly::mov::Mov;
@@ -291,7 +292,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Int(_) => todo!(),
                     Instruction::Int0(_) => todo!(),
                     Instruction::Int1(_) => todo!(),
-                    Instruction::Int3(_) => todo!(),
+                    Instruction::Int3(int3) => self.assemble_int3(&mut state, int3),
                     Instruction::Lea(lea) => self.assemble_lea(&mut state, lea),
                     Instruction::MFence(_) => todo!(),
                     Instruction::Mov(mov) => self.assemble_mov(&mut state, mov),
@@ -2988,6 +2989,10 @@ impl<A: Allocator> GenericAssembler<A> {
                 Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
             }
         }
+    }
+
+    fn assemble_int3(&self, state: &mut State, _: &Int3) {
+        state.add(&[0xcc]);
     }
 }
 
