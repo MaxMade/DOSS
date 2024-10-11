@@ -48,6 +48,10 @@ use crate::assembly::mov::MovSB;
 use crate::assembly::mov::MovSQ;
 use crate::assembly::mov::MovSX;
 use crate::assembly::mov::MovZX;
+use crate::assembly::mov::StoSB;
+use crate::assembly::mov::StoSD;
+use crate::assembly::mov::StoSQ;
+use crate::assembly::mov::StoSW;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
@@ -303,10 +307,10 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::MovSW(_) => todo!(),
                     Instruction::MovSD(_) => todo!(),
                     Instruction::MovSQ(movsq) => self.assemble_movsq(&mut state, movsq),
-                    Instruction::StoSB(_) => todo!(),
-                    Instruction::StoSW(_) => todo!(),
-                    Instruction::StoSD(_) => todo!(),
-                    Instruction::StoSQ(_) => todo!(),
+                    Instruction::StoSB(stosb) => self.assemble_stosb(&mut state, stosb),
+                    Instruction::StoSW(stosw) => self.assemble_stosw(&mut state, stosw),
+                    Instruction::StoSD(stosd) => self.assemble_stosd(&mut state, stosd),
+                    Instruction::StoSQ(stosq) => self.assemble_stosq(&mut state, stosq),
                     Instruction::Or(or) => self.assemble_or(&mut state, or),
                     Instruction::Xor(xor) => self.assemble_xor(&mut state, xor),
                     Instruction::Neg(_) => todo!(),
@@ -3029,7 +3033,23 @@ impl<A: Allocator> GenericAssembler<A> {
     }
 
     fn assemble_int3(&self, state: &mut State, _: &Int3) {
-        state.add(&[0xcc]);
+        state.add(&[0xCC]);
+    }
+
+    fn assemble_stosb(&self, state: &mut State, _: &StoSB) {
+        state.add(&[0xAA]);
+    }
+
+    fn assemble_stosw(&self, state: &mut State, _: &StoSW) {
+        state.add(&[0xAB]);
+    }
+
+    fn assemble_stosd(&self, state: &mut State, _: &StoSD) {
+        state.add(&[0xAB]);
+    }
+
+    fn assemble_stosq(&self, state: &mut State, _: &StoSQ) {
+        state.add(&[0x48, 0xAB]);
     }
 }
 
