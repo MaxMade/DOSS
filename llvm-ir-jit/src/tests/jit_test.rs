@@ -608,3 +608,27 @@ jit!(main_assert, main_assert, None, &["42"], 42);
 jit!(main_assert_dbg, main_assert, Some("dbg"), &["42"], 42);
 
 jit!(main_assert_opt, main_assert, Some("opt"), &["42"], 42);
+
+jit!(main_callbacks_0, main_callbacks, None, &[], 4);
+
+jit!(main_callbacks_dbg_0, main_callbacks, Some("dbg"), &[], 4);
+
+jit!(main_callbacks_opt_0, main_callbacks, Some("opt"), &[], 4);
+
+jit!(main_callbacks_1, main_callbacks, None, &["foo"], 9);
+
+jit!(
+    main_callbacks_dbg_1,
+    main_callbacks,
+    Some("dbg"),
+    &["foo"],
+    9
+);
+
+jit!(
+    main_callbacks_opt_1,
+    main_callbacks,
+    Some("opt"),
+    &["foo"],
+    9
+);
