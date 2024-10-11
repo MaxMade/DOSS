@@ -645,3 +645,21 @@ jit!(
 
 // TODO: Requires support for aggregated constants in parser
 // jit!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
+
+jit!(intrinsic_memset, intrinsic_memset, None, &["foo"], 10);
+
+jit!(
+    intrinsic_memset_dbg,
+    intrinsic_memset,
+    Some("dbg"),
+    &["foo"],
+    10
+);
+
+jit!(
+    intrinsic_memset_opt,
+    intrinsic_memset,
+    Some("opt"),
+    &["foo"],
+    10
+);
