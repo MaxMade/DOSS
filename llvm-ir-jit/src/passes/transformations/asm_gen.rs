@@ -2299,7 +2299,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             );
 
             // Find symbol associated with function
-            let mut asm_global_symbol = self.global_symbols.take(identifier).unwrap();
+            let mut asm_global_symbol = self.global_symbols.get(identifier).unwrap().clone();
             *asm_global_symbol.initializer_mut() =
                 self.resolve_lir_operand(lir_global_symbol.initializer());
 
