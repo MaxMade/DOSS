@@ -729,3 +729,27 @@ jit!(
     &["foo"],
     0
 );
+
+jit!(
+    jitty_proc_fs_lookup,
+    jitty_proc_fs_lookup,
+    None::<&str>,
+    &[],
+    0
+);
+
+jit!(
+    jitty_proc_fs_lookup_dbg,
+    jitty_proc_fs_lookup,
+    Some("dbg"),
+    &[],
+    0
+);
+
+jit!(
+    jitty_proc_fs_lookup_opt,
+    jitty_proc_fs_lookup,
+    Some("opt"),
+    &[],
+    0
+);
