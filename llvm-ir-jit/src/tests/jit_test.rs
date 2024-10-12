@@ -705,3 +705,27 @@ jit!(main_nested_call, main_nested_call, None::<&str>, &[], 5);
 jit!(main_nested_call_dbg, main_nested_call, Some("dbg"), &[], 5);
 
 jit!(main_nested_call_opt, main_nested_call, Some("opt"), &[], 5);
+
+jit!(
+    jitty_struct_thread,
+    jitty_struct_thread,
+    None::<&str>,
+    &["foo"],
+    0
+);
+
+jit!(
+    jitty_struct_thread_dbg,
+    jitty_struct_thread,
+    Some("dbg"),
+    &["foo"],
+    0
+);
+
+jit!(
+    jitty_struct_thread_opt,
+    jitty_struct_thread,
+    Some("opt"),
+    &["foo"],
+    0
+);
