@@ -1961,7 +1961,7 @@ impl<A: Allocator> GenericAssembler<A> {
         // Resolve operands
         let src = add.get_src().unwrap();
         let dst = add.get_dst().unwrap();
-        let size = src.size();
+        let size = dst.size();
         let (rex, prefix, modrm, sib, displacement, mut immediate) =
             self.assemble_binary_operands(src, dst, Some(0));
 
