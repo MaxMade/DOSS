@@ -1089,13 +1089,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
 
                                     if value < min {
                                         (
-                                            Some(AsmImmediate::smallest_imm(min)),
-                                            Some(AsmImmediate::smallest_imm(value - min)),
+                                            Some(AsmImmediate::Immediate64(min)),
+                                            Some(AsmImmediate::Immediate64(value - min)),
                                         )
                                     } else if value > max {
                                         (
-                                            Some(AsmImmediate::smallest_imm(max)),
-                                            Some(AsmImmediate::smallest_imm(value - max)),
+                                            Some(AsmImmediate::Immediate64(max)),
+                                            Some(AsmImmediate::Immediate64(value - max)),
                                         )
                                     } else {
                                         (Some(displacement), None)
