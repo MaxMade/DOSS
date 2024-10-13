@@ -1,0 +1,134 @@
+//! Calculate definition and use of variables.
+
+//! Definition and use of variables.
+
+use core::marker::PhantomData;
+
+use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
+use alloc::collections::btree_set::Iter;
+use alloc::string::ToString;
+
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
+use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::operand::Operand;
+use crate::instructions::operand::VirtualRegister;
+use crate::instructions::position::Position;
+use crate::jit::JITCompiler;
+use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
+use crate::passes::pass::PassIdentifier;
+
+/// Definition and uses [`Position`]\(s\) for [`VirtualRegister`].
+#[derive(Debug)]
+pub struct DefinitionUses {
+    definition: BTreeMap<VirtualRegister, Position>,
+    uses: BTreeMap<VirtualRegister, BTreeSet<Position>>,
+}
+
+impl DefinitionUses {
+    /// Create a new [`DefinitionUses`] instance.
+    pub fn new() -> Self {
+        Self {
+            definition: BTreeMap::new(),
+            uses: BTreeMap::new(),
+        }
+    }
+
+    /// Get [`Position`] for definition of `virt_reg`.
+    pub fn get_defintions(&self, virt_reg: &VirtualRegister) -> &Position {
+        self.definition.get(virt_reg).unwrap()
+    }
+
+    /// Get [`Position`] for definition of `virt_reg`.
+    pub fn get_uses(&self, virt_reg: &VirtualRegister) -> Iter<Position> {
+        static EMPTY_MAP: BTreeSet<Position> = BTreeSet::new();
+        match self.uses.get(virt_reg) {
+            Some(uses) => uses.iter(),
+            None => EMPTY_MAP.iter(),
+        }
+    }
+
+    fn insert_definition(&mut self, virt_reg: VirtualRegister, position: Position) {
+        self.definition.insert(virt_reg.clone(), position);
+    }
+
+    fn insert_use(&mut self, virt_reg: VirtualRegister, position: Position) {
+        match self.uses.get_mut(&virt_reg) {
+            Some(uses) => {
+                uses.insert(position);
+            }
+            None => {
+                let mut uses = BTreeSet::new();
+                uses.insert(position);
+                self.uses.insert(virt_reg, uses);
+            }
+        }
+    }
+}
+
+/// Pass to construct [`DefinitionUses`]
+#[derive(Debug)]
+pub struct DefinitionUsesPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    allocator: PhantomData<Alloc>,
+    assembler: PhantomData<Asm>,
+}
+
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> DefinitionUsesPass<Alloc, Asm> {
+    /// Create a new DefinitionUses pass.
+    pub fn new() -> Self {
+        Self {
+            allocator: PhantomData,
+            assembler: PhantomData,
+        }
+    }
+}
+
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUsesPass<Alloc, Asm> {
+    fn pass_identifiers(&self) -> &[PassIdentifier] {
+        return &[PassIdentifier::DefUses];
+    }
+
+    fn required_passes(&self) -> &[PassIdentifier] {
+        &[PassIdentifier::Lowering]
+    }
+
+    fn invalidated_passes(&self) -> &[PassIdentifier] {
+        &[]
+    }
+
+    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+        let mut result = BTreeMap::new();
+        for function in jit.lowered_functions.iter() {
+            log::debug!("Running DefinitionUses pass on function '{}'", function.identifier());
+
+            let mut def_uses = DefinitionUses::new();
+            let function_idx = function.get_idx();
+            for basic_block in function.basic_blocks() {
+                let basic_block_id = basic_block.get_id();
+                for instruction in basic_block.instructions() {
+                    let instruction_idx = instruction.get_idx();
+                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+
+                    instruction.for_each_output_operand(|operand| {
+                        if let Operand::VirtualRegister(virt_reg) = operand {
+                            def_uses.insert_definition(virt_reg.clone(), position.clone());
+                        }
+                    });
+
+                    instruction.for_each_input_operand(|operand| {
+                        if let Operand::VirtualRegister(virt_reg) = operand {
+                            def_uses.insert_use(virt_reg.clone(), position.clone());
+                        }
+                    });
+                }
+            }
+
+            result.insert(function.identifier().to_string(), def_uses);
+        }
+
+        jit.def_uses = result;
+        Ok(())
+    }
+}

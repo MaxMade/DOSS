@@ -11,6 +11,7 @@ use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
 use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
 use llvm_ir_jit::jit::JITCompiler;
 use llvm_ir_jit::passes::analysis::cfg::CFGPass;
+use llvm_ir_jit::passes::analysis::def_use::DefinitionUsesPass;
 use llvm_ir_jit::passes::analysis::dfs::DFSPass;
 use llvm_ir_jit::passes::analysis::dom::DomTreePass;
 use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
@@ -134,6 +135,9 @@ fn main() -> process::ExitCode {
 
     let lowering_pass = LoweringPass::new();
     pass_manager.register_pass(lowering_pass);
+
+    let def_uses_pass = DefinitionUsesPass::new();
+    pass_manager.register_pass(def_uses_pass);
 
     let pre_simplification_pass = PreSimplificationPass::new();
     pass_manager.register_pass(pre_simplification_pass);

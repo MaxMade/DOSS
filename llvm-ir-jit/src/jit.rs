@@ -30,6 +30,7 @@ use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::position::Position;
 use crate::passes::analysis::cfg::CFG;
+use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::analysis::dfs::DFS;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
@@ -49,6 +50,9 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
 
     /// List of functions
     pub(crate) lowered_functions: Vec<Function>,
+
+    /// Definition-Uses for each function
+    pub(crate) def_uses: BTreeMap<FunctionIdentifer, DefinitionUses>,
 
     /// CFGs for each function
     pub(crate) cfgs: BTreeMap<FunctionIdentifer, CFG>,
@@ -121,6 +125,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             bitcode,
             lowered_global_symbols,
             lowered_functions,
+            def_uses: BTreeMap::new(),
             cfgs: BTreeMap::new(),
             dfs: BTreeMap::new(),
             doms: BTreeMap::new(),
