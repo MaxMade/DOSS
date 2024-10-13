@@ -40,7 +40,6 @@ use crate::instructions::operand::FunctionSymbol;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
-use crate::instructions::operand::VirtualRegister;
 use crate::instructions::operand::VirtualRegisterIndirect;
 use crate::instructions::or::Or;
 use crate::instructions::phi::Phi;
@@ -1431,11 +1430,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 llvm_ir_parser::parser::codes::opcode::CmpPredicateCodes::ICmpSle => Predicate::SLe,
                                 _ => panic!(),
                             };
-                            // Mark dst as flags register
-                            self.curr_function_mut().mark_as_flag(VirtualRegister::try_from(dst.clone()).unwrap(), predicate.clone());
 
                             // Generate cmp instruction
-                            let mut cmp = Instruction::Cmp(Cmp::new(left_src, right_src, dst, predicate));
+                            let mut cmp = Instruction::Cmp(Cmp::new(left_src, right_src, Some(dst), predicate));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -1466,7 +1463,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
 
                                 // Generate first jmp instruction
-                                let mut jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), condition, Predicate::True));
+                                let mut jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(true_label), Some(condition), Predicate::True));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -1923,7 +1920,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     .allocate_virtual_register(arch::WORD_SIZE as u32));
 
                                 // Generate cmp instruction
-                                let mut cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), dst.clone(), Predicate::Eq));
+                                let mut cmp = Instruction::Cmp(Cmp::new(left_src.clone(), right_src.clone(), Some(dst.clone()), Predicate::Eq));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
@@ -1935,7 +1932,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
 
                                 // Generate jmp instruction
                                 let label = basic_block_id_to_label.get(&basic_block_id).unwrap().clone();
-                                let mut jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(label), dst, Predicate::Eq ));
+                                let mut jmp = Instruction::Jmp(Jmp::new_conditional(Operand::Label(label), Some(dst), Predicate::Eq ));
                                 log::trace!(
                                     "Lowered '{}' to '{}'",
                                     instruction,
