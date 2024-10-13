@@ -49,6 +49,10 @@ struct Cli {
     #[clap(short, long, action = clap::ArgAction::Count)]
     verbose: u8,
 
+    /// Run passes but do not JIT compile code.
+    #[clap(long, value_parser, value_name = "dry-run")]
+    dry_run: bool,
+
     /// Ignore metadata.
     #[clap(long, value_parser, value_name = "ignore-metadata")]
     ignore_metadata: bool,
@@ -313,12 +317,17 @@ fn main() -> process::ExitCode {
     }
 
     // Prepare JIT
-    let exit_code = match jit.run(args.iter().map(|arg| arg.as_str())) {
-        Ok(exit_code) => exit_code,
-        Err(err) => {
-            log::error!("Unable to invoke JIT compiler: {}", err);
-            return process::ExitCode::from(ExitCode::FAILURE);
-        }
-    };
-    process::ExitCode::from(exit_code as u8)
+    let dry_run = cli.dry_run;
+    if dry_run {
+        return process::ExitCode::SUCCESS;
+    } else {
+        let exit_code = match jit.run(args.iter().map(|arg| arg.as_str())) {
+            Ok(exit_code) => exit_code,
+            Err(err) => {
+                log::error!("Unable to invoke JIT compiler: {}", err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+        return process::ExitCode::from(exit_code as u8);
+    }
 }
