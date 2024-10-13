@@ -185,7 +185,7 @@ impl BasicBlock {
     /// Instruction at the end of each basic block.
     ///
     /// # Caution
-    /// This function will **not** update the position nubmering. An explicit call of
+    /// This function will **not** update the position numbering. An explicit call of
     /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
     /// [`Self::update_position_numbers`] is necessary.
     ///
@@ -224,6 +224,55 @@ impl BasicBlock {
         }
 
         self.instructions.insert(offset - 1, instruction)
+    }
+
+    /// Replace instruction of basic block
+    ///
+    /// # Safety
+    /// This functions allows to upate the last instruction of the basic block which typically
+    /// refer to its terminator instruction. Some passes rely on the existance of a terminator
+    /// Instruction at the end of each basic block.
+    ///
+    /// # Caution
+    /// This function will **not** update the position numbering. An explicit call of
+    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
+    /// [`Self::update_position_numbers`] is necessary.
+    ///
+    /// # Panics
+    /// - If the associated function index (`[FunctionIndex`]) of `self` does not match
+    /// `position.function()`, `panic!` will be triggered.
+    /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
+    /// `position.basic_block()`, `panic!` will be triggered.
+    /// - If `position.get_instruction()` equals `self.label.get_idx()` or the
+    /// [`InstructionIndex`](crate::instructions::instruction::InstructionIndex)
+    /// is out of bounds, `panic!` will be triggered.
+    pub fn replace_instruction(&mut self, position: Position, instruction: Instruction) {
+        if self.function != position.function() {
+            panic!(
+                "Position does not target correct function (Expected: {}, Got: {})!",
+                self.function,
+                position.function()
+            );
+        }
+
+        if self.id != position.basic_block() {
+            panic!(
+                "Position does not target correct basic block (Expected: {}, Got: {})!",
+                self.id,
+                position.basic_block()
+            );
+        }
+
+        let offset = usize::from(position.instruction());
+        if offset == 0 || offset > self.instructions.len() {
+            panic!(
+                "Instruction index of position is out of bounds (Expected: [1 - {}], Got: {})!",
+                self.instructions.len(),
+                offset
+            );
+        }
+
+        self.instructions[offset - 1] = instruction;
     }
 
     /// Append instruction to basic block

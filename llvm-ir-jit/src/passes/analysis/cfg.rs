@@ -162,7 +162,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
                             cfg.add_edge(from_bb_id, to_bb_id);
                         };
 
-                        if let Some(_) = &jmp.get_condition() {
+                        if let Some(_) = &jmp.get_predicate() {
                             let next_bb = basic_blocks_iter.peek().unwrap();
                             let to_bb_id = next_bb.get_id();
                             log::trace!("{} -> {}", from_bb_id, to_bb_id);

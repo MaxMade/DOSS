@@ -949,65 +949,25 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             }
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
-                            let (condition, left_src, right_src) =
-                                if matches!(lir_cmp.get_left_src(), LirOperand::Immediate(_)) {
-                                    let left_src = self.resolve_lir_operand(lir_cmp.get_left_src());
-                                    let right_src =
-                                        self.resolve_lir_operand(lir_cmp.get_right_src());
-                                    let condition = match Self::resolve_static_lir_predicate(
-                                        *lir_cmp.get_predicate(),
-                                    ) {
-                                        AsmCondition::A => AsmCondition::B,
-                                        AsmCondition::AE => AsmCondition::BE,
-                                        AsmCondition::B => AsmCondition::A,
-                                        AsmCondition::BE => AsmCondition::AE,
-                                        AsmCondition::E => AsmCondition::E,
-                                        AsmCondition::NE => AsmCondition::NE,
-                                        AsmCondition::G => AsmCondition::L,
-                                        AsmCondition::GE => AsmCondition::LE,
-                                        AsmCondition::L => AsmCondition::G,
-                                        AsmCondition::LE => AsmCondition::GE,
-                                        AsmCondition::NG => todo!(),
-                                        AsmCondition::NGE => todo!(),
-                                        AsmCondition::NL => todo!(),
-                                        AsmCondition::NLE => todo!(),
-                                        AsmCondition::C => todo!(),
-                                        AsmCondition::NC => todo!(),
-                                        AsmCondition::ECXZ => todo!(),
-                                        AsmCondition::RCXZ => todo!(),
-                                        AsmCondition::NO => todo!(),
-                                        AsmCondition::NP => todo!(),
-                                        AsmCondition::NS => todo!(),
-                                        AsmCondition::NZ => todo!(),
-                                        AsmCondition::O => todo!(),
-                                        AsmCondition::PE => todo!(),
-                                        AsmCondition::PO => todo!(),
-                                        AsmCondition::S => todo!(),
-                                        AsmCondition::Z => todo!(),
-                                    };
-                                    (condition, right_src, left_src)
-                                } else {
-                                    let left_src = self.resolve_lir_operand(lir_cmp.get_left_src());
-                                    let right_src =
-                                        self.resolve_lir_operand(lir_cmp.get_right_src());
-                                    let condition = Self::resolve_static_lir_predicate(
-                                        *lir_cmp.get_predicate(),
-                                    );
-                                    (condition, left_src, right_src)
-                                };
+                            let left_src = self.resolve_lir_operand(lir_cmp.get_left_src());
+                            let right_src = self.resolve_lir_operand(lir_cmp.get_right_src());
+                            let condition =
+                                Self::resolve_static_lir_predicate(*lir_cmp.get_predicate());
 
                             let mut asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
                             asm_cmp.set_debug_loc(lir_cmp.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_cmp);
 
-                            let mut dst = self.resolve_lir_operand(lir_cmp.get_dst());
-                            if let AsmOperand::Register(dst) = &mut dst {
-                                *dst = dst.resize(1);
-                            };
-                            let mut asm_setcc =
-                                AsmInstruction::SetCC(AsmSetCC::new(condition, dst));
-                            asm_setcc.set_debug_loc(lir_cmp.get_debug_loc().cloned());
-                            asm_basic_block.append_instruction(asm_setcc);
+                            if let Some(dst) = lir_cmp.get_dst() {
+                                let mut dst = self.resolve_lir_operand(dst);
+                                if let AsmOperand::Register(dst) = &mut dst {
+                                    *dst = dst.resize(1);
+                                };
+                                let mut asm_setcc =
+                                    AsmInstruction::SetCC(AsmSetCC::new(condition, dst));
+                                asm_setcc.set_debug_loc(lir_cmp.get_debug_loc().cloned());
+                                asm_basic_block.append_instruction(asm_setcc);
+                            }
                         }
                         crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
                             let target = self.resolve_lir_operand(&lir_jmp.get_target());
@@ -1134,6 +1094,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     let displacement = mem_displacement + lea_displacement;
                                     let displacement = AsmImmediate::smallest_imm(displacement);
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(*size, *mem_base, displacement));
+
                                     AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 (AsmOperand::Register(reg), None, _, lea_displacement) => {

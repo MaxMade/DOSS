@@ -2,16 +2,23 @@
 
 use core::marker::PhantomData;
 
+use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
+use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::instructions::add::Add;
+use crate::instructions::cmp::Cmp;
+use crate::instructions::function::FunctionIdentifer;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
+use crate::instructions::jmp::Jmp;
 use crate::instructions::operand::Immediate;
 use crate::instructions::operand::Operand;
+use crate::instructions::operand::VirtualRegister;
 use crate::instructions::position::Position;
 use crate::instructions::push::Push;
 use crate::instructions::sub::Sub;
@@ -21,13 +28,15 @@ use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
+use crate::passes::patching::Replacement;
 use crate::passes::patching::Update;
 
 /// Early simplication pass operating on lowered intermediate representation.
 #[derive(Debug)]
 pub struct PreSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     patching: Patching,
-    allocaotor: PhantomData<Asm>,
+    stale_virt_regs: BTreeMap<FunctionIdentifer, BTreeSet<VirtualRegister>>,
+    allocator: PhantomData<Asm>,
     assembler: PhantomData<Alloc>,
 }
 
@@ -36,7 +45,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
     pub fn new() -> Self {
         Self {
             patching: Patching::new(),
-            allocaotor: PhantomData,
+            stale_virt_regs: BTreeMap::new(),
+            allocator: PhantomData,
             assembler: PhantomData,
         }
     }
@@ -96,6 +106,78 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
             }
         }
     }
+
+    fn simplify_jumps(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+        for function in jit.lowered_functions.iter() {
+            let mut stale_virt_regs = BTreeSet::new();
+
+            let function_idx = function.get_idx();
+            let def_uses = jit.def_uses.get(function.identifier()).unwrap();
+            for basic_block in function.basic_blocks() {
+                let basic_block_id = basic_block.get_id();
+                let mut instruction_iter = basic_block.instructions().peekable();
+                while let Some(instruction) = instruction_iter.next() {
+                    let instruction_idx = instruction.get_idx();
+                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+
+                    // Found cmp intruction
+                    if let Instruction::Cmp(cmp) = instruction {
+                        // Found a following jmp instruction
+                        if let Some(Instruction::Jmp(jmp)) = instruction_iter.peek() {
+                            let next_instruction_idx = jmp.get_idx();
+                            let next_position =
+                                Position::new(function_idx, basic_block_id, next_instruction_idx);
+
+                            // Found cmp instruction with destination operand
+                            if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
+                                let mut uses = def_uses.get_uses(dst);
+                                // Found cmp instruction with destination operand and uses
+                                if let Some(next_use) = uses.next() {
+                                    // Found exclusive cmp/jmp pair
+                                    if *next_use == next_position && uses.next() == None {
+                                        // Replace cmp instruction
+                                        let updated_cmp = Instruction::Cmp(Cmp::new(
+                                            cmp.get_left_src().clone(),
+                                            cmp.get_right_src().clone(),
+                                            None,
+                                            *cmp.get_predicate(),
+                                        ));
+                                        self.patching.add_update(Update::Replacement(
+                                            Replacement::new(position, updated_cmp),
+                                        ));
+
+                                        // Replace jmp instruction
+                                        let updated_jmp = Instruction::Jmp(Jmp::new_conditional(
+                                            jmp.get_target().clone(),
+                                            None,
+                                            *cmp.get_predicate(),
+                                        ));
+                                        self.patching.add_update(Update::Replacement(
+                                            Replacement::new(next_position, updated_jmp),
+                                        ));
+
+                                        stale_virt_regs.insert(dst.clone());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            self.stale_virt_regs
+                .insert(function.identifier().to_string(), stale_virt_regs);
+        }
+    }
+
+    fn cleanup_stale_virt_regs(&self, jit: &mut JITCompiler<Alloc, Asm>) {
+        for function in jit.lowered_functions.iter_mut() {
+            let stale_virt_regs = self.stale_virt_regs.get(function.identifier()).unwrap();
+            for stale_virt_reg in stale_virt_regs {
+                function.free_virtual_register(stale_virt_reg);
+            }
+        }
+    }
 }
 
 impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
@@ -114,11 +196,19 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
-        log::debug!("Apply early simplifications to lowered intermediate representation");
+        log::info!("Running {}", PassIdentifier::PreSimplification);
+
+        log::debug!("Move additional parameters to the stack");
         self.move_additional_params_to_stack(jit);
 
-        log::debug!("Apply updates to finialize pre-simplification pass");
+        log::debug!("Simplify jumps");
+        self.simplify_jumps(jit);
+
+        log::debug!("Apply prior updates");
         self.patching.apply_updates(jit);
+
+        log::debug!("Remove now unused virtual registers");
+        self.cleanup_stale_virt_regs(jit);
 
         Ok(())
     }
