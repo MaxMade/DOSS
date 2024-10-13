@@ -58,6 +58,8 @@ pub enum PassIdentifier {
     DFS,
     /// Analysis pass to construct Dominator Tree.
     DOM,
+    /// Analysis pass to find definition and uses.
+    DefUses,
     /// Analysis pass to identify loops
     Loops,
     /// Analysis pass to identify lifetime of variables
@@ -83,6 +85,7 @@ impl Display for PassIdentifier {
             PassIdentifier::DCE => write!(f, "Dead Code Elimination"),
             PassIdentifier::DFS => write!(f, "Depth-First-Search"),
             PassIdentifier::DOM => write!(f, "Dominator Analysis"),
+            PassIdentifier::DefUses => write!(f, "Definition/Uses Analysis"),
             PassIdentifier::Loops => write!(f, "Loops Analysis"),
             PassIdentifier::Lifetime => write!(f, "Lifetime Analysis"),
             PassIdentifier::Intrinsics => write!(f, "Intrinsics Transformation"),
