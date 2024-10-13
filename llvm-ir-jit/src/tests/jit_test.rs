@@ -11,6 +11,7 @@ use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::jit::JITCompiler;
 use crate::passes::analysis::cfg::CFGPass;
+use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfs::DFSPass;
 use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::lifetime::LifetimePass;
@@ -88,6 +89,9 @@ macro_rules! jit {
 
             let lowering_pass = LoweringPass::new();
             pass_manager.register_pass(lowering_pass);
+
+            let def_uses_pass = DefinitionUsesPass::new();
+            pass_manager.register_pass(def_uses_pass);
 
             let pre_simplification_pass = PreSimplificationPass::new();
             pass_manager.register_pass(pre_simplification_pass);

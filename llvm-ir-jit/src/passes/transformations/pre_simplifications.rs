@@ -106,18 +106,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     }
 
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[PassIdentifier::Lowering]
+        &[PassIdentifier::Lowering, PassIdentifier::DefUses]
     }
 
     fn invalidated_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[]
+        &[PassIdentifier::DefUses]
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         log::debug!("Apply early simplifications to lowered intermediate representation");
-        self.move_additional_params_to_stack(jit);
-
-        log::debug!("Move addtional parameters onto stack");
         self.move_additional_params_to_stack(jit);
 
         log::debug!("Apply updates to finialize pre-simplification pass");
