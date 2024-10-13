@@ -28,15 +28,14 @@ impl Display for Jmp {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        if let Some(condition) = &self.condition {
-            assert!(self.predicate.is_some());
-            write!(
-                f,
-                "j{} {} (using {})",
-                self.predicate.unwrap(),
-                self.target,
-                condition
-            )
+        if let Some(predicate) = &self.predicate {
+            write!(f, "j{} {}", predicate, self.target,)?;
+
+            if let Some(condition) = &self.condition {
+                write!(f, " (using {})", condition)?;
+            }
+
+            Ok(())
         } else {
             assert!(self.predicate.is_none());
             write!(f, "jmp {}", self.target)
@@ -59,13 +58,13 @@ impl Jmp {
     /// Create a new lowered, unconditional `Jmp` instruction.
     pub const fn new_conditional(
         target: Operand,
-        condition: Operand,
+        condition: Option<Operand>,
         predicate: Predicate,
     ) -> Self {
         Self {
             idx: InstructionIndex::new(0),
             target,
-            condition: Some(condition),
+            condition,
             predicate: Some(predicate),
             debug_loc: None,
         }

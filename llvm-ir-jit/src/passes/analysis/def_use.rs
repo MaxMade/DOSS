@@ -101,7 +101,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
     fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
         let mut result = BTreeMap::new();
         for function in jit.lowered_functions.iter() {
-            log::debug!("Running DefinitionUses pass on function '{}'", function.identifier());
+            log::debug!(
+                "Running DefinitionUses pass on function '{}'",
+                function.identifier()
+            );
 
             let mut def_uses = DefinitionUses::new();
             let function_idx = function.get_idx();

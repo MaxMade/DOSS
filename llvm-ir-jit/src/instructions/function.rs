@@ -18,7 +18,6 @@ use crate::instructions::operand::LocalSymbol;
 use crate::instructions::operand::PhysicalRegister;
 use crate::instructions::operand::VirtualRegister;
 use crate::instructions::position::Position;
-use crate::instructions::predicate::Predicate;
 
 use crate::instructions::instruction::LoweredInstruction;
 
@@ -58,7 +57,6 @@ pub struct Function {
     virt_regs: Vec<VirtualRegister>,
     parameter_virt_regs: Vec<Option<VirtualRegister>>,
     parameter_phys_regs: Vec<Option<PhysicalRegister>>,
-    predicate_virt_regs: BTreeMap<VirtualRegister, Predicate>,
     labels: Vec<Label>,
     spill_slots: BTreeMap<PhysicalRegister, LocalSymbol>,
 
@@ -129,7 +127,6 @@ impl Function {
             virt_regs: Vec::new(),
             parameter_virt_regs: Vec::new(),
             parameter_phys_regs: Vec::new(),
-            predicate_virt_regs: BTreeMap::new(),
             labels: Vec::new(),
             basic_blocks: alloc::vec![BasicBlock::ENTRY.clone(), BasicBlock::EXIT.clone()],
             spill_slots: BTreeMap::new(),
@@ -221,6 +218,13 @@ impl Function {
 
         self.virt_regs.push(virt_reg);
         self.virt_regs.last().unwrap().clone()
+    }
+
+    /// Remove *unused* [`VirtualRegister`].
+    pub fn free_virtual_register(&mut self, virt_reg: &VirtualRegister) {
+        self.virt_regs.retain(|element| element != virt_reg);
+        self.parameter_virt_regs
+            .retain(|element| !matches!(element, Some(element) if element == virt_reg));
     }
 
     /// Allocate a new `Label` in the scope of the current function.
@@ -352,18 +356,6 @@ impl Function {
     /// Iterate over every physical register used to store a parameter.
     pub fn phys_parameter_iter(&self) -> Iter<'_, Option<PhysicalRegister>> {
         self.parameter_phys_regs.iter()
-    }
-
-    /// Mark `virt_reg` als flags register for `predicate`.
-    pub fn mark_as_flag(&mut self, virt_reg: VirtualRegister, predicate: Predicate) {
-        if let Some(_) = self.predicate_virt_regs.insert(virt_reg, predicate) {
-            panic!("Same virtual register must not be associated with two different predicates");
-        }
-    }
-
-    /// Get [`Predicate`] for `virt_reg` (if it is a flags register).
-    pub fn get_flag(&mut self, virt_reg: &VirtualRegister) -> Option<Predicate> {
-        self.predicate_virt_regs.get(&virt_reg).cloned()
     }
 
     /// Get an (mutable) iterator over all basic_blocks in programm order (including

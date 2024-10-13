@@ -213,7 +213,16 @@ impl Patching {
                         basic_block.insert_instruction(position, insertion.instruction.clone());
                         offset += 1;
                     }
-                    Update::Replacement(_) => todo!(),
+                    Update::Replacement(replacement) => {
+                        let position = position + offset;
+                        log::trace!(
+                            "Replacing using '{}' at {} (offset: {})",
+                            replacement.instruction,
+                            position,
+                            offset
+                        );
+                        basic_block.replace_instruction(position, replacement.instruction.clone());
+                    }
                 };
 
                 // Update prior position

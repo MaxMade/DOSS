@@ -17,8 +17,8 @@ pub struct Cmp {
     left_src: Operand,
     /// Right source operand.
     right_src: Operand,
-    /// Destination operand.
-    dst: Operand,
+    /// Optional destination operand.
+    dst: Option<Operand>,
     /// Predicate
     predicate: Predicate,
 
@@ -30,22 +30,51 @@ impl Display for Cmp {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(
-            f,
-            "cmp {}, {} ({})",
-            self.left_src, self.right_src, self.dst
-        )
+
+        write!(f, "cmp {}, {}", self.left_src, self.right_src,)?;
+
+        if let Some(dst) = &self.dst {
+            write!(f, " (using {})", dst)?;
+        }
+
+        Ok(())
     }
 }
 
 impl Cmp {
-    /// Create a new lowered `Add` instruction.
+    /// Create a new lowered `Cmp` instruction.
     pub const fn new(
         left_src: Operand,
         right_src: Operand,
-        dst: Operand,
+        dst: Option<Operand>,
         predicate: Predicate,
     ) -> Self {
+        if let Operand::Immediate(_) = left_src {
+            let predicate = match predicate {
+                Predicate::True => Predicate::True,
+                Predicate::False => Predicate::False,
+                Predicate::Eq => Predicate::Eq,
+                Predicate::Ne => Predicate::Ne,
+                Predicate::SGt => Predicate::SLt,
+                Predicate::SGe => Predicate::SLe,
+                Predicate::SLt => Predicate::SGt,
+                Predicate::SLe => Predicate::SGe,
+                Predicate::UGt => Predicate::ULt,
+                Predicate::UGe => Predicate::ULe,
+                Predicate::ULt => Predicate::UGt,
+                Predicate::ULe => Predicate::UGe,
+            };
+
+            return Self {
+                idx: InstructionIndex::new(0),
+                left_src: right_src,
+                right_src: left_src,
+                dst,
+                predicate,
+                debug_loc: None,
+            };
+        }
+
         Self {
             idx: InstructionIndex::new(0),
             left_src,
@@ -67,12 +96,12 @@ impl Cmp {
     }
 
     /// Get destination [`Operand`].
-    pub fn get_dst(&self) -> &Operand {
-        &self.dst
+    pub fn get_dst(&self) -> Option<&Operand> {
+        self.dst.as_ref()
     }
 
     /// Set destination [`Operand`].
-    pub fn set_dst(&mut self, dst: Operand) {
+    pub fn set_dst(&mut self, dst: Option<Operand>) {
         self.dst = dst;
     }
 
@@ -126,7 +155,9 @@ impl LoweredInstruction for Cmp {
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
-        f(&self.dst);
+        if let Some(dst) = &self.dst {
+            f(dst);
+        }
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
@@ -137,6 +168,8 @@ impl LoweredInstruction for Cmp {
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        f(&mut self.dst);
+        if let Some(dst) = &mut self.dst {
+            f(dst);
+        }
     }
 }
