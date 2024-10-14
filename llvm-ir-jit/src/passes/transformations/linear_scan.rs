@@ -151,15 +151,77 @@ impl Interval {
     }
 
     /// Split [`lifetime`] before `position`.
-    pub fn split_before(&mut self, position: Position) -> Self {
-        let lifetime = self.lifetime.split_before(position);
-        Self {
-            virt_reg: self.virt_reg.clone(),
-            phys_reg: None,
-            lifetime,
+    pub fn split_before(function: &Function, interval: Self, position: Position) -> (Self, Self) {
+        let ranges = interval.ranges();
+        let accesses = interval.lifetime.accesses();
+
+        let mut before = Self {
+            virt_reg: interval.virt_reg.clone(),
             move_to_mem: None,
             move_from_mem: None,
+            phys_reg: interval.phys_reg.clone(),
+            lifetime: Lifetime::new(Operand::VirtualRegister(interval.virt_reg.clone())),
+        };
+
+        let mut after = Self {
+            virt_reg: interval.virt_reg.clone(),
+            move_to_mem: None,
+            move_from_mem: None,
+            phys_reg: None,
+            lifetime: Lifetime::new(Operand::VirtualRegister(interval.virt_reg.clone())),
+        };
+
+        // Sanity Check #1
+        if let Some(first) = ranges.first() {
+            if position <= first.get_from() {
+                panic!("Position can not be before first range");
+            }
         }
+        // Sanity Check #2
+        if let Some(last) = ranges.last() {
+            if position > last.get_to() {
+                panic!("Position can not be after last range");
+            }
+        }
+
+        let mut splitting_point = position.clone();
+        for range in ranges.iter() {
+            if position < range.get_from() {
+                before.lifetime.add_range(range.clone());
+            } else if range.get_to() < position {
+                after.lifetime.add_range(range.clone());
+            } else {
+                // Try to find suitable splitting pointer: (min, max]
+                let basic_block = function.basic_block_by_position(position);
+                splitting_point = match accesses
+                    .iter()
+                    .filter(|access| {
+                        access.basic_block() == basic_block.get_id() && **access >= position
+                    })
+                    .min()
+                {
+                    Some(point) => point.clone(),
+                    None => basic_block.last_position(),
+                };
+            }
+
+            before
+                .lifetime
+                .add_range(Range::new(range.get_from(), position - 1usize));
+            after
+                .lifetime
+                .add_range(Range::new(splitting_point, range.get_to()));
+        }
+
+        for access in accesses {
+            match access.cmp(&splitting_point) {
+                Ordering::Less => before.lifetime.add_access(access.clone()),
+                Ordering::Equal => { /* Nothing to do here! */ }
+                Ordering::Greater => after.lifetime.add_access(access.clone()),
+            }
+        }
+
+        (before, after)
     }
 }
 
@@ -242,8 +304,53 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     }
 
     fn linear_scan(&mut self, lifetimes: &Lifetimes, func: &mut Function) {
+        // Step 0 for Linear Scan: Prepare register hints
+        let mut hints = BTreeMap::new();
+        for basic_block in func.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                if let Instruction::Call(call) = instruction {
+                    // Step 0.1 for Linear Scan: Hint for parameters
+                    assert!(call.get_parameters().len() <= arch::INSTRUCTION_PARAM_REGS.len());
+                    for (parameter, phys_reg) in call
+                        .get_parameters()
+                        .zip(arch::INSTRUCTION_PARAM_REGS.iter())
+                    {
+                        match parameter {
+                            Operand::VirtualRegister(virt_reg) => {
+                                hints.insert(virt_reg.clone(), *phys_reg)
+                            }
+                            _ => panic!(),
+                        };
+                    }
+
+                    // Step 0.2 for Linear Scan: Hint for return value
+                    if let Some(dst) = call.get_dst() {
+                        match dst {
+                            Operand::VirtualRegister(virt_reg) => {
+                                hints.insert(
+                                    virt_reg.clone(),
+                                    arch::INSTRUCTION_RET_VAL_REGS[0].clone(),
+                                );
+                            }
+                            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                                hints.insert(
+                                    virt_reg_a.clone(),
+                                    arch::INSTRUCTION_RET_VAL_REGS[0].clone(),
+                                );
+                                hints.insert(
+                                    virt_reg_b.clone(),
+                                    arch::INSTRUCTION_RET_VAL_REGS[1].clone(),
+                                );
+                            }
+                            _ => panic!(),
+                        };
+                    }
+                }
+            }
+        }
+
         // Step 1 for Linear Scan: Prepare the required sets
-        log::debug!("Step 1 for Linear Scan: Prepare initial sets");
+        log::trace!("Step 1 for Linear Scan: Prepare initial sets");
 
         // Unhandled intervals start after position
         let mut unhandled: VecDeque<Interval> = VecDeque::new();
@@ -256,15 +363,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     .clone(),
             );
             if let Some(pos) = func.get_pos_of_virt_parameter(virt_reg.clone()) {
-                let parameter_phys_regs = [
-                    PhysicalRegister::RDI,
-                    PhysicalRegister::RSI,
-                    PhysicalRegister::RDX,
-                    PhysicalRegister::RCX,
-                    PhysicalRegister::R8,
-                    PhysicalRegister::R9,
-                ];
-                it.phys_reg = parameter_phys_regs.get(pos).map(|phys_reg| *phys_reg);
+                it.phys_reg = arch::INSTRUCTION_PARAM_REGS
+                    .get(pos)
+                    .map(|phys_reg| *phys_reg);
             }
 
             // Skip every empty interval (e.g. as result of different optimization passes)
@@ -291,13 +392,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         let mut handled: VecDeque<Interval> = VecDeque::new();
 
         // Step 2 for Linear Scan: Iterate over all unhandled intervals
-        log::debug!("Step 2 for Linear Scan: Iterate over all unhandled intervals");
+        log::trace!("Step 2 for Linear Scan: Iterate over all unhandled intervals");
         while let Some(mut current) = unhandled.pop_front() {
             log::trace!("Step 2 for Linear Scan: Handling interval {}", current);
             let position = current.min_position();
 
             // Step 2.1 for Linear Scan: Check for intervals in active that are handled or inactive:
-            log::debug!("Step 2.1 for Linear Scan: Check for active intervals which are handled or inactive");
+            log::trace!("Step 2.1 for Linear Scan: Check for active intervals which are handled or inactive");
             let mut updated_active = VecDeque::new();
             while let Some(interval) = active.pop_front() {
                 // Step 2.1.1 for Linear Scan: If an interval within active ends before the current position, move
@@ -329,7 +430,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             active = updated_active;
 
             // Step 2.2 for Linear Scan: Check for intervals in inactive that are handled or active:
-            log::debug!("Step 2.2 for Linear Scan: Check for inactive intervals which are handled or active");
+            log::trace!("Step 2.2 for Linear Scan: Check for inactive intervals which are handled or active");
             let mut updated_inactive = VecDeque::new();
             while let Some(interval) = inactive.pop_front() {
                 // Step 2.2.1 for Linear Scan: If an interval within inactive ends before the current position, move
@@ -361,16 +462,16 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             inactive = updated_inactive;
 
             // Step 3 for Linear Scan: Try to allocate free register
-            log::debug!("Step 3 for Linear Scan: Try to allocate free register");
+            log::trace!("Step 3 for Linear Scan: Try to allocate free register");
             if let Some(phys_reg) = &current.phys_reg {
-                log::debug!(
+                log::trace!(
                     "Step 3 for Linear Scan: Physical register {} for {} already assigned!",
                     phys_reg,
                     current.virt_reg
                 );
 
                 // Step 4 for Linear Scan: Add current to active set
-                log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
+                log::trace!("Step 4 for Linear Scan: Re-add {} to active set", current);
                 active.push_back(current);
                 active.make_contiguous().sort();
                 continue;
@@ -379,25 +480,26 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             // Step 3.1 for Linear Scan: Calculate free-until-position of each physical register
             //
             // IMPORTANT: The order of the `free_until_pos` is determined by the
-            // calling convention: Preserved registers first and scratch registers second!
+            // calling convention!
             let mut free_until_pos = vec![
-                // Preserved registers
-                RegisterPosition::new(PhysicalRegister::RBX, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R12, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R13, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R14, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R15, Position::MAX),
                 // Scratch registers
                 RegisterPosition::new(PhysicalRegister::RAX, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R10, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R11, Position::MAX),
                 RegisterPosition::new(PhysicalRegister::RDI, Position::MAX), // Parameter 0
                 RegisterPosition::new(PhysicalRegister::RSI, Position::MAX), // Parameter 1
                 RegisterPosition::new(PhysicalRegister::RDX, Position::MAX), // Parameter 2
                 RegisterPosition::new(PhysicalRegister::RCX, Position::MAX), // Parameter 3
                 RegisterPosition::new(PhysicalRegister::R8, Position::MAX),  // Parameter 4
                 RegisterPosition::new(PhysicalRegister::R9, Position::MAX),  // Parameter 5
+                RegisterPosition::new(PhysicalRegister::R10, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R11, Position::MAX),
+                // Preserved registers
+                RegisterPosition::new(PhysicalRegister::RBX, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R12, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R13, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R14, Position::MAX),
+                RegisterPosition::new(PhysicalRegister::R15, Position::MAX),
             ];
+            // TODO: Shuffle Vector ;-)
 
             // Step 3.2 for Linear Scan: If a register is already assigned to an active interval, it must be
             // excluded from the allocation decision. This is represented by a free-until-position of 0.
@@ -431,10 +533,64 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 }
             }
 
-            let reg = free_until_pos.iter().max().unwrap();
-            if reg.position == Position::MIN {
+            let (reg, hint) = match hints.get(&current.virt_reg) {
+                Some(phys_reg) => {
+                    let reg = free_until_pos
+                        .iter()
+                        .find(|reg_pos| reg_pos.phys_reg == *phys_reg)
+                        .unwrap();
+                    (reg, true)
+                }
+                None => {
+                    let reg = free_until_pos.iter().max().unwrap();
+                    (reg, false)
+                }
+            };
+            if reg.position != Position::MAX && hint {
+                let it = if let Some(idx) = active
+                    .iter()
+                    .position(|element| element.phys_reg.unwrap() == reg.phys_reg)
+                {
+                    active.remove(idx).unwrap()
+                } else if let Some(idx) = inactive
+                    .iter()
+                    .position(|element| element.phys_reg.unwrap() == reg.phys_reg)
+                {
+                    inactive.remove(idx).unwrap()
+                } else {
+                    panic!();
+                };
                 log::trace!(
-                    "Step 3.4.1 for Linear Scan: No physical registers available for {} in line {}",
+                    "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
+                    it,
+                    current.min_position()
+                );
+                let (mut it_first, mut it_second) =
+                    Interval::split_before(func, it, current.min_position());
+
+                let spill_slot =
+                    func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
+
+                assert!(it_first.move_to_mem.is_none());
+                it_first.move_to_mem = Some(spill_slot.clone());
+                assert!(it_second.move_to_mem.is_none());
+                it_second.move_from_mem = Some(spill_slot.clone());
+
+                unhandled.push_back(it_first);
+                unhandled.push_back(it_second);
+                unhandled.make_contiguous().sort();
+
+                current.phys_reg = Some(reg.phys_reg);
+
+                log::trace!(
+                    "Step 3.4.1 for Linear Scan: Physical registers {} for {} in line {}",
+                    reg.phys_reg,
+                    current.virt_reg,
+                    position
+                );
+            } else if reg.position == Position::MIN {
+                log::trace!(
+                    "Step 3.4.2 for Linear Scan: No physical registers available for {} in line {}",
                     current.virt_reg,
                     position
                 );
@@ -575,8 +731,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                         it,
                         current.min_position()
                     );
-                    let mut it_first = active.remove(idx).unwrap();
-                    let mut it_second = it_first.split_before(current.min_position());
+                    let it = active.remove(idx).unwrap();
+                    let (mut it_first, mut it_second) = Interval::split_before(func, it, position);
 
                     let spill_slot =
                         func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
@@ -608,8 +764,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                         it,
                         current.min_position()
                     );
-                    let mut it_first = inactive.remove(idx).unwrap();
-                    let mut it_second = it_first.split_before(current.min_position());
+                    let it = inactive.remove(idx).unwrap();
+                    let (mut it_first, mut it_second) = Interval::split_before(func, it, position);
 
                     let spill_slot =
                         func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
@@ -655,7 +811,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             }
 
             // Step 4: Add current to active set
-            log::debug!("Step 4 for Linear Scan: Re-add {} to active set", current);
+            log::trace!("Step 4 for Linear Scan: Re-add {} to active set", current);
             active.push_back(current);
             active.make_contiguous().sort();
         }
@@ -748,7 +904,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     }
 
     fn assign_phys_reg(&mut self, func: &mut Function) {
-        log::debug!("Step 1: Assign physical registers");
+        log::trace!("Step 1: Assign physical registers");
         // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
         let mut virt_to_phys = BTreeMap::new();
         for virt_reg in func.virtual_registers() {
@@ -860,7 +1016,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     }
 
     fn remove_phis(&self, func: &mut Function) {
-        log::debug!("Step 1 of PHI Removeal: Remove all phi functions");
+        log::trace!("Step 1 of PHI Removeal: Remove all phi functions");
         for basic_block in func.basic_blocks_mut() {
             basic_block.resolve_phi();
         }
@@ -894,7 +1050,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             let phys_reg = interval.phys_reg.unwrap();
 
             if let Some(spill_slot) = &interval.move_to_mem {
-                log::debug!(
+                log::trace!(
                     "Step 1 of Inserting Spill Moves: Store {} to {} after {}",
                     phys_reg,
                     spill_slot,
@@ -912,7 +1068,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             }
 
             if let Some(spill_slot) = &interval.move_from_mem {
-                log::debug!(
+                log::trace!(
                     "Step 2 of Inserting Spill Moves: Store {} to {} after {}",
                     spill_slot,
                     phys_reg,
@@ -953,7 +1109,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
-        log::debug!("Perform Linear Scan Algorithm");
+        log::trace!("Perform Linear Scan Algorithm");
 
         // Step 1: Run Linear Scan on every function
         for func in jit.lowered_functions.iter_mut() {

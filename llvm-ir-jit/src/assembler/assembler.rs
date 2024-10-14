@@ -1445,7 +1445,12 @@ impl<A: Allocator> GenericAssembler<A> {
         match push.get_src().unwrap() {
             Operands::Register(register) => {
                 // Resolve register
-                let (reg, _, prefix) = self.assemble_register(register, true, false, false);
+                let (reg, rex, prefix) = self.assemble_register(register, false, false, true);
+
+                // Write prefix (if necessary)
+                if matches!(rex, Some(rex) if rex.b) {
+                    state.add(&[0x41]);
+                }
 
                 // Write prefix (if any)
                 if let Some(prefix) = prefix {
@@ -1709,7 +1714,12 @@ impl<A: Allocator> GenericAssembler<A> {
         match pop.get_dst().unwrap() {
             Operands::Register(register) => {
                 // Resolve register
-                let (reg, _, prefix) = self.assemble_register(register, true, false, false);
+                let (reg, rex, prefix) = self.assemble_register(register, false, false, true);
+
+                // Write prefix (if necessary)
+                if matches!(rex, Some(rex) if rex.b) {
+                    state.add(&[0x41]);
+                }
 
                 // Write prefix (if any)
                 if let Some(prefix) = prefix {
