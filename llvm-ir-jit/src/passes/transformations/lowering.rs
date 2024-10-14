@@ -1146,16 +1146,30 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             );
 
             // Allocate a virtual register for each parameter
+            let label = self.curr_function_mut().allocate_label();
+            self.curr_function_mut().create_basic_block(label);
             for (i, parameter) in function.parameters.iter().enumerate() {
-                let virt_reg = self.resolve_local_variable(parameter.clone());
-                match virt_reg {
-                    Operand::VirtualRegister(virt_reg) => {
-                        self.curr_function_mut()
-                            .mark_as_virt_parameter_register(virt_reg, i);
-                    }
-                    _ => panic!("Parameter operand must be a virtual register!"),
-                };
+                let param_virt_reg = self
+                    .curr_function_mut()
+                    .allocate_virtual_register(parameter.size() as u32);
+                self.curr_function_mut()
+                    .mark_as_virt_parameter_register(param_virt_reg.clone(), i);
+
+                let src = Operand::VirtualRegister(param_virt_reg);
+                let dst = self.resolve_local_variable(parameter.clone());
+
+                let mov = Instruction::Mov(Mov::new(src, dst));
+                log::trace!("Move parameter to destination: {}", mov);
+
+                self.curr_function_mut().append_instruction(mov);
             }
+            let label = Operand::Label(
+                *basic_block_id_to_label
+                    .get(&function.basic_blocks.first().unwrap().get_id())
+                    .unwrap(),
+            );
+            let jmp = Instruction::Jmp(Jmp::new_unconditional(label));
+            self.curr_function_mut().append_instruction(jmp);
 
             //
             // Step 2: Lower instructions
@@ -1361,8 +1375,19 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                         parameters.push(dst);
                                     }
                                     LLVMOperand::Constant(constant) => {
-                                        let parameter = self.resolve_static_constant(constant.clone());
-                                        parameters.push(parameter);
+                                        let src = self.resolve_constant(constant.clone());
+                                        let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(constant.size() as u32));
+
+                                        // Generate immediate mov instruction
+                                        let mut mov = Instruction::Mov(Mov::new(src.clone(), dst.clone()));
+                                        log::trace!(
+                                            "Lowered '{}' to '{}' (as preparation)",
+                                            instruction,
+                                            mov
+                                        );
+                                        mov.set_debug_loc(location.clone());
+                                        self.curr_function_mut().append_instruction(mov);
+                                        parameters.push(dst);
                                     }
                                     LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
                                         let parameter = self.resolve_operand(parameter.clone());
@@ -1382,10 +1407,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                                 self.curr_function_mut().append_instruction(lea);
                                                 dst
                                             }
+                                            Operand::VirtualRegister(_) => {
+                                                let dst = Operand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(parameter.try_size().unwrap() as u32));
+                                                let src = parameter;
+
+                                                // Generate immediate mov instruction
+                                                let mut mov = Instruction::Mov(Mov::new(src, dst.clone()));
+                                                log::trace!(
+                                                    "Lowered '{}' to '{}' (as preparation)",
+                                                    instruction,
+                                                    mov
+                                                );
+                                                mov.set_debug_loc(location.clone());
+                                                self.curr_function_mut().append_instruction(mov);
+                                                dst
+                                            }
                                             Operand::GlobalSymbol(_) => todo!(),
                                             Operand::FunctionSymbol(_) => todo!(),
                                             Operand::Immediate(_) => todo!(),
-                                            Operand::VirtualRegister(_) => parameter,
                                             Operand::VirtualRegisterIndirect(_) => todo!(),
                                             _ => panic!(),
                                         };
@@ -1398,10 +1437,29 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 LLVMOperand::Function(func) => self.resolve_static_function(func.upgrade().unwrap()),
                                 _ => self.resolve_operand(instruction.func.clone()),
                             };
-                            let dst = instruction.dst_operand.clone().map(|operand| self.resolve_operand(operand));
+
+                            let (tmp, dst) = match &instruction.dst_operand {
+                                Some(dst) => {
+                                    let dst = self.resolve_operand(dst.clone());
+                                    let tmp = match &dst {
+                                        Operand::VirtualRegister(dst) => {
+                                            let tmp = self.curr_function_mut().allocate_virtual_register(dst.size() as u32);
+                                            Operand::VirtualRegister(tmp)
+                                        }
+                                        Operand::VirtualRegisterPair(dst_a, dst_b) => {
+                                            let tmp_a = self.curr_function_mut().allocate_virtual_register(dst_a.size() as u32);
+                                            let tmp_b = self.curr_function_mut().allocate_virtual_register(dst_b.size() as u32);
+                                            Operand::VirtualRegisterPair(tmp_a, tmp_b)
+                                        }
+                                        _ => panic!(),
+                                    };
+                                    (Some(tmp), Some(dst))
+                                }
+                                None => (None, None)
+                            };
 
                             // Generate call instruction
-                            let mut call = Instruction::Call(Call::new(parameters.into_iter(), target, dst));
+                            let mut call = Instruction::Call(Call::new(parameters.into_iter(), target, tmp.clone()));
                             log::trace!(
                                 "Lowered '{}' to '{}'",
                                 instruction,
@@ -1410,6 +1468,41 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
 
                             call.set_debug_loc(location.clone());
                             self.curr_function_mut().append_instruction(call);
+
+                            // Generate immediate mov instruction
+                            match (tmp, dst) {
+                                (None, None) => { /* Nothing to do here! */ },
+                                (Some(Operand::VirtualRegister(tmp)), Some(Operand::VirtualRegister(dst))) =>  {
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegister(tmp), Operand::VirtualRegister(dst)));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    mov.set_debug_loc(location.clone());
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                (Some(Operand::VirtualRegisterPair(tmp_a, tmp_b)), Some(Operand::VirtualRegisterPair(dst_a, dst_b))) =>  {
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegister(tmp_a), Operand::VirtualRegister(dst_a)));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    mov.set_debug_loc(location.clone());
+                                    self.curr_function_mut().append_instruction(mov);
+
+                                    let mut mov = Instruction::Mov(Mov::new(Operand::VirtualRegister(tmp_b), Operand::VirtualRegister(dst_b)));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}' (as preparation)",
+                                        instruction,
+                                        mov
+                                    );
+                                    mov.set_debug_loc(location.clone());
+                                    self.curr_function_mut().append_instruction(mov);
+                                }
+                                _ => panic!(),
+                            }
                         }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
                             let left_src = self.resolve_operand(instruction.left_src_operand.clone());
@@ -2247,6 +2340,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     }
                 }
             }
+
+            // Sanitize function
+            self.curr_function_mut().sanitize();
 
             // Update index of each instruction
             self.curr_function_mut().update_position_numbers();

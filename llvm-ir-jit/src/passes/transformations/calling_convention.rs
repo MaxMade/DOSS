@@ -156,30 +156,71 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
             }
             let basic_block = function.basic_block_by_id(*basic_block_id);
 
-            // Skip every basic block which does not end with RET instruction
-            if !matches!(basic_block.terminator(), Some(Instruction::Ret(_))) {
-                continue;
-            }
+            if let Some(Instruction::Ret(ret)) = basic_block.terminator() {
+                let position = basic_block.last_position();
 
-            let position = basic_block.last_position();
+                match ret.get_src() {
+                    None => { /* Nothing to do here! */ }
+                    Some(Operand::Immediate(immediate)) => {
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::Immediate(*immediate),
+                            Operand::PhysicalRegister(
+                                Self::RET_VAL_REGS[0].resize(immediate.size()),
+                            ),
+                        ));
+                        let update = Update::Insertion(Insertion::new(position, instruction));
+                        log::trace!("Store return value register: {}", update);
+                        self.patching.add_update(update);
+                    }
+                    Some(Operand::PhysicalRegister(phys_reg)) => {
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::PhysicalRegister(*phys_reg),
+                            Operand::PhysicalRegister(
+                                Self::RET_VAL_REGS[0].resize(phys_reg.size()),
+                            ),
+                        ));
+                        let update = Update::Insertion(Insertion::new(position, instruction));
+                        log::trace!("Store return value register: {}", update);
+                        self.patching.add_update(update);
+                    }
+                    Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::PhysicalRegister(*phys_reg_a),
+                            Operand::PhysicalRegister(
+                                Self::RET_VAL_REGS[0].resize(phys_reg_a.size()),
+                            ),
+                        ));
+                        let update = Update::Insertion(Insertion::new(position, instruction));
+                        log::trace!("Store return value register: {} (Part 1)", update);
+                        self.patching.add_update(update);
 
-            for (phys_reg, spill_slot) in spill_slots.iter() {
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::LocalSymbol(spill_slot.clone()),
-                    Operand::PhysicalRegister(*phys_reg),
-                ));
-                let update = Update::Insertion(Insertion::new(position, instruction));
-                log::trace!("Restore used callee-saved register: {}", update);
-                self.patching.add_update(update);
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::PhysicalRegister(*phys_reg_b),
+                            Operand::PhysicalRegister(
+                                Self::RET_VAL_REGS[1].resize(phys_reg_b.size()),
+                            ),
+                        ));
+                        let update = Update::Insertion(Insertion::new(position, instruction));
+                        log::trace!("Store return value register: {} (Part 2)", update);
+                        self.patching.add_update(update);
+                    }
+                    _ => panic!(),
+                }
+
+                for (phys_reg, spill_slot) in spill_slots.iter() {
+                    let instruction = Instruction::Mov(Mov::new(
+                        Operand::LocalSymbol(spill_slot.clone()),
+                        Operand::PhysicalRegister(*phys_reg),
+                    ));
+                    let update = Update::Insertion(Insertion::new(position, instruction));
+                    log::trace!("Restore used callee-saved register: {}", update);
+                    self.patching.add_update(update);
+                }
             }
         }
     }
 
-    fn save_restore_prepare_caller_saved_regs(
-        &mut self,
-        lifetimes: &Lifetimes,
-        function: &mut Function,
-    ) {
+    fn save_restore_caller_saved_regs(&mut self, lifetimes: &Lifetimes, function: &mut Function) {
         let function_idx = function.get_idx();
         // Step 1: Identify all used caller-saved registers
         let mut used_caller_saved_regs: BTreeMap<Position, BTreeSet<PhysicalRegister>> =
@@ -216,13 +257,39 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         }
                     }
 
+                    let num_params = call.get_parameters().len();
                     let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
                     for lifetime in lifetimes.lifetimes() {
                         let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(arch::WORD_SIZE);
+
+                        // Skip return value
+                        match call.get_dst() {
+                            Some(Operand::PhysicalRegister(dst))
+                                if PhysicalRegister::in_group(phys_reg, *dst) =>
+                            {
+                                continue
+                            }
+                            Some(Operand::PhysicalRegisterPair(dst_a, dst_b))
+                                if PhysicalRegister::in_group(phys_reg, *dst_a)
+                                    || PhysicalRegister::in_group(phys_reg, *dst_b) =>
+                            {
+                                continue
+                            }
+                            _ => { /* Nothing to do here! */ }
+                        }
+
+                        // Skip parameters
+                        if Self::PARAM_REGS[0..num_params]
+                            .iter()
+                            .any(|param| PhysicalRegister::in_group(*param, phys_reg))
+                        {
+                            continue;
+                        }
+
                         for caller_saved_reg in Self::CALLER_SAVED_REGS {
-                            if caller_saved_reg == phys_reg {
-                                insert_phys_reg_for_pos(position, phys_reg);
+                            if PhysicalRegister::in_group(phys_reg, caller_saved_reg) {
+                                insert_phys_reg_for_pos(position, caller_saved_reg);
                                 break;
                             }
                         }
@@ -277,113 +344,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         }
                     }
 
-                    // Step 3.2: Move parameter to registers
-                    assert!(call.get_parameters().len() <= arch::NUM_PARAM_REGS);
-                    for (i, parameter) in call.get_parameters().enumerate() {
-                        match parameter {
-                            Operand::Immediate(imm) => {
-                                let instruction = Instruction::Mov(Mov::new(
-                                    parameter.clone(),
-                                    Operand::PhysicalRegister(
-                                        Self::PARAM_REGS[i].resize(imm.size()),
-                                    ),
-                                ));
-                                let update =
-                                    Update::Insertion(Insertion::new(position, instruction));
-                                log::trace!("Stored to parameter register: {}", update);
-                                self.patching.add_update(update);
-                            }
-                            Operand::PhysicalRegister(phys_reg)
-                                if Self::CALLER_SAVED_REGS
-                                    .contains(&phys_reg.resize(arch::WORD_SIZE)) =>
-                            {
-                                let spill_slot = function.try_get_spill_slot(*phys_reg).unwrap();
-                                let instruction = Instruction::Mov(Mov::new(
-                                    Operand::LocalSymbol(spill_slot),
-                                    Operand::PhysicalRegister(
-                                        Self::PARAM_REGS[i].resize(phys_reg.size()),
-                                    ),
-                                ));
-                                let update =
-                                    Update::Insertion(Insertion::new(position, instruction));
-                                log::trace!("Stored to parameter register: {}", update);
-                                self.patching.add_update(update);
-                            }
-                            Operand::PhysicalRegister(phys_reg) => {
-                                let instruction = Instruction::Mov(Mov::new(
-                                    parameter.clone(),
-                                    Operand::PhysicalRegister(
-                                        Self::PARAM_REGS[i].resize(phys_reg.size()),
-                                    ),
-                                ));
-                                let update =
-                                    Update::Insertion(Insertion::new(position, instruction));
-                                log::trace!("Stored to parameter register: {}", update);
-                                self.patching.add_update(update);
-                            }
-                            _ => panic!(),
-                        }
-                    }
-
-                    // Step 3.3: Move return value to registers
-                    match call.get_dst() {
-                        Some(Operand::PhysicalRegister(phys_reg)) => {
-                            let instruction = Instruction::Mov(Mov::new(
-                                Operand::PhysicalRegister(
-                                    PhysicalRegister::RAX.resize(phys_reg.size()),
-                                ),
-                                Operand::PhysicalRegister(*phys_reg),
-                            ));
-                            let update =
-                                Update::Insertion(Insertion::new(position + 1usize, instruction));
-                            log::trace!("Loaded from return value register: {}", update);
-                            self.patching.add_update(update);
-
-                            // Mark called-saved as no longer used (must not be restored during
-                            // step 5)
-                            if let Some(caller_saved_regs) =
-                                used_caller_saved_regs.get_mut(&position)
-                            {
-                                caller_saved_regs.remove(&phys_reg.resize(arch::WORD_SIZE));
-                            }
-                        }
-                        Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
-                            let instruction = Instruction::Mov(Mov::new(
-                                Operand::PhysicalRegister(
-                                    PhysicalRegister::RAX.resize(phys_reg_a.size()),
-                                ),
-                                Operand::PhysicalRegister(*phys_reg_a),
-                            ));
-                            let update =
-                                Update::Insertion(Insertion::new(position + 1usize, instruction));
-                            log::trace!("Loaded from return value register: {}", update);
-                            self.patching.add_update(update);
-
-                            let instruction = Instruction::Mov(Mov::new(
-                                Operand::PhysicalRegister(
-                                    PhysicalRegister::RDX.resize(phys_reg_b.size()),
-                                ),
-                                Operand::PhysicalRegister(*phys_reg_b),
-                            ));
-                            let update =
-                                Update::Insertion(Insertion::new(position + 1usize, instruction));
-                            log::trace!("Loaded from return value register: {}", update);
-                            self.patching.add_update(update);
-
-                            // Mark called-saved as no longer used (must not be restored during
-                            // step 5)
-                            if let Some(caller_saved_regs) =
-                                used_caller_saved_regs.get_mut(&position)
-                            {
-                                caller_saved_regs.remove(&phys_reg_a.resize(arch::WORD_SIZE));
-                                caller_saved_regs.remove(&phys_reg_b.resize(arch::WORD_SIZE));
-                            }
-                        }
-                        Some(dst) => panic!("Unexpected call destination operand: {}", dst),
-                        None => { /* Nothing to do here! */ }
-                    }
-
-                    // Step 3.4: Restore used caller-saved registers
+                    // Step 3.2: Restore used caller-saved registers
                     if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
                         for phys_reg in phys_regs.iter() {
                             let spill_slot = spill_slots.get(phys_reg).unwrap();
@@ -398,63 +359,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         }
                     }
                 }
-            }
-        }
-    }
-
-    fn store_return_value(&mut self, cfg: &CFG, function: &mut Function) {
-        for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
-            // Skip ENTRY/EXIT
-            if basic_block_id.is_entry() || basic_block_id.is_exit() {
-                continue;
-            }
-            let basic_block = function.basic_block_by_id(*basic_block_id);
-
-            // Get RET instruction
-            let ret = match basic_block.terminator() {
-                Some(Instruction::Ret(ret)) => ret,
-                _ => continue,
-            };
-
-            let position = basic_block.last_position();
-            match ret.get_src() {
-                Some(Operand::Immediate(immediate)) => {
-                    let instruction = Instruction::Mov(Mov::new(
-                        Operand::Immediate(*immediate),
-                        Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(immediate.size())),
-                    ));
-                    let update = Update::Insertion(Insertion::new(position, instruction));
-                    log::trace!("Move to return value register: {}", update);
-                    self.patching.add_update(update);
-                }
-                Some(Operand::PhysicalRegister(phys_reg)) => {
-                    let instruction = Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(*phys_reg),
-                        Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(phys_reg.size())),
-                    ));
-                    let update = Update::Insertion(Insertion::new(position, instruction));
-                    log::trace!("Move to return value register: {}", update);
-                    self.patching.add_update(update);
-                }
-                Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
-                    let instruction = Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(*phys_reg_a),
-                        Operand::PhysicalRegister(Self::RET_VAL_REGS[0].resize(phys_reg_a.size())),
-                    ));
-                    let update = Update::Insertion(Insertion::new(position, instruction));
-                    log::trace!("Move to return value register: {}", update);
-                    self.patching.add_update(update);
-
-                    let instruction = Instruction::Mov(Mov::new(
-                        Operand::PhysicalRegister(*phys_reg_b),
-                        Operand::PhysicalRegister(Self::RET_VAL_REGS[1].resize(phys_reg_b.size())),
-                    ));
-                    let update = Update::Insertion(Insertion::new(position, instruction));
-                    log::trace!("Move to return value register: {}", update);
-                    self.patching.add_update(update);
-                }
-                None => { /* Nothing to do here! */ }
-                _ => panic!(),
             }
         }
     }
@@ -500,19 +404,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
             // Step 2: Save/restore caller-saved registers
             log::debug!(
-                "Save/Prepare/Restore caller-saved registers of function '{}'",
+                "Save/Restore caller-saved registers of function '{}'",
                 function.identifier()
             );
-            self.save_restore_prepare_caller_saved_regs(lifetimes, function);
+            self.save_restore_caller_saved_regs(lifetimes, function);
 
-            // Step 3: Move return value to appropaite registers
-            log::debug!(
-                "Store return value of function '{}' to required register(s) (if any)",
-                function.identifier()
-            );
-            self.store_return_value(cfg, function);
-
-            // Step 4: Restore callee-saved registers
+            // Step 3: Restore callee-saved registers
             log::debug!(
                 "Restore callee-saved registers of function '{}'",
                 function.identifier()

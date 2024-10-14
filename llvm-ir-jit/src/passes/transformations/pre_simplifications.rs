@@ -86,8 +86,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
 
                         // Clean up of stack
                         let instruction = Instruction::Add(Add::new(
-                            Operand::Immediate(Immediate::Imm8(
-                                (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u8,
+                            Operand::Immediate(Immediate::Imm32(
+                                (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u32,
                             )),
                             Operand::PhysicalRegister(arch::INSTRUCTION_STACK_POINTER),
                         ));
