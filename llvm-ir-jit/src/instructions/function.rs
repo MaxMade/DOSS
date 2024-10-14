@@ -260,44 +260,23 @@ impl Function {
         self.curr_basic_block_mut().append_instruction(instruction);
     }
 
-    /// Get [`Instruction`] by index.
-    // pub fn instruction(&self, idx: usize) -> &Instruction {
-    //     for basic_block in self.basic_blocks() {
-    //         for instruction in basic_block.instructions() {
-    //             if instruction.get_idx() == idx {
-    //                 return instruction;
-    //             }
-    //         }
-    //     }
-    //
-    //     panic!("Out of bounds instruction");
-    // }
-
-    /// Insert instruction into function by its position number (`idx`).
-    // pub fn insert_instruction_before(&mut self, idx: usize, instruction: Instruction) {
-    //     for bb in self.basic_blocks_mut() {
-    //         for instr in bb.instructions() {
-    //             if instr.get_idx() == idx {
-    //                 bb.insert_instruction(idx, instruction);
-    //                 return;
-    //             }
-    //         }
-    //     }
-    //     panic!();
-    // }
-
-    /// Insert instruction into function by its position number (`idx`).
-    // pub fn insert_instruction_after(&mut self, idx: usize, instruction: Instruction) {
-    //     for bb in self.basic_blocks_mut() {
-    //         for instr in bb.instructions() {
-    //             if instr.get_idx() == idx {
-    //                 bb.insert_instruction(idx + 1, instruction);
-    //                 return;
-    //             }
-    //         }
-    //     }
-    //     panic!();
-    // }
+    /// Sanitize the [`Function`].
+    ///
+    /// This function will ensure all necessary invariants for the following passes are given.
+    pub fn sanitize(&mut self) {
+        let len = self.basic_blocks.len();
+        let basic_block = &mut self.basic_blocks[1..len - 1];
+        basic_block.sort_by(|basic_block_a, basic_block_b| {
+            match (basic_block_a.terminator(), basic_block_b.terminator()) {
+                (Some(Instruction::Ret(_)), Some(Instruction::Ret(_))) => {
+                    core::cmp::Ordering::Equal
+                }
+                (_, Some(Instruction::Ret(_))) => core::cmp::Ordering::Less,
+                (Some(Instruction::Ret(_)), _) => core::cmp::Ordering::Greater,
+                _ => core::cmp::Ordering::Equal,
+            }
+        });
+    }
 
     /// Get an iterator over all virtual registers associated with the function.
     pub fn virtual_registers(&self) -> Iter<'_, VirtualRegister> {
@@ -412,7 +391,7 @@ impl Function {
     pub fn basic_block_by_position(&self, position: Position) -> &BasicBlock {
         self.basic_blocks
             .iter()
-            .find(|bb| bb.get_id() <= position.basic_block())
+            .find(|bb| bb.get_id() == position.basic_block())
             .unwrap()
     }
 
@@ -423,7 +402,7 @@ impl Function {
     pub fn basic_block_by_position_mut(&mut self, position: Position) -> &mut BasicBlock {
         self.basic_blocks
             .iter_mut()
-            .find(|bb| bb.get_id() <= position.basic_block())
+            .find(|bb| bb.get_id() == position.basic_block())
             .unwrap()
     }
 
