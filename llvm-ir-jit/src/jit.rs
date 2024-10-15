@@ -8,7 +8,6 @@ use core::marker::PhantomData;
 use core::ptr::NonNull;
 
 use alloc::collections::{BTreeMap, BTreeSet};
-use alloc::ffi::CString;
 use alloc::fmt;
 use alloc::vec::Vec;
 
@@ -627,30 +626,55 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
 
         // Resolve external functions
-        let mut libc: Option<NonNull<c_void>> = None;
-        unsafe {
-            let handle = libc::dlopen(c"/usr/lib/libc.so.6".as_ptr(), libc::RTLD_LAZY);
-            if !handle.is_null() {
-                libc = Some(NonNull::new(handle).unwrap());
-                for symbol in self.assembly_global_symbols.iter() {
-                    if symbol.external() && !symbol.identifier().starts_with("llvm.") {
-                        log::debug!("Resolving external symbol \"{}\"", symbol.identifier());
-                        let identifier = CString::new(symbol.identifier()).unwrap();
-                        let addr = match NonNull::new(libc::dlsym(handle, identifier.as_ptr())) {
-                            Some(ptr) => ptr,
-                            None => {
-                                log::error!(
-                                    "Unable to resolve external symbol \"{}\"",
-                                    symbol.identifier()
-                                );
-                                return Err(JITCompilerError::AssemblerError(
-                                    AssemblerError::InvalidRelocation,
-                                ));
-                            }
-                        };
+        for symbol in self.assembly_global_symbols.iter() {
+            if symbol.external() && !symbol.identifier().starts_with("llvm.") {
+                let identifier = symbol.identifier();
+                log::debug!("Resolving external symbol \"{}\"", identifier);
+                match identifier {
+                    "printf" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::printf as _).unwrap();
                         self.assembler.add_external_symbol(symbol.id(), addr);
                     }
-                }
+                    "puts" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::puts as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "fprintf" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::fprintf as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "strcmp" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::strcmp as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "atoi" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::atoi as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "strtol" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::strtol as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "stdout" => {
+                        let stdout = unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) };
+                        let addr: NonNull<c_void> = NonNull::new(stdout as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "stderr" => {
+                        let stderr = unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) };
+                        let addr: NonNull<c_void> = NonNull::new(stderr as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    _ => {
+                        log::error!(
+                            "Unable to resolve external symbol \"{}\"",
+                            symbol.identifier()
+                        );
+                        return Err(JITCompilerError::AssemblerError(
+                            AssemblerError::InvalidRelocation,
+                        ));
+                    }
+                };
             }
         }
 
@@ -688,11 +712,6 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         let argv: *mut c_void = ptrs.as_mut_ptr().cast();
 
         let result = Ok(main(argc as i32, argv));
-
-        // Perform cleanup
-        if let Some(libc) = libc {
-            unsafe { libc::dlclose(libc.as_ptr()) };
-        }
 
         result
     }
