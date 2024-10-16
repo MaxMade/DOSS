@@ -71,6 +71,7 @@ use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
+use crate::debug::gdb::GDBInterface;
 use crate::jit::JITCompiler;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
@@ -176,6 +177,8 @@ pub struct GenericAssembler<A: Allocator> {
     const_global_symbols: Vec<ReadOnlyBuffer>,
 
     functions: Vec<ExecutableBuffer>,
+
+    gdb_interface: GDBInterface,
 }
 
 impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
@@ -187,6 +190,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             global_symbols: Vec::new(),
             const_global_symbols: Vec::new(),
             functions: Vec::new(),
+            gdb_interface: GDBInterface::new(),
         }
     }
 
@@ -243,7 +247,15 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             // Step 3: Initialize global_symbols
             self.initialize_global_symbol(global_symbol.initializer(), &mut buffer);
 
-            // Step 4: Commit changes
+            // Step 4: Register symbol at GDB
+            self.gdb_interface.register_global_symbol(
+                global_symbol.identifier(),
+                true,
+                buffer.get_start(),
+                buffer.get_size(),
+            );
+
+            // Step 5: Commit changes
             self.global_symbols.push(buffer);
         }
 
@@ -366,6 +378,15 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             }
         }
 
+        // Step 2.5: Register symbol at GDB
+        self.gdb_interface.register_function(
+            function.identifier(),
+            true,
+            fn_buffer.get_start(),
+            fn_buffer.get_size(),
+        );
+
+        // Step 2.6: Commit changes
         let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
         self.functions.push(fn_buffer);
@@ -378,7 +399,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         let gfp_entry_ptr = self.symbols.get(&function.id()).unwrap();
         gfp_buffer.set_cursor_position_by_address(*gfp_entry_ptr);
 
-        // Step 2.1: Write code tempalte
+        // Step 3.1: Write code tempalte
         #[rustfmt::skip]
         let compile_code_template: &[u8] = &[
             /* 0x0: */  0x48, 0x8d, 0x05, 0x10, 0x32, 0x54, 0x76, // lea    0x76543210(%rip),%rax
@@ -389,7 +410,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         let redirect_code_rel_base_dst = 0x7;
         gfp_buffer.write_bytes(compile_code_template);
 
-        // Step 2.2: Patch address of dst
+        // Step 3.2: Patch address of dst
         let displacement =
             unsafe { fn_ptr.offset_from(gfp_entry_ptr.byte_add(redirect_code_rel_base_dst)) };
         let displacement = i32::try_from(displacement).unwrap();
@@ -397,11 +418,11 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         gfp_buffer.set_cursor_position(gfp_buffer.get_cursor_position() + redirect_code_offset_dst);
         gfp_buffer.write_bytes(&displacement.to_le_bytes());
 
-        // Step 2.3: Commit changes
+        // Step 3.3: Commit changes
         let buffer = self.allocator.promote_executable(gfp_buffer);
         self.gfp = Some(buffer);
 
-        // Step 2.4: Make speculative execution happy ;-)
+        // Step 3.4: Make speculative execution happy ;-)
         //
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
@@ -435,12 +456,22 @@ impl<A: Allocator> GenericAssembler<A> {
         //
         let mut offset = 0;
         let mut entries = Vec::new();
+        let mut names = BTreeMap::new();
+        let mut lens = BTreeMap::new();
         let mut offsets = BTreeMap::new();
         for function in functions {
-            offsets.insert(function.id(), offset);
             let entry = callback(function);
-            offset += entry.len();
+
+            let len = entry.len();
+            let identifier = alloc::format!("{}@gfp", function.identifier());
+
+            lens.insert(function.id(), len);
+            names.insert(function.id(), identifier);
+            offsets.insert(function.id(), offset);
+
             entries.push(entry);
+
+            offset += len;
         }
 
         //
@@ -471,9 +502,16 @@ impl<A: Allocator> GenericAssembler<A> {
         //
         // Step 4: Initialize symbol map
         //
-        for (id, offset) in offsets {
-            self.symbols
-                .insert(id, unsafe { start_addr.byte_add(offset) });
+        for (id, name) in names {
+            let len = *lens.get(&id).unwrap();
+            let offset = *offsets.get(&id).unwrap();
+
+            let addr = unsafe { start_addr.byte_add(offset) };
+
+            self.symbols.insert(id, addr);
+
+            self.gdb_interface
+                .register_function(name.as_str(), false, addr, len);
         }
 
         //
