@@ -892,49 +892,43 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     _ => panic!(),
                                 };
 
-                                let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Immediate(AsmImmediate::Immediate32(8)),
                                     asm_dst_gp_offset,
                                 ));
-                                asm_mov.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
 
-                                let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Immediate(AsmImmediate::Immediate32(0)),
                                     asm_dst_fp_offset,
                                 ));
-                                asm_mov.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
 
-                                let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Register(AsmRegister::RBP),
                                     asm_dst_overflow_arg_area.clone(),
                                 ));
-                                asm_mov.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
 
-                                let mut asm_sub = AsmInstruction::Add(AsmAdd::new(
+                                let asm_sub = AsmInstruction::Add(AsmAdd::new(
                                     AsmOperand::Immediate(AsmImmediate::Immediate32(16)),
                                     asm_dst_overflow_arg_area,
                                 ));
-                                asm_sub.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_sub);
 
-                                let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Register(AsmRegister::RBP),
                                     asm_dst_reg_save_area.clone(),
                                 ));
-                                asm_mov.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
 
-                                let mut asm_sub = AsmInstruction::Sub(AsmSub::new(
+                                let asm_sub = AsmInstruction::Sub(AsmSub::new(
                                     AsmOperand::Immediate(AsmImmediate::Immediate32(
                                         *self.stack_frame.get(&lir_va_reg_save_area).unwrap()
                                             as i32,
                                     )),
                                     asm_dst_reg_save_area,
                                 ));
-                                asm_sub.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_sub);
 
                                 continue;
@@ -963,9 +957,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                 if let AsmOperand::Register(dst) = &mut dst {
                                     *dst = dst.resize(1);
                                 };
-                                let mut asm_setcc =
+                                let asm_setcc =
                                     AsmInstruction::SetCC(AsmSetCC::new(condition, dst));
-                                asm_setcc.set_debug_loc(lir_cmp.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_setcc);
                             }
                         }
@@ -977,9 +970,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     let condition = self.resolve_lir_operand(
                                         lir_jmp.get_condition().as_ref().unwrap(),
                                     );
-                                    let mut asm_cmp =
-                                        AsmInstruction::Cmp(AsmCmp::new(condition, one));
-                                    asm_cmp.set_debug_loc(lir_jmp.get_debug_loc().cloned());
+                                    let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
                                     asm_basic_block.append_instruction(asm_cmp);
 
                                     let mut asm_jmp = AsmInstruction::Jmp(AsmJmp::new(
@@ -994,9 +985,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     let condition = self.resolve_lir_operand(
                                         lir_jmp.get_condition().as_ref().unwrap(),
                                     );
-                                    let mut asm_cmp =
-                                        AsmInstruction::Cmp(AsmCmp::new(condition, one));
-                                    asm_cmp.set_debug_loc(lir_instruction.get_debug_loc().cloned());
+                                    let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
                                     asm_basic_block.append_instruction(asm_cmp);
 
                                     let mut asm_jmp = AsmInstruction::Jmp(AsmJmp::new(
@@ -1134,8 +1123,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                         true => *lea_index,
                                         false => {
                                             let new_reg = lea_index.resize(arch::WORD_SIZE);
-                                            let mut asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(AsmOperand::Register(*lea_index), AsmOperand::Register(new_reg)));
-                                            asm_movsx.set_debug_loc(lir_instruction.get_debug_loc().cloned());
+                                            let asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(AsmOperand::Register(*lea_index), AsmOperand::Register(new_reg)));
                                             asm_basic_block.append_instruction(asm_movsx);
                                             new_reg
                                         }
@@ -1167,11 +1155,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             asm_basic_block.append_instruction(asm_lea);
 
                             if let Some(displacement) = overflow_displacement {
-                                let mut asm_add = AsmInstruction::Add(AsmAdd::new(
+                                let asm_add = AsmInstruction::Add(AsmAdd::new(
                                     AsmOperand::Immediate(displacement),
                                     dst,
                                 ));
-                                asm_add.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_add);
                             }
                         }
@@ -1244,11 +1231,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                     asm_basic_block.append_instruction(asm_mov);
 
-                                    let mut asm_add = AsmInstruction::Add(AsmAdd::new(
+                                    let asm_add = AsmInstruction::Add(AsmAdd::new(
                                         AsmOperand::Immediate(displacement.resize(arch::WORD_SIZE)),
                                         AsmOperand::Memory(dst),
                                     ));
-                                    asm_add.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                     asm_basic_block.append_instruction(asm_add);
                                 }
                                 (AsmOperand::Symbol(src), AsmOperand::Register(dst)) => {
@@ -1313,8 +1299,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
 
                             let condition = self.resolve_lir_operand(&lir_cmov.get_condition());
                             let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
-                            let mut asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
-                            asm_cmp.set_debug_loc(lir_cmov.get_debug_loc().cloned());
+                            let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
                             asm_basic_block.append_instruction(asm_cmp);
 
                             let condition = match lir_cmov.get_predicate() {
@@ -1366,20 +1351,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             asm_int3.set_debug_loc(lir_unreachable.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_int3);
                         }
-                        crate::instructions::instruction::Instruction::Ret(lir_ret) => {
+                        crate::instructions::instruction::Instruction::Ret(_) => {
                             // mov %rbp, %rsp
-                            let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                            let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                 AsmOperand::Register(AsmRegister::RBP),
                                 AsmOperand::Register(AsmRegister::RSP),
                             ));
-                            asm_mov.set_debug_loc(lir_ret.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_mov);
 
                             // pop %rbp
-                            let mut asm_pop = AsmInstruction::Pop(AsmPop::new(
-                                AsmOperand::Register(AsmRegister::RBP),
-                            ));
-                            asm_pop.set_debug_loc(lir_ret.get_debug_loc().cloned());
+                            let asm_pop = AsmInstruction::Pop(AsmPop::new(AsmOperand::Register(
+                                AsmRegister::RBP,
+                            )));
                             asm_basic_block.append_instruction(asm_pop);
 
                             // ret
@@ -1407,10 +1390,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let lir_tmp_dst_reg = LirPhysRegister::RAX.resize(lir_dst_reg.size());
 
                             // Step 1: Save all input registers
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(lir_src_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_shift.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
                             match self.try_gen_lir_operand_to_spill_slot(lir_dst_operand) {
@@ -1574,16 +1556,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let asm_tmp_divisor_operand = AsmOperand::Register(asm_tmp_divisor_reg);
 
                             // Step 1: Save all input registers
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(&lir_src_dividend_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_udiv.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(&lir_src_divisor_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_udiv.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
                             asm_basic_block.append_instruction(
@@ -1683,11 +1663,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     *lir_src_dividend_reg,
                                     lir_dst_remainder_reg,
                                 ) {
-                                    if let Some(mut asm_instruction) = self
+                                    if let Some(asm_instruction) = self
                                         .try_gen_lir_spill_slot_to_operand(lir_src_dividend_operand)
                                     {
-                                        asm_instruction
-                                            .set_debug_loc(lir_udiv.get_debug_loc().cloned());
                                         asm_basic_block.append_instruction(asm_instruction);
                                     }
                                 }
@@ -1702,12 +1680,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     *lir_src_divisor_reg,
                                     lir_tmp_upper_dividend_remainder_reg,
                                 ) {
-                                    if let Some(mut asm_instruction) = self
+                                    if let Some(asm_instruction) = self
                                         .try_gen_lir_spill_slot_to_operand(lir_src_divisor_operand)
                                     {
-                                        asm_instruction.set_debug_loc(
-                                            lir_instruction.get_debug_loc().cloned(),
-                                        );
                                         asm_basic_block.append_instruction(asm_instruction);
                                     }
                                 }
@@ -1796,16 +1771,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let asm_tmp_divisor_operand = AsmOperand::Register(asm_tmp_divisor_reg);
 
                             // Step 1: Save all input registers
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(lir_src_dividend_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_sdiv.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(lir_src_divisor_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_sdiv.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
                             asm_basic_block.append_instruction(
@@ -1905,13 +1878,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     *lir_src_dividend_reg,
                                     lir_dst_remainder_reg,
                                 ) {
-                                    if let Some(mut asm_instruction) = self
+                                    if let Some(asm_instruction) = self
                                         .try_gen_lir_spill_slot_to_operand(
                                             &lir_src_dividend_operand,
                                         )
                                     {
-                                        asm_instruction
-                                            .set_debug_loc(lir_sdiv.get_debug_loc().cloned());
                                         asm_basic_block.append_instruction(asm_instruction);
                                     }
                                 }
@@ -1926,12 +1897,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     *lir_src_divisor_reg,
                                     lir_tmp_upper_dividend_remainder_reg,
                                 ) {
-                                    if let Some(mut asm_instruction) = self
+                                    if let Some(asm_instruction) = self
                                         .try_gen_lir_spill_slot_to_operand(lir_src_divisor_operand)
                                     {
-                                        asm_instruction.set_debug_loc(
-                                            lir_instruction.get_debug_loc().cloned(),
-                                        );
                                         asm_basic_block.append_instruction(asm_instruction);
                                     }
                                 }
@@ -2004,8 +1972,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let src = self.resolve_lir_operand(lir_exchange.get_src());
                             let dst = self.resolve_lir_operand(lir_exchange.get_dst());
 
-                            let mut asm_neg = AsmInstruction::Neg(AsmNeg::new(dst.clone()));
-                            asm_neg.set_debug_loc(lir_instruction.get_debug_loc().cloned());
+                            let asm_neg = AsmInstruction::Neg(AsmNeg::new(dst.clone()));
                             asm_basic_block.append_instruction(asm_neg);
 
                             let mut asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(
@@ -2039,8 +2006,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             if *lir_store.get_ordering() == LirOrdering::SeqentialConsistency {
                                 // XXX: For more details, see:
                                 // https://makemeengr.com/why-does-a-stdatomic-store-with-sequential-consistency-use-xchg/
-                                let mut asm_mfence = AsmInstruction::MFence(AsmMFence::new());
-                                asm_mfence.set_debug_loc(lir_instruction.get_debug_loc().cloned());
+                                let asm_mfence = AsmInstruction::MFence(AsmMFence::new());
                                 asm_basic_block.append_instruction(asm_mfence);
                             }
                         }
@@ -2075,16 +2041,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             // Step 1: Save all input registers
                             asm_basic_block
                                 .append_instruction(self.gen_lir_reg_to_spill_slot(lir_src_reg));
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(lir_src_expected_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
-                            if let Some(mut asm_instruction) =
+                            if let Some(asm_instruction) =
                                 self.try_gen_lir_operand_to_spill_slot(lir_src_desired_operand)
                             {
-                                asm_instruction.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
                             asm_basic_block.append_instruction(
@@ -2098,49 +2062,44 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             );
 
                             // Step 2: Overwrite input registers
-                            if let Some(mut asm_instruction) = self
+                            if let Some(asm_instruction) = self
                                 .try_gen_lir_spill_slot_to_other_operand(
                                     &LirOperand::PhysicalRegister(*lir_src_reg),
                                     &LirOperand::PhysicalRegister(lir_tmp_src_reg),
                                 )
                             {
-                                asm_instruction.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             }
-                            if let Some(mut asm_instruction) = self
+                            if let Some(asm_instruction) = self
                                 .try_gen_lir_spill_slot_to_other_operand(
                                     lir_src_expected_operand,
                                     &LirOperand::PhysicalRegister(lir_tmp_dst_expected_reg),
                                 )
                             {
-                                asm_instruction.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             } else {
-                                let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     self.resolve_lir_operand(lir_src_expected_operand),
                                     AsmOperand::Register(Self::resolve_static_lir_phys_reg(
                                         &lir_tmp_dst_expected_reg,
                                     )),
                                 ));
-                                asm_mov.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
                             }
-                            if let Some(mut asm_instruction) = self
+                            if let Some(asm_instruction) = self
                                 .try_gen_lir_spill_slot_to_other_operand(
                                     lir_src_desired_operand,
                                     &LirOperand::PhysicalRegister(lir_tmp_desired_reg),
                                 )
                             {
-                                asm_instruction.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_instruction);
                             } else {
-                                let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
+                                let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     self.resolve_lir_operand(lir_src_desired_operand),
                                     AsmOperand::Register(Self::resolve_static_lir_phys_reg(
                                         &lir_tmp_desired_reg,
                                     )),
                                 ));
-                                asm_mov.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
                             }
 
@@ -2165,13 +2124,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             asm_basic_block.append_instruction(
                                 self.gen_move_lir_reg(&lir_tmp_dst_expected_reg, &lir_dst_old_reg),
                             );
-                            let mut asm_setcc = AsmInstruction::SetCC(AsmSetCC::new(
+                            let asm_setcc = AsmInstruction::SetCC(AsmSetCC::new(
                                 AsmCondition::E,
                                 AsmOperand::Register(Self::resolve_static_lir_phys_reg(
                                     lir_dst_success_reg,
                                 )),
                             ));
-                            asm_setcc.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_setcc);
 
                             // Step 5:  Restore all input registers
