@@ -7,12 +7,12 @@
 extern crate alloc;
 
 pub mod arch;
+pub mod assembler;
 pub mod assembly;
+pub mod debug;
 pub mod instructions;
 pub mod jit;
 pub mod passes;
-
-pub mod assembler;
-pub mod debug;
-mod tests;
 pub mod utils;
+
+mod tests;
