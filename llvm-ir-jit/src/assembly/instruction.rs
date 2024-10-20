@@ -49,7 +49,8 @@ use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 use crate::debug::location::Location;
 
-use super::status_flags::StatusFlags;
+use crate::assembly::nop::Nop;
+use crate::assembly::status_flags::StatusFlags;
 
 /// Abstraction of a x86_64 instruction.
 #[derive(Debug, Clone)]
@@ -144,6 +145,8 @@ pub enum Instruction {
     XAdd(XAdd),
     /// `CMPXCHG` instruction.
     CmpXChg(CmpXChg),
+    /// `NOP` instruction.
+    Nop(Nop),
 }
 
 impl Display for Instruction {
@@ -185,6 +188,7 @@ impl Display for Instruction {
             Instruction::Neg(instruction) => write!(f, "{}", instruction),
             Instruction::Push(instruction) => write!(f, "{}", instruction),
             Instruction::Ret(instruction) => write!(f, "{}", instruction),
+            Instruction::Nop(instruction) => write!(f, "{}", instruction),
             Instruction::Sub(instruction) => write!(f, "{}", instruction),
             Instruction::SAL(instruction) => write!(f, "{}", instruction),
             Instruction::SAR(instruction) => write!(f, "{}", instruction),
@@ -264,6 +268,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.modifies_flags(),
             Instruction::Push(instruction) => instruction.modifies_flags(),
             Instruction::Ret(instruction) => instruction.modifies_flags(),
+            Instruction::Nop(instruction) => instruction.modifies_flags(),
             Instruction::Sub(instruction) => instruction.modifies_flags(),
             Instruction::SAL(instruction) => instruction.modifies_flags(),
             Instruction::SAR(instruction) => instruction.modifies_flags(),
@@ -314,6 +319,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.requires_flags(),
             Instruction::Push(instruction) => instruction.requires_flags(),
             Instruction::Ret(instruction) => instruction.requires_flags(),
+            Instruction::Nop(instruction) => instruction.requires_flags(),
             Instruction::Sub(instruction) => instruction.requires_flags(),
             Instruction::SAL(instruction) => instruction.requires_flags(),
             Instruction::SAR(instruction) => instruction.requires_flags(),
@@ -364,6 +370,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Push(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Ret(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::Nop(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Sub(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::SAL(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::SAR(instruction) => instruction.set_debug_loc(debug_loc),
@@ -414,6 +421,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.get_debug_loc(),
             Instruction::Push(instruction) => instruction.get_debug_loc(),
             Instruction::Ret(instruction) => instruction.get_debug_loc(),
+            Instruction::Nop(instruction) => instruction.get_debug_loc(),
             Instruction::Sub(instruction) => instruction.get_debug_loc(),
             Instruction::SAL(instruction) => instruction.get_debug_loc(),
             Instruction::SAR(instruction) => instruction.get_debug_loc(),
@@ -464,6 +472,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.get_condition(),
             Instruction::Push(instruction) => instruction.get_condition(),
             Instruction::Ret(instruction) => instruction.get_condition(),
+            Instruction::Nop(instruction) => instruction.get_condition(),
             Instruction::Sub(instruction) => instruction.get_condition(),
             Instruction::SAL(instruction) => instruction.get_condition(),
             Instruction::SAR(instruction) => instruction.get_condition(),
@@ -514,6 +523,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.get_dst(),
             Instruction::Push(instruction) => instruction.get_dst(),
             Instruction::Ret(instruction) => instruction.get_dst(),
+            Instruction::Nop(instruction) => instruction.get_dst(),
             Instruction::Sub(instruction) => instruction.get_dst(),
             Instruction::SAL(instruction) => instruction.get_dst(),
             Instruction::SAR(instruction) => instruction.get_dst(),
@@ -564,6 +574,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.get_src(),
             Instruction::Push(instruction) => instruction.get_src(),
             Instruction::Ret(instruction) => instruction.get_src(),
+            Instruction::Nop(instruction) => instruction.get_src(),
             Instruction::Sub(instruction) => instruction.get_src(),
             Instruction::SAL(instruction) => instruction.get_src(),
             Instruction::SAR(instruction) => instruction.get_src(),
@@ -614,6 +625,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Neg(instruction) => instruction.get_prefix(),
             Instruction::Push(instruction) => instruction.get_prefix(),
             Instruction::Ret(instruction) => instruction.get_prefix(),
+            Instruction::Nop(instruction) => instruction.get_prefix(),
             Instruction::Sub(instruction) => instruction.get_prefix(),
             Instruction::SAL(instruction) => instruction.get_prefix(),
             Instruction::SAR(instruction) => instruction.get_prefix(),
