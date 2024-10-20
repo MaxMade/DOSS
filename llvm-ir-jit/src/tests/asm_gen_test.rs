@@ -40,6 +40,7 @@ use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
+use crate::passes::transformations::post_simplifications::PostSimplificationPass;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -350,6 +351,9 @@ macro_rules! compile_and_execute {
 
                 let intrinsic_pass = IntrinsicPass::new();
                 pass_manager.register_pass(intrinsic_pass);
+
+                let post_simplification_pass = PostSimplificationPass::new();
+                pass_manager.register_pass(post_simplification_pass);
 
                 // Run passes
                 pass_manager
