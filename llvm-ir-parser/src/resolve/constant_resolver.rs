@@ -41,6 +41,11 @@ impl BitcodeResolver {
                     ty: self.resolve_type(ty.clone()),
                 })
             }
+            internal_bitcode::blocks::constant::Constant::Poison { ty } => {
+                Reference::new(bitcode::constant::Constant::Poison {
+                    ty: self.resolve_type(ty.clone()),
+                })
+            }
             internal_bitcode::blocks::constant::Constant::Integer { ty, value } => {
                 Reference::new(bitcode::constant::Constant::Integer {
                     ty: self.resolve_type(ty.clone()),
