@@ -116,6 +116,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             LLVMOperand::Constant(constant) => match constant.as_ref() {
                 LLVMConstant::Null { ty } => self.resolve_static_constant_null(ty.clone()),
                 LLVMConstant::Undef { ty } => self.resolve_static_constant_null(ty.clone()),
+                LLVMConstant::Poison { ty } => self.resolve_static_constant_null(ty.clone()),
                 LLVMConstant::Integer { ty, value } => {
                     self.resolve_static_constant_immediate(ty.clone(), *value)
                 }
@@ -478,6 +479,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => {
                 self.resolve_static_constant_null(ty.clone())
             }
+            llvm_ir_parser::bitcode::constant::Constant::Poison { ty } => {
+                self.resolve_static_constant_null(ty.clone())
+            }
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
                 self.resolve_constant_immediate(ty.clone(), *value)
             }
@@ -578,6 +582,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 self.resolve_static_constant_null(ty.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => {
+                self.resolve_static_constant_null(ty.clone())
+            }
+            llvm_ir_parser::bitcode::constant::Constant::Poison { ty } => {
                 self.resolve_static_constant_null(ty.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
