@@ -28,6 +28,11 @@ pub enum Constant {
         /// Underlying type.
         ty: ty::TypeRef,
     },
+    /// The `POISON` value.
+    Poison {
+        /// Underlying type.
+        ty: ty::TypeRef,
+    },
     /// A integer integer value.
     Integer {
         /// Underlying type.
@@ -169,6 +174,7 @@ impl Constant {
                 constraints_string: _,
             } => ty.as_ref().size(),
             Constant::Undef { ty } => ty.as_ref().size(),
+            Constant::Poison { ty } => ty.as_ref().size(),
             Constant::CeBinop {
                 left_src_operand, ..
             } => left_src_operand.typed().as_ref().size(),
@@ -214,6 +220,7 @@ impl Constant {
             } => ty.as_ref().alignment(),
             Constant::Inlineasm { ty, .. } => ty.as_ref().alignment(),
             Constant::Undef { ty } => ty.as_ref().alignment(),
+            Constant::Poison { ty } => ty.as_ref().alignment(),
             Constant::CeBinop {
                 left_src_operand, ..
             } => left_src_operand.typed().as_ref().alignment(),
@@ -365,6 +372,7 @@ impl Display for Constant {
                 )
             }
             Constant::Undef { ty: _ } => write!(f, "undef"),
+            Constant::Poison { ty: _ } => write!(f, "poison"),
             Constant::CeBinop {
                 opcode,
                 left_src_operand,
@@ -397,6 +405,7 @@ impl Typed for Constant {
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
             Constant::Inlineasm { ty, .. } => ty.clone(),
             Constant::Undef { ty } => ty.clone(),
+            Constant::Poison { ty } => ty.clone(),
             Constant::CeBinop {
                 left_src_operand, ..
             } => left_src_operand.typed(),
