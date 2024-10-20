@@ -338,6 +338,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::XChg(xchg) => self.assemble_xchg(&mut state, xchg),
                     Instruction::XAdd(_) => todo!(),
                     Instruction::CmpXChg(_) => todo!(),
+                    Instruction::Nop(_) => { /* Nothing to do here! */ }
                 }
 
                 let end = state.get_buffer().len();
