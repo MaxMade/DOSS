@@ -639,12 +639,24 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                         let addr: NonNull<c_void> = NonNull::new(libc::puts as _).unwrap();
                         self.assembler.add_external_symbol(symbol.id(), addr);
                     }
+                    "putchar" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::putchar as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
                     "fprintf" => {
                         let addr: NonNull<c_void> = NonNull::new(libc::fprintf as _).unwrap();
                         self.assembler.add_external_symbol(symbol.id(), addr);
                     }
                     "strcmp" => {
                         let addr: NonNull<c_void> = NonNull::new(libc::strcmp as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "strcpy" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::strcpy as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
+                    "strlen" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::strlen as _).unwrap();
                         self.assembler.add_external_symbol(symbol.id(), addr);
                     }
                     "atoi" => {
