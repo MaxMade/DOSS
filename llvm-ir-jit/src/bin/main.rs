@@ -23,6 +23,7 @@ use llvm_ir_jit::passes::transformations::dce::DCEPass;
 use llvm_ir_jit::passes::transformations::intrinsics::IntrinsicPass;
 use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
 use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
+use llvm_ir_jit::passes::transformations::post_simplifications::PostSimplificationPass;
 use llvm_ir_jit::passes::transformations::pre_simplifications::PreSimplificationPass;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
@@ -175,6 +176,9 @@ fn main() -> process::ExitCode {
 
     let intrinsic_pass = IntrinsicPass::new();
     pass_manager.register_pass(intrinsic_pass);
+
+    let post_simplification_pass = PostSimplificationPass::new();
+    pass_manager.register_pass(post_simplification_pass);
 
     // Prepare JIT
     let allocator = match UserspaceAllocator::new() {

@@ -48,8 +48,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PartialEq for dyn Pass<Alloc, Asm>
 pub enum PassIdentifier {
     /// Transformation pass to lower LLVM IR to internal intermediate representation.
     Lowering,
-    /// Transformation pass for early simplications target lowered intermediate representation.
+    /// Transformation pass for early simplications targeting lowered intermediate representation.
     PreSimplification,
+    /// Transformation pass for late simplications targeting assembled code.
+    PostSimplification,
     /// Analysis pass to construct Control-Flow Graph.
     CFG,
     /// Analysis to eliminate dead code.
@@ -81,6 +83,7 @@ impl Display for PassIdentifier {
         match self {
             PassIdentifier::Lowering => write!(f, "Lowering Transformation"),
             PassIdentifier::PreSimplification => write!(f, "Pre-Simplications"),
+            PassIdentifier::PostSimplification => write!(f, "Post-Simplications"),
             PassIdentifier::CFG => write!(f, "Control-Flow Graph Analysis"),
             PassIdentifier::DCE => write!(f, "Dead Code Elimination"),
             PassIdentifier::DFS => write!(f, "Depth-First-Search"),
