@@ -18,9 +18,7 @@ pub struct Nop {
 impl Nop {
     /// Create a new `NOP` instruction.
     pub const fn new() -> Self {
-        Self {
-            debug_loc: None,
-        }
+        Self { debug_loc: None }
     }
 }
 
