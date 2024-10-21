@@ -1618,11 +1618,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             // Step 3: Append actual instruction
                             match lir_dst_quotient_reg.size() {
                                 2 => asm_basic_block
-                                    .append_instruction(AsmInstruction::CWD(AsmCWD::new())),
+                                    .append_instruction(AsmInstruction::Xor(AsmXor::new(AsmOperand::Register(AsmRegister::DX), AsmOperand::Register(AsmRegister::DX)))),
                                 4 => asm_basic_block
-                                    .append_instruction(AsmInstruction::CDQ(AsmCDQ::new())),
+                                    .append_instruction(AsmInstruction::Xor(AsmXor::new(AsmOperand::Register(AsmRegister::EDX), AsmOperand::Register(AsmRegister::EDX)))),
                                 8 => asm_basic_block
-                                    .append_instruction(AsmInstruction::CQO(AsmCQO::new())),
+                                    .append_instruction(AsmInstruction::Xor(AsmXor::new(AsmOperand::Register(AsmRegister::RDX), AsmOperand::Register(AsmRegister::RDX)))),
                                 size => panic!("Unexpected quotient size: {size:#x}"),
                             };
                             let mut asm_div =
