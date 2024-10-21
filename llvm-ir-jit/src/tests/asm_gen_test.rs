@@ -1229,3 +1229,27 @@ compile_and_execute!(
     &[],
     0
 );
+
+compile_and_execute!(
+    jitty_net_ipv6_generate_flow_label,
+    jitty_net_ipv6_generate_flow_label,
+    None::<&str>,
+    &[],
+    0
+);
+
+compile_and_execute!(
+    jitty_net_ipv6_generate_flow_label_dbg,
+    jitty_net_ipv6_generate_flow_label,
+    Some("dbg"),
+    &[],
+    0
+);
+
+compile_and_execute!(
+    jitty_net_ipv6_generate_flow_label_opt,
+    jitty_net_ipv6_generate_flow_label,
+    Some("opt"),
+    &[],
+    0
+);
