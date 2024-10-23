@@ -759,7 +759,7 @@ impl PhysicalRegister {
                 PhysicalRegister::RDI
                 | PhysicalRegister::EDI
                 | PhysicalRegister::DI
-                | PhysicalRegister::DIL => PhysicalRegister::DL,
+                | PhysicalRegister::DIL => PhysicalRegister::DIL,
                 PhysicalRegister::RSI
                 | PhysicalRegister::ESI
                 | PhysicalRegister::SI
