@@ -1055,6 +1055,7 @@ pub struct Symbol {
     alignment: usize,
     size: usize,
     initializer: Box<Operands>,
+    constant: bool,
     global: bool,
     external: bool,
 }
@@ -1066,6 +1067,7 @@ impl Symbol {
         size: usize,
         alignment: usize,
         initializer: Operands,
+        constant: bool,
         global: bool,
         external: bool,
     ) -> Symbol {
@@ -1076,6 +1078,7 @@ impl Symbol {
             alignment,
             size,
             initializer: Box::new(initializer),
+            constant,
             global,
             external,
         }
@@ -1095,6 +1098,7 @@ impl Symbol {
             alignment,
             size: 8,
             initializer: Box::new(Operands::Null(0)),
+            constant: true,
             global,
             external,
         }
@@ -1128,6 +1132,11 @@ impl Symbol {
     /// Get (mutable) initializer values of [`Symbol`]
     pub fn initializer_mut(&mut self) -> &mut Operands {
         self.initializer.as_mut()
+    }
+
+    /// Check if [`Symbol`] is constant.
+    pub fn constant(&self) -> bool {
+        self.constant
     }
 
     /// Check if [`Symbol`] is externally defined.

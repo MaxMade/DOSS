@@ -225,6 +225,8 @@ pub struct GlobalSymbol {
     alignment: u32,
     /// Initializer
     initializer: Box<Operand>,
+    /// Constant Symbol.
+    constant: bool,
     /// Global Symbol.
     global: bool,
     /// External Symbol.
@@ -238,6 +240,7 @@ impl GlobalSymbol {
         size: u32,
         alignment: u32,
         initializer: Box<Operand>,
+        constant: bool,
         global: bool,
         external: bool,
     ) -> Self {
@@ -246,6 +249,7 @@ impl GlobalSymbol {
             size,
             alignment,
             initializer,
+            constant,
             global,
             external,
         }
@@ -269,6 +273,11 @@ impl GlobalSymbol {
     /// Get initializer op [`GlobalSymbol`].
     pub fn initializer(&self) -> &Operand {
         self.initializer.as_ref()
+    }
+
+    /// Check if [`GlobalSymbol`] is constant.
+    pub fn constant(&self) -> bool {
+        self.constant
     }
 
     /// Check if [`GlobalSymbol`] is globally visibile.

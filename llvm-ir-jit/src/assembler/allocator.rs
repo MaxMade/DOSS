@@ -577,7 +577,7 @@ pub trait Allocator: Debug {
     ) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`ReadOnlyBuffer`].
-    fn deallocate_read_only_buffer(&mut self, buffer: ExecutableBuffer);
+    fn deallocate_read_only_buffer(&mut self, buffer: ReadOnlyBuffer);
 
     /// Allocate a new [`WritableBuffer`] (which can not be promoted).
     ///

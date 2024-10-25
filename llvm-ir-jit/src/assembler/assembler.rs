@@ -173,7 +173,6 @@ pub struct GenericAssembler<A: Allocator> {
 
     global_symbols: Vec<WritableBuffer>,
 
-    #[allow(dead_code)]
     const_global_symbols: Vec<ReadOnlyBuffer>,
 
     functions: Vec<ExecutableBuffer>,
@@ -226,13 +225,23 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             // TODO: Distinguish between read-only and read-/writable symbols!
             let size = global_symbol.size();
             let alignment = global_symbol.alignment();
+            let constant = global_symbol.constant();
             let layout = Layout::from_size_align(size, alignment).unwrap();
-            let mut buffer = match self.allocator.allocate_read_write_buffer(layout) {
-                Ok(buffer) => buffer,
-                Err(error) => {
-                    log::error!("Unable to allocate buffer for {}: {}", global_symbol, error);
-                    return Err(error);
-                }
+            let mut buffer = match constant {
+                true => match self.allocator.allocate_read_only_buffer(layout) {
+                    Ok(buffer) => buffer,
+                    Err(error) => {
+                        log::error!("Unable to allocate buffer for {}: {}", global_symbol, error);
+                        return Err(error);
+                    }
+                },
+                false => match self.allocator.allocate_read_write_buffer(layout) {
+                    Ok(buffer) => buffer,
+                    Err(error) => {
+                        log::error!("Unable to allocate buffer for {}: {}", global_symbol, error);
+                        return Err(error);
+                    }
+                },
             };
             self.symbols.insert(global_symbol.id(), buffer.get_start());
             log::trace!("Allocated {} for {}", buffer, global_symbol);
@@ -256,7 +265,12 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             );
 
             // Step 5: Commit changes
-            self.global_symbols.push(buffer);
+            if constant {
+                let buffer = self.allocator.promote_read_only(buffer);
+                self.const_global_symbols.push(buffer);
+            } else {
+                self.global_symbols.push(buffer);
+            }
         }
 
         Ok(())
@@ -3146,9 +3160,9 @@ impl<A: Allocator> Drop for GenericAssembler<A> {
             self.allocator.deallocate_writable_buffer(global_symbol);
         }
 
-        while let Some(const_global_symbol) = self.global_symbols.pop() {
+        while let Some(const_global_symbol) = self.const_global_symbols.pop() {
             self.allocator
-                .deallocate_writable_buffer(const_global_symbol);
+                .deallocate_read_only_buffer(const_global_symbol);
         }
 
         while let Some(function) = self.functions.pop() {
