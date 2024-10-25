@@ -555,23 +555,84 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                 writeln!(writer, ".global {}", global_var.identifier()).unwrap();
             }
         }
+        writeln!(writer, "").unwrap();
 
-        // Dump global symbols
-        writeln!(writer, ".data").unwrap();
+        // Dump read-only global symbols
+        writeln!(writer, ".section .rodata").unwrap();
         for global_var in self.assembly_global_symbols.iter() {
+            // Check if global symbol
             if !global_var.is_global_var() {
                 continue;
             }
+            // Check if non-external symbol
             if global_var.external() {
                 continue;
             }
+            // Check if constant symbol
+            if !global_var.constant() {
+                continue;
+            }
+
             writeln!(writer, ".align {}", global_var.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
             Self::dump_operand(writer, global_var.initializer());
         }
+        writeln!(writer, "").unwrap();
+
+        // Dump zero-initialized global symbols
+        writeln!(writer, ".section .bss").unwrap();
+        for global_var in self.assembly_global_symbols.iter() {
+            // Check if global symbol
+            if !global_var.is_global_var() {
+                continue;
+            }
+            // Check if non-external symbol
+            if global_var.external() {
+                continue;
+            }
+            // Check if non-constant symbol
+            if global_var.constant() {
+                continue;
+            }
+            // Check if zero initialized symbol symbol
+            if !matches!(global_var.initializer(), Operands::Null(_)) {
+                continue;
+            }
+
+            writeln!(writer, ".align {}", global_var.alignment()).unwrap();
+            writeln!(writer, "{}:", global_var.identifier()).unwrap();
+            Self::dump_operand(writer, global_var.initializer());
+        }
+        writeln!(writer, "").unwrap();
+
+        // Dump remaining global symbols
+        writeln!(writer, ".section .data").unwrap();
+        for global_var in self.assembly_global_symbols.iter() {
+            // Check if global symbol
+            if !global_var.is_global_var() {
+                continue;
+            }
+            // Check if non-external symbol
+            if global_var.external() {
+                continue;
+            }
+            // Check if non-constant symbol
+            if global_var.constant() {
+                continue;
+            }
+            // Check if non-zero-initialized symbol symbol
+            if matches!(global_var.initializer(), Operands::Null(_)) {
+                continue;
+            }
+
+            writeln!(writer, ".align {}", global_var.alignment()).unwrap();
+            writeln!(writer, "{}:", global_var.identifier()).unwrap();
+            Self::dump_operand(writer, global_var.initializer());
+        }
+        writeln!(writer, "").unwrap();
 
         // Dump functions
-        writeln!(writer, ".text").unwrap();
+        writeln!(writer, ".section .text").unwrap();
         for func in self.assembly_functions.iter() {
             if let Some(debug_loc) = func.get_debug_loc() {
                 writeln!(writer, "{}", debug_loc).unwrap();
@@ -593,6 +654,8 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                     }
                 }
             }
+
+            writeln!(writer, "").unwrap();
         }
     }
 

@@ -366,6 +366,7 @@ macro_rules! compile_and_execute {
 
                 let mut command = Command::new("gcc");
                 command.arg(OsString::from(output_asm_str));
+                command.arg(OsString::from("-no-pie"));
                 command.arg(OsString::from("-o"));
                 command.arg(OsString::from(output_elf_str));
                 match command.status() {

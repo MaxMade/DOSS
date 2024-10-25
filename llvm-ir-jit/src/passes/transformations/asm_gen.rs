@@ -228,6 +228,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             size,
                             alignment,
                             initializer,
+                            lir_global_symbol.constant(),
                             lir_global_symbol.global(),
                             lir_global_symbol.external(),
                         );
@@ -433,7 +434,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             log::debug!("Generate assembly for global symbol \"{}\"", identifier);
 
             //
-            // Try to find symbol associated with function (otherwise: create a new one)
+            // Try to find symbol associated with symbol (otherwise: create a new one)
             //
             let asm_global_symbol = match self.global_symbols.get(identifier) {
                 Some(asm_global_symbol) => asm_global_symbol.clone(),
@@ -446,6 +447,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         size,
                         alignment,
                         initializer,
+                        lir_global_symbol.constant(),
                         lir_global_symbol.global(),
                         lir_global_symbol.external(),
                     );
@@ -1617,12 +1619,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
 
                             // Step 3: Append actual instruction
                             match lir_dst_quotient_reg.size() {
-                                2 => asm_basic_block
-                                    .append_instruction(AsmInstruction::Xor(AsmXor::new(AsmOperand::Register(AsmRegister::DX), AsmOperand::Register(AsmRegister::DX)))),
-                                4 => asm_basic_block
-                                    .append_instruction(AsmInstruction::Xor(AsmXor::new(AsmOperand::Register(AsmRegister::EDX), AsmOperand::Register(AsmRegister::EDX)))),
-                                8 => asm_basic_block
-                                    .append_instruction(AsmInstruction::Xor(AsmXor::new(AsmOperand::Register(AsmRegister::RDX), AsmOperand::Register(AsmRegister::RDX)))),
+                                2 => asm_basic_block.append_instruction(AsmInstruction::Xor(
+                                    AsmXor::new(
+                                        AsmOperand::Register(AsmRegister::DX),
+                                        AsmOperand::Register(AsmRegister::DX),
+                                    ),
+                                )),
+                                4 => asm_basic_block.append_instruction(AsmInstruction::Xor(
+                                    AsmXor::new(
+                                        AsmOperand::Register(AsmRegister::EDX),
+                                        AsmOperand::Register(AsmRegister::EDX),
+                                    ),
+                                )),
+                                8 => asm_basic_block.append_instruction(AsmInstruction::Xor(
+                                    AsmXor::new(
+                                        AsmOperand::Register(AsmRegister::RDX),
+                                        AsmOperand::Register(AsmRegister::RDX),
+                                    ),
+                                )),
                                 size => panic!("Unexpected quotient size: {size:#x}"),
                             };
                             let mut asm_div =
