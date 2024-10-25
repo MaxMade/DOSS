@@ -761,3 +761,27 @@ jit!(
     &[],
     0
 );
+
+jit!(
+    intrinsic_returnaddress,
+    intrinsic_returnaddress,
+    None::<&str>,
+    &[],
+    0
+);
+
+jit!(
+    intrinsic_returnaddress_dbg,
+    intrinsic_returnaddress,
+    Some("dbg"),
+    &[],
+    0
+);
+
+jit!(
+    intrinsic_returnaddress_opt,
+    intrinsic_returnaddress,
+    Some("opt"),
+    &[],
+    0
+);

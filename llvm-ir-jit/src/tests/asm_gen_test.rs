@@ -1254,3 +1254,27 @@ compile_and_execute!(
     &[],
     0
 );
+
+compile_and_execute!(
+    intrinsic_returnaddress,
+    intrinsic_returnaddress,
+    None::<&str>,
+    &[],
+    0
+);
+
+compile_and_execute!(
+    intrinsic_returnaddress_dbg,
+    intrinsic_returnaddress,
+    Some("dbg"),
+    &[],
+    0
+);
+
+compile_and_execute!(
+    intrinsic_returnaddress_opt,
+    intrinsic_returnaddress,
+    Some("opt"),
+    &[],
+    0
+);
