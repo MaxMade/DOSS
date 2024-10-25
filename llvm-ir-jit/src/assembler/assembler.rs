@@ -221,8 +221,6 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             }
 
             // Step 1: Allocate memory
-            //
-            // TODO: Distinguish between read-only and read-/writable symbols!
             let size = global_symbol.size();
             let alignment = global_symbol.alignment();
             let constant = global_symbol.constant();
