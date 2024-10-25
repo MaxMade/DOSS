@@ -9,6 +9,9 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembly::and::And;
 use crate::assembly::basic_block::BasicBlock;
+use crate::assembly::cmov::CMov;
+use crate::assembly::cmp::Cmp;
+use crate::assembly::condition::Condition;
 use crate::assembly::function::Function;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::instruction::Prefix;
@@ -18,6 +21,7 @@ use crate::assembly::mov::MovSQ;
 use crate::assembly::mov::StoSB;
 use crate::assembly::mov::StoSQ;
 use crate::assembly::operand::Immediate;
+use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Symbol;
@@ -27,6 +31,7 @@ use crate::assembly::push::Push;
 use crate::assembly::ret::Ret;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
+use crate::assembly::xor::Xor;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassIdentifier;
 
@@ -44,6 +49,67 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
             allocator: PhantomData,
             assembler: PhantomData,
         }
+    }
+
+    fn returnaddress(jit: &mut crate::jit::JITCompiler<Alloc, Asm>) -> Function {
+        // Create returnaddress function
+        //
+        // returnaddress:
+        //  push %rbp
+        //  mov %rsp, %rbp
+        //
+        //  xor %rax, %rax
+        //  cmp $0, %rdi
+        //  cmove 8(%rbp), %rax
+        //
+        //  mov %rbp, %rsp
+        //  pop %rbp
+        //  ret
+        let identifier = "llvm.returnaddress".to_string();
+        let symbol = match jit.assembly_global_symbols.get(identifier.as_str()) {
+            Some(symbol) => symbol,
+            None => {
+                let global_symbol = Symbol::new_function(identifier.clone(), 16, false, false);
+
+                jit.assembly_global_symbols.insert(global_symbol);
+                jit.assembly_global_symbols
+                    .get(identifier.as_str())
+                    .unwrap()
+            }
+        };
+
+        // Create function
+        let mut function = Function::new(symbol.id(), identifier, false, false);
+
+        let rbp = Operands::Register(Register::RBP);
+        let rsp = Operands::Register(Register::RSP);
+        let rdi = Operands::Register(Register::RDI);
+        let rax = Operands::Register(Register::RAX);
+        let imm_0 = Operands::Immediate(Immediate::Immediate64(0));
+        let ret = Operands::Memory(Memory::base_displacement(
+            8,
+            Register::RBP,
+            Immediate::Immediate8(8),
+        ));
+
+        let mut basic_block = BasicBlock::new();
+        basic_block.append_instruction(Instruction::Push(Push::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rsp.clone(), rbp.clone())));
+
+        basic_block.append_instruction(Instruction::Xor(Xor::new(rax.clone(), rax.clone())));
+        basic_block.append_instruction(Instruction::Cmp(Cmp::new(rdi.clone(), imm_0.clone())));
+        basic_block.append_instruction(Instruction::CMov(CMov::new(
+            ret.clone(),
+            rax.clone(),
+            Condition::E,
+        )));
+
+        basic_block.append_instruction(Instruction::Mov(Mov::new(rbp.clone(), rsp.clone())));
+        basic_block.append_instruction(Instruction::Pop(Pop::new(rbp.clone())));
+        basic_block.append_instruction(Instruction::Ret(Ret::new()));
+        function.append_basic_block(basic_block);
+
+        function
     }
 
     fn memcpy(jit: &mut crate::jit::JITCompiler<Alloc, Asm>) -> Function {
@@ -231,6 +297,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for IntrinsicPass
         jit.assembly_functions.insert(function);
 
         let function = Self::memset(jit);
+        jit.assembly_functions.insert(function);
+
+        let function = Self::returnaddress(jit);
         jit.assembly_functions.insert(function);
 
         Ok(())
