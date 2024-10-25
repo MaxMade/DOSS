@@ -283,7 +283,7 @@ impl<
         }
     }
 
-    fn deallocate_read_only_buffer(&mut self, buffer: ExecutableBuffer) {
+    fn deallocate_read_only_buffer(&mut self, buffer: ReadOnlyBuffer) {
         log::trace!("Freeing {}", buffer);
         let (ptr, layout) = unsafe { buffer.destroy() };
 
