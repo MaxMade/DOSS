@@ -50,6 +50,7 @@ C_SRCS = \
 	\
 	intrinsic_memcpy \
 	intrinsic_memset \
+	intrinsic_returnaddress \
 	\
 	jitty_net_ipv6_generate_flow_label \
 	jitty_proc_fs_lookup \
