@@ -8,6 +8,7 @@ use core::ptr::NonNull;
 use core::{mem, ptr};
 
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 
 #[allow(dead_code)]
 #[repr(C)]
@@ -177,9 +178,13 @@ pub static mut __jit_debug_descriptor: UnsafeCell<JITDescriptor> = UnsafeCell::n
 
 #[repr(packed)]
 struct ELF {
+    #[allow(dead_code)]
     header: ELF64Header,
+    #[allow(dead_code)]
     section_header_table: [ELF64SectionHeader; 4],
+    #[allow(dead_code)]
     symbol_table: [ELF64Sym; 2],
+    #[allow(dead_code)]
     string_table: [u8; Self::STRING_TABLE_SIZE],
 }
 
@@ -189,12 +194,18 @@ impl ELF {
 
 /// GDB Interface for JIT compilers.
 #[derive(Debug)]
-pub struct GDBInterface {}
+pub struct GDBInterface {
+    elfs: Vec<NonNull<ELF>>,
+    code_entries: Vec<NonNull<JITCodeEntry>>,
+}
 
 impl GDBInterface {
     /// Create a new [`GDBInterface`].
     pub fn new() -> Self {
-        Self {}
+        Self {
+            elfs: Vec::new(),
+            code_entries: Vec::new(),
+        }
     }
 
     /// Register new global variable.
@@ -326,6 +337,9 @@ impl GDBInterface {
         unsafe {
             __jit_debug_register_code();
         }
+
+        self.elfs.push(NonNull::new(elf).unwrap());
+        self.code_entries.push(NonNull::new(code_entry).unwrap());
     }
 
     /// Register new global variable.
@@ -456,6 +470,21 @@ impl GDBInterface {
         // Notify debugger
         unsafe {
             __jit_debug_register_code();
+        }
+
+        self.elfs.push(NonNull::new(elf).unwrap());
+        self.code_entries.push(NonNull::new(code_entry).unwrap());
+    }
+}
+
+impl Drop for GDBInterface {
+    fn drop(&mut self) {
+        for elf in self.elfs.iter() {
+            let _ = Box::new(elf.as_ptr());
+        }
+
+        for code_entry in self.code_entries.iter() {
+            let _ = Box::new(code_entry.as_ptr());
         }
     }
 }
