@@ -8,8 +8,6 @@ use core::ptr::NonNull;
 use core::{mem, ptr};
 
 use alloc::boxed::Box;
-use alloc::collections::btree_map::BTreeMap;
-use alloc::vec::Vec;
 
 #[allow(dead_code)]
 #[repr(C)]
@@ -169,6 +167,7 @@ pub unsafe extern "C" fn __jit_debug_register_code() {}
 /// # Important
 #[no_mangle]
 #[allow(private_interfaces)]
+#[allow(non_upper_case_globals)]
 pub static mut __jit_debug_descriptor: UnsafeCell<JITDescriptor> = UnsafeCell::new(JITDescriptor {
     version: 1,
     action_flag: 0,
@@ -176,25 +175,26 @@ pub static mut __jit_debug_descriptor: UnsafeCell<JITDescriptor> = UnsafeCell::n
     first_entry: ptr::null_mut(),
 });
 
+#[repr(packed)]
+struct ELF {
+    header: ELF64Header,
+    section_header_table: [ELF64SectionHeader; 4],
+    symbol_table: [ELF64Sym; 2],
+    string_table: [u8; Self::STRING_TABLE_SIZE],
+}
+
+impl ELF {
+    const STRING_TABLE_SIZE: usize = 144;
+}
+
 /// GDB Interface for JIT compilers.
 #[derive(Debug)]
-pub struct GDBInterface {
-    elfs: BTreeMap<NonNull<c_void>, NonNull<JITCodeEntry>>,
-}
+pub struct GDBInterface {}
 
 impl GDBInterface {
     /// Create a new [`GDBInterface`].
     pub fn new() -> Self {
-        Self {
-            elfs: BTreeMap::new(),
-        }
-    }
-
-    fn add_to_elf<T: Sized>(elf: &mut Vec<u8>, element: &T) {
-        let slice = unsafe {
-            core::slice::from_raw_parts(element as *const T as *const u8, core::mem::size_of::<T>())
-        };
-        elf.extend_from_slice(slice);
+        Self {}
     }
 
     /// Register new global variable.
@@ -205,22 +205,6 @@ impl GDBInterface {
         addr: NonNull<c_void>,
         size: usize,
     ) {
-        // Calcualte required size for ELF:
-        //
-        //              sizeof(ELF64Header)
-        // + 4 * sizeof(ELF64SectionHeader)    <- NULL + Symbol Table + String Table + .data
-        // +           2 * sizeof(ELF64Sym)    <- NULL + Symbol
-        // +           identifier.len() + 24   <- '\0' .. ".symtab" .. '\0' .. ".strtab" .. '\0' .. ".data" .. '\0' .. identifier .. '\0'
-        let header_size = mem::size_of::<ELF64Header>();
-        assert!(header_size == 64);
-        let section_header_table_size = 4 * mem::size_of::<ELF64SectionHeader>();
-        assert!(section_header_table_size == 4 * 64);
-        let symbol_table_size = 2 * mem::size_of::<ELF64Sym>();
-        assert!(symbol_table_size == 2 * 24);
-        let string_table_size = identifier.len() + 24;
-        let elf_size =
-            header_size + section_header_table_size + symbol_table_size + string_table_size;
-
         // Create ELF header
         let header = ELF64Header {
             e_ident: ELF64_E_IDENT,
@@ -229,7 +213,7 @@ impl GDBInterface {
             e_version: ELF64_E_VERION,
             e_entry: 0, // No entry point
             e_phoff: 0, // No program header
-            e_shoff: mem::size_of::<ELF64Header>() as _,
+            e_shoff: core::mem::offset_of!(ELF, section_header_table) as _,
             e_flags: 0,
             e_ehsize: mem::size_of::<ELF64Header>() as _,
             e_phentsize: 0,
@@ -247,8 +231,8 @@ impl GDBInterface {
                 sh_type: ELF64_SHT_SYMTAB,
                 sh_flags: 0,
                 sh_addr: 0,
-                sh_offset: (header_size + section_header_table_size) as _,
-                sh_size: symbol_table_size as _,
+                sh_offset: core::mem::offset_of!(ELF, symbol_table) as _,
+                sh_size: (2 * mem::size_of::<ELF64Sym>()) as _,
                 sh_link: 2,
                 sh_info: 2,
                 sh_addralign: 0,
@@ -259,8 +243,8 @@ impl GDBInterface {
                 sh_type: ELF64_SHT_STRTAB,
                 sh_flags: 0,
                 sh_addr: 0,
-                sh_offset: (header_size + section_header_table_size + symbol_table_size) as _,
-                sh_size: string_table_size as _,
+                sh_offset: core::mem::offset_of!(ELF, string_table) as _,
+                sh_size: ELF::STRING_TABLE_SIZE as _,
                 sh_link: 0,
                 sh_info: 0,
                 sh_addralign: 0,
@@ -299,60 +283,44 @@ impl GDBInterface {
         ];
 
         // Create string table
-        let mut string_table = Vec::with_capacity(string_table_size);
-        string_table.push(0x00);
-        assert!(string_table.len() == 1);
-        string_table.extend(c".symtab".to_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == 9);
-        string_table.extend(c".strtab".to_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == 17);
-        string_table.extend(c".data".to_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == 23);
-        string_table.extend(identifier.as_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == string_table_size);
+        let mut string_table = [0u8; ELF::STRING_TABLE_SIZE];
+        string_table[1..8].copy_from_slice(c".symtab".to_bytes());
+        string_table[9..16].copy_from_slice(c".strtab".to_bytes());
+        string_table[17..22].copy_from_slice(c".data".to_bytes());
+        string_table[23..23 + identifier.as_bytes().len()].copy_from_slice(identifier.as_bytes());
 
-        // Create final (in-memory) ELF
-        let mut elf = Vec::with_capacity(elf_size);
-        Self::add_to_elf(&mut elf, &header);
-        Self::add_to_elf(&mut elf, &section_header_table);
-        Self::add_to_elf(&mut elf, &symbol_table);
-        elf.extend_from_slice(&string_table[..]);
-        assert!(elf.len() == elf_size);
+        // Create ELF
+        let elf = ELF {
+            header,
+            section_header_table,
+            symbol_table,
+            string_table,
+        };
+        let elf = Box::new(elf);
+        let elf = Box::into_raw(elf);
 
-        // Convert to symbol file
-        let symfile_addr = Box::into_raw(Vec::into_boxed_slice(elf));
-        let symfile_size = elf_size;
-        let mut code_entry = Box::new(JITCodeEntry {
+        // Create code entry
+        let code_entry = JITCodeEntry {
             next_entry: ptr::null(),
             prev_entry: ptr::null(),
-            symfile_addr: symfile_addr.cast(),
-            symfile_size: symfile_size as _,
-        });
+            symfile_addr: elf as _,
+            symfile_size: mem::size_of::<ELF>() as _,
+        };
+        let code_entry = Box::new(code_entry);
+        let code_entry = Box::into_raw(code_entry);
 
-        // Add symbol file to list
-        let code_entry = unsafe {
+        unsafe {
             let debug_descriptor = &mut *__jit_debug_descriptor.get();
-            code_entry.next_entry = debug_descriptor.first_entry;
-
-            let new_head = Box::into_raw(code_entry);
+            code_entry.as_mut().unwrap().next_entry = debug_descriptor.first_entry;
 
             if let Some(old_head) = debug_descriptor.first_entry.as_mut() {
-                old_head.prev_entry = new_head;
+                old_head.prev_entry = code_entry;
             }
 
-            debug_descriptor.first_entry = new_head;
-            debug_descriptor.relevant_entry = new_head;
+            debug_descriptor.first_entry = code_entry;
+            debug_descriptor.relevant_entry = code_entry;
             debug_descriptor.action_flag = JITAction::RegisterFn as _;
-
-            NonNull::new(new_head).unwrap()
-        };
-
-        // Add code entry
-        self.elfs.insert(addr, code_entry);
+        }
 
         // Notify debugger
         unsafe {
@@ -368,22 +336,6 @@ impl GDBInterface {
         addr: NonNull<c_void>,
         size: usize,
     ) {
-        // Calcualte required size for ELF:
-        //
-        //              sizeof(ELF64Header)
-        // + 4 * sizeof(ELF64SectionHeader)    <- NULL + Symbol Table + String Table + .text
-        // +           2 * sizeof(ELF64Sym)    <- NULL + Symbol
-        // +           identifier.len() + 24   <- '\0' .. ".symtab" .. '\0' .. ".strtab" .. '\0' .. ".text" .. '\0' .. identifier .. '\0'
-        let header_size = mem::size_of::<ELF64Header>();
-        assert!(header_size == 64);
-        let section_header_table_size = 4 * mem::size_of::<ELF64SectionHeader>();
-        assert!(section_header_table_size == 4 * 64);
-        let symbol_table_size = 2 * mem::size_of::<ELF64Sym>();
-        assert!(symbol_table_size == 2 * 24);
-        let string_table_size = identifier.len() + 24;
-        let elf_size =
-            header_size + section_header_table_size + symbol_table_size + string_table_size;
-
         // Create ELF header
         let header = ELF64Header {
             e_ident: ELF64_E_IDENT,
@@ -392,7 +344,7 @@ impl GDBInterface {
             e_version: ELF64_E_VERION,
             e_entry: 0, // No entry point
             e_phoff: 0, // No program header
-            e_shoff: mem::size_of::<ELF64Header>() as _,
+            e_shoff: core::mem::offset_of!(ELF, section_header_table) as _,
             e_flags: 0,
             e_ehsize: mem::size_of::<ELF64Header>() as _,
             e_phentsize: 0,
@@ -410,8 +362,8 @@ impl GDBInterface {
                 sh_type: ELF64_SHT_SYMTAB,
                 sh_flags: 0,
                 sh_addr: 0,
-                sh_offset: (header_size + section_header_table_size) as _,
-                sh_size: symbol_table_size as _,
+                sh_offset: core::mem::offset_of!(ELF, symbol_table) as _,
+                sh_size: (2 * mem::size_of::<ELF64Sym>()) as _,
                 sh_link: 2,
                 sh_info: 2,
                 sh_addralign: 0,
@@ -422,8 +374,8 @@ impl GDBInterface {
                 sh_type: ELF64_SHT_STRTAB,
                 sh_flags: 0,
                 sh_addr: 0,
-                sh_offset: (header_size + section_header_table_size + symbol_table_size) as _,
-                sh_size: string_table_size as _,
+                sh_offset: core::mem::offset_of!(ELF, string_table) as _,
+                sh_size: ELF::STRING_TABLE_SIZE as _,
                 sh_link: 0,
                 sh_info: 0,
                 sh_addralign: 0,
@@ -462,60 +414,44 @@ impl GDBInterface {
         ];
 
         // Create string table
-        let mut string_table = Vec::with_capacity(string_table_size);
-        string_table.push(0x00);
-        assert!(string_table.len() == 1);
-        string_table.extend(c".symtab".to_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == 9);
-        string_table.extend(c".strtab".to_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == 17);
-        string_table.extend(c".text".to_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == 23);
-        string_table.extend(identifier.as_bytes());
-        string_table.push(0x00);
-        assert!(string_table.len() == string_table_size);
+        let mut string_table = [0u8; ELF::STRING_TABLE_SIZE];
+        string_table[1..8].copy_from_slice(c".symtab".to_bytes());
+        string_table[9..16].copy_from_slice(c".strtab".to_bytes());
+        string_table[17..22].copy_from_slice(c".data".to_bytes());
+        string_table[23..23 + identifier.as_bytes().len()].copy_from_slice(identifier.as_bytes());
 
-        // Create final (in-memory) ELF
-        let mut elf = Vec::with_capacity(elf_size);
-        Self::add_to_elf(&mut elf, &header);
-        Self::add_to_elf(&mut elf, &section_header_table);
-        Self::add_to_elf(&mut elf, &symbol_table);
-        elf.extend_from_slice(&string_table[..]);
-        assert!(elf.len() == elf_size);
+        // Create ELF
+        let elf = ELF {
+            header,
+            section_header_table,
+            symbol_table,
+            string_table,
+        };
+        let elf = Box::new(elf);
+        let elf = Box::into_raw(elf);
 
-        // Convert to symbol file
-        let symfile_addr = Box::into_raw(Vec::into_boxed_slice(elf));
-        let symfile_size = elf_size;
-        let mut code_entry = Box::new(JITCodeEntry {
+        // Create code entry
+        let code_entry = JITCodeEntry {
             next_entry: ptr::null(),
             prev_entry: ptr::null(),
-            symfile_addr: symfile_addr.cast(),
-            symfile_size: symfile_size as _,
-        });
+            symfile_addr: elf as _,
+            symfile_size: mem::size_of::<ELF>() as _,
+        };
+        let code_entry = Box::new(code_entry);
+        let code_entry = Box::into_raw(code_entry);
 
-        // Add symbol file to list
-        let code_entry = unsafe {
+        unsafe {
             let debug_descriptor = &mut *__jit_debug_descriptor.get();
-            code_entry.next_entry = debug_descriptor.first_entry;
-
-            let new_head = Box::into_raw(code_entry);
+            code_entry.as_mut().unwrap().next_entry = debug_descriptor.first_entry;
 
             if let Some(old_head) = debug_descriptor.first_entry.as_mut() {
-                old_head.prev_entry = new_head;
+                old_head.prev_entry = code_entry;
             }
 
-            debug_descriptor.first_entry = new_head;
-            debug_descriptor.relevant_entry = new_head;
+            debug_descriptor.first_entry = code_entry;
+            debug_descriptor.relevant_entry = code_entry;
             debug_descriptor.action_flag = JITAction::RegisterFn as _;
-
-            NonNull::new(new_head).unwrap()
-        };
-
-        // Add code entry
-        self.elfs.insert(addr, code_entry);
+        }
 
         // Notify debugger
         unsafe {
