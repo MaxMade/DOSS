@@ -1,6 +1,5 @@
 //! Abstraction of a function.
 
-use alloc::collections::BTreeMap;
 use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
@@ -58,7 +57,6 @@ pub struct Function {
     parameter_virt_regs: Vec<Option<VirtualRegister>>,
     parameter_phys_regs: Vec<Option<PhysicalRegister>>,
     labels: Vec<Label>,
-    spill_slots: BTreeMap<PhysicalRegister, LocalSymbol>,
 
     debug_loc: Option<Location>,
 }
@@ -129,7 +127,6 @@ impl Function {
             parameter_phys_regs: Vec::new(),
             labels: Vec::new(),
             basic_blocks: alloc::vec![BasicBlock::ENTRY.clone(), BasicBlock::EXIT.clone()],
-            spill_slots: BTreeMap::new(),
             debug_loc: None,
         }
     }
@@ -164,49 +161,6 @@ impl Function {
 
         self.symbols.push(symbol);
         self.symbols.last().unwrap().clone()
-    }
-
-    /// Allocate spill slot ([`LocalSymbol`]) for given `phys_reg`.
-    ///
-    /// This function will reuse prior spill slots that were allocated for the same physical
-    /// register.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let spill_slot_a = function.allocate_spill_slot(PhysicalRegister::AX);
-    /// let spill_slot_b = function.allocate_spill_slot(PhysicalRegister::RAX);
-    /// assert(spill_slot_a == spill_slot_b);
-    /// ```
-    pub fn allocate_spill_slot(&mut self, phys_reg: PhysicalRegister) -> LocalSymbol {
-        let phys_reg = phys_reg.resize(8);
-        match self.spill_slots.get_mut(&phys_reg) {
-            Some(spill_slots) => spill_slots.clone(),
-            None => {
-                // Allocate spill slot
-                let spill_slot = self.allocate_symbol(8, 8);
-
-                // Add spill slot
-                self.spill_slots.insert(phys_reg, spill_slot.clone());
-
-                spill_slot
-            }
-        }
-    }
-
-    /// Try to get spill slot ([`LocalSymbol`]) for given `phys_reg`.
-    ///
-    /// This function will reuse prior spill slots that were allocated for the same physical
-    /// register.
-    ///
-    /// # Example
-    /// ```rust,ignore
-    /// let spill_slot_a = function.try_get_spill_slot(PhysicalRegister::AX);
-    /// let spill_slot_b = function.try_get_spill_slot(PhysicalRegister::RAX);
-    /// assert(spill_slot_a == spill_slot_b);
-    /// ```
-    pub fn try_get_spill_slot(&self, phys_reg: PhysicalRegister) -> Option<LocalSymbol> {
-        let phys_reg = phys_reg.resize(8);
-        self.spill_slots.get(&phys_reg).cloned()
     }
 
     /// Allocate a new `VirtualRegister` in the scope of the current function.
