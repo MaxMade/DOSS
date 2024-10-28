@@ -27,11 +27,13 @@ use crate::passes::pass::PassIdentifier;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
 use crate::passes::patching::Update;
+use crate::passes::spill_slots::SpillSlots;
 
 /// Pass to respect the System V calling convention.
 #[derive(Debug)]
 pub struct CallingConventionPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     patching: Patching,
+    spill_slots: SpillSlots,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
 }
@@ -72,6 +74,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
     pub fn new() -> Self {
         Self {
             patching: Patching::new(),
+            spill_slots: SpillSlots::new(),
             allocator: PhantomData,
             assembler: PhantomData,
         }
@@ -299,13 +302,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         }
 
         // Step 2: Allocate spill slots for all used caller-saved registers
-        let mut spill_slots = BTreeMap::new();
         for phys_regs in used_caller_saved_regs.values() {
             for phys_reg in phys_regs {
-                spill_slots.insert(
-                    phys_reg.resize(arch::WORD_SIZE),
-                    function.allocate_spill_slot(*phys_reg),
-                );
+                self.spill_slots.get_or_create(function, *phys_reg);
             }
         }
 
@@ -333,7 +332,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                     // Step 3.1: Save used caller-saved registers
                     if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
                         for phys_reg in phys_regs.iter() {
-                            let spill_slot = spill_slots.get(phys_reg).unwrap();
+                            let spill_slot = self.spill_slots.get(function, *phys_reg).unwrap();
                             let instruction = Instruction::Mov(Mov::new(
                                 Operand::PhysicalRegister(*phys_reg),
                                 Operand::LocalSymbol(spill_slot.clone()),
@@ -347,7 +346,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                     // Step 3.2: Restore used caller-saved registers
                     if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
                         for phys_reg in phys_regs.iter() {
-                            let spill_slot = spill_slots.get(phys_reg).unwrap();
+                            let spill_slot = self.spill_slots.get(function, *phys_reg).unwrap();
                             let instruction = Instruction::Mov(Mov::new(
                                 Operand::LocalSymbol(spill_slot.clone()),
                                 Operand::PhysicalRegister(*phys_reg),
