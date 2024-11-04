@@ -167,6 +167,7 @@ impl ELF {
         is_global: bool,
         addr: NonNull<c_void>,
         size: usize,
+        payload: bool
     ) -> Self {
         // Create ELF header
         let header = ELF64Header {
@@ -256,13 +257,20 @@ impl ELF {
         string_table.extend(identifier.as_bytes());
         string_table.push('\0' as u8);
 
+        // Create payload
+        let mut prog_bits = Vec::new();
+        if payload {
+            let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
+            prog_bits.extend_from_slice(slice);
+        }
+
         // Create final ELF
         ELF {
             header,
             section_header_table,
             symbol_table,
             string_table,
-            prog_bits: Vec::new(),
+            prog_bits,
         }
     }
 
@@ -272,6 +280,7 @@ impl ELF {
         is_global: bool,
         addr: NonNull<c_void>,
         size: usize,
+        payload: bool
     ) -> Self {
         // Create ELF header
         let header = ELF64Header {
@@ -361,13 +370,20 @@ impl ELF {
         string_table.extend(identifier.as_bytes());
         string_table.push('\0' as u8);
 
+        // Create payload
+        let mut prog_bits = Vec::new();
+        if payload {
+            let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
+            prog_bits.extend_from_slice(slice);
+        }
+
         // Create final ELF
         ELF {
             header,
             section_header_table,
             symbol_table,
             string_table,
-            prog_bits: Vec::new(),
+            prog_bits,
         }
     }
 
