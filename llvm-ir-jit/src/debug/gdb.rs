@@ -82,7 +82,7 @@ impl GDBInterface {
         addr: NonNull<c_void>,
         size: usize,
     ) {
-        let mut elf = ELF::from_global_symbol(identifier, is_global, addr, size);
+        let mut elf = ELF::from_global_symbol(identifier, is_global, addr, size, false);
         let buffer = elf.serialize();
 
         // Create code entry
@@ -125,7 +125,7 @@ impl GDBInterface {
         addr: NonNull<c_void>,
         size: usize,
     ) {
-        let mut elf = ELF::from_function(identifier, is_global, addr, size);
+        let mut elf = ELF::from_function(identifier, is_global, addr, size, false);
         let buffer = elf.serialize();
 
         // Create code entry
