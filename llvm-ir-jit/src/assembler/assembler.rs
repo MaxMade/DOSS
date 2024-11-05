@@ -258,6 +258,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             self.gdb_interface.register_global_symbol(
                 global_symbol.identifier(),
                 true,
+                global_symbol.constant(),
                 buffer.get_start(),
                 buffer.get_size(),
             );
