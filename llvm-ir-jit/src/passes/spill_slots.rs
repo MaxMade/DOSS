@@ -41,11 +41,7 @@ impl SpillSlots {
     }
 
     /// Get existing spill slot for [`PhysicalRegister`] in [`Function`] (if any).
-    pub fn get(
-        &self,
-        function: &Function,
-        register: PhysicalRegister,
-    ) -> Option<LocalSymbol> {
+    pub fn get(&self, function: &Function, register: PhysicalRegister) -> Option<LocalSymbol> {
         let function_idx = function.get_idx();
         let register = register.resize(arch::WORD_SIZE);
         self.slots.get(&(function_idx, register.clone())).cloned()

@@ -82,6 +82,7 @@ pub struct ELF64SectionHeader {
     sh_entsize: u64,
 }
 const ELF64_SHT_PROGBITS: u32 = 0x01;
+const ELF64_SHF_RODATA: u64 = 0x02; // SHF_ALLOC
 const ELF64_SHF_DATA: u64 = 0x03; // SHF_WRITE | SHF_ALLOC
 const ELF64_SHF_TEXT: u64 = 0x06; // SHF_EXECINSTR | SHF_ALLOC
 const ELF64_SHT_SYMTAB: u32 = 0x02;
@@ -138,37 +139,17 @@ const ELF64_SYM_NULL: ELF64Sym = ELF64Sym {
 pub struct ELF {
     /// Manditory ELF Header
     header: ELF64Header,
-    /// ELF Section Header Table, typically:
-    /// 0. NULL
-    /// 1. .symtab
-    /// 2. .strtab
-    /// 3. .data/.text
     section_header_table: Vec<ELF64SectionHeader>,
-    /// ELF Symbol Table, typically:
-    /// 0. NULLL
-    /// 1. Symbol
     symbol_table: Vec<ELF64Sym>,
-    /// ELF String Table, typically:
-    /// 0. [0..1]: ['\0']
-    /// 1. [1..8]: ['.', 's', 'y', 'm', 't', 'a', 'b']
-    /// 2. [8..9]: ['\0']
-    /// 3. [9..16]: ['.', 's', 't', 'r', 't', 'a', 'b']
-    /// 4. [16..17]: ['\0']
-    /// 5. [17..22]: ['.', 'd', 'a', 't', 'a']
-    /// 4. [23..24]: ['\0']
     string_table: Vec<u8>,
-    prog_bits: Vec<u8>,
+    text: Vec<u8>,
+    data: Vec<u8>,
+    rodata: Vec<u8>,
 }
 
 impl ELF {
-    /// Create [`ELF`] from global symbol description.
-    pub fn from_global_symbol(
-        identifier: &str,
-        is_global: bool,
-        addr: NonNull<c_void>,
-        size: usize,
-        payload: bool
-    ) -> Self {
+    /// Create a new, empty [`ELF`].
+    pub fn new() -> Self {
         // Create ELF header
         let header = ELF64Header {
             e_ident: ELF64_E_IDENT,
@@ -187,203 +168,190 @@ impl ELF {
             e_shstrndx: 2,
         };
 
-        // Create section header table
-        let section_header_table = vec![
-            ELF64_SHT_NULL.clone(),
-            ELF64SectionHeader {
-                sh_name: 1,
-                sh_type: ELF64_SHT_SYMTAB,
-                sh_flags: 0,
-                sh_addr: 0,
-                sh_offset: 0, // XXX: Will be added during serialization
-                sh_size: 0,   // XXX: Will be added during serialization
-                sh_link: 2,
-                sh_info: 2,
-                sh_addralign: 0,
-                sh_entsize: mem::size_of::<ELF64Sym>() as _,
-            },
-            ELF64SectionHeader {
-                sh_name: 9,
-                sh_type: ELF64_SHT_STRTAB,
-                sh_flags: 0,
-                sh_addr: 0,
-                sh_offset: 0, // XXX: Will be added during serialization
-                sh_size: 0,   // XXX: Will be added during serialization
-                sh_link: 0,
-                sh_info: 0,
-                sh_addralign: 0,
-                sh_entsize: 0,
-            },
-            ELF64SectionHeader {
-                sh_name: 17,
-                sh_type: ELF64_SHT_PROGBITS,
-                sh_flags: ELF64_SHF_DATA,
-                sh_addr: addr.as_ptr() as _,
-                sh_offset: 0, // XXX: We do not actually include the data
-                sh_size: size as _,
-                sh_link: 0,
-                sh_info: 0,
-                sh_addralign: 0,
-                sh_entsize: 0,
-            },
-        ];
+        // Create minimal Section Header Table
+        let mut section_header_table = vec![ELF64_SHT_NULL.clone()];
 
-        // Create symbol table
-        let symbol_table = vec![
-            ELF64_SYM_NULL.clone(),
-            ELF64Sym {
-                st_name: 23,
-                st_info: if is_global {
-                    ELF64_STI_GLOBAL_OBJECT
-                } else {
-                    ELF64_STI_LOCAL_OBJECT
-                },
-                st_other: 0,
-                st_shndx: 3,
-                st_value: addr.as_ptr() as _,
-                st_size: size as _,
-            },
-        ];
+        // Create minimal Symbol Table
+        let symbol_table = vec![ELF64_SYM_NULL.clone()];
 
-        // Create string table
+        // Create minimal String Table
         let mut string_table = Vec::new();
         string_table.push('\0' as u8);
+
+        // Add Symbol Table entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_SYMTAB,
+            sh_flags: 0,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialization
+            sh_size: 0,   // XXX: Will be added during serialization
+            sh_link: 2,
+            sh_info: 2,
+            sh_addralign: 0,
+            sh_entsize: mem::size_of::<ELF64Sym>() as _,
+        });
         string_table.extend(c".symtab".to_bytes());
         string_table.push('\0' as u8);
+
+        // Add String Table entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_STRTAB,
+            sh_flags: 0,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialization
+            sh_size: 0,   // XXX: Will be added during serialization
+            sh_link: 0,
+            sh_info: 0,
+            sh_addralign: 0,
+            sh_entsize: 0,
+        });
         string_table.extend(c".strtab".to_bytes());
         string_table.push('\0' as u8);
+
+        // Add .text entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_PROGBITS,
+            sh_flags: ELF64_SHF_TEXT,
+            sh_addr: 0,   // XXX:
+            sh_offset: 0, // XXX: Will be added during serialization
+            sh_size: 0,   // XXX: Will be added during serialization
+            sh_link: 0,
+            sh_info: 0,
+            sh_addralign: 0,
+            sh_entsize: 0,
+        });
+        string_table.extend(c".text".to_bytes());
+        string_table.push('\0' as u8);
+
+        // Add .data entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_PROGBITS,
+            sh_flags: ELF64_SHF_DATA,
+            sh_addr: 0,   // XXX:
+            sh_offset: 0, // XXX: Will be added during serialization
+            sh_size: 0,   // XXX: Will be added during serialization
+            sh_link: 0,
+            sh_info: 0,
+            sh_addralign: 0,
+            sh_entsize: 0,
+        });
         string_table.extend(c".data".to_bytes());
         string_table.push('\0' as u8);
-        string_table.extend(identifier.as_bytes());
+
+        // Add .rodata entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_PROGBITS,
+            sh_flags: ELF64_SHF_RODATA,
+            sh_addr: 0,   // XXX:
+            sh_offset: 0, // XXX: Will be added during serialization
+            sh_size: 0,   // XXX: Will be added during serialization
+            sh_link: 0,
+            sh_info: 0,
+            sh_addralign: 0,
+            sh_entsize: 0,
+        });
+        string_table.extend(c".rodata".to_bytes());
         string_table.push('\0' as u8);
 
-        // Create payload
-        let mut prog_bits = Vec::new();
-        if payload {
-            let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-            prog_bits.extend_from_slice(slice);
-        }
-
-        // Create final ELF
         ELF {
             header,
             section_header_table,
             symbol_table,
             string_table,
-            prog_bits,
+            text: Vec::new(),
+            data: Vec::new(),
+            rodata: Vec::new(),
         }
     }
 
-    /// Create [`ELF`] from function description.
-    pub fn from_function(
+    /// Add global symbol to [`ELF`].
+    pub fn add_global_symbol(
+        &mut self,
+        identifier: &str,
+        is_global: bool,
+        is_constant: bool,
+        addr: NonNull<c_void>,
+        size: usize,
+        payload: bool,
+    ) {
+        // Add entry to Symbol table.
+        let st_shndx = self
+            .section_header_table
+            .iter()
+            .position(|entry| {
+                !is_constant
+                    && entry.sh_type == ELF64_SHT_PROGBITS
+                    && entry.sh_flags == ELF64_SHF_DATA
+                    || is_constant
+                        && entry.sh_type == ELF64_SHT_PROGBITS
+                        && entry.sh_flags == ELF64_SHF_RODATA
+            })
+            .unwrap() as _;
+        self.symbol_table.push(ELF64Sym {
+            st_name: self.string_table.len() as _,
+            st_info: if is_global {
+                ELF64_STI_GLOBAL_OBJECT
+            } else {
+                ELF64_STI_LOCAL_OBJECT
+            },
+            st_other: 0,
+            st_shndx,
+            st_value: addr.as_ptr() as _,
+            st_size: size as _,
+        });
+        self.string_table.extend(identifier.as_bytes());
+        self.string_table.push('\0' as u8);
+
+        if payload {
+            let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
+            if is_constant {
+                self.rodata.extend_from_slice(slice);
+            } else {
+                self.data.extend_from_slice(slice);
+            }
+        }
+    }
+
+    /// Add function to [`ELF`].
+    pub fn add_function(
+        &mut self,
         identifier: &str,
         is_global: bool,
         addr: NonNull<c_void>,
         size: usize,
-        payload: bool
-    ) -> Self {
-        // Create ELF header
-        let header = ELF64Header {
-            e_ident: ELF64_E_IDENT,
-            e_type: ELF64_E_TYPE,
-            e_machine: ELF64_E_MACHINE,
-            e_version: ELF64_E_VERION,
-            e_entry: 0,                                  // No entry point
-            e_phoff: 0,                                  // No program header
-            e_shoff: mem::size_of::<ELF64Header>() as _, // Always right behind header!
-            e_flags: 0,
-            e_ehsize: mem::size_of::<ELF64Header>() as _,
-            e_phentsize: 0,
-            e_phnum: 0,
-            e_shentsize: mem::size_of::<ELF64SectionHeader>() as _,
-            e_shnum: 0, // XXX: Will be added during serialization
-            e_shstrndx: 2,
-        };
-
-        // Create section header table
-        let section_header_table = vec![
-            ELF64_SHT_NULL.clone(),
-            ELF64SectionHeader {
-                sh_name: 1,
-                sh_type: ELF64_SHT_SYMTAB,
-                sh_flags: 0,
-                sh_addr: 0,
-                sh_offset: 0, // XXX: Will be added during serialization
-                sh_size: 0,   // XXX: Will be added during serialization
-                sh_link: 2,
-                sh_info: 2,
-                sh_addralign: 0,
-                sh_entsize: mem::size_of::<ELF64Sym>() as _,
+        payload: bool,
+    ) {
+        // Add entry to Symbol table.
+        let st_shndx = self
+            .section_header_table
+            .iter()
+            .position(|entry| {
+                entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_TEXT
+            })
+            .unwrap() as _;
+        self.symbol_table.push(ELF64Sym {
+            st_name: self.string_table.len() as _,
+            st_info: if is_global {
+                ELF64_STI_GLOBAL_FUNC
+            } else {
+                ELF64_STI_LOCAL_FUNC
             },
-            ELF64SectionHeader {
-                sh_name: 9,
-                sh_type: ELF64_SHT_STRTAB,
-                sh_flags: 0,
-                sh_addr: 0,
-                sh_offset: 0, // XXX: Will be added during serialization
-                sh_size: 0,   // XXX: Will be added during serialization
-                sh_link: 0,
-                sh_info: 0,
-                sh_addralign: 0,
-                sh_entsize: 0,
-            },
-            ELF64SectionHeader {
-                sh_name: 17,
-                sh_type: ELF64_SHT_PROGBITS,
-                sh_flags: ELF64_SHF_TEXT,
-                sh_addr: addr.as_ptr() as _,
-                sh_offset: 0, // XXX: We do not actually include the data
-                sh_size: size as _,
-                sh_link: 0,
-                sh_info: 0,
-                sh_addralign: 0,
-                sh_entsize: 0,
-            },
-        ];
+            st_other: 0,
+            st_shndx,
+            st_value: addr.as_ptr() as _,
+            st_size: size as _,
+        });
+        self.string_table.extend(identifier.as_bytes());
+        self.string_table.push('\0' as u8);
 
-        // Create symbol table
-        let symbol_table = vec![
-            ELF64_SYM_NULL.clone(),
-            ELF64Sym {
-                st_name: 23,
-                st_info: if is_global {
-                    ELF64_STI_GLOBAL_FUNC
-                } else {
-                    ELF64_STI_LOCAL_FUNC
-                },
-                st_other: 0,
-                st_shndx: 3,
-                st_value: addr.as_ptr() as _,
-                st_size: size as _,
-            },
-        ];
-
-        // Create string table
-        let mut string_table = Vec::new();
-        string_table.push('\0' as u8);
-        string_table.extend(c".symtab".to_bytes());
-        string_table.push('\0' as u8);
-        string_table.extend(c".strtab".to_bytes());
-        string_table.push('\0' as u8);
-        string_table.extend(c".text".to_bytes());
-        string_table.push('\0' as u8);
-        string_table.extend(identifier.as_bytes());
-        string_table.push('\0' as u8);
-
-        // Create payload
-        let mut prog_bits = Vec::new();
         if payload {
             let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-            prog_bits.extend_from_slice(slice);
-        }
-
-        // Create final ELF
-        ELF {
-            header,
-            section_header_table,
-            symbol_table,
-            string_table,
-            prog_bits,
+            self.text.extend_from_slice(slice);
         }
     }
 
@@ -396,12 +364,22 @@ impl ELF {
         let offset_section_header_table = size_of::<ELF64Header>();
         let size_section_header_table =
             self.section_header_table.len() * size_of::<ELF64SectionHeader>();
+
         let offset_symtab = offset_section_header_table + size_section_header_table;
         let size_symtab = self.symbol_table.len() * size_of::<ELF64Sym>();
+
         let offset_strtab = offset_symtab + size_symtab;
         let size_strtab = self.string_table.len();
-        let offset_prog_bits = offset_strtab + size_strtab;
-        let size_prog_bits = self.prog_bits.len();
+
+        let offset_text = offset_strtab + size_strtab;
+        let size_text = self.text.len();
+
+        let offset_data = offset_strtab + size_strtab;
+        let size_data = self.data.len();
+
+        let offset_rodata = offset_strtab + size_strtab;
+        let size_rodata = self.rodata.len();
+
         for section_header in self.section_header_table.iter_mut() {
             match section_header.sh_type {
                 0 => { /* Nothing to do here! */ }
@@ -413,9 +391,17 @@ impl ELF {
                     section_header.sh_offset = offset_strtab as _;
                     section_header.sh_size = size_strtab as _;
                 }
-                ELF64_SHT_PROGBITS => {
-                    section_header.sh_offset = offset_prog_bits as _;
-                    section_header.sh_size = size_prog_bits as _;
+                ELF64_SHT_PROGBITS if section_header.sh_flags == ELF64_SHF_TEXT => {
+                    section_header.sh_offset = offset_text as _;
+                    section_header.sh_size = size_text as _;
+                }
+                ELF64_SHT_PROGBITS if section_header.sh_flags == ELF64_SHF_DATA => {
+                    section_header.sh_offset = offset_data as _;
+                    section_header.sh_size = size_data as _;
+                }
+                ELF64_SHT_PROGBITS if section_header.sh_flags == ELF64_SHF_RODATA => {
+                    section_header.sh_offset = offset_rodata as _;
+                    section_header.sh_size = size_rodata as _;
                 }
                 _ => panic!(),
             }
@@ -426,7 +412,7 @@ impl ELF {
             + self.section_header_table.len() * size_of::<ELF64SectionHeader>()
             + self.symbol_table.len() * size_of::<ELF64Sym>()
             + self.string_table.len()
-            + self.prog_bits.len();
+            + self.text.len();
         let mut buffer = Buffer::new(size, 16);
 
         // Copy ELF Section Header
@@ -438,7 +424,7 @@ impl ELF {
             buffer.write(symbol_table_entry);
         }
         buffer.write_bytes(&self.string_table[..]);
-        buffer.write_bytes(&self.prog_bits[..]);
+        buffer.write_bytes(&self.text[..]);
 
         buffer
     }
