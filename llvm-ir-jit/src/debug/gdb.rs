@@ -2,6 +2,7 @@
 //!
 //! See [JIT Interface (Debugging with GDB)](https://sourceware.org/gdb/current/onlinedocs/gdb.html/JIT-Interface.html) for more information.
 
+use alloc::boxed::Box;
 use core::cell::UnsafeCell;
 use core::ffi::c_char;
 use core::ffi::c_void;
@@ -12,7 +13,6 @@ use alloc::vec::Vec;
 
 use crate::debug::elf::ELF;
 use crate::utils::buffer::Buffer;
-use crate::utils::buffer::TypedBuffer;
 
 #[allow(dead_code)]
 #[derive(Debug)]
@@ -26,8 +26,8 @@ enum JITAction {
 #[derive(Debug)]
 #[repr(C)]
 struct JITCodeEntry {
-    next_entry: *const JITCodeEntry,
-    prev_entry: *const JITCodeEntry,
+    next_entry: *mut JITCodeEntry,
+    prev_entry: *mut JITCodeEntry,
     symfile_addr: *const c_char,
     symfile_size: u64,
 }
@@ -62,7 +62,7 @@ pub static mut __jit_debug_descriptor: UnsafeCell<JITDescriptor> = UnsafeCell::n
 #[derive(Debug)]
 pub struct GDBInterface {
     elfs: Vec<Buffer>,
-    code_entries: Vec<TypedBuffer<JITCodeEntry>>,
+    code_entries: Vec<Box<JITCodeEntry>>,
 }
 
 impl GDBInterface {
@@ -89,24 +89,27 @@ impl GDBInterface {
 
         // Create code entry
         let code_entry = JITCodeEntry {
-            next_entry: ptr::null(),
-            prev_entry: ptr::null(),
+            next_entry: ptr::null_mut(),
+            prev_entry: ptr::null_mut(),
             symfile_addr: buffer.get_start().as_ptr() as _,
             symfile_size: buffer.get_size() as _,
         };
-        let code_entry = TypedBuffer::new(code_entry);
-        let mut new_head = code_entry.get_start();
+        let new_head = Box::into_raw(Box::new(code_entry));
 
+        // Update link list
         unsafe {
-            let debug_descriptor = &mut *__jit_debug_descriptor.get();
-            new_head.as_mut().next_entry = debug_descriptor.first_entry;
+            let old_head = __jit_debug_descriptor.get_mut().first_entry;
 
-            if let Some(old_head) = debug_descriptor.first_entry.as_mut() {
-                old_head.prev_entry = new_head.as_ptr().cast();
+            new_head.as_mut().unwrap().next_entry = old_head;
+            if let Some(old_head) = old_head.as_mut() {
+                old_head.prev_entry = new_head;
             }
+        }
 
-            debug_descriptor.first_entry = new_head.as_ptr().cast();
-            debug_descriptor.relevant_entry = new_head.as_ptr().cast();
+        // Update debug descriptor
+        unsafe {
+            let debug_descriptor = __jit_debug_descriptor.get().as_mut().unwrap();
+            debug_descriptor.relevant_entry = new_head;
             debug_descriptor.action_flag = JITAction::RegisterFn as _;
         }
 
@@ -116,7 +119,7 @@ impl GDBInterface {
         }
 
         self.elfs.push(buffer);
-        self.code_entries.push(code_entry);
+        self.code_entries.push(unsafe { Box::from_raw(new_head) });
     }
 
     /// Register new global variable.
@@ -133,24 +136,27 @@ impl GDBInterface {
 
         // Create code entry
         let code_entry = JITCodeEntry {
-            next_entry: ptr::null(),
-            prev_entry: ptr::null(),
+            next_entry: ptr::null_mut(),
+            prev_entry: ptr::null_mut(),
             symfile_addr: buffer.get_start().as_ptr() as _,
             symfile_size: buffer.get_size() as _,
         };
-        let code_entry = TypedBuffer::new(code_entry);
-        let mut new_head = code_entry.get_start();
+        let new_head = Box::into_raw(Box::new(code_entry));
 
+        // Update link list
         unsafe {
-            let debug_descriptor = &mut *__jit_debug_descriptor.get();
-            new_head.as_mut().next_entry = debug_descriptor.first_entry;
+            let old_head = __jit_debug_descriptor.get_mut().first_entry;
 
-            if let Some(old_head) = debug_descriptor.first_entry.as_mut() {
-                old_head.prev_entry = new_head.as_ptr().cast();
+            new_head.as_mut().unwrap().next_entry = old_head;
+            if let Some(old_head) = old_head.as_mut() {
+                old_head.prev_entry = new_head;
             }
+        }
 
-            debug_descriptor.first_entry = new_head.as_ptr().cast();
-            debug_descriptor.relevant_entry = new_head.as_ptr().cast();
+        // Update debug descriptor
+        unsafe {
+            let debug_descriptor = __jit_debug_descriptor.get().as_mut().unwrap();
+            debug_descriptor.relevant_entry = new_head;
             debug_descriptor.action_flag = JITAction::RegisterFn as _;
         }
 
@@ -160,6 +166,6 @@ impl GDBInterface {
         }
 
         self.elfs.push(buffer);
-        self.code_entries.push(code_entry);
+        self.code_entries.push(unsafe { Box::from_raw(new_head) });
     }
 }
