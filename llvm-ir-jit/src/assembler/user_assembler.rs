@@ -14,6 +14,7 @@ use crate::assembler::assembler::GenericAssembler;
 use crate::assembly::function::Function;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
+use crate::debug::elf::ELF;
 use crate::jit::JITCompiler;
 
 /// Specialized Assembler for Userspace.
@@ -132,5 +133,9 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
         // Pass callback to generic assembler
         self.assembler
             .initialize_function_pointer_table(functions, callback)
+    }
+
+    fn as_elf(&mut self) -> Option<&mut ELF> {
+        self.assembler.as_elf()
     }
 }
