@@ -277,7 +277,6 @@ impl ELF {
         is_constant: bool,
         addr: NonNull<c_void>,
         size: usize,
-        payload: bool,
     ) {
         // Add entry to Symbol table.
         let st_shndx = self
@@ -306,15 +305,6 @@ impl ELF {
         });
         self.string_table.extend(identifier.as_bytes());
         self.string_table.push('\0' as u8);
-
-        if payload {
-            let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-            if is_constant {
-                self.rodata.extend_from_slice(slice);
-            } else {
-                self.data.extend_from_slice(slice);
-            }
-        }
     }
 
     /// Add function to [`ELF`].
@@ -324,7 +314,6 @@ impl ELF {
         is_global: bool,
         addr: NonNull<c_void>,
         size: usize,
-        payload: bool,
     ) {
         // Add entry to Symbol table.
         let st_shndx = self
@@ -348,11 +337,48 @@ impl ELF {
         });
         self.string_table.extend(identifier.as_bytes());
         self.string_table.push('\0' as u8);
+    }
 
-        if payload {
-            let slice = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-            self.text.extend_from_slice(slice);
-        }
+    /// Add `.text` section
+    pub fn add_text_section(&mut self, addr: NonNull<c_void>, size: usize) {
+        self.text.clear();
+        let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
+        self.text.extend_from_slice(slice);
+
+        let text = self
+            .section_header_table
+            .iter_mut()
+            .find(|entry| entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_TEXT)
+            .unwrap();
+        text.sh_addr = addr.as_ptr() as _;
+    }
+
+    /// Add `.rodata` section
+    pub fn add_rodata_section(&mut self, addr: NonNull<c_void>, size: usize) {
+        self.rodata.clear();
+        let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
+        self.rodata.extend_from_slice(slice);
+
+        let data = self
+            .section_header_table
+            .iter_mut()
+            .find(|entry| entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_DATA)
+            .unwrap();
+        data.sh_addr = addr.as_ptr() as _;
+    }
+
+    /// Add `.data` section
+    pub fn add_data_section(&mut self, addr: NonNull<c_void>, size: usize) {
+        self.data.clear();
+        let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
+        self.data.extend_from_slice(slice);
+
+        let rodata = self
+            .section_header_table
+            .iter_mut()
+            .find(|entry| entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_RODATA)
+            .unwrap();
+        rodata.sh_addr = addr.as_ptr() as _;
     }
 
     /// Serialize [`ELF`]

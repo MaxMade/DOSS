@@ -42,6 +42,12 @@ impl<T: std::io::Write> core::fmt::Write for WriteAdapter<T> {
     }
 }
 
+impl<T: std::io::Write> llvm_ir_jit::utils::write::Write for WriteAdapter<T> {
+    fn write(&mut self, buf: &[u8]) {
+        <T as std::io::Write>::write(&mut self.0, buf).unwrap();
+    }
+}
+
 /// LLVM IR Parser on command-line.
 #[derive(Parser)]
 #[clap(author, version, about, long_about = None)]
@@ -81,6 +87,10 @@ struct Cli {
     /// Dump dominator tree
     #[clap(long, value_parser, value_name = "dump-asm")]
     dump_asm: Option<String>,
+
+    /// Dump ELF
+    #[clap(long, value_parser, value_name = "dump-asm")]
+    dump_elf: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -301,18 +311,18 @@ fn main() -> process::ExitCode {
         jit.dump_lifetimes(&mut file);
     }
 
-    // Dump Lifetimes (if necessary)
-    if let Some(file_name) = cli.dump_asm {
+    // Dump assembly (if necessary)
+    if let Some(assembly) = cli.dump_asm {
         let file = match OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(true)
-            .open(file_name.as_str())
+            .open(assembly.as_str())
         {
             Ok(file) => file,
             Err(err) => {
-                log::error!("Unable to open file {}: {}", file_name, err);
+                log::error!("Unable to open file {}: {}", assembly, err);
                 return process::ExitCode::from(ExitCode::FAILURE);
             }
         };
@@ -322,16 +332,35 @@ fn main() -> process::ExitCode {
 
     // Prepare JIT
     let dry_run = cli.dry_run;
-    if dry_run {
-        return process::ExitCode::SUCCESS;
-    } else {
-        let exit_code = match jit.run(args.iter().map(|arg| arg.as_str())) {
-            Ok(exit_code) => exit_code,
+    let exit_code = match dry_run {
+        true => process::ExitCode::SUCCESS,
+        false => match jit.run(args.iter().map(|arg| arg.as_str())) {
+            Ok(exit_code) => ExitCode::from(exit_code as u8),
             Err(err) => {
                 log::error!("Unable to invoke JIT compiler: {}", err);
                 return process::ExitCode::from(ExitCode::FAILURE);
             }
+        },
+    };
+
+    // Dump ELF (if necessary)
+    if let Some(elf) = cli.dump_elf {
+        let file = match OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .open(elf.as_str())
+        {
+            Ok(file) => file,
+            Err(err) => {
+                log::error!("Unable to open file {}: {}", elf, err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
         };
-        return process::ExitCode::from(exit_code as u8);
+        let mut file = WriteAdapter(file);
+        jit.dump_elf(&mut file);
     }
+
+    return exit_code;
 }

@@ -71,6 +71,7 @@ use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
+use crate::debug::elf::ELF;
 use crate::debug::gdb::GDBInterface;
 use crate::jit::JITCompiler;
 
@@ -160,6 +161,9 @@ pub trait Assembler<A: Allocator>: Debug {
     ///
     /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
     fn get_function(&self, id: SymbolID) -> NonNull<c_void>;
+
+    /// Save current state of the [`Assembler`] as an [`ELF`].
+    fn as_elf(&mut self) -> Option<&mut ELF>;
 }
 
 /// Generic x86_64 Assembler implementing [`Allocator`].
@@ -178,6 +182,7 @@ pub struct GenericAssembler<A: Allocator> {
     functions: Vec<ExecutableBuffer>,
 
     gdb_interface: GDBInterface,
+    elf: ELF,
 }
 
 impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
@@ -190,6 +195,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             const_global_symbols: Vec::new(),
             functions: Vec::new(),
             gdb_interface: GDBInterface::new(),
+            elf: ELF::new(),
         }
     }
 
@@ -263,7 +269,16 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                 buffer.get_size(),
             );
 
-            // Step 5: Commit changes
+            // Step 5: Update ELF
+            self.elf.add_global_symbol(
+                global_symbol.identifier(),
+                true,
+                global_symbol.constant(),
+                buffer.get_start(),
+                buffer.get_size(),
+            );
+
+            // Step 6: Commit changes
             if constant {
                 let buffer = self.allocator.promote_read_only(buffer);
                 self.const_global_symbols.push(buffer);
@@ -400,7 +415,15 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             fn_buffer.get_size(),
         );
 
-        // Step 2.6: Commit changes
+        // Step 2.6: Update ELF
+        self.elf.add_function(
+            function.identifier(),
+            function.is_global(),
+            fn_buffer.get_start(),
+            fn_buffer.get_size(),
+        );
+
+        // Step 2.7: Commit changes
         let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
         self.functions.push(fn_buffer);
@@ -447,6 +470,115 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
 
     fn get_function(&self, id: SymbolID) -> NonNull<c_void> {
         *self.symbols.get(&id).unwrap()
+    }
+
+    fn as_elf(&mut self) -> Option<&mut ELF> {
+        let mut text_start = None;
+        let mut text_end = None;
+
+        let mut data_start = None;
+        let mut data_end = None;
+
+        let mut rodata_start = None;
+        let mut rodata_end = None;
+
+        for entry in self.functions.iter() {
+            let start = entry.get_start();
+            let end = unsafe { start.byte_add(entry.get_size()) };
+
+            match &mut text_start {
+                Some(text_start) => {
+                    if start < *text_start {
+                        *text_start = start;
+                    }
+                }
+                None => {
+                    text_start = Some(start);
+                }
+            }
+
+            match &mut text_end {
+                Some(text_end) => {
+                    if end > *text_end {
+                        *text_end = end;
+                    }
+                }
+                None => {
+                    text_end = Some(end);
+                }
+            }
+        }
+
+        for entry in self.global_symbols.iter() {
+            let start = entry.get_start();
+            let end = unsafe { start.byte_add(entry.get_size()) };
+
+            match &mut data_start {
+                Some(data_start) => {
+                    if start < *data_start {
+                        *data_start = start;
+                    }
+                }
+                None => {
+                    data_start = Some(start);
+                }
+            }
+
+            match &mut data_end {
+                Some(data_end) => {
+                    if end > *data_end {
+                        *data_end = end;
+                    }
+                }
+                None => {
+                    data_end = Some(end);
+                }
+            }
+        }
+
+        for entry in self.const_global_symbols.iter() {
+            let start = entry.get_start();
+            let end = unsafe { start.byte_add(entry.get_size()) };
+
+            match &mut rodata_start {
+                Some(rodata_start) => {
+                    if start < *rodata_start {
+                        *rodata_start = start;
+                    }
+                }
+                None => {
+                    rodata_start = Some(start);
+                }
+            }
+
+            match &mut rodata_end {
+                Some(rodata_end) => {
+                    if end > *rodata_end {
+                        *rodata_end = end;
+                    }
+                }
+                None => {
+                    rodata_end = Some(end);
+                }
+            }
+        }
+
+        if let (Some(start), Some(end)) = (text_start, text_end) {
+            let size = unsafe { usize::try_from(end.offset_from(start)).unwrap() };
+            self.elf.add_text_section(start, size);
+        }
+
+        if let (Some(start), Some(end)) = (data_start, data_end) {
+            let size = unsafe { usize::try_from(end.offset_from(start)).unwrap() };
+            self.elf.add_data_section(start, size);
+        }
+
+        if let (Some(start), Some(end)) = (rodata_start, rodata_end) {
+            let size = unsafe { usize::try_from(end.offset_from(start)).unwrap() };
+            self.elf.add_rodata_section(start, size);
+        }
+
+        Some(&mut self.elf)
     }
 }
 
