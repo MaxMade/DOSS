@@ -114,6 +114,11 @@ impl Buffer {
         // Check bounds
         self.position += num;
     }
+
+    /// Get [`Buffer`] as slice.
+    pub fn as_slice(&self) -> &[u8] {
+        unsafe { core::slice::from_raw_parts_mut(self.start.as_ptr().cast(), self.size) }
+    }
 }
 
 impl Drop for Buffer {

@@ -188,6 +188,12 @@ impl<T: std::io::Write> core::fmt::Write for WriteAdapter<T> {
     }
 }
 
+impl<T: std::io::Write> crate::utils::write::Write for WriteAdapter<T> {
+    fn write(&mut self, buf: &[u8]) {
+        <T as std::io::Write>::write(&mut self.0, buf).unwrap();
+    }
+}
+
 fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Path) {
     let _ = std::fs::create_dir_all(expected_output_file.parent().unwrap());
     let _ = std::fs::create_dir_all(got_output_file.parent().unwrap());

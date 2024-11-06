@@ -3,7 +3,6 @@
 use core::error::Error;
 use core::ffi::c_int;
 use core::ffi::c_void;
-use core::fmt::Write;
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 
@@ -35,6 +34,7 @@ use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
 use crate::passes::pass::PassError;
+use crate::utils::write::Write;
 
 use llvm_ir_parser::bitcode::bitcode;
 
@@ -656,6 +656,14 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             }
 
             writeln!(writer, "").unwrap();
+        }
+    }
+
+    /// Dump `ELF` of all currently compiled functions.
+    pub fn dump_elf<Writer: Write>(&mut self, writer: &mut Writer) {
+        if let Some(elf) = self.assembler.as_elf() {
+            let buffer = elf.serialize();
+            writer.write(buffer.as_slice());
         }
     }
 
