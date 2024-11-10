@@ -23,7 +23,7 @@ use crate::assembly::operand::SymbolID;
 use crate::debug::state::State as DebugState;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::function::Function;
-use crate::instructions::function::FunctionIdentifer;
+use crate::instructions::function::FunctionIndex;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::operand::GlobalSymbol;
 use crate::instructions::position::Position;
@@ -51,22 +51,22 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     pub(crate) lowered_functions: Vec<Function>,
 
     /// Definition-Uses for each function
-    pub(crate) def_uses: BTreeMap<FunctionIdentifer, DefinitionUses>,
+    pub(crate) def_uses: BTreeMap<FunctionIndex, DefinitionUses>,
 
     /// CFGs for each function
-    pub(crate) cfgs: BTreeMap<FunctionIdentifer, CFG>,
+    pub(crate) cfgs: BTreeMap<FunctionIndex, CFG>,
 
     /// DFSs for each function
-    pub(crate) dfs: BTreeMap<FunctionIdentifer, DFS>,
+    pub(crate) dfs: BTreeMap<FunctionIndex, DFS>,
 
     /// DOMs for each function
-    pub(crate) doms: BTreeMap<FunctionIdentifer, DomTree>,
+    pub(crate) doms: BTreeMap<FunctionIndex, DomTree>,
 
     /// Identified loops for each function
-    pub(crate) loops: BTreeMap<FunctionIdentifer, Loops>,
+    pub(crate) loops: BTreeMap<FunctionIndex, Loops>,
 
     /// Lifetime information for each function
-    pub(crate) lifetimes: BTreeMap<FunctionIdentifer, Lifetimes>,
+    pub(crate) lifetimes: BTreeMap<FunctionIndex, Lifetimes>,
 
     /// Generated assembler.
     pub(crate) assembly_functions: BTreeSet<AsmFunction>,
@@ -169,7 +169,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     pub fn dump_cfgs<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
-            let cfg = self.cfgs.get(function.identifier()).unwrap();
+            let cfg = self.cfgs.get(&function.get_idx()).unwrap();
 
             writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
@@ -244,8 +244,8 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     pub fn dump_dfs<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
-            let cfg = self.cfgs.get(function.identifier()).unwrap();
-            let dfs = self.dfs.get(function.identifier()).unwrap();
+            let cfg = self.cfgs.get(&function.get_idx()).unwrap();
+            let dfs = self.dfs.get(&function.get_idx()).unwrap();
 
             writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
@@ -323,7 +323,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     pub fn dump_dom<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
-            let dom = self.doms.get(function.identifier()).unwrap();
+            let dom = self.doms.get(&function.get_idx()).unwrap();
 
             writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
@@ -398,7 +398,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         for function in &self.lowered_functions {
             writeln!(writer, "  {} [shape=none, margin=0, label=<<TABLE BORDER=\"0\" CELLBORDER=\"1\" CELLSPACING=\"0\" CELLPADDING=\"4\">", function.identifier()).unwrap();
 
-            let lifetimes = self.lifetimes.get(function.identifier()).unwrap();
+            let lifetimes = self.lifetimes.get(&function.get_idx()).unwrap();
 
             // Dump label and phi functions
             for basic_block in function.regular_basic_blocks() {

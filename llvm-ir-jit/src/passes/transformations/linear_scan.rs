@@ -12,7 +12,6 @@ use core::marker::PhantomData;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
-use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -20,7 +19,7 @@ use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::instructions::function::Function;
-use crate::instructions::function::FunctionIdentifer;
+use crate::instructions::function::FunctionIndex;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::mov::Mov;
@@ -286,7 +285,7 @@ impl Ord for Interval {
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
 pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    intervals: BTreeMap<FunctionIdentifer, Vec<Interval>>,
+    intervals: BTreeMap<FunctionIndex, Vec<Interval>>,
     patching: Patching,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
@@ -829,15 +828,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         let mut intervals = Vec::new();
         intervals.extend(active.into_iter());
         intervals.extend(handled.into_iter());
-        self.intervals
-            .insert(func.identifier().to_string(), intervals);
+        self.intervals.insert(func.get_idx(), intervals);
     }
 
     #[allow(unused_labels)]
     fn resolve_ssa(&mut self, func: &mut Function) {
         // Collect physcial register for each PHI destination operand
         let mut phi_dst_operands = Vec::new();
-        let intervals = self.intervals.get(func.identifier()).unwrap();
+        let intervals = self.intervals.get(&func.get_idx()).unwrap();
         for successor in func.basic_blocks() {
             for phi in successor.phi() {
                 phi_dst_operands.push(phi.get_dst().clone());
@@ -910,7 +908,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         for virt_reg in func.virtual_registers() {
             virt_to_phys.insert(virt_reg.clone(), Vec::new());
         }
-        for interval in self.intervals.get(func.identifier()).unwrap().iter() {
+        for interval in self.intervals.get(&func.get_idx()).unwrap().iter() {
             let virt_reg = &interval.virt_reg;
             let phys_reg: PhysicalRegister = match interval.phys_reg.as_ref() {
                 Some(phys_reg) => *phys_reg,
@@ -1043,7 +1041,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     }
 
     fn insert_spill_moves(&mut self, func: &mut Function) {
-        let intervals = self.intervals.get(func.identifier()).unwrap();
+        let intervals = self.intervals.get(&func.get_idx()).unwrap();
 
         // Iterate over intervals and check for spill-slots
         for interval in intervals.iter() {
@@ -1115,7 +1113,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         for func in jit.lowered_functions.iter_mut() {
             // Step 1.1: Run linear scan
             log::debug!("Running Linear Scan on \"{}\"", func.identifier());
-            let lifetimes = jit.lifetimes.get(func.identifier()).unwrap();
+            let lifetimes = jit.lifetimes.get(&func.get_idx()).unwrap();
             self.linear_scan(lifetimes, func);
 
             // Step 1.2: Assign physical registers

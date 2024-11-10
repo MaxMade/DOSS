@@ -4,7 +4,6 @@
 
 use alloc::collections;
 use alloc::collections::BTreeMap;
-use alloc::string::ToString;
 use core::fmt;
 use core::marker::PhantomData;
 
@@ -200,7 +199,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
             cfg.add_edge(BasicBlock::ENTRY.get_id(), BasicBlock::EXIT.get_id());
 
             // Add CFG to JIT
-            jit.cfgs.insert(func.identifier().to_string(), cfg);
+            jit.cfgs.insert(func.get_idx(), cfg);
         }
 
         return Ok(());
