@@ -3,7 +3,6 @@
 use core::marker::PhantomData;
 
 use alloc::collections;
-use alloc::string::ToString;
 use alloc::vec;
 
 use crate::assembler::allocator::Allocator;
@@ -99,7 +98,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
             log::debug!("Running DFS pass on function '{}'", func);
 
             /* Get control flow graph */
-            let cfg = jit.cfgs.get(func.identifier()).unwrap();
+            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
 
             /* Prepare DFS */
             let mut list = vec::Vec::with_capacity(cfg.successors.len());
@@ -140,7 +139,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
             /* Create final result */
             let dfs = DFS { list, table };
 
-            jit.dfs.insert(func.identifier().to_string(), dfs);
+            jit.dfs.insert(func.get_idx(), dfs);
         }
 
         Ok(())

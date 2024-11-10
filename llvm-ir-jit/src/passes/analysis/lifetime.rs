@@ -566,8 +566,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
         for func in &jit.lowered_functions {
             log::debug!("Running Lifetime pass on function '{}'", func.identifier());
 
-            let cfg = jit.cfgs.get(func.identifier()).unwrap();
-            let loops = jit.loops.get(func.identifier()).unwrap();
+            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
+            let loops = jit.loops.get(&func.get_idx()).unwrap();
 
             // Prepare sets
             let mut intervals = BTreeSet::new();
@@ -895,8 +895,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
                 life_times: intervals,
             };
 
-            jit.lifetimes
-                .insert(func.identifier().to_string(), lifetime);
+            jit.lifetimes.insert(func.get_idx(), lifetime);
         }
         Ok(())
     }

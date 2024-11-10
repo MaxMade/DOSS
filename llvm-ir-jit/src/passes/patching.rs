@@ -253,7 +253,7 @@ impl Patching {
         // Try to update lifetime analysis results
         for function in jit.lowered_functions.iter_mut() {
             // Check if lifetime analysis is available
-            let lifetimes = match jit.lifetimes.get_mut(function.identifier()) {
+            let lifetimes = match jit.lifetimes.get_mut(&function.get_idx()) {
                 Some(lifetimes) => lifetimes,
                 None => {
                     continue;

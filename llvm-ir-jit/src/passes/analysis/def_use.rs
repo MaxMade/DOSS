@@ -7,7 +7,6 @@ use core::marker::PhantomData;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::btree_set::Iter;
-use alloc::string::ToString;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
@@ -128,7 +127,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
                 }
             }
 
-            result.insert(function.identifier().to_string(), def_uses);
+            result.insert(function.get_idx(), def_uses);
         }
 
         jit.def_uses = result;
