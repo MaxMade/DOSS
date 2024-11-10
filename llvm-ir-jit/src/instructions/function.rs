@@ -452,6 +452,3 @@ impl Function {
         self.external
     }
 }
-
-/// Identifier of a function.
-pub type FunctionIdentifer = String;

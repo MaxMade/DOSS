@@ -391,8 +391,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         // Iterate over function to insert appropriates move operations
         log::debug!("Insert move operations in respect to calling convention");
         for function in jit.lowered_functions.iter_mut() {
-            let cfg = jit.cfgs.get(function.identifier()).unwrap();
-            let lifetimes = jit.lifetimes.get(function.identifier()).unwrap();
+            let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+            let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
 
             // Step 1: Save callee-saved registers
             log::debug!(

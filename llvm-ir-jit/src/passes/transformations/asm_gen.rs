@@ -497,7 +497,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             // Create empty function
             //
             let lir_function_idx = lir_function.get_idx();
-            let lifetimes = jit.lifetimes.get(lir_function.identifier()).unwrap();
+            let lifetimes = jit.lifetimes.get(&lir_function.get_idx()).unwrap();
             let symbol = self.global_symbols.get(lir_function.identifier()).unwrap();
             let mut asm_function = AsmFunction::new(
                 symbol.id(),

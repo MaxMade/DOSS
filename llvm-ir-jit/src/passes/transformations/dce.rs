@@ -49,7 +49,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
             log::debug!("Running DCE pass on function '{}'", function.identifier());
 
             // Get control-flow graph
-            let cfg = jit.cfgs.get(function.identifier()).unwrap();
+            let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
 
             // Iterate over every basic block of function
             let mut dead_basic_block_ids = BTreeSet::new();

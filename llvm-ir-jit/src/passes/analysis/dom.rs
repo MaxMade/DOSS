@@ -6,7 +6,6 @@ use core::marker::PhantomData;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
-use alloc::string::ToString;
 
 /// Abstraction of a Dominator Tree.
 #[derive(Debug)]
@@ -83,10 +82,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
             let mut idoms = BTreeMap::new();
 
             // Get control flow graph
-            let cfg = jit.cfgs.get(func.identifier()).unwrap();
+            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
 
             // Get DFS numbering
-            let dfs = jit.dfs.get(func.identifier()).unwrap();
+            let dfs = jit.dfs.get(&func.get_idx()).unwrap();
 
             // Create list of dominators
             for basic_block in func.basic_blocks() {
@@ -190,7 +189,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
             }
 
             jit.doms.insert(
-                func.identifier().to_string(),
+                func.get_idx(),
                 DomTree {
                     doms,
                     idoms,

@@ -4,7 +4,6 @@ use core::marker::PhantomData;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
@@ -12,7 +11,7 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::instructions::add::Add;
 use crate::instructions::cmp::Cmp;
-use crate::instructions::function::FunctionIdentifer;
+use crate::instructions::function::FunctionIndex;
 use crate::instructions::instruction::Instruction;
 use crate::instructions::instruction::LoweredInstruction;
 use crate::instructions::jmp::Jmp;
@@ -35,7 +34,7 @@ use crate::passes::patching::Update;
 #[derive(Debug)]
 pub struct PreSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     patching: Patching,
-    stale_virt_regs: BTreeMap<FunctionIdentifer, BTreeSet<VirtualRegister>>,
+    stale_virt_regs: BTreeMap<FunctionIndex, BTreeSet<VirtualRegister>>,
     allocator: PhantomData<Asm>,
     assembler: PhantomData<Alloc>,
 }
@@ -112,7 +111,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
             let mut stale_virt_regs = BTreeSet::new();
 
             let function_idx = function.get_idx();
-            let def_uses = jit.def_uses.get(function.identifier()).unwrap();
+            let def_uses = jit.def_uses.get(&function.get_idx()).unwrap();
             for basic_block in function.basic_blocks() {
                 let basic_block_id = basic_block.get_id();
                 let mut instruction_iter = basic_block.instructions().peekable();
@@ -166,13 +165,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
             }
 
             self.stale_virt_regs
-                .insert(function.identifier().to_string(), stale_virt_regs);
+                .insert(function.get_idx(), stale_virt_regs);
         }
     }
 
     fn cleanup_stale_virt_regs(&self, jit: &mut JITCompiler<Alloc, Asm>) {
         for function in jit.lowered_functions.iter_mut() {
-            let stale_virt_regs = self.stale_virt_regs.get(function.identifier()).unwrap();
+            let stale_virt_regs = self.stale_virt_regs.get(&function.get_idx()).unwrap();
             for stale_virt_reg in stale_virt_regs {
                 function.free_virtual_register(stale_virt_reg);
             }

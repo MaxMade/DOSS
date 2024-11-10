@@ -8,7 +8,6 @@ use core::marker::PhantomData;
 use core::slice::Iter;
 
 use alloc::collections::BTreeSet;
-use alloc::string::ToString;
 use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
@@ -180,13 +179,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
             log::debug!("Running Loops pass on function '{}'", func.identifier());
 
             // Get CFG
-            let cfg = jit.cfgs.get(func.identifier()).unwrap();
+            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
 
             // Get DFS numbering
-            let dfs = jit.dfs.get(func.identifier()).unwrap();
+            let dfs = jit.dfs.get(&func.get_idx()).unwrap();
 
             // Get DOM
-            let dom = jit.doms.get(func.identifier()).unwrap();
+            let dom = jit.doms.get(&func.get_idx()).unwrap();
 
             // Create an empty Loops
             let mut loops = Loops::new();
@@ -251,7 +250,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
             }
 
             // Add Loops to JIT
-            jit.loops.insert(func.identifier().to_string(), loops);
+            jit.loops.insert(func.get_idx(), loops);
         }
 
         return Ok(());
