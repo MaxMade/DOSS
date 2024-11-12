@@ -68,10 +68,10 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Lifetime information for each function
     pub(crate) lifetimes: BTreeMap<FunctionIndex, Lifetimes>,
 
-    /// Generated assembler.
+    /// Generated assembly functions.
     pub(crate) assembly_functions: BTreeSet<AsmFunction>,
 
-    /// Generated assembler.
+    /// Generated assembly global variables.
     pub(crate) assembly_global_symbols: BTreeSet<AsmSymbol>,
 
     /// State of the debugging information.
