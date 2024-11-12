@@ -2223,7 +2223,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     }
 
     fn generate_asm_global_symbol_initializers(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        let mut updated_global_symbols = Vec::new();
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
             let identifier = lir_global_symbol.identifier();
             log::debug!(
@@ -2232,24 +2231,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             );
 
             // Find symbol associated with function
-            let mut asm_global_symbol = self.global_symbols.get(identifier).unwrap().clone();
+            let mut asm_global_symbol = self.global_symbols.take(identifier).unwrap().clone();
             *asm_global_symbol.initializer_mut() =
                 self.resolve_lir_operand(lir_global_symbol.initializer());
-
-            updated_global_symbols.push(asm_global_symbol);
-        }
-
-        // Re-add updated global symbols
-        for asm_global_symbol in updated_global_symbols {
-            jit.assembly_global_symbols
-                .remove(asm_global_symbol.identifier());
-            jit.assembly_global_symbols.insert(asm_global_symbol);
-        }
-
-        // Add remaining symbols
-        for asm_global_symbol in self.global_symbols.iter() {
-            jit.assembly_global_symbols
-                .insert(asm_global_symbol.clone());
+            self.global_symbols.insert(asm_global_symbol);
         }
     }
 }
@@ -2274,6 +2259,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Al
     }
 
     fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+        // Step 0: Move all known global symbols to pass
+        core::mem::swap(&mut self.global_symbols, &mut jit.assembly_global_symbols);
+
         // Step 1: Generate assembly for global symbols
         log::info!("Generate assembly for global symbols");
         self.generate_asm_global_symbols(jit);
@@ -2285,6 +2273,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Al
         // Step 3: Generate initializer for global symbols
         log::info!("Generate assembly initializer for global symbols");
         self.generate_asm_global_symbol_initializers(jit);
+
+        // Step 4: Move all global symbols back to JIT
+        core::mem::swap(&mut jit.assembly_global_symbols, &mut self.global_symbols);
 
         Ok(())
     }
