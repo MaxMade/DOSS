@@ -104,8 +104,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     fn gen_lir_reg_to_spill_slot(&self, lir_reg: &LirPhysRegister) -> AsmInstruction {
         let lir_reg = lir_reg.resize(arch::WORD_SIZE);
         let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
-        let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
-        let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
+        let asm_reg = AsmOperand::Register(Self::assemble_static_lir_phys_reg(&lir_reg));
+        let asm_spill_slot = AsmOperand::Memory(self.assemble_lir_local_symbol(&lir_spill_slot));
 
         AsmInstruction::Mov(AsmMov::new(asm_reg, asm_spill_slot))
     }
@@ -113,8 +113,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     fn gen_lir_spill_slot_to_reg(&self, lir_reg: &LirPhysRegister) -> AsmInstruction {
         let lir_reg = lir_reg.resize(arch::WORD_SIZE);
         let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
-        let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
-        let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
+        let asm_reg = AsmOperand::Register(Self::assemble_static_lir_phys_reg(&lir_reg));
+        let asm_spill_slot = AsmOperand::Memory(self.assemble_lir_local_symbol(&lir_spill_slot));
 
         AsmInstruction::Mov(AsmMov::new(asm_spill_slot, asm_reg))
     }
@@ -127,9 +127,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             LirOperand::PhysicalRegister(lir_reg) => {
                 let lir_reg = lir_reg.resize(arch::WORD_SIZE);
                 let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
-                let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
+                let asm_reg = AsmOperand::Register(Self::assemble_static_lir_phys_reg(&lir_reg));
                 let asm_spill_slot =
-                    AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
+                    AsmOperand::Memory(self.assemble_lir_local_symbol(&lir_spill_slot));
 
                 return Some(AsmInstruction::Mov(AsmMov::new(asm_reg, asm_spill_slot)));
             }
@@ -144,8 +144,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         if let LirOperand::PhysicalRegister(lir_reg) = lir_operand {
             let lir_reg = lir_reg.resize(arch::WORD_SIZE);
             let lir_spill_slot = self.spill_slots.get(&lir_reg).unwrap();
-            let asm_reg = AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_reg));
-            let asm_spill_slot = AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
+            let asm_reg = AsmOperand::Register(Self::assemble_static_lir_phys_reg(&lir_reg));
+            let asm_spill_slot =
+                AsmOperand::Memory(self.assemble_lir_local_symbol(&lir_spill_slot));
 
             return Some(AsmInstruction::Mov(AsmMov::new(asm_spill_slot, asm_reg)));
         }
@@ -161,11 +162,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             if let LirOperand::PhysicalRegister(lir_target_operand) = lir_dst_operand {
                 let lir_spilled_reg = lir_spilled_reg.resize(arch::WORD_SIZE);
                 let lir_spill_slot = self.spill_slots.get(&lir_spilled_reg).unwrap();
-                let asm_dst_operand = AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                let asm_dst_operand = AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                     &lir_target_operand.resize(arch::WORD_SIZE),
                 ));
                 let asm_spill_slot =
-                    AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_spill_slot));
+                    AsmOperand::Memory(self.assemble_lir_local_symbol(&lir_spill_slot));
 
                 return Some(AsmInstruction::Mov(AsmMov::new(
                     asm_spill_slot,
@@ -185,11 +186,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             if let LirOperand::PhysicalRegister(lir_src_reg) = lir_src_operand {
                 let lir_spilled_reg = lir_spilled_reg.resize(arch::WORD_SIZE);
                 let lir_spill_slot = self.spill_slots.get(&lir_spilled_reg).unwrap();
-                let asm_src_operand = AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                let asm_src_operand = AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                     &lir_src_reg.resize(arch::WORD_SIZE),
                 ));
                 let asm_spill_slot =
-                    AsmOperand::Memory(self.resolve_lir_local_symbol(lir_spill_slot));
+                    AsmOperand::Memory(self.assemble_lir_local_symbol(lir_spill_slot));
 
                 return Some(AsmInstruction::Mov(AsmMov::new(
                     asm_src_operand,
@@ -206,14 +207,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         lir_dst_reg: &LirPhysRegister,
     ) -> AsmInstruction {
         AsmInstruction::Mov(AsmMov::new(
-            AsmOperand::Register(Self::resolve_static_lir_phys_reg(&lir_src_reg)),
-            AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+            AsmOperand::Register(Self::assemble_static_lir_phys_reg(&lir_src_reg)),
+            AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                 &lir_dst_reg.resize(lir_src_reg.size()),
             )),
         ))
     }
 
-    fn resolve_lir_operand(&mut self, operand: &LirOperand) -> AsmOperand {
+    fn assemble_lir_operand(&mut self, operand: &LirOperand) -> AsmOperand {
         match operand {
             LirOperand::GlobalSymbol(lir_global_symbol) => {
                 let identifier = lir_global_symbol.identifier();
@@ -254,20 +255,20 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                 AsmOperand::Symbol(asm_symbol)
             }
             LirOperand::LocalSymbol(lir_local_symbol) => {
-                AsmOperand::Memory(self.resolve_lir_local_symbol(&lir_local_symbol))
+                AsmOperand::Memory(self.assemble_lir_local_symbol(&lir_local_symbol))
             }
-            LirOperand::Label(lir_label) => AsmOperand::Label(self.resolve_lir_label(lir_label)),
+            LirOperand::Label(lir_label) => AsmOperand::Label(self.assemble_lir_label(lir_label)),
             LirOperand::Immediate(lir_immediate) => {
-                AsmOperand::Immediate(Self::resolve_static_lir_immediate(lir_immediate))
+                AsmOperand::Immediate(Self::assemble_static_lir_immediate(lir_immediate))
             }
-            LirOperand::Blob(lir_operands) => self.resolve_lir_blob(&lir_operands[..]),
+            LirOperand::Blob(lir_operands) => self.assemble_lir_blob(&lir_operands[..]),
             LirOperand::Null(size) => AsmOperand::Null(*size),
             LirOperand::String(string) => AsmOperand::String(string.clone()),
             LirOperand::PhysicalRegister(lir_phys_reg) => {
-                AsmOperand::Register(Self::resolve_static_lir_phys_reg(lir_phys_reg))
+                AsmOperand::Register(Self::assemble_static_lir_phys_reg(lir_phys_reg))
             }
             LirOperand::PhysicalRegisterIndirect(lir_phys_reg_indirect) => AsmOperand::Memory(
-                Self::resolve_static_lir_phys_reg_indirect(lir_phys_reg_indirect),
+                Self::assemble_static_lir_phys_reg_indirect(lir_phys_reg_indirect),
             ),
             LirOperand::PhysicalRegisterPair(_, _) => todo!(),
             LirOperand::VirtualRegister(_) => {
@@ -282,7 +283,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_lir_local_symbol(&self, lir_local_symbol: &LirLocalSymbol) -> AsmMemory {
+    fn assemble_lir_local_symbol(&self, lir_local_symbol: &LirLocalSymbol) -> AsmMemory {
         let offset = *self.stack_frame.get(&lir_local_symbol).unwrap();
         AsmMemory::base_displacement(
             lir_local_symbol.size as usize,
@@ -291,14 +292,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         )
     }
 
-    fn resolve_lir_label(&self, lir_label: &LirLabel) -> AsmLabel {
+    fn assemble_lir_label(&self, lir_label: &LirLabel) -> AsmLabel {
         match self.labels.get(&lir_label) {
             Some(asm_label) => *asm_label,
             None => panic!("Unable to find associated label for \"{}\"", lir_label),
         }
     }
 
-    fn resolve_static_lir_immediate(lir_immediate: &LirImmediate) -> AsmImmediate {
+    fn assemble_static_lir_immediate(lir_immediate: &LirImmediate) -> AsmImmediate {
         match lir_immediate {
             crate::instructions::operand::Immediate::Imm8(value) => {
                 AsmImmediate::Immediate8(*value as _)
@@ -315,7 +316,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_static_lir_phys_reg(lir_phys_reg: &LirPhysRegister) -> AsmRegister {
+    fn assemble_static_lir_phys_reg(lir_phys_reg: &LirPhysRegister) -> AsmRegister {
         match lir_phys_reg {
             crate::instructions::operand::PhysicalRegister::RAX => AsmRegister::RAX,
             crate::instructions::operand::PhysicalRegister::RBX => AsmRegister::RBX,
@@ -394,15 +395,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_static_lir_phys_reg_indirect(
+    fn assemble_static_lir_phys_reg_indirect(
         lir_phys_reg_indirect: &LirPhysRegisterIndirect,
     ) -> AsmMemory {
-        let asm_phys_reg = Self::resolve_static_lir_phys_reg(&lir_phys_reg_indirect.phys_reg);
+        let asm_phys_reg = Self::assemble_static_lir_phys_reg(&lir_phys_reg_indirect.phys_reg);
         let asm_memory = AsmMemory::base(lir_phys_reg_indirect.size as usize, asm_phys_reg);
         asm_memory
     }
 
-    fn resolve_static_lir_predicate(lir_predicate: LirPredicate) -> AsmCondition {
+    fn assemble_static_lir_predicate(lir_predicate: LirPredicate) -> AsmCondition {
         match lir_predicate {
             LirPredicate::Eq => AsmCondition::E,
             LirPredicate::Ne => AsmCondition::NE,
@@ -419,16 +420,16 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_lir_blob(&mut self, lir_blob: &[LirOperand]) -> AsmOperand {
+    fn assemble_lir_blob(&mut self, lir_blob: &[LirOperand]) -> AsmOperand {
         AsmOperand::Blob(
             lir_blob
                 .iter()
-                .map(|lir_operand| self.resolve_lir_operand(lir_operand))
+                .map(|lir_operand| self.assemble_lir_operand(lir_operand))
                 .collect(),
         )
     }
 
-    fn generate_asm_global_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+    fn assemble_asm_global_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
             let identifier = lir_global_symbol.identifier();
             log::debug!("Generate assembly for global symbol \"{}\"", identifier);
@@ -460,7 +461,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         }
     }
 
-    fn generate_asm_global_functions(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+    fn assemble_functions(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         let mut assembly = BTreeSet::new();
         let mut label_count = 0;
         for lir_function in jit.lowered_functions.iter_mut() {
@@ -738,7 +739,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                 let lir_va_reg_save_area = lir_va_reg_save_area.as_ref().unwrap();
 
                 // Store parameter, that are passed in registers, in register save area
-                let asm_reg_save = self.resolve_lir_local_symbol(&lir_va_reg_save_area);
+                let asm_reg_save = self.assemble_lir_local_symbol(&lir_va_reg_save_area);
                 let asm_registers = &[
                     AsmOperand::Register(AsmRegister::RDI),
                     AsmOperand::Register(AsmRegister::RSI),
@@ -804,7 +805,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         AsmImmediate::Immediate64(stack_frame_size as i64 + 16 + i * 8),
                     ));
                     let asm_dst =
-                        self.resolve_lir_operand(&LirOperand::PhysicalRegister(*lir_phys_reg));
+                        self.assemble_lir_operand(&LirOperand::PhysicalRegister(*lir_phys_reg));
                     let asm_mov = AsmInstruction::Mov(AsmMov::new(asm_src, asm_dst));
                     asm_basic_block.append_instruction(asm_mov);
                 }
@@ -833,15 +834,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         Position::new(lir_function_idx, lir_basic_block_id, lir_instruction_idx);
                     match lir_instruction {
                         crate::instructions::instruction::Instruction::Add(lir_add) => {
-                            let src = self.resolve_lir_operand(lir_add.get_src());
-                            let dst = self.resolve_lir_operand(lir_add.get_dst());
+                            let src = self.assemble_lir_operand(lir_add.get_src());
+                            let dst = self.assemble_lir_operand(lir_add.get_dst());
                             let mut asm_add = AsmInstruction::Add(AsmAdd::new(src, dst));
                             asm_add.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_add);
                         }
                         crate::instructions::instruction::Instruction::And(lir_and) => {
-                            let src = self.resolve_lir_operand(lir_and.get_src());
-                            let dst = self.resolve_lir_operand(lir_and.get_dst());
+                            let src = self.assemble_lir_operand(lir_and.get_src());
+                            let dst = self.assemble_lir_operand(lir_and.get_dst());
                             let mut asm_and = AsmInstruction::And(AsmAnd::new(src, dst));
                             asm_and.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_and);
@@ -859,7 +860,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                     asm_dst_reg_save_area,
                                 ) = match lir_call.get_parameters().next().unwrap() {
                                     LirOperand::PhysicalRegister(lir_base) => {
-                                        let asm_base = Self::resolve_static_lir_phys_reg(lir_base);
+                                        let asm_base = Self::assemble_static_lir_phys_reg(lir_base);
                                         let asm_dst_gp_offset =
                                             AsmOperand::Memory(AsmMemory::base_displacement(
                                                 4,
@@ -938,24 +939,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             {
                                 // Nothing to do here!
                             } else {
-                                let target = self.resolve_lir_operand(&lir_call.get_target());
+                                let target = self.assemble_lir_operand(&lir_call.get_target());
                                 let mut asm_call = AsmInstruction::Call(AsmCall::new(target));
                                 asm_call.set_debug_loc(lir_call.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_call);
                             }
                         }
                         crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
-                            let left_src = self.resolve_lir_operand(lir_cmp.get_left_src());
-                            let right_src = self.resolve_lir_operand(lir_cmp.get_right_src());
+                            let left_src = self.assemble_lir_operand(lir_cmp.get_left_src());
+                            let right_src = self.assemble_lir_operand(lir_cmp.get_right_src());
                             let condition =
-                                Self::resolve_static_lir_predicate(*lir_cmp.get_predicate());
+                                Self::assemble_static_lir_predicate(*lir_cmp.get_predicate());
 
                             let mut asm_cmp = AsmInstruction::Cmp(AsmCmp::new(left_src, right_src));
                             asm_cmp.set_debug_loc(lir_cmp.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_cmp);
 
                             if let Some(dst) = lir_cmp.get_dst() {
-                                let mut dst = self.resolve_lir_operand(dst);
+                                let mut dst = self.assemble_lir_operand(dst);
                                 if let AsmOperand::Register(dst) = &mut dst {
                                     *dst = dst.resize(1);
                                 };
@@ -965,11 +966,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             }
                         }
                         crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
-                            let target = self.resolve_lir_operand(&lir_jmp.get_target());
+                            let target = self.assemble_lir_operand(&lir_jmp.get_target());
                             match lir_jmp.get_predicate() {
                                 Some(LirPredicate::True) => {
                                     let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
-                                    let condition = self.resolve_lir_operand(
+                                    let condition = self.assemble_lir_operand(
                                         lir_jmp.get_condition().as_ref().unwrap(),
                                     );
                                     let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
@@ -984,7 +985,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                 }
                                 Some(LirPredicate::False) => {
                                     let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
-                                    let condition = self.resolve_lir_operand(
+                                    let condition = self.assemble_lir_operand(
                                         lir_jmp.get_condition().as_ref().unwrap(),
                                     );
                                     let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
@@ -999,7 +1000,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                 }
                                 Some(lir_predicate) => {
                                     let condition =
-                                        Self::resolve_static_lir_predicate(*lir_predicate);
+                                        Self::assemble_static_lir_predicate(*lir_predicate);
                                     let mut asm_jmp =
                                         AsmInstruction::Jmp(AsmJmp::new(target, Some(condition)));
                                     asm_jmp.set_debug_loc(lir_instruction.get_debug_loc().cloned());
@@ -1014,16 +1015,16 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             }
                         }
                         crate::instructions::instruction::Instruction::Lea(lir_lea) => {
-                            let src = self.resolve_lir_operand(lir_lea.get_src());
-                            let dst = self.resolve_lir_operand(lir_lea.get_dst());
+                            let src = self.assemble_lir_operand(lir_lea.get_src());
+                            let dst = self.assemble_lir_operand(lir_lea.get_dst());
                             let index = lir_lea
                                 .get_index()
-                                .map(|index| self.resolve_lir_operand(&index));
+                                .map(|index| self.assemble_lir_operand(&index));
                             let scale = lir_lea
                                 .get_scale()
-                                .map(|scale| Self::resolve_static_lir_immediate(&scale));
+                                .map(|scale| Self::assemble_static_lir_immediate(&scale));
                             let displacement = lir_lea.get_displacement().map(|displacement| {
-                                Self::resolve_static_lir_immediate(&displacement)
+                                Self::assemble_static_lir_immediate(&displacement)
                             });
 
                             let (displacement, overflow_displacement) = match displacement {
@@ -1165,8 +1166,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             }
                         }
                         crate::instructions::instruction::Instruction::Mov(lir_mov) => {
-                            let src = self.resolve_lir_operand(lir_mov.get_src());
-                            let dst = self.resolve_lir_operand(lir_mov.get_dst());
+                            let src = self.assemble_lir_operand(lir_mov.get_src());
+                            let dst = self.assemble_lir_operand(lir_mov.get_dst());
 
                             match (src, dst) {
                                 (AsmOperand::Immediate(src), AsmOperand::Register(dst)) => {
@@ -1262,44 +1263,44 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             }
                         }
                         crate::instructions::instruction::Instruction::MovSx(lir_movsx) => {
-                            let src = self.resolve_lir_operand(lir_movsx.get_src());
-                            let dst = self.resolve_lir_operand(lir_movsx.get_dst());
+                            let src = self.assemble_lir_operand(lir_movsx.get_src());
+                            let dst = self.assemble_lir_operand(lir_movsx.get_dst());
 
                             let mut asm_movsx = AsmInstruction::MovSX(AsmMovSX::new(src, dst));
                             asm_movsx.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_movsx);
                         }
                         crate::instructions::instruction::Instruction::MovZx(lir_movzx) => {
-                            let src = self.resolve_lir_operand(lir_movzx.get_src());
-                            let dst = self.resolve_lir_operand(lir_movzx.get_dst());
+                            let src = self.assemble_lir_operand(lir_movzx.get_src());
+                            let dst = self.assemble_lir_operand(lir_movzx.get_dst());
 
                             let mut asm_movsx = AsmInstruction::MovZX(AsmMovZX::new(src, dst));
                             asm_movsx.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_movsx);
                         }
                         crate::instructions::instruction::Instruction::Mul(lir_mul) => {
-                            let src = self.resolve_lir_operand(lir_mul.get_src());
-                            let dst = self.resolve_lir_operand(lir_mul.get_dst());
+                            let src = self.assemble_lir_operand(lir_mul.get_src());
+                            let dst = self.assemble_lir_operand(lir_mul.get_dst());
 
                             let mut asm_imul = AsmInstruction::IMul(AsmIMul::new(src, dst));
                             asm_imul.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_imul);
                         }
                         crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
-                            let src = match self.resolve_lir_operand(lir_cmov.get_src()) {
+                            let src = match self.assemble_lir_operand(lir_cmov.get_src()) {
                                 AsmOperand::Register(asm_reg) if asm_reg.size() == 1 => {
                                     AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
                                 }
                                 operand => operand,
                             };
-                            let dst = match self.resolve_lir_operand(lir_cmov.get_dst()) {
+                            let dst = match self.assemble_lir_operand(lir_cmov.get_dst()) {
                                 AsmOperand::Register(asm_reg) if asm_reg.size() == 1 => {
                                     AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
                                 }
                                 operand => operand,
                             };
 
-                            let condition = self.resolve_lir_operand(&lir_cmov.get_condition());
+                            let condition = self.assemble_lir_operand(&lir_cmov.get_condition());
                             let one = AsmOperand::Immediate(AsmImmediate::Immediate8(1));
                             let asm_cmp = AsmInstruction::Cmp(AsmCmp::new(condition, one));
                             asm_basic_block.append_instruction(asm_cmp);
@@ -1319,7 +1320,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         }
                         crate::instructions::instruction::Instruction::Push(lir_push) => {
                             let lir_src = lir_push.get_src();
-                            let asm_src = match self.resolve_lir_operand(lir_src) {
+                            let asm_src = match self.assemble_lir_operand(lir_src) {
                                 AsmOperand::Register(asm_reg) => {
                                     AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
                                 }
@@ -1335,7 +1336,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         }
                         crate::instructions::instruction::Instruction::Pop(lir_pop) => {
                             let lir_dst = lir_pop.get_dst();
-                            let asm_dst = match self.resolve_lir_operand(lir_dst) {
+                            let asm_dst = match self.assemble_lir_operand(lir_dst) {
                                 AsmOperand::Register(asm_reg) => {
                                     AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
                                 }
@@ -1373,8 +1374,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             asm_basic_block.append_instruction(asm_ret);
                         }
                         crate::instructions::instruction::Instruction::Sub(lir_sub) => {
-                            let src = self.resolve_lir_operand(lir_sub.get_src());
-                            let dst = self.resolve_lir_operand(lir_sub.get_dst());
+                            let src = self.assemble_lir_operand(lir_sub.get_src());
+                            let dst = self.assemble_lir_operand(lir_sub.get_dst());
                             let mut asm_sub = AsmInstruction::Sub(AsmSub::new(src, dst));
                             asm_sub.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_sub);
@@ -1421,9 +1422,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                 None => {
                                     asm_basic_block.append_instruction(AsmInstruction::Mov(
                                         AsmMov::new(
-                                            self.resolve_lir_operand(lir_src_operand),
+                                            self.assemble_lir_operand(lir_src_operand),
                                             AsmOperand::Register(
-                                                Self::resolve_static_lir_phys_reg(&lir_tmp_src_reg),
+                                                Self::assemble_static_lir_phys_reg(
+                                                    &lir_tmp_src_reg,
+                                                ),
                                             ),
                                         ),
                                     ));
@@ -1440,10 +1443,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             };
 
                             // Step 3: Execute actual instruction
-                            let asm_src = AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                            let asm_src = AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                                 &lir_tmp_src_reg,
                             ));
-                            let asm_dst = AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                            let asm_dst = AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                                 &lir_tmp_dst_reg,
                             ));
                             let mut asm_instruction =
@@ -1499,15 +1502,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             }
                         }
                         crate::instructions::instruction::Instruction::Or(lir_or) => {
-                            let src = self.resolve_lir_operand(lir_or.get_src());
-                            let dst = self.resolve_lir_operand(lir_or.get_dst());
+                            let src = self.assemble_lir_operand(lir_or.get_src());
+                            let dst = self.assemble_lir_operand(lir_or.get_dst());
                             let mut asm_or = AsmInstruction::Or(AsmOr::new(src, dst));
                             asm_or.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_or);
                         }
                         crate::instructions::instruction::Instruction::Xor(lir_xor) => {
-                            let src = self.resolve_lir_operand(lir_xor.get_src());
-                            let dst = self.resolve_lir_operand(lir_xor.get_dst());
+                            let src = self.assemble_lir_operand(lir_xor.get_src());
+                            let dst = self.assemble_lir_operand(lir_xor.get_dst());
                             let mut asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
                             asm_and.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_and);
@@ -1515,11 +1518,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         crate::instructions::instruction::Instruction::UDiv(lir_udiv) => {
                             let lir_src_dividend_operand = lir_udiv.get_dividend();
                             let asm_src_dividend_operand =
-                                self.resolve_lir_operand(lir_src_dividend_operand);
+                                self.assemble_lir_operand(lir_src_dividend_operand);
 
                             let lir_src_divisor_operand = lir_udiv.get_divisor();
                             let asm_src_divisor_operand =
-                                self.resolve_lir_operand(lir_src_divisor_operand);
+                                self.assemble_lir_operand(lir_src_divisor_operand);
 
                             let lir_dst_quotient_operand = lir_udiv.get_quotient();
                             let lir_dst_quotient_reg = match &lir_dst_quotient_operand {
@@ -1543,7 +1546,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let lir_tmp_lower_dividend_quotient_operand =
                                 LirOperand::PhysicalRegister(lir_tmp_lower_dividend_quotient_reg);
                             let asm_tmp_lower_dividend_quotient_reg =
-                                Self::resolve_static_lir_phys_reg(
+                                Self::assemble_static_lir_phys_reg(
                                     &lir_tmp_lower_dividend_quotient_reg,
                                 );
                             let asm_tmp_lower_dividend_quotient_operand =
@@ -1554,7 +1557,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let lir_tmp_divisor_operand =
                                 LirOperand::PhysicalRegister(lir_tmp_divisor_reg);
                             let asm_tmp_divisor_reg =
-                                Self::resolve_static_lir_phys_reg(&lir_tmp_divisor_reg);
+                                Self::assemble_static_lir_phys_reg(&lir_tmp_divisor_reg);
                             let asm_tmp_divisor_operand = AsmOperand::Register(asm_tmp_divisor_reg);
 
                             // Step 1: Save all input registers
@@ -1742,11 +1745,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         crate::instructions::instruction::Instruction::SDiv(lir_sdiv) => {
                             let lir_src_dividend_operand = lir_sdiv.get_dividend();
                             let asm_src_dividend_operand =
-                                self.resolve_lir_operand(lir_src_dividend_operand);
+                                self.assemble_lir_operand(lir_src_dividend_operand);
 
                             let lir_src_divisor_operand = lir_sdiv.get_divisor();
                             let asm_src_divisor_operand =
-                                self.resolve_lir_operand(lir_src_divisor_operand);
+                                self.assemble_lir_operand(lir_src_divisor_operand);
 
                             let lir_dst_quotient_operand = lir_sdiv.get_quotient().clone();
                             let lir_dst_quotient_reg = match &lir_dst_quotient_operand {
@@ -1770,7 +1773,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let lir_tmp_lower_dividend_quotient_operand =
                                 LirOperand::PhysicalRegister(lir_tmp_lower_dividend_quotient_reg);
                             let asm_tmp_lower_dividend_quotient_reg =
-                                Self::resolve_static_lir_phys_reg(
+                                Self::assemble_static_lir_phys_reg(
                                     &lir_tmp_lower_dividend_quotient_reg,
                                 );
                             let asm_tmp_lower_dividend_quotient_operand =
@@ -1781,7 +1784,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             let lir_tmp_divisor_operand =
                                 LirOperand::PhysicalRegister(lir_tmp_divisor_reg);
                             let asm_tmp_divisor_reg =
-                                Self::resolve_static_lir_phys_reg(&lir_tmp_divisor_reg);
+                                Self::assemble_static_lir_phys_reg(&lir_tmp_divisor_reg);
                             let asm_tmp_divisor_operand = AsmOperand::Register(asm_tmp_divisor_reg);
 
                             // Step 1: Save all input registers
@@ -1959,8 +1962,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         crate::instructions::instruction::Instruction::AtomicExchange(
                             lir_exchange,
                         ) => {
-                            let src = self.resolve_lir_operand(lir_exchange.get_src());
-                            let dst = self.resolve_lir_operand(lir_exchange.get_dst());
+                            let src = self.assemble_lir_operand(lir_exchange.get_src());
+                            let dst = self.assemble_lir_operand(lir_exchange.get_dst());
 
                             let mut asm_xchg = AsmInstruction::XChg(AsmXChg::new(src, dst));
                             asm_xchg.set_debug_loc(lir_instruction.get_debug_loc().cloned());
@@ -1969,8 +1972,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         crate::instructions::instruction::Instruction::AtomicExchangeAdd(
                             lir_exchange,
                         ) => {
-                            let src = self.resolve_lir_operand(lir_exchange.get_src());
-                            let dst = self.resolve_lir_operand(lir_exchange.get_dst());
+                            let src = self.assemble_lir_operand(lir_exchange.get_src());
+                            let dst = self.assemble_lir_operand(lir_exchange.get_dst());
 
                             let mut asm_xadd = AsmInstruction::XAdd(AsmXAdd::new_with_prefix(
                                 src,
@@ -1983,8 +1986,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                         crate::instructions::instruction::Instruction::AtomicExchangeSub(
                             lir_exchange,
                         ) => {
-                            let src = self.resolve_lir_operand(lir_exchange.get_src());
-                            let dst = self.resolve_lir_operand(lir_exchange.get_dst());
+                            let src = self.assemble_lir_operand(lir_exchange.get_src());
+                            let dst = self.assemble_lir_operand(lir_exchange.get_dst());
 
                             let asm_neg = AsmInstruction::Neg(AsmNeg::new(dst.clone()));
                             asm_basic_block.append_instruction(asm_neg);
@@ -1998,8 +2001,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             asm_basic_block.append_instruction(asm_xadd);
                         }
                         crate::instructions::instruction::Instruction::AtomicLoad(lir_load) => {
-                            let src = self.resolve_lir_operand(lir_load.get_src());
-                            let dst = self.resolve_lir_operand(lir_load.get_dst());
+                            let src = self.assemble_lir_operand(lir_load.get_src());
+                            let dst = self.assemble_lir_operand(lir_load.get_dst());
 
                             let mut asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
@@ -2010,8 +2013,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             // `store`/`mfence` combination.
                         }
                         crate::instructions::instruction::Instruction::AtomicStore(lir_store) => {
-                            let src = self.resolve_lir_operand(lir_store.get_src());
-                            let dst = self.resolve_lir_operand(lir_store.get_dst());
+                            let src = self.assemble_lir_operand(lir_store.get_src());
+                            let dst = self.assemble_lir_operand(lir_store.get_dst());
 
                             let mut asm_mov = AsmInstruction::Mov(AsmMov::new(src, dst));
                             asm_mov.set_debug_loc(lir_store.get_debug_loc().cloned());
@@ -2093,8 +2096,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                 asm_basic_block.append_instruction(asm_instruction);
                             } else {
                                 let asm_mov = AsmInstruction::Mov(AsmMov::new(
-                                    self.resolve_lir_operand(lir_src_expected_operand),
-                                    AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                                    self.assemble_lir_operand(lir_src_expected_operand),
+                                    AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                                         &lir_tmp_dst_expected_reg,
                                     )),
                                 ));
@@ -2109,8 +2112,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                                 asm_basic_block.append_instruction(asm_instruction);
                             } else {
                                 let asm_mov = AsmInstruction::Mov(AsmMov::new(
-                                    self.resolve_lir_operand(lir_src_desired_operand),
-                                    AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                                    self.assemble_lir_operand(lir_src_desired_operand),
+                                    AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                                         &lir_tmp_desired_reg,
                                     )),
                                 ));
@@ -2120,10 +2123,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             // Step 3: Execute actual instruction
                             let asm_tmp_src_operand = AsmOperand::Memory(AsmMemory::base(
                                 operand_size,
-                                Self::resolve_static_lir_phys_reg(&lir_tmp_src_reg),
+                                Self::assemble_static_lir_phys_reg(&lir_tmp_src_reg),
                             ));
                             let asm_tmp_desired_operand = AsmOperand::Register(
-                                Self::resolve_static_lir_phys_reg(&lir_tmp_desired_reg),
+                                Self::assemble_static_lir_phys_reg(&lir_tmp_desired_reg),
                             );
                             let mut asm_instruction =
                                 AsmInstruction::CmpXChg(AsmCmpXChg::new_with_prefix(
@@ -2140,7 +2143,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
                             );
                             let asm_setcc = AsmInstruction::SetCC(AsmSetCC::new(
                                 AsmCondition::E,
-                                AsmOperand::Register(Self::resolve_static_lir_phys_reg(
+                                AsmOperand::Register(Self::assemble_static_lir_phys_reg(
                                     lir_dst_success_reg,
                                 )),
                             ));
@@ -2222,7 +2225,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
         jit.assembly_functions = assembly;
     }
 
-    fn generate_asm_global_symbol_initializers(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+    fn assemble_global_symbol_initializers(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         for lir_global_symbol in jit.lowered_global_symbols.iter() {
             let identifier = lir_global_symbol.identifier();
             log::debug!(
@@ -2233,7 +2236,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             // Find symbol associated with function
             let mut asm_global_symbol = self.global_symbols.take(identifier).unwrap().clone();
             *asm_global_symbol.initializer_mut() =
-                self.resolve_lir_operand(lir_global_symbol.initializer());
+                self.assemble_lir_operand(lir_global_symbol.initializer());
             self.global_symbols.insert(asm_global_symbol);
         }
     }
@@ -2264,15 +2267,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Al
 
         // Step 1: Generate assembly for global symbols
         log::info!("Generate assembly for global symbols");
-        self.generate_asm_global_symbols(jit);
+        self.assemble_asm_global_symbols(jit);
 
         // Step 2: Generate assembly for functions
         log::info!("Generate assembly for global functions");
-        self.generate_asm_global_functions(jit);
+        self.assemble_functions(jit);
 
         // Step 3: Generate initializer for global symbols
         log::info!("Generate assembly initializer for global symbols");
-        self.generate_asm_global_symbol_initializers(jit);
+        self.assemble_global_symbol_initializers(jit);
 
         // Step 4: Move all global symbols back to JIT
         core::mem::swap(&mut jit.assembly_global_symbols, &mut self.global_symbols);
