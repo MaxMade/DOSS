@@ -4,6 +4,7 @@ use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::borrow::Borrow;
 use core::fmt::Display;
 use core::hash::Hash;
 
@@ -71,19 +72,25 @@ impl Eq for Function {}
 
 impl PartialOrd for Function {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.identifier.partial_cmp(&other.identifier)
+        self.index.partial_cmp(&other.index)
     }
 }
 
 impl Ord for Function {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.identifier.cmp(&other.identifier)
+        self.index.cmp(&other.index)
     }
 }
 
 impl Hash for Function {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.identifier.hash(state)
+        self.index.hash(state)
+    }
+}
+
+impl Borrow<FunctionIndex> for Function {
+    fn borrow(&self) -> &FunctionIndex {
+        &self.index
     }
 }
 
