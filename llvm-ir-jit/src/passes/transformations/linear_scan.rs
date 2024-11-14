@@ -10,6 +10,7 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
+use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
 use alloc::vec;
@@ -1110,37 +1111,46 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         log::trace!("Perform Linear Scan Algorithm");
 
         // Step 1: Run Linear Scan on every function
-        for func in jit.lowered_functions.iter_mut() {
+        let mut updated_lowered_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             // Step 1.1: Run linear scan
-            log::debug!("Running Linear Scan on \"{}\"", func.identifier());
-            let lifetimes = jit.lifetimes.get(&func.get_idx()).unwrap();
-            self.linear_scan(lifetimes, func);
+            log::debug!("Running Linear Scan on \"{}\"", function.identifier());
+            let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
+            self.linear_scan(lifetimes, &mut function);
 
             // Step 1.2: Assign physical registers
             log::debug!(
                 "Assign allocated physical register to \"{}\"",
-                func.identifier()
+                function.identifier()
             );
-            self.assign_phys_reg(func);
+            self.assign_phys_reg(&mut function);
 
             // Step 1.3: Add movs to resolve SSA form
-            log::debug!("Add movs to resolve SSA form of \"{}\"", func.identifier());
-            self.resolve_ssa(func);
+            log::debug!(
+                "Add movs to resolve SSA form of \"{}\"",
+                function.identifier()
+            );
+            self.resolve_ssa(&mut function);
 
             // Step 1.4: Add movs operations
             log::debug!(
                 "Insert required moves for spill operation in \"{}\"",
-                func.identifier()
+                function.identifier()
             );
-            self.insert_spill_moves(func);
+            self.insert_spill_moves(&mut function);
 
             // Step 1.5: Remove all phi instructions
             log::debug!(
                 "Remove all PHI functions to resolve SSA form of \"{}\"",
-                func.identifier()
+                function.identifier()
             );
-            self.remove_phis(func);
+            self.remove_phis(&mut function);
+
+            // Re-add all functions
+            let unique = updated_lowered_functions.insert(function);
+            assert!(unique);
         }
+        jit.lowered_functions = updated_lowered_functions;
 
         // Step 2: Use physical register in lifetime information
         log::debug!("Set phsycial registers in lifetime analysis");

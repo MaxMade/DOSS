@@ -45,7 +45,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         &mut self,
         jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
     ) -> Result<(), crate::passes::pass::PassError> {
-        for function in jit.lowered_functions.iter_mut() {
+        let mut updated_lowered_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             log::debug!("Running DCE pass on function '{}'", function.identifier());
 
             // Get control-flow graph
@@ -86,7 +87,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
                 log::trace!("Removing {}", basic_block_id);
                 function.remove_basic_block(basic_block_id);
             }
+
+            // Re-add all functions
+            let unique = updated_lowered_functions.insert(function);
+            assert!(unique);
         }
+        jit.lowered_functions = updated_lowered_functions;
 
         Ok(())
     }
