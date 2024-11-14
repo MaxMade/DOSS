@@ -51,7 +51,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
     }
 
     fn move_additional_params_to_stack(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        for function in jit.lowered_functions.iter_mut() {
+        let mut updated_lowered_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             let function_idx = function.get_idx();
             for basic_block in function.basic_blocks_mut() {
                 let basic_block_id = basic_block.get_id();
@@ -103,7 +104,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                     }
                 }
             }
+
+            // Re-add all functions
+            let unique = updated_lowered_functions.insert(function);
+            assert!(unique);
         }
+        jit.lowered_functions = updated_lowered_functions;
     }
 
     fn simplify_jumps(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
@@ -170,12 +176,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
     }
 
     fn cleanup_stale_virt_regs(&self, jit: &mut JITCompiler<Alloc, Asm>) {
-        for function in jit.lowered_functions.iter_mut() {
+        let mut updated_lowered_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             let stale_virt_regs = self.stale_virt_regs.get(&function.get_idx()).unwrap();
             for stale_virt_reg in stale_virt_regs {
                 function.free_virtual_register(stale_virt_reg);
             }
+
+            // Re-add all functions
+            let unique = updated_lowered_functions.insert(function);
+            assert!(unique);
         }
+        jit.lowered_functions = updated_lowered_functions;
     }
 }
 

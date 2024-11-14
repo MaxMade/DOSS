@@ -390,7 +390,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
         // Iterate over function to insert appropriates move operations
         log::debug!("Insert move operations in respect to calling convention");
-        for function in jit.lowered_functions.iter_mut() {
+        let mut updated_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
             let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
 
@@ -399,22 +400,26 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
                 "Save callee-saved registers of function '{}'",
                 function.identifier()
             );
-            let spill_slots = self.save_callee_saved_regs(cfg, lifetimes, function);
+            let spill_slots = self.save_callee_saved_regs(cfg, lifetimes, &mut function);
 
             // Step 2: Save/restore caller-saved registers
             log::debug!(
                 "Save/Restore caller-saved registers of function '{}'",
                 function.identifier()
             );
-            self.save_restore_caller_saved_regs(lifetimes, function);
+            self.save_restore_caller_saved_regs(lifetimes, &mut function);
 
             // Step 3: Restore callee-saved registers
             log::debug!(
                 "Restore callee-saved registers of function '{}'",
                 function.identifier()
             );
-            self.restore_callee_saved_regs(cfg, spill_slots, function);
+            self.restore_callee_saved_regs(cfg, spill_slots, &mut function);
+
+            // Step 4: Mark function as processed
+            updated_functions.insert(function);
         }
+        jit.lowered_functions = updated_functions;
 
         // Apply updates
         log::debug!("Apply updates to finialize calling convention pass");

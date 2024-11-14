@@ -48,7 +48,7 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     pub(crate) lowered_global_symbols: Vec<GlobalSymbol>,
 
     /// List of functions
-    pub(crate) lowered_functions: Vec<Function>,
+    pub(crate) lowered_functions: BTreeSet<Function>,
 
     /// Definition-Uses for each function
     pub(crate) def_uses: BTreeMap<FunctionIndex, DefinitionUses>,
@@ -118,12 +118,11 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, JITCompilerError> {
         let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
-        let lowered_functions = Vec::with_capacity(bitcode.functions.len());
 
         let jit = Self {
             bitcode,
             lowered_global_symbols,
-            lowered_functions,
+            lowered_functions: BTreeSet::new(),
             def_uses: BTreeMap::new(),
             cfgs: BTreeMap::new(),
             dfs: BTreeMap::new(),
@@ -148,9 +147,8 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
     /// Add a new lowered function.
     pub fn add_function(&mut self, function: Function) {
-        match self.lowered_functions.binary_search(&function) {
-            Ok(_) => panic!(),
-            Err(pos) => self.lowered_functions.insert(pos, function),
+        if !self.lowered_functions.insert(function) {
+            panic!();
         }
     }
 

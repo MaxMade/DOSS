@@ -464,7 +464,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     fn assemble_functions(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         let mut assembly = BTreeSet::new();
         let mut label_count = 0;
-        for lir_function in jit.lowered_functions.iter_mut() {
+        for lir_function in jit.lowered_functions.iter() {
             log::debug!(
                 "Generate assembly symbol for function \"{}\"",
                 lir_function.identifier()
@@ -488,7 +488,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             };
         }
 
-        for lir_function in jit.lowered_functions.iter_mut() {
+        let mut updated_lir_functions = BTreeSet::new();
+        while let Some(mut lir_function) = jit.lowered_functions.pop_first() {
             log::debug!(
                 "Generate assembly for function \"{}\"",
                 lir_function.identifier()
@@ -2220,8 +2221,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
             }
 
             assembly.insert(asm_function);
-        }
 
+            // Re-add lowered function
+            let unique = updated_lir_functions.insert(lir_function);
+            assert!(unique);
+        }
+        jit.lowered_functions = updated_lir_functions;
         jit.assembly_functions = assembly;
     }
 

@@ -2,6 +2,7 @@
 
 use core::fmt::Display;
 
+use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 
@@ -168,7 +169,8 @@ impl Patching {
         let mut applied_updates = Vec::new();
 
         // Examine all functions (to get a mutable reference)
-        for function in jit.lowered_functions.iter_mut() {
+        let mut updated_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             let function_idx = function.get_idx();
 
             // Iterate over all updates
@@ -235,7 +237,11 @@ impl Patching {
             // Re-add all remaining updates
             assert!(self.updates.is_empty());
             self.updates = VecDeque::from(remaining_updates);
+
+            // Step 4: Mark function as processed
+            updated_functions.insert(function);
         }
+        jit.lowered_functions = updated_functions;
 
         // Re-add updates
         assert!(
@@ -251,7 +257,7 @@ impl Patching {
             .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
 
         // Try to update lifetime analysis results
-        for function in jit.lowered_functions.iter_mut() {
+        for function in jit.lowered_functions.iter() {
             // Check if lifetime analysis is available
             let lifetimes = match jit.lifetimes.get_mut(&function.get_idx()) {
                 Some(lifetimes) => lifetimes,
@@ -315,8 +321,11 @@ impl Patching {
         }
 
         // Update position
-        for function in jit.lowered_functions.iter_mut() {
+        let mut updated_functions = BTreeSet::new();
+        while let Some(mut function) = jit.lowered_functions.pop_first() {
             function.update_position_numbers();
+            updated_functions.insert(function);
         }
+        jit.lowered_functions = updated_functions;
     }
 }
