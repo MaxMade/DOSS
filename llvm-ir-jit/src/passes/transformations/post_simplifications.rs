@@ -151,7 +151,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     }
 
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[PassIdentifier::AsmGeneration]
+        &[PassIdentifier::CodeGeneration]
     }
 
     fn invalidated_passes(&self) -> &[crate::passes::pass::PassIdentifier] {
