@@ -1,54 +1,54 @@
-//! `POP` instruction
+//! `PUSH` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `POP` instructions
+/// `PUSH` instructions
 #[derive(Debug, Clone)]
-pub struct Pop {
+pub struct Push {
     idx: InstructionIndex,
 
     /// Source operand.
-    dst: Operand,
+    src: Operand,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for Pop {
+impl Display for Push {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "pop {}", self.dst)
+        write!(f, "push {}", self.src)
     }
 }
 
-impl Pop {
-    /// Create a new lowered `Pop` instruction.
-    pub const fn new(dst: Operand) -> Self {
+impl Push {
+    /// Create a new lowered `Push` instruction.
+    pub const fn new(src: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            dst,
+            src,
             debug_loc: None,
         }
     }
 
-    /// Get destination [`Operand`].
-    pub fn get_dst(&self) -> &Operand {
-        &self.dst
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> &Operand {
+        &self.src
     }
 
-    /// Set destination [`Operand`].
-    pub fn set_dst(&mut self, dst: Operand) {
-        self.dst = dst;
+    /// Set source [`Operand`].
+    pub fn set_src(&mut self, src: Operand) {
+        self.src = src;
     }
 }
 
-impl LoweredInstruction for Pop {
+impl LoweredInstruction for Push {
     fn is_terminator(&self) -> bool {
         false
     }
@@ -70,20 +70,20 @@ impl LoweredInstruction for Pop {
     }
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
-        let _ = f;
+        let mut f = f;
+        f(&self.src);
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
-        let mut f = f;
-        f(&self.dst);
-    }
-
-    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let _ = f;
     }
 
-    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        f(&mut self.dst);
+        f(&mut self.src);
+    }
+
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
     }
 }

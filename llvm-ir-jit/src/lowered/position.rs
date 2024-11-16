@@ -2,9 +2,9 @@
 
 use core::fmt::Display;
 
-use crate::instructions::basic_block::BasicBlockID;
-use crate::instructions::function::FunctionIndex;
-use crate::instructions::instruction::InstructionIndex;
+use crate::lowered::basic_block::BasicBlockID;
+use crate::lowered::function::FunctionIndex;
+use crate::lowered::instruction::InstructionIndex;
 
 /// Unique instruction positions.
 #[derive(Debug, Clone, Copy, Hash)]

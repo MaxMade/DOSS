@@ -1,37 +1,36 @@
-//! `SUB` instruction
+//! `XOR` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `SUB` instructions
+/// `XOR` instructions
 #[derive(Debug, Clone)]
-pub struct Sub {
+pub struct Xor {
     idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
-
     /// Destination operand.
     dst: Operand,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for Sub {
+impl Display for Xor {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "add {}, {}", self.src, self.dst)
+        write!(f, "xor {}, {}", self.src, self.dst)
     }
 }
 
-impl Sub {
-    /// Create a new lowered `Sub` instruction.
+impl Xor {
+    /// Create a new lowered `Xor` instruction.
     pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
@@ -62,7 +61,7 @@ impl Sub {
     }
 }
 
-impl LoweredInstruction for Sub {
+impl LoweredInstruction for Xor {
     fn is_terminator(&self) -> bool {
         false
     }

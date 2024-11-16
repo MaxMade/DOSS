@@ -6,11 +6,11 @@ use core::slice::IterMut;
 
 use alloc::vec::Vec;
 
-use crate::instructions::instruction::Instruction;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::label::Label;
-use crate::instructions::phi::Phi;
-use crate::instructions::position::Position;
+use crate::lowered::instruction::Instruction;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::label::Label;
+use crate::lowered::phi::Phi;
+use crate::lowered::position::Position;
 
 use super::function::FunctionIndex;
 
@@ -137,7 +137,7 @@ impl BasicBlock {
     ///
     /// # Caution
     /// This function will **not** update the position nubmering. An explicit call of
-    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers)
+    /// [`Function::update_position_numbers`](crate::lowered::function::Function::update_position_numbers)
     /// is necessary.
     ///
     /// # Panics
@@ -146,7 +146,7 @@ impl BasicBlock {
     /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
     /// `position.basic_block()`, `panic!` will be triggered.
     /// - If `position.get_instruction()` equals `self.label.get_idx()` or the
-    /// [`InstructionIndex`](crate::instructions::instruction::InstructionIndex)
+    /// [`InstructionIndex`](crate::lowered::instruction::InstructionIndex)
     /// is out of bounds, `panic!` will be triggered.
     pub fn remove_instruction(&mut self, position: Position) -> Instruction {
         if self.function != position.function() {
@@ -186,7 +186,7 @@ impl BasicBlock {
     ///
     /// # Caution
     /// This function will **not** update the position numbering. An explicit call of
-    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
+    /// [`Function::update_position_numbers`](crate::lowered::function::Function::update_position_numbers) or
     /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Panics
@@ -195,7 +195,7 @@ impl BasicBlock {
     /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
     /// `position.basic_block()`, `panic!` will be triggered.
     /// - If `position.get_instruction()` equals `self.label.get_idx()` or the
-    /// [`InstructionIndex`](crate::instructions::instruction::InstructionIndex)
+    /// [`InstructionIndex`](crate::lowered::instruction::InstructionIndex)
     /// is out of bounds, `panic!` will be triggered.
     pub fn insert_instruction(&mut self, position: Position, instruction: Instruction) {
         if self.function != position.function() {
@@ -235,7 +235,7 @@ impl BasicBlock {
     ///
     /// # Caution
     /// This function will **not** update the position numbering. An explicit call of
-    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
+    /// [`Function::update_position_numbers`](crate::lowered::function::Function::update_position_numbers) or
     /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Panics
@@ -244,7 +244,7 @@ impl BasicBlock {
     /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
     /// `position.basic_block()`, `panic!` will be triggered.
     /// - If `position.get_instruction()` equals `self.label.get_idx()` or the
-    /// [`InstructionIndex`](crate::instructions::instruction::InstructionIndex)
+    /// [`InstructionIndex`](crate::lowered::instruction::InstructionIndex)
     /// is out of bounds, `panic!` will be triggered.
     pub fn replace_instruction(&mut self, position: Position, instruction: Instruction) {
         if self.function != position.function() {
@@ -279,7 +279,7 @@ impl BasicBlock {
     ///
     /// # Caution
     /// This function will **not** update the position nubmering. An explicit call of
-    /// [`Function::update_position_numbers`](crate::instructions::function::Function::update_position_numbers) or
+    /// [`Function::update_position_numbers`](crate::lowered::function::Function::update_position_numbers) or
     /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Safety

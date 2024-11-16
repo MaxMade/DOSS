@@ -12,24 +12,24 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::Operand as _;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::position::Position;
-use crate::instructions::shift::Direction as LirShiftDirection;
-use crate::instructions::shift::Mode as LirShiftMode;
 use crate::jit::JITCompiler;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::position::Position;
+use crate::lowered::shift::Direction as LirShiftDirection;
+use crate::lowered::shift::Mode as LirShiftMode;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
-use crate::instructions::atomics::Ordering as LirOrdering;
-use crate::instructions::label::Label as LirLabel;
-use crate::instructions::operand::FunctionSymbol as LirFunctionSymbol;
-use crate::instructions::operand::Immediate as LirImmediate;
-use crate::instructions::operand::LocalSymbol as LirLocalSymbol;
-use crate::instructions::operand::Operand as LirOperand;
-use crate::instructions::operand::PhysicalRegister as LirPhysRegister;
-use crate::instructions::operand::PhysicalRegisterIndirect as LirPhysRegisterIndirect;
-use crate::instructions::predicate::Predicate as LirPredicate;
+use crate::lowered::atomics::Ordering as LirOrdering;
+use crate::lowered::label::Label as LirLabel;
+use crate::lowered::operand::FunctionSymbol as LirFunctionSymbol;
+use crate::lowered::operand::Immediate as LirImmediate;
+use crate::lowered::operand::LocalSymbol as LirLocalSymbol;
+use crate::lowered::operand::Operand as LirOperand;
+use crate::lowered::operand::PhysicalRegister as LirPhysRegister;
+use crate::lowered::operand::PhysicalRegisterIndirect as LirPhysRegisterIndirect;
+use crate::lowered::predicate::Predicate as LirPredicate;
 
 use crate::assembly::add::Add as AsmAdd;
 use crate::assembly::and::And as AsmAnd;
@@ -302,16 +302,16 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_static_lir_immediate(lir_immediate: &LirImmediate) -> AsmImmediate {
         match lir_immediate {
-            crate::instructions::operand::Immediate::Imm8(value) => {
+            crate::lowered::operand::Immediate::Imm8(value) => {
                 AsmImmediate::Immediate8(*value as _)
             }
-            crate::instructions::operand::Immediate::Imm16(value) => {
+            crate::lowered::operand::Immediate::Imm16(value) => {
                 AsmImmediate::Immediate16(*value as _)
             }
-            crate::instructions::operand::Immediate::Imm32(value) => {
+            crate::lowered::operand::Immediate::Imm32(value) => {
                 AsmImmediate::Immediate32(*value as _)
             }
-            crate::instructions::operand::Immediate::Imm64(value) => {
+            crate::lowered::operand::Immediate::Imm64(value) => {
                 AsmImmediate::Immediate64(*value as _)
             }
         }
@@ -319,74 +319,74 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_static_lir_phys_reg(lir_phys_reg: &LirPhysRegister) -> AsmRegister {
         match lir_phys_reg {
-            crate::instructions::operand::PhysicalRegister::RAX => AsmRegister::RAX,
-            crate::instructions::operand::PhysicalRegister::RBX => AsmRegister::RBX,
-            crate::instructions::operand::PhysicalRegister::RCX => AsmRegister::RCX,
-            crate::instructions::operand::PhysicalRegister::RDX => AsmRegister::RDX,
-            crate::instructions::operand::PhysicalRegister::RDI => AsmRegister::RDI,
-            crate::instructions::operand::PhysicalRegister::RSI => AsmRegister::RSI,
-            crate::instructions::operand::PhysicalRegister::RBP => AsmRegister::RBP,
-            crate::instructions::operand::PhysicalRegister::RSP => AsmRegister::RSP,
-            crate::instructions::operand::PhysicalRegister::R8 => AsmRegister::R8,
-            crate::instructions::operand::PhysicalRegister::R9 => AsmRegister::R9,
-            crate::instructions::operand::PhysicalRegister::R10 => AsmRegister::R10,
-            crate::instructions::operand::PhysicalRegister::R11 => AsmRegister::R11,
-            crate::instructions::operand::PhysicalRegister::R12 => AsmRegister::R12,
-            crate::instructions::operand::PhysicalRegister::R13 => AsmRegister::R13,
-            crate::instructions::operand::PhysicalRegister::R14 => AsmRegister::R14,
-            crate::instructions::operand::PhysicalRegister::R15 => AsmRegister::R15,
-            crate::instructions::operand::PhysicalRegister::EAX => AsmRegister::EAX,
-            crate::instructions::operand::PhysicalRegister::EBX => AsmRegister::EBX,
-            crate::instructions::operand::PhysicalRegister::ECX => AsmRegister::ECX,
-            crate::instructions::operand::PhysicalRegister::EDX => AsmRegister::EDX,
-            crate::instructions::operand::PhysicalRegister::EDI => AsmRegister::EDI,
-            crate::instructions::operand::PhysicalRegister::ESI => AsmRegister::ESI,
-            crate::instructions::operand::PhysicalRegister::EBP => AsmRegister::EBP,
-            crate::instructions::operand::PhysicalRegister::ESP => AsmRegister::ESP,
-            crate::instructions::operand::PhysicalRegister::AX => AsmRegister::AX,
-            crate::instructions::operand::PhysicalRegister::BX => AsmRegister::BX,
-            crate::instructions::operand::PhysicalRegister::CX => AsmRegister::CX,
-            crate::instructions::operand::PhysicalRegister::DX => AsmRegister::DX,
-            crate::instructions::operand::PhysicalRegister::DI => AsmRegister::DI,
-            crate::instructions::operand::PhysicalRegister::SI => AsmRegister::SI,
-            crate::instructions::operand::PhysicalRegister::BP => AsmRegister::BP,
-            crate::instructions::operand::PhysicalRegister::SP => AsmRegister::SP,
-            crate::instructions::operand::PhysicalRegister::AL => AsmRegister::AL,
-            crate::instructions::operand::PhysicalRegister::BL => AsmRegister::BL,
-            crate::instructions::operand::PhysicalRegister::CL => AsmRegister::CL,
-            crate::instructions::operand::PhysicalRegister::DL => AsmRegister::DL,
-            crate::instructions::operand::PhysicalRegister::AH => AsmRegister::AH,
-            crate::instructions::operand::PhysicalRegister::BH => AsmRegister::BH,
-            crate::instructions::operand::PhysicalRegister::CH => AsmRegister::CH,
-            crate::instructions::operand::PhysicalRegister::DH => AsmRegister::DH,
-            crate::instructions::operand::PhysicalRegister::R8D => AsmRegister::R8D,
-            crate::instructions::operand::PhysicalRegister::R9D => AsmRegister::R9D,
-            crate::instructions::operand::PhysicalRegister::R10D => AsmRegister::R10D,
-            crate::instructions::operand::PhysicalRegister::R11D => AsmRegister::R11D,
-            crate::instructions::operand::PhysicalRegister::R12D => AsmRegister::R12D,
-            crate::instructions::operand::PhysicalRegister::R13D => AsmRegister::R13D,
-            crate::instructions::operand::PhysicalRegister::R14D => AsmRegister::R14D,
-            crate::instructions::operand::PhysicalRegister::R15D => AsmRegister::R15D,
-            crate::instructions::operand::PhysicalRegister::R8W => AsmRegister::R8W,
-            crate::instructions::operand::PhysicalRegister::R9W => AsmRegister::R9W,
-            crate::instructions::operand::PhysicalRegister::R10W => AsmRegister::R10W,
-            crate::instructions::operand::PhysicalRegister::R11W => AsmRegister::R11W,
-            crate::instructions::operand::PhysicalRegister::R12W => AsmRegister::R12W,
-            crate::instructions::operand::PhysicalRegister::R13W => AsmRegister::R13W,
-            crate::instructions::operand::PhysicalRegister::R14W => AsmRegister::R14W,
-            crate::instructions::operand::PhysicalRegister::R15W => AsmRegister::R15W,
-            crate::instructions::operand::PhysicalRegister::SIL => AsmRegister::SIL,
-            crate::instructions::operand::PhysicalRegister::DIL => AsmRegister::DIL,
-            crate::instructions::operand::PhysicalRegister::BPL => AsmRegister::BPL,
-            crate::instructions::operand::PhysicalRegister::SPL => AsmRegister::SPL,
-            crate::instructions::operand::PhysicalRegister::R8B => AsmRegister::R8B,
-            crate::instructions::operand::PhysicalRegister::R9B => AsmRegister::R9B,
-            crate::instructions::operand::PhysicalRegister::R10B => AsmRegister::R10B,
-            crate::instructions::operand::PhysicalRegister::R11B => AsmRegister::R11B,
-            crate::instructions::operand::PhysicalRegister::R12B => AsmRegister::R12B,
-            crate::instructions::operand::PhysicalRegister::R13B => AsmRegister::R13B,
-            crate::instructions::operand::PhysicalRegister::R14B => AsmRegister::R14B,
-            crate::instructions::operand::PhysicalRegister::R15B => AsmRegister::R15B,
+            crate::lowered::operand::PhysicalRegister::RAX => AsmRegister::RAX,
+            crate::lowered::operand::PhysicalRegister::RBX => AsmRegister::RBX,
+            crate::lowered::operand::PhysicalRegister::RCX => AsmRegister::RCX,
+            crate::lowered::operand::PhysicalRegister::RDX => AsmRegister::RDX,
+            crate::lowered::operand::PhysicalRegister::RDI => AsmRegister::RDI,
+            crate::lowered::operand::PhysicalRegister::RSI => AsmRegister::RSI,
+            crate::lowered::operand::PhysicalRegister::RBP => AsmRegister::RBP,
+            crate::lowered::operand::PhysicalRegister::RSP => AsmRegister::RSP,
+            crate::lowered::operand::PhysicalRegister::R8 => AsmRegister::R8,
+            crate::lowered::operand::PhysicalRegister::R9 => AsmRegister::R9,
+            crate::lowered::operand::PhysicalRegister::R10 => AsmRegister::R10,
+            crate::lowered::operand::PhysicalRegister::R11 => AsmRegister::R11,
+            crate::lowered::operand::PhysicalRegister::R12 => AsmRegister::R12,
+            crate::lowered::operand::PhysicalRegister::R13 => AsmRegister::R13,
+            crate::lowered::operand::PhysicalRegister::R14 => AsmRegister::R14,
+            crate::lowered::operand::PhysicalRegister::R15 => AsmRegister::R15,
+            crate::lowered::operand::PhysicalRegister::EAX => AsmRegister::EAX,
+            crate::lowered::operand::PhysicalRegister::EBX => AsmRegister::EBX,
+            crate::lowered::operand::PhysicalRegister::ECX => AsmRegister::ECX,
+            crate::lowered::operand::PhysicalRegister::EDX => AsmRegister::EDX,
+            crate::lowered::operand::PhysicalRegister::EDI => AsmRegister::EDI,
+            crate::lowered::operand::PhysicalRegister::ESI => AsmRegister::ESI,
+            crate::lowered::operand::PhysicalRegister::EBP => AsmRegister::EBP,
+            crate::lowered::operand::PhysicalRegister::ESP => AsmRegister::ESP,
+            crate::lowered::operand::PhysicalRegister::AX => AsmRegister::AX,
+            crate::lowered::operand::PhysicalRegister::BX => AsmRegister::BX,
+            crate::lowered::operand::PhysicalRegister::CX => AsmRegister::CX,
+            crate::lowered::operand::PhysicalRegister::DX => AsmRegister::DX,
+            crate::lowered::operand::PhysicalRegister::DI => AsmRegister::DI,
+            crate::lowered::operand::PhysicalRegister::SI => AsmRegister::SI,
+            crate::lowered::operand::PhysicalRegister::BP => AsmRegister::BP,
+            crate::lowered::operand::PhysicalRegister::SP => AsmRegister::SP,
+            crate::lowered::operand::PhysicalRegister::AL => AsmRegister::AL,
+            crate::lowered::operand::PhysicalRegister::BL => AsmRegister::BL,
+            crate::lowered::operand::PhysicalRegister::CL => AsmRegister::CL,
+            crate::lowered::operand::PhysicalRegister::DL => AsmRegister::DL,
+            crate::lowered::operand::PhysicalRegister::AH => AsmRegister::AH,
+            crate::lowered::operand::PhysicalRegister::BH => AsmRegister::BH,
+            crate::lowered::operand::PhysicalRegister::CH => AsmRegister::CH,
+            crate::lowered::operand::PhysicalRegister::DH => AsmRegister::DH,
+            crate::lowered::operand::PhysicalRegister::R8D => AsmRegister::R8D,
+            crate::lowered::operand::PhysicalRegister::R9D => AsmRegister::R9D,
+            crate::lowered::operand::PhysicalRegister::R10D => AsmRegister::R10D,
+            crate::lowered::operand::PhysicalRegister::R11D => AsmRegister::R11D,
+            crate::lowered::operand::PhysicalRegister::R12D => AsmRegister::R12D,
+            crate::lowered::operand::PhysicalRegister::R13D => AsmRegister::R13D,
+            crate::lowered::operand::PhysicalRegister::R14D => AsmRegister::R14D,
+            crate::lowered::operand::PhysicalRegister::R15D => AsmRegister::R15D,
+            crate::lowered::operand::PhysicalRegister::R8W => AsmRegister::R8W,
+            crate::lowered::operand::PhysicalRegister::R9W => AsmRegister::R9W,
+            crate::lowered::operand::PhysicalRegister::R10W => AsmRegister::R10W,
+            crate::lowered::operand::PhysicalRegister::R11W => AsmRegister::R11W,
+            crate::lowered::operand::PhysicalRegister::R12W => AsmRegister::R12W,
+            crate::lowered::operand::PhysicalRegister::R13W => AsmRegister::R13W,
+            crate::lowered::operand::PhysicalRegister::R14W => AsmRegister::R14W,
+            crate::lowered::operand::PhysicalRegister::R15W => AsmRegister::R15W,
+            crate::lowered::operand::PhysicalRegister::SIL => AsmRegister::SIL,
+            crate::lowered::operand::PhysicalRegister::DIL => AsmRegister::DIL,
+            crate::lowered::operand::PhysicalRegister::BPL => AsmRegister::BPL,
+            crate::lowered::operand::PhysicalRegister::SPL => AsmRegister::SPL,
+            crate::lowered::operand::PhysicalRegister::R8B => AsmRegister::R8B,
+            crate::lowered::operand::PhysicalRegister::R9B => AsmRegister::R9B,
+            crate::lowered::operand::PhysicalRegister::R10B => AsmRegister::R10B,
+            crate::lowered::operand::PhysicalRegister::R11B => AsmRegister::R11B,
+            crate::lowered::operand::PhysicalRegister::R12B => AsmRegister::R12B,
+            crate::lowered::operand::PhysicalRegister::R13B => AsmRegister::R13B,
+            crate::lowered::operand::PhysicalRegister::R14B => AsmRegister::R14B,
+            crate::lowered::operand::PhysicalRegister::R15B => AsmRegister::R15B,
             _ => {
                 panic!(
                     "Address the {} directly is currently not supported!",
@@ -533,7 +533,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             for lir_basic_block in lir_function.basic_blocks() {
                 for lir_instruction in lir_basic_block.instructions() {
                     match lir_instruction {
-                        crate::instructions::instruction::Instruction::UDiv(lir_div) => {
+                        crate::lowered::instruction::Instruction::UDiv(lir_div) => {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_quotient()
                             {
@@ -565,7 +565,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             lir_req_registers.insert(LirPhysRegister::RAX);
                             lir_req_registers.insert(LirPhysRegister::RDX);
                         }
-                        crate::instructions::instruction::Instruction::SDiv(lir_div) => {
+                        crate::lowered::instruction::Instruction::SDiv(lir_div) => {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) =
                                 lir_div.get_quotient()
                             {
@@ -597,7 +597,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             lir_req_registers.insert(LirPhysRegister::RAX);
                             lir_req_registers.insert(LirPhysRegister::RDX);
                         }
-                        crate::instructions::instruction::Instruction::Shift(lir_shift) => {
+                        crate::lowered::instruction::Instruction::Shift(lir_shift) => {
                             if let LirOperand::PhysicalRegister(lir_phys_reg) = lir_shift.get_src()
                             {
                                 let lir_phys_reg = lir_phys_reg.resize(arch::WORD_SIZE);
@@ -612,7 +612,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
                             lir_req_registers.insert(LirPhysRegister::RCX);
                         }
-                        crate::instructions::instruction::Instruction::AtomicCompareExchange(
+                        crate::lowered::instruction::Instruction::AtomicCompareExchange(
                             lir_cmpxchg,
                         ) => {
                             if let LirOperand::PhysicalRegisterPair(
@@ -835,21 +835,21 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                     let lir_position =
                         Position::new(lir_function_idx, lir_basic_block_id, lir_instruction_idx);
                     match lir_instruction {
-                        crate::instructions::instruction::Instruction::Add(lir_add) => {
+                        crate::lowered::instruction::Instruction::Add(lir_add) => {
                             let src = self.assemble_lir_operand(lir_add.get_src());
                             let dst = self.assemble_lir_operand(lir_add.get_dst());
                             let mut asm_add = AsmInstruction::Add(AsmAdd::new(src, dst));
                             asm_add.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_add);
                         }
-                        crate::instructions::instruction::Instruction::And(lir_and) => {
+                        crate::lowered::instruction::Instruction::And(lir_and) => {
                             let src = self.assemble_lir_operand(lir_and.get_src());
                             let dst = self.assemble_lir_operand(lir_and.get_dst());
                             let mut asm_and = AsmInstruction::And(AsmAnd::new(src, dst));
                             asm_and.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_and);
                         }
-                        crate::instructions::instruction::Instruction::Call(lir_call) => {
+                        crate::lowered::instruction::Instruction::Call(lir_call) => {
                             if matches!(lir_call.get_target(), LirOperand::FunctionSymbol(LirFunctionSymbol { identifier, .. }) if identifier == "llvm.va_start" )
                             {
                                 let lir_va_reg_save_area = lir_va_reg_save_area.as_ref().unwrap();
@@ -947,7 +947,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 asm_basic_block.append_instruction(asm_call);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Cmp(lir_cmp) => {
+                        crate::lowered::instruction::Instruction::Cmp(lir_cmp) => {
                             let left_src = self.assemble_lir_operand(lir_cmp.get_left_src());
                             let right_src = self.assemble_lir_operand(lir_cmp.get_right_src());
                             let condition =
@@ -967,7 +967,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 asm_basic_block.append_instruction(asm_setcc);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Jmp(lir_jmp) => {
+                        crate::lowered::instruction::Instruction::Jmp(lir_jmp) => {
                             let target = self.assemble_lir_operand(&lir_jmp.get_target());
                             match lir_jmp.get_predicate() {
                                 Some(LirPredicate::True) => {
@@ -1016,7 +1016,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 }
                             }
                         }
-                        crate::instructions::instruction::Instruction::Lea(lir_lea) => {
+                        crate::lowered::instruction::Instruction::Lea(lir_lea) => {
                             let src = self.assemble_lir_operand(lir_lea.get_src());
                             let dst = self.assemble_lir_operand(lir_lea.get_dst());
                             let index = lir_lea
@@ -1167,7 +1167,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 asm_basic_block.append_instruction(asm_add);
                             }
                         }
-                        crate::instructions::instruction::Instruction::Mov(lir_mov) => {
+                        crate::lowered::instruction::Instruction::Mov(lir_mov) => {
                             let src = self.assemble_lir_operand(lir_mov.get_src());
                             let dst = self.assemble_lir_operand(lir_mov.get_dst());
 
@@ -1264,7 +1264,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 ),
                             }
                         }
-                        crate::instructions::instruction::Instruction::MovSx(lir_movsx) => {
+                        crate::lowered::instruction::Instruction::MovSx(lir_movsx) => {
                             let src = self.assemble_lir_operand(lir_movsx.get_src());
                             let dst = self.assemble_lir_operand(lir_movsx.get_dst());
 
@@ -1272,7 +1272,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_movsx.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_movsx);
                         }
-                        crate::instructions::instruction::Instruction::MovZx(lir_movzx) => {
+                        crate::lowered::instruction::Instruction::MovZx(lir_movzx) => {
                             let src = self.assemble_lir_operand(lir_movzx.get_src());
                             let dst = self.assemble_lir_operand(lir_movzx.get_dst());
 
@@ -1280,7 +1280,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_movsx.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_movsx);
                         }
-                        crate::instructions::instruction::Instruction::Mul(lir_mul) => {
+                        crate::lowered::instruction::Instruction::Mul(lir_mul) => {
                             let src = self.assemble_lir_operand(lir_mul.get_src());
                             let dst = self.assemble_lir_operand(lir_mul.get_dst());
 
@@ -1288,7 +1288,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_imul.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_imul);
                         }
-                        crate::instructions::instruction::Instruction::CMov(lir_cmov) => {
+                        crate::lowered::instruction::Instruction::CMov(lir_cmov) => {
                             let src = match self.assemble_lir_operand(lir_cmov.get_src()) {
                                 AsmOperand::Register(asm_reg) if asm_reg.size() == 1 => {
                                     AsmOperand::Register(asm_reg.resize(arch::WORD_SIZE))
@@ -1320,7 +1320,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_mov);
                         }
-                        crate::instructions::instruction::Instruction::Push(lir_push) => {
+                        crate::lowered::instruction::Instruction::Push(lir_push) => {
                             let lir_src = lir_push.get_src();
                             let asm_src = match self.assemble_lir_operand(lir_src) {
                                 AsmOperand::Register(asm_reg) => {
@@ -1336,7 +1336,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_push.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_push);
                         }
-                        crate::instructions::instruction::Instruction::Pop(lir_pop) => {
+                        crate::lowered::instruction::Instruction::Pop(lir_pop) => {
                             let lir_dst = lir_pop.get_dst();
                             let asm_dst = match self.assemble_lir_operand(lir_dst) {
                                 AsmOperand::Register(asm_reg) => {
@@ -1348,15 +1348,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_pop.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_pop);
                         }
-                        crate::instructions::instruction::Instruction::Unreachable(
-                            lir_unreachable,
-                        ) => {
+                        crate::lowered::instruction::Instruction::Unreachable(lir_unreachable) => {
                             // Generate trapping instruction
                             let mut asm_int3 = AsmInstruction::Int3(AsmInt3::new());
                             asm_int3.set_debug_loc(lir_unreachable.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_int3);
                         }
-                        crate::instructions::instruction::Instruction::Ret(_) => {
+                        crate::lowered::instruction::Instruction::Ret(_) => {
                             // mov %rbp, %rsp
                             let asm_mov = AsmInstruction::Mov(AsmMov::new(
                                 AsmOperand::Register(AsmRegister::RBP),
@@ -1375,14 +1373,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_ret.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_ret);
                         }
-                        crate::instructions::instruction::Instruction::Sub(lir_sub) => {
+                        crate::lowered::instruction::Instruction::Sub(lir_sub) => {
                             let src = self.assemble_lir_operand(lir_sub.get_src());
                             let dst = self.assemble_lir_operand(lir_sub.get_dst());
                             let mut asm_sub = AsmInstruction::Sub(AsmSub::new(src, dst));
                             asm_sub.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_sub);
                         }
-                        crate::instructions::instruction::Instruction::Shift(lir_shift) => {
+                        crate::lowered::instruction::Instruction::Shift(lir_shift) => {
                             let lir_dst_operand = lir_shift.get_dst();
                             let lir_dst_reg = match lir_dst_operand {
                                 LirOperand::PhysicalRegister(lir_phys_reg) => lir_phys_reg,
@@ -1503,21 +1501,21 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 );
                             }
                         }
-                        crate::instructions::instruction::Instruction::Or(lir_or) => {
+                        crate::lowered::instruction::Instruction::Or(lir_or) => {
                             let src = self.assemble_lir_operand(lir_or.get_src());
                             let dst = self.assemble_lir_operand(lir_or.get_dst());
                             let mut asm_or = AsmInstruction::Or(AsmOr::new(src, dst));
                             asm_or.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_or);
                         }
-                        crate::instructions::instruction::Instruction::Xor(lir_xor) => {
+                        crate::lowered::instruction::Instruction::Xor(lir_xor) => {
                             let src = self.assemble_lir_operand(lir_xor.get_src());
                             let dst = self.assemble_lir_operand(lir_xor.get_dst());
                             let mut asm_and = AsmInstruction::Xor(AsmXor::new(src, dst));
                             asm_and.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_and);
                         }
-                        crate::instructions::instruction::Instruction::UDiv(lir_udiv) => {
+                        crate::lowered::instruction::Instruction::UDiv(lir_udiv) => {
                             let lir_src_dividend_operand = lir_udiv.get_dividend();
                             let asm_src_dividend_operand =
                                 self.assemble_lir_operand(lir_src_dividend_operand);
@@ -1744,7 +1742,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 );
                             }
                         }
-                        crate::instructions::instruction::Instruction::SDiv(lir_sdiv) => {
+                        crate::lowered::instruction::Instruction::SDiv(lir_sdiv) => {
                             let lir_src_dividend_operand = lir_sdiv.get_dividend();
                             let asm_src_dividend_operand =
                                 self.assemble_lir_operand(lir_src_dividend_operand);
@@ -1961,9 +1959,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 );
                             }
                         }
-                        crate::instructions::instruction::Instruction::AtomicExchange(
-                            lir_exchange,
-                        ) => {
+                        crate::lowered::instruction::Instruction::AtomicExchange(lir_exchange) => {
                             let src = self.assemble_lir_operand(lir_exchange.get_src());
                             let dst = self.assemble_lir_operand(lir_exchange.get_dst());
 
@@ -1971,7 +1967,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_xchg.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_xchg);
                         }
-                        crate::instructions::instruction::Instruction::AtomicExchangeAdd(
+                        crate::lowered::instruction::Instruction::AtomicExchangeAdd(
                             lir_exchange,
                         ) => {
                             let src = self.assemble_lir_operand(lir_exchange.get_src());
@@ -1985,7 +1981,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_xadd.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_xadd);
                         }
-                        crate::instructions::instruction::Instruction::AtomicExchangeSub(
+                        crate::lowered::instruction::Instruction::AtomicExchangeSub(
                             lir_exchange,
                         ) => {
                             let src = self.assemble_lir_operand(lir_exchange.get_src());
@@ -2002,7 +1998,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_xadd.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                             asm_basic_block.append_instruction(asm_xadd);
                         }
-                        crate::instructions::instruction::Instruction::AtomicLoad(lir_load) => {
+                        crate::lowered::instruction::Instruction::AtomicLoad(lir_load) => {
                             let src = self.assemble_lir_operand(lir_load.get_src());
                             let dst = self.assemble_lir_operand(lir_load.get_dst());
 
@@ -2014,7 +2010,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             // Store-Load reodering, which are already addressed by
                             // `store`/`mfence` combination.
                         }
-                        crate::instructions::instruction::Instruction::AtomicStore(lir_store) => {
+                        crate::lowered::instruction::Instruction::AtomicStore(lir_store) => {
                             let src = self.assemble_lir_operand(lir_store.get_src());
                             let dst = self.assemble_lir_operand(lir_store.get_dst());
 
@@ -2029,7 +2025,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                 asm_basic_block.append_instruction(asm_mfence);
                             }
                         }
-                        crate::instructions::instruction::Instruction::AtomicCompareExchange(
+                        crate::lowered::instruction::Instruction::AtomicCompareExchange(
                             lir_cmpxchg,
                         ) => {
                             let operand_size = lir_cmpxchg.get_desired().try_size().unwrap();

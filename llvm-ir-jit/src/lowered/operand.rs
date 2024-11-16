@@ -2,7 +2,7 @@
 
 use alloc::{boxed::Box, string::String, vec::Vec};
 
-use crate::instructions::label::Label;
+use crate::lowered::label::Label;
 
 use core::{fmt::Display, hash::Hash};
 

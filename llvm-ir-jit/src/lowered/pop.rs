@@ -1,40 +1,37 @@
-//! `XOR` instruction
+//! `POP` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `XOR` instructions
+/// `POP` instructions
 #[derive(Debug, Clone)]
-pub struct Xor {
+pub struct Pop {
     idx: InstructionIndex,
 
     /// Source operand.
-    src: Operand,
-    /// Destination operand.
     dst: Operand,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for Xor {
+impl Display for Pop {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "xor {}, {}", self.src, self.dst)
+        write!(f, "pop {}", self.dst)
     }
 }
 
-impl Xor {
-    /// Create a new lowered `Xor` instruction.
-    pub const fn new(src: Operand, dst: Operand) -> Self {
+impl Pop {
+    /// Create a new lowered `Pop` instruction.
+    pub const fn new(dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            src,
             dst,
             debug_loc: None,
         }
@@ -49,19 +46,9 @@ impl Xor {
     pub fn set_dst(&mut self, dst: Operand) {
         self.dst = dst;
     }
-
-    /// Get source [`Operand`].
-    pub fn get_src(&self) -> &Operand {
-        &self.src
-    }
-
-    /// Set source [`Operand`].
-    pub fn set_src(&mut self, src: Operand) {
-        self.src = src;
-    }
 }
 
-impl LoweredInstruction for Xor {
+impl LoweredInstruction for Pop {
     fn is_terminator(&self) -> bool {
         false
     }
@@ -83,8 +70,7 @@ impl LoweredInstruction for Xor {
     }
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
-        let mut f = f;
-        f(&self.src);
+        let _ = f;
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
@@ -93,8 +79,7 @@ impl LoweredInstruction for Xor {
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
-        let mut f = f;
-        f(&mut self.src);
+        let _ = f;
     }
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
