@@ -1,15 +1,15 @@
-//! `MUL` instruction
+//! `ADD` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `MUL` instructions
+/// `ADD` instructions
 #[derive(Debug, Clone)]
-pub struct Mul {
+pub struct Add {
     idx: InstructionIndex,
 
     /// Source operand.
@@ -20,17 +20,17 @@ pub struct Mul {
     debug_loc: Option<Location>,
 }
 
-impl Display for Mul {
+impl Display for Add {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "imul {}, {}", self.src, self.dst)
+        write!(f, "add {}, {}", self.src, self.dst)
     }
 }
 
-impl Mul {
-    /// Create a new lowered `Mul` instruction.
+impl Add {
+    /// Create a new lowered `Add` instruction.
     pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
@@ -61,7 +61,7 @@ impl Mul {
     }
 }
 
-impl LoweredInstruction for Mul {
+impl LoweredInstruction for Add {
     fn is_terminator(&self) -> bool {
         false
     }

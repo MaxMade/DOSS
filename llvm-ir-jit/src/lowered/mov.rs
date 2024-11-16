@@ -3,10 +3,10 @@
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
-use crate::instructions::predicate::Predicate;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
+use crate::lowered::predicate::Predicate;
 
 /// `MOV` instructions
 #[derive(Debug, Clone)]

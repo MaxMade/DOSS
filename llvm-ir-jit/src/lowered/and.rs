@@ -1,54 +1,69 @@
-//! `RET` instructions
+//! `AND` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `RET` instructions
+/// `AND` instructions
 #[derive(Debug, Clone)]
-pub struct Ret {
+pub struct And {
     idx: InstructionIndex,
-    operand: Option<Operand>,
+
+    /// Source operand.
+    src: Operand,
+    /// Destination operand.
+    dst: Operand,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for Ret {
+impl Display for And {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "ret")
+        write!(f, "and {}, {}", self.src, self.dst)
     }
 }
 
-impl Ret {
-    /// Create a new lowered `Ret` instruction.
-    pub const fn new(operand: Option<Operand>) -> Self {
+impl And {
+    /// Create a new lowered `And` instruction.
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
-            operand,
+            src,
+            dst,
             debug_loc: None,
         }
     }
 
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
+    }
+
     /// Get source [`Operand`].
-    pub fn get_src(&self) -> Option<&Operand> {
-        self.operand.as_ref()
+    pub fn get_src(&self) -> &Operand {
+        &self.src
     }
 
     /// Set source [`Operand`].
-    pub fn set_src(&mut self, src: Option<Operand>) {
-        self.operand = src;
+    pub fn set_src(&mut self, src: Operand) {
+        self.src = src;
     }
 }
 
-impl LoweredInstruction for Ret {
+impl LoweredInstruction for And {
     fn is_terminator(&self) -> bool {
-        true
+        false
     }
 
     fn get_idx(&self) -> InstructionIndex {
@@ -69,23 +84,21 @@ impl LoweredInstruction for Ret {
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
         let mut f = f;
-        if let Some(operand) = &self.operand {
-            f(operand);
-        }
+        f(&self.src);
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
-        let _ = f;
+        let mut f = f;
+        f(&self.dst);
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
         let mut f = f;
-        if let Some(operand) = &mut self.operand {
-            f(operand);
-        }
+        f(&mut self.src);
     }
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
-        let _ = f;
+        let mut f = f;
+        f(&mut self.dst);
     }
 }

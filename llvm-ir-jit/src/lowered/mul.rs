@@ -1,40 +1,53 @@
-//! `PUSH` instruction
+//! `MUL` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `PUSH` instructions
+/// `MUL` instructions
 #[derive(Debug, Clone)]
-pub struct Push {
+pub struct Mul {
     idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
+    /// Destination operand.
+    dst: Operand,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for Push {
+impl Display for Mul {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "push {}", self.src)
+        write!(f, "imul {}, {}", self.src, self.dst)
     }
 }
 
-impl Push {
-    /// Create a new lowered `Push` instruction.
-    pub const fn new(src: Operand) -> Self {
+impl Mul {
+    /// Create a new lowered `Mul` instruction.
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
             src,
+            dst,
             debug_loc: None,
         }
+    }
+
+    /// Get destination [`Operand`].
+    pub fn get_dst(&self) -> &Operand {
+        &self.dst
+    }
+
+    /// Set destination [`Operand`].
+    pub fn set_dst(&mut self, dst: Operand) {
+        self.dst = dst;
     }
 
     /// Get source [`Operand`].
@@ -48,7 +61,7 @@ impl Push {
     }
 }
 
-impl LoweredInstruction for Push {
+impl LoweredInstruction for Mul {
     fn is_terminator(&self) -> bool {
         false
     }
@@ -75,7 +88,8 @@ impl LoweredInstruction for Push {
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
-        let _ = f;
+        let mut f = f;
+        f(&self.dst);
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
@@ -84,6 +98,7 @@ impl LoweredInstruction for Push {
     }
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
-        let _ = f;
+        let mut f = f;
+        f(&mut self.dst);
     }
 }

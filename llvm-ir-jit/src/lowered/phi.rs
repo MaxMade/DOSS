@@ -6,10 +6,10 @@ use core::fmt::Display;
 use core::slice::Iter;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::label::Label;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::label::Label;
+use crate::lowered::operand::Operand;
 
 /// `PHI` instructions
 #[derive(Debug, Clone)]

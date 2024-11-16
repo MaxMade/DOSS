@@ -3,10 +3,10 @@
 use alloc::collections::btree_map::BTreeMap;
 
 use crate::arch::arch;
-use crate::instructions::function::Function;
-use crate::instructions::function::FunctionIndex;
-use crate::instructions::operand::LocalSymbol;
-use crate::instructions::operand::PhysicalRegister;
+use crate::lowered::function::Function;
+use crate::lowered::function::FunctionIndex;
+use crate::lowered::operand::LocalSymbol;
+use crate::lowered::operand::PhysicalRegister;
 
 /// Spill slot management.
 #[derive(Debug)]

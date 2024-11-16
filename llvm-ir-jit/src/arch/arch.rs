@@ -25,45 +25,45 @@ pub const SUPPORTED_DISPLACEMENT_SIZE_INSTRUCTIONS: usize = 2;
 pub const NUM_PARAM_REGS: usize = INSTRUCTION_PARAM_REGS.len();
 
 /// Stack pointer register.
-pub const INSTRUCTION_STACK_POINTER: crate::instructions::operand::PhysicalRegister =
-    crate::instructions::operand::PhysicalRegister::RSP;
+pub const INSTRUCTION_STACK_POINTER: crate::lowered::operand::PhysicalRegister =
+    crate::lowered::operand::PhysicalRegister::RSP;
 
 /// Registers used for returning values from a function call.
-pub const INSTRUCTION_RET_VAL_REGS: [crate::instructions::operand::PhysicalRegister; 2] = [
-    crate::instructions::operand::PhysicalRegister::RAX,
-    crate::instructions::operand::PhysicalRegister::RDX,
+pub const INSTRUCTION_RET_VAL_REGS: [crate::lowered::operand::PhysicalRegister; 2] = [
+    crate::lowered::operand::PhysicalRegister::RAX,
+    crate::lowered::operand::PhysicalRegister::RDX,
 ];
 
 /// Registers used for passing parameters to a function call.
-pub const INSTRUCTION_PARAM_REGS: [crate::instructions::operand::PhysicalRegister; 6] = [
-    crate::instructions::operand::PhysicalRegister::RDI,
-    crate::instructions::operand::PhysicalRegister::RSI,
-    crate::instructions::operand::PhysicalRegister::RDX,
-    crate::instructions::operand::PhysicalRegister::RCX,
-    crate::instructions::operand::PhysicalRegister::R8,
-    crate::instructions::operand::PhysicalRegister::R9,
+pub const INSTRUCTION_PARAM_REGS: [crate::lowered::operand::PhysicalRegister; 6] = [
+    crate::lowered::operand::PhysicalRegister::RDI,
+    crate::lowered::operand::PhysicalRegister::RSI,
+    crate::lowered::operand::PhysicalRegister::RDX,
+    crate::lowered::operand::PhysicalRegister::RCX,
+    crate::lowered::operand::PhysicalRegister::R8,
+    crate::lowered::operand::PhysicalRegister::R9,
 ];
 
 /// Registers saved by caller (if further needed).
-pub const INSTRUCTION_CALLER_SAVED_REGS: [crate::instructions::operand::PhysicalRegister; 9] = [
-    crate::instructions::operand::PhysicalRegister::RAX,
-    crate::instructions::operand::PhysicalRegister::RDI,
-    crate::instructions::operand::PhysicalRegister::RSI,
-    crate::instructions::operand::PhysicalRegister::RDX,
-    crate::instructions::operand::PhysicalRegister::RCX,
-    crate::instructions::operand::PhysicalRegister::R8,
-    crate::instructions::operand::PhysicalRegister::R9,
-    crate::instructions::operand::PhysicalRegister::R10,
-    crate::instructions::operand::PhysicalRegister::R11,
+pub const INSTRUCTION_CALLER_SAVED_REGS: [crate::lowered::operand::PhysicalRegister; 9] = [
+    crate::lowered::operand::PhysicalRegister::RAX,
+    crate::lowered::operand::PhysicalRegister::RDI,
+    crate::lowered::operand::PhysicalRegister::RSI,
+    crate::lowered::operand::PhysicalRegister::RDX,
+    crate::lowered::operand::PhysicalRegister::RCX,
+    crate::lowered::operand::PhysicalRegister::R8,
+    crate::lowered::operand::PhysicalRegister::R9,
+    crate::lowered::operand::PhysicalRegister::R10,
+    crate::lowered::operand::PhysicalRegister::R11,
 ];
 
 /// Registers saved by callee (if further needed).
-pub const INSTRUCTION_CALLEE_SAVED_REGS: [crate::instructions::operand::PhysicalRegister; 5] = [
-    crate::instructions::operand::PhysicalRegister::RBX,
-    crate::instructions::operand::PhysicalRegister::R12,
-    crate::instructions::operand::PhysicalRegister::R13,
-    crate::instructions::operand::PhysicalRegister::R14,
-    crate::instructions::operand::PhysicalRegister::R15,
+pub const INSTRUCTION_CALLEE_SAVED_REGS: [crate::lowered::operand::PhysicalRegister; 5] = [
+    crate::lowered::operand::PhysicalRegister::RBX,
+    crate::lowered::operand::PhysicalRegister::R12,
+    crate::lowered::operand::PhysicalRegister::R13,
+    crate::lowered::operand::PhysicalRegister::R14,
+    crate::lowered::operand::PhysicalRegister::R15,
 ];
 
 /// Stack pointer register.

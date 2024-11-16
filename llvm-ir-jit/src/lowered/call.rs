@@ -6,9 +6,9 @@ use core::slice::Iter;
 use alloc::vec::Vec;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
 /// `CALL` instructions
 #[derive(Debug, Clone)]

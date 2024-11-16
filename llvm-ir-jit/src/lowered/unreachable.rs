@@ -1,0 +1,73 @@
+//! `UNREACHABLE` (pseudo-)instructions
+
+use core::fmt::Display;
+
+use crate::debug::location::Location;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
+
+/// `UNREACHABLE` (pseudo-)instructions
+#[derive(Debug, Clone)]
+pub struct Unreachable {
+    idx: InstructionIndex,
+
+    debug_loc: Option<Location>,
+}
+
+impl Display for Unreachable {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
+        write!(f, "unreachable")
+    }
+}
+
+impl Unreachable {
+    /// Create a new lowered `Unreachable` (pseudo-)instruction.
+    pub const fn new() -> Self {
+        Self {
+            idx: InstructionIndex::new(0),
+            debug_loc: None,
+        }
+    }
+}
+
+impl LoweredInstruction for Unreachable {
+    fn is_terminator(&self) -> bool {
+        true
+    }
+
+    fn get_idx(&self) -> InstructionIndex {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: InstructionIndex) {
+        self.idx = idx;
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+    }
+
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+    }
+
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+    }
+
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+    }
+}

@@ -9,11 +9,11 @@ use core::marker::PhantomData;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::instructions::basic_block::BasicBlock;
-use crate::instructions::basic_block::BasicBlockID;
-use crate::instructions::instruction::Instruction;
-use crate::instructions::operand::Operand;
 use crate::jit::JITCompiler;
+use crate::lowered::basic_block::BasicBlock;
+use crate::lowered::basic_block::BasicBlockID;
+use crate::lowered::instruction::Instruction;
+use crate::lowered::operand::Operand;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
