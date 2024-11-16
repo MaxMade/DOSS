@@ -2,6 +2,7 @@
 
 extern crate std;
 
+use alloc::string::ToString;
 use std::fs;
 use std::path::Path;
 use std::string::String;
@@ -10,21 +11,8 @@ use std::vec::Vec;
 use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::jit::JITCompiler;
-use crate::passes::analysis::cfg::CFGPass;
-use crate::passes::analysis::def_use::DefinitionUsesPass;
-use crate::passes::analysis::dfs::DFSPass;
-use crate::passes::analysis::dom::DomTreePass;
-use crate::passes::analysis::lifetime::LifetimePass;
-use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::manager::PassManager;
-use crate::passes::transformations::asm_gen::AsmGenPass;
-use crate::passes::transformations::calling_convention::CallingConventionPass;
-use crate::passes::transformations::dce::DCEPass;
-use crate::passes::transformations::intrinsics::IntrinsicPass;
-use crate::passes::transformations::linear_scan::LinearScanPass;
-use crate::passes::transformations::lowering::LoweringPass;
-use crate::passes::transformations::post_simplifications::PostSimplificationPass;
-use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
+use crate::passes::pass::PassTarget;
 use crate::tests::common;
 
 type UserspaceJITCompiler =
@@ -86,53 +74,12 @@ macro_rules! jit {
                 .expect("Unable to create JIT compiler instance");
 
             // Register passes
-            let mut pass_manager = PassManager::new();
-
-            let lowering_pass = LoweringPass::new();
-            pass_manager.register_pass(lowering_pass);
-
-            let def_uses_pass = DefinitionUsesPass::new();
-            pass_manager.register_pass(def_uses_pass);
-
-            let pre_simplification_pass = PreSimplificationPass::new();
-            pass_manager.register_pass(pre_simplification_pass);
-
-            let cfg_pass = CFGPass::new();
-            pass_manager.register_pass(cfg_pass);
-
-            let dce_pass = DCEPass::new();
-            pass_manager.register_pass(dce_pass);
-
-            let dfs_pass = DFSPass::new();
-            pass_manager.register_pass(dfs_pass);
-
-            let dom_pass = DomTreePass::new();
-            pass_manager.register_pass(dom_pass);
-
-            let loop_pass = LoopsPass::new();
-            pass_manager.register_pass(loop_pass);
-
-            let lifetime_pass = LifetimePass::new();
-            pass_manager.register_pass(lifetime_pass);
-
-            let linear_scan = LinearScanPass::new();
-            pass_manager.register_pass(linear_scan);
-
-            let calling_convention = CallingConventionPass::new();
-            pass_manager.register_pass(calling_convention);
-
-            let asm_gen = AsmGenPass::new();
-            pass_manager.register_pass(asm_gen);
-
-            let intrinsic_pass = IntrinsicPass::new();
-            pass_manager.register_pass(intrinsic_pass);
-
-            let post_simplification_pass = PostSimplificationPass::new();
-            pass_manager.register_pass(post_simplification_pass);
+            let mut pass_manager = PassManager::all();
 
             // Run passes
+            let pass_target = PassTarget::Bitcode("main".to_string());
             pass_manager
-                .run_passes(&mut jit)
+                .run_passes(&pass_target, &mut jit)
                 .expect("Unable to run JIT");
 
             // Run JIT

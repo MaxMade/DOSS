@@ -14,6 +14,7 @@ use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Late simplication pass operating on assembly code.
 #[derive(Debug)]
@@ -157,7 +158,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+    fn run_pass(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         log::info!("Running {}", PassIdentifier::PostSimplification);
 
         log::debug!("Eliminate redundant loads/stores");

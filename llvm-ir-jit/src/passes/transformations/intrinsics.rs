@@ -32,8 +32,11 @@ use crate::assembly::ret::Ret;
 use crate::assembly::shift::SHL;
 use crate::assembly::shift::SHR;
 use crate::assembly::xor::Xor;
+use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
@@ -291,8 +294,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for IntrinsicPass
 
     fn run_pass(
         &mut self,
-        jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
-    ) -> Result<(), crate::passes::pass::PassError> {
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         let function = Self::memcpy(jit);
         jit.assembly_functions.insert(function);
 

@@ -9,8 +9,11 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block::BasicBlock;
 use crate::instructions::basic_block::BasicBlockID;
+use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Assigned In-Order number.
 pub type InOrderNum = usize;
@@ -92,8 +95,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
 
     fn run_pass(
         &mut self,
-        jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
-    ) -> Result<(), crate::passes::pass::PassError> {
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         for func in jit.lowered_functions.iter() {
             log::debug!("Running DFS pass on function '{}'", func);
 
