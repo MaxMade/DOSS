@@ -17,6 +17,7 @@ use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Abstraction of Control-Flow-Graph for one particular function.
 #[derive(Debug)]
@@ -133,7 +134,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+    fn run_pass(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         for func in &jit.lowered_functions {
             log::debug!("Running CFG pass on function '{}'", func.identifier());
 

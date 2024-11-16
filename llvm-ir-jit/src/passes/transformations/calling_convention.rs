@@ -24,6 +24,7 @@ use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
 use crate::passes::patching::Update;
@@ -385,7 +386,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+    fn run_pass(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         log::debug!("Promote to System V ABI Calling Convention");
 
         // Iterate over function to insert appropriates move operations

@@ -39,6 +39,7 @@ use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Pass to perfrom Depth-First-Search on every function known to bitcode module.
 #[derive(Debug)]
@@ -75,7 +76,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+    fn run_pass(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         for func in jit.lowered_functions.iter() {
             log::debug!("Running DomTree pass on function '{}'", func);
             let mut doms = BTreeMap::new();
