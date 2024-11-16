@@ -3,10 +3,10 @@
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Immediate;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Immediate;
+use crate::lowered::operand::Operand;
 
 /// `LEA` instructions
 #[derive(Debug, Clone)]

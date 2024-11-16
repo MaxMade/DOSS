@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::instructions::basic_block;
+use crate::lowered::basic_block;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassIdentifier;
 use crate::passes::pass::PassTarget;

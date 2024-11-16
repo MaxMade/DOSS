@@ -1,36 +1,37 @@
-//! `AND` instruction
+//! `SUB` instruction
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `AND` instructions
+/// `SUB` instructions
 #[derive(Debug, Clone)]
-pub struct And {
+pub struct Sub {
     idx: InstructionIndex,
 
     /// Source operand.
     src: Operand,
+
     /// Destination operand.
     dst: Operand,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for And {
+impl Display for Sub {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "and {}, {}", self.src, self.dst)
+        write!(f, "add {}, {}", self.src, self.dst)
     }
 }
 
-impl And {
-    /// Create a new lowered `And` instruction.
+impl Sub {
+    /// Create a new lowered `Sub` instruction.
     pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             idx: InstructionIndex::new(0),
@@ -61,7 +62,7 @@ impl And {
     }
 }
 
-impl LoweredInstruction for And {
+impl LoweredInstruction for Sub {
     fn is_terminator(&self) -> bool {
         false
     }

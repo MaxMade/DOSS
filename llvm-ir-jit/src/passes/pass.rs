@@ -9,8 +9,8 @@ use alloc::string::String;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembly::operand::SymbolID;
-use crate::instructions::function::FunctionIndex;
 use crate::jit::JITCompiler;
+use crate::lowered::function::FunctionIndex;
 
 /// Target of [`Pass`]es.
 #[derive(Debug)]

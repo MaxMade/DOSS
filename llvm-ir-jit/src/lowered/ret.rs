@@ -1,40 +1,52 @@
-//! `UNREACHABLE` (pseudo-)instructions
+//! `RET` instructions
 
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
 
-/// `UNREACHABLE` (pseudo-)instructions
+/// `RET` instructions
 #[derive(Debug, Clone)]
-pub struct Unreachable {
+pub struct Ret {
     idx: InstructionIndex,
+    operand: Option<Operand>,
 
     debug_loc: Option<Location>,
 }
 
-impl Display for Unreachable {
+impl Display for Ret {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "unreachable")
+        write!(f, "ret")
     }
 }
 
-impl Unreachable {
-    /// Create a new lowered `Unreachable` (pseudo-)instruction.
-    pub const fn new() -> Self {
+impl Ret {
+    /// Create a new lowered `Ret` instruction.
+    pub const fn new(operand: Option<Operand>) -> Self {
         Self {
             idx: InstructionIndex::new(0),
+            operand,
             debug_loc: None,
         }
     }
+
+    /// Get source [`Operand`].
+    pub fn get_src(&self) -> Option<&Operand> {
+        self.operand.as_ref()
+    }
+
+    /// Set source [`Operand`].
+    pub fn set_src(&mut self, src: Option<Operand>) {
+        self.operand = src;
+    }
 }
 
-impl LoweredInstruction for Unreachable {
+impl LoweredInstruction for Ret {
     fn is_terminator(&self) -> bool {
         true
     }
@@ -56,7 +68,10 @@ impl LoweredInstruction for Unreachable {
     }
 
     fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
-        let _ = f;
+        let mut f = f;
+        if let Some(operand) = &self.operand {
+            f(operand);
+        }
     }
 
     fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
@@ -64,7 +79,10 @@ impl LoweredInstruction for Unreachable {
     }
 
     fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
-        let _ = f;
+        let mut f = f;
+        if let Some(operand) = &mut self.operand {
+            f(operand);
+        }
     }
 
     fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {

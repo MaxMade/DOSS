@@ -3,32 +3,32 @@
 use core::fmt::Display;
 
 use crate::debug::location::Location;
-use crate::instructions::add::Add;
-use crate::instructions::and::And;
-use crate::instructions::atomics::CompareExchange as AtomicCompareExchange;
-use crate::instructions::atomics::Exchange as AtomicExchange;
-use crate::instructions::atomics::ExchangeAdd as AtomicExchangeAdd;
-use crate::instructions::atomics::ExchangeSub as AtomicExchangeSub;
-use crate::instructions::atomics::Load as AtomicLoad;
-use crate::instructions::atomics::Store as AtomicStore;
-use crate::instructions::call::Call;
-use crate::instructions::cmp::Cmp;
-use crate::instructions::div::SDiv;
-use crate::instructions::div::UDiv;
-use crate::instructions::jmp::Jmp;
-use crate::instructions::lea::Lea;
-use crate::instructions::mov::CMov;
-use crate::instructions::mov::{Mov, MovSx, MovZx};
-use crate::instructions::mul::Mul;
-use crate::instructions::operand::Operand;
-use crate::instructions::or::Or;
-use crate::instructions::pop::Pop;
-use crate::instructions::push::Push;
-use crate::instructions::ret::Ret;
-use crate::instructions::shift::Shift;
-use crate::instructions::sub::Sub;
-use crate::instructions::unreachable::Unreachable;
-use crate::instructions::xor::Xor;
+use crate::lowered::add::Add;
+use crate::lowered::and::And;
+use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
+use crate::lowered::atomics::Exchange as AtomicExchange;
+use crate::lowered::atomics::ExchangeAdd as AtomicExchangeAdd;
+use crate::lowered::atomics::ExchangeSub as AtomicExchangeSub;
+use crate::lowered::atomics::Load as AtomicLoad;
+use crate::lowered::atomics::Store as AtomicStore;
+use crate::lowered::call::Call;
+use crate::lowered::cmp::Cmp;
+use crate::lowered::div::SDiv;
+use crate::lowered::div::UDiv;
+use crate::lowered::jmp::Jmp;
+use crate::lowered::lea::Lea;
+use crate::lowered::mov::CMov;
+use crate::lowered::mov::{Mov, MovSx, MovZx};
+use crate::lowered::mul::Mul;
+use crate::lowered::operand::Operand;
+use crate::lowered::or::Or;
+use crate::lowered::pop::Pop;
+use crate::lowered::push::Push;
+use crate::lowered::ret::Ret;
+use crate::lowered::shift::Shift;
+use crate::lowered::sub::Sub;
+use crate::lowered::unreachable::Unreachable;
+use crate::lowered::xor::Xor;
 
 /// Abstraction of a single lowered instruction.
 #[derive(Debug, Clone)]
@@ -124,7 +124,7 @@ impl Display for Instruction {
 }
 
 /// Unique instruction index in scope of a
-/// [`BasicBlock`](crate::instructions::basic_block::BasicBlock).
+/// [`BasicBlock`](crate::lowered::basic_block::BasicBlock).
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct InstructionIndex(usize);
 

@@ -8,9 +8,9 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::instructions::instruction::Instruction;
-use crate::instructions::position::Position;
 use crate::jit::JITCompiler;
+use crate::lowered::instruction::Instruction;
+use crate::lowered::position::Position;
 
 /// Common trait for all update operations.
 pub trait UpdateOperation {

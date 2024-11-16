@@ -9,17 +9,17 @@ use core::fmt::Display;
 use core::hash::Hash;
 
 use crate::debug::location::Location;
-use crate::instructions::basic_block::BasicBlock;
-use crate::instructions::basic_block::BasicBlockID;
-use crate::instructions::instruction::Instruction;
-use crate::instructions::instruction::InstructionIndex;
-use crate::instructions::label::Label;
-use crate::instructions::operand::LocalSymbol;
-use crate::instructions::operand::PhysicalRegister;
-use crate::instructions::operand::VirtualRegister;
-use crate::instructions::position::Position;
+use crate::lowered::basic_block::BasicBlock;
+use crate::lowered::basic_block::BasicBlockID;
+use crate::lowered::instruction::Instruction;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::label::Label;
+use crate::lowered::operand::LocalSymbol;
+use crate::lowered::operand::PhysicalRegister;
+use crate::lowered::operand::VirtualRegister;
+use crate::lowered::position::Position;
 
-use crate::instructions::instruction::LoweredInstruction;
+use crate::lowered::instruction::LoweredInstruction;
 
 /// Globally unique Function index.
 #[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]

@@ -10,11 +10,11 @@ use alloc::collections::btree_set::Iter;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::instructions::instruction::LoweredInstruction;
-use crate::instructions::operand::Operand;
-use crate::instructions::operand::VirtualRegister;
-use crate::instructions::position::Position;
 use crate::jit::JITCompiler;
+use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::operand::Operand;
+use crate::lowered::operand::VirtualRegister;
+use crate::lowered::position::Position;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
