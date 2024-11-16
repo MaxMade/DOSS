@@ -76,6 +76,7 @@ use crate::assembly::sub::Sub as AsmSub;
 use crate::assembly::xadd::XAdd as AsmXAdd;
 use crate::assembly::xchg::XChg as AsmXChg;
 use crate::assembly::xor::Xor as AsmXor;
+use crate::passes::pass::PassTarget;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
@@ -2266,9 +2267,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Al
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
-        // Step 0: Move all known global symbols to pass
-        core::mem::swap(&mut self.global_symbols, &mut jit.assembly_global_symbols);
+    fn run_pass(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
 
         // Step 1: Generate assembly for global symbols
         log::info!("Generate assembly for global symbols");

@@ -10,6 +10,7 @@ use crate::assembler::assembler::Assembler;
 use crate::instructions::basic_block;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
@@ -43,8 +44,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
 
     fn run_pass(
         &mut self,
+        target: &PassTarget,
         jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
     ) -> Result<(), crate::passes::pass::PassError> {
+        let _ = target;
+
         let mut updated_lowered_functions = BTreeSet::new();
         while let Some(mut function) = jit.lowered_functions.pop_first() {
             log::debug!("Running DCE pass on function '{}'", function.identifier());

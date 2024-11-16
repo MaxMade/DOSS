@@ -10,21 +10,8 @@ use llvm_ir_jit::assembler::user_allocator::DefaultUserspaceAllocator;
 use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
 use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
 use llvm_ir_jit::jit::JITCompiler;
-use llvm_ir_jit::passes::analysis::cfg::CFGPass;
-use llvm_ir_jit::passes::analysis::def_use::DefinitionUsesPass;
-use llvm_ir_jit::passes::analysis::dfs::DFSPass;
-use llvm_ir_jit::passes::analysis::dom::DomTreePass;
-use llvm_ir_jit::passes::analysis::lifetime::LifetimePass;
-use llvm_ir_jit::passes::analysis::loops::LoopsPass;
 use llvm_ir_jit::passes::manager::PassManager;
-use llvm_ir_jit::passes::transformations::asm_gen::AsmGenPass;
-use llvm_ir_jit::passes::transformations::calling_convention::CallingConventionPass;
-use llvm_ir_jit::passes::transformations::dce::DCEPass;
-use llvm_ir_jit::passes::transformations::intrinsics::IntrinsicPass;
-use llvm_ir_jit::passes::transformations::linear_scan::LinearScanPass;
-use llvm_ir_jit::passes::transformations::lowering::LoweringPass;
-use llvm_ir_jit::passes::transformations::post_simplifications::PostSimplificationPass;
-use llvm_ir_jit::passes::transformations::pre_simplifications::PreSimplificationPass;
+use llvm_ir_jit::passes::pass::PassTarget;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -146,49 +133,7 @@ fn main() -> process::ExitCode {
     };
 
     // Prepare pass manager
-    let mut pass_manager = PassManager::new();
-
-    let lowering_pass = LoweringPass::new();
-    pass_manager.register_pass(lowering_pass);
-
-    let def_uses_pass = DefinitionUsesPass::new();
-    pass_manager.register_pass(def_uses_pass);
-
-    let pre_simplification_pass = PreSimplificationPass::new();
-    pass_manager.register_pass(pre_simplification_pass);
-
-    let cfg_pass = CFGPass::new();
-    pass_manager.register_pass(cfg_pass);
-
-    let dce_pass = DCEPass::new();
-    pass_manager.register_pass(dce_pass);
-
-    let dfs_pass = DFSPass::new();
-    pass_manager.register_pass(dfs_pass);
-
-    let dom_pass = DomTreePass::new();
-    pass_manager.register_pass(dom_pass);
-
-    let loop_pass = LoopsPass::new();
-    pass_manager.register_pass(loop_pass);
-
-    let lifetime_pass = LifetimePass::new();
-    pass_manager.register_pass(lifetime_pass);
-
-    let linear_scan = LinearScanPass::new();
-    pass_manager.register_pass(linear_scan);
-
-    let calling_convention = CallingConventionPass::new();
-    pass_manager.register_pass(calling_convention);
-
-    let asm_gen = AsmGenPass::new();
-    pass_manager.register_pass(asm_gen);
-
-    let intrinsic_pass = IntrinsicPass::new();
-    pass_manager.register_pass(intrinsic_pass);
-
-    let post_simplification_pass = PostSimplificationPass::new();
-    pass_manager.register_pass(post_simplification_pass);
+    let mut pass_manager = PassManager::all();
 
     // Prepare JIT
     let allocator = match UserspaceAllocator::new() {
@@ -211,7 +156,8 @@ fn main() -> process::ExitCode {
     args.extend_from_slice(&cli.args[..]);
 
     // Run passes
-    if let Err(error) = pass_manager.run_passes(&mut jit) {
+    let main = PassTarget::Bitcode("main".to_string());
+    if let Err(error) = pass_manager.run_passes(&main, &mut jit) {
         eprintln!("Pass failed: {}", error);
         return process::ExitCode::FAILURE;
     }

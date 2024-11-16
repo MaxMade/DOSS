@@ -18,6 +18,7 @@ use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
+use crate::passes::pass::PassTarget;
 
 /// Definition and uses [`Position`]\(s\) for [`VirtualRegister`].
 #[derive(Debug)]
@@ -97,7 +98,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
         &[]
     }
 
-    fn run_pass(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+    fn run_pass(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+
         let mut result = BTreeMap::new();
         for function in jit.lowered_functions.iter() {
             log::debug!(

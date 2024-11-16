@@ -11,9 +11,25 @@ use graphlib::VertexId;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
+use crate::passes::analysis::cfg::CFGPass;
+use crate::passes::analysis::def_use::DefinitionUsesPass;
+use crate::passes::analysis::dfs::DFSPass;
+use crate::passes::analysis::dom::DomTreePass;
+use crate::passes::analysis::lifetime::LifetimePass;
+use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
-use crate::passes::pass::PassIdentifier;
+use crate::passes::transformations::asm_gen::AsmGenPass;
+use crate::passes::transformations::calling_convention::CallingConventionPass;
+use crate::passes::transformations::dce::DCEPass;
+use crate::passes::transformations::intrinsics::IntrinsicPass;
+use crate::passes::transformations::linear_scan::LinearScanPass;
+use crate::passes::transformations::lowering::LoweringPass;
+use crate::passes::transformations::post_simplifications::PostSimplificationPass;
+use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
+
+use super::pass::PassIdentifier;
+use super::pass::PassTarget;
 
 /// Entry marker
 #[derive(Debug)]
@@ -47,8 +63,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for RootPass<Allo
 
     fn run_pass(
         &mut self,
-        _jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
-    ) -> Result<(), super::pass::PassError> {
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
+        let _ = target;
+        let _ = jit;
+
         Ok(())
     }
 }
@@ -84,8 +104,61 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
         self.dependency_graph.add_vertex(boxed::Box::new(pass));
     }
 
+    /// Get [`PassManager`] with all default passes.
+    pub fn all() -> Self {
+        let mut pass_manager = Self::new();
+
+        let lowering_pass = LoweringPass::new();
+        pass_manager.register_pass(lowering_pass);
+
+        let def_uses_pass = DefinitionUsesPass::new();
+        pass_manager.register_pass(def_uses_pass);
+
+        let pre_simplification_pass = PreSimplificationPass::new();
+        pass_manager.register_pass(pre_simplification_pass);
+
+        let cfg_pass = CFGPass::new();
+        pass_manager.register_pass(cfg_pass);
+
+        let dce_pass = DCEPass::new();
+        pass_manager.register_pass(dce_pass);
+
+        let dfs_pass = DFSPass::new();
+        pass_manager.register_pass(dfs_pass);
+
+        let dom_pass = DomTreePass::new();
+        pass_manager.register_pass(dom_pass);
+
+        let loop_pass = LoopsPass::new();
+        pass_manager.register_pass(loop_pass);
+
+        let lifetime_pass = LifetimePass::new();
+        pass_manager.register_pass(lifetime_pass);
+
+        let linear_scan = LinearScanPass::new();
+        pass_manager.register_pass(linear_scan);
+
+        let calling_convention = CallingConventionPass::new();
+        pass_manager.register_pass(calling_convention);
+
+        let asm_gen = AsmGenPass::new();
+        pass_manager.register_pass(asm_gen);
+
+        let intrinsic_pass = IntrinsicPass::new();
+        pass_manager.register_pass(intrinsic_pass);
+
+        let post_simplification_pass = PostSimplificationPass::new();
+        pass_manager.register_pass(post_simplification_pass);
+
+        pass_manager
+    }
+
     /// Try to compute dependency graph and run all register passes in topological order.
-    pub fn run_passes(&mut self, jit: &mut JITCompiler<Alloc, Asm>) -> Result<(), PassError> {
+    pub fn run_passes(
+        &mut self,
+        target: &PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<(), PassError> {
         // Check if identical pass already exists
         log::debug!("Check if duplicate passes exists");
         let mut vert_id_to_pass_ids: BTreeMap<VertexId, BTreeSet<PassIdentifier>> = BTreeMap::new();
@@ -167,7 +240,7 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
         for (i, vert_id) in execution_order.iter().enumerate() {
             let pass = self.dependency_graph.fetch_mut(&vert_id).unwrap();
             log::trace!("Run pass {:?}", pass.pass_identifiers());
-            if let Err(err) = pass.run_pass(jit) {
+            if let Err(err) = pass.run_pass(target, jit) {
                 log::error!("Unable to run pass: {}", err);
                 return Err(err);
             }
@@ -192,7 +265,7 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
                         pass.pass_identifiers()
                     );
 
-                    if let Err(err) = pass.run_pass(jit) {
+                    if let Err(err) = pass.run_pass(target, jit) {
                         log::error!("Unable to run pass: {}", err);
                         return Err(err);
                     }
