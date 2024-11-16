@@ -80,7 +80,7 @@ use crate::passes::pass::PassTarget;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct AsmGenPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+pub struct CodeGenerationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     stack_frame: BTreeMap<LirLocalSymbol, u32>,
     spill_slots: BTreeMap<LirPhysRegister, LirLocalSymbol>,
     labels: BTreeMap<LirLabel, AsmLabel>,
@@ -89,8 +89,8 @@ pub struct AsmGenPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     assembler: PhantomData<Asm>,
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
-    /// Create a new `AsmGenPass` pass.
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
+    /// Create a new `CodeGenerationPass` pass.
     pub fn new() -> Self {
         Self {
             stack_frame: BTreeMap::new(),
@@ -2248,9 +2248,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> AsmGenPass<Alloc, Asm> {
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for AsmGenPass<Alloc, Asm> {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGenerationPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
-        &[PassIdentifier::AsmGeneration]
+        &[PassIdentifier::CodeGeneration]
     }
 
     fn required_passes(&self) -> &[crate::passes::pass::PassIdentifier] {

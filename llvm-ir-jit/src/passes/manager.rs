@@ -19,8 +19,8 @@ use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
-use crate::passes::transformations::asm_gen::AsmGenPass;
 use crate::passes::transformations::calling_convention::CallingConventionPass;
+use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::dce::DCEPass;
 use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
@@ -141,8 +141,8 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
         let calling_convention = CallingConventionPass::new();
         pass_manager.register_pass(calling_convention);
 
-        let asm_gen = AsmGenPass::new();
-        pass_manager.register_pass(asm_gen);
+        let code_generation = CodeGenerationPass::new();
+        pass_manager.register_pass(code_generation);
 
         let intrinsic_pass = IntrinsicPass::new();
         pass_manager.register_pass(intrinsic_pass);

@@ -285,7 +285,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for IntrinsicPass
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
-        &[PassIdentifier::AsmGeneration]
+        &[PassIdentifier::CodeGeneration]
     }
 
     fn invalidated_passes(&self) -> &[PassIdentifier] {

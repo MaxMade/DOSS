@@ -104,7 +104,7 @@ pub enum PassIdentifier {
     /// Calling convention pass to respect calling convention
     CallingConvention,
     /// Transformation pass to generate assembly output
-    AsmGeneration,
+    CodeGeneration,
 }
 
 impl Display for PassIdentifier {
@@ -124,7 +124,7 @@ impl Display for PassIdentifier {
             PassIdentifier::RegisterAllocation => write!(f, "Register Allocation"),
             PassIdentifier::SSADeconstruction => write!(f, "SSA Deconstruction"),
             PassIdentifier::CallingConvention => write!(f, "Calling Convention"),
-            PassIdentifier::AsmGeneration => write!(f, "Assembler generation"),
+            PassIdentifier::CodeGeneration => write!(f, "Code Generation"),
         }
     }
 }
