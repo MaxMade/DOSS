@@ -388,9 +388,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         log::debug!("Promote to System V ABI Calling Convention");
@@ -432,6 +432,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         log::debug!("Apply updates to finialize calling convention pass");
         self.patching.apply_updates(jit);
 
-        Ok(())
+        Ok(target)
     }
 }

@@ -133,7 +133,13 @@ fn main() -> process::ExitCode {
     };
 
     // Prepare pass manager
-    let mut pass_manager = PassManager::all();
+    let mut pass_manager = match PassManager::all() {
+        Ok(pass_manager) => pass_manager,
+        Err(error) => {
+            eprintln!("Unable to initialize pass manager: {}", error);
+            return process::ExitCode::FAILURE;
+        }
+    };
 
     // Prepare JIT
     let allocator = match UserspaceAllocator::new() {
@@ -157,7 +163,7 @@ fn main() -> process::ExitCode {
 
     // Run passes
     let main = PassTarget::Bitcode("main".to_string());
-    if let Err(error) = pass_manager.run_passes(&main, &mut jit) {
+    if let Err(error) = pass_manager.run_passes(main, &mut jit) {
         eprintln!("Pass failed: {}", error);
         return process::ExitCode::FAILURE;
     }

@@ -1110,9 +1110,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         log::trace!("Perform Linear Scan Algorithm");
@@ -1167,6 +1167,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         log::debug!("Apply updates to finialize linear scan");
         self.patching.apply_updates(jit);
 
-        Ok(())
+        Ok(target)
     }
 }
