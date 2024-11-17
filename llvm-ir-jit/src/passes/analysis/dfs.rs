@@ -95,9 +95,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         for func in jit.lowered_functions.iter() {
@@ -148,6 +148,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
             jit.dfs.insert(func.get_idx(), dfs);
         }
 
-        Ok(())
+        Ok(target)
     }
 }

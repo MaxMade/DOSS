@@ -100,9 +100,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         let mut result = BTreeMap::new();
@@ -138,6 +138,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
         }
 
         jit.def_uses = result;
-        Ok(())
+        Ok(target)
     }
 }

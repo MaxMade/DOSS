@@ -160,9 +160,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         log::info!("Running {}", PassIdentifier::PostSimplification);
@@ -173,6 +173,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         log::debug!("Optimize flow of control");
         self.optimize_flow_of_control(jit);
 
-        Ok(())
+        Ok(target)
     }
 }

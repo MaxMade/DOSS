@@ -13,7 +13,7 @@ use crate::jit::JITCompiler;
 use crate::lowered::function::FunctionIndex;
 
 /// Target of [`Pass`]es.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum PassTarget {
     /// Input Bitcode.
     Bitcode(String),
@@ -61,9 +61,9 @@ pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
     /// Run transformation pass on [`PassTarget`].
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError>;
+    ) -> Result<PassTarget, PassError>;
 }
 
 impl<Alloc: Allocator, Asm: Assembler<Alloc>> PartialEq for dyn Pass<Alloc, Asm> {
@@ -135,6 +135,9 @@ pub enum PassError {
     /// Multiple passes registered with same [`PassIdentifier`].
     DuplicatePass,
 
+    /// Missing pass dependency.
+    MissingPass,
+
     /// Cyclic dependency between registered passes.
     CyclicDependency,
 }
@@ -157,6 +160,7 @@ impl Display for PassError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             PassError::DuplicatePass => write!(f, "Duplicate Pass"),
+            PassError::MissingPass => write!(f, "Missing Pass"),
             PassError::CyclicDependency => write!(f, "Cyclic dependency"),
         }
     }
