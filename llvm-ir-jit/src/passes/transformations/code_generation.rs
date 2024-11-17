@@ -2265,9 +2265,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGeneratio
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         // Step 1: Generate assembly for global symbols
@@ -2285,6 +2285,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGeneratio
         // Step 4: Move all global symbols back to JIT
         core::mem::swap(&mut jit.assembly_global_symbols, &mut self.global_symbols);
 
-        Ok(())
+        Ok(target)
     }
 }

@@ -294,9 +294,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for IntrinsicPass
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         let function = Self::memcpy(jit);
@@ -308,6 +308,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for IntrinsicPass
         let function = Self::returnaddress(jit);
         jit.assembly_functions.insert(function);
 
-        Ok(())
+        Ok(target)
     }
 }

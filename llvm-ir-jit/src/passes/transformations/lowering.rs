@@ -1139,9 +1139,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         //
@@ -2423,6 +2423,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
 
         mem::swap(&mut jit.debug_state, &mut self.debug_state);
 
-        Ok(())
+        Ok(target)
     }
 }

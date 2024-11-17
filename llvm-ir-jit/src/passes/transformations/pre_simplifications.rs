@@ -209,9 +209,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
+        target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
-    ) -> Result<(), PassError> {
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         log::info!("Running {}", PassIdentifier::PreSimplification);
@@ -228,6 +228,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         log::debug!("Remove now unused virtual registers");
         self.cleanup_stale_virt_regs(jit);
 
-        Ok(())
+        Ok(target)
     }
 }

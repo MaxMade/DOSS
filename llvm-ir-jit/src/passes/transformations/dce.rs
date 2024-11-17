@@ -7,8 +7,10 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
+use crate::jit::JITCompiler;
 use crate::lowered::basic_block;
 use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 use crate::passes::pass::PassTarget;
 
@@ -44,9 +46,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
 
     fn run_pass(
         &mut self,
-        target: &PassTarget,
-        jit: &mut crate::jit::JITCompiler<Alloc, Asm>,
-    ) -> Result<(), crate::passes::pass::PassError> {
+        target: PassTarget,
+        jit: &mut JITCompiler<Alloc, Asm>,
+    ) -> Result<PassTarget, PassError> {
         let _ = target;
 
         let mut updated_lowered_functions = BTreeSet::new();
@@ -98,6 +100,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         }
         jit.lowered_functions = updated_lowered_functions;
 
-        Ok(())
+        Ok(target)
     }
 }

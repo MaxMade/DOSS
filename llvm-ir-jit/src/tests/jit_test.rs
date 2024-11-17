@@ -73,13 +73,13 @@ macro_rules! jit {
             let mut jit = UserspaceJITCompiler::new(bitcode, allocator)
                 .expect("Unable to create JIT compiler instance");
 
-            // Register passes
-            let mut pass_manager = PassManager::all();
+            // Initialize pass manager
+            let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");
 
             // Run passes
             let pass_target = PassTarget::Bitcode("main".to_string());
             pass_manager
-                .run_passes(&pass_target, &mut jit)
+                .run_passes(pass_target, &mut jit)
                 .expect("Unable to run JIT");
 
             // Run JIT
