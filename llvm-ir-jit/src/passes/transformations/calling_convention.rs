@@ -14,13 +14,10 @@ use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::mov::Mov;
-use crate::lowered::operand::FunctionSymbol;
 use crate::lowered::operand::LocalSymbol;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::position::Position;
-use crate::passes::analysis::cfg::CFG;
-use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -83,8 +80,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn save_callee_saved_regs(
         &mut self,
-        cfg: &CFG,
-        lifetimes: &Lifetimes,
+        jit: &mut JITCompiler<Alloc, Asm>,
         function: &mut Function,
     ) -> BTreeMap<PhysicalRegister, LocalSymbol> {
         // Step 1: Identify all used callee-saved registers
@@ -94,6 +90,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 .cloned()
                 .map(|reg| (reg, false)),
         );
+        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+        let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
+
         for lifetime in lifetimes.lifetimes() {
             let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(arch::WORD_SIZE);
             for callee_saved_reg in Self::CALLEE_SAVED_REGS {
@@ -148,10 +147,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn restore_callee_saved_regs(
         &mut self,
-        cfg: &CFG,
-        spill_slots: BTreeMap<PhysicalRegister, LocalSymbol>,
+        jit: &mut JITCompiler<Alloc, Asm>,
         function: &mut Function,
+        callee_saved_regs: BTreeMap<PhysicalRegister, LocalSymbol>,
     ) {
+        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+
         // Step 1: Restore used callee-saved registers
         for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
             // Skip ENTRY/EXIT
@@ -211,7 +212,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                     _ => panic!(),
                 }
 
-                for (phys_reg, spill_slot) in spill_slots.iter() {
+                for (phys_reg, spill_slot) in callee_saved_regs.iter() {
                     let instruction = Instruction::Mov(Mov::new(
                         Operand::LocalSymbol(spill_slot.clone()),
                         Operand::PhysicalRegister(*phys_reg),
@@ -224,8 +225,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         }
     }
 
-    fn save_restore_caller_saved_regs(&mut self, lifetimes: &Lifetimes, function: &mut Function) {
+    fn save_restore_caller_saved_regs(
+        &mut self,
+        jit: &mut JITCompiler<Alloc, Asm>,
+        function: &mut Function,
+    ) {
         let function_idx = function.get_idx();
+        let lifetimes = jit.lifetimes.get(&function_idx).unwrap();
+
         // Step 1: Identify all used caller-saved registers
         let mut used_caller_saved_regs: BTreeMap<Position, BTreeSet<PhysicalRegister>> =
             BTreeMap::new();
@@ -249,15 +256,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(FunctionSymbol { identifier, .. }) =
-                        call.get_target()
-                    {
-                        if identifier.starts_with("llvm.lifetime")
-                            || identifier.starts_with("llvm.va")
-                            || identifier.starts_with("llvm.dbg")
+                    if let Operand::FunctionSymbol(taget_function_index) = call.get_target() {
+                        if let Some(target_function) =
+                            jit.lowered_functions.get(&taget_function_index)
                         {
-                            // Skip: Internal functions
-                            continue;
+                            let identifier = target_function.identifier();
+                            if identifier.starts_with("llvm.lifetime")
+                                || identifier.starts_with("llvm.va")
+                                || identifier.starts_with("llvm.dbg")
+                            {
+                                // Skip: Internal functions
+                                continue;
+                            }
                         }
                     }
 
@@ -317,14 +327,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(FunctionSymbol { identifier, .. }) =
-                        call.get_target()
-                    {
-                        if identifier.starts_with("llvm.lifetime")
-                            || identifier.starts_with("llvm.va")
+                    if let Operand::FunctionSymbol(taget_function_index) = call.get_target() {
+                        if let Some(target_function) =
+                            jit.lowered_functions.get(&taget_function_index)
                         {
-                            // Skip: Internal functions
-                            continue;
+                            let identifier = target_function.identifier();
+                            if identifier.starts_with("llvm.lifetime")
+                                || identifier.starts_with("llvm.va")
+                                || identifier.starts_with("llvm.dbg")
+                            {
+                                // Skip: Internal functions
+                                continue;
+                            }
                         }
                     }
 
@@ -399,29 +413,31 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         log::debug!("Insert move operations in respect to calling convention");
         let mut updated_functions = BTreeSet::new();
         while let Some(mut function) = jit.lowered_functions.pop_first() {
-            let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
-            let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
+            if function.is_external() {
+                updated_functions.insert(function);
+                continue;
+            }
 
             // Step 1: Save callee-saved registers
             log::debug!(
                 "Save callee-saved registers of function '{}'",
                 function.identifier()
             );
-            let spill_slots = self.save_callee_saved_regs(cfg, lifetimes, &mut function);
+            let callee_saved_regs = self.save_callee_saved_regs(jit, &mut function);
 
             // Step 2: Save/restore caller-saved registers
             log::debug!(
                 "Save/Restore caller-saved registers of function '{}'",
                 function.identifier()
             );
-            self.save_restore_caller_saved_regs(lifetimes, &mut function);
+            self.save_restore_caller_saved_regs(jit, &mut function);
 
             // Step 3: Restore callee-saved registers
             log::debug!(
                 "Restore callee-saved registers of function '{}'",
                 function.identifier()
             );
-            self.restore_callee_saved_regs(cfg, spill_slots, &mut function);
+            self.restore_callee_saved_regs(jit, &mut function, callee_saved_regs);
 
             // Step 4: Mark function as processed
             updated_functions.insert(function);

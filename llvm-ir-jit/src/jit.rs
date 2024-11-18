@@ -544,7 +544,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
         // Dump globally visible symbols
         for function in self.lowered_functions.iter() {
-            if function.is_global() {
+            if function.is_global() && !function.is_external() {
                 writeln!(writer, ".global {}", function.identifier()).unwrap();
             }
         }

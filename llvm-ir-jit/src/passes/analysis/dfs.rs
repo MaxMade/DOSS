@@ -101,6 +101,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
         let _ = target;
 
         for func in jit.lowered_functions.iter() {
+            if func.is_external() {
+                continue;
+            }
+
             log::debug!("Running DFS pass on function '{}'", func);
 
             /* Get control flow graph */

@@ -142,6 +142,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
         let _ = target;
 
         for func in &jit.lowered_functions {
+            if func.is_external() {
+                continue;
+            }
+
             log::debug!("Running CFG pass on function '{}'", func.identifier());
 
             // Create an empty CFG
