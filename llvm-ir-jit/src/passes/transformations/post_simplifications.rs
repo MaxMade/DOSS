@@ -35,6 +35,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm>
     fn eliminate_redundant_loads_stores(&self, jit: &mut JITCompiler<Alloc, Asm>) {
         let mut assembly_functions = BTreeSet::new();
         while let Some(mut function) = jit.assembly_functions.pop_first() {
+            if function.is_external() {
+                assembly_functions.insert(function);
+                continue;
+            }
+
             for basic_block in function.basic_blocks_mut() {
                 let mut idx = 0;
                 loop {
@@ -77,6 +82,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm>
     fn optimize_flow_of_control(&self, jit: &mut JITCompiler<Alloc, Asm>) {
         let mut assembly_functions = BTreeSet::new();
         while let Some(mut function) = jit.assembly_functions.pop_first() {
+            if function.is_external() {
+                assembly_functions.insert(function);
+                continue;
+            }
+
             let num_basic_blocks = function.basic_blocks().len();
             for idx in 0..num_basic_blocks {
                 let mut label = None;

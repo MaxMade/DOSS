@@ -1166,9 +1166,9 @@ impl Display for Symbol {
     }
 }
 
-impl Borrow<str> for Symbol {
-    fn borrow(&self) -> &str {
-        self.identifier.as_str()
+impl Borrow<SymbolID> for Symbol {
+    fn borrow(&self) -> &SymbolID {
+        &self.id
     }
 }
 
@@ -1176,19 +1176,19 @@ impl Eq for Symbol {}
 
 impl PartialEq for Symbol {
     fn eq(&self, other: &Self) -> bool {
-        self.identifier == other.identifier
+        self.id == other.id
     }
 }
 
 impl Ord for Symbol {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.identifier.cmp(&other.identifier)
+        self.id.cmp(&other.id)
     }
 }
 
 impl PartialOrd for Symbol {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.identifier.partial_cmp(&other.identifier)
+        self.id.partial_cmp(&other.id)
     }
 }
 

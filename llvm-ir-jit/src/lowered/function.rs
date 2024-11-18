@@ -64,7 +64,7 @@ pub struct Function {
 
 impl PartialEq for Function {
     fn eq(&self, other: &Self) -> bool {
-        self.identifier.eq(&other.identifier)
+        self.index.eq(&other.index)
     }
 }
 
@@ -116,15 +116,10 @@ impl Display for Function {
 
 impl Function {
     /// Create a new empty function
-    pub fn new(identifier: String) -> Self {
-        static INDEX_COUNTER: core::sync::atomic::AtomicUsize =
-            core::sync::atomic::AtomicUsize::new(0);
-
+    pub fn new(identifier: String, index: FunctionIndex) -> Self {
         Self {
             identifier,
-            index: FunctionIndex::new(
-                INDEX_COUNTER.fetch_add(1, core::sync::atomic::Ordering::Relaxed),
-            ),
+            index,
             global: false,
             variadic: false,
             external: false,
@@ -143,6 +138,11 @@ impl Function {
         self.identifier.as_str()
     }
 
+    /// Get [`FunctionIndex`].
+    pub fn get_idx(&self) -> FunctionIndex {
+        self.index
+    }
+
     /// Get [`Location`] (if available)
     pub fn get_debug_loc(&self) -> Option<&Location> {
         self.debug_loc.as_ref()
@@ -151,11 +151,6 @@ impl Function {
     /// Set [`Location`].
     pub fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
         self.debug_loc = debug_loc;
-    }
-
-    /// Get [`FunctionIndex`].
-    pub fn get_idx(&self) -> FunctionIndex {
-        self.index
     }
 
     /// Allocate a new `LocalSymbol` (aka. memory operand) in the scope of the current function.
@@ -450,8 +445,8 @@ impl Function {
     }
 
     /// Make function as external.
-    pub fn mark_as_external(&mut self, variadic: bool) {
-        self.external = variadic;
+    pub fn mark_as_external(&mut self, external: bool) {
+        self.external = external;
     }
 
     /// Check if function is external defined.

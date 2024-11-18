@@ -68,21 +68,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
         //  mov %rbp, %rsp
         //  pop %rbp
         //  ret
-        let identifier = "llvm.returnaddress".to_string();
-        let symbol = match jit.assembly_global_symbols.get(identifier.as_str()) {
+        let identifier = "llvm.returnaddress";
+        let symbol = match jit
+            .assembly_global_symbols
+            .iter()
+            .find(|symbol| symbol.identifier() == identifier)
+        {
             Some(symbol) => symbol,
             None => {
-                let global_symbol = Symbol::new_function(identifier.clone(), 16, false, false);
+                let global_symbol = Symbol::new_function(identifier.to_string(), 16, false, false);
+                let id = global_symbol.id();
 
                 jit.assembly_global_symbols.insert(global_symbol);
-                jit.assembly_global_symbols
-                    .get(identifier.as_str())
-                    .unwrap()
+                jit.assembly_global_symbols.get(&id).unwrap()
             }
         };
 
         // Create function
-        let mut function = Function::new(symbol.id(), identifier, false, false);
+        let mut function = Function::new(symbol.id(), identifier.to_string(), false, false);
 
         let rbp = Operands::Register(Register::RBP);
         let rsp = Operands::Register(Register::RSP);
@@ -137,21 +140,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
         //  ret
 
         // Generate Symbol (if necessary)
-        let identifier = "llvm.memcpy.p0.p0.i64".to_string();
-        let symbol = match jit.assembly_global_symbols.get(identifier.as_str()) {
+        let identifier = "llvm.memcpy.p0.p0.i64";
+        let symbol = match jit
+            .assembly_global_symbols
+            .iter()
+            .find(|symbol| symbol.identifier() == identifier)
+        {
             Some(symbol) => symbol,
             None => {
-                let global_symbol = Symbol::new_function(identifier.clone(), 16, false, false);
+                let global_symbol = Symbol::new_function(identifier.to_string(), 16, false, false);
+                let id = global_symbol.id();
 
                 jit.assembly_global_symbols.insert(global_symbol);
-                jit.assembly_global_symbols
-                    .get(identifier.as_str())
-                    .unwrap()
+                jit.assembly_global_symbols.get(&id).unwrap()
             }
         };
 
         // Create function
-        let mut function = Function::new(symbol.id(), identifier, false, false);
+        let mut function = Function::new(symbol.id(), identifier.to_string(), false, false);
 
         let imm_3 = Operands::Immediate(Immediate::Immediate8(3));
         let imm_7 = Operands::Immediate(Immediate::Immediate64(7));
@@ -216,20 +222,23 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
         //  popq %rbp
         //  ret
         let identifier = "llvm.memset.p0.i64".to_string();
-        let symbol = match jit.assembly_global_symbols.get(identifier.as_str()) {
+        let symbol = match jit
+            .assembly_global_symbols
+            .iter()
+            .find(|symbol| symbol.identifier() == identifier)
+        {
             Some(symbol) => symbol,
             None => {
-                let global_symbol = Symbol::new_function(identifier.clone(), 16, false, false);
+                let global_symbol = Symbol::new_function(identifier.to_string(), 16, false, false);
+                let id = global_symbol.id();
 
                 jit.assembly_global_symbols.insert(global_symbol);
-                jit.assembly_global_symbols
-                    .get(identifier.as_str())
-                    .unwrap()
+                jit.assembly_global_symbols.get(&id).unwrap()
             }
         };
 
         // Create function
-        let mut function = Function::new(symbol.id(), identifier, false, false);
+        let mut function = Function::new(symbol.id(), identifier.to_string(), false, false);
 
         let imm_3 = Operands::Immediate(Immediate::Immediate8(3));
         let imm_7 = Operands::Immediate(Immediate::Immediate64(7));

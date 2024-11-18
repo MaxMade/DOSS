@@ -1120,6 +1120,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         // Step 1: Run Linear Scan on every function
         let mut updated_lowered_functions = BTreeSet::new();
         while let Some(mut function) = jit.lowered_functions.pop_first() {
+            if function.is_external() {
+                updated_lowered_functions.insert(function);
+                continue;
+            }
+
             // Step 1.1: Run linear scan
             log::debug!("Running Linear Scan on \"{}\"", function.identifier());
             let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
