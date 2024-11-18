@@ -84,6 +84,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
         let _ = target;
 
         for func in jit.lowered_functions.iter() {
+            if func.is_external() {
+                continue;
+            }
+
             log::debug!("Running DomTree pass on function '{}'", func);
             let mut doms = BTreeMap::new();
             let mut idoms = BTreeMap::new();

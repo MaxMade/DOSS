@@ -28,6 +28,7 @@ use crate::lowered::cmp::Cmp;
 use crate::lowered::div::SDiv;
 use crate::lowered::div::UDiv;
 use crate::lowered::function::Function;
+use crate::lowered::function::FunctionIndex;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::jmp::Jmp;
@@ -37,7 +38,6 @@ use crate::lowered::mov::Mov;
 use crate::lowered::mov::MovSx;
 use crate::lowered::mov::MovZx;
 use crate::lowered::mul::Mul;
-use crate::lowered::operand::FunctionSymbol;
 use crate::lowered::operand::GlobalSymbol;
 use crate::lowered::operand::Immediate;
 use crate::lowered::operand::Operand;
@@ -76,6 +76,7 @@ use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 #[derive(Debug)]
 pub struct LoweringPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     global_var_to_global_symbol: BTreeMap<LLVMGlobalVariableRef, GlobalSymbol>,
+    function_to_index: BTreeMap<LLVMFunctionRef, FunctionIndex>,
     local_var_to_operand: BTreeMap<LLVMLocalVariableRef, Operand>,
     functions: Vec<Function>,
     debug_state: DebugState,
@@ -88,6 +89,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     pub fn new() -> Self {
         Self {
             global_var_to_global_symbol: BTreeMap::new(),
+            function_to_index: BTreeMap::new(),
             local_var_to_operand: BTreeMap::new(),
             functions: Vec::new(),
             debug_state: DebugState::new(),
@@ -151,9 +153,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 .allocate_virtual_register(arch::WORD_SIZE as u32),
         );
 
-        let function_symbol = Operand::FunctionSymbol(FunctionSymbol {
-            identifier: function.identifier.clone(),
-        });
+        let function_index = match self.function_to_index.get(&function) {
+            Some(function_index) => *function_index,
+            None => {
+                let function_index = FunctionIndex::new(self.function_to_index.len());
+                let previous = self
+                    .function_to_index
+                    .insert(function.clone(), function_index);
+                assert!(previous.is_none());
+                *self.function_to_index.get(&function).unwrap()
+            }
+        };
+        let function_symbol = Operand::FunctionSymbol(function_index);
 
         let lea = Instruction::Lea(Lea::new(
             function_symbol,
@@ -167,9 +178,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_static_function(&mut self, function: LLVMFunctionRef) -> Operand {
-        Operand::FunctionSymbol(FunctionSymbol {
-            identifier: function.identifier.clone(),
-        })
+        let function_index = match self.function_to_index.get(&function) {
+            Some(function_index) => *function_index,
+            None => {
+                let function_index = FunctionIndex::new(self.function_to_index.len());
+                let previous = self
+                    .function_to_index
+                    .insert(function.clone(), function_index);
+                assert!(previous.is_none());
+                *self.function_to_index.get(&function).unwrap()
+            }
+        };
+        Operand::FunctionSymbol(function_index)
     }
 
     fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
@@ -1148,9 +1168,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
         // Step 1: Lower functions
         //
         log::debug!("Lower functions");
-        for function in jit.bitcode.functions.iter() {
+        for function in jit.bitcode.declared_functions.iter() {
             // Create empty lowered function.
-            let lowered_function = Function::new(function.as_ref().identifier.clone());
+            let identifier = function.as_ref().identifier.clone();
+            let index = match self.resolve_static_function(function.clone()) {
+                Operand::FunctionSymbol(function_index) => function_index,
+                _ => panic!(),
+            };
+            let lowered_function = Function::new(identifier, index);
             self.functions.push(lowered_function);
 
             // Update visibility of function
@@ -1164,7 +1189,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                 self.curr_function_mut().set_debug_loc(Some(debug_location));
             }
 
-            // Mark function as (if necessary)
+            // Mark function as variadic (if necessary)
             self.curr_function_mut().mark_as_variadic(function.variadic);
 
             // Allocate a label for each basic block
@@ -1174,6 +1199,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     .iter()
                     .map(|bb| (bb.get_id(), self.curr_function_mut().allocate_label())),
             );
+
+            // In case of prototype: skip lowering of instructions
+            if function.prototype {
+                self.curr_function_mut().mark_as_external(true);
+                continue;
+            }
 
             // Allocate a virtual register for each parameter
             let label = self.curr_function_mut().allocate_label();

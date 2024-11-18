@@ -6,6 +6,8 @@ use crate::lowered::label::Label;
 
 use core::{fmt::Display, hash::Hash};
 
+use super::function::FunctionIndex;
+
 /// Generic operand.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Operand {
@@ -14,7 +16,7 @@ pub enum Operand {
     /// Unresolved memory operand in the scope of the compilation unit.
     GlobalSymbol(GlobalSymbol),
     /// Unresolved function operand in the scope of the compilation unit.
-    FunctionSymbol(FunctionSymbol),
+    FunctionSymbol(FunctionIndex),
     /// Label pseudo-operand.
     Label(Label),
     /// Immediate value.
@@ -341,68 +343,6 @@ impl Ord for GlobalSymbol {
 }
 
 impl Hash for GlobalSymbol {
-    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.identifier.hash(state)
-    }
-}
-
-/// Unresolved function operand in the scope of the compilation unit.
-#[derive(Debug, Clone)]
-pub struct FunctionSymbol {
-    /// Actual symbol of the function.
-    pub identifier: String,
-}
-
-impl TryFrom<Operand> for FunctionSymbol {
-    type Error = ();
-
-    fn try_from(value: Operand) -> Result<Self, Self::Error> {
-        match value {
-            Operand::LocalSymbol(_) => Err(()),
-            Operand::GlobalSymbol(_) => Err(()),
-            Operand::FunctionSymbol(function_symbol) => Ok(function_symbol.clone()),
-            Operand::Label(_) => Err(()),
-            Operand::Immediate(_) => Err(()),
-            Operand::VirtualRegister(_) => Err(()),
-            Operand::VirtualRegisterPair(_, _) => Err(()),
-            Operand::PhysicalRegister(_) => Err(()),
-            Operand::PhysicalRegisterPair(_, _) => Err(()),
-            Operand::VirtualRegisterIndirect(_) => Err(()),
-            Operand::PhysicalRegisterIndirect(_) => Err(()),
-            Operand::Blob(_) => Err(()),
-            Operand::Null(_) => Err(()),
-            Operand::String(_) => Err(()),
-        }
-    }
-}
-
-impl Display for FunctionSymbol {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.identifier)
-    }
-}
-
-impl PartialEq for FunctionSymbol {
-    fn eq(&self, other: &Self) -> bool {
-        self.identifier.eq(&other.identifier)
-    }
-}
-
-impl Eq for FunctionSymbol {}
-
-impl PartialOrd for FunctionSymbol {
-    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.identifier.partial_cmp(&other.identifier)
-    }
-}
-
-impl Ord for FunctionSymbol {
-    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.identifier.cmp(&other.identifier)
-    }
-}
-
-impl Hash for FunctionSymbol {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
         self.identifier.hash(state)
     }

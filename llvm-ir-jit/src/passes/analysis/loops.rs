@@ -183,6 +183,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
         let _ = target;
 
         for func in &jit.lowered_functions {
+            if func.is_external() {
+                continue;
+            }
+
             log::debug!("Running Loops pass on function '{}'", func.identifier());
 
             // Get CFG
