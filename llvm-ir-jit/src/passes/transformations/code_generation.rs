@@ -241,7 +241,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         operand: &LirOperand,
     ) -> AsmOperand {
         match operand {
-            LirOperand::GlobalSymbol(lir_global_symbol) => {
+            LirOperand::VariableSymbol(lir_global_symbol) => {
                 let identifier = lir_global_symbol.identifier();
                 let asm_symbol = match self.global_vars.get(identifier) {
                     Some(asm_global_symbol) => asm_global_symbol.clone(),
@@ -471,7 +471,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
     }
 
     fn assemble_asm_global_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        for lir_global_symbol in jit.lowered_global_symbols.iter() {
+        for lir_global_symbol in jit.lowered_global_variables.iter() {
             let identifier = lir_global_symbol.identifier();
             log::debug!("Generate assembly for global symbol \"{}\"", identifier);
 
@@ -2325,7 +2325,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
     }
 
     fn finialize(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        for lir_global_symbol in jit.lowered_global_symbols.iter() {
+        for lir_global_symbol in jit.lowered_global_variables.iter() {
             let identifier = lir_global_symbol.identifier();
             log::debug!(
                 "Generate assembly initializer for global symbol \"{}\"",
@@ -2341,12 +2341,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         }
 
         while let Some((_, asm_global_var)) = self.global_vars.pop_first() {
-            let unique = jit.assembly_global_symbols.insert(asm_global_var);
+            let unique = jit.assembly_symbols.insert(asm_global_var);
             assert!(unique);
         }
 
         while let Some((_, asm_global_var)) = self.functions.pop_first() {
-            let unique = jit.assembly_global_symbols.insert(asm_global_var);
+            let unique = jit.assembly_symbols.insert(asm_global_var);
             assert!(unique);
         }
     }

@@ -22,10 +22,10 @@ use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::operand::SymbolID;
 use crate::debug::state::State as DebugState;
 use crate::lowered::basic_block::BasicBlock;
-use crate::lowered::function::Function;
-use crate::lowered::function::FunctionIndex;
+use crate::lowered::function::Function as LirFunction;
+use crate::lowered::function::FunctionIndex as LirFunctionIndex;
 use crate::lowered::instruction::LoweredInstruction;
-use crate::lowered::operand::GlobalSymbol;
+use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
 use crate::lowered::position::Position;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::def_use::DefinitionUses;
@@ -44,35 +44,35 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
-    /// List of all global symbols (excluding functions)
-    pub(crate) lowered_global_symbols: Vec<GlobalSymbol>,
+    /// List of all global variables (excluding functions)
+    pub(crate) lowered_global_variables: Vec<LirGlobalVariable>,
 
     /// List of functions
-    pub(crate) lowered_functions: BTreeSet<Function>,
+    pub(crate) lowered_functions: BTreeSet<LirFunction>,
 
     /// Definition-Uses for each function
-    pub(crate) def_uses: BTreeMap<FunctionIndex, DefinitionUses>,
+    pub(crate) def_uses: BTreeMap<LirFunctionIndex, DefinitionUses>,
 
     /// CFGs for each function
-    pub(crate) cfgs: BTreeMap<FunctionIndex, CFG>,
+    pub(crate) cfgs: BTreeMap<LirFunctionIndex, CFG>,
 
     /// DFSs for each function
-    pub(crate) dfs: BTreeMap<FunctionIndex, DFS>,
+    pub(crate) dfs: BTreeMap<LirFunctionIndex, DFS>,
 
     /// DOMs for each function
-    pub(crate) doms: BTreeMap<FunctionIndex, DomTree>,
+    pub(crate) doms: BTreeMap<LirFunctionIndex, DomTree>,
 
     /// Identified loops for each function
-    pub(crate) loops: BTreeMap<FunctionIndex, Loops>,
+    pub(crate) loops: BTreeMap<LirFunctionIndex, Loops>,
 
     /// Lifetime information for each function
-    pub(crate) lifetimes: BTreeMap<FunctionIndex, Lifetimes>,
+    pub(crate) lifetimes: BTreeMap<LirFunctionIndex, Lifetimes>,
 
     /// Generated assembly functions.
     pub(crate) assembly_functions: BTreeSet<AsmFunction>,
 
-    /// Generated assembly global variables.
-    pub(crate) assembly_global_symbols: BTreeSet<AsmSymbol>,
+    /// Generated assembly variables and functions.
+    pub(crate) assembly_symbols: BTreeSet<AsmSymbol>,
 
     /// State of the debugging information.
     pub(crate) debug_state: DebugState,
@@ -117,11 +117,11 @@ impl Error for JITCompilerError {
 impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, JITCompilerError> {
-        let lowered_global_symbols = Vec::with_capacity(bitcode.global_variables.len());
+        let lowered_global_variables = Vec::with_capacity(bitcode.global_variables.len());
 
         let jit = Self {
             bitcode,
-            lowered_global_symbols,
+            lowered_global_variables,
             lowered_functions: BTreeSet::new(),
             def_uses: BTreeMap::new(),
             cfgs: BTreeMap::new(),
@@ -130,7 +130,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             loops: BTreeMap::new(),
             lifetimes: BTreeMap::new(),
             assembly_functions: BTreeSet::new(),
-            assembly_global_symbols: BTreeSet::new(),
+            assembly_symbols: BTreeSet::new(),
             debug_state: DebugState::new(),
             assembler: Assembler::new(allocator),
             allocator: PhantomData,
@@ -139,14 +139,14 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         Ok(jit)
     }
 
-    /// Add a new [`GlobalSymbol`].
-    pub fn add_global_symbol(&mut self, global_symbol: GlobalSymbol) -> GlobalSymbol {
-        self.lowered_global_symbols.push(global_symbol);
-        self.lowered_global_symbols.last().unwrap().clone()
+    /// Add a new [`LirGlobalVariable`].
+    pub fn add_global_variable(&mut self, global_symbol: LirGlobalVariable) -> LirGlobalVariable {
+        self.lowered_global_variables.push(global_symbol);
+        self.lowered_global_variables.last().unwrap().clone()
     }
 
     /// Add a new lowered function.
-    pub fn add_function(&mut self, function: Function) {
+    pub fn add_function(&mut self, function: LirFunction) {
         if !self.lowered_functions.insert(function) {
             panic!();
         }
@@ -154,7 +154,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
     /// Dump lowered instructions using `Writer`.
     pub fn dump_lowered_code<Writer: Write>(&self, writer: &mut Writer) {
-        for lowered_symbol in &self.lowered_global_symbols {
+        for lowered_symbol in &self.lowered_global_variables {
             write!(writer, "{}", lowered_symbol).unwrap();
         }
 
@@ -543,12 +543,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
 
         // Dump globally visible symbols
-        for function in self.lowered_functions.iter() {
-            if function.is_global() && !function.is_external() {
-                writeln!(writer, ".global {}", function.identifier()).unwrap();
-            }
-        }
-        for global_var in self.assembly_global_symbols.iter() {
+        for global_var in self.assembly_symbols.iter() {
             if global_var.global() {
                 writeln!(writer, ".global {}", global_var.identifier()).unwrap();
             }
@@ -557,7 +552,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
         // Dump read-only global symbols
         writeln!(writer, ".section .rodata").unwrap();
-        for global_var in self.assembly_global_symbols.iter() {
+        for global_var in self.assembly_symbols.iter() {
             // Check if global symbol
             if !global_var.is_global_var() {
                 continue;
@@ -579,7 +574,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
         // Dump zero-initialized global symbols
         writeln!(writer, ".section .bss").unwrap();
-        for global_var in self.assembly_global_symbols.iter() {
+        for global_var in self.assembly_symbols.iter() {
             // Check if global symbol
             if !global_var.is_global_var() {
                 continue;
@@ -605,7 +600,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
         // Dump remaining global symbols
         writeln!(writer, ".section .data").unwrap();
-        for global_var in self.assembly_global_symbols.iter() {
+        for global_var in self.assembly_symbols.iter() {
             // Check if global symbol
             if !global_var.is_global_var() {
                 continue;
@@ -686,7 +681,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
         // Prepare global variables
         let global_vars = self
-            .assembly_global_symbols
+            .assembly_symbols
             .iter()
             .filter(|global_var| global_var.is_global_var());
         if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
@@ -695,7 +690,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
 
         // Resolve external functions
-        for symbol in self.assembly_global_symbols.iter() {
+        for symbol in self.assembly_symbols.iter() {
             if symbol.external() && !symbol.identifier().starts_with("llvm.") {
                 let identifier = symbol.identifier();
                 log::debug!("Resolving external symbol \"{}\"", identifier);

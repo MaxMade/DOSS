@@ -70,7 +70,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
         //  ret
         let identifier = "llvm.returnaddress";
         let symbol = match jit
-            .assembly_global_symbols
+            .assembly_symbols
             .iter()
             .find(|symbol| symbol.identifier() == identifier)
         {
@@ -79,8 +79,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
                 let global_symbol = Symbol::new_function(identifier.to_string(), 16, false, false);
                 let id = global_symbol.id();
 
-                jit.assembly_global_symbols.insert(global_symbol);
-                jit.assembly_global_symbols.get(&id).unwrap()
+                jit.assembly_symbols.insert(global_symbol);
+                jit.assembly_symbols.get(&id).unwrap()
             }
         };
 
@@ -142,7 +142,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
         // Generate Symbol (if necessary)
         let identifier = "llvm.memcpy.p0.p0.i64";
         let symbol = match jit
-            .assembly_global_symbols
+            .assembly_symbols
             .iter()
             .find(|symbol| symbol.identifier() == identifier)
         {
@@ -151,8 +151,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
                 let global_symbol = Symbol::new_function(identifier.to_string(), 16, false, false);
                 let id = global_symbol.id();
 
-                jit.assembly_global_symbols.insert(global_symbol);
-                jit.assembly_global_symbols.get(&id).unwrap()
+                jit.assembly_symbols.insert(global_symbol);
+                jit.assembly_symbols.get(&id).unwrap()
             }
         };
 
@@ -223,7 +223,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
         //  ret
         let identifier = "llvm.memset.p0.i64".to_string();
         let symbol = match jit
-            .assembly_global_symbols
+            .assembly_symbols
             .iter()
             .find(|symbol| symbol.identifier() == identifier)
         {
@@ -232,8 +232,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> IntrinsicPass<Alloc, Asm> {
                 let global_symbol = Symbol::new_function(identifier.to_string(), 16, false, false);
                 let id = global_symbol.id();
 
-                jit.assembly_global_symbols.insert(global_symbol);
-                jit.assembly_global_symbols.get(&id).unwrap()
+                jit.assembly_symbols.insert(global_symbol);
+                jit.assembly_symbols.get(&id).unwrap()
             }
         };
 
