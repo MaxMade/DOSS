@@ -2,7 +2,6 @@
 
 use core::marker::PhantomData;
 
-use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
@@ -12,7 +11,7 @@ use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
-use crate::lowered::function::FunctionIndex;
+use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::jmp::Jmp;
@@ -35,7 +34,7 @@ use crate::passes::patching::Update;
 #[derive(Debug)]
 pub struct PreSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     patching: Patching,
-    stale_virt_regs: BTreeMap<FunctionIndex, BTreeSet<VirtualRegister>>,
+    stale_virt_regs: BTreeSet<VirtualRegister>,
     allocator: PhantomData<Asm>,
     assembler: PhantomData<Alloc>,
 }
@@ -45,164 +44,131 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
     pub fn new() -> Self {
         Self {
             patching: Patching::new(),
-            stale_virt_regs: BTreeMap::new(),
+            stale_virt_regs: BTreeSet::new(),
             allocator: PhantomData,
             assembler: PhantomData,
         }
     }
 
-    fn move_additional_params_to_stack(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        let mut updated_lowered_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            if function.is_external() {
-                updated_lowered_functions.insert(function);
-                continue;
-            }
+    fn move_additional_params_to_stack(
+        &mut self,
+        jit: &mut JITCompiler<Alloc, Asm>,
+        function: &mut Function,
+    ) {
+        let _ = jit;
 
-            let function_idx = function.get_idx();
-            for basic_block in function.basic_blocks_mut() {
-                let basic_block_id = basic_block.get_id();
-                for instruction in basic_block.instructions_mut() {
-                    let instruction_idx = instruction.get_idx();
-                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+        let function_idx = function.get_idx();
+        for basic_block in function.basic_blocks_mut() {
+            let basic_block_id = basic_block.get_id();
+            for instruction in basic_block.instructions_mut() {
+                let instruction_idx = instruction.get_idx();
+                let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-                    if let Instruction::Call(call) = instruction {
-                        if call.get_parameters().len() <= arch::NUM_PARAM_REGS {
-                            continue;
-                        }
-                        let num_stack_parameters =
-                            call.get_parameters().len() - arch::NUM_PARAM_REGS;
+                if let Instruction::Call(call) = instruction {
+                    if call.get_parameters().len() <= arch::NUM_PARAM_REGS {
+                        continue;
+                    }
+                    let num_stack_parameters = call.get_parameters().len() - arch::NUM_PARAM_REGS;
 
-                        // Align stack if necessary
-                        if num_stack_parameters % 2 != 0 {
-                            let instruction = Instruction::Sub(Sub::new(
-                                Operand::Immediate(Immediate::Imm8(arch::WORD_SIZE as u8)),
-                                Operand::PhysicalRegister(arch::INSTRUCTION_STACK_POINTER),
-                            ));
-                            let insertion = Insertion::new(position, instruction);
-                            self.patching.add_update(Update::Insertion(insertion));
-                        }
-
-                        // Push paramter onto stack in reverse order
-                        for parameter in call.get_parameters().skip(arch::NUM_PARAM_REGS).rev() {
-                            let instruction = Instruction::Push(Push::new(parameter.clone()));
-                            let insertion = Insertion::new(position, instruction);
-                            self.patching.add_update(Update::Insertion(insertion));
-                        }
-
-                        // Clean up of stack
-                        let instruction = Instruction::Add(Add::new(
-                            Operand::Immediate(Immediate::Imm32(
-                                (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u32,
-                            )),
+                    // Align stack if necessary
+                    if num_stack_parameters % 2 != 0 {
+                        let instruction = Instruction::Sub(Sub::new(
+                            Operand::Immediate(Immediate::Imm8(arch::WORD_SIZE as u8)),
                             Operand::PhysicalRegister(arch::INSTRUCTION_STACK_POINTER),
                         ));
-                        let insertion = Insertion::new(position + 1usize, instruction);
+                        let insertion = Insertion::new(position, instruction);
                         self.patching.add_update(Update::Insertion(insertion));
-
-                        // Adjust number of arguments
-                        let parameters: Vec<_> = call
-                            .get_parameters()
-                            .take(arch::NUM_PARAM_REGS)
-                            .cloned()
-                            .collect();
-                        call.set_parameters(parameters.into_iter());
                     }
+
+                    // Push paramter onto stack in reverse order
+                    for parameter in call.get_parameters().skip(arch::NUM_PARAM_REGS).rev() {
+                        let instruction = Instruction::Push(Push::new(parameter.clone()));
+                        let insertion = Insertion::new(position, instruction);
+                        self.patching.add_update(Update::Insertion(insertion));
+                    }
+
+                    // Clean up of stack
+                    let instruction = Instruction::Add(Add::new(
+                        Operand::Immediate(Immediate::Imm32(
+                            (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u32,
+                        )),
+                        Operand::PhysicalRegister(arch::INSTRUCTION_STACK_POINTER),
+                    ));
+                    let insertion = Insertion::new(position + 1usize, instruction);
+                    self.patching.add_update(Update::Insertion(insertion));
+
+                    // Adjust number of arguments
+                    let parameters: Vec<_> = call
+                        .get_parameters()
+                        .take(arch::NUM_PARAM_REGS)
+                        .cloned()
+                        .collect();
+                    call.set_parameters(parameters.into_iter());
                 }
             }
-
-            // Re-add all functions
-            let unique = updated_lowered_functions.insert(function);
-            assert!(unique);
         }
-        jit.lowered_functions = updated_lowered_functions;
     }
 
-    fn simplify_jumps(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        for function in jit.lowered_functions.iter() {
-            if function.is_external() {
-                continue;
-            }
+    fn simplify_jumps(&mut self, jit: &mut JITCompiler<Alloc, Asm>, function: &mut Function) {
+        let function_idx = function.get_idx();
+        let def_uses = jit.def_uses.get(&function.get_idx()).unwrap();
+        for basic_block in function.basic_blocks() {
+            let basic_block_id = basic_block.get_id();
+            let mut instruction_iter = basic_block.instructions().peekable();
+            while let Some(instruction) = instruction_iter.next() {
+                let instruction_idx = instruction.get_idx();
+                let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-            let mut stale_virt_regs = BTreeSet::new();
+                // Found cmp intruction
+                if let Instruction::Cmp(cmp) = instruction {
+                    // Found a following jmp instruction
+                    if let Some(Instruction::Jmp(jmp)) = instruction_iter.peek() {
+                        let next_instruction_idx = jmp.get_idx();
+                        let next_position =
+                            Position::new(function_idx, basic_block_id, next_instruction_idx);
 
-            let function_idx = function.get_idx();
-            let def_uses = jit.def_uses.get(&function.get_idx()).unwrap();
-            for basic_block in function.basic_blocks() {
-                let basic_block_id = basic_block.get_id();
-                let mut instruction_iter = basic_block.instructions().peekable();
-                while let Some(instruction) = instruction_iter.next() {
-                    let instruction_idx = instruction.get_idx();
-                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                        // Found cmp instruction with destination operand
+                        if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
+                            let mut uses = def_uses.get_uses(dst);
+                            // Found cmp instruction with destination operand and uses
+                            if let Some(next_use) = uses.next() {
+                                // Found exclusive cmp/jmp pair
+                                if *next_use == next_position && uses.next() == None {
+                                    // Replace cmp instruction
+                                    let updated_cmp = Instruction::Cmp(Cmp::new(
+                                        cmp.get_left_src().clone(),
+                                        cmp.get_right_src().clone(),
+                                        None,
+                                        *cmp.get_predicate(),
+                                    ));
+                                    self.patching.add_update(Update::Replacement(
+                                        Replacement::new(position, updated_cmp),
+                                    ));
 
-                    // Found cmp intruction
-                    if let Instruction::Cmp(cmp) = instruction {
-                        // Found a following jmp instruction
-                        if let Some(Instruction::Jmp(jmp)) = instruction_iter.peek() {
-                            let next_instruction_idx = jmp.get_idx();
-                            let next_position =
-                                Position::new(function_idx, basic_block_id, next_instruction_idx);
+                                    // Replace jmp instruction
+                                    let updated_jmp = Instruction::Jmp(Jmp::new_conditional(
+                                        jmp.get_target().clone(),
+                                        None,
+                                        *cmp.get_predicate(),
+                                    ));
+                                    self.patching.add_update(Update::Replacement(
+                                        Replacement::new(next_position, updated_jmp),
+                                    ));
 
-                            // Found cmp instruction with destination operand
-                            if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
-                                let mut uses = def_uses.get_uses(dst);
-                                // Found cmp instruction with destination operand and uses
-                                if let Some(next_use) = uses.next() {
-                                    // Found exclusive cmp/jmp pair
-                                    if *next_use == next_position && uses.next() == None {
-                                        // Replace cmp instruction
-                                        let updated_cmp = Instruction::Cmp(Cmp::new(
-                                            cmp.get_left_src().clone(),
-                                            cmp.get_right_src().clone(),
-                                            None,
-                                            *cmp.get_predicate(),
-                                        ));
-                                        self.patching.add_update(Update::Replacement(
-                                            Replacement::new(position, updated_cmp),
-                                        ));
-
-                                        // Replace jmp instruction
-                                        let updated_jmp = Instruction::Jmp(Jmp::new_conditional(
-                                            jmp.get_target().clone(),
-                                            None,
-                                            *cmp.get_predicate(),
-                                        ));
-                                        self.patching.add_update(Update::Replacement(
-                                            Replacement::new(next_position, updated_jmp),
-                                        ));
-
-                                        stale_virt_regs.insert(dst.clone());
-                                    }
+                                    self.stale_virt_regs.insert(dst.clone());
                                 }
                             }
                         }
                     }
                 }
             }
-
-            self.stale_virt_regs
-                .insert(function.get_idx(), stale_virt_regs);
         }
     }
 
-    fn cleanup_stale_virt_regs(&self, jit: &mut JITCompiler<Alloc, Asm>) {
-        let mut updated_lowered_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            if function.is_external() {
-                updated_lowered_functions.insert(function);
-                continue;
-            }
-
-            let stale_virt_regs = self.stale_virt_regs.get(&function.get_idx()).unwrap();
-            for stale_virt_reg in stale_virt_regs {
-                function.free_virtual_register(stale_virt_reg);
-            }
-
-            // Re-add all functions
-            let unique = updated_lowered_functions.insert(function);
-            assert!(unique);
+    fn cleanup_stale_virt_regs(&self, function: &mut Function) {
+        for stale_virt_reg in self.stale_virt_regs.iter() {
+            function.free_virtual_register(&stale_virt_reg);
         }
-        jit.lowered_functions = updated_lowered_functions;
     }
 }
 
@@ -226,21 +192,48 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_idx = match &target {
+            PassTarget::Lowered(function_idx) => function_idx,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::PreSimplification
+            ),
+        };
+        let mut function = jit.lowered_functions.take(function_idx).unwrap();
 
-        log::info!("Running {}", PassIdentifier::PreSimplification);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            jit.lowered_functions.insert(function);
+            return Ok(target);
+        }
 
-        log::debug!("Move additional parameters to the stack");
-        self.move_additional_params_to_stack(jit);
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::PreSimplification,
+            function.identifier()
+        );
 
-        log::debug!("Simplify jumps");
-        self.simplify_jumps(jit);
+        log::trace!("Move additional parameters to the stack");
+        self.move_additional_params_to_stack(jit, &mut function);
 
-        log::debug!("Apply prior updates");
-        self.patching.apply_updates(jit);
+        log::trace!("Simplify jumps");
+        self.simplify_jumps(jit, &mut function);
 
-        log::debug!("Remove now unused virtual registers");
-        self.cleanup_stale_virt_regs(jit);
+        log::trace!("Apply prior updates");
+        self.patching.apply_updates(jit, &mut function);
+
+        log::trace!("Remove now unused virtual registers");
+        self.cleanup_stale_virt_regs(&mut function);
+
+        // Re-add function
+        let unique = jit.lowered_functions.insert(function);
+        assert!(unique);
+
+        // Reset internal function-related state
+        self.patching = Patching::new();
+        self.stale_virt_regs.clear();
 
         Ok(target)
     }

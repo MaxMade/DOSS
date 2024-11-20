@@ -49,61 +49,71 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_idx = match &target {
+            PassTarget::Lowered(function_idx) => function_idx,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::DCE
+            ),
+        };
+        let mut function = jit.lowered_functions.take(function_idx).unwrap();
 
-        let mut updated_lowered_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            if function.is_external() {
-                updated_lowered_functions.insert(function);
-                continue;
-            }
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            jit.lowered_functions.insert(function);
+            return Ok(target);
+        }
 
-            log::debug!("Running DCE pass on function '{}'", function.identifier());
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::DCE,
+            function.identifier()
+        );
 
-            // Get control-flow graph
-            let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+        // Get control-flow graph
+        let cfg = jit.cfgs.get(&function_idx).unwrap();
 
-            // Iterate over every basic block of function
-            let mut dead_basic_block_ids = BTreeSet::new();
-            for basic_block in function.regular_basic_blocks() {
-                let mut reached_basic_blocks = BTreeSet::new();
+        // Iterate over every basic block of function
+        let mut dead_basic_block_ids = BTreeSet::new();
+        for basic_block in function.regular_basic_blocks() {
+            let mut reached_basic_blocks = BTreeSet::new();
 
-                // Add first basic block to working list
-                let mut working_list = Vec::new();
-                working_list.push(basic_block.get_id());
-                reached_basic_blocks.insert(basic_block.get_id());
+            // Add first basic block to working list
+            let mut working_list = Vec::new();
+            working_list.push(basic_block.get_id());
+            reached_basic_blocks.insert(basic_block.get_id());
 
-                // Iterate till fixed point is reached
-                while let Some(next) = working_list.pop() {
-                    // TODO: Optimize fixed point algorithm using already gathered information
-                    // about dead basic blocks
+            // Iterate till fixed point is reached
+            while let Some(next) = working_list.pop() {
+                // TODO: Optimize fixed point algorithm using already gathered information
+                // about dead basic blocks
 
-                    // Update reached basic blocks and add predecessor(s) to working list if necessary
-                    for predecessor in cfg.get_predecessors(next) {
-                        if reached_basic_blocks.insert(*predecessor) {
-                            working_list.push(*predecessor);
-                        }
+                // Update reached basic blocks and add predecessor(s) to working list if necessary
+                for predecessor in cfg.get_predecessors(next) {
+                    if reached_basic_blocks.insert(*predecessor) {
+                        working_list.push(*predecessor);
                     }
                 }
-
-                // Check if reached basic blocks contains entry basic block
-                if !reached_basic_blocks.contains(&basic_block::BasicBlock::ENTRY.get_id()) {
-                    // If not, mark all basic blocks as dead
-                    dead_basic_block_ids.extend(reached_basic_blocks.into_iter());
-                }
             }
 
-            // Remove all dead basic blocks
-            for basic_block_id in dead_basic_block_ids {
-                log::trace!("Removing {}", basic_block_id);
-                function.remove_basic_block(basic_block_id);
+            // Check if reached basic blocks contains entry basic block
+            if !reached_basic_blocks.contains(&basic_block::BasicBlock::ENTRY.get_id()) {
+                // If not, mark all basic blocks as dead
+                dead_basic_block_ids.extend(reached_basic_blocks.into_iter());
             }
-
-            // Re-add all functions
-            let unique = updated_lowered_functions.insert(function);
-            assert!(unique);
         }
-        jit.lowered_functions = updated_lowered_functions;
+
+        // Remove all dead basic blocks
+        for basic_block_id in dead_basic_block_ids {
+            log::trace!("Removing {}", basic_block_id);
+            function.remove_basic_block(basic_block_id);
+        }
+
+        // Re-add function
+        let unique = jit.lowered_functions.insert(function);
+        assert!(unique);
 
         Ok(target)
     }

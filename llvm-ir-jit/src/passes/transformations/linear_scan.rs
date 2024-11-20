@@ -10,7 +10,6 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::BTreeMap;
 use alloc::collections::VecDeque;
 use alloc::vec;
@@ -21,7 +20,6 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
 use crate::lowered::function::Function;
-use crate::lowered::function::FunctionIndex;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::mov::Mov;
@@ -287,7 +285,7 @@ impl Ord for Interval {
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
 pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    intervals: BTreeMap<FunctionIndex, Vec<Interval>>,
+    intervals: Vec<Interval>,
     patching: Patching,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
@@ -297,7 +295,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     /// Create a new instance of the linear scan pass.
     pub fn new() -> Self {
         Self {
-            intervals: BTreeMap::new(),
+            intervals: Vec::new(),
             patching: Patching::new(),
             allocator: PhantomData,
             assembler: PhantomData,
@@ -827,17 +825,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             inactive
         );
 
-        let mut intervals = Vec::new();
-        intervals.extend(active.into_iter());
-        intervals.extend(handled.into_iter());
-        self.intervals.insert(func.get_idx(), intervals);
+        self.intervals.extend(active.into_iter());
+        self.intervals.extend(handled.into_iter());
     }
 
     #[allow(unused_labels)]
     fn resolve_ssa(&mut self, func: &mut Function) {
         // Collect physcial register for each PHI destination operand
         let mut phi_dst_operands = Vec::new();
-        let intervals = self.intervals.get(&func.get_idx()).unwrap();
         for successor in func.basic_blocks() {
             for phi in successor.phi() {
                 phi_dst_operands.push(phi.get_dst().clone());
@@ -858,7 +853,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 let tmp = Operand::LocalVariable(phi_spill_slots.get(&dst).unwrap().clone());
 
                 // Find physical register for dst
-                let dst = intervals
+                let dst = self
+                    .intervals
                     .iter()
                     .find(|interval| {
                         matches!(&dst, Operand::VirtualRegister(dst) if *dst == interval.virt_reg)
@@ -873,7 +869,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
 
                     let src = match src {
                         Operand::VirtualRegister(src_virt) => {
-                            let src_phys = intervals
+                            let src_phys = self
+                                .intervals
                                 .iter()
                                 .find(|interval| {
                                     *src_virt == interval.virt_reg
@@ -910,7 +907,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         for virt_reg in func.virtual_registers() {
             virt_to_phys.insert(virt_reg.clone(), Vec::new());
         }
-        for interval in self.intervals.get(&func.get_idx()).unwrap().iter() {
+        for interval in self.intervals.iter() {
             let virt_reg = &interval.virt_reg;
             let phys_reg: PhysicalRegister = match interval.phys_reg.as_ref() {
                 Some(phys_reg) => *phys_reg,
@@ -1022,31 +1019,22 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         }
     }
 
-    fn update_lifetimes(&self, jit: &mut JITCompiler<Alloc, Asm>) {
-        let mut lifetimes_per_function = BTreeMap::new();
-        // Iterate over every function
-        for function_identifier in jit.lifetimes.keys() {
-            let mut lifetimes = Lifetimes::new();
+    fn update_lifetimes(&mut self, jit: &mut JITCompiler<Alloc, Asm>, function: &mut Function) {
+        let mut lifetimes = Lifetimes::new();
 
-            // Iterate over every interval associated with the function
-            let intervals = self.intervals.get(function_identifier).unwrap();
-            for interval in intervals {
-                let mut lifetime = interval.lifetime.clone();
-                lifetime.set_operand(Operand::PhysicalRegister(interval.phys_reg.unwrap()));
-                lifetimes.add_lifetime(lifetime);
-            }
-
-            lifetimes_per_function.insert(function_identifier.clone(), lifetimes);
+        // Iterate over every interval associated with the function
+        while let Some(interval) = self.intervals.pop() {
+            let mut lifetime = interval.lifetime.clone();
+            lifetime.set_operand(Operand::PhysicalRegister(interval.phys_reg.unwrap()));
+            lifetimes.add_lifetime(lifetime);
         }
 
-        jit.lifetimes = lifetimes_per_function;
+        jit.lifetimes.insert(function.get_idx(), lifetimes);
     }
 
-    fn insert_spill_moves(&mut self, func: &mut Function) {
-        let intervals = self.intervals.get(&func.get_idx()).unwrap();
-
+    fn insert_spill_moves(&mut self) {
         // Iterate over intervals and check for spill-slots
-        for interval in intervals.iter() {
+        for interval in self.intervals.iter() {
             let phys_reg = interval.phys_reg.unwrap();
 
             if let Some(spill_slot) = &interval.move_to_mem {
@@ -1113,64 +1101,83 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::RegisterAllocation
+            ),
+        };
+        let mut function = jit.lowered_functions.take(function_index).unwrap();
 
-        log::trace!("Perform Linear Scan Algorithm");
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::RegisterAllocation,
+            function.identifier()
+        );
 
-        // Step 1: Run Linear Scan on every function
-        let mut updated_lowered_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            if function.is_external() {
-                updated_lowered_functions.insert(function);
-                continue;
-            }
-
-            // Step 1.1: Run linear scan
-            log::debug!("Running Linear Scan on \"{}\"", function.identifier());
-            let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
-            self.linear_scan(lifetimes, &mut function);
-
-            // Step 1.2: Assign physical registers
-            log::debug!(
-                "Assign allocated physical register to \"{}\"",
-                function.identifier()
-            );
-            self.assign_phys_reg(&mut function);
-
-            // Step 1.3: Add movs to resolve SSA form
-            log::debug!(
-                "Add movs to resolve SSA form of \"{}\"",
-                function.identifier()
-            );
-            self.resolve_ssa(&mut function);
-
-            // Step 1.4: Add movs operations
-            log::debug!(
-                "Insert required moves for spill operation in \"{}\"",
-                function.identifier()
-            );
-            self.insert_spill_moves(&mut function);
-
-            // Step 1.5: Remove all phi instructions
-            log::debug!(
-                "Remove all PHI functions to resolve SSA form of \"{}\"",
-                function.identifier()
-            );
-            self.remove_phis(&mut function);
-
-            // Re-add all functions
-            let unique = updated_lowered_functions.insert(function);
-            assert!(unique);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            jit.lowered_functions.insert(function);
+            return Ok(target);
         }
-        jit.lowered_functions = updated_lowered_functions;
 
+        //
+        // Step 1: Run Linear Scan on every function
+        //
+
+        // Step 1.1: Run linear scan
+        log::trace!("Running Linear Scan on \"{}\"", function.identifier());
+        let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
+        self.linear_scan(lifetimes, &mut function);
+
+        // Step 1.2: Assign physical registers
+        log::trace!(
+            "Assign allocated physical register to \"{}\"",
+            function.identifier()
+        );
+        self.assign_phys_reg(&mut function);
+
+        // Step 1.3: Add movs to resolve SSA form
+        log::trace!(
+            "Add movs to resolve SSA form of \"{}\"",
+            function.identifier()
+        );
+        self.resolve_ssa(&mut function);
+
+        // Step 1.4: Add movs operations
+        log::trace!(
+            "Insert required moves for spill operation in \"{}\"",
+            function.identifier()
+        );
+        self.insert_spill_moves();
+
+        // Step 1.5: Remove all phi instructions
+        log::trace!(
+            "Remove all PHI functions to resolve SSA form of \"{}\"",
+            function.identifier()
+        );
+        self.remove_phis(&mut function);
+
+        //
         // Step 2: Use physical register in lifetime information
-        log::debug!("Set phsycial registers in lifetime analysis");
-        self.update_lifetimes(jit);
+        //
+        log::trace!("Set phsycial registers in lifetime analysis");
+        self.update_lifetimes(jit, &mut function);
 
+        //
         // Step 3: Apply updates
-        log::debug!("Apply updates to finialize linear scan");
-        self.patching.apply_updates(jit);
+        //
+        log::trace!("Apply updates to finialize linear scan");
+        self.patching.apply_updates(jit, &mut function);
+
+        //
+        // Step 4: Re-add function
+        //
+        let unique = jit.lowered_functions.insert(function);
+        assert!(unique);
 
         Ok(target)
     }

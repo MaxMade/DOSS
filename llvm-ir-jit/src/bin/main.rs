@@ -11,7 +11,6 @@ use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
 use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
 use llvm_ir_jit::jit::JITCompiler;
 use llvm_ir_jit::passes::manager::PassManager;
-use llvm_ir_jit::passes::pass::PassTarget;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -161,12 +160,24 @@ fn main() -> process::ExitCode {
     let mut args = std::vec![cli.file];
     args.extend_from_slice(&cli.args[..]);
 
-    // Run passes
-    let main = PassTarget::Bitcode("main".to_string());
-    if let Err(error) = pass_manager.run_passes(main, &mut jit) {
-        eprintln!("Pass failed: {}", error);
-        return process::ExitCode::FAILURE;
-    }
+    // Prepare JIT
+    let dry_run = cli.dry_run;
+    let exit_code = match dry_run {
+        true => match jit.dry_run(&mut pass_manager) {
+            Ok(_) => process::ExitCode::from(ExitCode::SUCCESS),
+            Err(err) => {
+                log::error!("Unable to perform dry run: {}", err);
+                process::ExitCode::from(ExitCode::FAILURE)
+            }
+        },
+        false => match jit.run(&mut pass_manager, args.iter().map(|arg| arg.as_str())) {
+            Ok(exit_code) => ExitCode::from(exit_code as u8),
+            Err(err) => {
+                log::error!("Unable to invoke JIT compiler: {}", err);
+                process::ExitCode::from(ExitCode::FAILURE)
+            }
+        },
+    };
 
     // Dump lowered code (if necessary)
     if let Some(file_name) = cli.dump_lowered_code {
@@ -281,19 +292,6 @@ fn main() -> process::ExitCode {
         let mut file = WriteAdapter(file);
         jit.dump_asm(&mut file);
     }
-
-    // Prepare JIT
-    let dry_run = cli.dry_run;
-    let exit_code = match dry_run {
-        true => process::ExitCode::SUCCESS,
-        false => match jit.run(args.iter().map(|arg| arg.as_str())) {
-            Ok(exit_code) => ExitCode::from(exit_code as u8),
-            Err(err) => {
-                log::error!("Unable to invoke JIT compiler: {}", err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        },
-    };
 
     // Dump ELF (if necessary)
     if let Some(elf) = cli.dump_elf {
