@@ -166,7 +166,7 @@ impl Lifetimes {
     pub fn is_alive(&self, operand: &Operand, position: &Position) -> bool {
         match operand {
             Operand::LocalSymbol(_) => panic!(),
-            Operand::GlobalSymbol(_) => panic!(),
+            Operand::VariableSymbol(_) => panic!(),
             Operand::FunctionSymbol(_) => panic!(),
             Operand::Label(_) => panic!(),
             Operand::Immediate(_) => panic!(),
