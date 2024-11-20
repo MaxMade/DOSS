@@ -139,79 +139,91 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::CFG
+            ),
+        };
+        let function = jit.lowered_functions.get(function_index).unwrap();
 
-        for func in &jit.lowered_functions {
-            if func.is_external() {
-                continue;
-            }
-
-            log::debug!("Running CFG pass on function '{}'", func.identifier());
-
-            // Create an empty CFG
-            let mut cfg = CFG::new();
-
-            // Create lookup map from Label to BasicBlockID
-            let mut label_to_basic_block_id = BTreeMap::new();
-            for basic_block in func.regular_basic_blocks() {
-                let label = basic_block.label();
-
-                log::trace!("{}: {}", basic_block.get_id(), label);
-                label_to_basic_block_id.insert(label, basic_block.get_id());
-            }
-
-            let mut basic_blocks_iter = func.regular_basic_blocks().peekable();
-            while let Some(bb) = basic_blocks_iter.next() {
-                let from_bb_id = bb.get_id();
-
-                match bb.terminator() {
-                    Some(Instruction::Jmp(jmp)) => {
-                        if let Operand::Label(label) = jmp.get_target() {
-                            let to_bb_id = *label_to_basic_block_id.get(&label).unwrap();
-                            log::trace!("{} -> {}", from_bb_id, to_bb_id);
-                            cfg.add_edge(from_bb_id, to_bb_id);
-                        };
-
-                        if let Some(_) = &jmp.get_predicate() {
-                            let next_bb = basic_blocks_iter.peek().unwrap();
-                            let to_bb_id = next_bb.get_id();
-                            log::trace!("{} -> {}", from_bb_id, to_bb_id);
-                            cfg.add_edge(from_bb_id, to_bb_id);
-                        }
-                    }
-
-                    Some(Instruction::Ret(_)) => {
-                        log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
-                        cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
-                    }
-                    Some(Instruction::Unreachable(_)) => {
-                        log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
-                        cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
-                    }
-                    Some(instr) => panic!(
-                        "Expected terminator as last instruction of a basic block (Got: {})",
-                        instr
-                    ),
-                    None => panic!("Expected non-empty basic block"),
-                }
-            }
-
-            if let Some(bb) = func.regular_basic_blocks().next() {
-                log::trace!("{} -> {}", BasicBlock::ENTRY.get_id(), bb.get_id());
-                cfg.add_edge(BasicBlock::ENTRY.get_id(), bb.get_id());
-            }
-
-            // Add mandatory edge from ENTRY to EXIT
-            log::trace!(
-                "{} -> {}",
-                BasicBlock::ENTRY.get_id(),
-                BasicBlock::EXIT.get_id()
-            );
-            cfg.add_edge(BasicBlock::ENTRY.get_id(), BasicBlock::EXIT.get_id());
-
-            // Add CFG to JIT
-            jit.cfgs.insert(func.get_idx(), cfg);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            return Ok(target);
         }
+
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::CFG,
+            function.identifier()
+        );
+
+        // Create an empty CFG
+        let mut cfg = CFG::new();
+
+        // Create lookup map from Label to BasicBlockID
+        let mut label_to_basic_block_id = BTreeMap::new();
+        for basic_block in function.regular_basic_blocks() {
+            let label = basic_block.label();
+
+            log::trace!("{}: {}", basic_block.get_id(), label);
+            label_to_basic_block_id.insert(label, basic_block.get_id());
+        }
+
+        let mut basic_blocks_iter = function.regular_basic_blocks().peekable();
+        while let Some(bb) = basic_blocks_iter.next() {
+            let from_bb_id = bb.get_id();
+
+            match bb.terminator() {
+                Some(Instruction::Jmp(jmp)) => {
+                    if let Operand::Label(label) = jmp.get_target() {
+                        let to_bb_id = *label_to_basic_block_id.get(&label).unwrap();
+                        log::trace!("{} -> {}", from_bb_id, to_bb_id);
+                        cfg.add_edge(from_bb_id, to_bb_id);
+                    };
+
+                    if let Some(_) = &jmp.get_predicate() {
+                        let next_bb = basic_blocks_iter.peek().unwrap();
+                        let to_bb_id = next_bb.get_id();
+                        log::trace!("{} -> {}", from_bb_id, to_bb_id);
+                        cfg.add_edge(from_bb_id, to_bb_id);
+                    }
+                }
+
+                Some(Instruction::Ret(_)) => {
+                    log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
+                    cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
+                }
+                Some(Instruction::Unreachable(_)) => {
+                    log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
+                    cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
+                }
+                Some(instr) => panic!(
+                    "Expected terminator as last instruction of a basic block (Got: {})",
+                    instr
+                ),
+                None => panic!("Expected non-empty basic block"),
+            }
+        }
+
+        if let Some(bb) = function.regular_basic_blocks().next() {
+            log::trace!("{} -> {}", BasicBlock::ENTRY.get_id(), bb.get_id());
+            cfg.add_edge(BasicBlock::ENTRY.get_id(), bb.get_id());
+        }
+
+        // Add mandatory edge from ENTRY to EXIT
+        log::trace!(
+            "{} -> {}",
+            BasicBlock::ENTRY.get_id(),
+            BasicBlock::EXIT.get_id()
+        );
+        cfg.add_edge(BasicBlock::ENTRY.get_id(), BasicBlock::EXIT.get_id());
+
+        // Add CFG to JIT
+        jit.cfgs.insert(function.get_idx(), cfg);
 
         return Ok(target);
     }

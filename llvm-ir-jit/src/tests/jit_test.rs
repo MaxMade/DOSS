@@ -2,7 +2,6 @@
 
 extern crate std;
 
-use alloc::string::ToString;
 use std::fs;
 use std::path::Path;
 use std::string::String;
@@ -12,7 +11,6 @@ use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::jit::JITCompiler;
 use crate::passes::manager::PassManager;
-use crate::passes::pass::PassTarget;
 use crate::tests::common;
 
 type UserspaceJITCompiler =
@@ -76,17 +74,11 @@ macro_rules! jit {
             // Initialize pass manager
             let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");
 
-            // Run passes
-            let pass_target = PassTarget::Bitcode("main".to_string());
-            pass_manager
-                .run_passes(pass_target, &mut jit)
-                .expect("Unable to run JIT");
-
             // Run JIT
             let args: &[&str] = $args;
             let mut args: Vec<&str> = Vec::from(args);
             args.insert(0, "test");
-            let result = jit.run(args.iter().map(|arg| *arg));
+            let result = jit.run(&mut pass_manager, args.iter().map(|arg| *arg));
             match result {
                 Ok(code) => assert!(code as u8 == $exit_value),
                 Err(error) => panic!("Unable to execute JIT: {}", error),

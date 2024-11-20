@@ -568,119 +568,320 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::Lifetime
+            ),
+        };
+        let function = jit.lowered_functions.get(function_index).unwrap();
 
-        for func in &jit.lowered_functions {
-            if func.is_external() {
-                continue;
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            return Ok(target);
+        }
+
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::Lifetime,
+            function.identifier()
+        );
+
+        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+        let loops = jit.loops.get(&function.get_idx()).unwrap();
+
+        // Prepare sets
+        let mut intervals = BTreeSet::new();
+        for virt_register in function.virtual_registers() {
+            let mut lifetime = Lifetime::new(Operand::VirtualRegister(virt_register.clone()));
+            if function
+                .get_pos_of_virt_parameter(virt_register.clone())
+                .is_some()
+            {
+                let position = Position::new(
+                    function.get_idx(),
+                    BasicBlock::ENTRY.get_id(),
+                    InstructionIndex::new(1),
+                );
+                lifetime.add_access(position);
+            }
+            intervals.insert(lifetime);
+        }
+
+        let mut live_in: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> = BTreeMap::new();
+        for basic_block in function.basic_blocks() {
+            live_in.insert(basic_block.get_id(), BTreeSet::new());
+        }
+
+        // Calculate lifetimes
+
+        // Iterate over all basic block in reverse order
+        for basic_block in function.regular_basic_blocks().rev() {
+            // Step 1:
+            //
+            // The initial set of virtual registers that are live at the end of block b is the
+            // union of all registers live at the beginning of the successors of b.
+            let mut live = BTreeSet::new();
+            if let Some(successors) = cfg.successors.get(&basic_block.get_id()) {
+                for successor in successors.iter() {
+                    let live_in = live_in.get(successor).unwrap();
+                    live.extend(live_in.iter().cloned());
+                }
+            }
+            if log::log_enabled!(log::Level::Trace) {
+                log::trace!(
+                    "Step 1 for {}: Initial live set: [{}]",
+                    basic_block.get_id(),
+                    live.iter()
+                        .map(|reg| reg.to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
             }
 
-            log::debug!("Running Lifetime pass on function '{}'", func.identifier());
+            // Step 2:
+            //
+            // The Phi functions of the successors contribute to the initial live set. For each
+            // phi function, the input operand corresponding to `basic block` is added to the
+            // live set.
+            //
+            // XXX: If a branch is not taken, an additional basic block with an JMP instruction to
+            // the subsequent basic block is inserted. This breaks the original others
+            // assumption of phi functions. Thus, a work-around is used...
+            let label = basic_block.label();
+            for basic_block in function.regular_basic_blocks() {
+                for phi in basic_block.phi() {
+                    for (src_label, src_operand) in phi.get_srcs() {
+                        if src_label == label {
+                            match src_operand {
+                                Operand::VirtualRegister(src_virt_reg)
+                                | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                                    virt_reg: src_virt_reg,
+                                    size: _,
+                                }) => {
+                                    let mut interval = intervals
+                                        .take(&Operand::VirtualRegister(src_virt_reg.clone()))
+                                        .unwrap();
+                                    let position = Position::new(
+                                        function.get_idx(),
+                                        basic_block.get_id(),
+                                        phi.get_idx(),
+                                    );
+                                    interval.add_access(position);
+                                    intervals.insert(interval);
 
-            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
-            let loops = jit.loops.get(&func.get_idx()).unwrap();
-
-            // Prepare sets
-            let mut intervals = BTreeSet::new();
-            for virt_register in func.virtual_registers() {
-                let mut lifetime = Lifetime::new(Operand::VirtualRegister(virt_register.clone()));
-                if func
-                    .get_pos_of_virt_parameter(virt_register.clone())
-                    .is_some()
-                {
-                    let position = Position::new(
-                        func.get_idx(),
-                        BasicBlock::ENTRY.get_id(),
-                        InstructionIndex::new(1),
-                    );
-                    lifetime.add_access(position);
-                }
-                intervals.insert(lifetime);
-            }
-
-            let mut live_in: BTreeMap<BasicBlockID, BTreeSet<VirtualRegister>> = BTreeMap::new();
-            for basic_block in func.basic_blocks() {
-                live_in.insert(basic_block.get_id(), BTreeSet::new());
-            }
-
-            // Calculate lifetimes
-
-            // Iterate over all basic block in reverse order
-            for basic_block in func.regular_basic_blocks().rev() {
-                // Step 1:
-                //
-                // The initial set of virtual registers that are live at the end of block b is the
-                // union of all registers live at the beginning of the successors of b.
-                let mut live = BTreeSet::new();
-                if let Some(successors) = cfg.successors.get(&basic_block.get_id()) {
-                    for successor in successors.iter() {
-                        let live_in = live_in.get(successor).unwrap();
-                        live.extend(live_in.iter().cloned());
-                    }
-                }
-                if log::log_enabled!(log::Level::Trace) {
-                    log::trace!(
-                        "Step 1 for {}: Initial live set: [{}]",
-                        basic_block.get_id(),
-                        live.iter()
-                            .map(|reg| reg.to_string())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    );
-                }
-
-                // Step 2:
-                //
-                // The Phi functions of the successors contribute to the initial live set. For each
-                // phi function, the input operand corresponding to `basic block` is added to the
-                // live set.
-                //
-                // XXX: If a branch is not taken, an additional basic block with an JMP instruction to
-                // the subsequent basic block is inserted. This breaks the original others
-                // assumption of phi functions. Thus, a work-around is used...
-                let label = basic_block.label();
-                for basic_block in func.regular_basic_blocks() {
-                    for phi in basic_block.phi() {
-                        for (src_label, src_operand) in phi.get_srcs() {
-                            if src_label == label {
-                                match src_operand {
-                                    Operand::VirtualRegister(src_virt_reg)
-                                    | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
-                                        virt_reg: src_virt_reg,
-                                        size: _,
-                                    }) => {
-                                        let mut interval = intervals
-                                            .take(&Operand::VirtualRegister(src_virt_reg.clone()))
-                                            .unwrap();
-                                        let position = Position::new(
-                                            func.get_idx(),
-                                            basic_block.get_id(),
-                                            phi.get_idx(),
-                                        );
-                                        interval.add_access(position);
-                                        intervals.insert(interval);
-
-                                        live.insert(src_virt_reg.clone());
-                                        log::trace!(
-                                            "Step 2 for {}: Added {} to live in set",
-                                            basic_block.get_id(),
-                                            src_virt_reg
-                                        )
-                                    }
-                                    _ => { /* Nothing to do here! */ }
+                                    live.insert(src_virt_reg.clone());
+                                    log::trace!(
+                                        "Step 2 for {}: Added {} to live in set",
+                                        basic_block.get_id(),
+                                        src_virt_reg
+                                    )
                                 }
+                                _ => { /* Nothing to do here! */ }
                             }
                         }
                     }
                 }
+            }
 
-                // Step 3:
-                // For each live register, an initial live range covering the entire block is
-                // added. This live range might be shortened later if the definition of the
-                // register is encountered.
+            // Step 3:
+            // For each live register, an initial live range covering the entire block is
+            // added. This live range might be shortened later if the definition of the
+            // register is encountered.
+            for virt_reg in live.iter() {
+                let from = basic_block.first_position();
+                let to = basic_block.last_position();
+                let range = Range { from, to };
+
+                // Merge ranges
+                let mut interval = intervals
+                    .take(&Operand::VirtualRegister(virt_reg.clone()))
+                    .unwrap();
+                interval.add_range(range);
+                intervals.insert(interval);
+                log::trace!(
+                    "Step 3 for {}: Set interval of {} to {}",
+                    basic_block.get_id(),
+                    virt_reg,
+                    range
+                )
+            }
+
+            // Step 4:
+            //
+            // All operations of `basic_block` are processed in reverse order.
+            for instruction in basic_block.instructions().rev() {
+                // Step 4.1:
+                //
+                // All operations of `basic_block` are processed in reverse order. A definition
+                // of a virtual register (as an output operand), shortens the curent range of
+                // the register’s lifetime interval.
+                log::trace!(
+                    "Step 4.1 for {}: Process definition of virtual registers for {}",
+                    basic_block.get_id(),
+                    instruction
+                );
+                let callback_defintion = |operand: &Operand| {
+                    match operand {
+                        Operand::VirtualRegister(virt_reg) => {
+                            Self::define_register(
+                                &mut live,
+                                &mut intervals,
+                                function,
+                                basic_block,
+                                instruction,
+                                virt_reg,
+                            );
+                        }
+                        Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                            Self::define_register(
+                                &mut live,
+                                &mut intervals,
+                                function,
+                                basic_block,
+                                instruction,
+                                virt_reg_a,
+                            );
+
+                            Self::define_register(
+                                &mut live,
+                                &mut intervals,
+                                function,
+                                basic_block,
+                                instruction,
+                                virt_reg_b,
+                            );
+                        }
+                        _ => { /* Nothing to do here! */ }
+                    }
+                };
+                instruction.for_each_output_operand(callback_defintion);
+
+                // Step 4.2
+                //
+                // All use of a virtual register (as an input operand), adds a new range to the
+                // lifetime interval.
+                log::trace!(
+                    "Step 4.2 for {}: Process use of virtual registers for {}",
+                    basic_block.get_id(),
+                    instruction
+                );
+
+                let mut callback_use = |operand: &Operand| {
+                    match operand {
+                        Operand::VirtualRegister(virt_reg)
+                        | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                            virt_reg,
+                            size: _,
+                        }) => {
+                            Self::use_register(
+                                &mut live,
+                                &mut intervals,
+                                function,
+                                basic_block,
+                                instruction,
+                                virt_reg,
+                            );
+                        }
+                        Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                            Self::use_register(
+                                &mut live,
+                                &mut intervals,
+                                function,
+                                basic_block,
+                                instruction,
+                                virt_reg_a,
+                            );
+
+                            Self::use_register(
+                                &mut live,
+                                &mut intervals,
+                                function,
+                                basic_block,
+                                instruction,
+                                virt_reg_b,
+                            );
+                        }
+                        _ => { /* Nothing to do here! */ }
+                    }
+                };
+                instruction.for_each_input_operand(&mut callback_use);
+
+                let mut callback_indirect_use = |operand: &Operand| {
+                    if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                        virt_reg,
+                        ..
+                    }) = operand
+                    {
+                        Self::use_register(
+                            &mut live,
+                            &mut intervals,
+                            function,
+                            basic_block,
+                            instruction,
+                            virt_reg,
+                        );
+                    }
+                };
+                instruction.for_each_output_operand(&mut callback_indirect_use);
+            }
+
+            // Step 5:
+            //
+            // The output operand of every Phi function is only removed from the set of live
+            // registers.
+            for phi in basic_block.phi() {
+                match phi.get_dst() {
+                    Operand::VirtualRegister(dst)
+                    | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                        virt_reg: dst,
+                        size: _,
+                    }) => {
+                        let mut interval = intervals
+                            .take(&Operand::VirtualRegister(dst.clone()))
+                            .unwrap();
+                        interval.add_access(Position::new(
+                            function.get_idx(),
+                            basic_block.get_id(),
+                            phi.get_idx(),
+                        ));
+                        intervals.insert(interval);
+
+                        live.remove(&dst);
+                        log::trace!(
+                            "Step 5 of {}: Remove {} from live set",
+                            basic_block.get_id(),
+                            dst
+                        );
+                    }
+                    _ => { /* Nothing to do here! */ }
+                }
+            }
+
+            // Step 6:
+            //
+            // When a loop’s end block is processed, the loop header has not been processed.
+            // Therefore, registers that are alive for the entire loop are missing at this
+            // time. These registers are known at the time the loop header is processed: All
+            // registers live at the beginning of the loop header must be live for the entire
+            // loop, because they are defined before the loop and used inside or after it.
+            // Using the property that all blocks of a loop are contiguous in the linear block
+            // order, it is sufficient to add one live range, spanning the entire loop, for
+            // each register that is live at the beginning of the loop header.
+            for natural_loop in loops.natural_loops.iter() {
+                // Skip all irrelevant loops
+                if natural_loop.back_edge().to != basic_block.get_id() {
+                    continue;
+                }
+
                 for virt_reg in live.iter() {
                     let from = basic_block.first_position();
-                    let to = basic_block.last_position();
+                    let to = function
+                        .basic_block_by_id(natural_loop.back_edge().from())
+                        .last_position();
                     let range = Range { from, to };
 
                     // Merge ranges
@@ -689,225 +890,36 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
                         .unwrap();
                     interval.add_range(range);
                     intervals.insert(interval);
+
                     log::trace!(
-                        "Step 3 for {}: Set interval of {} to {}",
+                        "Step 6 of {}: Extend interval of {} to {}",
                         basic_block.get_id(),
                         virt_reg,
                         range
-                    )
-                }
-
-                // Step 4:
-                //
-                // All operations of `basic_block` are processed in reverse order.
-                for instruction in basic_block.instructions().rev() {
-                    // Step 4.1:
-                    //
-                    // All operations of `basic_block` are processed in reverse order. A definition
-                    // of a virtual register (as an output operand), shortens the curent range of
-                    // the register’s lifetime interval.
-                    log::trace!(
-                        "Step 4.1 for {}: Process definition of virtual registers for {}",
-                        basic_block.get_id(),
-                        instruction
                     );
-                    let callback_defintion = |operand: &Operand| {
-                        match operand {
-                            Operand::VirtualRegister(virt_reg) => {
-                                Self::define_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    virt_reg,
-                                );
-                            }
-                            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                Self::define_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    virt_reg_a,
-                                );
-
-                                Self::define_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    virt_reg_b,
-                                );
-                            }
-                            _ => { /* Nothing to do here! */ }
-                        }
-                    };
-                    instruction.for_each_output_operand(callback_defintion);
-
-                    // Step 4.2
-                    //
-                    // All use of a virtual register (as an input operand), adds a new range to the
-                    // lifetime interval.
-                    log::trace!(
-                        "Step 4.2 for {}: Process use of virtual registers for {}",
-                        basic_block.get_id(),
-                        instruction
-                    );
-
-                    let mut callback_use = |operand: &Operand| {
-                        match operand {
-                            Operand::VirtualRegister(virt_reg)
-                            | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
-                                virt_reg,
-                                size: _,
-                            }) => {
-                                Self::use_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    virt_reg,
-                                );
-                            }
-                            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                Self::use_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    virt_reg_a,
-                                );
-
-                                Self::use_register(
-                                    &mut live,
-                                    &mut intervals,
-                                    func,
-                                    basic_block,
-                                    instruction,
-                                    virt_reg_b,
-                                );
-                            }
-                            _ => { /* Nothing to do here! */ }
-                        }
-                    };
-                    instruction.for_each_input_operand(&mut callback_use);
-
-                    let mut callback_indirect_use = |operand: &Operand| {
-                        if let Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
-                            virt_reg,
-                            ..
-                        }) = operand
-                        {
-                            Self::use_register(
-                                &mut live,
-                                &mut intervals,
-                                func,
-                                basic_block,
-                                instruction,
-                                virt_reg,
-                            );
-                        }
-                    };
-                    instruction.for_each_output_operand(&mut callback_indirect_use);
-                }
-
-                // Step 5:
-                //
-                // The output operand of every Phi function is only removed from the set of live
-                // registers.
-                for phi in basic_block.phi() {
-                    match phi.get_dst() {
-                        Operand::VirtualRegister(dst)
-                        | Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
-                            virt_reg: dst,
-                            size: _,
-                        }) => {
-                            let mut interval = intervals
-                                .take(&Operand::VirtualRegister(dst.clone()))
-                                .unwrap();
-                            interval.add_access(Position::new(
-                                func.get_idx(),
-                                basic_block.get_id(),
-                                phi.get_idx(),
-                            ));
-                            intervals.insert(interval);
-
-                            live.remove(&dst);
-                            log::trace!(
-                                "Step 5 of {}: Remove {} from live set",
-                                basic_block.get_id(),
-                                dst
-                            );
-                        }
-                        _ => { /* Nothing to do here! */ }
-                    }
-                }
-
-                // Step 6:
-                //
-                // When a loop’s end block is processed, the loop header has not been processed.
-                // Therefore, registers that are alive for the entire loop are missing at this
-                // time. These registers are known at the time the loop header is processed: All
-                // registers live at the beginning of the loop header must be live for the entire
-                // loop, because they are defined before the loop and used inside or after it.
-                // Using the property that all blocks of a loop are contiguous in the linear block
-                // order, it is sufficient to add one live range, spanning the entire loop, for
-                // each register that is live at the beginning of the loop header.
-                for natural_loop in loops.natural_loops.iter() {
-                    // Skip all irrelevant loops
-                    if natural_loop.back_edge().to != basic_block.get_id() {
-                        continue;
-                    }
-
-                    for virt_reg in live.iter() {
-                        let from = basic_block.first_position();
-                        let to = func
-                            .basic_block_by_id(natural_loop.back_edge().from())
-                            .last_position();
-                        let range = Range { from, to };
-
-                        // Merge ranges
-                        let mut interval = intervals
-                            .take(&Operand::VirtualRegister(virt_reg.clone()))
-                            .unwrap();
-                        interval.add_range(range);
-                        intervals.insert(interval);
-
-                        log::trace!(
-                            "Step 6 of {}: Extend interval of {} to {}",
-                            basic_block.get_id(),
-                            virt_reg,
-                            range
-                        );
-                    }
-                }
-
-                // Step 7:
-                //
-                // Finally, the current set of `live` registers is saved in the `live_in` field of
-                // the block.
-                *live_in.get_mut(&basic_block.get_id()).unwrap() = live;
-            }
-
-            if log::log_enabled!(log::Level::Trace) {
-                for interval in intervals.iter() {
-                    for range in interval.ranges() {
-                        log::trace!("{}", range);
-                    }
                 }
             }
 
-            let lifetime = Lifetimes {
-                life_times: intervals,
-            };
-
-            jit.lifetimes.insert(func.get_idx(), lifetime);
+            // Step 7:
+            //
+            // Finally, the current set of `live` registers is saved in the `live_in` field of
+            // the block.
+            *live_in.get_mut(&basic_block.get_id()).unwrap() = live;
         }
+
+        if log::log_enabled!(log::Level::Trace) {
+            for interval in intervals.iter() {
+                for range in interval.ranges() {
+                    log::trace!("{}", range);
+                }
+            }
+        }
+
+        let lifetime = Lifetimes {
+            life_times: intervals,
+        };
+        jit.lifetimes.insert(function.get_idx(), lifetime);
+
         Ok(target)
     }
 }

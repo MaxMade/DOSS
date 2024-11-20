@@ -98,59 +98,68 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::DFS
+            ),
+        };
+        let function = jit.lowered_functions.get(function_index).unwrap();
 
-        for func in jit.lowered_functions.iter() {
-            if func.is_external() {
-                continue;
-            }
-
-            log::debug!("Running DFS pass on function '{}'", func);
-
-            /* Get control flow graph */
-            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
-
-            /* Prepare DFS */
-            let mut list = vec::Vec::with_capacity(cfg.successors.len());
-            let mut table = collections::BTreeMap::new();
-
-            /* Allocate evaluation stack */
-            let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
-            eval_stack.push(BasicBlock::ENTRY.get_id());
-
-            /* Perfom DFS */
-            let mut in_order_num = 0;
-            while let Some(basic_block) = eval_stack.pop() {
-                /* Update result of DFS */
-                list.push(basic_block.clone());
-                table.insert(basic_block.clone(), in_order_num);
-
-                if log::log_enabled!(log::Level::Debug) {
-                    log::debug!(
-                        "Assigned in-order number of DFS to {}: {}",
-                        basic_block,
-                        in_order_num
-                    );
-                }
-
-                /* Increment in-order number */
-                in_order_num += 1;
-
-                /* Add to evaluation stack if necessary */
-                let successors: collections::BTreeSet<_> =
-                    cfg.get_successors(basic_block.clone()).collect();
-                for successor in successors.iter().rev() {
-                    if !table.contains_key(*successor) {
-                        eval_stack.push((*successor).clone());
-                    }
-                }
-            }
-
-            /* Create final result */
-            let dfs = DFS { list, table };
-
-            jit.dfs.insert(func.get_idx(), dfs);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            return Ok(target);
         }
+
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::DOM,
+            function.identifier()
+        );
+
+        /* Get control flow graph */
+        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+
+        /* Prepare DFS */
+        let mut list = vec::Vec::with_capacity(cfg.successors.len());
+        let mut table = collections::BTreeMap::new();
+
+        /* Allocate evaluation stack */
+        let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
+        eval_stack.push(BasicBlock::ENTRY.get_id());
+
+        /* Perfom DFS */
+        let mut in_order_num = 0;
+        while let Some(basic_block) = eval_stack.pop() {
+            /* Update result of DFS */
+            list.push(basic_block.clone());
+            table.insert(basic_block.clone(), in_order_num);
+
+            log::trace!(
+                "Assigned in-order number of DFS to {}: {}",
+                basic_block,
+                in_order_num
+            );
+
+            /* Increment in-order number */
+            in_order_num += 1;
+
+            /* Add to evaluation stack if necessary */
+            let successors: collections::BTreeSet<_> =
+                cfg.get_successors(basic_block.clone()).collect();
+            for successor in successors.iter().rev() {
+                if !table.contains_key(*successor) {
+                    eval_stack.push((*successor).clone());
+                }
+            }
+        }
+
+        /* Create final result */
+        let dfs = DFS { list, table };
+        jit.dfs.insert(function.get_idx(), dfs);
 
         Ok(target)
     }
