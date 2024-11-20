@@ -38,7 +38,7 @@ use crate::lowered::mov::Mov;
 use crate::lowered::mov::MovSx;
 use crate::lowered::mov::MovZx;
 use crate::lowered::mul::Mul;
-use crate::lowered::operand::GlobalSymbol;
+use crate::lowered::operand::GlobalVariable;
 use crate::lowered::operand::Immediate;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::VirtualRegisterIndirect;
@@ -75,7 +75,7 @@ use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 /// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]
 pub struct LoweringPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    global_var_to_global_symbol: BTreeMap<LLVMGlobalVariableRef, GlobalSymbol>,
+    llvm_global_var_to_lir_global_variable: BTreeMap<LLVMGlobalVariableRef, GlobalVariable>,
     function_to_index: BTreeMap<LLVMFunctionRef, FunctionIndex>,
     local_var_to_operand: BTreeMap<LLVMLocalVariableRef, Operand>,
     functions: Vec<Function>,
@@ -88,7 +88,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     /// Create a new `Lowering` pass.
     pub fn new() -> Self {
         Self {
-            global_var_to_global_symbol: BTreeMap::new(),
+            llvm_global_var_to_lir_global_variable: BTreeMap::new(),
             function_to_index: BTreeMap::new(),
             local_var_to_operand: BTreeMap::new(),
             functions: Vec::new(),
@@ -198,10 +198,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 .allocate_virtual_register(arch::WORD_SIZE as u32),
         );
 
-        let global_symbol = match self.global_var_to_global_symbol.get(&global_var) {
-            Some(global_symbol) => {
+        let global_variable = match self.llvm_global_var_to_lir_global_variable.get(&global_var) {
+            Some(global_variable) => {
                 // Fast path: Global symbol already exists
-                Operand::GlobalSymbol(global_symbol.clone())
+                Operand::VariableSymbol(global_variable.clone())
             }
             None => {
                 // Slow path: Cache global symbol
@@ -219,7 +219,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 let constant = global_var.constant;
                 let global = global_var.linkage == LLVMLinkageCode::External;
                 let external = global_var.initializer.is_none();
-                let global_symbol = GlobalSymbol::new(
+                let global_variable = GlobalVariable::new(
                     identifier,
                     size,
                     alignment,
@@ -229,22 +229,28 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                     external,
                 );
 
-                self.global_var_to_global_symbol
-                    .insert(global_var.clone(), global_symbol.clone());
-                Operand::GlobalSymbol(global_symbol)
+                self.llvm_global_var_to_lir_global_variable
+                    .insert(global_var.clone(), global_variable.clone());
+                Operand::VariableSymbol(global_variable)
             }
         };
 
-        let lea = Instruction::Lea(Lea::new(global_symbol, virt_reg.clone(), None, None, None));
+        let lea = Instruction::Lea(Lea::new(
+            global_variable,
+            virt_reg.clone(),
+            None,
+            None,
+            None,
+        ));
         self.curr_function_mut().append_instruction(lea);
         virt_reg
     }
 
     fn resolve_static_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> Operand {
-        match self.global_var_to_global_symbol.get(&global_var) {
-            Some(global_symbol) => {
+        match self.llvm_global_var_to_lir_global_variable.get(&global_var) {
+            Some(global_variable) => {
                 // Fast path: Global symbol already exists
-                return Operand::GlobalSymbol(global_symbol.clone());
+                return Operand::VariableSymbol(global_variable.clone());
             }
             None => {
                 let identifier = global_var.identifier.clone();
@@ -259,7 +265,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 let global = global_var.linkage == LLVMLinkageCode::External;
                 let constant = global_var.constant;
                 let external = global_var.initializer.is_none();
-                let global_symbol = GlobalSymbol::new(
+                let global_variable = GlobalVariable::new(
                     identifier,
                     size,
                     alignment,
@@ -268,10 +274,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                     global,
                     external,
                 );
-                self.global_var_to_global_symbol
-                    .insert(global_var.clone(), global_symbol);
-                let global_symbol = self.global_var_to_global_symbol.get(&global_var).unwrap();
-                return Operand::GlobalSymbol(global_symbol.clone());
+                self.llvm_global_var_to_lir_global_variable
+                    .insert(global_var.clone(), global_variable);
+                let global_variable = self
+                    .llvm_global_var_to_lir_global_variable
+                    .get(&global_var)
+                    .unwrap();
+                return Operand::VariableSymbol(global_variable.clone());
             }
         }
     }
@@ -1483,7 +1492,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                                 self.curr_function_mut().append_instruction(mov);
                                                 dst
                                             }
-                                            Operand::GlobalSymbol(_) => todo!(),
+                                            Operand::VariableSymbol(_) => todo!(),
                                             Operand::FunctionSymbol(_) => todo!(),
                                             Operand::Immediate(_) => todo!(),
                                             Operand::VirtualRegisterIndirect(_) => todo!(),
@@ -1989,7 +1998,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
 
                                     let mut lowered = match src {
-                                        Operand::LocalSymbol(_) | Operand::GlobalSymbol(_) | Operand::FunctionSymbol(_) => {
+                                        Operand::LocalSymbol(_) | Operand::VariableSymbol(_) | Operand::FunctionSymbol(_) => {
                                             Instruction::Lea(Lea::new(src, dst, None, None, None))
                                         }
                                         Operand::Immediate(_) | Operand::VirtualRegister(_) | Operand::PhysicalRegister(_) => {
@@ -2017,7 +2026,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
 
                                     let mut lowered = match src {
-                                        Operand::LocalSymbol(_) | Operand::GlobalSymbol(_) | Operand::FunctionSymbol(_) => {
+                                        Operand::LocalSymbol(_) | Operand::VariableSymbol(_) | Operand::FunctionSymbol(_) => {
                                             Instruction::Lea(Lea::new(src, dst, None, None, None))
                                         }
                                         Operand::Immediate(_) | Operand::VirtualRegister(_) | Operand::PhysicalRegister(_) => {
@@ -2415,7 +2424,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
         //
         log::debug!("Lower global variable to global symbols");
         for global_var in jit.bitcode.global_variables.iter() {
-            if !self.global_var_to_global_symbol.contains_key(global_var) {
+            if !self
+                .llvm_global_var_to_lir_global_variable
+                .contains_key(global_var)
+            {
                 // Create new global variable
                 let identifier = global_var.identifier.clone();
                 let ty = global_var.explicit_ty.clone();
@@ -2429,7 +2441,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                 let constant = global_var.constant;
                 let global = global_var.linkage == LLVMLinkageCode::External;
                 let external = global_var.initializer.is_none();
-                let global_symbol = GlobalSymbol::new(
+                let global_variable = GlobalVariable::new(
                     identifier,
                     size,
                     alignment,
@@ -2439,8 +2451,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     external,
                 );
 
-                self.global_var_to_global_symbol
-                    .insert(global_var.clone(), global_symbol.clone());
+                self.llvm_global_var_to_lir_global_variable
+                    .insert(global_var.clone(), global_variable.clone());
             }
         }
 
@@ -2448,8 +2460,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             jit.add_function(function);
         }
 
-        while let Some((_, global_symbol)) = self.global_var_to_global_symbol.pop_first() {
-            jit.add_global_symbol(global_symbol);
+        while let Some((_, global_variable)) =
+            self.llvm_global_var_to_lir_global_variable.pop_first()
+        {
+            jit.add_global_variable(global_variable);
         }
 
         mem::swap(&mut jit.debug_state, &mut self.debug_state);
