@@ -75,6 +75,7 @@ impl GDBInterface {
     }
 
     /// Register new global variable.
+    #[allow(static_mut_refs)]
     pub fn register_global_symbol(
         &mut self,
         identifier: &str,
@@ -123,6 +124,7 @@ impl GDBInterface {
     }
 
     /// Register new global variable.
+    #[allow(static_mut_refs)]
     pub fn register_function(
         &mut self,
         identifier: &str,
