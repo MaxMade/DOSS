@@ -103,41 +103,51 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::DefUses
+            ),
+        };
+        let function = jit.lowered_functions.get(function_index).unwrap();
 
-        let mut result = BTreeMap::new();
-        for function in jit.lowered_functions.iter() {
-            log::debug!(
-                "Running DefinitionUses pass on function '{}'",
-                function.identifier()
-            );
-
-            let mut def_uses = DefinitionUses::new();
-            let function_idx = function.get_idx();
-            for basic_block in function.basic_blocks() {
-                let basic_block_id = basic_block.get_id();
-                for instruction in basic_block.instructions() {
-                    let instruction_idx = instruction.get_idx();
-                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
-
-                    instruction.for_each_output_operand(|operand| {
-                        if let Operand::VirtualRegister(virt_reg) = operand {
-                            def_uses.insert_definition(virt_reg.clone(), position.clone());
-                        }
-                    });
-
-                    instruction.for_each_input_operand(|operand| {
-                        if let Operand::VirtualRegister(virt_reg) = operand {
-                            def_uses.insert_use(virt_reg.clone(), position.clone());
-                        }
-                    });
-                }
-            }
-
-            result.insert(function.get_idx(), def_uses);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            return Ok(target);
         }
 
-        jit.def_uses = result;
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::DefUses,
+            function.identifier()
+        );
+
+        let mut def_uses = DefinitionUses::new();
+        let function_idx = function.get_idx();
+        for basic_block in function.basic_blocks() {
+            let basic_block_id = basic_block.get_id();
+            for instruction in basic_block.instructions() {
+                let instruction_idx = instruction.get_idx();
+                let position = Position::new(function_idx, basic_block_id, instruction_idx);
+
+                instruction.for_each_output_operand(|operand| {
+                    if let Operand::VirtualRegister(virt_reg) = operand {
+                        def_uses.insert_definition(virt_reg.clone(), position.clone());
+                    }
+                });
+
+                instruction.for_each_input_operand(|operand| {
+                    if let Operand::VirtualRegister(virt_reg) = operand {
+                        def_uses.insert_use(virt_reg.clone(), position.clone());
+                    }
+                });
+            }
+        }
+
+        jit.def_uses.insert(function.get_idx(), def_uses);
         Ok(target)
     }
 }

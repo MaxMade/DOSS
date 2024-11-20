@@ -405,48 +405,60 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::CallingConvention
+            ),
+        };
+        let mut function = jit.lowered_functions.take(function_index).unwrap();
 
-        log::debug!("Promote to System V ABI Calling Convention");
-
-        // Iterate over function to insert appropriates move operations
-        log::debug!("Insert move operations in respect to calling convention");
-        let mut updated_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            if function.is_external() {
-                updated_functions.insert(function);
-                continue;
-            }
-
-            // Step 1: Save callee-saved registers
-            log::debug!(
-                "Save callee-saved registers of function '{}'",
-                function.identifier()
-            );
-            let callee_saved_regs = self.save_callee_saved_regs(jit, &mut function);
-
-            // Step 2: Save/restore caller-saved registers
-            log::debug!(
-                "Save/Restore caller-saved registers of function '{}'",
-                function.identifier()
-            );
-            self.save_restore_caller_saved_regs(jit, &mut function);
-
-            // Step 3: Restore callee-saved registers
-            log::debug!(
-                "Restore callee-saved registers of function '{}'",
-                function.identifier()
-            );
-            self.restore_callee_saved_regs(jit, &mut function, callee_saved_regs);
-
-            // Step 4: Mark function as processed
-            updated_functions.insert(function);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            jit.lowered_functions.insert(function);
+            return Ok(target);
         }
-        jit.lowered_functions = updated_functions;
 
-        // Apply updates
-        log::debug!("Apply updates to finialize calling convention pass");
-        self.patching.apply_updates(jit);
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::CallingConvention,
+            function.identifier()
+        );
+
+        // Step 1: Save callee-saved registers
+        log::trace!(
+            "Save callee-saved registers of function '{}'",
+            function.identifier()
+        );
+        let callee_saved_regs = self.save_callee_saved_regs(jit, &mut function);
+
+        // Step 2: Save/restore caller-saved registers
+        log::trace!(
+            "Save/Restore caller-saved registers of function '{}'",
+            function.identifier()
+        );
+        self.save_restore_caller_saved_regs(jit, &mut function);
+
+        // Step 3: Restore callee-saved registers
+        log::trace!(
+            "Restore callee-saved registers of function '{}'",
+            function.identifier()
+        );
+        self.restore_callee_saved_regs(jit, &mut function, callee_saved_regs);
+
+        // Step 5: Apply updates
+        log::trace!("Apply updates to finialize calling convention pass");
+        self.patching.apply_updates(jit, &mut function);
+
+        // Step 6: Mark function as processed
+        jit.lowered_functions.insert(function);
+
+        // Reset internal function-related state
+        self.patching = Patching::new();
+        self.spill_slots = SpillSlots::new();
 
         Ok(target)
     }

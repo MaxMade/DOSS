@@ -2,13 +2,13 @@
 
 use core::fmt::Display;
 
-use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
+use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::position::Position;
 
@@ -159,89 +159,76 @@ impl Patching {
     pub fn apply_updates<Alloc: Allocator, Asm: Assembler<Alloc>>(
         &mut self,
         jit: &mut JITCompiler<Alloc, Asm>,
+        function: &mut Function,
     ) {
         // Sort updates stably
         self.updates
             .make_contiguous()
             .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
 
-        // Apply updates
+        //
+        // Apply update
+        //
+
+        let function_idx = function.get_idx();
+        let mut offset = 0isize;
+        let mut prior_position: Option<Position> = None;
         let mut applied_updates = Vec::new();
+        while let Some(update) = self.updates.pop_front() {
+            let position = update.get_position();
 
-        // Examine all functions (to get a mutable reference)
-        let mut updated_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            let function_idx = function.get_idx();
+            // Sanity Check: address must match the given function
+            if position.function() != function_idx {
+                panic!();
+            }
 
-            // Iterate over all updates
-            let mut offset = 0isize;
-            let mut prior_position: Option<Position> = None;
-            let mut remaining_updates = Vec::new();
-            while let Some(update) = self.updates.pop_front() {
-                let position = update.get_position();
-
-                // Skip every update which does not address the current function
-                if position.function() != function_idx {
-                    remaining_updates.push(update);
-                    continue;
-                }
-
-                // Reset offset if another basic block is updated
-                match prior_position {
-                    Some(prior_position) => {
-                        if position.basic_block() != prior_position.basic_block() {
-                            // Reset offset
-                            offset = 0;
-                        }
-                    }
-                    None => {
+            // Reset offset if another basic block is updated
+            match prior_position {
+                Some(prior_position) => {
+                    if position.basic_block() != prior_position.basic_block() {
                         // Reset offset
                         offset = 0;
                     }
                 }
-
-                // Apply update
-                let basic_block = function.basic_block_by_id_mut(position.basic_block());
-                match &update {
-                    Update::Removal(_) => todo!(),
-                    Update::Insertion(insertion) => {
-                        let position = position + offset;
-                        log::trace!(
-                            "Inserted '{}' at {} (offset: {})",
-                            insertion.instruction,
-                            position,
-                            offset
-                        );
-                        basic_block.insert_instruction(position, insertion.instruction.clone());
-                        offset += 1;
-                    }
-                    Update::Replacement(replacement) => {
-                        let position = position + offset;
-                        log::trace!(
-                            "Replacing using '{}' at {} (offset: {})",
-                            replacement.instruction,
-                            position,
-                            offset
-                        );
-                        basic_block.replace_instruction(position, replacement.instruction.clone());
-                    }
-                };
-
-                // Update prior position
-                prior_position = Some(position);
-
-                // Mark update as applied
-                applied_updates.push(update);
+                None => {
+                    // Reset offset
+                    offset = 0;
+                }
             }
 
-            // Re-add all remaining updates
-            assert!(self.updates.is_empty());
-            self.updates = VecDeque::from(remaining_updates);
+            // Apply update
+            let basic_block = function.basic_block_by_id_mut(position.basic_block());
+            match &update {
+                Update::Removal(_) => todo!(),
+                Update::Insertion(insertion) => {
+                    let position = position + offset;
+                    log::trace!(
+                        "Inserted '{}' at {} (offset: {})",
+                        insertion.instruction,
+                        position,
+                        offset
+                    );
+                    basic_block.insert_instruction(position, insertion.instruction.clone());
+                    offset += 1;
+                }
+                Update::Replacement(replacement) => {
+                    let position = position + offset;
+                    log::trace!(
+                        "Replacing using '{}' at {} (offset: {})",
+                        replacement.instruction,
+                        position,
+                        offset
+                    );
+                    basic_block.replace_instruction(position, replacement.instruction.clone());
+                }
+            };
 
-            // Step 4: Mark function as processed
-            updated_functions.insert(function);
+            // Update prior position
+            prior_position = Some(position);
+
+            // Mark update as applied
+            applied_updates.push(update);
         }
-        jit.lowered_functions = updated_functions;
 
         // Re-add updates
         assert!(
@@ -256,16 +243,10 @@ impl Patching {
             .make_contiguous()
             .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
 
+        //
         // Try to update lifetime analysis results
-        for function in jit.lowered_functions.iter() {
-            // Check if lifetime analysis is available
-            let lifetimes = match jit.lifetimes.get_mut(&function.get_idx()) {
-                Some(lifetimes) => lifetimes,
-                None => {
-                    continue;
-                }
-            };
-
+        //
+        if let Some(lifetimes) = jit.lifetimes.get_mut(&function.get_idx()) {
             // Iterate over all lifetimes
             let mut updated_lifetimes = Vec::new();
             while let Some(mut lifetime) = lifetimes.remove_lifetime() {
@@ -321,11 +302,9 @@ impl Patching {
         }
 
         // Update position
-        let mut updated_functions = BTreeSet::new();
-        while let Some(mut function) = jit.lowered_functions.pop_first() {
-            function.update_position_numbers();
-            updated_functions.insert(function);
-        }
-        jit.lowered_functions = updated_functions;
+        function.update_position_numbers();
+
+        // Reset internal state
+        self.updates.clear();
     }
 }

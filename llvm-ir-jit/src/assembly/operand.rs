@@ -1013,7 +1013,7 @@ impl SymbolID {
 
 impl Display for SymbolID {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.0)
+        write!(f, "Symbol{:x}", self.0)
     }
 }
 

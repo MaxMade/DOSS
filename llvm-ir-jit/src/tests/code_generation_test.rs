@@ -3,7 +3,6 @@
 extern crate std;
 
 use alloc::boxed::Box;
-use alloc::string::ToString;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::sync::atomic::AtomicBool;
@@ -28,7 +27,6 @@ use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::jit::JITCompiler;
 use crate::passes::manager::PassManager;
-use crate::passes::pass::PassTarget;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -308,10 +306,7 @@ macro_rules! compile_and_execute {
                 let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");
 
                 // Run passes
-                let pass_target = PassTarget::Bitcode("main".to_string());
-                pass_manager
-                    .run_passes(pass_target, &mut jit)
-                    .expect("Unable to run JIT");
+                jit.dry_run(&mut pass_manager).expect("Unable to run passes");
 
                 // Generate assembly file
                 let mut output_writer = WriteAdapter(output);

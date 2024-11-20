@@ -180,89 +180,101 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
         target: PassTarget,
         jit: &mut JITCompiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
-        let _ = target;
+        // Find function associated with target
+        let function_index = match &target {
+            PassTarget::Lowered(function_index) => function_index,
+            _ => panic!(
+                "Unexpected target \"{}\" for {} pass",
+                target,
+                PassIdentifier::Loops
+            ),
+        };
+        let function = jit.lowered_functions.get(function_index).unwrap();
 
-        for func in &jit.lowered_functions {
-            if func.is_external() {
-                continue;
-            }
-
-            log::debug!("Running Loops pass on function '{}'", func.identifier());
-
-            // Get CFG
-            let cfg = jit.cfgs.get(&func.get_idx()).unwrap();
-
-            // Get DFS numbering
-            let dfs = jit.dfs.get(&func.get_idx()).unwrap();
-
-            // Get DOM
-            let dom = jit.doms.get(&func.get_idx()).unwrap();
-
-            // Create an empty Loops
-            let mut loops = Loops::new();
-
-            // Step 1: Identify all retreating edges
-            log::debug!("Identify retreating edges");
-            for (pred, succs) in cfg.successors.iter() {
-                for succ in succs {
-                    let dfs_pred = dfs.get_in_order_num(*pred);
-                    let dfs_succ = dfs.get_in_order_num(*succ);
-
-                    if dfs_succ <= dfs_pred {
-                        let edge = Edge::new(*pred, *succ);
-                        log::trace!("Found retreating edge: {}", edge);
-                        loops.retreating_edges.insert(edge);
-                    }
-                }
-            }
-
-            // Step 2: Identify all back edges
-            log::debug!("Identify back edges");
-            for edge in loops.retreating_edges.iter() {
-                if dom.doms.get(&edge.from).unwrap().contains(&edge.to) {
-                    log::trace!("Found back edge: {}", edge);
-                    loops.back_edges.insert(edge.clone());
-                }
-            }
-
-            assert!(
-                loops.retreating_edges == loops.retreating_edges,
-                "Function \"{}\" is not reducible!",
-                func.identifier()
-            );
-
-            // Step 3: Identify all netural loops
-            log::debug!("Identify natural loops");
-            for edge in loops.back_edges.iter() {
-                log::trace!("Examine natural loop backed by back edge {}", edge);
-
-                // Perform depth-first search starting at `from` ending at `to`
-                let mut natural_loop = BTreeSet::new();
-                natural_loop.insert(edge.to);
-                log::trace!("Add {} to natural loop", edge.to);
-
-                let mut eval_stack = Vec::with_capacity(func.basic_blocks().len());
-                eval_stack.push(edge.from);
-
-                while let Some(basic_block) = eval_stack.pop() {
-                    // Otherwise try to insert
-                    if !natural_loop.insert(basic_block) {
-                        continue;
-                    }
-                    log::trace!("Add {} to natural loop", basic_block);
-
-                    // If basic block was not visited so far, examine its predecessors
-                    eval_stack.extend(cfg.get_predecessors(basic_block));
-                }
-
-                loops
-                    .natural_loops
-                    .push(NaturalLoop::new(edge.clone(), natural_loop.into_iter()));
-            }
-
-            // Add Loops to JIT
-            jit.loops.insert(func.get_idx(), loops);
+        // Early Out: do not perform any analysis on external functions
+        if function.is_external() {
+            return Ok(target);
         }
+
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::Loops,
+            function.identifier()
+        );
+
+        // Get CFG
+        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+
+        // Get DFS numbering
+        let dfs = jit.dfs.get(&function.get_idx()).unwrap();
+
+        // Get DOM
+        let dom = jit.doms.get(&function.get_idx()).unwrap();
+
+        // Create an empty Loops
+        let mut loops = Loops::new();
+
+        // Step 1: Identify all retreating edges
+        log::trace!("Identify retreating edges");
+        for (pred, succs) in cfg.successors.iter() {
+            for succ in succs {
+                let dfs_pred = dfs.get_in_order_num(*pred);
+                let dfs_succ = dfs.get_in_order_num(*succ);
+
+                if dfs_succ <= dfs_pred {
+                    let edge = Edge::new(*pred, *succ);
+                    log::trace!("Found retreating edge: {}", edge);
+                    loops.retreating_edges.insert(edge);
+                }
+            }
+        }
+
+        // Step 2: Identify all back edges
+        log::trace!("Identify back edges");
+        for edge in loops.retreating_edges.iter() {
+            if dom.doms.get(&edge.from).unwrap().contains(&edge.to) {
+                log::trace!("Found back edge: {}", edge);
+                loops.back_edges.insert(edge.clone());
+            }
+        }
+
+        assert!(
+            loops.retreating_edges == loops.retreating_edges,
+            "Function \"{}\" is not reducible!",
+            function.identifier()
+        );
+
+        // Step 3: Identify all netural loops
+        log::trace!("Identify natural loops");
+        for edge in loops.back_edges.iter() {
+            log::trace!("Examine natural loop backed by back edge {}", edge);
+
+            // Perform depth-first search starting at `from` ending at `to`
+            let mut natural_loop = BTreeSet::new();
+            natural_loop.insert(edge.to);
+            log::trace!("Add {} to natural loop", edge.to);
+
+            let mut eval_stack = Vec::with_capacity(function.basic_blocks().len());
+            eval_stack.push(edge.from);
+
+            while let Some(basic_block) = eval_stack.pop() {
+                // Otherwise try to insert
+                if !natural_loop.insert(basic_block) {
+                    continue;
+                }
+                log::trace!("Add {} to natural loop", basic_block);
+
+                // If basic block was not visited so far, examine its predecessors
+                eval_stack.extend(cfg.get_predecessors(basic_block));
+            }
+
+            loops
+                .natural_loops
+                .push(NaturalLoop::new(edge.clone(), natural_loop.into_iter()));
+        }
+
+        // Add Loops to JIT
+        jit.loops.insert(function.get_idx(), loops);
 
         return Ok(target);
     }

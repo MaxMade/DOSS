@@ -40,7 +40,7 @@ impl FunctionIndex {
 
 impl Display for FunctionIndex {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.0)
+        write!(f, "Function{:x}", self.0)
     }
 }
 

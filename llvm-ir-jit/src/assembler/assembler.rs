@@ -215,7 +215,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         &mut self,
         global_variables: Iter,
     ) -> Result<(), AssemblerError> {
-        log::debug!("Assembling global variables");
+        log::trace!("Assembling global variables");
 
         for global_variable in global_variables {
             if global_variable.is_external() {
@@ -599,7 +599,7 @@ impl<A: Allocator> GenericAssembler<A> {
         functions: Iter,
         callback: Fn,
     ) -> Result<(), AssemblerError> {
-        log::debug!("Initializing global function pointer table");
+        log::trace!("Initializing global function pointer table");
         let mut callback = callback;
 
         //

@@ -68,6 +68,23 @@ impl State {
         };
     }
 
+    /// Move content of `self` to `target`.
+    pub fn move_to(&mut self, target: &mut Self) {
+        for (name, file_no) in self.name_to_file_no.iter() {
+            let previous = target.name_to_file_no.insert(name.clone(), file_no.clone());
+            if let Some(previous) = previous {
+                assert!(previous == *file_no);
+            }
+        }
+
+        for (file_no, name) in self.file_no_to_name.iter() {
+            let previous = target.file_no_to_name.insert(file_no.clone(), name.clone());
+            if let Some(previous) = previous {
+                assert!(previous == *name);
+            }
+        }
+    }
+
     /// Get an [`Iterator`] over all file names and associated [`FileNo`]s.
     pub fn files(
         &self,

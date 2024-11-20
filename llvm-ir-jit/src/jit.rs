@@ -34,7 +34,9 @@ use crate::passes::analysis::dfs::DFS;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
+use crate::passes::manager::PassManager;
 use crate::passes::pass::PassError;
+use crate::passes::pass::PassTarget;
 use crate::utils::write::Write;
 
 use llvm_ir_parser::bitcode::bitcode;
@@ -143,15 +145,19 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     }
 
     /// Add a new [`LirGlobalVariable`].
-    pub fn add_global_variable(&mut self, global_symbol: LirGlobalVariable) {
-        if !self.lowered_global_variables.insert(global_symbol) {
+    ///
+    /// * `force`: Allow overwriting existing entries
+    pub fn add_global_variable(&mut self, global_symbol: LirGlobalVariable, force: bool) {
+        if !self.lowered_global_variables.insert(global_symbol) && !force {
             panic!();
         }
     }
 
     /// Add a new [`LirFunction`].
-    pub fn add_function(&mut self, function: LirFunction) {
-        if !self.lowered_functions.insert(function) {
+    ///
+    /// * `force`: Allow overwriting existing entries
+    pub fn add_function(&mut self, function: LirFunction, force: bool) {
+        if !self.lowered_functions.insert(function) && !force {
             panic!();
         }
     }
@@ -659,12 +665,68 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
     }
 
+    /// Perform dry run without executing any code - only execute passes.
+    pub fn dry_run<'b>(
+        &mut self,
+        pass_manager: &mut PassManager<'b, Alloc, Asm>,
+    ) -> Result<(), JITCompilerError>
+    where
+        Alloc: 'b,
+        Asm: 'b,
+    {
+        let mut targets = Vec::new();
+        for function in self.bitcode.declared_functions.iter() {
+            if function.identifier == "llvm.dbg.declare" {
+                continue;
+            }
+
+            if function.identifier == "llvm.va_start" {
+                continue;
+            }
+
+            if function.identifier == "llvm.va_end" {
+                continue;
+            }
+
+            if function.identifier.starts_with("llvm.lifetime") {
+                continue;
+            }
+
+            if function.prototype && !function.identifier.starts_with("llvm.") {
+                continue;
+            }
+
+            targets.push(PassTarget::Bitcode(function.identifier.clone()));
+        }
+
+        for target in targets {
+            if let Err(error) = pass_manager.run_passes(target, self) {
+                log::error!("Unable to execute pass_manager: {}", error);
+                return Err(JITCompilerError::PassError(error));
+            }
+        }
+
+        Ok(())
+    }
+
     /// Run the `main` function with the specified `args`.
     #[cfg(feature = "std")]
-    pub fn run<Iter: Iterator<Item = &'a str> + Clone>(
+    pub fn run<'b, Iter: Iterator<Item = &'a str> + Clone>(
         &mut self,
+        pass_manager: &mut PassManager<'b, Alloc, Asm>,
         args: Iter,
-    ) -> Result<c_int, JITCompilerError> {
+    ) -> Result<c_int, JITCompilerError>
+    where
+        Alloc: 'b,
+        Asm: 'b,
+    {
+        // Run passes for "main" function.
+        let target = PassTarget::Bitcode("main".to_string());
+        if let Err(error) = pass_manager.run_passes(target, self) {
+            log::error!("Unable to run passes on function \"main\": {}", error);
+            return Err(JITCompilerError::PassError(error));
+        };
+
         // Prepare global function pointer table
         let jit: NonNull<Self> = NonNull::new(self as _).unwrap();
         let compile: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
@@ -689,7 +751,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         for symbol in self.assembly_symbols.iter() {
             if symbol.external() && !symbol.identifier().starts_with("llvm.") {
                 let identifier = symbol.identifier();
-                log::debug!("Resolving external symbol \"{}\"", identifier);
+                log::trace!("Resolving external symbol \"{}\"", identifier);
                 match identifier {
                     "printf" => {
                         let addr: NonNull<c_void> = NonNull::new(libc::printf as _).unwrap();
