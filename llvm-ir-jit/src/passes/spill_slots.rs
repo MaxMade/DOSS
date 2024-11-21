@@ -5,13 +5,13 @@ use alloc::collections::btree_map::BTreeMap;
 use crate::arch::arch;
 use crate::lowered::function::Function;
 use crate::lowered::function::FunctionIndex;
-use crate::lowered::operand::LocalSymbol;
+use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::PhysicalRegister;
 
 /// Spill slot management.
 #[derive(Debug)]
 pub struct SpillSlots {
-    slots: BTreeMap<(FunctionIndex, PhysicalRegister), LocalSymbol>,
+    slots: BTreeMap<(FunctionIndex, PhysicalRegister), LocalVariable>,
 }
 
 impl SpillSlots {
@@ -27,7 +27,7 @@ impl SpillSlots {
         &mut self,
         function: &mut Function,
         register: PhysicalRegister,
-    ) -> LocalSymbol {
+    ) -> LocalVariable {
         let function_idx = function.get_idx();
         let register = register.resize(arch::WORD_SIZE);
 
@@ -41,7 +41,7 @@ impl SpillSlots {
     }
 
     /// Get existing spill slot for [`PhysicalRegister`] in [`Function`] (if any).
-    pub fn get(&self, function: &Function, register: PhysicalRegister) -> Option<LocalSymbol> {
+    pub fn get(&self, function: &Function, register: PhysicalRegister) -> Option<LocalVariable> {
         let function_idx = function.get_idx();
         let register = register.resize(arch::WORD_SIZE);
         self.slots.get(&(function_idx, register.clone())).cloned()

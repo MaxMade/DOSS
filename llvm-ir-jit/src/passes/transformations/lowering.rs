@@ -39,6 +39,7 @@ use crate::lowered::mov::MovSx as LirMovSx;
 use crate::lowered::mov::MovZx as LirMovZx;
 use crate::lowered::mul::Mul as LirMul;
 use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
+use crate::lowered::operand::GlobalVariableID as LirGlobalVariableID;
 use crate::lowered::operand::Immediate as LirImmediate;
 use crate::lowered::operand::Operand as LirOperand;
 use crate::lowered::operand::VirtualRegisterIndirect as LirVirtualRegisterIndirect;
@@ -75,11 +76,12 @@ use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 /// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]
 pub struct LoweringPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    llvm_global_var_to_lir_global_variable: BTreeMap<LLVMGlobalVariableRef, LirGlobalVariable>,
-    function_to_index: BTreeMap<LLVMFunctionRef, LirFunctionIndex>,
-    local_var_to_operand: BTreeMap<LLVMLocalVariableRef, LirOperand>,
+    llvm_global_var_to_lir_id: BTreeMap<LLVMGlobalVariableRef, LirGlobalVariableID>,
+    llvm_function_to_lir_index: BTreeMap<LLVMFunctionRef, LirFunctionIndex>,
     functions: Vec<LirFunction>,
+    global_variables: Vec<LirGlobalVariable>,
     debug_state: DebugState,
+    local_var_to_operand: BTreeMap<LLVMLocalVariableRef, LirOperand>,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
 }
@@ -88,10 +90,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     /// Create a new `Lowering` pass.
     pub fn new() -> Self {
         Self {
-            llvm_global_var_to_lir_global_variable: BTreeMap::new(),
-            function_to_index: BTreeMap::new(),
+            llvm_global_var_to_lir_id: BTreeMap::new(),
+            llvm_function_to_lir_index: BTreeMap::new(),
             local_var_to_operand: BTreeMap::new(),
             functions: Vec::new(),
+            global_variables: Vec::new(),
             debug_state: DebugState::new(),
             allocator: PhantomData,
             assembler: PhantomData,
@@ -148,23 +151,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_function(&mut self, function: LLVMFunctionRef) -> LirOperand {
+        let function_symbol = self.resolve_static_function(function);
+
         let virt_reg = LirOperand::VirtualRegister(
             self.curr_function_mut()
                 .allocate_virtual_register(arch::WORD_SIZE as u32),
         );
-
-        let function_index = match self.function_to_index.get(&function) {
-            Some(function_index) => *function_index,
-            None => {
-                let function_index = LirFunctionIndex::new(self.function_to_index.len());
-                let previous = self
-                    .function_to_index
-                    .insert(function.clone(), function_index);
-                assert!(previous.is_none());
-                *self.function_to_index.get(&function).unwrap()
-            }
-        };
-        let function_symbol = LirOperand::FunctionSymbol(function_index);
 
         let lea = LirInstruction::Lea(LirLea::new(
             function_symbol,
@@ -178,62 +170,27 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_static_function(&mut self, function: LLVMFunctionRef) -> LirOperand {
-        let function_index = match self.function_to_index.get(&function) {
+        let function_index = match self.llvm_function_to_lir_index.get(&function) {
             Some(function_index) => *function_index,
             None => {
-                let function_index = LirFunctionIndex::new(self.function_to_index.len());
+                let function_index = LirFunctionIndex::new(self.llvm_function_to_lir_index.len());
                 let previous = self
-                    .function_to_index
-                    .insert(function.clone(), function_index);
+                    .llvm_function_to_lir_index
+                    .insert(function.clone(), function_index.clone());
                 assert!(previous.is_none());
-                *self.function_to_index.get(&function).unwrap()
+                function_index
             }
         };
-        LirOperand::FunctionSymbol(function_index)
+        LirOperand::Function(function_index)
     }
 
     fn resolve_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> LirOperand {
+        let global_variable = self.resolve_static_global_variable(global_var);
+
         let virt_reg = LirOperand::VirtualRegister(
             self.curr_function_mut()
                 .allocate_virtual_register(arch::WORD_SIZE as u32),
         );
-
-        let global_variable = match self.llvm_global_var_to_lir_global_variable.get(&global_var) {
-            Some(global_variable) => {
-                // Fast path: Global symbol already exists
-                LirOperand::VariableSymbol(global_variable.clone())
-            }
-            None => {
-                // Slow path: Cache global symbol
-                let identifier = global_var.identifier.clone();
-                let ty = global_var.explicit_ty.clone();
-                let size = ty.size().try_into().unwrap();
-                let alignment = ty.alignment().try_into().unwrap();
-                let initializer = match &global_var.initializer {
-                    Some(initializer) => self.resolve_static_operand(initializer.clone()),
-                    None => LirOperand::Null(0),
-                };
-                let initializer = Box::new(initializer);
-
-                // Create new global variable
-                let constant = global_var.constant;
-                let global = global_var.linkage == LLVMLinkageCode::External;
-                let external = global_var.initializer.is_none();
-                let global_variable = LirGlobalVariable::new(
-                    identifier,
-                    size,
-                    alignment,
-                    initializer,
-                    constant,
-                    global,
-                    external,
-                );
-
-                self.llvm_global_var_to_lir_global_variable
-                    .insert(global_var.clone(), global_variable.clone());
-                LirOperand::VariableSymbol(global_variable)
-            }
-        };
 
         let lea = LirInstruction::Lea(LirLea::new(
             global_variable,
@@ -247,26 +204,31 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_static_global_variable(&mut self, global_var: LLVMGlobalVariableRef) -> LirOperand {
-        match self.llvm_global_var_to_lir_global_variable.get(&global_var) {
-            Some(global_variable) => {
-                // Fast path: Global symbol already exists
-                return LirOperand::VariableSymbol(global_variable.clone());
-            }
+        let global_variable_id = match self.llvm_global_var_to_lir_id.get(&global_var) {
+            Some(global_variable_id) => *global_variable_id,
             None => {
+                let id = LirGlobalVariableID::new(self.llvm_global_var_to_lir_id.len());
+                let previous = self
+                    .llvm_global_var_to_lir_id
+                    .insert(global_var.clone(), id.clone());
+                assert!(previous.is_none());
+
+                // Create new global variable
                 let identifier = global_var.identifier.clone();
                 let ty = global_var.explicit_ty.clone();
                 let size = ty.size().try_into().unwrap();
                 let alignment = ty.alignment().try_into().unwrap();
                 let initializer = match &global_var.initializer {
-                    Some(operand) => self.resolve_static_operand(operand.clone()),
-                    None => LirOperand::Null(0),
+                    Some(initializer) => self.resolve_static_operand(initializer.clone()),
+                    None => LirOperand::Null(global_var.typed().size()),
                 };
                 let initializer = Box::new(initializer);
-                let global = global_var.linkage == LLVMLinkageCode::External;
                 let constant = global_var.constant;
+                let global = global_var.linkage == LLVMLinkageCode::External;
                 let external = global_var.initializer.is_none();
                 let global_variable = LirGlobalVariable::new(
                     identifier,
+                    id,
                     size,
                     alignment,
                     initializer,
@@ -274,15 +236,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                     global,
                     external,
                 );
-                self.llvm_global_var_to_lir_global_variable
-                    .insert(global_var.clone(), global_variable);
-                let global_variable = self
-                    .llvm_global_var_to_lir_global_variable
-                    .get(&global_var)
-                    .unwrap();
-                return LirOperand::VariableSymbol(global_variable.clone());
+                self.global_variables.push(global_variable);
+
+                id
             }
-        }
+        };
+
+        LirOperand::GlobalVariable(global_variable_id)
     }
 
     /// Resolve a local variable.
@@ -1181,6 +1141,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
         let _ = target;
 
         //
+        // Step 0: Lower global variables
+        //
+        log::debug!("Lower functions");
+        for global_variable in jit.bitcode.global_variables.iter() {
+            self.resolve_static_global_variable(global_variable.clone());
+        }
+
+        //
         // Step 1: Lower functions
         //
         log::debug!("Lower functions");
@@ -1188,7 +1156,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             // Create empty lowered function.
             let identifier = function.as_ref().identifier.clone();
             let index = match self.resolve_static_function(function.clone()) {
-                LirOperand::FunctionSymbol(function_index) => function_index,
+                LirOperand::Function(function_index) => function_index,
                 _ => panic!(),
             };
             let lowered_function = LirFunction::new(identifier, index);
@@ -1272,7 +1240,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             let size = instruction.ty.as_ref().size() as u32;
                             let alignment = instruction.ty.as_ref().alignment() as u32;
 
-                            let operand = LirOperand::LocalSymbol(self.curr_function_mut().allocate_symbol(size, alignment));
+                            let operand = LirOperand::LocalVariable(self.curr_function_mut().allocate_symbol(size, alignment));
                             match &instruction.dst_operand {
                                 LLVMOperand::LocalVariable(local_var) => {
                                     self.local_var_to_operand.insert(local_var.clone(), operand.clone());
@@ -1312,8 +1280,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             let dst = self.resolve_operand(load.dst_operand.clone());
 
                             match (src, dst) {
-                                (LirOperand::LocalSymbol(src), LirOperand::VirtualRegister(dst)) => {
-                                    let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::LocalSymbol(src), LirOperand::VirtualRegister(dst)));
+                                (LirOperand::LocalVariable(src), LirOperand::VirtualRegister(dst)) => {
+                                    let mut mov = LirInstruction::Mov(LirMov::new(LirOperand::LocalVariable(src), LirOperand::VirtualRegister(dst)));
                                     log::trace!(
                                         "Lowered '{}' to '{}'",
                                         load,
@@ -1334,9 +1302,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     mov.set_debug_loc(location.clone());
                                     self.curr_function_mut().append_instruction(mov);
                                 }
-                                (LirOperand::LocalSymbol(src), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
+                                (LirOperand::LocalVariable(src), LirOperand::VirtualRegisterPair(dst_a, dst_b)) => {
                                     let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
-                                    let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalSymbol(src.clone()), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(0))));
+                                    let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalVariable(src.clone()), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(0))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
@@ -1355,7 +1323,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     self.curr_function_mut().append_instruction(mov);
 
                                     let tmp = self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32);
-                                    let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalSymbol(src), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(dst_a.size() as u8))));
+                                    let mut lea = LirInstruction::Lea(LirLea::new(LirOperand::LocalVariable(src), LirOperand::VirtualRegister(tmp.clone()), None, None, Some(LirImmediate::Imm8(dst_a.size() as u8))));
                                     log::trace!(
                                         "Lowered '{}' to '{}' (as preparation)",
                                         instruction,
@@ -1469,7 +1437,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
                                         let parameter = self.resolve_operand(parameter.clone());
                                         let parameter = match parameter {
-                                            LirOperand::LocalSymbol(_) => {
+                                            LirOperand::LocalVariable(_) => {
                                                 let dst = LirOperand::VirtualRegister(self.curr_function_mut().allocate_virtual_register(arch::WORD_SIZE as u32));
                                                 let src = parameter;
 
@@ -1499,8 +1467,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                                 self.curr_function_mut().append_instruction(mov);
                                                 dst
                                             }
-                                            LirOperand::VariableSymbol(_) => todo!(),
-                                            LirOperand::FunctionSymbol(_) => todo!(),
+                                            LirOperand::GlobalVariable(_) => todo!(),
+                                            LirOperand::Function(_) => todo!(),
                                             LirOperand::Immediate(_) => todo!(),
                                             LirOperand::VirtualRegisterIndirect(_) => todo!(),
                                             _ => panic!(),
@@ -1858,7 +1826,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     let src = self.resolve_operand(instruction.src_operand.clone());
                                     let dst = self.resolve_operand(instruction.dst_operand.clone());
 
-                                    let tmp = LirOperand::LocalSymbol(self.curr_function_mut().allocate_symbol(instruction.src_operand.typed().size() as u32, instruction.src_operand.typed().alignment() as u32));
+                                    let tmp = LirOperand::LocalVariable(self.curr_function_mut().allocate_symbol(instruction.src_operand.typed().size() as u32, instruction.src_operand.typed().alignment() as u32));
 
                                     // Generate mov instructions
                                     let mut mov0 = LirInstruction::Mov(LirMov::new(src.clone(), tmp.clone()));
@@ -1919,7 +1887,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     } else {
                                         let size = usize::max(src_size, dst_size);
                                         let alignment = usize::max(src_alignment, dst_alignment);
-                                        let tmp = LirOperand::LocalSymbol(self.curr_function_mut().allocate_symbol(size as u32, alignment as u32));
+                                        let tmp = LirOperand::LocalVariable(self.curr_function_mut().allocate_symbol(size as u32, alignment as u32));
 
                                         // XXX:Optimize me to omit additional memory access
                                         let zero = match dst_size {
@@ -2005,7 +1973,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
 
                                     let mut lowered = match src {
-                                        LirOperand::LocalSymbol(_) | LirOperand::VariableSymbol(_) | LirOperand::FunctionSymbol(_) => {
+                                        LirOperand::LocalVariable(_) | LirOperand::GlobalVariable(_) | LirOperand::Function(_) => {
                                             LirInstruction::Lea(LirLea::new(src, dst, None, None, None))
                                         }
                                         LirOperand::Immediate(_) | LirOperand::VirtualRegister(_) | LirOperand::PhysicalRegister(_) => {
@@ -2033,7 +2001,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
 
                                     let mut lowered = match src {
-                                        LirOperand::LocalSymbol(_) | LirOperand::VariableSymbol(_) | LirOperand::FunctionSymbol(_) => {
+                                        LirOperand::LocalVariable(_) | LirOperand::GlobalVariable(_) | LirOperand::Function(_) => {
                                             LirInstruction::Lea(LirLea::new(src, dst, None, None, None))
                                         }
                                         LirOperand::Immediate(_) | LirOperand::VirtualRegister(_) | LirOperand::PhysicalRegister(_) => {
@@ -2426,53 +2394,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             self.reset_state();
         }
 
-        //
-        // Step 2: Lower global variables to global symbols
-        //
-        log::debug!("Lower global variable to global symbols");
-        for global_var in jit.bitcode.global_variables.iter() {
-            if !self
-                .llvm_global_var_to_lir_global_variable
-                .contains_key(global_var)
-            {
-                // Create new global variable
-                let identifier = global_var.identifier.clone();
-                let ty = global_var.explicit_ty.clone();
-                let size = ty.size().try_into().unwrap();
-                let alignment = ty.alignment().try_into().unwrap();
-                let initializer = match &global_var.initializer {
-                    Some(initializer) => self.resolve_static_operand(initializer.clone()),
-                    None => LirOperand::Null(global_var.typed().size()),
-                };
-                let initializer = Box::new(initializer);
-                let constant = global_var.constant;
-                let global = global_var.linkage == LLVMLinkageCode::External;
-                let external = global_var.initializer.is_none();
-                let global_variable = LirGlobalVariable::new(
-                    identifier,
-                    size,
-                    alignment,
-                    initializer,
-                    constant,
-                    global,
-                    external,
-                );
-
-                self.llvm_global_var_to_lir_global_variable
-                    .insert(global_var.clone(), global_variable.clone());
-            }
+        // Move results to JIT compiler
+        while let Some(global_variable) = self.global_variables.pop() {
+            jit.add_global_variable(global_variable);
         }
-
         while let Some(function) = self.functions.pop() {
             jit.add_function(function);
         }
-
-        while let Some((_, global_variable)) =
-            self.llvm_global_var_to_lir_global_variable.pop_first()
-        {
-            jit.add_global_variable(global_variable);
-        }
-
         mem::swap(&mut jit.debug_state, &mut self.debug_state);
 
         Ok(target)

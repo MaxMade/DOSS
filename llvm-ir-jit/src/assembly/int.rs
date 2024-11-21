@@ -6,14 +6,14 @@ use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
 use crate::assembly::operand::Immediate;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `INT` instruction
 #[derive(Debug, Clone)]
 pub struct Int {
-    src: Operands,
+    src: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -23,7 +23,7 @@ impl Int {
     /// Create a new `INT0` instruction.
     pub const fn new(vector: Immediate) -> Self {
         Self {
-            src: Operands::Immediate(vector),
+            src: Operand::Immediate(vector),
             prefix: None,
             debug_loc: None,
         }
@@ -32,7 +32,7 @@ impl Int {
     /// Create a new `INT0` instruction with [`Prefix`].
     pub const fn new_with_prefix(vector: Immediate, prefix: Prefix) -> Self {
         Self {
-            src: Operands::Immediate(vector),
+            src: Operand::Immediate(vector),
             prefix: Some(prefix),
             debug_loc: None,
         }
@@ -64,11 +64,11 @@ impl AssemblyInstruction for Int {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -132,11 +132,11 @@ impl AssemblyInstruction for Int0 {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -200,11 +200,11 @@ impl AssemblyInstruction for Int1 {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -268,11 +268,11 @@ impl AssemblyInstruction for Int3 {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 

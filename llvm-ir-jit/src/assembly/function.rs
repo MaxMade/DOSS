@@ -1,6 +1,7 @@
 //! Abstraction of a function.
 
 use core::borrow::{Borrow, BorrowMut};
+use core::fmt::Display;
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -18,6 +19,12 @@ pub struct Function {
     external: bool,
     basic_blocks: Vec<BasicBlock>,
     debug_loc: Option<Location>,
+}
+
+impl Display for Function {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{}", self.identifier)
+    }
 }
 
 impl Borrow<SymbolID> for Function {
@@ -53,7 +60,7 @@ impl PartialOrd for Function {
 }
 
 impl Function {
-    /// Create a new function.
+    /// Create a new [`Function`].
     pub fn new(symbol: SymbolID, identifier: String, global: bool, external: bool) -> Self {
         Self {
             symbol,

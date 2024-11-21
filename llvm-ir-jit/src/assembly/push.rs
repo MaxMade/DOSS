@@ -5,14 +5,14 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `PUSH` instruction
 #[derive(Debug, Clone)]
 pub struct Push {
-    operand: Operands,
+    operand: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -20,7 +20,7 @@ pub struct Push {
 
 impl Push {
     /// Create a new `PUSH` instruction.
-    pub const fn new(operand: Operands) -> Self {
+    pub const fn new(operand: Operand) -> Self {
         Self {
             operand,
             prefix: None,
@@ -29,7 +29,7 @@ impl Push {
     }
 
     /// Create a new `PUSH` instruction with [`Prefix`].
-    pub const fn new_with_prefix(operand: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(operand: Operand, prefix: Prefix) -> Self {
         Self {
             operand,
             prefix: Some(prefix),
@@ -46,7 +46,7 @@ impl Display for Push {
         write!(
             f,
             "push{} {}",
-            Operands::unary_instruction_suffix(&self.operand),
+            Operand::unary_instruction_suffix(&self.operand),
             self.operand
         )
     }
@@ -67,11 +67,11 @@ impl AssemblyInstruction for Push {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.operand)
     }
 

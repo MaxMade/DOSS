@@ -5,14 +5,14 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `POP` instruction
 #[derive(Debug, Clone)]
 pub struct Pop {
-    operand: Operands,
+    operand: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -20,7 +20,7 @@ pub struct Pop {
 
 impl Pop {
     /// Create a new `POP` instruction.
-    pub const fn new(operand: Operands) -> Self {
+    pub const fn new(operand: Operand) -> Self {
         Self {
             operand,
             prefix: None,
@@ -29,7 +29,7 @@ impl Pop {
     }
 
     /// Create a new `POP` instruction with [`Prefix].
-    pub const fn new_with_prefix(operand: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(operand: Operand, prefix: Prefix) -> Self {
         Self {
             operand,
             prefix: Some(prefix),
@@ -46,7 +46,7 @@ impl Display for Pop {
         write!(
             f,
             "pop{} {}",
-            Operands::unary_instruction_suffix(&self.operand),
+            Operand::unary_instruction_suffix(&self.operand),
             self.operand
         )
     }
@@ -68,11 +68,11 @@ impl AssemblyInstruction for Pop {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.operand)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 

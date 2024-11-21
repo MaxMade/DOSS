@@ -5,15 +5,15 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `MOV` instruction
 #[derive(Debug, Clone)]
 pub struct Mov {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -21,7 +21,7 @@ pub struct Mov {
 
 impl Mov {
     /// Create a new `MOV` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -30,7 +30,7 @@ impl Mov {
         }
     }
     /// Create a new `MOV` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -46,14 +46,14 @@ impl Display for Mov {
             write!(f, "{} ", prefix)?;
         }
         match self.src {
-            Operands::Register(_) => {
+            Operand::Register(_) => {
                 write!(f, "mov {}, {}", self.src, self.dst)
             }
             _ => {
                 write!(
                     f,
                     "mov{} {}, {}",
-                    Operands::binary_instruction_suffix(&self.src, &self.dst),
+                    Operand::binary_instruction_suffix(&self.src, &self.dst),
                     self.src,
                     self.dst
                 )
@@ -78,11 +78,11 @@ impl AssemblyInstruction for Mov {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -98,8 +98,8 @@ impl AssemblyInstruction for Mov {
 /// `MOVSX` instruction
 #[derive(Debug, Clone)]
 pub struct MovSX {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -107,7 +107,7 @@ pub struct MovSX {
 
 impl MovSX {
     /// Create a new `MOVSX` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -117,7 +117,7 @@ impl MovSX {
     }
 
     /// Create a new `MOVSX` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -135,7 +135,7 @@ impl Display for MovSX {
         write!(
             f,
             "movsx{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -158,11 +158,11 @@ impl AssemblyInstruction for MovSX {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -178,8 +178,8 @@ impl AssemblyInstruction for MovSX {
 /// `MOVZX` instruction
 #[derive(Debug, Clone)]
 pub struct MovZX {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -187,7 +187,7 @@ pub struct MovZX {
 
 impl MovZX {
     /// Create a new `MOVZX` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -197,7 +197,7 @@ impl MovZX {
     }
 
     /// Create a new `MOVZX` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -215,7 +215,7 @@ impl Display for MovZX {
         write!(
             f,
             "movzx{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -238,11 +238,11 @@ impl AssemblyInstruction for MovZX {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -306,11 +306,11 @@ impl AssemblyInstruction for MovSB {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -374,11 +374,11 @@ impl AssemblyInstruction for MovSW {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -442,11 +442,11 @@ impl AssemblyInstruction for MovSD {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -510,11 +510,11 @@ impl AssemblyInstruction for MovSQ {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -578,11 +578,11 @@ impl AssemblyInstruction for StoSB {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -646,11 +646,11 @@ impl AssemblyInstruction for StoSW {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -713,11 +713,11 @@ impl AssemblyInstruction for StoSD {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -781,11 +781,11 @@ impl AssemblyInstruction for StoSQ {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 

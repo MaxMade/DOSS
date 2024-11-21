@@ -1,25 +1,21 @@
-//! x86_64 Operands
+//! x86_64 Operand
 
 use core::borrow::Borrow;
 use core::fmt::Display;
 use core::num::TryFromIntError;
-use core::sync::atomic::AtomicU64;
-use core::sync::atomic::Ordering as AtomicOrdering;
 
-use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
+use crate::assembly::instruction::Prefix;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
-use super::instruction::Prefix;
-
 /// Generic abstraction
-pub trait Operand {
-    /// Get size of Operands in bytes.
+pub trait SizedOperand {
+    /// Get size of Operand in bytes.
     fn size(&self) -> usize;
 }
 /// x86_64 General purpose registers.
@@ -401,7 +397,7 @@ impl Display for Register {
     }
 }
 
-impl Operand for Register {
+impl SizedOperand for Register {
     fn size(&self) -> usize {
         match self {
             Register::RAX => 8,
@@ -567,7 +563,7 @@ impl Immediate {
     }
 }
 
-impl Operand for Immediate {
+impl SizedOperand for Immediate {
     fn size(&self) -> usize {
         match self {
             Immediate::Immediate8(_) => 1,
@@ -732,7 +728,7 @@ pub struct Memory {
     pub(crate) displacement: Option<Immediate>,
 }
 
-impl Operand for Memory {
+impl SizedOperand for Memory {
     fn size(&self) -> usize {
         self.size
     }
@@ -886,7 +882,7 @@ impl Memory {
 impl Display for Memory {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(symbol) = &self.symbol {
-            return write!(f, "{}(%rip)", symbol.identifier);
+            return write!(f, "{}(%rip)", symbol);
         }
 
         if let Some(displacement) = self.displacement {
@@ -948,7 +944,7 @@ impl Display for Label {
     }
 }
 
-impl Operand for Label {
+impl SizedOperand for Label {
     fn size(&self) -> usize {
         8
     }
@@ -971,11 +967,11 @@ impl AssemblyInstruction for Label {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 
@@ -993,16 +989,9 @@ impl AssemblyInstruction for Label {
 pub struct SymbolID(u64);
 
 impl SymbolID {
-    /// Minimal [`SymbolID`] possible.
-    pub const MIN: Self = Self(u64::MIN);
-
-    /// Maximal [`SymbolID`] possible.
-    pub const MAX: Self = Self(u64::MAX);
-
     /// Create a new, unique [`SymbolID`].
-    pub fn new() -> Self {
-        static COUNTER: AtomicU64 = AtomicU64::new(0);
-        Self(COUNTER.fetch_add(1, AtomicOrdering::Relaxed))
+    pub const fn new(id: u64) -> Self {
+        Self(id)
     }
 
     /// Get raw numberic value from [`SymbolID`].
@@ -1054,7 +1043,6 @@ pub struct Symbol {
     identifier: String,
     alignment: usize,
     size: usize,
-    initializer: Box<Operands>,
     constant: bool,
     global: bool,
     external: bool,
@@ -1064,20 +1052,19 @@ impl Symbol {
     /// Create a new fixed-sized symbol (suitable for global variables).
     pub fn new_global_var(
         identifier: String,
+        id: SymbolID,
         size: usize,
         alignment: usize,
-        initializer: Operands,
         constant: bool,
         global: bool,
         external: bool,
     ) -> Symbol {
         Self {
-            id: SymbolID::new(),
+            id,
             ty: SymbolType::GlobalVariable,
             identifier,
             alignment,
             size,
-            initializer: Box::new(initializer),
             constant,
             global,
             external,
@@ -1087,17 +1074,17 @@ impl Symbol {
     /// Create a new function symbol.
     pub fn new_function(
         identifier: String,
+        id: SymbolID,
         alignment: usize,
         global: bool,
         external: bool,
     ) -> Symbol {
         Self {
-            id: SymbolID::new(),
+            id,
             ty: SymbolType::Function,
             identifier,
             alignment,
             size: 8,
-            initializer: Box::new(Operands::Null(0)),
             constant: true,
             global,
             external,
@@ -1122,16 +1109,6 @@ impl Symbol {
     /// Get idententifier of [`Symbol`]
     pub fn identifier(&self) -> &str {
         self.identifier.as_ref()
-    }
-
-    /// Get initializer values of [`Symbol`]
-    pub fn initializer(&self) -> &Operands {
-        self.initializer.as_ref()
-    }
-
-    /// Get (mutable) initializer values of [`Symbol`]
-    pub fn initializer_mut(&mut self) -> &mut Operands {
-        self.initializer.as_mut()
     }
 
     /// Check if [`Symbol`] is constant.
@@ -1192,7 +1169,7 @@ impl PartialOrd for Symbol {
     }
 }
 
-impl Operand for Symbol {
+impl SizedOperand for Symbol {
     fn size(&self) -> usize {
         self.size
     }
@@ -1200,7 +1177,7 @@ impl Operand for Symbol {
 
 /// Scaling factor for memory operands
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Operands {
+pub enum Operand {
     /// General-purpose register.
     Register(Register),
     /// Immediate value.
@@ -1212,18 +1189,18 @@ pub enum Operands {
     /// Symbol operand
     Symbol(Symbol),
     /// Blob Pseudo-Operand.
-    Blob(Vec<Operands>),
+    Blob(Vec<Operand>),
     /// Null Pseudo-Operand.
     Null(usize),
     /// String Pseudo-Operand.
     String(String),
 }
 
-impl Operands {
+impl Operand {
     /// Get instruction suffix for binary operations (if needed)
-    pub fn binary_instruction_suffix(src: &Operands, dst: &Operands) -> &'static str {
-        if let Operands::Memory(_) = dst {
-            if let Operands::Immediate(_) = src {
+    pub fn binary_instruction_suffix(src: &Operand, dst: &Operand) -> &'static str {
+        if let Operand::Memory(_) = dst {
+            if let Operand::Immediate(_) = src {
                 match src.size() {
                     1 => return "b",
                     2 => return "w",
@@ -1239,8 +1216,8 @@ impl Operands {
     }
 
     /// Get instruction suffix for unary operations (if needed)
-    pub fn unary_instruction_suffix(operand: &Operands) -> &'static str {
-        if matches!(operand, Operands::Memory(_) | Operands::Immediate(_)) {
+    pub fn unary_instruction_suffix(operand: &Operand) -> &'static str {
+        if matches!(operand, Operand::Memory(_) | Operand::Immediate(_)) {
             match operand.size() {
                 1 => return "b",
                 2 => return "w",
@@ -1255,15 +1232,15 @@ impl Operands {
     }
 }
 
-impl Display for Operands {
+impl Display for Operand {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Operands::Register(register) => write!(f, "{}", register),
-            Operands::Immediate(immediate) => write!(f, "{}", immediate),
-            Operands::Memory(memory) => write!(f, "{}", memory),
-            Operands::Label(label) => write!(f, "{}", label),
-            Operands::Symbol(symbol) => write!(f, "{}", symbol),
-            Operands::Blob(operands) => {
+            Operand::Register(register) => write!(f, "{}", register),
+            Operand::Immediate(immediate) => write!(f, "{}", immediate),
+            Operand::Memory(memory) => write!(f, "{}", memory),
+            Operand::Label(label) => write!(f, "{}", label),
+            Operand::Symbol(symbol) => write!(f, "{}", symbol),
+            Operand::Blob(operands) => {
                 write!(f, "[")?;
                 let len = operands.len();
                 for (i, operand) in operands.iter().enumerate() {
@@ -1274,7 +1251,7 @@ impl Display for Operands {
                 }
                 write!(f, "]")
             }
-            Operands::Null(size) => {
+            Operand::Null(size) => {
                 let size = *size;
                 write!(f, "[")?;
                 for i in 0..size {
@@ -1285,24 +1262,24 @@ impl Display for Operands {
                 }
                 write!(f, "]")
             }
-            Operands::String(string) => {
+            Operand::String(string) => {
                 write!(f, "\"{}\"", string)
             }
         }
     }
 }
 
-impl Operand for Operands {
+impl SizedOperand for Operand {
     fn size(&self) -> usize {
         match self {
-            Operands::Register(operand) => operand.size(),
-            Operands::Immediate(operand) => operand.size(),
-            Operands::Memory(operand) => operand.size(),
-            Operands::Label(operand) => operand.size(),
-            Operands::Symbol(operand) => operand.size(),
-            Operands::Blob(operands) => operands.iter().map(|operand| operand.size()).sum(),
-            Operands::Null(size) => *size,
-            Operands::String(string) => string.bytes().len(),
+            Operand::Register(operand) => operand.size(),
+            Operand::Immediate(operand) => operand.size(),
+            Operand::Memory(operand) => operand.size(),
+            Operand::Label(operand) => operand.size(),
+            Operand::Symbol(symbol) => symbol.size(),
+            Operand::Blob(operands) => operands.iter().map(|operand| operand.size()).sum(),
+            Operand::Null(size) => *size,
+            Operand::String(string) => string.bytes().len(),
         }
     }
 }

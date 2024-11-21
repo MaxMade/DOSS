@@ -14,7 +14,7 @@ use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::mov::Mov;
-use crate::lowered::operand::LocalSymbol;
+use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::position::Position;
@@ -82,7 +82,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         &mut self,
         jit: &mut JITCompiler<Alloc, Asm>,
         function: &mut Function,
-    ) -> BTreeMap<PhysicalRegister, LocalSymbol> {
+    ) -> BTreeMap<PhysicalRegister, LocalVariable> {
         // Step 1: Identify all used callee-saved registers
         let mut used_callee_saved_regs = BTreeMap::from_iter(
             Self::CALLEE_SAVED_REGS
@@ -134,7 +134,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 let spill_slot = spill_slots.get(phys_reg).unwrap();
                 let instruction = Instruction::Mov(Mov::new(
                     Operand::PhysicalRegister(*phys_reg),
-                    Operand::LocalSymbol(spill_slot.clone()),
+                    Operand::LocalVariable(spill_slot.clone()),
                 ));
                 let update = Update::Insertion(Insertion::new(position, instruction));
                 log::trace!("Save used callee-saved register: {}", update);
@@ -149,7 +149,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         &mut self,
         jit: &mut JITCompiler<Alloc, Asm>,
         function: &mut Function,
-        callee_saved_regs: BTreeMap<PhysicalRegister, LocalSymbol>,
+        callee_saved_regs: BTreeMap<PhysicalRegister, LocalVariable>,
     ) {
         let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
 
@@ -214,7 +214,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
                 for (phys_reg, spill_slot) in callee_saved_regs.iter() {
                     let instruction = Instruction::Mov(Mov::new(
-                        Operand::LocalSymbol(spill_slot.clone()),
+                        Operand::LocalVariable(spill_slot.clone()),
                         Operand::PhysicalRegister(*phys_reg),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
@@ -256,7 +256,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(taget_function_index) = call.get_target() {
+                    if let Operand::Function(taget_function_index) = call.get_target() {
                         if let Some(target_function) =
                             jit.lowered_functions.get(&taget_function_index)
                         {
@@ -327,7 +327,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 let instruction_idx = instruction.get_idx();
 
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::FunctionSymbol(taget_function_index) = call.get_target() {
+                    if let Operand::Function(taget_function_index) = call.get_target() {
                         if let Some(target_function) =
                             jit.lowered_functions.get(&taget_function_index)
                         {
@@ -350,7 +350,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                             let spill_slot = self.spill_slots.get(function, *phys_reg).unwrap();
                             let instruction = Instruction::Mov(Mov::new(
                                 Operand::PhysicalRegister(*phys_reg),
-                                Operand::LocalSymbol(spill_slot.clone()),
+                                Operand::LocalVariable(spill_slot.clone()),
                             ));
                             let update = Update::Insertion(Insertion::new(position, instruction));
                             log::trace!("Save used caller-saved register: {}", update);
@@ -363,7 +363,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         for phys_reg in phys_regs.iter() {
                             let spill_slot = self.spill_slots.get(function, *phys_reg).unwrap();
                             let instruction = Instruction::Mov(Mov::new(
-                                Operand::LocalSymbol(spill_slot.clone()),
+                                Operand::LocalVariable(spill_slot.clone()),
                                 Operand::PhysicalRegister(*phys_reg),
                             ));
                             let update =

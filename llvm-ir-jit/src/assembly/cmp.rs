@@ -5,7 +5,7 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
@@ -13,8 +13,8 @@ use crate::debug::location::Location;
 /// `CMP` instruction
 #[derive(Debug, Clone)]
 pub struct Cmp {
-    left_src: Operands,
-    right_src: Operands,
+    left_src: Operand,
+    right_src: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -22,7 +22,7 @@ pub struct Cmp {
 
 impl Cmp {
     /// Create a new `CMP` instruction.
-    pub const fn new(left_src: Operands, right_src: Operands) -> Self {
+    pub const fn new(left_src: Operand, right_src: Operand) -> Self {
         Self {
             left_src,
             right_src,
@@ -31,7 +31,7 @@ impl Cmp {
         }
     }
     /// Create a new `CMP` instruction with [`Prefix`].
-    pub const fn new_with_prefix(left_src: Operands, right_src: Operands) -> Self {
+    pub const fn new_with_prefix(left_src: Operand, right_src: Operand) -> Self {
         Self {
             left_src,
             right_src,
@@ -40,13 +40,13 @@ impl Cmp {
         }
     }
 
-    /// Get left [`Operand`](Operands).
-    pub fn get_left_src(&self) -> &Operands {
+    /// Get left [`Operand`].
+    pub fn get_left_src(&self) -> &Operand {
         &self.left_src
     }
 
-    /// Get right [`Operand`](Operands).
-    pub fn get_right_src(&self) -> &Operands {
+    /// Get right [`Operand`].
+    pub fn get_right_src(&self) -> &Operand {
         &self.right_src
     }
 }
@@ -59,7 +59,7 @@ impl Display for Cmp {
         write!(
             f,
             "cmp{} {}, {}",
-            Operands::binary_instruction_suffix(&self.left_src, &self.left_src),
+            Operand::binary_instruction_suffix(&self.left_src, &self.left_src),
             self.right_src,
             self.left_src,
         )
@@ -87,11 +87,11 @@ impl AssemblyInstruction for Cmp {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 

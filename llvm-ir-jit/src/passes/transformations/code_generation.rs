@@ -1,10 +1,10 @@
 //! Transformations of (lowered) intermediate representation to individual assembly instructions.
 
 use core::marker::PhantomData;
+use core::sync::atomic;
 
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
-use alloc::string::String;
 use alloc::string::ToString;
 use alloc::vec::Vec;
 
@@ -12,7 +12,7 @@ use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
-use crate::assembly::operand::Operand as _;
+use crate::assembly::operand::SizedOperand as _;
 use crate::jit::JITCompiler;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::position::Position;
@@ -25,8 +25,9 @@ use crate::passes::pass::PassIdentifier;
 use crate::lowered::atomics::Ordering as LirOrdering;
 use crate::lowered::function::FunctionIndex as LirFunctionIndex;
 use crate::lowered::label::Label as LirLabel;
+use crate::lowered::operand::GlobalVariableID as LirGlobalVariableID;
 use crate::lowered::operand::Immediate as LirImmediate;
-use crate::lowered::operand::LocalSymbol as LirLocalSymbol;
+use crate::lowered::operand::LocalVariable as LirLocalSymbol;
 use crate::lowered::operand::Operand as LirOperand;
 use crate::lowered::operand::PhysicalRegister as LirPhysRegister;
 use crate::lowered::operand::PhysicalRegisterIndirect as LirPhysRegisterIndirect;
@@ -46,6 +47,7 @@ use crate::assembly::convert::CWD as AsmCWD;
 use crate::assembly::div::Div as AsmDiv;
 use crate::assembly::div::IDiv as AsmIDiv;
 use crate::assembly::function::Function as AsmFunction;
+use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
 use crate::assembly::imul::IMul as AsmIMul;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::instruction::Prefix as AsmPrefix;
@@ -54,16 +56,21 @@ use crate::assembly::jmp::Jmp as AsmJmp;
 use crate::assembly::lea::Lea as AsmLea;
 use crate::assembly::mfence::MFence as AsmMFence;
 use crate::assembly::mov::Mov as AsmMov;
+use crate::assembly::mov::MovSB as AsmMovSB;
+use crate::assembly::mov::MovSQ as AsmMovSQ;
 use crate::assembly::mov::MovSX as AsmMovSX;
 use crate::assembly::mov::MovZX as AsmMovZX;
+use crate::assembly::mov::StoSB as AsmStoSB;
+use crate::assembly::mov::StoSQ as AsmStoSQ;
 use crate::assembly::neg::Neg as AsmNeg;
 use crate::assembly::operand::Immediate as AsmImmediate;
 use crate::assembly::operand::Label as AsmLabel;
 use crate::assembly::operand::Memory as AsmMemory;
-use crate::assembly::operand::Operands as AsmOperand;
+use crate::assembly::operand::Operand as AsmOperand;
 use crate::assembly::operand::Register as AsmRegister;
 use crate::assembly::operand::Scale as AsmScale;
 use crate::assembly::operand::Symbol as AsmSymbol;
+use crate::assembly::operand::SymbolID as AsmSymbolID;
 use crate::assembly::or::Or as AsmOr;
 use crate::assembly::pop::Pop as AsmPop;
 use crate::assembly::push::Push as AsmPush;
@@ -85,8 +92,12 @@ pub struct CodeGenerationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     stack_frame: BTreeMap<LirLocalSymbol, u32>,
     spill_slots: BTreeMap<LirPhysRegister, LirLocalSymbol>,
     labels: BTreeMap<LirLabel, AsmLabel>,
-    global_vars: BTreeMap<String, AsmSymbol>,
-    functions: BTreeMap<LirFunctionIndex, AsmSymbol>,
+    global_var_symbols: BTreeSet<AsmSymbol>,
+    function_symbols: BTreeSet<AsmSymbol>,
+    functions: BTreeSet<AsmFunction>,
+    global_vars: BTreeSet<AsmGlobalVariable>,
+    lir_function_index_to_asm_id: BTreeMap<LirFunctionIndex, AsmSymbolID>,
+    lir_global_var_id_to_asm_id: BTreeMap<LirGlobalVariableID, AsmSymbolID>,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
 }
@@ -98,8 +109,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             stack_frame: BTreeMap::new(),
             spill_slots: BTreeMap::new(),
             labels: BTreeMap::new(),
-            global_vars: BTreeMap::new(),
-            functions: BTreeMap::new(),
+            global_var_symbols: BTreeSet::new(),
+            function_symbols: BTreeSet::new(),
+            functions: BTreeSet::new(),
+            global_vars: BTreeSet::new(),
+            lir_function_index_to_asm_id: BTreeMap::new(),
+            lir_global_var_id_to_asm_id: BTreeMap::new(),
             allocator: PhantomData,
             assembler: PhantomData,
         }
@@ -235,53 +250,125 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         ))
     }
 
+    fn gen_symbol_id(&self) -> AsmSymbolID {
+        AsmSymbolID::new((self.global_var_symbols.len() + self.function_symbols.len()) as _)
+    }
+
+    fn assemble_lir_global_variable(
+        &mut self,
+        jit: &JITCompiler<Alloc, Asm>,
+        lir_global_variable_id: LirGlobalVariableID,
+    ) -> AsmSymbolID {
+        match self
+            .lir_global_var_id_to_asm_id
+            .get(&lir_global_variable_id)
+        {
+            Some(asm_id) => *asm_id,
+            None => {
+                // Allocate an unique ID
+                let asm_id = self.gen_symbol_id();
+                self.lir_global_var_id_to_asm_id
+                    .insert(lir_global_variable_id, asm_id);
+
+                // Generate an unique symbol
+                let lir_global_symbol = jit
+                    .lowered_global_variables
+                    .get(&lir_global_variable_id)
+                    .unwrap();
+                let identifier = lir_global_symbol.identifier().to_string();
+                let size = lir_global_symbol.size();
+                let alignment = lir_global_symbol.alignment();
+                let constant = lir_global_symbol.constant();
+                let global = lir_global_symbol.global();
+                let external = lir_global_symbol.external();
+
+                let asm_global_symbol = AsmSymbol::new_global_var(
+                    identifier.clone(),
+                    asm_id,
+                    size,
+                    alignment,
+                    constant,
+                    global,
+                    external,
+                );
+
+                let unique = self.global_var_symbols.insert(asm_global_symbol);
+                assert!(unique);
+
+                // Generate global variable
+                //
+                // XXX: Will be initialized later on ;-) Global symbols may contain references to
+                // other symbols which might not be initialized yet. Therefore, its initialization
+                // is delayed till all symbols are known.
+                let initializer = AsmOperand::Null(0);
+                let global_var = AsmGlobalVariable::new(
+                    asm_id,
+                    identifier,
+                    initializer,
+                    size,
+                    alignment,
+                    global,
+                    external,
+                    constant,
+                );
+                let unique = self.global_vars.insert(global_var);
+                assert!(unique);
+
+                asm_id
+            }
+        }
+    }
+
+    fn assemble_lir_function(
+        &mut self,
+        jit: &JITCompiler<Alloc, Asm>,
+        lir_function_index: LirFunctionIndex,
+    ) -> AsmSymbolID {
+        match self.lir_function_index_to_asm_id.get(&lir_function_index) {
+            Some(asm_id) => *asm_id,
+            None => {
+                let lir_function = jit.lowered_functions.get(&lir_function_index).unwrap();
+                let identifier = lir_function.identifier();
+
+                // Allocate an unique ID
+                let asm_id = self.gen_symbol_id();
+                self.lir_function_index_to_asm_id
+                    .insert(lir_function_index, asm_id);
+
+                // Create an unique symbol
+                let asm_symbol = AsmSymbol::new_function(
+                    identifier.to_string(),
+                    asm_id,
+                    16,
+                    lir_function.is_global(),
+                    lir_function.is_external(),
+                );
+
+                let unique = self.function_symbols.insert(asm_symbol);
+                assert!(unique);
+
+                asm_id
+            }
+        }
+    }
+
     fn assemble_lir_operand(
         &mut self,
         jit: &JITCompiler<Alloc, Asm>,
         operand: &LirOperand,
     ) -> AsmOperand {
         match operand {
-            LirOperand::VariableSymbol(lir_global_symbol) => {
-                let identifier = lir_global_symbol.identifier();
-                let asm_symbol = match self.global_vars.get(identifier) {
-                    Some(asm_global_symbol) => asm_global_symbol.clone(),
-                    None => {
-                        let size = lir_global_symbol.size();
-                        let alignment = lir_global_symbol.alignment();
-                        let initializer = AsmOperand::Null(0); // XXX: Resolve initializer later on ;-)
-                        let global_symbol = AsmSymbol::new_global_var(
-                            identifier.to_string(),
-                            size,
-                            alignment,
-                            initializer,
-                            lir_global_symbol.constant(),
-                            lir_global_symbol.global(),
-                            lir_global_symbol.external(),
-                        );
-
-                        self.global_vars
-                            .insert(identifier.to_string(), global_symbol);
-                        self.global_vars.get(identifier).unwrap().clone()
-                    }
-                };
-                AsmOperand::Symbol(asm_symbol)
+            LirOperand::GlobalVariable(lir_id) => {
+                let asm_id = self.assemble_lir_global_variable(jit, *lir_id);
+                let symbol = self.global_var_symbols.get(&asm_id).unwrap();
+                AsmOperand::Symbol(symbol.clone())
             }
-            LirOperand::FunctionSymbol(lir_function_index) => {
-                let asm_symbol = match self.functions.get(lir_function_index) {
-                    Some(asm_global_symbol) => asm_global_symbol.clone(),
-                    None => {
-                        let function = jit.lowered_functions.get(lir_function_index).unwrap();
-                        let identifier = function.identifier();
-                        let global_symbol =
-                            AsmSymbol::new_function(identifier.to_string(), 16, false, true);
-
-                        self.functions.insert(*lir_function_index, global_symbol);
-                        self.functions.get(lir_function_index).unwrap().clone()
-                    }
-                };
-                AsmOperand::Symbol(asm_symbol)
+            LirOperand::Function(lir_index) => {
+                let asm_id = self.assemble_lir_function(jit, *lir_index);
+                let symbol = self.function_symbols.get(&asm_id).unwrap();
+                AsmOperand::Symbol(symbol.clone())
             }
-            LirOperand::LocalSymbol(lir_local_symbol) => {
+            LirOperand::LocalVariable(lir_local_symbol) => {
                 AsmOperand::Memory(self.assemble_lir_local_symbol(jit, &lir_local_symbol))
             }
             LirOperand::Label(lir_label) => {
@@ -470,72 +557,59 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         )
     }
 
-    fn assemble_asm_global_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        for lir_global_symbol in jit.lowered_global_variables.iter() {
-            let identifier = lir_global_symbol.identifier();
-            log::debug!("Generate assembly for global symbol \"{}\"", identifier);
+    fn generate_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+        for lir_global_variable in jit.lowered_global_variables.iter() {
+            log::debug!(
+                "Generate symbol for global variable \"{}\"",
+                lir_global_variable.identifier()
+            );
+            let lir_global_variable_id = lir_global_variable.id();
+            self.assemble_lir_global_variable(jit, lir_global_variable_id);
+        }
 
-            //
-            // Try to find symbol associated with symbol (otherwise: create a new one)
-            //
-            match self.global_vars.get(identifier) {
-                Some(_) => panic!(),
-                None => {
-                    let size = lir_global_symbol.size();
-                    let alignment = lir_global_symbol.alignment();
-                    let initializer = AsmOperand::Null(0); // XXX: Resolve initializer later on ;-)
-                    let global_symbol = AsmSymbol::new_global_var(
-                        identifier.to_string(),
-                        size,
-                        alignment,
-                        initializer,
-                        lir_global_symbol.constant(),
-                        lir_global_symbol.global(),
-                        lir_global_symbol.external(),
-                    );
-
-                    self.global_vars
-                        .insert(identifier.to_string(), global_symbol);
-                    self.global_vars.get(identifier).unwrap().clone()
-                }
-            };
+        for lir_function in jit.lowered_functions.iter() {
+            log::debug!(
+                "Generate symbol for function \"{}\"",
+                lir_function.identifier()
+            );
+            let lir_function_idx = lir_function.get_idx();
+            self.assemble_lir_function(jit, lir_function_idx);
         }
     }
 
     fn assemble_functions(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
-        let mut assembly = BTreeSet::new();
-        let mut label_count = 0;
-        for lir_function in jit.lowered_functions.iter() {
-            if lir_function.is_external() {
+        static LABEL_COUNT: atomic::AtomicUsize = atomic::AtomicUsize::new(0);
+        let mut updated_lir_functions = BTreeSet::new();
+        while let Some(mut lir_function) = jit.lowered_functions.pop_first() {
+            let identifier = lir_function.identifier();
+            let lir_function_idx = lir_function.get_idx();
+
+            if identifier == "llvm.memcpy.p0.p0.i64" {
+                self.assemble_intrinsic_memcpy(lir_function_idx);
+
+                // Re-add lowered function
+                let unique = updated_lir_functions.insert(lir_function);
+                assert!(unique);
+
+                continue;
+            } else if identifier == "llvm.memset.p0.i64" {
+                self.assemble_intrinsic_memset(lir_function_idx);
+
+                // Re-add lowered function
+                let unique = updated_lir_functions.insert(lir_function);
+                assert!(unique);
+
+                continue;
+            } else if identifier == "llvm.returnaddress" {
+                self.assemble_intrinsic_returnaddress(lir_function_idx);
+
+                // Re-add lowered function
+                let unique = updated_lir_functions.insert(lir_function);
+                assert!(unique);
+
                 continue;
             }
 
-            log::debug!(
-                "Generate assembly symbol for function \"{}\"",
-                lir_function.identifier()
-            );
-            let lir_function_index = lir_function.get_idx();
-
-            //
-            // Try to find symbol associated with function (otherwise: create a new one)
-            //
-            match self.functions.get(&lir_function_index) {
-                Some(_) => { /* Nothing to do here! */ }
-                None => {
-                    let global_symbol = AsmSymbol::new_function(
-                        lir_function.identifier().to_string(),
-                        16,
-                        lir_function.is_global(),
-                        lir_function.is_external(),
-                    );
-
-                    self.functions.insert(lir_function_index, global_symbol);
-                }
-            };
-        }
-
-        let mut updated_lir_functions = BTreeSet::new();
-        while let Some(mut lir_function) = jit.lowered_functions.pop_first() {
             if lir_function.is_external() {
                 updated_lir_functions.insert(lir_function);
                 continue;
@@ -545,15 +619,21 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                 "Generate assembly for function \"{}\"",
                 lir_function.identifier()
             );
+            let lifetimes = jit.lifetimes.get(&lir_function.get_idx()).unwrap();
 
             //
-            // Create empty function
+            // Get associated symbol ID
             //
-            let lir_function_idx = lir_function.get_idx();
-            let lifetimes = jit.lifetimes.get(&lir_function.get_idx()).unwrap();
-            let symbol = self.functions.get(&lir_function_idx).unwrap();
+            let asm_symbol_id = *self
+                .lir_function_index_to_asm_id
+                .get(&lir_function_idx)
+                .unwrap();
+
+            //
+            // Create empty function (if necessary)
+            //
             let mut asm_function = AsmFunction::new(
-                symbol.id(),
+                asm_symbol_id,
                 lir_function.identifier().to_string(),
                 lir_function.is_global(),
                 lir_function.is_external(),
@@ -565,8 +645,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             //
             self.labels.clear();
             for lir_basic_block in lir_function.basic_blocks() {
-                let asm_label = AsmLabel::new(label_count);
-                label_count += 1;
+                let asm_label = AsmLabel::new(LABEL_COUNT.fetch_add(1, atomic::Ordering::Relaxed));
 
                 // Update map from LIR to Asm labels
                 let lir_label = lir_basic_block.label();
@@ -900,9 +979,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                             asm_basic_block.append_instruction(asm_and);
                         }
                         crate::lowered::instruction::Instruction::Call(lir_call) => {
-                            if let LirOperand::FunctionSymbol(lir_function_idx) =
-                                lir_call.get_target()
-                            {
+                            if let LirOperand::Function(lir_function_idx) = lir_call.get_target() {
                                 if let Some(lir_function) =
                                     jit.lowered_functions.get(&lir_function_idx)
                                 {
@@ -1218,8 +1295,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                                     let src = AsmOperand::Memory(AsmMemory::base_displacement(8, *reg, displacement));
                                     AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
-                                (AsmOperand::Symbol(symbol) , None, None, None) => {
-                                    let src = AsmOperand::Memory(AsmMemory::symbol(symbol.size(), symbol.clone()));
+                                (AsmOperand::Symbol(symbol_id) , None, None, None) => {
+                                    let symbol = match self.function_symbols.get(symbol_id) {
+                                        Some(sybmol) => sybmol,
+                                        None => {
+                                            self.global_var_symbols.get(symbol_id).unwrap()
+                                        }
+                                    };
+                                    let src = AsmOperand::Memory(AsmMemory::symbol(symbol.size(), symbol_id.clone()));
                                     AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                                 }
                                 _ => todo!("Did not expect following as valid combination for LEA instruction: src: {:?}, dst: {:?}, index: {:?}, scale: {:?}, displacement: {:?}", src, dst, index, scale, displacement),
@@ -2314,41 +2397,295 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                 asm_function.append_basic_block(asm_basic_block);
             }
 
-            assembly.insert(asm_function);
-
             // Re-add lowered function
             let unique = updated_lir_functions.insert(lir_function);
             assert!(unique);
+
+            // Add new assembly function
+            let unique = self.functions.insert(asm_function);
+            assert!(unique);
         }
         jit.lowered_functions = updated_lir_functions;
-        jit.assembly_functions = assembly;
     }
 
     fn finialize(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
         for lir_global_symbol in jit.lowered_global_variables.iter() {
             let identifier = lir_global_symbol.identifier();
-            log::debug!(
-                "Generate assembly initializer for global symbol \"{}\"",
-                identifier
-            );
+            log::debug!("Generate assembly for global symbol \"{}\"", identifier);
 
-            // Find symbol associated with function
-            let (identifier, mut asm_global_symbol) =
-                self.global_vars.remove_entry(identifier).unwrap().clone();
-            *asm_global_symbol.initializer_mut() =
-                self.assemble_lir_operand(jit, lir_global_symbol.initializer());
-            self.global_vars.insert(identifier, asm_global_symbol);
+            let lir_id = lir_global_symbol.id();
+            if let Some(asm_id) = self.lir_global_var_id_to_asm_id.get(&lir_id) {
+                let mut symbol = self.global_vars.take(asm_id).unwrap();
+                *symbol.initializer_mut() =
+                    self.assemble_lir_operand(jit, lir_global_symbol.initializer());
+
+                let unique = self.global_vars.insert(symbol);
+                assert!(unique);
+            }
         }
 
-        while let Some((_, asm_global_var)) = self.global_vars.pop_first() {
-            let unique = jit.assembly_symbols.insert(asm_global_var);
+        while let Some(asm_global_var_symbols) = self.global_var_symbols.pop_first() {
+            let unique = jit.assembly_symbols.insert(asm_global_var_symbols);
             assert!(unique);
         }
 
-        while let Some((_, asm_global_var)) = self.functions.pop_first() {
-            let unique = jit.assembly_symbols.insert(asm_global_var);
+        while let Some(asm_function_symbol) = self.function_symbols.pop_first() {
+            let unique = jit.assembly_symbols.insert(asm_function_symbol);
             assert!(unique);
         }
+
+        while let Some(asm_global_var) = self.global_vars.pop_first() {
+            let unique = jit.assembly_gloabl_variables.insert(asm_global_var);
+            assert!(unique);
+        }
+
+        while let Some(asm_function) = self.functions.pop_first() {
+            let unique = jit.assembly_functions.insert(asm_function);
+            assert!(unique);
+        }
+    }
+
+    fn assemble_intrinsic_returnaddress(&mut self, lir_function_idx: LirFunctionIndex) {
+        // Create returnaddress function
+        //
+        // returnaddress:
+        //  push %rbp
+        //  mov %rsp, %rbp
+        //
+        //  xor %rax, %rax
+        //  cmp $0, %rdi
+        //  cmove 8(%rbp), %rax
+        //
+        //  mov %rbp, %rsp
+        //  pop %rbp
+        //  ret
+
+        let identifier = "llvm.returnaddress".to_string();
+        log::debug!("Generate assembly for function \"{}\"", identifier);
+
+        // Create function
+        let asm_symbol_id = *self
+            .lir_function_index_to_asm_id
+            .get(&lir_function_idx)
+            .unwrap();
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, true, false);
+
+        let rbp = AsmOperand::Register(AsmRegister::RBP);
+        let rsp = AsmOperand::Register(AsmRegister::RSP);
+        let rdi = AsmOperand::Register(AsmRegister::RDI);
+        let rax = AsmOperand::Register(AsmRegister::RAX);
+        let imm_0 = AsmOperand::Immediate(AsmImmediate::Immediate64(0));
+        let ret = AsmOperand::Memory(AsmMemory::base_displacement(
+            8,
+            AsmRegister::RBP,
+            AsmImmediate::Immediate8(8),
+        ));
+
+        let mut asm_basic_block = AsmBasicBlock::new();
+        asm_basic_block.append_instruction(AsmInstruction::Push(AsmPush::new(rbp.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rsp.clone(), rbp.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Xor(AsmXor::new(rax.clone(), rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Cmp(AsmCmp::new(rdi.clone(), imm_0.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::CMov(AsmCMov::new(
+            ret.clone(),
+            rax.clone(),
+            AsmCondition::E,
+        )));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Pop(AsmPop::new(rbp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Ret(AsmRet::new()));
+        asm_function.append_basic_block(asm_basic_block);
+
+        // Add new assembly function
+        let unique = self.functions.insert(asm_function);
+        assert!(unique);
+    }
+
+    fn assemble_intrinsic_memcpy(&mut self, lir_function_idx: LirFunctionIndex) {
+        // Create memcpy function
+        //
+        // memcpy:
+        //  pushq %rbp
+        //  movq %rsp, %rbp
+        //
+        //  movq %rdi, %rax
+        //
+        //  movq %rdx, %rcx
+        //  shr %rcx, $3
+        //  rep movsq
+        //
+        //  movq %rdx, %rcx
+        //  and %rcx, $7
+        //  rep movsb
+        //
+        //  movq %rbp, %rsp
+        //  popq %rbp
+        //  ret
+
+        let identifier = "llvm.memcpy.p0.p0.i64".to_string();
+        log::debug!("Generate assembly for function \"{}\"", identifier);
+
+        // Create function
+        let asm_symbol_id = *self
+            .lir_function_index_to_asm_id
+            .get(&lir_function_idx)
+            .unwrap();
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, true, false);
+
+        let imm_3 = AsmOperand::Immediate(AsmImmediate::Immediate8(3));
+        let imm_7 = AsmOperand::Immediate(AsmImmediate::Immediate64(7));
+        let rbp = AsmOperand::Register(AsmRegister::RBP);
+        let rsp = AsmOperand::Register(AsmRegister::RSP);
+        let rdi = AsmOperand::Register(AsmRegister::RDI);
+        let rcx = AsmOperand::Register(AsmRegister::RCX);
+        let rdx = AsmOperand::Register(AsmRegister::RDX);
+        let rax = AsmOperand::Register(AsmRegister::RAX);
+        let mut asm_basic_block = AsmBasicBlock::new();
+        asm_basic_block.append_instruction(AsmInstruction::Push(AsmPush::new(rbp.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rsp.clone(), rbp.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rdi.clone(), rax.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rdx.clone(), rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::SHR(AsmSHR::new(imm_3, rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::MovSQ(AsmMovSQ::new_with_prefix(
+            AsmPrefix::Rep,
+        )));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rdx.clone(), rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::And(AsmAnd::new(imm_7, rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::MovSB(AsmMovSB::new_with_prefix(
+            AsmPrefix::Rep,
+        )));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Pop(AsmPop::new(rbp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Ret(AsmRet::new()));
+        asm_function.append_basic_block(asm_basic_block);
+
+        // Add new assembly function
+        let unique = self.functions.insert(asm_function);
+        assert!(unique);
+    }
+
+    fn assemble_intrinsic_memset(&mut self, lir_function_idx: LirFunctionIndex) {
+        // Create memset function
+        //
+        // memset:
+        //  pushq %rbp
+        //  movq %rsp, %rbp
+        //
+        //  andq %rsi, $7
+        //  movq %rdi, %r8
+        //
+        //  movq %rsi, %rax
+        //  shlq %rax, $8
+        //  orq %rsi, %rax
+        //  movq %rax, %rsi
+        //  shlq %rax, $16
+        //  orq %rsi, %rax
+        //  movq %rax, %rsi
+        //  shlq %rax, $32
+        //  orq %rsi, %rax
+        //  movq %rdx, %rcx
+        //  shr %rcx, $3
+        //  rep stosq
+        //
+        //  movq %rdx, %rcx
+        //  andq %rcx, $7
+        //  rep stosb
+        //
+        //  movq %r8, %rax
+        //
+        //  movq %rbp, %rsp
+        //  popq %rbp
+        //  ret
+
+        let identifier = "llvm.memset.p0.i64".to_string();
+        log::debug!("Generate assembly for function \"{}\"", identifier);
+
+        // Create function
+        let asm_symbol_id = *self
+            .lir_function_index_to_asm_id
+            .get(&lir_function_idx)
+            .unwrap();
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, true, false);
+
+        let imm_3 = AsmOperand::Immediate(AsmImmediate::Immediate8(3));
+        let imm_7 = AsmOperand::Immediate(AsmImmediate::Immediate64(7));
+        let imm_8 = AsmOperand::Immediate(AsmImmediate::Immediate64(8));
+        let imm_16 = AsmOperand::Immediate(AsmImmediate::Immediate64(16));
+        let imm_32 = AsmOperand::Immediate(AsmImmediate::Immediate64(32));
+        let rbp = AsmOperand::Register(AsmRegister::RBP);
+        let rsp = AsmOperand::Register(AsmRegister::RSP);
+        let rdi = AsmOperand::Register(AsmRegister::RDI);
+        let rsi = AsmOperand::Register(AsmRegister::RSI);
+        let rcx = AsmOperand::Register(AsmRegister::RCX);
+        let rdx = AsmOperand::Register(AsmRegister::RDX);
+        let rax = AsmOperand::Register(AsmRegister::RAX);
+        let r8 = AsmOperand::Register(AsmRegister::R8);
+        let mut asm_basic_block = AsmBasicBlock::new();
+        asm_basic_block.append_instruction(AsmInstruction::Push(AsmPush::new(rbp.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rsp.clone(), rbp.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::And(AsmAnd::new(imm_7.clone(), rsi.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rdi.clone(), r8.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rsi.clone(), rax.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::SHL(AsmSHL::new(imm_8, rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Or(AsmOr::new(rsi.clone(), rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rax.clone(), rsi.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::SHL(AsmSHL::new(imm_16, rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Or(AsmOr::new(rsi.clone(), rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rax.clone(), rsi.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::SHL(AsmSHL::new(imm_32, rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Or(AsmOr::new(rsi.clone(), rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rdx.clone(), rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::SHR(AsmSHR::new(imm_3, rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::StoSQ(AsmStoSQ::new_with_prefix(
+            AsmPrefix::Rep,
+        )));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rdx.clone(), rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::And(AsmAnd::new(imm_7, rcx.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::StoSB(AsmStoSB::new_with_prefix(
+            AsmPrefix::Rep,
+        )));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(r8.clone(), rax.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Pop(AsmPop::new(rbp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Ret(AsmRet::new()));
+        asm_function.append_basic_block(asm_basic_block);
+
+        // Add new assembly function
+        let unique = self.functions.insert(asm_function);
+        assert!(unique);
     }
 }
 
@@ -2378,15 +2715,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGeneratio
     ) -> Result<PassTarget, PassError> {
         let _ = target;
 
-        // Step 1: Generate assembly for global symbols
-        log::info!("Generate assembly for global symbols");
-        self.assemble_asm_global_symbols(jit);
+        // Step 0: Generate required symbols
+        log::info!("Generate required assembly symbols");
+        self.generate_symbols(jit);
 
-        // Step 2: Generate assembly for functions
+        // Step 1: Generate assembly for functions
         log::info!("Generate assembly for global functions");
         self.assemble_functions(jit);
 
-        // Step 3: Generate initializer for global symbols
+        // Step 2: Finalize assembly generation
         log::info!("Finialize assembly generation");
         self.finialize(jit);
 

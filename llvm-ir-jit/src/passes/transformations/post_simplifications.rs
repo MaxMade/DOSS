@@ -9,7 +9,7 @@ use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::jit::JITCompiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -92,7 +92,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm>
                 let mut label = None;
                 let basic_block = &function.basic_blocks()[idx];
                 if let Some(Instruction::Jmp(jmp)) = basic_block.instructions().last() {
-                    if let Some(Operands::Label(target_label)) = jmp.get_src() {
+                    if let Some(Operand::Label(target_label)) = jmp.get_src() {
                         let mut target_label = *target_label;
                         let max_depth = 8;
                         for _ in 0..max_depth {
@@ -109,7 +109,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm>
                                 target_basic_block.instructions().get(1)
                             {
                                 if next_jmp.get_condition().is_none() {
-                                    if let Some(Operands::Label(next_target_label)) =
+                                    if let Some(Operand::Label(next_target_label)) =
                                         next_jmp.get_src()
                                     {
                                         label = Some(*next_target_label);
@@ -131,9 +131,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm>
                             let debug_loc = jmp.get_debug_loc().cloned();
                             let mut updated_jmp = match prefix {
                                 Some(prefix) => {
-                                    Jmp::new_with_prefix(Operands::Label(label), condition, prefix)
+                                    Jmp::new_with_prefix(Operand::Label(label), condition, prefix)
                                 }
-                                None => Jmp::new(Operands::Label(label), condition),
+                                None => Jmp::new(Operand::Label(label), condition),
                             };
                             updated_jmp.set_debug_loc(debug_loc);
                             log::trace!(
