@@ -37,6 +37,7 @@ use crate::assembly::convert::CWD;
 use crate::assembly::div::Div;
 use crate::assembly::div::IDiv;
 use crate::assembly::function::Function;
+use crate::assembly::global_variable::GlobalVariable;
 use crate::assembly::imul::IMul;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
@@ -55,10 +56,9 @@ use crate::assembly::mov::StoSW;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
-use crate::assembly::operand::Operands;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Scale;
-use crate::assembly::operand::Symbol;
+use crate::assembly::operand::SizedOperand;
 use crate::assembly::operand::SymbolID;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
@@ -124,7 +124,7 @@ pub trait Assembler<A: Allocator>: Debug {
     /// If a symbol with the given `id` already exists, this function will [`panic`].
     fn add_external_symbol(&mut self, id: SymbolID, addr: NonNull<c_void>);
 
-    /// Prepare global symbols.
+    /// Prepare global variables.
     ///
     /// Prior to the actual assembling process, the location (address) of every global variable
     /// must be fixed. [`prepare_global_variables`](Assembler::prepare_global_variables) will allocate and
@@ -134,9 +134,9 @@ pub trait Assembler<A: Allocator>: Debug {
     /// must be known at the point in time. Therefore,
     /// [`prepare_function_table`](Assembler::prepare_function_table`) must be used beforehand,
     /// otherwise `panic` may be triggered.
-    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
+    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a GlobalVariable>>(
         &mut self,
-        global_symbols: Iter,
+        global_variables: Iter,
     ) -> Result<(), AssemblerError>;
 
     /// Prepare global function table.
@@ -211,44 +211,49 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         assert!(prev.is_none());
     }
 
-    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
+    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a GlobalVariable>>(
         &mut self,
-        global_symbols: Iter,
+        global_variables: Iter,
     ) -> Result<(), AssemblerError> {
         log::debug!("Assembling global variables");
 
-        for global_symbol in global_symbols {
-            if !global_symbol.is_global_var() {
-                continue;
-            }
-
-            if global_symbol.external() {
+        for global_variable in global_variables {
+            if global_variable.is_external() {
                 continue;
             }
 
             // Step 1: Allocate memory
-            let size = global_symbol.size();
-            let alignment = global_symbol.alignment();
-            let constant = global_symbol.constant();
+            let size = global_variable.size();
+            let alignment = global_variable.alignment();
+            let constant = global_variable.is_constant();
             let layout = Layout::from_size_align(size, alignment).unwrap();
             let mut buffer = match constant {
                 true => match self.allocator.allocate_read_only_buffer(layout) {
                     Ok(buffer) => buffer,
                     Err(error) => {
-                        log::error!("Unable to allocate buffer for {}: {}", global_symbol, error);
+                        log::error!(
+                            "Unable to allocate buffer for {}: {}",
+                            global_variable,
+                            error
+                        );
                         return Err(error);
                     }
                 },
                 false => match self.allocator.allocate_read_write_buffer(layout) {
                     Ok(buffer) => buffer,
                     Err(error) => {
-                        log::error!("Unable to allocate buffer for {}: {}", global_symbol, error);
+                        log::error!(
+                            "Unable to allocate buffer for {}: {}",
+                            global_variable,
+                            error
+                        );
                         return Err(error);
                     }
                 },
             };
-            self.symbols.insert(global_symbol.id(), buffer.get_start());
-            log::trace!("Allocated {} for {}", buffer, global_symbol);
+            self.symbols
+                .insert(global_variable.id(), buffer.get_start());
+            log::trace!("Allocated {} for {}", buffer, global_variable);
 
             // Step 2: Fill uninitialized memory with known pattern
             //
@@ -258,22 +263,22 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             buffer.fill(fill_pattern);
 
             // Step 3: Initialize global_symbols
-            self.initialize_global_symbol(global_symbol.initializer(), &mut buffer);
+            self.initialize_global_symbol(global_variable.initializer(), &mut buffer);
 
             // Step 4: Register symbol at GDB
             self.gdb_interface.register_global_symbol(
-                global_symbol.identifier(),
+                global_variable.identifier(),
                 true,
-                global_symbol.constant(),
+                global_variable.is_constant(),
                 buffer.get_start(),
                 buffer.get_size(),
             );
 
             // Step 5: Update ELF
             self.elf.add_global_symbol(
-                global_symbol.identifier(),
+                global_variable.identifier(),
                 true,
-                global_symbol.constant(),
+                global_variable.is_constant(),
                 buffer.get_start(),
                 buffer.get_size(),
             );
@@ -668,36 +673,36 @@ impl<A: Allocator> GenericAssembler<A> {
         Ok(())
     }
 
-    fn initialize_global_symbol(&self, initializer: &Operands, buffer: &mut WritableBuffer) {
+    fn initialize_global_symbol(&self, initializer: &Operand, buffer: &mut WritableBuffer) {
         match initializer {
-            Operands::Immediate(Immediate::Immediate8(operand)) => {
+            Operand::Immediate(Immediate::Immediate8(operand)) => {
                 buffer.write_bytes(&operand.to_le_bytes())
             }
-            Operands::Immediate(Immediate::Immediate16(operand)) => {
+            Operand::Immediate(Immediate::Immediate16(operand)) => {
                 buffer.write_bytes(&operand.to_le_bytes())
             }
-            Operands::Immediate(Immediate::Immediate32(operand)) => {
+            Operand::Immediate(Immediate::Immediate32(operand)) => {
                 buffer.write_bytes(&operand.to_le_bytes())
             }
-            Operands::Immediate(Immediate::Immediate64(operand)) => {
+            Operand::Immediate(Immediate::Immediate64(operand)) => {
                 buffer.write_bytes(&operand.to_le_bytes())
             }
-            Operands::Memory(_) => todo!(),
-            Operands::Symbol(operand) => {
+            Operand::Memory(_) => todo!(),
+            Operand::Symbol(operand) => {
                 let addr = self.symbols.get(&operand.id()).unwrap().as_ptr() as u64;
                 buffer.write_bytes(&addr.to_le_bytes())
             }
-            Operands::Blob(operands) => {
+            Operand::Blob(operands) => {
                 for operand in operands {
                     self.initialize_global_symbol(operand, buffer);
                 }
             }
-            Operands::Null(operand) => {
+            Operand::Null(operand) => {
                 for _ in 0..*operand {
                     buffer.write_bytes(&[0x00])
                 }
             }
-            Operands::String(string) => {
+            Operand::String(string) => {
                 buffer.write_bytes(string.as_bytes());
             }
             _ => panic!("Unable to initialize global variable with {}", initializer),
@@ -1497,8 +1502,8 @@ impl<A: Allocator> GenericAssembler<A> {
 
     fn assemble_binary_operands(
         &self,
-        src: &Operands,
-        dst: &Operands,
+        src: &Operand,
+        dst: &Operand,
         opcode: Option<u8>,
     ) -> (
         Option<REX>,
@@ -1509,7 +1514,7 @@ impl<A: Allocator> GenericAssembler<A> {
         Option<Immediate>, /* immediate */
     ) {
         match (src, dst) {
-            (Operands::Register(src), Operands::Register(dst)) => {
+            (Operand::Register(src), Operand::Register(dst)) => {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
                 let (reg, src_rex, src_prefix) = self.assemble_register(src, true, false, false);
@@ -1538,8 +1543,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, None, None, None)
             }
 
-            (Operands::Memory(mem), Operands::Immediate(imm))
-            | (Operands::Immediate(imm), Operands::Memory(mem)) => {
+            (Operand::Memory(mem), Operand::Immediate(imm))
+            | (Operand::Immediate(imm), Operand::Memory(mem)) => {
                 let (rex_mem, prefix_mem, modrm, sib, displacement) =
                     self.assemble_memory(mem, opcode.unwrap());
 
@@ -1579,8 +1584,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, sib, displacement, Some(*imm))
             }
 
-            (Operands::Immediate(imm), Operands::Register(reg))
-            | (Operands::Register(reg), Operands::Immediate(imm)) => {
+            (Operand::Immediate(imm), Operand::Register(reg))
+            | (Operand::Register(reg), Operand::Immediate(imm)) => {
                 // Combine RegRM byte
                 let mode = Mod::Direct;
                 let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
@@ -1590,8 +1595,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 (rex, prefix, modrm, None, None, Some(*imm))
             }
 
-            (Operands::Register(reg), Operands::Memory(mem))
-            | (Operands::Memory(mem), Operands::Register(reg)) => {
+            (Operand::Register(reg), Operand::Memory(mem))
+            | (Operand::Memory(mem), Operand::Register(reg)) => {
                 // Calculate REX/PREFIX based on source register
                 let (reg, rex_reg, prefix_reg) = self.assemble_register(reg, true, false, false);
 
@@ -1627,7 +1632,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
     fn assemble_push(&self, state: &mut State, push: &Push) {
         match push.get_src().unwrap() {
-            Operands::Register(register) => {
+            Operand::Register(register) => {
                 // Resolve register
                 let (reg, rex, prefix) = self.assemble_register(register, false, false, true);
 
@@ -1645,24 +1650,24 @@ impl<A: Allocator> GenericAssembler<A> {
                 let opcode = 0x50 + reg as u8;
                 state.add(&[opcode]);
             }
-            Operands::Immediate(Immediate::Immediate8(immediate)) => {
+            Operand::Immediate(Immediate::Immediate8(immediate)) => {
                 state.add(&[0x6A]);
                 state.add(&immediate.to_le_bytes());
             }
-            Operands::Immediate(Immediate::Immediate16(immediate)) => {
+            Operand::Immediate(Immediate::Immediate16(immediate)) => {
                 state.add(&[0x68]);
                 state.add(&immediate.to_le_bytes());
             }
-            Operands::Immediate(Immediate::Immediate32(immediate)) => {
+            Operand::Immediate(Immediate::Immediate32(immediate)) => {
                 state.add(&[0x68]);
                 state.add(&immediate.to_le_bytes());
             }
-            Operands::Immediate(Immediate::Immediate64(immediate)) => {
+            Operand::Immediate(Immediate::Immediate64(immediate)) => {
                 let immediate = i32::try_from(*immediate).unwrap();
                 state.add(&[0x68]);
                 state.add(&immediate.to_le_bytes());
             }
-            Operands::Memory(_) => todo!(),
+            Operand::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of PUSH!", operand),
         }
     }
@@ -1673,7 +1678,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let dst = mov.get_dst().unwrap();
 
         // Handle MOVABS
-        if let (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(reg)) =
+        if let (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(reg)) =
             (src, dst)
         {
             // Check if immediate is *not* sign extensible
@@ -1724,7 +1729,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(src), Operands::Register(_)) => {
+            (Operand::Register(src), Operand::Register(_)) => {
                 let size = src.size();
                 if size == 1 {
                     0x88
@@ -1732,10 +1737,10 @@ impl<A: Allocator> GenericAssembler<A> {
                     0x89
                 }
             }
-            (Operands::Register(_), Operands::Immediate(_)) => todo!(),
+            (Operand::Register(_), Operand::Immediate(_)) => todo!(),
 
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -1745,8 +1750,8 @@ impl<A: Allocator> GenericAssembler<A> {
                     todo!();
                 }
             }
-            (Operands::Immediate(imm), Operands::Register(_))
-            | (Operands::Immediate(imm), Operands::Memory(_)) => {
+            (Operand::Immediate(imm), Operand::Register(_))
+            | (Operand::Immediate(imm), Operand::Memory(_)) => {
                 let size = imm.size();
                 if size == 1 {
                     0xC6
@@ -1754,7 +1759,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     0xC7
                 }
             }
-            (Operands::Register(src), Operands::Memory(_)) => {
+            (Operand::Register(src), Operand::Memory(_)) => {
                 let size = src.size();
                 if size == 1 {
                     0x88
@@ -1762,7 +1767,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     0x89
                 }
             }
-            (Operands::Memory(_), Operands::Register(dst)) => {
+            (Operand::Memory(_), Operand::Register(dst)) => {
                 let size = dst.size();
                 if size == 1 {
                     0x8A
@@ -1826,7 +1831,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x28
                 } else {
@@ -1834,8 +1839,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -1846,8 +1851,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operand::Immediate(_), Operand::Memory(_))
+            | (Operand::Immediate(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -1855,8 +1860,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -1896,7 +1901,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
     fn assemble_pop(&self, state: &mut State, pop: &Pop) {
         match pop.get_dst().unwrap() {
-            Operands::Register(register) => {
+            Operand::Register(register) => {
                 // Resolve register
                 let (reg, rex, prefix) = self.assemble_register(register, false, false, true);
 
@@ -1914,7 +1919,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 let opcode = 0x58 + reg as u8;
                 state.add(&[opcode]);
             }
-            Operands::Memory(_) => todo!(),
+            Operand::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of POP!", operand),
         }
     }
@@ -1956,11 +1961,11 @@ impl<A: Allocator> GenericAssembler<A> {
         });
 
         match (condition, jmp.get_src().unwrap()) {
-            (None, Operands::Register(_)) => todo!(),
-            (None, Operands::Immediate(Immediate::Immediate64(_))) => todo!(),
-            (None, Operands::Immediate(_)) => todo!(),
-            (None, Operands::Memory(_)) => todo!(),
-            (None, Operands::Label(label)) => {
+            (None, Operand::Register(_)) => todo!(),
+            (None, Operand::Immediate(Immediate::Immediate64(_))) => todo!(),
+            (None, Operand::Immediate(_)) => todo!(),
+            (None, Operand::Memory(_)) => todo!(),
+            (None, Operand::Label(label)) => {
                 // Use 32bit displacement, just to be sure ;-)
                 // Encoding: E9 aa bb cc dd
                 let relocation = Relocation::new(
@@ -1974,12 +1979,12 @@ impl<A: Allocator> GenericAssembler<A> {
                 state.add_relocation(relocation);
                 state.add(&[0xE9, 0x00, 0x00, 0x00, 0x00]);
             }
-            (None, Operands::Symbol(_)) => todo!(),
-            (Some(_), Operands::Register(_)) => todo!(),
-            (Some(_), Operands::Immediate(Immediate::Immediate64(_))) => todo!(),
-            (Some(_), Operands::Immediate(_)) => todo!(),
-            (Some(_), Operands::Memory(_)) => todo!(),
-            (Some(condition), Operands::Label(label)) => {
+            (None, Operand::Symbol(_)) => todo!(),
+            (Some(_), Operand::Register(_)) => todo!(),
+            (Some(_), Operand::Immediate(Immediate::Immediate64(_))) => todo!(),
+            (Some(_), Operand::Immediate(_)) => todo!(),
+            (Some(_), Operand::Memory(_)) => todo!(),
+            (Some(condition), Operand::Label(label)) => {
                 // Use 32bit displacement, just to be sure ;-)
                 // Encoding: 0F XX aa bb cc dd
                 let relocation = Relocation::new(
@@ -1995,7 +2000,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 state.add(&[condition]);
                 state.add(&[0x00, 0x00, 0x00, 0x00]);
             }
-            (Some(_), Operands::Symbol(_)) => todo!(),
+            (Some(_), Operand::Symbol(_)) => todo!(),
             (None, operand) => panic!("Did not expect {} as input operand of JMP!", operand),
             (Some(condition), operand) => panic!(
                 "Did not expect {} as input operand of J{}!",
@@ -2023,7 +2028,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (right_src, left_src) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x38
                 } else {
@@ -2031,8 +2036,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -2043,8 +2048,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operand::Immediate(_), Operand::Memory(_))
+            | (Operand::Immediate(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2052,8 +2057,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected left source operand ({}) and right source operand ({}) combination for CMP instruction",
@@ -2123,7 +2128,7 @@ impl<A: Allocator> GenericAssembler<A> {
         };
 
         match setcc.get_dst().unwrap() {
-            Operands::Register(register) => {
+            Operand::Register(register) => {
                 // Resolve register
                 let (rm, rex, prefix) = self.assemble_register(register, false, false, true);
 
@@ -2146,7 +2151,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 let modrm = ModRM::new(Mod::Direct as u8, 0, rm as u8);
                 state.add(&[u8::from(modrm)]);
             }
-            Operands::Memory(_) => todo!(),
+            Operand::Memory(_) => todo!(),
             operand => panic!("Did not expect {} as input operand of POP!", operand),
         }
     }
@@ -2171,15 +2176,15 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x00
                 } else {
                     0x01
                 }
             }
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -2190,8 +2195,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operand::Immediate(_), Operand::Memory(_))
+            | (Operand::Immediate(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2199,8 +2204,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -2324,7 +2329,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
     fn assemble_call(&self, state: &mut State, call: &Call) {
         match call.get_target() {
-            Operands::Register(register) => {
+            Operand::Register(register) => {
                 let (rm, rex, prefix) = self.assemble_register(register, false, false, true);
                 let modrm = ModRM::new(Mod::Direct as u8, 2, rm as u8);
 
@@ -2344,10 +2349,10 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Write modrm
                 state.add(&[u8::from(modrm)]);
             }
-            Operands::Immediate(Immediate::Immediate64(_)) => todo!(),
-            Operands::Immediate(_) => todo!(),
-            Operands::Memory(_) => todo!(),
-            Operands::Symbol(symbol) => {
+            Operand::Immediate(Immediate::Immediate64(_)) => todo!(),
+            Operand::Immediate(_) => todo!(),
+            Operand::Memory(_) => todo!(),
+            Operand::Symbol(symbol) => {
                 let address = self.symbols.get(&symbol.id()).unwrap();
                 // Use 32bit displacement, just to be sure ;-)
                 // Encoding: E8 aa bb cc dd
@@ -2373,7 +2378,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let size = src.size();
 
         match (src, dst) {
-            (Operands::Register(src), Operands::Register(dst))
+            (Operand::Register(src), Operand::Register(dst))
                 if Register::in_group(*src, Register::RCX) =>
             {
                 // Resolve register
@@ -2396,8 +2401,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 let modrm = ModRM::new(Mod::Direct as u8, 4, rm as u8);
                 state.add(&[u8::from(modrm)]);
             }
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
-            (Operands::Immediate(imm), Operands::Register(reg)) => {
+            (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
+            (Operand::Immediate(imm), Operand::Register(reg)) => {
                 // Resolve register
                 let (rm, rex, prefix) = self.assemble_register(reg, false, false, true);
 
@@ -2427,8 +2432,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 };
                 state.add(&[immediate]);
             }
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for SHL instruction",
                 src, dst
@@ -2443,7 +2448,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let size = dst.size();
 
         match (src, dst) {
-            (Operands::Register(src), Operands::Register(dst))
+            (Operand::Register(src), Operand::Register(dst))
                 if Register::in_group(*src, Register::RCX) =>
             {
                 // Resolve register
@@ -2466,8 +2471,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 let modrm = ModRM::new(Mod::Direct as u8, 5, rm as u8);
                 state.add(&[u8::from(modrm)]);
             }
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
-            (Operands::Immediate(imm), Operands::Register(dst)) => {
+            (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
+            (Operand::Immediate(imm), Operand::Register(dst)) => {
                 // Resolve register
                 let (rm, rex, prefix) = self.assemble_register(dst, false, false, true);
 
@@ -2497,8 +2502,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 };
                 state.add(&[immediate]);
             }
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for SHL instruction",
                 src, dst
@@ -2510,7 +2515,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let src = imul.get_src().unwrap();
         let dst = imul.get_dst().unwrap();
         match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 // Resolve operands
                 let (rex, prefix, modrm, sib, _, _) =
                     self.assemble_binary_operands(dst, src, Some(0));
@@ -2536,7 +2541,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     state.add(&[u8::from(sib)]);
                 }
             }
-            (Operands::Immediate(src), Operands::Register(_)) => {
+            (Operand::Immediate(src), Operand::Register(_)) => {
                 // Resolve operands
                 let (rex, prefix, modrm, sib, _, _) =
                     self.assemble_binary_operands(dst, dst, Some(0));
@@ -2574,7 +2579,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     Immediate::Immediate64(_) => panic!(),
                 }
             }
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -2586,7 +2591,7 @@ impl<A: Allocator> GenericAssembler<A> {
     fn assemble_div(&self, state: &mut State, div: &Div) {
         let src = div.get_src().unwrap();
         match src {
-            Operands::Register(register) => {
+            Operand::Register(register) => {
                 let (rm, rex, prefix) = self.assemble_register(register, true, false, false);
                 let modrm = ModRM::new(0b11, 6, rm as u8);
 
@@ -2610,7 +2615,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Write ModRM
                 state.add(&[u8::from(modrm)]);
             }
-            Operands::Memory(_) => todo!(),
+            Operand::Memory(_) => todo!(),
             _ => panic!("Unexpected divisor ({}) for DIV instruction", src),
         };
     }
@@ -2618,7 +2623,7 @@ impl<A: Allocator> GenericAssembler<A> {
     fn assemble_idiv(&self, state: &mut State, idiv: &IDiv) {
         let src = idiv.get_src().unwrap();
         match src {
-            Operands::Register(register) => {
+            Operand::Register(register) => {
                 let (rm, rex, prefix) = self.assemble_register(register, true, false, false);
                 let modrm = ModRM::new(0b11, 7, rm as u8);
 
@@ -2642,7 +2647,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Write ModRM
                 state.add(&[u8::from(modrm)]);
             }
-            Operands::Memory(_) => todo!(),
+            Operand::Memory(_) => todo!(),
             _ => panic!("Unexpected divisor ({}) for DIV instruction", src),
         };
     }
@@ -2667,7 +2672,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x20
                 } else {
@@ -2675,8 +2680,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -2687,8 +2692,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operand::Immediate(_), Operand::Memory(_))
+            | (Operand::Immediate(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2696,8 +2701,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -2755,7 +2760,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x08
                 } else {
@@ -2763,8 +2768,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -2775,8 +2780,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operand::Immediate(_), Operand::Memory(_))
+            | (Operand::Immediate(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2784,8 +2789,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -2843,7 +2848,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(_), Operands::Register(_)) => {
+            (Operand::Register(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x30
                 } else {
@@ -2851,8 +2856,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Memory(_))
-            | (Operands::Immediate(Immediate::Immediate64(imm)), Operands::Register(_)) => {
+            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
+            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
                 // Check if immediate is sign extensible
                 let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
                 if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
@@ -2863,8 +2868,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Immediate(_), Operands::Memory(_))
-            | (Operands::Immediate(_), Operands::Register(_)) => {
+            (Operand::Immediate(_), Operand::Memory(_))
+            | (Operand::Immediate(_), Operand::Register(_)) => {
                 if size == 1 {
                     0x80
                 } else {
@@ -2872,8 +2877,8 @@ impl<A: Allocator> GenericAssembler<A> {
                 }
             }
 
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
 
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for MOV instruction",
@@ -2916,9 +2921,9 @@ impl<A: Allocator> GenericAssembler<A> {
         let dst = lea.get_dst().unwrap();
 
         match (src, dst) {
-            (Operands::Symbol(symbol), Operands::Register(register))
+            (Operand::Symbol(symbol), Operand::Register(register))
             | (
-                Operands::Memory(Memory {
+                Operand::Memory(Memory {
                     size: _,
                     base: None,
                     symbol: Some(symbol),
@@ -2926,7 +2931,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     scale: _,
                     displacement: None,
                 }),
-                Operands::Register(register),
+                Operand::Register(register),
             ) => {
                 let (reg, rex, prefix) = self.assemble_register(register, true, false, false);
                 let modrm = ModRM::new(0b00, reg as u8, 0b101);
@@ -2962,7 +2967,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 // Write displacement
                 state.add(&[0x00, 0x00, 0x00, 0x00]);
             }
-            (Operands::Memory(_), Operands::Register(_)) => {
+            (Operand::Memory(_), Operand::Register(_)) => {
                 let (rex, prefix, modrm, sib, displacement, immediate) =
                     self.assemble_binary_operands(src, dst, None);
 
@@ -3041,8 +3046,8 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         match (src, dst) {
-            (Operands::Register(_), Operands::Register(_))
-            | (Operands::Register(_), Operands::Memory(_)) => match (src.size(), dst.size()) {
+            (Operand::Register(_), Operand::Register(_))
+            | (Operand::Register(_), Operand::Memory(_)) => match (src.size(), dst.size()) {
                 (1, 2) | (1, 4) | (1, 8) => state.add(&[0x0F, 0xBE]),
                 (2, 4) | (2, 8) => state.add(&[0x0F, 0xBF]),
                 (4, 8) => state.add(&[0x63]),
@@ -3105,8 +3110,8 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         match (src, dst) {
-            (Operands::Register(_), Operands::Register(_))
-            | (Operands::Register(_), Operands::Memory(_)) => match (src.size(), dst.size()) {
+            (Operand::Register(_), Operand::Register(_))
+            | (Operand::Register(_), Operand::Memory(_)) => match (src.size(), dst.size()) {
                 (1, 2) | (1, 4) | (1, 8) => state.add(&[0x0F, 0xB6]),
                 (2, 4) | (2, 8) => state.add(&[0x0F, 0xB7]),
                 (src_size, dst_size) => panic!(
@@ -3164,7 +3169,7 @@ impl<A: Allocator> GenericAssembler<A> {
         let size = src.size();
 
         match (src, dst) {
-            (Operands::Register(src), Operands::Register(dst))
+            (Operand::Register(src), Operand::Register(dst))
                 if Register::in_group(*src, Register::RCX) =>
             {
                 // Resolve register
@@ -3187,10 +3192,10 @@ impl<A: Allocator> GenericAssembler<A> {
                 let modrm = ModRM::new(Mod::Direct as u8, 7, rm as u8);
                 state.add(&[u8::from(modrm)]);
             }
-            (Operands::Immediate(_), Operands::Memory(_)) => todo!(),
-            (Operands::Immediate(_), Operands::Register(_)) => todo!(),
-            (Operands::Register(_), Operands::Memory(_)) => todo!(),
-            (Operands::Memory(_), Operands::Register(_)) => todo!(),
+            (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
+            (Operand::Immediate(_), Operand::Register(_)) => todo!(),
+            (Operand::Register(_), Operand::Memory(_)) => todo!(),
+            (Operand::Memory(_), Operand::Register(_)) => todo!(),
             _ => panic!(
                 "Unexpected src ({}) and dst ({}) combination for SHL instruction",
                 src, dst
@@ -3230,8 +3235,8 @@ impl<A: Allocator> GenericAssembler<A> {
 
         // Write opcode
         let opcode = match (src, dst) {
-            (Operands::Register(reg), Operands::Memory(_))
-            | (Operands::Memory(_), Operands::Register(reg)) => {
+            (Operand::Register(reg), Operand::Memory(_))
+            | (Operand::Memory(_), Operand::Register(reg)) => {
                 if reg.size() == 1 {
                     0x86
                 } else {

@@ -4,7 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::operand::Label;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 
 use crate::assembly::add::Add;
 use crate::assembly::and::And;
@@ -223,10 +223,10 @@ pub trait AssemblyInstruction {
     fn get_prefix(&self) -> Option<Prefix>;
 
     /// Get destintation operand.
-    fn get_dst(&self) -> Option<&Operands>;
+    fn get_dst(&self) -> Option<&Operand>;
 
     /// Get source operand.
-    fn get_src(&self) -> Option<&Operands>;
+    fn get_src(&self) -> Option<&Operand>;
 }
 
 impl AssemblyInstruction for Instruction {
@@ -485,7 +485,7 @@ impl AssemblyInstruction for Instruction {
         }
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         match self {
             Instruction::Label(instruction) => instruction.get_dst(),
             Instruction::Add(instruction) => instruction.get_dst(),
@@ -536,7 +536,7 @@ impl AssemblyInstruction for Instruction {
         }
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         match self {
             Instruction::Label(instruction) => instruction.get_src(),
             Instruction::Add(instruction) => instruction.get_src(),

@@ -5,7 +5,7 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
@@ -13,7 +13,7 @@ use crate::debug::location::Location;
 /// `DIV` instruction
 #[derive(Debug, Clone)]
 pub struct Div {
-    divisor: Operands,
+    divisor: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -21,7 +21,7 @@ pub struct Div {
 
 impl Div {
     /// Create a new `DIV` instruction.
-    pub const fn new(divisor: Operands) -> Self {
+    pub const fn new(divisor: Operand) -> Self {
         Self {
             divisor,
             prefix: None,
@@ -30,7 +30,7 @@ impl Div {
     }
 
     /// Create a new `DIV` instruction with [`Prefix`].
-    pub const fn new_with_prefix(divisor: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(divisor: Operand, prefix: Prefix) -> Self {
         Self {
             divisor,
             prefix: Some(prefix),
@@ -47,7 +47,7 @@ impl Display for Div {
         write!(
             f,
             "div{} {}",
-            Operands::unary_instruction_suffix(&self.divisor),
+            Operand::unary_instruction_suffix(&self.divisor),
             self.divisor
         )
     }
@@ -74,11 +74,11 @@ impl AssemblyInstruction for Div {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.divisor)
     }
 
@@ -94,7 +94,7 @@ impl AssemblyInstruction for Div {
 /// `IDIV` instruction
 #[derive(Debug, Clone)]
 pub struct IDiv {
-    divisor: Operands,
+    divisor: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -102,7 +102,7 @@ pub struct IDiv {
 
 impl IDiv {
     /// Create a new `IDIV` instruction.
-    pub const fn new(divisor: Operands) -> Self {
+    pub const fn new(divisor: Operand) -> Self {
         Self {
             divisor,
             prefix: None,
@@ -111,7 +111,7 @@ impl IDiv {
     }
 
     /// Create a new `IDIV` instruction with [`Prefix`].
-    pub const fn new_with_prefix(divisor: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(divisor: Operand, prefix: Prefix) -> Self {
         Self {
             divisor,
             prefix: Some(prefix),
@@ -128,7 +128,7 @@ impl Display for IDiv {
         write!(
             f,
             "idiv{} {}",
-            Operands::unary_instruction_suffix(&self.divisor),
+            Operand::unary_instruction_suffix(&self.divisor),
             self.divisor
         )
     }
@@ -155,11 +155,11 @@ impl AssemblyInstruction for IDiv {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.divisor)
     }
 

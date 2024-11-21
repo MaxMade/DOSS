@@ -5,7 +5,7 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
@@ -13,8 +13,8 @@ use crate::debug::location::Location;
 /// `SAL` instruction
 #[derive(Debug, Clone)]
 pub struct SAL {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -22,7 +22,7 @@ pub struct SAL {
 
 impl SAL {
     /// Create a new `SAL` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -32,7 +32,7 @@ impl SAL {
     }
 
     /// Create a new `SAL` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -50,7 +50,7 @@ impl Display for SAL {
         write!(
             f,
             "sal{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -78,11 +78,11 @@ impl AssemblyInstruction for SAL {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -98,8 +98,8 @@ impl AssemblyInstruction for SAL {
 /// `SAR` instruction
 #[derive(Debug, Clone)]
 pub struct SAR {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -107,7 +107,7 @@ pub struct SAR {
 
 impl SAR {
     /// Create a new `SAR` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -117,7 +117,7 @@ impl SAR {
     }
 
     /// Create a new `SAR` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -135,7 +135,7 @@ impl Display for SAR {
         write!(
             f,
             "sar{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -163,11 +163,11 @@ impl AssemblyInstruction for SAR {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -183,8 +183,8 @@ impl AssemblyInstruction for SAR {
 /// `SHL` instruction
 #[derive(Debug, Clone)]
 pub struct SHL {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -192,7 +192,7 @@ pub struct SHL {
 
 impl SHL {
     /// Create a new `SHL` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -202,7 +202,7 @@ impl SHL {
     }
 
     /// Create a new `SHL` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -220,7 +220,7 @@ impl Display for SHL {
         write!(
             f,
             "shl{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -251,11 +251,11 @@ impl AssemblyInstruction for SHL {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 
@@ -270,8 +270,8 @@ impl AssemblyInstruction for SHL {
 /// `SHR` instruction
 #[derive(Debug, Clone)]
 pub struct SHR {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -279,7 +279,7 @@ pub struct SHR {
 
 impl SHR {
     /// Create a new `SHR` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -289,7 +289,7 @@ impl SHR {
     }
 
     /// Create a new `SHR` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -307,7 +307,7 @@ impl Display for SHR {
         write!(
             f,
             "shr{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -335,11 +335,11 @@ impl AssemblyInstruction for SHR {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 

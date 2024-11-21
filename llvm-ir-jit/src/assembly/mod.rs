@@ -14,6 +14,7 @@ pub mod condition;
 pub mod convert;
 pub mod div;
 pub mod function;
+pub mod global_variable;
 pub mod imul;
 pub mod int;
 pub mod jmp;

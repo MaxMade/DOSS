@@ -14,7 +14,7 @@ use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::label::Label;
-use crate::lowered::operand::LocalSymbol;
+use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::VirtualRegister;
 use crate::lowered::position::Position;
@@ -53,7 +53,7 @@ pub struct Function {
     variadic: bool,
     external: bool,
     basic_blocks: Vec<BasicBlock>,
-    symbols: Vec<LocalSymbol>,
+    symbols: Vec<LocalVariable>,
     virt_regs: Vec<VirtualRegister>,
     parameter_virt_regs: Vec<Option<VirtualRegister>>,
     parameter_phys_regs: Vec<Option<PhysicalRegister>>,
@@ -154,8 +154,8 @@ impl Function {
     }
 
     /// Allocate a new `LocalSymbol` (aka. memory operand) in the scope of the current function.
-    pub fn allocate_symbol(&mut self, size: u32, alignment: u32) -> LocalSymbol {
-        let symbol = LocalSymbol {
+    pub fn allocate_symbol(&mut self, size: u32, alignment: u32) -> LocalVariable {
+        let symbol = LocalVariable {
             identifier: u32::try_from(self.symbols.len()).unwrap(),
             size,
             alignment,
@@ -313,8 +313,8 @@ impl Function {
         self.basic_blocks[range].iter_mut()
     }
 
-    /// Get an iterator over each [`LocalSymbol`] (aka. memory operands).
-    pub fn local_symbols(&self) -> Iter<'_, LocalSymbol> {
+    /// Get an iterator over each [`LocalVariable`] (aka. memory operands).
+    pub fn local_symbols(&self) -> Iter<'_, LocalVariable> {
         self.symbols.iter()
     }
 

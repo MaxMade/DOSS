@@ -19,7 +19,6 @@ use crate::passes::pass::PassTarget;
 use crate::passes::transformations::calling_convention::CallingConventionPass;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::dce::DCEPass;
-use crate::passes::transformations::intrinsics::IntrinsicPass;
 use crate::passes::transformations::linear_scan::LinearScanPass;
 use crate::passes::transformations::lowering::LoweringPass;
 use crate::passes::transformations::post_simplifications::PostSimplificationPass;
@@ -149,9 +148,6 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
 
         let code_generation = CodeGenerationPass::new();
         pass_manager.register_pass(code_generation);
-
-        let intrinsic_pass = IntrinsicPass::new();
-        pass_manager.register_pass(intrinsic_pass);
 
         let post_simplification_pass = PostSimplificationPass::new();
         pass_manager.register_pass(post_simplification_pass);

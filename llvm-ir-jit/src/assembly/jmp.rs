@@ -5,14 +5,14 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `JMP`/`JMPcc` instruction
 #[derive(Debug, Clone)]
 pub struct Jmp {
-    operand: Operands,
+    operand: Operand,
     condition: Option<Condition>,
     prefix: Option<Prefix>,
 
@@ -21,7 +21,7 @@ pub struct Jmp {
 
 impl Jmp {
     /// Create a new `JMP` instruction.
-    pub const fn new(operand: Operands, condition: Option<Condition>) -> Self {
+    pub const fn new(operand: Operand, condition: Option<Condition>) -> Self {
         Self {
             operand,
             condition,
@@ -32,7 +32,7 @@ impl Jmp {
 
     /// Create a new `JMP` instruction with [`Prefix`].
     pub const fn new_with_prefix(
-        operand: Operands,
+        operand: Operand,
         condition: Option<Condition>,
         prefix: Prefix,
     ) -> Self {
@@ -78,11 +78,11 @@ impl AssemblyInstruction for Jmp {
         self.condition
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.operand)
     }
 

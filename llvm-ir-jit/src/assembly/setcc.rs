@@ -5,14 +5,14 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `SETCC` instruction
 #[derive(Debug, Clone)]
 pub struct SetCC {
-    dst: Operands,
+    dst: Operand,
     condition: Condition,
     prefix: Option<Prefix>,
 
@@ -21,7 +21,7 @@ pub struct SetCC {
 
 impl SetCC {
     /// Create a new `SETCC` instruction.
-    pub const fn new(condition: Condition, dst: Operands) -> Self {
+    pub const fn new(condition: Condition, dst: Operand) -> Self {
         Self {
             dst,
             condition,
@@ -31,7 +31,7 @@ impl SetCC {
     }
 
     /// Create a new `SETCC` instruction with [`Prefix`].
-    pub const fn new_with_prefix(condition: Condition, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(condition: Condition, dst: Operand, prefix: Prefix) -> Self {
         Self {
             dst,
             condition,
@@ -66,11 +66,11 @@ impl AssemblyInstruction for SetCC {
         Some(self.condition)
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 

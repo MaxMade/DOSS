@@ -12,7 +12,7 @@ use crate::assembler::assembler::Assembler;
 use crate::assembler::assembler::AssemblerError;
 use crate::assembler::assembler::GenericAssembler;
 use crate::assembly::function::Function;
-use crate::assembly::operand::Symbol;
+use crate::assembly::global_variable::GlobalVariable;
 use crate::assembly::operand::SymbolID;
 use crate::debug::elf::ELF;
 use crate::jit::JITCompiler;
@@ -34,11 +34,11 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
         self.assembler.add_external_symbol(id, addr);
     }
 
-    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a Symbol>>(
+    fn prepare_global_variables<'a, Iter: Iterator<Item = &'a GlobalVariable>>(
         &mut self,
-        global_symbols: Iter,
+        global_variables: Iter,
     ) -> Result<(), AssemblerError> {
-        self.assembler.prepare_global_variables(global_symbols)
+        self.assembler.prepare_global_variables(global_variables)
     }
 
     fn assemble_function(&mut self, function: &Function) -> Result<(), AssemblerError> {

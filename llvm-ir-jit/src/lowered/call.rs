@@ -18,7 +18,7 @@ pub struct Call {
     /// Target function.
     target: Operand,
 
-    /// Operands.
+    /// Operand.
     parameters: Vec<Operand>,
 
     // (Optional) destination operand
