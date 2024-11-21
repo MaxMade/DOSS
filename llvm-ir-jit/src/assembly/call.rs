@@ -5,14 +5,14 @@ use core::fmt::Display;
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Prefix;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
 
 /// `CALL` instruction
 #[derive(Debug, Clone)]
 pub struct Call {
-    target: Operands,
+    target: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -20,7 +20,7 @@ pub struct Call {
 
 impl Call {
     /// Create a new `CALL` instruction.
-    pub const fn new(target: Operands) -> Self {
+    pub const fn new(target: Operand) -> Self {
         Self {
             target,
             prefix: None,
@@ -29,7 +29,7 @@ impl Call {
     }
 
     /// Create a new `Call` instruction with [`Prefix`].
-    pub const fn new_with_prefix(target: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(target: Operand, prefix: Prefix) -> Self {
         Self {
             target,
             prefix: Some(prefix),
@@ -37,13 +37,13 @@ impl Call {
         }
     }
 
-    /// Get target [`Operand`](Operands).
-    pub fn get_target(&self) -> &Operands {
+    /// Get target [`Operand`].
+    pub fn get_target(&self) -> &Operand {
         &self.target
     }
 
-    /// Set target [`Operand`](Operands).
-    pub fn set_target(&mut self, target: Operands) {
+    /// Set target [`Operand`].
+    pub fn set_target(&mut self, target: Operand) {
         self.target = target;
     }
 }
@@ -53,7 +53,7 @@ impl Display for Call {
         if let Some(prefix) = self.prefix {
             write!(f, "{} ", prefix)?;
         }
-        if let Operands::Register(phys_reg) = self.target {
+        if let Operand::Register(phys_reg) = self.target {
             write!(f, "call *{}", phys_reg)
         } else {
             write!(f, "call {}", self.target)
@@ -77,11 +77,11 @@ impl AssemblyInstruction for Call {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         None
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         None
     }
 

@@ -4,7 +4,7 @@ use core::fmt::Display;
 
 use crate::assembly::condition::Condition;
 use crate::assembly::instruction::AssemblyInstruction;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::status_flags::StatusFlag;
 use crate::assembly::status_flags::StatusFlags;
 use crate::debug::location::Location;
@@ -14,8 +14,8 @@ use super::instruction::Prefix;
 /// `ADD` instruction
 #[derive(Debug, Clone)]
 pub struct Add {
-    src: Operands,
-    dst: Operands,
+    src: Operand,
+    dst: Operand,
     prefix: Option<Prefix>,
 
     debug_loc: Option<Location>,
@@ -23,7 +23,7 @@ pub struct Add {
 
 impl Add {
     /// Create a new `ADD` instruction.
-    pub const fn new(src: Operands, dst: Operands) -> Self {
+    pub const fn new(src: Operand, dst: Operand) -> Self {
         Self {
             src,
             dst,
@@ -33,7 +33,7 @@ impl Add {
     }
 
     /// Create a new `ADD` instruction with [`Prefix`].
-    pub const fn new_with_prefix(src: Operands, dst: Operands, prefix: Prefix) -> Self {
+    pub const fn new_with_prefix(src: Operand, dst: Operand, prefix: Prefix) -> Self {
         Self {
             src,
             dst,
@@ -51,7 +51,7 @@ impl Display for Add {
         write!(
             f,
             "add{} {}, {}",
-            Operands::binary_instruction_suffix(&self.src, &self.dst),
+            Operand::binary_instruction_suffix(&self.src, &self.dst),
             self.src,
             self.dst
         )
@@ -79,11 +79,11 @@ impl AssemblyInstruction for Add {
         None
     }
 
-    fn get_dst(&self) -> Option<&Operands> {
+    fn get_dst(&self) -> Option<&Operand> {
         Some(&self.dst)
     }
 
-    fn get_src(&self) -> Option<&Operands> {
+    fn get_src(&self) -> Option<&Operand> {
         Some(&self.src)
     }
 

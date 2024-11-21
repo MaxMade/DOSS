@@ -15,9 +15,10 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembler::assembler::AssemblerError;
 use crate::assembly::function::Function as AsmFunction;
+use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction as AsmInstruction;
-use crate::assembly::operand::Operands;
+use crate::assembly::operand::Operand;
 use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::operand::SymbolID;
 use crate::debug::state::State as DebugState;
@@ -44,10 +45,10 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
-    /// List of all global variables (excluding functions)
-    pub(crate) lowered_global_variables: Vec<LirGlobalVariable>,
+    /// List of all lowered global variables (excluding functions)
+    pub(crate) lowered_global_variables: BTreeSet<LirGlobalVariable>,
 
-    /// List of functions
+    /// List of all lowred functions
     pub(crate) lowered_functions: BTreeSet<LirFunction>,
 
     /// Definition-Uses for each function
@@ -70,6 +71,9 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
 
     /// Generated assembly functions.
     pub(crate) assembly_functions: BTreeSet<AsmFunction>,
+
+    /// Generated assembly global variables.
+    pub(crate) assembly_gloabl_variables: BTreeSet<AsmGlobalVariable>,
 
     /// Generated assembly variables and functions.
     pub(crate) assembly_symbols: BTreeSet<AsmSymbol>,
@@ -117,11 +121,9 @@ impl Error for JITCompilerError {
 impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     /// Create a new [`JITCompiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, JITCompilerError> {
-        let lowered_global_variables = Vec::with_capacity(bitcode.global_variables.len());
-
         let jit = Self {
             bitcode,
-            lowered_global_variables,
+            lowered_global_variables: BTreeSet::new(),
             lowered_functions: BTreeSet::new(),
             def_uses: BTreeMap::new(),
             cfgs: BTreeMap::new(),
@@ -130,6 +132,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             loops: BTreeMap::new(),
             lifetimes: BTreeMap::new(),
             assembly_functions: BTreeSet::new(),
+            assembly_gloabl_variables: BTreeSet::new(),
             assembly_symbols: BTreeSet::new(),
             debug_state: DebugState::new(),
             assembler: Assembler::new(allocator),
@@ -140,12 +143,13 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     }
 
     /// Add a new [`LirGlobalVariable`].
-    pub fn add_global_variable(&mut self, global_symbol: LirGlobalVariable) -> LirGlobalVariable {
-        self.lowered_global_variables.push(global_symbol);
-        self.lowered_global_variables.last().unwrap().clone()
+    pub fn add_global_variable(&mut self, global_symbol: LirGlobalVariable) {
+        if !self.lowered_global_variables.insert(global_symbol) {
+            panic!();
+        }
     }
 
-    /// Add a new lowered function.
+    /// Add a new [`LirFunction`].
     pub fn add_function(&mut self, function: LirFunction) {
         if !self.lowered_functions.insert(function) {
             panic!();
@@ -490,9 +494,9 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         writeln!(writer, "}}").unwrap();
     }
 
-    fn dump_operand<Writer: Write>(writer: &mut Writer, operand: &Operands) {
+    fn dump_operand<Writer: Write>(&self, writer: &mut Writer, operand: &Operand) {
         match operand {
-            crate::assembly::operand::Operands::Immediate(immediate) => match immediate {
+            crate::assembly::operand::Operand::Immediate(immediate) => match immediate {
                 crate::assembly::operand::Immediate::Immediate8(immediate) => {
                     writeln!(writer, ".byte {}", immediate).unwrap()
                 }
@@ -506,11 +510,12 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                     writeln!(writer, ".quad {}", immediate).unwrap()
                 }
             },
-            crate::assembly::operand::Operands::Memory(_) => todo!(),
-            crate::assembly::operand::Operands::Symbol(symbol) => {
+            crate::assembly::operand::Operand::Memory(_) => todo!(),
+            crate::assembly::operand::Operand::Symbol(symbol_id) => {
+                let symbol = self.assembly_symbols.get(symbol_id).unwrap();
                 writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
             }
-            crate::assembly::operand::Operands::String(string) => {
+            crate::assembly::operand::Operand::String(string) => {
                 write!(writer, ".ascii \"").unwrap();
                 for character in string.chars() {
                     if character == '\0' {
@@ -521,14 +526,14 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                 }
                 writeln!(writer, "\"").unwrap()
             }
-            crate::assembly::operand::Operands::Null(size) => {
+            crate::assembly::operand::Operand::Null(size) => {
                 if *size > 0 {
                     writeln!(writer, ".zero {}", size).unwrap()
                 }
             }
-            crate::assembly::operand::Operands::Blob(operands) => {
+            crate::assembly::operand::Operand::Blob(operands) => {
                 for operand in operands {
-                    Self::dump_operand(writer, operand)
+                    self.dump_operand(writer, operand)
                 }
             }
             _ => panic!("Expected immediate, memory, or symbol as initializer of global variable"),
@@ -552,75 +557,69 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
         // Dump read-only global symbols
         writeln!(writer, ".section .rodata").unwrap();
-        for global_var in self.assembly_symbols.iter() {
-            // Check if global symbol
-            if !global_var.is_global_var() {
-                continue;
-            }
+        for global_var in self.assembly_gloabl_variables.iter() {
             // Check if non-external symbol
-            if global_var.external() {
+            if global_var.is_external() {
                 continue;
             }
             // Check if constant symbol
-            if !global_var.constant() {
+            if !global_var.is_constant() {
                 continue;
             }
 
-            writeln!(writer, ".align {}", global_var.alignment()).unwrap();
+            let symbol = self.assembly_symbols.get(&global_var.id()).unwrap();
+
+            writeln!(writer, ".align {}", symbol.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
-            Self::dump_operand(writer, global_var.initializer());
+            self.dump_operand(writer, global_var.initializer());
         }
         writeln!(writer, "").unwrap();
 
         // Dump zero-initialized global symbols
         writeln!(writer, ".section .bss").unwrap();
-        for global_var in self.assembly_symbols.iter() {
-            // Check if global symbol
-            if !global_var.is_global_var() {
-                continue;
-            }
+        for global_var in self.assembly_gloabl_variables.iter() {
             // Check if non-external symbol
-            if global_var.external() {
+            if global_var.is_external() {
                 continue;
             }
             // Check if non-constant symbol
-            if global_var.constant() {
+            if global_var.is_constant() {
                 continue;
             }
             // Check if zero initialized symbol symbol
-            if !matches!(global_var.initializer(), Operands::Null(_)) {
+            if !matches!(global_var.initializer(), Operand::Null(_)) {
                 continue;
             }
 
-            writeln!(writer, ".align {}", global_var.alignment()).unwrap();
+            let symbol = self.assembly_symbols.get(&global_var.id()).unwrap();
+
+            writeln!(writer, ".align {}", symbol.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
-            Self::dump_operand(writer, global_var.initializer());
+            self.dump_operand(writer, global_var.initializer());
         }
         writeln!(writer, "").unwrap();
 
         // Dump remaining global symbols
         writeln!(writer, ".section .data").unwrap();
-        for global_var in self.assembly_symbols.iter() {
-            // Check if global symbol
-            if !global_var.is_global_var() {
-                continue;
-            }
+        for global_var in self.assembly_gloabl_variables.iter() {
             // Check if non-external symbol
-            if global_var.external() {
+            if global_var.is_external() {
                 continue;
             }
             // Check if non-constant symbol
-            if global_var.constant() {
+            if global_var.is_constant() {
                 continue;
             }
             // Check if non-zero-initialized symbol symbol
-            if matches!(global_var.initializer(), Operands::Null(_)) {
+            if matches!(global_var.initializer(), Operand::Null(_)) {
                 continue;
             }
 
-            writeln!(writer, ".align {}", global_var.alignment()).unwrap();
+            let symbol = self.assembly_symbols.get(&global_var.id()).unwrap();
+
+            writeln!(writer, ".align {}", symbol.alignment()).unwrap();
             writeln!(writer, "{}:", global_var.identifier()).unwrap();
-            Self::dump_operand(writer, global_var.initializer());
+            self.dump_operand(writer, global_var.initializer());
         }
         writeln!(writer, "").unwrap();
 
@@ -680,10 +679,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
 
         // Prepare global variables
-        let global_vars = self
-            .assembly_symbols
-            .iter()
-            .filter(|global_var| global_var.is_global_var());
+        let global_vars = self.assembly_gloabl_variables.iter();
         if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
             log::error!("Unable to initialize function pointer table: {}", error);
             return Err(JITCompilerError::AssemblerError(error));

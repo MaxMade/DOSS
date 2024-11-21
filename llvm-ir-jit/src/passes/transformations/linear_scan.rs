@@ -25,7 +25,7 @@ use crate::lowered::function::FunctionIndex;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::mov::Mov;
-use crate::lowered::operand::LocalSymbol;
+use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::PhysicalRegisterIndirect;
@@ -83,8 +83,8 @@ impl Ord for RegisterPosition {
 #[derive(Debug)]
 struct Interval {
     virt_reg: VirtualRegister,
-    move_to_mem: Option<LocalSymbol>,
-    move_from_mem: Option<LocalSymbol>,
+    move_to_mem: Option<LocalVariable>,
+    move_from_mem: Option<LocalVariable>,
     phys_reg: Option<PhysicalRegister>,
     lifetime: Lifetime,
 }
@@ -855,7 +855,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             // Iterate over every PHI function associated with successor
             for phi in successor.phi() {
                 let dst = phi.get_dst();
-                let tmp = Operand::LocalSymbol(phi_spill_slots.get(&dst).unwrap().clone());
+                let tmp = Operand::LocalVariable(phi_spill_slots.get(&dst).unwrap().clone());
 
                 // Find physical register for dst
                 let dst = intervals
@@ -1059,7 +1059,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
 
                 let instruction = Instruction::Mov(Mov::new(
                     Operand::PhysicalRegister(phys_reg),
-                    Operand::LocalSymbol(spill_slot.clone()),
+                    Operand::LocalVariable(spill_slot.clone()),
                 ));
                 let position = interval.max_position() + 1usize;
                 let update = Update::Insertion(Insertion::new(position, instruction));
@@ -1076,7 +1076,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 );
 
                 let instruction = Instruction::Mov(Mov::new(
-                    Operand::LocalSymbol(spill_slot.clone()),
+                    Operand::LocalVariable(spill_slot.clone()),
                     Operand::PhysicalRegister(phys_reg),
                 ));
                 let position = interval.min_position();

@@ -165,9 +165,9 @@ impl Lifetimes {
     /// Check if [`Operand`] is alive at [`Position`].
     pub fn is_alive(&self, operand: &Operand, position: &Position) -> bool {
         match operand {
-            Operand::LocalSymbol(_) => panic!(),
-            Operand::VariableSymbol(_) => panic!(),
-            Operand::FunctionSymbol(_) => panic!(),
+            Operand::LocalVariable(_) => panic!(),
+            Operand::GlobalVariable(_) => panic!(),
+            Operand::Function(_) => panic!(),
             Operand::Label(_) => panic!(),
             Operand::Immediate(_) => panic!(),
             Operand::VirtualRegisterIndirect(_) => panic!(),
