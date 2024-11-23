@@ -13,9 +13,11 @@ use crate::assembler::assembler::AssemblerError;
 use crate::assembler::assembler::GenericAssembler;
 use crate::assembly::function::Function;
 use crate::assembly::global_variable::GlobalVariable;
+use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
 use crate::debug::elf::ELF;
 use crate::jit::JITCompiler;
+use crate::passes::manager::PassManager;
 
 /// Specialized Assembler for Userspace.
 #[derive(Debug)]
@@ -51,15 +53,17 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
 
     fn prepare_function_table<
         'a,
-        Iter: ExactSizeIterator<Item = &'a Function>,
+        'b,
+        Iter: ExactSizeIterator<Item = &'a Symbol>,
         Asm: Assembler<A>,
     >(
         &mut self,
         functions: Iter,
         jit: NonNull<JITCompiler<A, Asm>>,
+        pass_manager: NonNull<PassManager<'b, A, Asm>>,
         compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
-        let callback = |function: &Function| -> Vec<u8> {
+        let callback = |symbol: &Symbol| -> Vec<u8> {
             // Code template for invoking the JIT to compile the referenced function. Ultimately, this
             // will call [`assemble_function`]:
             //
@@ -79,22 +83,25 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
                 /* 0x27: */ 0xcc, 0xbb, 0xaa,
                 /* 0x2a: */ 0x48, 0xbe, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rsi
                 /* 0x31: */ 0xcc, 0xbb, 0xaa,
-                /* 0x34: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rax
+                /* 0x34: */ 0x48, 0xba, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rdx
                 /* 0x3b: */ 0xcc, 0xbb, 0xaa,
-                /* 0x3e: */ 0xff, 0xd0,                                // call   *%rax
-                /* 0x40: */ 0x4c, 0x8b, 0x4d, 0xf8,                    // mov    -0x8(%rbp),%r9
-                /* 0x44: */ 0x4c, 0x8b, 0x45, 0xf0,                    // mov    -0x10(%rbp),%r8
-                /* 0x48: */ 0x48, 0x8b, 0x4d, 0xe8,                    // mov    -0x18(%rbp),%rcx
-                /* 0x4c: */ 0x48, 0x8b, 0x55, 0xe0,                    // mov    -0x20(%rbp),%rdx
-                /* 0x50: */ 0x48, 0x8b, 0x75, 0xd8,                    // mov    -0x28(%rbp),%rsi
-                /* 0x54: */ 0x48, 0x8b, 0x7d, 0xd0,                    // mov    -0x30(%rbp),%rdi
-                /* 0x58: */ 0x48, 0x89, 0xec,                          // mov    %rbp,%rsp
-                /* 0x5b: */ 0x5d,                                      // pop    %rbp
-                /* 0x5c: */ 0xeb, 0xa2                                 // jmp    L0
+                /* 0x3e: */ 0x48, 0xb8, 0x11, 0x00, 0xff, 0xee, 0xdd,  // movabs $0xaabbccddeeff0011,%rax
+                /* 0x45: */ 0xcc, 0xbb, 0xaa,
+                /* 0x48: */ 0xff, 0xd0,                                // call   *%rax
+                /* 0x4a: */ 0x4c, 0x8b, 0x4d, 0xf8,                    // mov    -0x8(%rbp),%r9
+                /* 0x4e: */ 0x4c, 0x8b, 0x45, 0xf0,                    // mov    -0x10(%rbp),%r8
+                /* 0x52: */ 0x48, 0x8b, 0x4d, 0xe8,                    // mov    -0x18(%rbp),%rcx
+                /* 0x56: */ 0x48, 0x8b, 0x55, 0xe0,                    // mov    -0x20(%rbp),%rdx
+                /* 0x5a: */ 0x48, 0x8b, 0x75, 0xd8,                    // mov    -0x28(%rbp),%rsi
+                /* 0x5e: */ 0x48, 0x8b, 0x7d, 0xd0,                    // mov    -0x30(%rbp),%rdi
+                /* 0x62: */ 0x48, 0x89, 0xec,                          // mov    %rbp,%rsp
+                /* 0x65: */ 0x5d,                                      // pop    %rbp
+                /* 0x66: */ 0xeb, 0x98                                 // jmp    L0
             ];
             let compile_code_offset_jit = 0x22;
-            let compile_code_offset_symbol_id = 0x2c;
-            let compile_code_offset_compile = 0x36;
+            let compile_code_offset_pass_manager = 0x2c;
+            let compile_code_offset_symbol_id = 0x36;
+            let compile_code_offset_compile = 0x40;
 
             //
             // Step 1: Allocate global function pointer table
@@ -117,12 +124,17 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
             let end = start + 8;
             buffer[start..end].copy_from_slice(&(jit.as_ptr() as u64).to_le_bytes());
 
-            // Step 2.2: Patch template code to pass symbol ID as second argument
+            // Step 2.2: Patch template code to pass pass mangager as second argument
+            let start = compile_code_offset_pass_manager;
+            let end = start + 8;
+            buffer[start..end].copy_from_slice(&(pass_manager.as_ptr() as u64).to_le_bytes());
+
+            // Step 2.3: Patch template code to pass symbol ID as third argument
             let start = compile_code_offset_symbol_id;
             let end = start + 8;
-            buffer[start..end].copy_from_slice(&function.id().raw().to_le_bytes());
+            buffer[start..end].copy_from_slice(&symbol.id().raw().to_le_bytes());
 
-            // Step 2.3: Patch template code to jump to compile function
+            // Step 2.4: Patch template code to jump to compile function
             let start = compile_code_offset_compile;
             let end = start + 8;
             buffer[start..end].copy_from_slice(&(compile.as_ptr() as u64).to_le_bytes());
