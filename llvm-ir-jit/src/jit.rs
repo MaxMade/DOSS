@@ -665,6 +665,30 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
     }
 
+    fn filter_external(identifier: &str) -> bool {
+        if identifier == "llvm.dbg.declare" {
+            return true;
+        }
+
+        if identifier == "llvm.va_start" {
+            return true;
+        }
+
+        if identifier == "llvm.va_end" {
+            return true;
+        }
+
+        if identifier.starts_with("llvm.lifetime") {
+            return true;
+        }
+
+        if !identifier.starts_with("llvm.") {
+            return true;
+        }
+
+        return false;
+    }
+
     /// Perform dry run without executing any code - only execute passes.
     pub fn dry_run<'b>(
         &mut self,
@@ -676,23 +700,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     {
         let mut targets = Vec::new();
         for function in self.bitcode.declared_functions.iter() {
-            if function.identifier == "llvm.dbg.declare" {
-                continue;
-            }
-
-            if function.identifier == "llvm.va_start" {
-                continue;
-            }
-
-            if function.identifier == "llvm.va_end" {
-                continue;
-            }
-
-            if function.identifier.starts_with("llvm.lifetime") {
-                continue;
-            }
-
-            if function.prototype && !function.identifier.starts_with("llvm.") {
+            if function.prototype && Self::filter_external(function.identifier.as_str()) {
                 continue;
             }
 
@@ -728,14 +736,25 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         };
 
         // Prepare global function pointer table
-        let jit: NonNull<Self> = NonNull::new(self as _).unwrap();
-        let compile: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
+        let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
+        let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
+            NonNull::new(pass_manager as _).unwrap();
+        let compile_ptr: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
-        let functions = self.assembly_functions.iter();
-        if let Err(error) = self
-            .assembler
-            .prepare_function_table(functions, jit, compile)
-        {
+        let mut functions = Vec::new();
+        for symbol in self.assembly_symbols.iter() {
+            if symbol.external() && Self::filter_external(symbol.identifier()) {
+                continue;
+            }
+
+            functions.push(symbol.clone());
+        }
+        if let Err(error) = self.assembler.prepare_function_table(
+            functions.iter(),
+            jit_ptr,
+            pass_manager_ptr,
+            compile_ptr,
+        ) {
             log::error!("Unable to initialize function pointer table: {}", error);
             return Err(JITCompilerError::AssemblerError(error));
         }
@@ -860,12 +879,28 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 /// The embedded code does not/can not known the restrictions imposed by the Rust's safety
 /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
 /// that, there is only one mutable reference to the `jit` object.
-pub(crate) unsafe extern "C" fn compile<Alloc: Allocator, Asm: Assembler<Alloc>>(
+pub(crate) unsafe extern "C" fn compile<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a>(
     jit: *mut JITCompiler<Alloc, Asm>,
+    pass_manager: *mut PassManager<'a, Alloc, Asm>,
     function_id: u64,
 ) {
     let id = SymbolID::new_from_raw(function_id);
     let jit = jit.as_mut().unwrap();
+    let pass_manager = pass_manager.as_mut().unwrap();
+
+    let identifier = jit
+        .assembly_symbols
+        .get(&id)
+        .unwrap()
+        .identifier()
+        .to_string();
+    let target = PassTarget::Bitcode(identifier.clone());
+    if let Err(error) = pass_manager.run_passes(target, jit) {
+        panic!(
+            "Unable to run passes on function \"{}\", {}",
+            identifier, error
+        );
+    }
 
     let function = jit.assembly_functions.get(&id).unwrap();
     log::info!("Compiling function \"{}\"", function.identifier());

@@ -59,6 +59,7 @@ use crate::assembly::operand::Operand;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Scale;
 use crate::assembly::operand::SizedOperand;
+use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
@@ -74,6 +75,7 @@ use crate::assembly::xor::Xor;
 use crate::debug::elf::ELF;
 use crate::debug::gdb::GDBInterface;
 use crate::jit::JITCompiler;
+use crate::passes::manager::PassManager;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -145,10 +147,16 @@ pub trait Assembler<A: Allocator>: Debug {
     /// [`JITCompiler`], every [`Function`] is address using a separate
     /// entry in the **global function pointer table** (*GFP*) which will be allocated and
     /// initialized by [`prepare_function_table`](Assembler::prepare_function_table`).
-    fn prepare_function_table<'a, Iter: ExactSizeIterator<Item = &'a Function>, Asm: Assembler<A>>(
+    fn prepare_function_table<
+        'a,
+        'b,
+        Iter: ExactSizeIterator<Item = &'a Symbol>,
+        Asm: Assembler<A>,
+    >(
         &mut self,
         functions: Iter,
         jit: NonNull<JITCompiler<A, Asm>>,
+        pass_manager: NonNull<PassManager<'b, A, Asm>>,
         compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError>;
 
@@ -297,16 +305,19 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
 
     fn prepare_function_table<
         'a,
-        Iter: ExactSizeIterator<Item = &'a Function>,
+        'b,
+        Iter: ExactSizeIterator<Item = &'a Symbol>,
         Asm: Assembler<A>,
     >(
         &mut self,
         functions: Iter,
         jit: NonNull<JITCompiler<A, Asm>>,
+        pass_manager: NonNull<PassManager<'b, A, Asm>>,
         compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
         let _ = functions;
         let _ = jit;
+        let _ = pass_manager;
         let _ = compile;
 
         panic!("The GenericAssembler does not prepare the global function pointer table! Instead implement a specialized Assembler which wraps around the GenericAssembler.")
@@ -592,8 +603,8 @@ impl<A: Allocator> GenericAssembler<A> {
     /// [`Assembler`].
     pub fn initialize_function_pointer_table<
         'a,
-        Iter: ExactSizeIterator<Item = &'a Function>,
-        Fn: FnMut(&'a Function) -> Vec<u8>,
+        Iter: ExactSizeIterator<Item = &'a Symbol>,
+        Fn: FnMut(&'a Symbol) -> Vec<u8>,
     >(
         &mut self,
         functions: Iter,

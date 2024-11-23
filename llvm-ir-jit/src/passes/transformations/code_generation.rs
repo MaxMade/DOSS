@@ -2387,8 +2387,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             assert!(unique);
         }
 
-        let unique = jit.assembly_functions.insert(asm_function);
-        assert!(unique);
+        jit.assembly_functions.insert(asm_function);
     }
 
     fn assemble_intrinsic_returnaddress(&mut self, lir_function: &mut LirFunction) -> AsmFunction {
