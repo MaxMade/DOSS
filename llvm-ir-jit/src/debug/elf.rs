@@ -52,7 +52,7 @@ const ELF64_E_IDENT: [u8; 16] = [
     0x00,      // EI_ABIVERSION
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // EI_PAD
 ];
-const ELF64_E_TYPE: u16 = 0x03; // ET_DYN
+const ELF64_E_TYPE: u16 = 0x01; // ET_REL
 const ELF64_E_MACHINE: u16 = 0x3e; // EM_X86_64
 const ELF64_E_VERION: u32 = 0x01; // EV_CURRENT
 
@@ -82,9 +82,11 @@ pub struct ELF64SectionHeader {
     sh_entsize: u64,
 }
 const ELF64_SHT_PROGBITS: u32 = 0x01;
+const ELF64_SHT_RELA: u32 = 0x04;
 const ELF64_SHF_RODATA: u64 = 0x02; // SHF_ALLOC
 const ELF64_SHF_DATA: u64 = 0x03; // SHF_WRITE | SHF_ALLOC
 const ELF64_SHF_TEXT: u64 = 0x06; // SHF_EXECINSTR | SHF_ALLOC
+const ELF64_SHF_RELA: u64 = 0x40; // SHF_INFO_LINK
 const ELF64_SHT_SYMTAB: u32 = 0x02;
 const ELF64_SHT_STRTAB: u32 = 0x03;
 const ELF64_SHT_NULL: ELF64SectionHeader = ELF64SectionHeader {
@@ -134,6 +136,21 @@ const ELF64_SYM_NULL: ELF64Sym = ELF64Sym {
     st_size: 0,
 };
 
+/// 64-bit ELF Relocation (with adend)
+#[repr(C)]
+#[derive(Debug, Clone)]
+pub struct ELF64Rela {
+    /// Offset.
+    r_offset: u64,
+    /// Relocation type and symbol index.
+    r_info: u64,
+    /// Addend
+    r_addend: i64,
+}
+const R_X86_64_64: u64 = 0x1;
+const R_X86_64_PC32: u64 = 0x2;
+const R_SYM_IDX_SHIFT: u64 = 32;
+
 /// Rust Abstraction of ELF
 #[derive(Debug)]
 pub struct ELF {
@@ -145,7 +162,15 @@ pub struct ELF {
     text: Vec<u8>,
     data: Vec<u8>,
     rodata: Vec<u8>,
+    rela_text: Vec<ELF64Rela>,
+    rela_data: Vec<ELF64Rela>,
+    rela_rodata: Vec<ELF64Rela>,
 }
+const ELF_SECTION_HEADER_TABLE_SYMTAB_IDX: u32 = 1;
+const ELF_SECTION_HEADER_TABLE_STRTAB_IDX: u32 = 2;
+const ELF_SECTION_HEADER_TABLE_TEXT_IDX: u32 = 3;
+const ELF_SECTION_HEADER_TABLE_DATA_IDX: u32 = 4;
+const ELF_SECTION_HEADER_TABLE_RODATA_IDX: u32 = 5;
 
 impl ELF {
     /// Create a new, empty [`ELF`].
@@ -165,7 +190,7 @@ impl ELF {
             e_phnum: 0,
             e_shentsize: mem::size_of::<ELF64SectionHeader>() as _,
             e_shnum: 0, // XXX: Will be added during serialization
-            e_shstrndx: 2,
+            e_shstrndx: ELF_SECTION_HEADER_TABLE_STRTAB_IDX as _,
         };
 
         // Create minimal Section Header Table
@@ -215,9 +240,9 @@ impl ELF {
             sh_name: string_table.len() as _,
             sh_type: ELF64_SHT_PROGBITS,
             sh_flags: ELF64_SHF_TEXT,
-            sh_addr: 0,   // XXX:
-            sh_offset: 0, // XXX: Will be added during serialization
-            sh_size: 0,   // XXX: Will be added during serialization
+            sh_addr: 0,   // XXX: Will be added during add_text_section()
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
             sh_info: 0,
             sh_addralign: 0,
@@ -231,9 +256,9 @@ impl ELF {
             sh_name: string_table.len() as _,
             sh_type: ELF64_SHT_PROGBITS,
             sh_flags: ELF64_SHF_DATA,
-            sh_addr: 0,   // XXX:
-            sh_offset: 0, // XXX: Will be added during serialization
-            sh_size: 0,   // XXX: Will be added during serialization
+            sh_addr: 0,   // XXX: Will be added during add_data_section()
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
             sh_info: 0,
             sh_addralign: 0,
@@ -247,15 +272,63 @@ impl ELF {
             sh_name: string_table.len() as _,
             sh_type: ELF64_SHT_PROGBITS,
             sh_flags: ELF64_SHF_RODATA,
-            sh_addr: 0,   // XXX:
-            sh_offset: 0, // XXX: Will be added during serialization
-            sh_size: 0,   // XXX: Will be added during serialization
+            sh_addr: 0,   // XXX: Will be added during add_rodata_section()
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
             sh_info: 0,
             sh_addralign: 0,
             sh_entsize: 0,
         });
         string_table.extend(c".rodata".to_bytes());
+        string_table.push('\0' as u8);
+
+        // Add .rela.text entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_RELA,
+            sh_flags: ELF64_SHF_RELA,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
+            sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
+            sh_info: ELF_SECTION_HEADER_TABLE_TEXT_IDX,
+            sh_addralign: 0,
+            sh_entsize: mem::size_of::<ELF64Rela>() as _,
+        });
+        string_table.extend(c".rela.text".to_bytes());
+        string_table.push('\0' as u8);
+
+        // Add .rela.data entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_RELA,
+            sh_flags: ELF64_SHF_RELA,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
+            sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
+            sh_info: ELF_SECTION_HEADER_TABLE_DATA_IDX,
+            sh_addralign: 0,
+            sh_entsize: mem::size_of::<ELF64Rela>() as _,
+        });
+        string_table.extend(c".rela.data".to_bytes());
+        string_table.push('\0' as u8);
+
+        // Add .rela.rodata entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_RELA,
+            sh_flags: ELF64_SHF_RELA,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
+            sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
+            sh_info: ELF_SECTION_HEADER_TABLE_RODATA_IDX,
+            sh_addralign: 0,
+            sh_entsize: mem::size_of::<ELF64Rela>() as _,
+        });
+        string_table.extend(c".rela.rodata".to_bytes());
         string_table.push('\0' as u8);
 
         ELF {
@@ -266,6 +339,9 @@ impl ELF {
             text: Vec::new(),
             data: Vec::new(),
             rodata: Vec::new(),
+            rela_text: Vec::new(),
+            rela_data: Vec::new(),
+            rela_rodata: Vec::new(),
         }
     }
 
@@ -387,24 +463,42 @@ impl ELF {
         self.header.e_shnum = self.section_header_table.len() as _;
 
         // Fix offsets/sizes
-        let offset_section_header_table = size_of::<ELF64Header>();
+        let mut offset = size_of::<ELF64Header>();
         let size_section_header_table =
             self.section_header_table.len() * size_of::<ELF64SectionHeader>();
+        offset += size_section_header_table;
 
-        let offset_symtab = offset_section_header_table + size_section_header_table;
+        let offset_symtab = offset;
         let size_symtab = self.symbol_table.len() * size_of::<ELF64Sym>();
+        offset += size_symtab;
 
-        let offset_strtab = offset_symtab + size_symtab;
+        let offset_strtab = offset;
         let size_strtab = self.string_table.len();
+        offset += size_strtab;
 
-        let offset_text = offset_strtab + size_strtab;
+        let offset_text = offset;
         let size_text = self.text.len();
+        offset += size_text;
 
-        let offset_data = offset_strtab + size_strtab;
+        let offset_data = offset;
         let size_data = self.data.len();
+        offset += size_data;
 
-        let offset_rodata = offset_strtab + size_strtab;
+        let offset_rodata = offset;
         let size_rodata = self.rodata.len();
+        offset += size_rodata;
+
+        let offset_rela_text = offset;
+        let size_rela_text = self.rela_text.len() * size_of::<ELF64Rela>();
+        offset += size_rela_text;
+
+        let offset_rela_data = offset;
+        let size_rela_data = self.rela_data.len() * size_of::<ELF64Rela>();
+        offset += size_rela_data;
+
+        let offset_rela_rodata = offset;
+        let size_rela_rodata = self.rela_rodata.len() * size_of::<ELF64Rela>();
+        offset += size_rela_rodata;
 
         for section_header in self.section_header_table.iter_mut() {
             match section_header.sh_type {
@@ -429,16 +523,24 @@ impl ELF {
                     section_header.sh_offset = offset_rodata as _;
                     section_header.sh_size = size_rodata as _;
                 }
+                ELF64_SHT_RELA if section_header.sh_info == ELF_SECTION_HEADER_TABLE_TEXT_IDX => {
+                    section_header.sh_offset = offset_rela_text as _;
+                    section_header.sh_size = size_rela_text as _;
+                }
+                ELF64_SHT_RELA if section_header.sh_info == ELF_SECTION_HEADER_TABLE_DATA_IDX => {
+                    section_header.sh_offset = offset_rela_data as _;
+                    section_header.sh_size = size_rela_data as _;
+                }
+                ELF64_SHT_RELA if section_header.sh_info == ELF_SECTION_HEADER_TABLE_RODATA_IDX => {
+                    section_header.sh_offset = offset_rela_rodata as _;
+                    section_header.sh_size = size_rela_rodata as _;
+                }
                 _ => panic!(),
             }
         }
 
         // Allocate buffer
-        let size = size_of::<ELF64Header>()
-            + self.section_header_table.len() * size_of::<ELF64SectionHeader>()
-            + self.symbol_table.len() * size_of::<ELF64Sym>()
-            + self.string_table.len()
-            + self.text.len();
+        let size = offset;
         let mut buffer = Buffer::new(size, 16);
 
         // Copy ELF Section Header
@@ -451,6 +553,17 @@ impl ELF {
         }
         buffer.write_bytes(&self.string_table[..]);
         buffer.write_bytes(&self.text[..]);
+        buffer.write_bytes(&self.data[..]);
+        buffer.write_bytes(&self.rodata[..]);
+        for rela_text in self.rela_text.iter() {
+            buffer.write(rela_text);
+        }
+        for rela_data in self.rela_data.iter() {
+            buffer.write(rela_data);
+        }
+        for rela_rodata in self.rela_rodata.iter() {
+            buffer.write(rela_rodata);
+        }
 
         buffer
     }
