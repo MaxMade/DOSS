@@ -8,6 +8,7 @@ use core::fmt::Display;
 use core::ptr::NonNull;
 
 use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
@@ -72,6 +73,7 @@ use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
+use crate::debug::elf::ELF64Rela;
 use crate::debug::elf::ELF;
 use crate::debug::gdb::GDBInterface;
 use crate::jit::JITCompiler;
@@ -170,8 +172,11 @@ pub trait Assembler<A: Allocator>: Debug {
     /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
     fn get_function(&self, id: SymbolID) -> NonNull<c_void>;
 
-    /// Save current state of the [`Assembler`] as an [`ELF`].
-    fn as_elf(&mut self) -> Option<&mut ELF>;
+    /// Try to generate ELF file for [`SymbolID`].
+    fn as_elf<Asm>(&self, jit: &JITCompiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    where
+        Asm: Assembler<A>,
+        Self: Sized;
 }
 
 /// Generic x86_64 Assembler implementing [`Allocator`].
@@ -183,14 +188,15 @@ pub struct GenericAssembler<A: Allocator> {
     symbols: BTreeMap<SymbolID, NonNull<c_void>>,
     gfp: Option<ExecutableBuffer>,
 
-    global_symbols: Vec<WritableBuffer>,
+    global_symbols: BTreeMap<SymbolID, WritableBuffer>,
 
-    const_global_symbols: Vec<ReadOnlyBuffer>,
+    const_global_symbols: BTreeMap<SymbolID, ReadOnlyBuffer>,
 
-    functions: Vec<ExecutableBuffer>,
+    functions: BTreeMap<SymbolID, ExecutableBuffer>,
 
     gdb_interface: GDBInterface,
-    elf: ELF,
+
+    relocations: BTreeMap<SymbolID, BTreeSet<(SymbolID, ELF64Rela)>>,
 }
 
 impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
@@ -199,11 +205,11 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             allocator,
             symbols: BTreeMap::new(),
             gfp: None,
-            global_symbols: Vec::new(),
-            const_global_symbols: Vec::new(),
-            functions: Vec::new(),
+            global_symbols: BTreeMap::new(),
+            const_global_symbols: BTreeMap::new(),
+            functions: BTreeMap::new(),
             gdb_interface: GDBInterface::new(),
-            elf: ELF::new(),
+            relocations: BTreeMap::new(),
         }
     }
 
@@ -271,7 +277,11 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             buffer.fill(fill_pattern);
 
             // Step 3: Initialize global_symbols
-            self.initialize_global_symbol(global_variable.initializer(), &mut buffer);
+            self.initialize_global_symbol(
+                global_variable,
+                global_variable.initializer(),
+                &mut buffer,
+            );
 
             // Step 4: Register symbol at GDB
             self.gdb_interface.register_global_symbol(
@@ -282,21 +292,16 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                 buffer.get_size(),
             );
 
-            // Step 5: Update ELF
-            self.elf.add_global_symbol(
-                global_variable.identifier(),
-                true,
-                global_variable.is_constant(),
-                buffer.get_start(),
-                buffer.get_size(),
-            );
-
-            // Step 6: Commit changes
+            // Step 5: Commit changes
             if constant {
                 let buffer = self.allocator.promote_read_only(buffer);
-                self.const_global_symbols.push(buffer);
+                let previous = self
+                    .const_global_symbols
+                    .insert(global_variable.id(), buffer);
+                assert!(previous.is_none());
             } else {
-                self.global_symbols.push(buffer);
+                let previous = self.global_symbols.insert(global_variable.id(), buffer);
+                assert!(previous.is_none());
             }
         }
 
@@ -338,48 +343,48 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
 
                 match instruction {
                     Instruction::Label(label) => state.add_label(*label),
-                    Instruction::Add(add) => self.assemble_add(&mut state, add),
-                    Instruction::And(and) => self.assemble_and(&mut state, and),
-                    Instruction::Call(call) => self.assemble_call(&mut state, call),
-                    Instruction::Cmp(cmp) => self.assemble_cmp(&mut state, cmp),
-                    Instruction::CWD(cwd) => self.assemble_cwd(&mut state, cwd),
-                    Instruction::CDQ(cdq) => self.assemble_cdq(&mut state, cdq),
-                    Instruction::CQO(cqo) => self.assemble_cqo(&mut state, cqo),
-                    Instruction::Div(div) => self.assemble_div(&mut state, div),
-                    Instruction::IDiv(idiv) => self.assemble_idiv(&mut state, idiv),
-                    Instruction::IMul(imul) => self.assemble_imul(&mut state, imul),
-                    Instruction::Jmp(jmp) => self.assemble_jmp(&mut state, jmp),
+                    Instruction::Add(add) => self.assemble_add(&mut state, function, add),
+                    Instruction::And(and) => self.assemble_and(&mut state, function, and),
+                    Instruction::Call(call) => self.assemble_call(&mut state, function, call),
+                    Instruction::Cmp(cmp) => self.assemble_cmp(&mut state, function, cmp),
+                    Instruction::CWD(cwd) => self.assemble_cwd(&mut state, function, cwd),
+                    Instruction::CDQ(cdq) => self.assemble_cdq(&mut state, function, cdq),
+                    Instruction::CQO(cqo) => self.assemble_cqo(&mut state, function, cqo),
+                    Instruction::Div(div) => self.assemble_div(&mut state, function, div),
+                    Instruction::IDiv(idiv) => self.assemble_idiv(&mut state, function, idiv),
+                    Instruction::IMul(imul) => self.assemble_imul(&mut state, function, imul),
+                    Instruction::Jmp(jmp) => self.assemble_jmp(&mut state, function, jmp),
                     Instruction::Int(_) => todo!(),
                     Instruction::Int0(_) => todo!(),
                     Instruction::Int1(_) => todo!(),
-                    Instruction::Int3(int3) => self.assemble_int3(&mut state, int3),
-                    Instruction::Lea(lea) => self.assemble_lea(&mut state, lea),
+                    Instruction::Int3(int3) => self.assemble_int3(&mut state, function, int3),
+                    Instruction::Lea(lea) => self.assemble_lea(&mut state, function, lea),
                     Instruction::MFence(_) => todo!(),
-                    Instruction::Mov(mov) => self.assemble_mov(&mut state, mov),
-                    Instruction::MovSX(movsx) => self.assemble_movsx(&mut state, movsx),
-                    Instruction::MovZX(movzx) => self.assemble_movzx(&mut state, movzx),
-                    Instruction::CMov(cmov) => self.assemble_cmov(&mut state, cmov),
-                    Instruction::MovSB(movsb) => self.assemble_movsb(&mut state, movsb),
+                    Instruction::Mov(mov) => self.assemble_mov(&mut state, function, mov),
+                    Instruction::MovSX(movsx) => self.assemble_movsx(&mut state, function, movsx),
+                    Instruction::MovZX(movzx) => self.assemble_movzx(&mut state, function, movzx),
+                    Instruction::CMov(cmov) => self.assemble_cmov(&mut state, function, cmov),
+                    Instruction::MovSB(movsb) => self.assemble_movsb(&mut state, function, movsb),
                     Instruction::MovSW(_) => todo!(),
                     Instruction::MovSD(_) => todo!(),
-                    Instruction::MovSQ(movsq) => self.assemble_movsq(&mut state, movsq),
-                    Instruction::StoSB(stosb) => self.assemble_stosb(&mut state, stosb),
-                    Instruction::StoSW(stosw) => self.assemble_stosw(&mut state, stosw),
-                    Instruction::StoSD(stosd) => self.assemble_stosd(&mut state, stosd),
-                    Instruction::StoSQ(stosq) => self.assemble_stosq(&mut state, stosq),
-                    Instruction::Or(or) => self.assemble_or(&mut state, or),
-                    Instruction::Xor(xor) => self.assemble_xor(&mut state, xor),
+                    Instruction::MovSQ(movsq) => self.assemble_movsq(&mut state, function, movsq),
+                    Instruction::StoSB(stosb) => self.assemble_stosb(&mut state, function, stosb),
+                    Instruction::StoSW(stosw) => self.assemble_stosw(&mut state, function, stosw),
+                    Instruction::StoSD(stosd) => self.assemble_stosd(&mut state, function, stosd),
+                    Instruction::StoSQ(stosq) => self.assemble_stosq(&mut state, function, stosq),
+                    Instruction::Or(or) => self.assemble_or(&mut state, function, or),
+                    Instruction::Xor(xor) => self.assemble_xor(&mut state, function, xor),
                     Instruction::Neg(_) => todo!(),
-                    Instruction::Pop(pop) => self.assemble_pop(&mut state, pop),
-                    Instruction::Push(push) => self.assemble_push(&mut state, push),
-                    Instruction::Ret(ret) => self.assemble_ret(&mut state, ret),
-                    Instruction::Sub(sub) => self.assemble_sub(&mut state, sub),
+                    Instruction::Pop(pop) => self.assemble_pop(&mut state, function, pop),
+                    Instruction::Push(push) => self.assemble_push(&mut state, function, push),
+                    Instruction::Ret(ret) => self.assemble_ret(&mut state, function, ret),
+                    Instruction::Sub(sub) => self.assemble_sub(&mut state, function, sub),
                     Instruction::SAL(_) => todo!(),
-                    Instruction::SAR(sar) => self.assemble_sar(&mut state, sar),
-                    Instruction::SetCC(setcc) => self.assemble_setcc(&mut state, setcc),
-                    Instruction::SHL(shl) => self.assemble_shl(&mut state, shl),
-                    Instruction::SHR(shr) => self.assemble_shr(&mut state, shr),
-                    Instruction::XChg(xchg) => self.assemble_xchg(&mut state, xchg),
+                    Instruction::SAR(sar) => self.assemble_sar(&mut state, function, sar),
+                    Instruction::SetCC(setcc) => self.assemble_setcc(&mut state, function, setcc),
+                    Instruction::SHL(shl) => self.assemble_shl(&mut state, function, shl),
+                    Instruction::SHR(shr) => self.assemble_shr(&mut state, function, shr),
+                    Instruction::XChg(xchg) => self.assemble_xchg(&mut state, function, xchg),
                     Instruction::XAdd(_) => todo!(),
                     Instruction::CmpXChg(_) => todo!(),
                     Instruction::Nop(_) => { /* Nothing to do here! */ }
@@ -431,18 +436,11 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             fn_buffer.get_size(),
         );
 
-        // Step 2.6: Update ELF
-        self.elf.add_function(
-            function.identifier(),
-            function.is_global(),
-            fn_buffer.get_start(),
-            fn_buffer.get_size(),
-        );
-
-        // Step 2.7: Commit changes
+        // Step 2.6: Commit changes
         let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
-        self.functions.push(fn_buffer);
+        let previous = self.functions.insert(function.id(), fn_buffer);
+        assert!(previous.is_none());
 
         //
         // Step 3: Update global function pointer table
@@ -488,113 +486,58 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         *self.symbols.get(&id).unwrap()
     }
 
-    fn as_elf(&mut self) -> Option<&mut ELF> {
-        let mut text_start = None;
-        let mut text_end = None;
+    fn as_elf<Asm>(&self, jit: &JITCompiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    where
+        Asm: Assembler<A>,
+        Self: Sized,
+    {
+        // Create empty ELF
+        let mut elf = ELF::new();
 
-        let mut data_start = None;
-        let mut data_end = None;
-
-        let mut rodata_start = None;
-        let mut rodata_end = None;
-
-        for entry in self.functions.iter() {
-            let start = entry.get_start();
-            let end = unsafe { start.byte_add(entry.get_size()) };
-
-            match &mut text_start {
-                Some(text_start) => {
-                    if start < *text_start {
-                        *text_start = start;
-                    }
-                }
-                None => {
-                    text_start = Some(start);
-                }
-            }
-
-            match &mut text_end {
-                Some(text_end) => {
-                    if end > *text_end {
-                        *text_end = end;
-                    }
-                }
-                None => {
-                    text_end = Some(end);
-                }
-            }
+        // Fill primary sections of ELF
+        let symbol = jit.assembly_symbols.get(&id).unwrap();
+        if symbol.is_function() {
+            let buffer = self.functions.get(&symbol.id())?;
+            let address = buffer.get_start();
+            let size = buffer.get_size();
+            elf.add_function(symbol.identifier(), symbol.global(), address, size);
+            elf.add_text_section(address, size);
+        } else if symbol.is_global_var() && !symbol.constant() {
+            let buffer = self.global_symbols.get(&symbol.id())?;
+            let address = buffer.get_start();
+            let size = buffer.get_size();
+            elf.add_global_symbol(symbol.identifier(), symbol.global(), false, address, size);
+            elf.add_data_section(address, size);
+        } else if symbol.is_global_var() && symbol.constant() {
+            let buffer = self.const_global_symbols.get(&symbol.id())?;
+            let address = buffer.get_start();
+            let size = buffer.get_size();
+            elf.add_global_symbol(symbol.identifier(), symbol.global(), true, address, size);
+            elf.add_rodata_section(address, size);
+        } else {
+            panic!();
         }
 
-        for entry in self.global_symbols.iter() {
-            let start = entry.get_start();
-            let end = unsafe { start.byte_add(entry.get_size()) };
-
-            match &mut data_start {
-                Some(data_start) => {
-                    if start < *data_start {
-                        *data_start = start;
-                    }
-                }
-                None => {
-                    data_start = Some(start);
-                }
+        // Add relocations
+        for (own_id, relocations) in self.relocations.iter() {
+            if *own_id != id {
+                continue;
             }
 
-            match &mut data_end {
-                Some(data_end) => {
-                    if end > *data_end {
-                        *data_end = end;
-                    }
-                }
-                None => {
-                    data_end = Some(end);
+            for (target_id, relocation) in relocations.iter() {
+                let target_symbol = jit.assembly_symbols.get(target_id).unwrap();
+
+                if symbol.is_function() {
+                    elf.add_text_relocation(target_symbol, relocation.clone());
+                } else if !symbol.constant() {
+                    elf.add_data_relocation(target_symbol, relocation.clone());
+                } else {
+                    elf.add_rodata_relocation(target_symbol, relocation.clone());
                 }
             }
         }
 
-        for entry in self.const_global_symbols.iter() {
-            let start = entry.get_start();
-            let end = unsafe { start.byte_add(entry.get_size()) };
-
-            match &mut rodata_start {
-                Some(rodata_start) => {
-                    if start < *rodata_start {
-                        *rodata_start = start;
-                    }
-                }
-                None => {
-                    rodata_start = Some(start);
-                }
-            }
-
-            match &mut rodata_end {
-                Some(rodata_end) => {
-                    if end > *rodata_end {
-                        *rodata_end = end;
-                    }
-                }
-                None => {
-                    rodata_end = Some(end);
-                }
-            }
-        }
-
-        if let (Some(start), Some(end)) = (text_start, text_end) {
-            let size = unsafe { usize::try_from(end.offset_from(start)).unwrap() };
-            self.elf.add_text_section(start, size);
-        }
-
-        if let (Some(start), Some(end)) = (data_start, data_end) {
-            let size = unsafe { usize::try_from(end.offset_from(start)).unwrap() };
-            self.elf.add_data_section(start, size);
-        }
-
-        if let (Some(start), Some(end)) = (rodata_start, rodata_end) {
-            let size = unsafe { usize::try_from(end.offset_from(start)).unwrap() };
-            self.elf.add_rodata_section(start, size);
-        }
-
-        Some(&mut self.elf)
+        Some(elf)
     }
 }
 
@@ -684,7 +627,12 @@ impl<A: Allocator> GenericAssembler<A> {
         Ok(())
     }
 
-    fn initialize_global_symbol(&self, initializer: &Operand, buffer: &mut WritableBuffer) {
+    fn initialize_global_symbol(
+        &mut self,
+        global_variable: &GlobalVariable,
+        initializer: &Operand,
+        buffer: &mut WritableBuffer,
+    ) {
         match initializer {
             Operand::Immediate(Immediate::Immediate8(operand)) => {
                 buffer.write_bytes(&operand.to_le_bytes())
@@ -699,13 +647,32 @@ impl<A: Allocator> GenericAssembler<A> {
                 buffer.write_bytes(&operand.to_le_bytes())
             }
             Operand::Memory(_) => todo!(),
-            Operand::Symbol(operand) => {
-                let addr = self.symbols.get(&operand.id()).unwrap().as_ptr() as u64;
+            Operand::Symbol(symbol) => {
+                // Add ELF relocation
+                let x86_64_relocation = ELF64Rela {
+                    r_offset: buffer.get_cursor_position() as _,
+                    r_info: ELF64Rela::R_X86_64_64,
+                    r_addend: 0,
+                };
+                log::trace!("Adding ELF relocation {:?}", x86_64_relocation);
+                match self.relocations.get_mut(&global_variable.id()) {
+                    Some(relocations) => {
+                        let unique = relocations.insert((symbol.id(), x86_64_relocation));
+                        assert!(unique);
+                    }
+                    None => {
+                        let mut relocations = BTreeSet::new();
+                        relocations.insert((symbol.id(), x86_64_relocation));
+                        self.relocations.insert(global_variable.id(), relocations);
+                    }
+                };
+
+                let addr = self.symbols.get(&symbol.id()).unwrap().as_ptr() as u64;
                 buffer.write_bytes(&addr.to_le_bytes())
             }
             Operand::Blob(operands) => {
                 for operand in operands {
-                    self.initialize_global_symbol(operand, buffer);
+                    self.initialize_global_symbol(global_variable, operand, buffer);
                 }
             }
             Operand::Null(operand) => {
@@ -1641,7 +1608,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_push(&self, state: &mut State, push: &Push) {
+    fn assemble_push(&mut self, state: &mut State, function: &Function, push: &Push) {
+        let _ = function;
+
         match push.get_src().unwrap() {
             Operand::Register(register) => {
                 // Resolve register
@@ -1683,7 +1652,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_mov(&self, state: &mut State, mov: &Mov) {
+    fn assemble_mov(&mut self, state: &mut State, function: &Function, mov: &Mov) {
+        let _ = function;
+
         // Resolve operands
         let src = mov.get_src().unwrap();
         let dst = mov.get_dst().unwrap();
@@ -1822,7 +1793,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_sub(&self, state: &mut State, sub: &Sub) {
+    fn assemble_sub(&mut self, state: &mut State, function: &Function, sub: &Sub) {
+        let _ = function;
+
         // Resolve operands
         let src = sub.get_src().unwrap();
         let dst = sub.get_dst().unwrap();
@@ -1910,7 +1883,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_pop(&self, state: &mut State, pop: &Pop) {
+    fn assemble_pop(&mut self, state: &mut State, function: &Function, pop: &Pop) {
+        let _ = function;
+
         match pop.get_dst().unwrap() {
             Operand::Register(register) => {
                 // Resolve register
@@ -1935,12 +1910,16 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_ret(&self, state: &mut State, ret: &Ret) {
+    fn assemble_ret(&mut self, state: &mut State, function: &Function, ret: &Ret) {
+        let _ = function;
+
         let _ = ret;
         state.add(&[0xC3]);
     }
 
-    fn assemble_jmp(&self, state: &mut State, jmp: &Jmp) {
+    fn assemble_jmp(&mut self, state: &mut State, function: &Function, jmp: &Jmp) {
+        let _ = function;
+
         let condition: Option<u8> = jmp.get_condition().map(|condition| match condition {
             Condition::A => 0x87,
             Condition::AE => 0x83,
@@ -1986,7 +1965,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Label(*label),
                     RelocationWidth::Word,
                 );
-                log::trace!("Adding relocation {}", relocation);
+                log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
                 state.add(&[0xE9, 0x00, 0x00, 0x00, 0x00]);
             }
@@ -2005,7 +1984,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Label(*label),
                     RelocationWidth::Word,
                 );
-                log::trace!("Adding relocation {}", relocation);
+                log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
                 state.add(&[0x0F]);
                 state.add(&[condition]);
@@ -2020,7 +1999,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_cmp(&self, state: &mut State, cmp: &Cmp) {
+    fn assemble_cmp(&mut self, state: &mut State, function: &Function, cmp: &Cmp) {
+        let _ = function;
+
         let left_src = cmp.get_left_src();
         let right_src = cmp.get_right_src();
         let size = right_src.size();
@@ -2107,7 +2088,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_setcc(&self, state: &mut State, setcc: &SetCC) {
+    fn assemble_setcc(&mut self, state: &mut State, function: &Function, setcc: &SetCC) {
+        let _ = function;
+
         let condition = match setcc.get_condition().unwrap() {
             Condition::A => 0x97,
             Condition::AE => 0x93,
@@ -2167,7 +2150,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_add(&self, state: &mut State, add: &Add) {
+    fn assemble_add(&mut self, state: &mut State, function: &Function, add: &Add) {
+        let _ = function;
+
         // Resolve operands
         let src = add.get_src().unwrap();
         let dst = add.get_dst().unwrap();
@@ -2254,7 +2239,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_cmov(&self, state: &mut State, cmov: &CMov) {
+    fn assemble_cmov(&mut self, state: &mut State, function: &Function, cmov: &CMov) {
+        let _ = function;
+
         // Resolve condition
         let condition: u8 = match cmov.get_condition().unwrap() {
             Condition::A => 0x47,
@@ -2338,7 +2325,7 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_call(&self, state: &mut State, call: &Call) {
+    fn assemble_call(&mut self, state: &mut State, function: &Function, call: &Call) {
         match call.get_target() {
             Operand::Register(register) => {
                 let (rm, rex, prefix) = self.assemble_register(register, false, false, true);
@@ -2364,9 +2351,11 @@ impl<A: Allocator> GenericAssembler<A> {
             Operand::Immediate(_) => todo!(),
             Operand::Memory(_) => todo!(),
             Operand::Symbol(symbol) => {
-                let address = self.symbols.get(&symbol.id()).unwrap();
                 // Use 32bit displacement, just to be sure ;-)
                 // Encoding: E8 aa bb cc dd
+                let address = self.symbols.get(&symbol.id()).unwrap();
+
+                // Add internal relocation
                 let relocation = Relocation::new(
                     state.get_buffer().len(),
                     5,
@@ -2374,15 +2363,37 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Address(*address),
                     RelocationWidth::Word,
                 );
-                log::trace!("Adding relocation {}", relocation);
+                log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
+
+                // Add ELF relocation
+                let x86_64_relocation = ELF64Rela {
+                    r_offset: state.get_buffer().len() as _,
+                    r_info: ELF64Rela::R_X86_64_PC32,
+                    r_addend: -4,
+                };
+                log::trace!("Adding ELF relocation {:?}", x86_64_relocation);
+                match self.relocations.get_mut(&function.id()) {
+                    Some(relocations) => {
+                        let unique = relocations.insert((symbol.id(), x86_64_relocation));
+                        assert!(unique);
+                    }
+                    None => {
+                        let mut relocations = BTreeSet::new();
+                        relocations.insert((symbol.id(), x86_64_relocation));
+                        self.relocations.insert(function.id(), relocations);
+                    }
+                };
+
                 state.add(&[0xE8, 0x00, 0x00, 0x00, 0x00]);
             }
             target => panic!("Unexpected target ({}) for CALL instruction", target),
         }
     }
 
-    fn assemble_shl(&self, state: &mut State, shl: &SHL) {
+    fn assemble_shl(&mut self, state: &mut State, function: &Function, shl: &SHL) {
+        let _ = function;
+
         // Resolve operands
         let src = shl.get_src().unwrap();
         let dst = shl.get_dst().unwrap();
@@ -2452,7 +2463,9 @@ impl<A: Allocator> GenericAssembler<A> {
         };
     }
 
-    fn assemble_shr(&self, state: &mut State, shr: &SHR) {
+    fn assemble_shr(&mut self, state: &mut State, function: &Function, shr: &SHR) {
+        let _ = function;
+
         // Resolve operands
         let src = shr.get_src().unwrap();
         let dst = shr.get_dst().unwrap();
@@ -2522,7 +2535,9 @@ impl<A: Allocator> GenericAssembler<A> {
         };
     }
 
-    fn assemble_imul(&self, state: &mut State, imul: &IMul) {
+    fn assemble_imul(&mut self, state: &mut State, function: &Function, imul: &IMul) {
+        let _ = function;
+
         let src = imul.get_src().unwrap();
         let dst = imul.get_dst().unwrap();
         match (src, dst) {
@@ -2599,7 +2614,9 @@ impl<A: Allocator> GenericAssembler<A> {
         };
     }
 
-    fn assemble_div(&self, state: &mut State, div: &Div) {
+    fn assemble_div(&mut self, state: &mut State, function: &Function, div: &Div) {
+        let _ = function;
+
         let src = div.get_src().unwrap();
         match src {
             Operand::Register(register) => {
@@ -2631,7 +2648,9 @@ impl<A: Allocator> GenericAssembler<A> {
         };
     }
 
-    fn assemble_idiv(&self, state: &mut State, idiv: &IDiv) {
+    fn assemble_idiv(&mut self, state: &mut State, function: &Function, idiv: &IDiv) {
+        let _ = function;
+
         let src = idiv.get_src().unwrap();
         match src {
             Operand::Register(register) => {
@@ -2663,7 +2682,9 @@ impl<A: Allocator> GenericAssembler<A> {
         };
     }
 
-    fn assemble_and(&self, state: &mut State, and: &And) {
+    fn assemble_and(&mut self, state: &mut State, function: &Function, and: &And) {
+        let _ = function;
+
         // Resolve operands
         let src = and.get_src().unwrap();
         let dst = and.get_dst().unwrap();
@@ -2751,7 +2772,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_or(&self, state: &mut State, or: &Or) {
+    fn assemble_or(&mut self, state: &mut State, function: &Function, or: &Or) {
+        let _ = function;
+
         // Resolve operands
         let src = or.get_src().unwrap();
         let dst = or.get_dst().unwrap();
@@ -2839,7 +2862,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_xor(&self, state: &mut State, xor: &Xor) {
+    fn assemble_xor(&mut self, state: &mut State, function: &Function, xor: &Xor) {
+        let _ = function;
+
         // Resolve operands
         let src = xor.get_src().unwrap();
         let dst = xor.get_dst().unwrap();
@@ -2927,7 +2952,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_lea(&self, state: &mut State, lea: &Lea) {
+    fn assemble_lea(&mut self, state: &mut State, function: &Function, lea: &Lea) {
+        let _ = function;
+
         let src = lea.get_src().unwrap();
         let dst = lea.get_dst().unwrap();
 
@@ -2944,6 +2971,7 @@ impl<A: Allocator> GenericAssembler<A> {
                 }),
                 Operand::Register(register),
             ) => {
+                // Prepare location Encoding 8D XX aa bb cc dd
                 let (reg, rex, prefix) = self.assemble_register(register, true, false, false);
                 let modrm = ModRM::new(0b00, reg as u8, 0b101);
 
@@ -2957,7 +2985,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     state.add(&[u8::from(rex)]);
                 }
 
-                // Prepare location Encoding 8D XX aa bb cc dd
+                // Add internal relocation
                 let addr = *self.symbols.get(&symbol.id()).unwrap();
                 let relocation = Relocation::new(
                     state.get_buffer().len(),
@@ -2966,8 +2994,27 @@ impl<A: Allocator> GenericAssembler<A> {
                     RelocationType::Address(addr),
                     RelocationWidth::Word,
                 );
-                log::trace!("Adding relocation {}", relocation);
+                log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
+
+                // Add ELF relocation
+                let x86_64_relocation = ELF64Rela {
+                    r_offset: state.get_buffer().len() as _,
+                    r_info: ELF64Rela::R_X86_64_PC32,
+                    r_addend: -4,
+                };
+                log::trace!("Adding ELF relocation {:?}", x86_64_relocation);
+                match self.relocations.get_mut(&function.id()) {
+                    Some(relocations) => {
+                        let unique = relocations.insert((symbol.id(), x86_64_relocation));
+                        assert!(unique);
+                    }
+                    None => {
+                        let mut relocations = BTreeSet::new();
+                        relocations.insert((symbol.id(), x86_64_relocation));
+                        self.relocations.insert(function.id(), relocations);
+                    }
+                };
 
                 // Write opcode
                 state.add(&[0x8D]);
@@ -3038,7 +3085,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_movsx(&self, state: &mut State, movsx: &MovSX) {
+    fn assemble_movsx(&mut self, state: &mut State, function: &Function, movsx: &MovSX) {
+        let _ = function;
+
         // Resolve operands
         let src = movsx.get_src().unwrap();
         let dst = movsx.get_dst().unwrap();
@@ -3102,7 +3151,9 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_movzx(&self, state: &mut State, movzx: &MovZX) {
+    fn assemble_movzx(&mut self, state: &mut State, function: &Function, movzx: &MovZX) {
+        let _ = function;
+
         // Resolve operands
         let src = movzx.get_src().unwrap();
         let dst = movzx.get_dst().unwrap();
@@ -3165,15 +3216,21 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_movsb(&self, state: &mut State, _: &MovSB) {
+    fn assemble_movsb(&mut self, state: &mut State, function: &Function, _: &MovSB) {
+        let _ = function;
+
         state.add(&[0xa4]);
     }
 
-    fn assemble_movsq(&self, state: &mut State, _: &MovSQ) {
+    fn assemble_movsq(&mut self, state: &mut State, function: &Function, _: &MovSQ) {
+        let _ = function;
+
         state.add(&[0x48, 0xa5]);
     }
 
-    fn assemble_sar(&self, state: &mut State, sar: &SAR) {
+    fn assemble_sar(&mut self, state: &mut State, function: &Function, sar: &SAR) {
+        let _ = function;
+
         // Resolve operands
         let src = sar.get_src().unwrap();
         let dst = sar.get_dst().unwrap();
@@ -3214,19 +3271,27 @@ impl<A: Allocator> GenericAssembler<A> {
         };
     }
 
-    fn assemble_cdq(&self, state: &mut State, _: &CDQ) {
+    fn assemble_cdq(&mut self, state: &mut State, function: &Function, _: &CDQ) {
+        let _ = function;
+
         state.add(&[0x99]);
     }
 
-    fn assemble_cwd(&self, state: &mut State, _: &CWD) {
+    fn assemble_cwd(&mut self, state: &mut State, function: &Function, _: &CWD) {
+        let _ = function;
+
         state.add(&[0x99]);
     }
 
-    fn assemble_cqo(&self, state: &mut State, _: &CQO) {
+    fn assemble_cqo(&mut self, state: &mut State, function: &Function, _: &CQO) {
+        let _ = function;
+
         state.add(&[0x48, 0x99]);
     }
 
-    fn assemble_xchg(&self, state: &mut State, xchg: &XChg) {
+    fn assemble_xchg(&mut self, state: &mut State, function: &Function, xchg: &XChg) {
+        let _ = function;
+
         // Resolve operands
         let src = xchg.get_src().unwrap();
         let dst = xchg.get_dst().unwrap();
@@ -3280,39 +3345,49 @@ impl<A: Allocator> GenericAssembler<A> {
         }
     }
 
-    fn assemble_int3(&self, state: &mut State, _: &Int3) {
+    fn assemble_int3(&mut self, state: &mut State, function: &Function, _: &Int3) {
+        let _ = function;
+
         state.add(&[0xCC]);
     }
 
-    fn assemble_stosb(&self, state: &mut State, _: &StoSB) {
+    fn assemble_stosb(&mut self, state: &mut State, function: &Function, _: &StoSB) {
+        let _ = function;
+
         state.add(&[0xAA]);
     }
 
-    fn assemble_stosw(&self, state: &mut State, _: &StoSW) {
+    fn assemble_stosw(&mut self, state: &mut State, function: &Function, _: &StoSW) {
+        let _ = function;
+
         state.add(&[0xAB]);
     }
 
-    fn assemble_stosd(&self, state: &mut State, _: &StoSD) {
+    fn assemble_stosd(&mut self, state: &mut State, function: &Function, _: &StoSD) {
+        let _ = function;
+
         state.add(&[0xAB]);
     }
 
-    fn assemble_stosq(&self, state: &mut State, _: &StoSQ) {
+    fn assemble_stosq(&mut self, state: &mut State, function: &Function, _: &StoSQ) {
+        let _ = function;
+
         state.add(&[0x48, 0xAB]);
     }
 }
 
 impl<A: Allocator> Drop for GenericAssembler<A> {
     fn drop(&mut self) {
-        while let Some(global_symbol) = self.global_symbols.pop() {
+        while let Some((_, global_symbol)) = self.global_symbols.pop_first() {
             self.allocator.deallocate_writable_buffer(global_symbol);
         }
 
-        while let Some(const_global_symbol) = self.const_global_symbols.pop() {
+        while let Some((_, const_global_symbol)) = self.const_global_symbols.pop_first() {
             self.allocator
                 .deallocate_read_only_buffer(const_global_symbol);
         }
 
-        while let Some(function) = self.functions.pop() {
+        while let Some((_, function)) = self.functions.pop_first() {
             self.allocator.deallocate_executable_buffer(function);
         }
 

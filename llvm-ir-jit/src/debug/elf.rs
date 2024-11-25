@@ -5,6 +5,7 @@ use core::{ffi::c_void, mem, ptr::NonNull};
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::assembly::operand::Symbol;
 use crate::utils::buffer::Buffer;
 
 /// 64-bit ELF Header
@@ -138,18 +139,25 @@ const ELF64_SYM_NULL: ELF64Sym = ELF64Sym {
 
 /// 64-bit ELF Relocation (with adend)
 #[repr(C)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ELF64Rela {
     /// Offset.
-    r_offset: u64,
+    pub r_offset: u64,
     /// Relocation type and symbol index.
-    r_info: u64,
+    pub r_info: u64,
     /// Addend
-    r_addend: i64,
+    pub r_addend: i64,
 }
-const R_X86_64_64: u64 = 0x1;
-const R_X86_64_PC32: u64 = 0x2;
-const R_SYM_IDX_SHIFT: u64 = 32;
+
+impl ELF64Rela {
+    /// 64-bit absolute relocation.
+    pub const R_X86_64_64: u64 = 0x1;
+
+    /// 32-bit pc-relative relocation.
+    pub const R_X86_64_PC32: u64 = 0x2;
+
+    const IDX_SHIFT: u64 = 32;
+}
 
 /// Rust Abstraction of ELF
 #[derive(Debug)]
@@ -355,18 +363,6 @@ impl ELF {
         size: usize,
     ) {
         // Add entry to Symbol table.
-        let st_shndx = self
-            .section_header_table
-            .iter()
-            .position(|entry| {
-                !is_constant
-                    && entry.sh_type == ELF64_SHT_PROGBITS
-                    && entry.sh_flags == ELF64_SHF_DATA
-                    || is_constant
-                        && entry.sh_type == ELF64_SHT_PROGBITS
-                        && entry.sh_flags == ELF64_SHF_RODATA
-            })
-            .unwrap() as _;
         self.symbol_table.push(ELF64Sym {
             st_name: self.string_table.len() as _,
             st_info: if is_global {
@@ -375,7 +371,11 @@ impl ELF {
                 ELF64_STI_LOCAL_OBJECT
             },
             st_other: 0,
-            st_shndx,
+            st_shndx: if is_constant {
+                ELF_SECTION_HEADER_TABLE_RODATA_IDX as _
+            } else {
+                ELF64_STI_GLOBAL_FUNC as _
+            },
             st_value: addr.as_ptr() as _,
             st_size: size as _,
         });
@@ -392,13 +392,6 @@ impl ELF {
         size: usize,
     ) {
         // Add entry to Symbol table.
-        let st_shndx = self
-            .section_header_table
-            .iter()
-            .position(|entry| {
-                entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_TEXT
-            })
-            .unwrap() as _;
         self.symbol_table.push(ELF64Sym {
             st_name: self.string_table.len() as _,
             st_info: if is_global {
@@ -407,7 +400,7 @@ impl ELF {
                 ELF64_STI_LOCAL_FUNC
             },
             st_other: 0,
-            st_shndx,
+            st_shndx: ELF_SECTION_HEADER_TABLE_TEXT_IDX as _,
             st_value: addr.as_ptr() as _,
             st_size: size as _,
         });
@@ -421,11 +414,7 @@ impl ELF {
         let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
         self.text.extend_from_slice(slice);
 
-        let text = self
-            .section_header_table
-            .iter_mut()
-            .find(|entry| entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_TEXT)
-            .unwrap();
+        let text = &mut self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize];
         text.sh_addr = addr.as_ptr() as _;
     }
 
@@ -435,11 +424,7 @@ impl ELF {
         let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
         self.rodata.extend_from_slice(slice);
 
-        let data = self
-            .section_header_table
-            .iter_mut()
-            .find(|entry| entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_DATA)
-            .unwrap();
+        let data = &mut self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize];
         data.sh_addr = addr.as_ptr() as _;
     }
 
@@ -449,16 +434,146 @@ impl ELF {
         let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
         self.data.extend_from_slice(slice);
 
-        let rodata = self
-            .section_header_table
-            .iter_mut()
-            .find(|entry| entry.sh_type == ELF64_SHT_PROGBITS && entry.sh_flags == ELF64_SHF_RODATA)
-            .unwrap();
+        let rodata = &mut self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize];
         rodata.sh_addr = addr.as_ptr() as _;
     }
 
+    /// Add a relocation in `.text` for external `target` symbol.
+    pub fn add_text_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
+        let mut relocation = relocation;
+
+        let identifier = target.identifier();
+        let idx = match self.symbol_table.iter().position(|symbol| {
+            self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
+        }) {
+            Some(idx) => idx,
+            None => {
+                // Create new symbol table entry
+                let symbol = match target.is_function() {
+                    true => ELF64Sym {
+                        st_name: self.string_table.len() as _,
+                        st_info: ELF64_STI_GLOBAL_FUNC,
+                        st_other: 0,
+                        st_shndx: 0,
+                        st_value: 0,
+                        st_size: 0,
+                    },
+                    false => ELF64Sym {
+                        st_name: self.string_table.len() as _,
+                        st_info: ELF64_STI_GLOBAL_OBJECT,
+                        st_other: 0,
+                        st_shndx: 0,
+                        st_value: 0,
+                        st_size: 0,
+                    },
+                };
+                self.symbol_table.push(symbol);
+                self.string_table.extend_from_slice(identifier.as_bytes());
+                self.string_table.push('\0' as u8);
+
+                self.symbol_table.len() - 1
+            }
+        };
+
+        relocation.r_info |= (idx as u64) << ELF64Rela::IDX_SHIFT;
+        self.rela_text.push(relocation);
+    }
+
+    /// Add a relocation in `.data` for external `target` symbol.
+    pub fn add_data_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
+        let mut relocation = relocation;
+
+        let identifier = target.identifier();
+        let idx = match self.symbol_table.iter().position(|symbol| {
+            self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
+        }) {
+            Some(idx) => idx,
+            None => {
+                // Create new symbol table entry
+                let symbol = match target.is_function() {
+                    true => ELF64Sym {
+                        st_name: self.string_table.len() as _,
+                        st_info: ELF64_STI_GLOBAL_FUNC,
+                        st_other: 0,
+                        st_shndx: 0,
+                        st_value: 0,
+                        st_size: 0,
+                    },
+                    false => ELF64Sym {
+                        st_name: self.string_table.len() as _,
+                        st_info: ELF64_STI_GLOBAL_OBJECT,
+                        st_other: 0,
+                        st_shndx: 0,
+                        st_value: 0,
+                        st_size: 0,
+                    },
+                };
+                self.symbol_table.push(symbol);
+                self.string_table.extend_from_slice(identifier.as_bytes());
+                self.string_table.push('\0' as u8);
+
+                self.symbol_table.len() - 1
+            }
+        };
+
+        relocation.r_info |= (idx as u64) << ELF64Rela::IDX_SHIFT;
+        self.rela_data.push(relocation);
+    }
+
+    /// Add a relocation in `.rodata` for external `target` symbol.
+    pub fn add_rodata_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
+        let mut relocation = relocation;
+
+        let identifier = target.identifier();
+        let idx = match self.symbol_table.iter().position(|symbol| {
+            self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
+        }) {
+            Some(idx) => idx,
+            None => {
+                // Create new symbol table entry
+                let symbol = match target.is_function() {
+                    true => ELF64Sym {
+                        st_name: self.string_table.len() as _,
+                        st_info: ELF64_STI_GLOBAL_FUNC,
+                        st_other: 0,
+                        st_shndx: 0,
+                        st_value: 0,
+                        st_size: 0,
+                    },
+                    false => ELF64Sym {
+                        st_name: self.string_table.len() as _,
+                        st_info: ELF64_STI_GLOBAL_OBJECT,
+                        st_other: 0,
+                        st_shndx: 0,
+                        st_value: 0,
+                        st_size: 0,
+                    },
+                };
+                self.symbol_table.push(symbol);
+                self.string_table.extend_from_slice(identifier.as_bytes());
+                self.string_table.push('\0' as u8);
+
+                self.symbol_table.len() - 1
+            }
+        };
+
+        relocation.r_info |= (idx as u64) << ELF64Rela::IDX_SHIFT;
+        self.rela_rodata.push(relocation);
+    }
+
     /// Serialize [`ELF`]
-    pub fn serialize(&mut self) -> Buffer {
+    pub fn serialize(&mut self, pic: bool) -> Buffer {
+        // Remove st_value/sh_addr for PIC
+        if pic {
+            for symbol in self.symbol_table.iter_mut() {
+                symbol.st_value = 0;
+            }
+
+            self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize].sh_addr = 0;
+            self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize].sh_addr = 0;
+            self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize].sh_addr = 0;
+        }
+
         // Fix header
         self.header.e_shnum = self.section_header_table.len() as _;
 
