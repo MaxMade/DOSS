@@ -479,7 +479,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         //
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
-        unsafe { core::arch::x86_64::__cpuid(0x80000001) };
+        arch::serialize();
 
         Ok(())
     }
