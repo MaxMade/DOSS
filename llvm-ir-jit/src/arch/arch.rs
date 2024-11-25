@@ -113,3 +113,8 @@ pub const MAXIMUM_INSTRUCTION_SIZE: usize = 17;
 
 /// Required function alignment (in bytes).
 pub const FUNCTION_ALIGNMENT: usize = 16;
+
+/// Perform serializing instruction
+pub fn serialize() {
+    unsafe { core::arch::x86_64::__cpuid(0x80000001) };
+}
