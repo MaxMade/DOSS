@@ -21,6 +21,7 @@ use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::operand::SymbolID;
+use crate::debug::elf::ELF;
 use crate::debug::state::State as DebugState;
 use crate::lowered::basic_block::BasicBlock;
 use crate::lowered::function::Function as LirFunction;
@@ -656,15 +657,6 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             writeln!(writer, "").unwrap();
         }
     }
-
-    /// Dump `ELF` of all currently compiled functions.
-    pub fn dump_elf<Writer: Write>(&mut self, writer: &mut Writer) {
-        if let Some(elf) = self.assembler.as_elf() {
-            let buffer = elf.serialize();
-            writer.write(buffer.as_slice());
-        }
-    }
-
     fn filter_external(identifier: &str) -> bool {
         if identifier == "llvm.dbg.declare" {
             return true;
@@ -691,6 +683,78 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }
 
         return false;
+    }
+
+    /// Perform dry run and save result as [`ELF`] files.
+    pub fn compile<'b>(
+        &mut self,
+        pass_manager: &mut PassManager<'b, Alloc, Asm>,
+    ) -> Result<Vec<ELF>, JITCompilerError>
+    where
+        Alloc: 'b,
+        Asm: 'b,
+    {
+        let mut elfs = Vec::new();
+        let mut targets = Vec::new();
+        for function in self.bitcode.declared_functions.iter() {
+            if function.prototype && Self::filter_external(function.identifier.as_str()) {
+                continue;
+            }
+
+            targets.push(PassTarget::Bitcode(function.identifier.clone()));
+        }
+
+        for target in targets {
+            if let Err(error) = pass_manager.run_passes(target, self) {
+                log::error!("Unable to execute pass_manager: {}", error);
+                return Err(JITCompilerError::PassError(error));
+            };
+        }
+
+        // Prepare global function pointer table
+        let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
+        let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
+            NonNull::new(pass_manager as _).unwrap();
+        let compile_ptr: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
+            NonNull::new(compile::<Alloc, Asm> as _).unwrap();
+        let mut functions = Vec::new();
+        for symbol in self.assembly_symbols.iter() {
+            if symbol.external() && Self::filter_external(symbol.identifier()) {
+                continue;
+            }
+
+            functions.push(symbol.clone());
+        }
+        if let Err(error) = self.assembler.prepare_function_table(
+            functions.iter(),
+            jit_ptr,
+            pass_manager_ptr,
+            compile_ptr,
+        ) {
+            log::error!("Unable to initialize function pointer table: {}", error);
+            return Err(JITCompilerError::AssemblerError(error));
+        }
+
+        // Prepare global variables
+        let global_vars = self.assembly_gloabl_variables.iter();
+        if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
+            log::error!("Unable to initialize function pointer table: {}", error);
+            return Err(JITCompilerError::AssemblerError(error));
+        }
+
+        for function in self.assembly_functions.iter().filter(|function| {
+            !function.is_external() || !Self::filter_external(function.identifier())
+        }) {
+            if let Err(error) = self.assembler.assemble_function(function) {
+                log::error!("Unable to assemble function: {}", error);
+                return Err(JITCompilerError::AssemblerError(error));
+            };
+
+            let elf = self.assembler.as_elf(self, function.id()).unwrap();
+            elfs.push(elf);
+        }
+
+        Ok(elfs)
     }
 
     /// Perform dry run without executing any code - only execute passes.

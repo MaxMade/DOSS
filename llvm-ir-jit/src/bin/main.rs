@@ -46,6 +46,10 @@ struct Cli {
     #[clap(long, value_parser, value_name = "dry-run")]
     dry_run: bool,
 
+    /// Run passes and assembler (must not be combinded with --dry-run).
+    #[clap(long, value_parser, value_name = "compile")]
+    compile: Option<String>,
+
     /// Ignore metadata.
     #[clap(long, value_parser, value_name = "ignore-metadata")]
     ignore_metadata: bool,
@@ -73,10 +77,6 @@ struct Cli {
     /// Dump dominator tree
     #[clap(long, value_parser, value_name = "dump-asm")]
     dump_asm: Option<String>,
-
-    /// Dump ELF
-    #[clap(long, value_parser, value_name = "dump-asm")]
-    dump_elf: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -162,21 +162,36 @@ fn main() -> process::ExitCode {
 
     // Prepare JIT
     let dry_run = cli.dry_run;
-    let exit_code = match dry_run {
-        true => match jit.dry_run(&mut pass_manager) {
+    let compile = cli.compile;
+    let exit_code = if dry_run {
+        match jit.dry_run(&mut pass_manager) {
             Ok(_) => process::ExitCode::from(ExitCode::SUCCESS),
             Err(err) => {
                 log::error!("Unable to perform dry run: {}", err);
                 process::ExitCode::from(ExitCode::FAILURE)
             }
-        },
-        false => match jit.run(&mut pass_manager, args.iter().map(|arg| arg.as_str())) {
+        }
+    } else if let Some(_) = compile {
+        match jit.compile(&mut pass_manager) {
+            Ok(elfs) => {
+                for mut elf in elfs {
+                    let buffer = elf.serialize(true);
+                }
+                process::ExitCode::from(ExitCode::SUCCESS)
+            }
+            Err(error) => {
+                log::error!("Unable to perform dry run: {}", error);
+                process::ExitCode::from(ExitCode::FAILURE)
+            }
+        }
+    } else {
+        match jit.run(&mut pass_manager, args.iter().map(|arg| arg.as_str())) {
             Ok(exit_code) => ExitCode::from(exit_code as u8),
             Err(err) => {
                 log::error!("Unable to invoke JIT compiler: {}", err);
                 process::ExitCode::from(ExitCode::FAILURE)
             }
-        },
+        }
     };
 
     // Dump lowered code (if necessary)
@@ -291,25 +306,6 @@ fn main() -> process::ExitCode {
         };
         let mut file = WriteAdapter(file);
         jit.dump_asm(&mut file);
-    }
-
-    // Dump ELF (if necessary)
-    if let Some(elf) = cli.dump_elf {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(elf.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", elf, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_elf(&mut file);
     }
 
     return exit_code;

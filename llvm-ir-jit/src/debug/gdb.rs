@@ -86,7 +86,7 @@ impl GDBInterface {
     ) {
         let mut elf = ELF::new();
         elf.add_global_symbol(identifier, is_global, is_constant, addr, size);
-        let buffer = elf.serialize();
+        let buffer = elf.serialize(false);
 
         // Create code entry
         let code_entry = JITCodeEntry {
@@ -134,7 +134,7 @@ impl GDBInterface {
     ) {
         let mut elf = ELF::new();
         elf.add_function(identifier, is_global, addr, size);
-        let buffer = elf.serialize();
+        let buffer = elf.serialize(false);
 
         // Create code entry
         let code_entry = JITCodeEntry {

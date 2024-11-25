@@ -147,7 +147,11 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
             .initialize_function_pointer_table(functions, callback)
     }
 
-    fn as_elf(&mut self) -> Option<&mut ELF> {
-        self.assembler.as_elf()
+    fn as_elf<Asm>(&self, jit: &JITCompiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    where
+        Asm: Assembler<A>,
+        Self: Sized,
+    {
+        self.assembler.as_elf(jit, id)
     }
 }
