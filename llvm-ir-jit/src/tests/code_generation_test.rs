@@ -880,20 +880,19 @@ compile_and_execute!(
     0
 );
 
-// TODO: Requires support for additional attributes in parser
-// compile_and_execute!(
-//     list_opt,
-//     list,
-//     Some("opt"),
-//     &[
-//         "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
-//         "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
-//         "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
-//         "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
-//         "g3", "c"
-//     ],
-//     0
-// );
+compile_and_execute!(
+    list_opt,
+    list,
+    Some("opt"),
+    &[
+        "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
+        "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
+        "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
+        "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
+        "g3", "c"
+    ],
+    0
+);
 
 compile_and_execute!(jitty_printf, jitty_printf, None, &[], 0);
 
@@ -1236,7 +1235,6 @@ compile_and_execute!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
 compile_and_execute!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
-
 
 // TODO: Wrong exit code
 // compile_and_execute!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
