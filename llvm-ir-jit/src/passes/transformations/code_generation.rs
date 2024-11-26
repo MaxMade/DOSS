@@ -281,8 +281,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                 let size = lir_global_symbol.size();
                 let alignment = lir_global_symbol.alignment();
                 let constant = lir_global_symbol.constant();
-                let global = lir_global_symbol.global();
-                let external = lir_global_symbol.external();
+
+                let mut global = false;
+                let mut external = false;
+                if !identifier.starts_with("llvm.") {
+                    global = lir_global_symbol.global();
+                    external = lir_global_symbol.external();
+                }
 
                 let asm_global_symbol = AsmSymbol::new_global_var(
                     identifier.clone(),
@@ -337,14 +342,16 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                 self.lir_function_index_to_asm_id
                     .insert(lir_function_index, asm_id);
 
+                let mut global = false;
+                let mut external = false;
+                if !identifier.starts_with("llvm.") {
+                    global = lir_function.is_global();
+                    external = lir_function.is_external();
+                }
+
                 // Create an unique symbol
-                let asm_symbol = AsmSymbol::new_function(
-                    identifier.to_string(),
-                    asm_id,
-                    16,
-                    lir_function.is_global(),
-                    lir_function.is_external(),
-                );
+                let asm_symbol =
+                    AsmSymbol::new_function(identifier.to_string(), asm_id, 16, global, external);
 
                 let unique = self.function_symbols.insert(asm_symbol);
                 assert!(unique);
@@ -2414,7 +2421,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             .lir_function_index_to_asm_id
             .get(&lir_function_idx)
             .unwrap();
-        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, true, false);
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, false, false);
 
         let rbp = AsmOperand::Register(AsmRegister::RBP);
         let rsp = AsmOperand::Register(AsmRegister::RSP);
@@ -2481,7 +2488,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             .lir_function_index_to_asm_id
             .get(&lir_function_idx)
             .unwrap();
-        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, true, false);
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, false, false);
 
         let imm_3 = AsmOperand::Immediate(AsmImmediate::Immediate8(3));
         let imm_7 = AsmOperand::Immediate(AsmImmediate::Immediate64(7));
@@ -2564,7 +2571,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             .lir_function_index_to_asm_id
             .get(&lir_function_idx)
             .unwrap();
-        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, true, false);
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, false, false);
 
         let imm_3 = AsmOperand::Immediate(AsmImmediate::Immediate8(3));
         let imm_7 = AsmOperand::Immediate(AsmImmediate::Immediate64(7));
