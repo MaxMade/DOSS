@@ -1226,3 +1226,38 @@ compile_and_execute!(
     &[],
     0
 );
+
+compile_and_execute!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
+compile_and_execute!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
+compile_and_execute!(tacle_ammunition, tacle_ammunition, None::<&str>, &[], 0);
+compile_and_execute!(tacle_anagram, tacle_anagram, None::<&str>, &[], 0);
+compile_and_execute!(tacle_cjpeg_transupp, tacle_cjpeg_transupp, None::<&str>, &[], 0);
+compile_and_execute!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
+compile_and_execute!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
+compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
+compile_and_execute!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
+
+
+// TODO: Wrong exit code
+// compile_and_execute!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
+
+// TODO: Segmentation fault...
+// compile_and_execute!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
+
+// TODO: todo!() in lowering pass of llvm-ir-jit
+// compile_and_execute!(tacle_h264_dec, tacle_h264_dec, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_ndes, tacle_ndes, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_rijndael_dec, tacle_rijndael_dec, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_rijndael_enc, tacle_rijndael_enc, None::<&str>, &[], 0);
+
+// TODO: Error in Linear Scan
+// compile_and_execute!(tacle_mpeg2, tacle_mpeg2, None::<&str>, &[], 0);
+
+// TODO: llvm-ir-parser fails
+// compile_and_execute!(tacle_audiobeam, tacle_audiobeam, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_epic, tacle_epic, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_fmref, tacle_fmref, None::<&str>, &[], 0);
+// compile_and_execute!(tacle_susan, tacle_susan, None::<&str>, &[], 0);
