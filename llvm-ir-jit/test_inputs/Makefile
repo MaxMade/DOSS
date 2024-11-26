@@ -70,7 +70,21 @@ C_SRCS = \
 	var_args_stack_alignment \
 
 LL_SRCS = \
-	main_spilling
+	main_spilling \
+	tacle_adpcm_dec \
+	tacle_adpcm_enc \
+	tacle_ammunition \
+	tacle_anagram \
+	tacle_cjpeg_transupp \
+	tacle_cjpeg_wrbmp \
+	tacle_dijkstra \
+	tacle_g723_enc \
+	tacle_gsm_dec \
+	tacle_gsm_enc \
+	tacle_huff_dec \
+	tacle_huff_enc \
+	tacle_petrinet \
+	tacle_statemate
 
 OUTPUT_FILES = \
 	${C_SRCS:%=%/test.o} \
