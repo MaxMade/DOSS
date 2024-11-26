@@ -670,6 +670,10 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             return true;
         }
 
+        if identifier == "llvm.dbg.label" {
+            return true;
+        }
+
         if identifier == "llvm.va_start" {
             return true;
         }
