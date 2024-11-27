@@ -513,6 +513,12 @@ compile_and_execute!(main_array_dbg, main_array, Some("dbg"), &["foo"], 3);
 
 compile_and_execute!(main_array_opt, main_array, Some("opt"), &["foo"], 3);
 
+compile_and_execute!(main_array_2d, main_array_2d, None, &[], 0);
+
+compile_and_execute!(main_array_2d_dbg, main_array_2d, Some("dbg"), &[], 0);
+
+compile_and_execute!(main_array_2d_opt, main_array_2d, Some("opt"), &[], 0);
+
 compile_and_execute!(main_struct, main_struct, None, &["foo"], 74);
 
 compile_and_execute!(main_struct_dbg, main_struct, Some("dbg"), &["foo"], 74);
