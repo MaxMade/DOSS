@@ -691,12 +691,12 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     pub fn compile<'b>(
         &mut self,
         pass_manager: &mut PassManager<'b, Alloc, Asm>,
-    ) -> Result<Vec<ELF>, JITCompilerError>
+    ) -> Result<BTreeMap<&str, ELF>, JITCompilerError>
     where
         Alloc: 'b,
         Asm: 'b,
     {
-        let mut elfs = Vec::new();
+        let mut elfs = BTreeMap::new();
         let mut targets = Vec::new();
         for function in self.bitcode.declared_functions.iter() {
             if function.prototype && Self::filter_external(function.identifier.as_str()) {
@@ -753,7 +753,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             };
 
             let elf = self.assembler.as_elf(self, function.id()).unwrap();
-            elfs.push(elf);
+            elfs.insert(function.identifier(), elf);
         }
 
         Ok(elfs)
