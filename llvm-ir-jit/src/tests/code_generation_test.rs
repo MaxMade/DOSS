@@ -1241,15 +1241,11 @@ compile_and_execute!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
 compile_and_execute!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
-
-// TODO: Wrong exit code
-// compile_and_execute!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
-// compile_and_execute!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
-// compile_and_execute!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
-// compile_and_execute!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
-
-// TODO: Segmentation fault...
-// compile_and_execute!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
+compile_and_execute!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
+compile_and_execute!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
+compile_and_execute!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
+compile_and_execute!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
+compile_and_execute!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
 
 // TODO: todo!() in lowering pass of llvm-ir-jit
 // compile_and_execute!(tacle_h264_dec, tacle_h264_dec, None::<&str>, &[], 0);
