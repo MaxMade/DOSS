@@ -523,15 +523,17 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                 writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
             }
             crate::assembly::operand::Operand::String(string) => {
-                write!(writer, ".ascii \"").unwrap();
-                for character in string.chars() {
-                    if character == '\0' {
-                        write!(writer, "\\0").unwrap();
-                    } else {
-                        write!(writer, "{}", character.escape_default()).unwrap();
+                write!(writer, ".byte ").unwrap();
+                let len = string.len();
+                assert!(len != 0);
+                let mut characters = string.chars().peekable();
+                while let Some(character) = characters.next() {
+                    write!(writer, "0x{:02x}", character as u8).unwrap();
+                    if characters.peek().is_some() {
+                        write!(writer, ", ").unwrap();
                     }
                 }
-                writeln!(writer, "\"").unwrap()
+                writeln!(writer, "").unwrap();
             }
             crate::assembly::operand::Operand::Null(size) => {
                 if *size > 0 {
