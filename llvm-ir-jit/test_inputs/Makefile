@@ -9,6 +9,7 @@ C_SRCS = \
 	main_add \
 	main_array \
 	main_array_odd \
+	main_array_2d \
 	main_assert \
 	main_atomic_add_sub \
 	main_call \
