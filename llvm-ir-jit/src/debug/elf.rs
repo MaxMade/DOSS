@@ -219,9 +219,9 @@ impl ELF {
             sh_addr: 0,
             sh_offset: 0, // XXX: Will be added during serialization
             sh_size: 0,   // XXX: Will be added during serialization
-            sh_link: 2,
-            sh_info: 2,
-            sh_addralign: 0,
+            sh_link: ELF_SECTION_HEADER_TABLE_STRTAB_IDX,
+            sh_info: 1, // XXX: .sh_info for SYMTAB section is supposed to contain "one greater than the symbol table index of the last local symbol (binding STB_LOCAL)."
+            sh_addralign: 8,
             sh_entsize: mem::size_of::<ELF64Sym>() as _,
         });
         string_table.extend(c".symtab".to_bytes());
@@ -237,7 +237,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialization
             sh_link: 0,
             sh_info: 0,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: 0,
         });
         string_table.extend(c".strtab".to_bytes());
@@ -253,7 +253,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
             sh_info: 0,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: 0,
         });
         string_table.extend(c".text".to_bytes());
@@ -269,7 +269,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
             sh_info: 0,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: 0,
         });
         string_table.extend(c".data".to_bytes());
@@ -285,7 +285,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
             sh_info: 0,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: 0,
         });
         string_table.extend(c".rodata".to_bytes());
@@ -301,7 +301,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
             sh_info: ELF_SECTION_HEADER_TABLE_TEXT_IDX,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: mem::size_of::<ELF64Rela>() as _,
         });
         string_table.extend(c".rela.text".to_bytes());
@@ -317,7 +317,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
             sh_info: ELF_SECTION_HEADER_TABLE_DATA_IDX,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: mem::size_of::<ELF64Rela>() as _,
         });
         string_table.extend(c".rela.data".to_bytes());
@@ -333,7 +333,7 @@ impl ELF {
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
             sh_info: ELF_SECTION_HEADER_TABLE_RODATA_IDX,
-            sh_addralign: 0,
+            sh_addralign: 1,
             sh_entsize: mem::size_of::<ELF64Rela>() as _,
         });
         string_table.extend(c".rela.rodata".to_bytes());
