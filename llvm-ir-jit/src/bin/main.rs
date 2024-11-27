@@ -1,6 +1,7 @@
 #![feature(c_size_t)]
 
 use std::fs::OpenOptions;
+use std::io::Write;
 use std::path;
 use std::process;
 
@@ -171,11 +172,29 @@ fn main() -> process::ExitCode {
                 process::ExitCode::from(ExitCode::FAILURE)
             }
         }
-    } else if let Some(_) = compile {
+    } else if let Some(directory) = compile {
         match jit.compile(&mut pass_manager) {
             Ok(elfs) => {
-                for mut elf in elfs {
+                for (identifier, mut elf) in elfs {
                     let buffer = elf.serialize(true);
+
+                    let file_name = format!("{}/{}.o", directory, identifier);
+                    let mut file = match std::fs::File::options()
+                        .write(true)
+                        .create(true)
+                        .open(file_name.as_str())
+                    {
+                        Ok(file) => file,
+                        Err(error) => {
+                            log::error!("Unable to open {}: {}", file_name, error);
+                            return process::ExitCode::from(ExitCode::FAILURE);
+                        }
+                    };
+
+                    if let Err(error) = file.write(buffer.as_slice()) {
+                        log::error!("Unable to write {}: {}", file_name, error);
+                        return process::ExitCode::from(ExitCode::FAILURE);
+                    }
                 }
                 process::ExitCode::from(ExitCode::SUCCESS)
             }
