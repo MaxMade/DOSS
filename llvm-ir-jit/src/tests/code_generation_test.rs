@@ -1236,7 +1236,13 @@ compile_and_execute!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
 compile_and_execute!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_ammunition, tacle_ammunition, None::<&str>, &[], 0);
 compile_and_execute!(tacle_anagram, tacle_anagram, None::<&str>, &[], 0);
-compile_and_execute!(tacle_cjpeg_transupp, tacle_cjpeg_transupp, None::<&str>, &[], 0);
+compile_and_execute!(
+    tacle_cjpeg_transupp,
+    tacle_cjpeg_transupp,
+    None::<&str>,
+    &[],
+    0
+);
 compile_and_execute!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
