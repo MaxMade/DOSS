@@ -123,12 +123,20 @@ pub struct ELF64Sym {
 }
 const ELF64_STB_LOCAL: u8 = 0x00; // Local symbol
 const ELF64_STB_GLOBAL: u8 = 0x01; // Global symbol
+const ELF64_STB_WEAK: u8 = 0x02; // Weak symbol
+                                 //
+const ELF64_STT_NOTYPE: u8 = 0x00; // Symbol is associated with no type
 const ELF64_STT_OBJECT: u8 = 0x01; // Symbol is a data object
 const ELF64_STT_FUNC: u8 = 0x02; // Symbol is a code object
+                                 //
 const ELF64_STI_LOCAL_OBJECT: u8 = (ELF64_STB_LOCAL << 4) | ELF64_STT_OBJECT;
 const ELF64_STI_GLOBAL_OBJECT: u8 = (ELF64_STB_GLOBAL << 4) | ELF64_STT_OBJECT;
+
 const ELF64_STI_LOCAL_FUNC: u8 = (ELF64_STB_LOCAL << 4) | ELF64_STT_FUNC;
 const ELF64_STI_GLOBAL_FUNC: u8 = (ELF64_STB_GLOBAL << 4) | ELF64_STT_FUNC;
+
+const ELF64_STI_WEAK_NOTYPE: u8 = (ELF64_STB_WEAK << 4) | ELF64_STT_NOTYPE;
+
 const ELF64_SYM_NULL: ELF64Sym = ELF64Sym {
     st_name: 0,
     st_info: 0,
@@ -563,7 +571,7 @@ impl ELF {
     }
 
     /// Serialize [`ELF`]
-    pub fn serialize(&mut self, pic: bool) -> Buffer {
+    pub fn serialize(&mut self, pic: bool, weaken: bool) -> Buffer {
         // Sort symbol table:
         // 1) Undef
         // 2) Local
@@ -619,8 +627,28 @@ impl ELF {
             symbol.st_value = address.saturating_sub(base);
         }
 
+        // Weaken relocations
+        if weaken {
+            for symbol in self.symbol_table.iter_mut().skip(1) {
+                if symbol.st_info == ELF64_STI_LOCAL_FUNC {
+                    symbol.st_info = ELF64_STI_GLOBAL_FUNC;
+                } else if symbol.st_info == ELF64_STI_LOCAL_OBJECT {
+                    symbol.st_info = ELF64_STI_GLOBAL_OBJECT;
+                } else if symbol.st_info == ELF64_STI_GLOBAL_FUNC && symbol.st_shndx == 0 {
+                    symbol.st_info = ELF64_STI_WEAK_NOTYPE;
+                } else if symbol.st_info == ELF64_STI_GLOBAL_OBJECT && symbol.st_shndx == 0 {
+                    symbol.st_info = ELF64_STI_WEAK_NOTYPE;
+                }
+            }
+        }
+
         // Fix r_info of ELF64Rela
-        for relocation in self.rela_text.iter_mut().chain(self.rela_data.iter_mut()).chain(self.rela_rodata.iter_mut()) {
+        for relocation in self
+            .rela_text
+            .iter_mut()
+            .chain(self.rela_data.iter_mut())
+            .chain(self.rela_rodata.iter_mut())
+        {
             let old_idx = relocation.r_info >> ELF64Rela::IDX_SHIFT;
             let new_idx = symbol_table_idx_mapping[old_idx as usize];
 
@@ -675,6 +703,10 @@ impl ELF {
                 ELF64_SHT_SYMTAB => {
                     let mut sh_info = 0;
                     for (i, symbol) in self.symbol_table.iter().enumerate().rev() {
+                        if symbol.st_info == ELF64_STI_WEAK_NOTYPE {
+                            continue;
+                        }
+
                         let local = symbol.st_info != ELF64_STI_GLOBAL_OBJECT
                             && symbol.st_info != ELF64_STI_GLOBAL_FUNC;
                         let undefinded = symbol.st_shndx == 0;
