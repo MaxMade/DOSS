@@ -2368,7 +2368,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
                 // Add ELF relocation
                 let x86_64_relocation = ELF64Rela {
-                    r_offset: state.get_buffer().len() as _,
+                    r_offset: (state.get_buffer().len() + 1) as _,
                     r_info: ELF64Rela::R_X86_64_PC32,
                     r_addend: -4,
                 };
@@ -2999,7 +2999,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
                 // Add ELF relocation
                 let x86_64_relocation = ELF64Rela {
-                    r_offset: state.get_buffer().len() as _,
+                    r_offset: (state.get_buffer().len() + 1) as _,
                     r_info: ELF64Rela::R_X86_64_PC32,
                     r_addend: -4,
                 };
