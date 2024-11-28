@@ -377,7 +377,7 @@ impl ELF {
             } else {
                 ELF_SECTION_HEADER_TABLE_DATA_IDX as _
             },
-            st_value: addr.as_ptr() as _,
+            st_value: addr.as_ptr() as _, // XXX: Will be converted to offset during serialization
             st_size: size as _,
         });
         self.string_table.extend(identifier.as_bytes());
@@ -402,7 +402,7 @@ impl ELF {
             },
             st_other: 0,
             st_shndx: ELF_SECTION_HEADER_TABLE_TEXT_IDX as _,
-            st_value: addr.as_ptr() as _,
+            st_value: addr.as_ptr() as _, // XXX: Will be converted to offset during serialization
             st_size: size as _,
         });
         self.string_table.extend(identifier.as_bytes());
@@ -568,44 +568,64 @@ impl ELF {
         // 1) Undef
         // 2) Local
         // 3) Global
-        self.symbol_table[1..].sort_by(|symbol_a, symbol_b| {
+        let cmp = |symbol_a: &ELF64Sym, symbol_b: &ELF64Sym| -> Ordering {
             // Check for undefined symbols
             let undefined_a = symbol_a.st_shndx == 0;
-            if undefined_a {
-                return Ordering::Less;
-            }
-
             let undefined_b = symbol_b.st_shndx == 0;
-            if undefined_b {
-                return Ordering::Greater;
+
+            match (undefined_a, undefined_b) {
+                (false, true) => return Ordering::Less,
+                (true, false) => return Ordering::Greater,
+                (false, false) => { /* Nothing to do here! */ }
+                (true, true) => { /* Nothing to do here! */ }
             }
 
             // Check for local symbols
             let local_a = symbol_a.st_info != ELF64_STI_GLOBAL_OBJECT
                 && symbol_a.st_info != ELF64_STI_GLOBAL_FUNC;
-            if local_a {
-                return Ordering::Less;
-            }
-
-            // Check for local symbols
             let local_b = symbol_b.st_info != ELF64_STI_GLOBAL_OBJECT
                 && symbol_b.st_info != ELF64_STI_GLOBAL_FUNC;
-            if local_b {
-                return Ordering::Greater;
+
+            match (local_a, local_b) {
+                (false, true) => return Ordering::Less,
+                (true, false) => return Ordering::Greater,
+                (false, false) => { /* Nothing to do here! */ }
+                (true, true) => { /* Nothing to do here! */ }
             }
 
             return Ordering::Equal;
-        });
-
-        // Remove st_value/sh_addr for PIC
-        if pic {
-            for symbol in self.symbol_table.iter_mut() {
-                symbol.st_value = 0;
+        };
+        let num_symbols = self.symbol_table.len();
+        let mut symbol_table_idx_mapping: Vec<_> = (0..num_symbols).collect();
+        for i in 1..num_symbols {
+            for j in 1..num_symbols {
+                if i == j {
+                    continue;
+                }
+                let symbol_i = &self.symbol_table[i];
+                let symbol_j = &self.symbol_table[j];
+                if cmp(symbol_i, symbol_j) == Ordering::Greater {
+                    symbol_table_idx_mapping[i] = j;
+                    symbol_table_idx_mapping[j] = i;
+                    self.symbol_table.swap(i, j);
+                }
             }
+        }
 
-            self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize].sh_addr = 0;
-            self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize].sh_addr = 0;
-            self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize].sh_addr = 0;
+        // Fix st_value of ELF64Sym: convert address to offset
+        for symbol in self.symbol_table.iter_mut() {
+            let address = symbol.st_value;
+            let base = self.section_header_table[symbol.st_shndx as usize].sh_addr;
+            symbol.st_value = address.saturating_sub(base);
+        }
+
+        // Fix r_info of ELF64Rela
+        for relocation in self.rela_text.iter_mut().chain(self.rela_data.iter_mut()).chain(self.rela_rodata.iter_mut()) {
+            let old_idx = relocation.r_info >> ELF64Rela::IDX_SHIFT;
+            let new_idx = symbol_table_idx_mapping[old_idx as usize];
+
+            relocation.r_info &= (1 << ELF64Rela::IDX_SHIFT) - 1;
+            relocation.r_info |= (new_idx as u64) << ELF64Rela::IDX_SHIFT;
         }
 
         // Fix header
@@ -700,6 +720,13 @@ impl ELF {
                 }
                 _ => panic!(),
             }
+        }
+
+        // Remove sh_addr for PIC
+        if pic {
+            self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize].sh_addr = 0;
+            self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize].sh_addr = 0;
+            self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize].sh_addr = 0;
         }
 
         // Allocate buffer
