@@ -176,7 +176,7 @@ fn main() -> process::ExitCode {
         match jit.compile(&mut pass_manager) {
             Ok(elfs) => {
                 for (identifier, mut elf) in elfs {
-                    let buffer = elf.serialize(true);
+                    let buffer = elf.serialize(true, true);
 
                     let file_name = format!("{}/{}.o", directory, identifier);
                     let mut file = match std::fs::File::options()
