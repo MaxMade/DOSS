@@ -1,5 +1,6 @@
 //! Executable and Linking Format (ELF) support.
 
+use core::cmp::Ordering;
 use core::{ffi::c_void, mem, ptr::NonNull};
 
 use alloc::vec;
@@ -374,7 +375,7 @@ impl ELF {
             st_shndx: if is_constant {
                 ELF_SECTION_HEADER_TABLE_RODATA_IDX as _
             } else {
-                ELF64_STI_GLOBAL_FUNC as _
+                ELF_SECTION_HEADER_TABLE_DATA_IDX as _
             },
             st_value: addr.as_ptr() as _,
             st_size: size as _,
@@ -563,6 +564,39 @@ impl ELF {
 
     /// Serialize [`ELF`]
     pub fn serialize(&mut self, pic: bool) -> Buffer {
+        // Sort symbol table:
+        // 1) Undef
+        // 2) Local
+        // 3) Global
+        self.symbol_table[1..].sort_by(|symbol_a, symbol_b| {
+            // Check for undefined symbols
+            let undefined_a = symbol_a.st_shndx == 0;
+            if undefined_a {
+                return Ordering::Less;
+            }
+
+            let undefined_b = symbol_b.st_shndx == 0;
+            if undefined_b {
+                return Ordering::Greater;
+            }
+
+            // Check for local symbols
+            let local_a = symbol_a.st_info != ELF64_STI_GLOBAL_OBJECT
+                && symbol_a.st_info != ELF64_STI_GLOBAL_FUNC;
+            if local_a {
+                return Ordering::Less;
+            }
+
+            // Check for local symbols
+            let local_b = symbol_b.st_info != ELF64_STI_GLOBAL_OBJECT
+                && symbol_b.st_info != ELF64_STI_GLOBAL_FUNC;
+            if local_b {
+                return Ordering::Greater;
+            }
+
+            return Ordering::Equal;
+        });
+
         // Remove st_value/sh_addr for PIC
         if pic {
             for symbol in self.symbol_table.iter_mut() {
@@ -619,6 +653,20 @@ impl ELF {
             match section_header.sh_type {
                 0 => { /* Nothing to do here! */ }
                 ELF64_SHT_SYMTAB => {
+                    let mut sh_info = 0;
+                    for (i, symbol) in self.symbol_table.iter().enumerate().rev() {
+                        let local = symbol.st_info != ELF64_STI_GLOBAL_OBJECT
+                            && symbol.st_info != ELF64_STI_GLOBAL_FUNC;
+                        let undefinded = symbol.st_shndx == 0;
+
+                        if local || undefinded {
+                            sh_info = i;
+                            break;
+                        }
+                    }
+                    sh_info += 1;
+
+                    section_header.sh_info = sh_info as _;
                     section_header.sh_offset = offset_symtab as _;
                     section_header.sh_size = size_symtab as _;
                 }
