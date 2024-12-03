@@ -878,6 +878,10 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                         let addr: NonNull<c_void> = NonNull::new(libc::strtol as _).unwrap();
                         self.assembler.add_external_symbol(symbol.id(), addr);
                     }
+                    "clock_gettime" => {
+                        let addr: NonNull<c_void> = NonNull::new(libc::clock_gettime as _).unwrap();
+                        self.assembler.add_external_symbol(symbol.id(), addr);
+                    }
                     "stdout" => {
                         let stdout = unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) };
                         let addr: NonNull<c_void> = NonNull::new(stdout as _).unwrap();
