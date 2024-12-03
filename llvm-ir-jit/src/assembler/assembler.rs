@@ -2602,7 +2602,10 @@ impl<A: Allocator> GenericAssembler<A> {
                     Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
                     Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
                     Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
-                    Immediate::Immediate64(_) => panic!(),
+                    Immediate::Immediate64(immediate) => {
+                        let immediate = i32::try_from(*immediate).unwrap();
+                        state.add(&immediate.to_le_bytes());
+                    }
                 }
             }
             (Operand::Memory(_), Operand::Register(_)) => todo!(),
