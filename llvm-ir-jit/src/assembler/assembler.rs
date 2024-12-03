@@ -1185,8 +1185,26 @@ impl<A: Allocator> GenericAssembler<A> {
             Register::BH => todo!(),
             Register::CH => todo!(),
             Register::DH => todo!(),
-            Register::AL => todo!(),
-            Register::BL => todo!(),
+            Register::AL => (
+                Reg::RaxR8,
+                Some(REX {
+                    w: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
+            Register::BL => (
+                Reg::RbxR11,
+                Some(REX {
+                    w: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
             Register::CL => (
                 Reg::RcxR9,
                 Some(REX {
@@ -1217,7 +1235,16 @@ impl<A: Allocator> GenericAssembler<A> {
                 }),
                 None,
             ),
-            Register::DIL => todo!(),
+            Register::DIL => (
+                Reg::RdiR15,
+                Some(REX {
+                    w: false,
+                    r: false && is_modrm_reg,
+                    x: false && is_sib_index,
+                    b: false && is_modrm_rm_sib_base,
+                }),
+                None,
+            ),
             Register::BPL => todo!(),
             Register::SPL => todo!(),
             Register::R8B => (
@@ -1528,7 +1555,7 @@ impl<A: Allocator> GenericAssembler<A> {
 
                 // Calculate REX/PREFIX based on immediate src
                 let (rex_imm, prefix_imm) = match imm {
-                    Immediate::Immediate8(_) => todo!(),
+                    Immediate::Immediate8(_) => (None, Some(Prefix::OperandSizeOverwrite)),
                     Immediate::Immediate16(_) => (None, Some(Prefix::OperandSizeOverwrite)),
                     Immediate::Immediate32(_) => (None, None),
                     Immediate::Immediate64(_) => (
