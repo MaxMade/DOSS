@@ -721,6 +721,10 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
         for symbol in self.assembly_symbols.iter() {
+            if !symbol.is_function() {
+                continue;
+            }
+
             if symbol.external() && Self::filter_external(symbol.identifier()) {
                 continue;
             }
@@ -813,6 +817,10 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
         for symbol in self.assembly_symbols.iter() {
+            if !symbol.is_function() {
+                continue;
+            }
+
             if symbol.external() && Self::filter_external(symbol.identifier()) {
                 continue;
             }
