@@ -2451,6 +2451,46 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                 }
             }
 
+            let mut updated_phis_per_basic_block = Vec::new();
+            for curr_basic_block in lir_function.basic_blocks() {
+                let curr_label = curr_basic_block.label();
+
+                let mut updated_phis = Vec::new();
+                for curr_phi in curr_basic_block.phi() {
+                    let mut updated_srcs = Vec::new();
+                    'next_src_pair: for (curr_src_label, curr_src_operand) in curr_phi.get_srcs() {
+                        let mut drag_basic_blocks = lir_function.basic_blocks().peekable();
+                        while let Some(drag_basic_block) = drag_basic_blocks.peek() {
+                            if drag_basic_block.label() == curr_src_label {
+                                break;
+                            }
+
+                            drag_basic_blocks.next();
+                        }
+
+                        for drag_basic_block in drag_basic_blocks {
+                            let drag_label = drag_basic_block.label();
+                            if let Some(LirInstruction::Jmp(jmp)) = drag_basic_block.terminator() {
+                                if matches!(jmp.get_target(), LirOperand::Label(drag_target_label) if drag_target_label == curr_label) {
+                                    updated_srcs.push((drag_label.clone(), curr_src_operand.clone()));
+                                    continue 'next_src_pair;
+                                }
+                            }
+                        }
+                        panic!("Unable to find predecessor for PHI function");
+                    }
+                    let updated_phi = LirPhi::new(updated_srcs.into_iter(), curr_phi.get_dst().clone());
+                    updated_phis.push(updated_phi);
+                }
+                updated_phis_per_basic_block.push(updated_phis);
+            }
+            for (basic_block, updated_phis) in lir_function.basic_blocks_mut().zip(updated_phis_per_basic_block) {
+                basic_block.resolve_phi();
+                for updated_phi in updated_phis {
+                    basic_block.add_phi(updated_phi);
+                }
+            }
+
             // Sanitize function
             lir_function.sanitize();
 
