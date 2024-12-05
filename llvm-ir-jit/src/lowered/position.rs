@@ -114,7 +114,7 @@ impl core::ops::Sub<usize> for Position {
 
     fn sub(self, rhs: usize) -> Self::Output {
         let mut ret = self;
-        ret.instruction -= rhs;
+        ret.instruction -= isize::try_from(rhs).unwrap();
         ret
     }
 }
@@ -124,14 +124,66 @@ impl core::ops::Sub<isize> for Position {
 
     fn sub(self, rhs: isize) -> Self::Output {
         let mut ret = self;
-        ret.instruction -= rhs;
+        ret.instruction -= isize::try_from(rhs).unwrap();
         ret
     }
 }
 
-impl core::ops::SubAssign<usize> for Position {
-    fn sub_assign(&mut self, rhs: usize) {
-        self.instruction -= rhs;
+impl core::ops::Add<u32> for Position {
+    type Output = Self;
+
+    fn add(self, rhs: u32) -> Self::Output {
+        let mut ret = self;
+        ret.instruction += usize::try_from(rhs).unwrap();
+        ret
+    }
+}
+
+impl core::ops::Add<i32> for Position {
+    type Output = Self;
+
+    fn add(self, rhs: i32) -> Self::Output {
+        let mut ret = self;
+        ret.instruction += isize::try_from(rhs).unwrap();
+        ret
+    }
+}
+
+impl core::ops::AddAssign<u32> for Position {
+    fn add_assign(&mut self, rhs: u32) {
+        self.instruction += usize::try_from(rhs).unwrap();
+    }
+}
+
+impl core::ops::AddAssign<i32> for Position {
+    fn add_assign(&mut self, rhs: i32) {
+        self.instruction += isize::try_from(rhs).unwrap();
+    }
+}
+
+impl core::ops::Sub<u32> for Position {
+    type Output = Self;
+
+    fn sub(self, rhs: u32) -> Self::Output {
+        let mut ret = self;
+        ret.instruction -= usize::try_from(rhs).unwrap();
+        ret
+    }
+}
+
+impl core::ops::Sub<i32> for Position {
+    type Output = Self;
+
+    fn sub(self, rhs: i32) -> Self::Output {
+        let mut ret = self;
+        ret.instruction -= isize::try_from(rhs).unwrap();
+        ret
+    }
+}
+
+impl core::ops::SubAssign<u32> for Position {
+    fn sub_assign(&mut self, rhs: u32) {
+        self.instruction -= usize::try_from(rhs).unwrap();
     }
 }
 

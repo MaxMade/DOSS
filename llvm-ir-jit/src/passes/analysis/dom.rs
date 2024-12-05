@@ -41,7 +41,7 @@ use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 use crate::passes::pass::PassTarget;
 
-/// Pass to perfrom Depth-First-Search on every function known to bitcode module.
+/// Pass to perfrom Dominator analysis on every function known to bitcode module.
 #[derive(Debug)]
 pub struct DomTreePass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     allocator: PhantomData<Alloc>,
@@ -68,7 +68,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
             PassIdentifier::Lowering,
             PassIdentifier::DCE,
             PassIdentifier::CFG,
-            PassIdentifier::DFS,
+            PassIdentifier::DFN,
         ];
     }
 
@@ -109,7 +109,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
         let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
 
         // Get DFS numbering
-        let dfs = jit.dfs.get(&function.get_idx()).unwrap();
+        let dfs = jit.dfn.get(&function.get_idx()).unwrap();
 
         // Create list of dominators
         for basic_block in function.basic_blocks() {

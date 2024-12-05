@@ -500,11 +500,7 @@ jit!(var_args, var_args, None, &[], 36);
 
 jit!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 
-// TODO: This test case breaks an unstated assumption of the linear scan algorithm: A basic block,
-// which is dominated by a loop, is logically placed in front of it. Thus, the lifetime analysis
-// will reqort a wrong interval and, later on, the register allocation may reuse the allocated
-// register.
-//
+// TODO: Error in Linear Scan
 // jit!(var_args_opt, var_args, Some("opt"), &[], 36);
 
 // TODO: Multithreaded applications are currently unsupported

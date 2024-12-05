@@ -6,12 +6,14 @@
 //! - Traub et al. "Quality and Speed in Linear-scan Register Allocation"
 //! - [stackoverflow - How to eliminate phi instructions in transformed SSA?](https://stackoverflow.com/questions/75703913/how-to-eliminate-phi-instructions-in-transformed-ssa)
 
+use core::borrow::Borrow;
 use core::cmp::Ordering;
 use core::fmt::Display;
 use core::marker::PhantomData;
 
-use alloc::collections::BTreeMap;
-use alloc::collections::VecDeque;
+use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
+use alloc::collections::vec_deque::VecDeque;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -19,20 +21,24 @@ use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
+use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
-use crate::lowered::instruction::LoweredInstruction;
+use crate::lowered::instruction::InstructionIndex;
+use crate::lowered::instruction::LoweredInstruction as _;
 use crate::lowered::mov::Mov;
-use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::PhysicalRegisterIndirect;
 use crate::lowered::operand::VirtualRegister;
 use crate::lowered::operand::VirtualRegisterIndirect;
 use crate::lowered::position::Position;
+use crate::passes::analysis::cfg::CFG;
+use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::analysis::lifetime::Lifetime;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::lifetime::Range;
+use crate::passes::analysis::loops::Loops;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -40,198 +46,210 @@ use crate::passes::pass::PassTarget;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
 use crate::passes::patching::Update;
+use crate::passes::spill_slots::SpillSlots;
 
-#[derive(Debug, Eq, PartialEq)]
-struct RegisterPosition {
-    phys_reg: PhysicalRegister,
-    position: Position,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum AllocationState {
+    /// [`PhysicalRegister`] is preferred and shall be used.
+    Preferred,
+    /// [`PhysicalRegister`] is unused and may be prefered.
+    Unused,
+    /// [`PhysicalRegister`] is currently in use and should not be used.
+    Used,
 }
 
-impl RegisterPosition {
-    fn new(phys_reg: PhysicalRegister, position: Position) -> Self {
-        Self { phys_reg, position }
-    }
-}
-
-impl Display for RegisterPosition {
+impl Display for AllocationState {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}[{}]", self.phys_reg, self.position)
-    }
-}
-
-impl PartialOrd for RegisterPosition {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match self.position.partial_cmp(&other.position) {
-            Some(Ordering::Equal) => self.phys_reg.partial_cmp(&other.phys_reg),
-            Some(ordering) => Some(ordering),
-            None => None,
+        match self {
+            AllocationState::Preferred => write!(f, "Prefered"),
+            AllocationState::Unused => write!(f, "Unused"),
+            AllocationState::Used => write!(f, "Used"),
         }
     }
 }
 
-impl Ord for RegisterPosition {
-    fn cmp(&self, other: &Self) -> Ordering {
-        match self.position.cmp(&other.position) {
-            Ordering::Equal => self.phys_reg.cmp(&other.phys_reg),
-            ordering => ordering,
-        }
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd)]
+struct IntervalID(usize);
+
+impl Display for IntervalID {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "IntervalID({})", self.0)
     }
 }
 
 #[derive(Debug)]
 struct Interval {
+    id: IntervalID,
     virt_reg: VirtualRegister,
-    move_to_mem: Option<LocalVariable>,
-    move_from_mem: Option<LocalVariable>,
+    range: Range,
+    invalid: bool,
+    move_to_mem: bool,
+    move_from_mem: bool,
     phys_reg: Option<PhysicalRegister>,
-    lifetime: Lifetime,
+    hint: Option<PhysicalRegister>,
 }
 
 impl Interval {
     /// Create a new [`Interval`].
-    pub fn new(virt_reg: VirtualRegister, lifetime: Lifetime) -> Self {
+    pub fn new(virt_reg: VirtualRegister, range: Range) -> Self {
+        static COUNTER: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
         Self {
+            id: IntervalID(COUNTER.fetch_add(1, core::sync::atomic::Ordering::Relaxed)),
             virt_reg,
+            range,
+            invalid: false,
+            move_to_mem: false,
+            move_from_mem: false,
             phys_reg: None,
-            lifetime,
-            move_to_mem: None,
-            move_from_mem: None,
+            hint: None,
         }
     }
 
-    /// Get minimum covered [`Position`]
-    pub fn min_position(&self) -> Position {
-        let line = self.ranges().first().unwrap().get_from();
+    /// Get associated [`VirtualRegister`].
+    pub fn get_virtual_register(&self) -> &VirtualRegister {
+        &self.virt_reg
+    }
 
-        if cfg!(debug_assertions) {
-            for range in self.ranges().iter() {
-                if range.get_from() < line {
-                    panic!();
-                }
-            }
+    /// Check if [`Interval`] contains [`Position`].
+    pub fn contains(&self, position: &Position) -> bool {
+        self.range.contains(position)
+    }
+
+    /// Check if [`Interval`] overlaps with `other`.
+    pub fn overlaps(&self, other: &Interval) -> bool {
+        self.range.overlaps(&other.range)
+    }
+
+    /// Split [`Interval`] before [`Position`].
+    pub fn split_before(&mut self, position: &Position) -> Interval {
+        let original_from = self.range.get_from();
+        let original_to = self.range.get_to();
+
+        // Sanity check: Unable to split at beginning of basic block
+        if original_from == *position {
+            panic!("Unable to split at beginning of interval!");
         }
 
-        line
-    }
-
-    /// Get maximum covered [`Position`]
-    pub fn max_position(&self) -> Position {
-        let line = self.ranges().last().unwrap().get_to();
-
-        if cfg!(debug_assertions) {
-            for range in self.ranges().iter() {
-                if range.get_to() > line {
-                    panic!();
-                }
-            }
+        // Sanity check: Unable to split non-matching range
+        if !self.range.contains(position) {
+            panic!("Unable to split non-covering interval");
         }
 
-        line
-    }
-
-    /// Get a slice of all ranges
-    pub fn ranges(&self) -> &[Range] {
-        self.lifetime.ranges()
-    }
-
-    /// Check if [`Lifetime`] ends before (non-inclusive) `position`.
-    pub fn ends_before(&self, position: Position) -> bool {
-        self.lifetime.ends_before(position)
-    }
-
-    /// Check if [`Lifetime`] covers `position`.
-    pub fn covers(&self, position: Position) -> bool {
-        self.lifetime.covers(position)
-    }
-
-    /// Get next intersection of two [`Lifetime`] spans (if any).
-    pub fn next_intersection(&self, other: &Lifetime) -> Option<Position> {
-        self.lifetime.next_intersection(other)
-    }
-
-    /// Split [`lifetime`] before `position`.
-    pub fn split_before(function: &Function, interval: Self, position: Position) -> (Self, Self) {
-        let ranges = interval.ranges();
-        let accesses = interval.lifetime.accesses();
-
-        let mut before = Self {
-            virt_reg: interval.virt_reg.clone(),
-            move_to_mem: None,
-            move_from_mem: None,
-            phys_reg: interval.phys_reg.clone(),
-            lifetime: Lifetime::new(Operand::VirtualRegister(interval.virt_reg.clone())),
-        };
-
-        let mut after = Self {
-            virt_reg: interval.virt_reg.clone(),
-            move_to_mem: None,
-            move_from_mem: None,
-            phys_reg: None,
-            lifetime: Lifetime::new(Operand::VirtualRegister(interval.virt_reg.clone())),
-        };
-
-        // Sanity Check #1
-        if let Some(first) = ranges.first() {
-            if position <= first.get_from() {
-                panic!("Position can not be before first range");
-            }
-        }
-        // Sanity Check #2
-        if let Some(last) = ranges.last() {
-            if position > last.get_to() {
-                panic!("Position can not be after last range");
-            }
+        // Sanity check: Unable to split minimal range
+        if original_from == original_to {
+            panic!("Unable to split minimal interval");
         }
 
-        let mut splitting_point = position.clone();
-        for range in ranges.iter() {
-            if position < range.get_from() {
-                before.lifetime.add_range(range.clone());
-            } else if range.get_to() < position {
-                after.lifetime.add_range(range.clone());
-            } else {
-                // Try to find suitable splitting pointer: (min, max]
-                let basic_block = function.basic_block_by_position(position);
-                splitting_point = match accesses
-                    .iter()
-                    .filter(|access| {
-                        access.basic_block() == basic_block.get_id() && **access >= position
-                    })
-                    .min()
-                {
-                    Some(point) => point.clone(),
-                    None => basic_block.last_position(),
-                };
+        let mut other = Interval::new(self.virt_reg.clone(), Range::new(*position, original_to));
+        other.hint = self.hint.clone();
+        other.move_to_mem = self.move_to_mem;
+
+        // Update self
+        self.range.set_to(*position - 1usize);
+        self.move_to_mem = false;
+
+        other
+    }
+
+    /// Check if two [`Range`]s are adjecent.
+    pub fn adjecent(&self, other: &Interval, function: &Function, cfg: &CFG) -> bool {
+        let range_a = &self.range;
+        let function_idx_a = range_a.get_from().function();
+        assert!(function_idx_a == range_a.get_to().function());
+        let basic_block_id_a = range_a.get_from().basic_block();
+        assert!(basic_block_id_a == range_a.get_to().basic_block());
+        let instruction_idx_from_a = range_a.get_from().instruction();
+        let instruction_idx_to_a = range_a.get_to().instruction();
+        assert!(instruction_idx_from_a <= instruction_idx_to_a);
+
+        let range_b = &other.range;
+        let function_idx_b = range_b.get_from().function();
+        assert!(function_idx_b == range_b.get_to().function());
+        let basic_block_id_b = range_b.get_from().basic_block();
+        assert!(basic_block_id_b == range_b.get_to().basic_block());
+        let instruction_idx_from_b = range_b.get_from().instruction();
+        let instruction_idx_to_b = range_b.get_to().instruction();
+        assert!(instruction_idx_from_b <= instruction_idx_to_b);
+
+        // Sanity checks
+        assert!(function_idx_a == function_idx_b);
+
+        // Case 1: Same basic block
+        if basic_block_id_a == basic_block_id_b {
+            //  +---+            +---+
+            //  | A |            | A |
+            //  +---+---+ or +---+---+
+            //      | B |    | B |
+            //      +---+    +---+
+            let min_to = InstructionIndex::min(instruction_idx_to_a, instruction_idx_to_b);
+            let max_from = InstructionIndex::max(instruction_idx_from_a, instruction_idx_from_b);
+            if min_to == max_from {
+                return true;
             }
 
-            before
-                .lifetime
-                .add_range(Range::new(range.get_from(), position - 1usize));
-            after
-                .lifetime
-                .add_range(Range::new(splitting_point, range.get_to()));
+            return false;
         }
 
-        for access in accesses {
-            match access.cmp(&splitting_point) {
-                Ordering::Less => before.lifetime.add_access(access.clone()),
-                Ordering::Equal => { /* Nothing to do here! */ }
-                Ordering::Greater => after.lifetime.add_access(access.clone()),
+        // Case 2: Different basic blocks
+        let basic_block_a = function.basic_block_by_id(basic_block_id_a);
+        let basic_block_b = function.basic_block_by_id(basic_block_id_b);
+
+        // Case 2.1: a is predecessor of b
+        if range_a.get_to() == basic_block_a.last_position()
+            && range_b.get_from() == basic_block_b.first_position()
+        {
+            if let Some(predecessors) = cfg.predecessors.get(&basic_block_id_b) {
+                return predecessors.contains(&basic_block_id_a);
             }
+            return false;
         }
 
-        (before, after)
+        // Case 2.2: b is predecessor of a
+        if range_b.get_to() == basic_block_b.last_position()
+            && range_a.get_from() == basic_block_a.first_position()
+        {
+            if let Some(predecessors) = cfg.predecessors.get(&basic_block_id_a) {
+                return predecessors.contains(&basic_block_id_b);
+            }
+            return false;
+        }
+
+        return false;
+    }
+
+    fn mark_invalid(&mut self, invalid: bool) {
+        self.invalid = invalid;
+    }
+
+    fn is_invalid(&self) -> bool {
+        self.invalid
     }
 }
 
 impl Display for Interval {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
         write!(f, "{}: ", self.virt_reg)?;
+
+        write!(f, "{}", self.range)?;
+
+        match (&self.move_from_mem, &self.move_to_mem) {
+            (false, false) => { /* Nothing to do  here! */ }
+            (true, false) => write!(f, "[loaded,-]")?,
+            (false, true) => write!(f, "[-,stored]")?,
+            (true, true) => write!(f, "[loaded,stored]")?,
+        }
+
         match &self.phys_reg {
-            Some(location) => write!(f, "{}", location)?,
-            None => write!(f, "None")?,
+            Some(location) => write!(f, "@{}", location)?,
+            None => write!(f, "@-")?,
         };
-        write!(f, "@{}", self.lifetime)
+
+        if let Some(hint) = &self.hint {
+            write!(f, "(?{})", hint)?;
+        };
+
+        Ok(())
     }
 }
 
@@ -239,53 +257,178 @@ impl Eq for Interval {}
 
 impl PartialEq for Interval {
     fn eq(&self, other: &Self) -> bool {
-        if self.virt_reg == other.virt_reg {
-            if self.ranges().len() == other.ranges().len() {
-                if self
-                    .ranges()
-                    .iter()
-                    .zip(other.ranges().iter())
-                    .all(|(range_a, range_b)| {
-                        range_a.get_from() == range_b.get_from()
-                            && range_a.get_to() == range_b.get_to()
-                    })
-                {
-                    return true;
-                }
-            }
-        }
-        false
-    }
-}
-
-impl PartialOrd for Interval {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        if let Some(a) = self.lifetime.ranges().first() {
-            if let Some(b) = other.lifetime.ranges().first() {
-                return a.get_from().partial_cmp(&b.get_from());
-            }
-        }
-
-        None
+        self.id.eq(&other.id)
     }
 }
 
 impl Ord for Interval {
     fn cmp(&self, other: &Self) -> Ordering {
-        if let Some(a) = self.lifetime.ranges().first() {
-            if let Some(b) = other.lifetime.ranges().first() {
-                return a.get_from().cmp(&b.get_from());
+        self.id.cmp(&other.id)
+    }
+}
+
+impl PartialOrd for Interval {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        self.id.partial_cmp(&other.id)
+    }
+}
+
+impl Borrow<IntervalID> for Interval {
+    fn borrow(&self) -> &IntervalID {
+        &self.id
+    }
+}
+
+#[derive(Debug)]
+struct Intervals {
+    intervals: BTreeMap<BasicBlockID, Vec<Interval>>,
+}
+
+impl Intervals {
+    pub const fn new() -> Self {
+        Self {
+            intervals: BTreeMap::new(),
+        }
+    }
+    /// Convert [`Iterator`] over [`Lifetime`]s to [`Interval`]s.
+    pub fn convert<'a, Iter: Iterator<Item = &'a Lifetime>>(&mut self, lifetimes: Iter) {
+        for lifetime in lifetimes {
+            let virt_reg = lifetime.get_virtual_register();
+            for range in lifetime.ranges() {
+                let interval = Interval::new(virt_reg.clone(), range.clone());
+                self.push(interval);
             }
         }
+    }
 
-        panic!("Unable to compare invalid range(s)!");
+    /// Push [`Interval`].
+    fn push(&mut self, interval: Interval) {
+        let basic_block_id = interval.range.get_from().basic_block();
+
+        if cfg!(debug_assertions) {
+            let from = interval.range.get_from();
+            let to = interval.range.get_to();
+            assert!(from.function() == to.function());
+            assert!(from.basic_block() == to.basic_block());
+        }
+
+        match self.intervals.get_mut(&basic_block_id) {
+            Some(intervals) => {
+                for other in intervals.iter() {
+                    if interval.virt_reg == other.virt_reg {
+                        assert!(!interval.range.overlaps(&other.range));
+                    }
+                }
+
+                let index = match intervals.binary_search_by(|other| other.cmp(&interval)) {
+                    Ok(_) => panic!("No two intervals with an identical ID should exist"),
+                    Err(index) => index,
+                };
+
+                intervals.insert(index, interval);
+            }
+            None => {
+                let tmp = vec![interval];
+                self.intervals.insert(basic_block_id, tmp);
+            }
+        }
+    }
+
+    /// Get [`Interval`] with the given [`VirtualRegister`] for the specified [`Position`].
+    fn get_by_use(&self, virt_reg: &VirtualRegister, position: &Position) -> Option<&Interval> {
+        let intervals = self.intervals.get(&position.basic_block())?;
+        intervals
+            .iter()
+            .find(|interval| interval.virt_reg == *virt_reg && interval.contains(position))
+    }
+
+    /// Get [`Interval`] with the given [`VirtualRegister`] for the specified [`Position`].
+    fn get_by_use_mut(
+        &mut self,
+        virt_reg: &VirtualRegister,
+        position: &Position,
+    ) -> Option<&mut Interval> {
+        let intervals = self.intervals.get_mut(&position.basic_block())?;
+        intervals
+            .iter_mut()
+            .find(|interval| interval.virt_reg == *virt_reg && interval.contains(position))
+    }
+
+    /// Get [`Interval`] with the given [`IntervalID`] for the specified [`BasicBlockID`].
+    fn get_by_id_mut(
+        &mut self,
+        basic_block_id: &BasicBlockID,
+        interval_id: &IntervalID,
+    ) -> Option<&mut Interval> {
+        let intervals = self.intervals.get_mut(basic_block_id)?;
+        let index = match intervals.binary_search_by(|interval| interval.id.cmp(&interval_id)) {
+            Ok(index) => index,
+            Err(_) => return None,
+        };
+        Some(&mut intervals[index])
+    }
+
+    /// Get an [`Iterator`] over all [`Intervals`]s for the given [`BasicBlockID`] sorted by their
+    /// [`IntervalID`].
+    fn intervals(&self, basic_block_id: &BasicBlockID) -> core::slice::Iter<'_, Interval> {
+        match self.intervals.get(basic_block_id) {
+            Some(intervals) => intervals.iter(),
+            None => [].iter(),
+        }
+    }
+
+    /// Get an [`Iterator`] over all [`Intervals`]s for the given [`BasicBlockID`] sorted by their
+    /// [`IntervalID`].
+    fn intervals_mut(
+        &mut self,
+        basic_block_id: &BasicBlockID,
+    ) -> core::slice::IterMut<'_, Interval> {
+        match self.intervals.get_mut(basic_block_id) {
+            Some(intervals) => intervals.iter_mut(),
+            None => [].iter_mut(),
+        }
+    }
+
+    fn for_each_interval_mut<F>(&mut self, callback: F)
+    where
+        F: FnMut(&mut Interval),
+    {
+        let mut callback = callback;
+        for (_, intervals) in self.intervals.iter_mut() {
+            for interval in intervals.iter_mut() {
+                callback(interval);
+            }
+        }
+    }
+
+    /// Get an [`Iterator`] over all [`Intervals`]s for the given [`BasicBlockID`] sorted by their
+    /// [`IntervalID`].
+    fn into_iter(&mut self, basic_block_id: &BasicBlockID) -> alloc::vec::IntoIter<Interval> {
+        match self.intervals.get_mut(basic_block_id) {
+            Some(intervals) => {
+                let mut tmp = Vec::new();
+                core::mem::swap(intervals, &mut tmp);
+                tmp.into_iter()
+            }
+            None => Vec::new().into_iter(),
+        }
+    }
+
+    fn extend<Iter: Iterator<Item = Interval>>(&mut self, intervals: Iter) {
+        for interval in intervals {
+            self.push(interval);
+        }
     }
 }
 
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
 pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    intervals: Vec<Interval>,
+    spill_slots: SpillSlots,
+    active: VecDeque<Interval>,
+    handled: VecDeque<Interval>,
+    unhandled: VecDeque<Interval>,
+    intervals: Intervals,
     patching: Patching,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
@@ -295,673 +438,591 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     /// Create a new instance of the linear scan pass.
     pub fn new() -> Self {
         Self {
-            intervals: Vec::new(),
+            spill_slots: SpillSlots::new(),
             patching: Patching::new(),
             allocator: PhantomData,
             assembler: PhantomData,
+            active: VecDeque::new(),
+            handled: VecDeque::new(),
+            unhandled: VecDeque::new(),
+            intervals: Intervals::new(),
         }
     }
 
-    fn linear_scan(&mut self, lifetimes: &Lifetimes, func: &mut Function) {
-        // Step 0 for Linear Scan: Prepare register hints
-        let mut hints = BTreeMap::new();
-        for basic_block in func.basic_blocks() {
-            for instruction in basic_block.instructions() {
-                if let Instruction::Call(call) = instruction {
-                    // Step 0.1 for Linear Scan: Hint for parameters
-                    assert!(call.get_parameters().len() <= arch::INSTRUCTION_PARAM_REGS.len());
-                    for (parameter, phys_reg) in call
-                        .get_parameters()
-                        .zip(arch::INSTRUCTION_PARAM_REGS.iter())
-                    {
-                        match parameter {
-                            Operand::VirtualRegister(virt_reg) => {
-                                hints.insert(virt_reg.clone(), *phys_reg)
-                            }
-                            _ => panic!(),
-                        };
-                    }
+    fn linear_scan(
+        &mut self,
+        function: &mut Function,
+        cfg: &CFG,
+        loops: &Loops,
+        def_uses: &DefinitionUses,
+        lifetimes: &Lifetimes,
+    ) {
+        let function_idx = function.get_idx();
 
-                    // Step 0.2 for Linear Scan: Hint for return value
-                    if let Some(dst) = call.get_dst() {
-                        match dst {
-                            Operand::VirtualRegister(virt_reg) => {
-                                hints.insert(
-                                    virt_reg.clone(),
-                                    arch::INSTRUCTION_RET_VAL_REGS[0].clone(),
-                                );
-                            }
-                            Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                                hints.insert(
-                                    virt_reg_a.clone(),
-                                    arch::INSTRUCTION_RET_VAL_REGS[0].clone(),
-                                );
-                                hints.insert(
-                                    virt_reg_b.clone(),
-                                    arch::INSTRUCTION_RET_VAL_REGS[1].clone(),
-                                );
-                            }
-                            _ => panic!(),
-                        };
-                    }
-                }
-            }
-        }
-
-        // Step 1 for Linear Scan: Prepare the required sets
-        log::trace!("Step 1 for Linear Scan: Prepare initial sets");
-
-        // Unhandled intervals start after position
-        let mut unhandled: VecDeque<Interval> = VecDeque::new();
-        for virt_reg in func.virtual_registers() {
-            let mut it = Interval::new(
-                virt_reg.clone(),
-                lifetimes
-                    .try_get_lifetime_for_virt_reg(virt_reg)
-                    .unwrap()
-                    .clone(),
-            );
-            if let Some(pos) = func.get_pos_of_virt_parameter(virt_reg.clone()) {
-                it.phys_reg = arch::INSTRUCTION_PARAM_REGS
-                    .get(pos)
-                    .map(|phys_reg| *phys_reg);
-            }
-
-            // Skip every empty interval (e.g. as result of different optimization passes)
-            if it.lifetime.ranges().is_empty() {
-                log::trace!(
-                    "Step 1 for Linear Scan: Skipping empyt interval of {}",
-                    virt_reg
-                );
-                continue;
-            }
-
-            log::trace!("Step 1 for Linear Scan: Adding {} to unhandled set", it);
-            unhandled.push_back(it);
-            unhandled.make_contiguous().sort();
-        }
-
-        // Active intervals cover position and have a physical register assigned.
-        let mut active: VecDeque<Interval> = VecDeque::new();
-
-        // Inactive intervals start before and end after position but do not cover it because of a lifetime hole.
-        let mut inactive: VecDeque<Interval> = VecDeque::new();
-
-        // Handled intervals end before position or are spilled to memory.
-        let mut handled: VecDeque<Interval> = VecDeque::new();
-
-        // Step 2 for Linear Scan: Iterate over all unhandled intervals
-        log::trace!("Step 2 for Linear Scan: Iterate over all unhandled intervals");
-        while let Some(mut current) = unhandled.pop_front() {
-            log::trace!("Step 2 for Linear Scan: Handling interval {}", current);
-            let position = current.min_position();
-
-            // Step 2.1 for Linear Scan: Check for intervals in active that are handled or inactive:
-            log::trace!("Step 2.1 for Linear Scan: Check for active intervals which are handled or inactive");
-            let mut updated_active = VecDeque::new();
-            while let Some(interval) = active.pop_front() {
-                // Step 2.1.1 for Linear Scan: If an interval within active ends before the current position, move
-                // it to handled.
-                if interval.ends_before(position) {
-                    log::trace!(
-                        "Step 2.1.1 for Linear Scan: Move {} to handled set",
-                        interval
-                    );
-                    handled.push_back(interval);
-                    handled.make_contiguous().sort();
-
-                    // Step 2.1.2 for Linear Scan:  If an interval within active does not cover the current position, move it to
-                    // inactive.
-                } else if !interval.covers(position) {
-                    log::trace!(
-                        "Step 2.1.1 for Linear Scan: Move {} to inactive set",
-                        interval
-                    );
-                    inactive.push_back(interval);
-                    inactive.make_contiguous().sort();
-
-                    // Step 2.1.3 for Linear Scan: Otherwise, re-add it to the active set
-                } else {
-                    updated_active.push_back(interval);
-                    updated_active.make_contiguous().sort();
-                }
-            }
-            active = updated_active;
-
-            // Step 2.2 for Linear Scan: Check for intervals in inactive that are handled or active:
-            log::trace!("Step 2.2 for Linear Scan: Check for inactive intervals which are handled or active");
-            let mut updated_inactive = VecDeque::new();
-            while let Some(interval) = inactive.pop_front() {
-                // Step 2.2.1 for Linear Scan: If an interval within inactive ends before the current position, move
-                // it to handled.
-                if interval.ends_before(position) {
-                    log::trace!(
-                        "Step 2.2.1 for Linear Scan: Move {} to handled set",
-                        interval
-                    );
-                    handled.push_back(interval);
-                    handled.make_contiguous().sort();
-
-                    // Step 2.2.2 for Linear Scan:  If an interval within inactive covers the current position, move it to
-                    // active.
-                } else if interval.covers(position) {
-                    log::trace!(
-                        "Step 2.2.1 for Linear Scan: Move {} to active set",
-                        interval
-                    );
-                    active.push_back(interval);
-                    active.make_contiguous().sort();
-
-                    // Step 2.2.3 for Linear Scan: Otherwise, re-add it to the active set
-                } else {
-                    updated_inactive.push_back(interval);
-                    updated_inactive.make_contiguous().sort();
-                }
-            }
-            inactive = updated_inactive;
-
-            // Step 3 for Linear Scan: Try to allocate free register
-            log::trace!("Step 3 for Linear Scan: Try to allocate free register");
-            if let Some(phys_reg) = &current.phys_reg {
-                log::trace!(
-                    "Step 3 for Linear Scan: Physical register {} for {} already assigned!",
-                    phys_reg,
-                    current.virt_reg
-                );
-
-                // Step 4 for Linear Scan: Add current to active set
-                log::trace!("Step 4 for Linear Scan: Re-add {} to active set", current);
-                active.push_back(current);
-                active.make_contiguous().sort();
-                continue;
-            }
-
-            // Step 3.1 for Linear Scan: Calculate free-until-position of each physical register
-            //
-            // IMPORTANT: The order of the `free_until_pos` is determined by the
-            // calling convention!
-            let mut free_until_pos = vec![
-                // Scratch registers
-                RegisterPosition::new(PhysicalRegister::RAX, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::RDI, Position::MAX), // Parameter 0
-                RegisterPosition::new(PhysicalRegister::RSI, Position::MAX), // Parameter 1
-                RegisterPosition::new(PhysicalRegister::RDX, Position::MAX), // Parameter 2
-                RegisterPosition::new(PhysicalRegister::RCX, Position::MAX), // Parameter 3
-                RegisterPosition::new(PhysicalRegister::R8, Position::MAX),  // Parameter 4
-                RegisterPosition::new(PhysicalRegister::R9, Position::MAX),  // Parameter 5
-                RegisterPosition::new(PhysicalRegister::R10, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R11, Position::MAX),
-                // Preserved registers
-                RegisterPosition::new(PhysicalRegister::RBX, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R12, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R13, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R14, Position::MAX),
-                RegisterPosition::new(PhysicalRegister::R15, Position::MAX),
-            ];
-            // TODO: Shuffle Vector ;-)
-
-            // Step 3.2 for Linear Scan: If a register is already assigned to an active interval, it must be
-            // excluded from the allocation decision. This is represented by a free-until-position of 0.
-            for it in active.iter() {
-                if let Some(phys_reg) = it.phys_reg {
-                    if let Some(pos) = free_until_pos
-                        .iter_mut()
-                        .find(|pos| pos.phys_reg == phys_reg)
-                    {
-                        let prev_line = pos.position;
-                        pos.position = Position::MIN;
-                        log::trace!("Step 3.2 for Linear Scan: Lower priority of {} for allocation: {} -> {} (due to being within active set)", phys_reg, prev_line, pos.position);
-                    }
-                }
-            }
-
-            // Step 3.3 for Linear Scan: For inactive intervals, the free-until-position is set to the next intersection
-            // with current because the register is not available after this position
-            for it in inactive.iter() {
-                if let Some(phys_reg) = it.phys_reg {
-                    if let Some(intersection) = current.next_intersection(&it.lifetime) {
-                        if let Some(pos) = free_until_pos
-                            .iter_mut()
-                            .find(|pos| pos.phys_reg == phys_reg)
-                        {
-                            let prev_line = pos.position;
-                            pos.position = intersection;
-                            log::trace!("Step 3.3 for Linear Scan: Lower priority of {} for allocation: {} -> {} (due to being within inactive set)", phys_reg, prev_line, intersection);
-                        }
-                    }
-                }
-            }
-
-            let (reg, hint) = match hints.get(&current.virt_reg) {
-                Some(phys_reg) => {
-                    let reg = free_until_pos
-                        .iter()
-                        .find(|reg_pos| reg_pos.phys_reg == *phys_reg)
-                        .unwrap();
-                    (reg, true)
-                }
-                None => {
-                    let reg = free_until_pos.iter().max().unwrap();
-                    (reg, false)
-                }
-            };
-            if reg.position != Position::MAX && hint {
-                let it = if let Some(idx) = active
-                    .iter()
-                    .position(|element| element.phys_reg.unwrap() == reg.phys_reg)
-                {
-                    active.remove(idx).unwrap()
-                } else if let Some(idx) = inactive
-                    .iter()
-                    .position(|element| element.phys_reg.unwrap() == reg.phys_reg)
-                {
-                    inactive.remove(idx).unwrap()
-                } else {
-                    panic!();
-                };
-                log::trace!(
-                    "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
-                    it,
-                    current.min_position()
-                );
-                let (mut it_first, mut it_second) =
-                    Interval::split_before(func, it, current.min_position());
-
-                let spill_slot =
-                    func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
-
-                assert!(it_first.move_to_mem.is_none());
-                it_first.move_to_mem = Some(spill_slot.clone());
-                assert!(it_second.move_to_mem.is_none());
-                it_second.move_from_mem = Some(spill_slot.clone());
-
-                unhandled.push_back(it_first);
-                unhandled.push_back(it_second);
-                unhandled.make_contiguous().sort();
-
-                current.phys_reg = Some(reg.phys_reg);
-
-                log::trace!(
-                    "Step 3.4.1 for Linear Scan: Physical registers {} for {} in line {}",
-                    reg.phys_reg,
-                    current.virt_reg,
-                    position
-                );
-            } else if reg.position == Position::MIN {
-                log::trace!(
-                    "Step 3.4.2 for Linear Scan: No physical registers available for {} in line {}",
-                    current.virt_reg,
-                    position
-                );
-
-                let mut next_use_pos = vec![
-                    (
-                        RegisterPosition::new(PhysicalRegister::RAX, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::RBX, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::RCX, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::RDI, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::RDX, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::RSI, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R8, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R9, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R10, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R11, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R12, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R13, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R14, Position::MAX),
-                        None,
-                    ),
-                    (
-                        RegisterPosition::new(PhysicalRegister::R15, Position::MAX),
-                        None,
-                    ),
-                ];
-
-                // Set next use pos of each register accordingly to next use by active set
-                for it in active.iter() {
-                    let phys_reg = it.phys_reg.unwrap();
-
-                    let next_use_after_current = it
-                        .lifetime
-                        .accesses()
-                        .iter()
-                        .filter(|access| **access >= current.min_position())
-                        .min()
-                        .unwrap();
-
-                    let (pos, interval) = next_use_pos
-                        .iter_mut()
-                        .find(|(pos, _)| pos.phys_reg == phys_reg)
-                        .unwrap();
-
-                    pos.position = *next_use_after_current;
-                    *interval = Some(it);
-                }
-
-                // Set next use pos of each register accordingly to next use by inactive set
-                for it in inactive.iter() {
-                    if let Some(phys_reg) = it.phys_reg {
-                        if current.next_intersection(&it.lifetime).is_some() {
-                            let next_use_after_current = it
-                                .lifetime
-                                .accesses()
-                                .iter()
-                                .filter(|access| **access >= current.min_position())
-                                .min()
-                                .unwrap();
-
-                            let (pos, interval) = next_use_pos
-                                .iter_mut()
-                                .find(|(pos, _)| pos.phys_reg == phys_reg)
-                                .unwrap();
-
-                            pos.position = *next_use_after_current;
-                            *interval = Some(it);
-                        }
-                    }
-                }
-
-                // Sort by next use position
-                next_use_pos.sort_by(|(a, _), (b, _)| b.position.cmp(&a.position));
-
-                // Choose register based on hightest next_use_pos
-                let (pos, it) = next_use_pos
-                    .iter()
-                    .find(|(_, interval)| {
-                        let interval = interval.unwrap();
-                        let ranges = interval.ranges();
-                        assert!(ranges.len() != 0);
-
-                        for range in ranges {
-                            if range.contains(current.min_position()) {
-                                if range.get_from() == range.get_to() {
-                                    return false;
-                                }
-                            }
-                        }
-
-                        return true;
-                    })
-                    .unwrap();
-                let phys_reg = pos.phys_reg;
-                let it = it.unwrap();
-
-                // Split interval
-                if let Some((idx, _)) = active.iter().enumerate().find(|(_, active)| *active == it)
-                {
-                    log::trace!(
-                        "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
-                        it,
-                        current.min_position()
-                    );
-                    let it = active.remove(idx).unwrap();
-                    let (mut it_first, mut it_second) = Interval::split_before(func, it, position);
-
-                    let spill_slot =
-                        func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
-
-                    assert!(it_first.move_to_mem.is_none());
-                    it_first.move_to_mem = Some(spill_slot.clone());
-                    assert!(it_second.move_to_mem.is_none());
-                    it_second.move_from_mem = Some(spill_slot.clone());
-
-                    unhandled.push_back(it_first);
-                    unhandled.push_back(it_second);
-                    unhandled.make_contiguous().sort();
-
-                    current.phys_reg = Some(phys_reg);
-
-                    log::trace!(
-                        "Step 3.4.1.2 for Linear Scan: Physical registers {} for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
-                    );
-                } else if let Some((idx, _)) = inactive
-                    .iter()
-                    .enumerate()
-                    .find(|(_, active)| *active == it)
-                {
-                    log::trace!(
-                        "Step 3.4.1.1 for Linear Scan: Split interval {} at {}",
-                        it,
-                        current.min_position()
-                    );
-                    let it = inactive.remove(idx).unwrap();
-                    let (mut it_first, mut it_second) = Interval::split_before(func, it, position);
-
-                    let spill_slot =
-                        func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
-
-                    assert!(it_first.move_to_mem.is_none());
-                    it_first.move_to_mem = Some(spill_slot.clone());
-                    assert!(it_second.move_to_mem.is_none());
-                    it_second.move_from_mem = Some(spill_slot.clone());
-
-                    unhandled.push_back(it_first);
-                    unhandled.push_back(it_second);
-                    unhandled.make_contiguous().sort();
-
-                    current.phys_reg = Some(phys_reg);
-
-                    log::trace!(
-                        "Step 3.4.1.2 for Linear Scan: Physical registers {} for {} in line {}",
-                        reg.phys_reg,
-                        current.virt_reg,
-                        position
-                    );
-                } else {
-                    panic!();
-                }
-            } else if current.max_position() < reg.position {
-                log::trace!(
-                    "Step 3.4.2 for Linear Scan: Physical registers {} for {} in line {}",
-                    reg.phys_reg,
-                    current.virt_reg,
-                    position
-                );
-
-                current.phys_reg = Some(reg.phys_reg);
-            } else {
-                log::trace!(
-                    "Step 3.4.3 for Linear Scan: Physical registers {} available for first part of interval for {} in line {}",
-                    reg.phys_reg,
-                    current.virt_reg,
-                    position
-                    );
-
-                todo!("TODO: Implement Interval splitting");
-            }
-
-            // Step 4: Add current to active set
-            log::trace!("Step 4 for Linear Scan: Re-add {} to active set", current);
-            active.push_back(current);
-            active.make_contiguous().sort();
-        }
-        assert!(
-            unhandled.is_empty(),
-            "Non-empty unhandled set: {:?}",
-            unhandled
+        //
+        // Step 0: Convert lifetimes to intervals
+        //
+        log::trace!(
+            "Step 0 for \"{}\": Convert lifetimes to intervals",
+            function.identifier()
         );
-        assert!(
-            inactive.is_empty(),
-            "Non-empty inactive set: {:?}",
-            inactive
+        self.intervals.convert(lifetimes.iter());
+
+        //
+        // Step 1: Assign parameter registers
+        //
+        log::trace!(
+            "Step 1 for \"{}\": Assign physical parameter register as hint",
+            function.identifier(),
         );
-
-        self.intervals.extend(active.into_iter());
-        self.intervals.extend(handled.into_iter());
-    }
-
-    #[allow(unused_labels)]
-    fn resolve_ssa(&mut self, func: &mut Function) {
-        // Collect physcial register for each PHI destination operand
-        let mut phi_dst_operands = Vec::new();
-        for successor in func.basic_blocks() {
-            for phi in successor.phi() {
-                phi_dst_operands.push(phi.get_dst().clone());
-            }
-        }
-
-        // Allocate a new temporary value for each PHI destination operand
-        let mut phi_spill_slots = BTreeMap::new();
-        for phi_dst_operand in phi_dst_operands {
-            let spill_slot = func.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
-            phi_spill_slots.insert(phi_dst_operand, spill_slot);
-        }
-
-        for successor in func.basic_blocks() {
-            // Iterate over every PHI function associated with successor
-            for phi in successor.phi() {
-                let dst = phi.get_dst();
-                let tmp = Operand::LocalVariable(phi_spill_slots.get(&dst).unwrap().clone());
-
-                // Find physical register for dst
-                let dst = self
-                    .intervals
-                    .iter()
-                    .find(|interval| {
-                        matches!(&dst, Operand::VirtualRegister(dst) if *dst == interval.virt_reg)
-                            && interval.covers(successor.first_position())
-                    })
-                    .map(|interval| interval.phys_reg.unwrap())
-                    .unwrap();
-                let dst = Operand::PhysicalRegister(dst.resize(arch::WORD_SIZE));
-
-                for (predecessor_label, src) in phi.get_srcs() {
-                    let predecessor = func.basic_block_by_label(predecessor_label);
-
-                    let src = match src {
-                        Operand::VirtualRegister(src_virt) => {
-                            let src_phys = self
-                                .intervals
-                                .iter()
-                                .find(|interval| {
-                                    *src_virt == interval.virt_reg
-                                        && interval.covers(predecessor.last_position())
-                                })
-                                .map(|interval| interval.phys_reg.unwrap())
-                                .unwrap();
-                            let src_phys = src_phys.resize(arch::WORD_SIZE);
-                            Operand::PhysicalRegister(src_phys)
-                        }
-                        x => x.clone(),
-                    };
-
-                    let update = Update::Insertion(Insertion::new(
-                        predecessor.last_position(),
-                        Instruction::Mov(Mov::new(src, tmp.clone())),
-                    ));
-                    self.patching.add_update(update);
+        for (parameter, phys_reg) in function
+            .virt_parameter_iter()
+            .zip(arch::LIR_PARAM_REGS.iter())
+        {
+            if let Some(virt_reg) = parameter {
+                for interval in self.intervals.intervals_mut(&BasicBlockID::ENTRY) {
+                    if interval.virt_reg == *virt_reg {
+                        interval.hint = Some(phys_reg.resize(arch::WORD_SIZE));
+                        log::trace!(
+                            "Step 1 for \"{}\": Assigned physical parameter register as hint to {}",
+                            function.identifier(),
+                            interval
+                        );
+                    }
                 }
-
-                let update = Update::Insertion(Insertion::new(
-                    successor.first_position() + 1usize,
-                    Instruction::Mov(Mov::new(tmp.clone(), dst)),
-                ));
-                self.patching.add_update(update);
-            }
-        }
-    }
-
-    fn assign_phys_reg(&mut self, func: &mut Function) {
-        log::trace!("Step 1: Assign physical registers");
-        // Create lookup map: (Virtual Register) to [(Physical Register, Range)]
-        let mut virt_to_phys = BTreeMap::new();
-        for virt_reg in func.virtual_registers() {
-            virt_to_phys.insert(virt_reg.clone(), Vec::new());
-        }
-        for interval in self.intervals.iter() {
-            let virt_reg = &interval.virt_reg;
-            let phys_reg: PhysicalRegister = match interval.phys_reg.as_ref() {
-                Some(phys_reg) => *phys_reg,
-                None => continue,
-            };
-            let lifetime = &interval.lifetime;
-            let virt_to_phys = virt_to_phys.get_mut(&virt_reg).unwrap();
-            for range in lifetime.ranges() {
-                virt_to_phys.push((phys_reg, range));
             }
         }
 
-        // Update instructions
-        let function_idx = func.get_idx();
-        for basic_block in func.basic_blocks_mut() {
+        //
+        // Step 2: Process architecture-specific register hints
+        //
+        log::trace!(
+            "Step 2 for \"{}\": Assign architecture-specific register hints",
+            function.identifier()
+        );
+        for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
+
+            for instruction in basic_block.instructions() {
+                let instruction_idx = instruction.get_idx();
+
+                let mut cb_process_register_hint =
+                    |virt_reg: &VirtualRegister, phys_reg: &PhysicalRegister| {
+                        // Get current position
+                        let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                        let phys_reg = phys_reg.resize(arch::WORD_SIZE);
+
+                        let mut splitted_intervals = Vec::new();
+                        for interval in self.intervals.intervals_mut(&basic_block_id) {
+                            // Ignore all non-relevant intervals
+                            if !interval.contains(&position) {
+                                continue;
+                            }
+                            if interval.virt_reg != *virt_reg {
+                                continue;
+                            }
+
+                            // No register hint was register yet.
+                            if interval.hint.is_none() {
+                                interval.hint = Some(phys_reg);
+
+                                log::trace!(
+                                    "Step 2 for \"{}\": Assigned physical register as hint to {} (due to {})",
+                                    function.identifier(),
+                                    interval,
+                                    instruction
+                                );
+
+                            // Split interval and add another hint
+                            } else {
+                                let mut other = interval.split_before(&position);
+                                other.hint = Some(phys_reg);
+
+                                log::trace!(
+                                "Step 2 for \"{}\": Splitted interval at {} and assigned physical register as hint to {} (used by {})",
+                                function.identifier(),
+                                position,
+                                other,
+                                instruction
+                            );
+
+                                splitted_intervals.push(other);
+                            }
+                        }
+                        self.intervals.extend(splitted_intervals.into_iter());
+                    };
+                arch::register_hints(instruction, &mut cb_process_register_hint);
+            }
+        }
+
+        //
+        // Step 3: Allocate registers
+        //
+        log::trace!(
+            "Step 3 for \"{}\": Allocate registers",
+            function.identifier()
+        );
+        let mut working_queue = VecDeque::from_iter(
+            function
+                .basic_blocks()
+                .map(|basic_block| basic_block.get_id()),
+        );
+        let mut live_out: BTreeMap<BasicBlockID, BTreeSet<(VirtualRegister, PhysicalRegister)>> =
+            BTreeMap::new();
+        'working_list: while let Some(basic_block_id) = working_queue.pop_front() {
+            // Skip processed basic blocks
+            if live_out.contains_key(&basic_block_id) {
+                continue;
+            }
+
+            let basic_block = function.basic_block_by_id(basic_block_id);
+            let label = *basic_block.label();
+            let basic_block_range =
+                Range::new(basic_block.first_position(), basic_block.last_position());
+
+            // Step 3.0: All predecessor must be processed
+            log::trace!(
+                "Step 3.0 for {} ({}) of \"{}\": Check if state of predecessors",
+                basic_block_id,
+                label,
+                function.identifier()
+            );
+            for predecessor_id in cfg.get_predecessors(basic_block_id) {
+                if !live_out.contains_key(predecessor_id) {
+                    if !loops.natural_loops.iter().any(|natural_loop| {
+                        natural_loop.back_edge().from() == *predecessor_id
+                            && natural_loop.back_edge().to() == basic_block_id
+                    }) {
+                        log::trace!(
+                            "Step 3.0 for {} ({}) of \"{}\": Re-added to working list due to unprocessed predecessor ({})",
+                            basic_block_id,
+                            label,
+                            function.identifier(),
+                            predecessor_id
+                        );
+                        working_queue.push_back(basic_block_id);
+                        continue 'working_list;
+                    }
+                }
+            }
+
+            // Step 3.1: Calculate live-in set
+            log::trace!(
+                "Step 3.1 for {} ({}) of \"{}\": Calculate live-in set",
+                basic_block_id,
+                label,
+                function.identifier()
+            );
+            let mut live_in: BTreeMap<VirtualRegister, BTreeSet<PhysicalRegister>> =
+                BTreeMap::new();
+            for predecessor_id in cfg.get_predecessors(basic_block_id) {
+                if let Some(live_out) = live_out.get(predecessor_id) {
+                    for (virt_reg, phys_reg) in live_out.iter() {
+                        log::trace!(
+                            "Step 3.1 for {} ({}) of \"{}\": Added {}@{} to live-in set",
+                            basic_block_id,
+                            label,
+                            function.identifier(),
+                            virt_reg,
+                            phys_reg,
+                        );
+                        match live_in.get_mut(virt_reg) {
+                            Some(live_in) => {
+                                live_in.insert(*phys_reg);
+                            }
+                            None => {
+                                let mut tmp = BTreeSet::new();
+                                tmp.insert(*phys_reg);
+                                let previous = live_in.insert(virt_reg.clone(), tmp);
+                                assert!(previous.is_none());
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step 3.2: Process intervals
+            assert!(self.active.is_empty());
+            assert!(self.handled.is_empty());
+            assert!(self.unhandled.is_empty());
+            self.unhandled
+                .extend(self.intervals.into_iter(&basic_block_id));
+            self.unhandled
+                .make_contiguous()
+                .sort_by(|a: &Interval, b: &Interval| a.range.get_from().cmp(&b.range.get_from()));
+            log::trace!(
+                "Step 3.2 for {} ({}) of \"{}\": Process intervals",
+                basic_block_id,
+                label,
+                function.identifier()
+            );
+            while let Some(mut current) = self.unhandled.pop_front() {
+                // Step 3.2.0: Prepare initial register state
+                log::trace!(
+                    "Step 3.2.0 for {} ({}) of \"{}\": Prepare initial register state for {}",
+                    basic_block_id,
+                    label,
+                    function.identifier(),
+                    current
+                );
+                let mut register_state = BTreeMap::new();
+                register_state.extend(
+                    arch::LIR_CALLER_SAVED_REGS
+                        .iter()
+                        .map(|phys_reg| (*phys_reg, AllocationState::Unused)),
+                );
+                register_state.extend(
+                    arch::LIR_CALLEE_SAVED_REGS
+                        .iter()
+                        .map(|phys_reg| (*phys_reg, AllocationState::Unused)),
+                );
+
+                // Step 3.2.1: Remove all stale entries from active set
+                log::trace!(
+                    "Step 3.2.1 for {} ({}) of \"{}\": Remove stale entries from active set",
+                    basic_block_id,
+                    label,
+                    function.identifier()
+                );
+                let mut updated_active = Vec::new();
+                while let Some(active) = self.active.pop_front() {
+                    if !current.overlaps(&active) {
+                        log::trace!(
+                            "Step 3.2.1 for {} ({}) of \"{}\": Removed statle entry {} from active set",
+                            basic_block_id,
+                            label,
+                            function.identifier(),
+                            active
+                        );
+                        self.handled.push_back(active);
+                    } else {
+                        updated_active.push(active);
+                    }
+                }
+                self.active.extend(updated_active.into_iter());
+
+                // Step 3.2.2: Update register state
+                log::trace!(
+                    "Step 3.2.2 for {} ({}) of \"{}\": Update register state",
+                    basic_block_id,
+                    label,
+                    function.identifier()
+                );
+                let mut cb_update_state_adjecent =
+                    |virt_reg: &VirtualRegister, phys_reg: &PhysicalRegister| {
+                        let phys_reg = phys_reg.resize(arch::WORD_SIZE);
+
+                        let state = register_state.get_mut(&phys_reg);
+                        match state {
+                            Some(AllocationState::Preferred)
+                                if virt_reg == current.get_virtual_register() =>
+                            {
+                                // Good Case: Nothing to do here :-)
+                            }
+                            Some(AllocationState::Unused)
+                                if virt_reg == current.get_virtual_register() =>
+                            {
+                                log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: {} -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Unused,
+                                AllocationState::Preferred,
+                            );
+                                register_state.insert(phys_reg, AllocationState::Preferred);
+                            }
+                            Some(AllocationState::Used)
+                                if virt_reg == current.get_virtual_register() =>
+                            {
+                                // Bad Case: Nothing to do here :-(
+                            }
+                            None if virt_reg == current.get_virtual_register() => {
+                                log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: None -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Preferred,
+                            );
+                                register_state.insert(phys_reg, AllocationState::Preferred);
+                            }
+
+                            Some(AllocationState::Preferred) => {
+                                log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: {} -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Preferred,
+                                AllocationState::Used,
+                            );
+                                register_state.insert(phys_reg, AllocationState::Used);
+                            }
+                            Some(AllocationState::Unused) => {
+                                log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: {} -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Unused,
+                                AllocationState::Used,
+                            );
+                                register_state.insert(phys_reg, AllocationState::Used);
+                            }
+                            Some(AllocationState::Used) => {
+                                // Bad Case: Nothing to do here :-(
+                            }
+                            None => {
+                                log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: None -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Used,
+                            );
+                                register_state.insert(phys_reg, AllocationState::Used);
+                            }
+                        };
+                    };
+                if current.range.get_from() == basic_block_range.get_from() {
+                    for (virt_reg, phys_regs) in live_in.iter() {
+                        for phys_reg in phys_regs {
+                            cb_update_state_adjecent(virt_reg, phys_reg);
+                        }
+                    }
+                }
+                for interval in self.handled.iter() {
+                    if current.adjecent(interval, function, cfg) {
+                        let virt_reg = &interval.virt_reg;
+                        let phys_reg = &interval.phys_reg.as_ref().unwrap();
+                        cb_update_state_adjecent(virt_reg, phys_reg);
+                    }
+                }
+                for active in self.active.iter() {
+                    assert!(current.overlaps(active));
+                    let phys_reg = active.phys_reg.as_ref().unwrap();
+                    let phys_reg = phys_reg.resize(arch::WORD_SIZE);
+                    let state = register_state.get(&phys_reg);
+                    match state {
+                        Some(AllocationState::Preferred) => {
+                            log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: {} -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Preferred,
+                                AllocationState::Used,
+                            );
+                            register_state.insert(phys_reg, AllocationState::Used);
+                        }
+                        Some(AllocationState::Unused) => {
+                            log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: {} -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Unused,
+                                AllocationState::Used,
+                            );
+                            register_state.insert(phys_reg, AllocationState::Used);
+                        }
+                        Some(AllocationState::Used) => {
+                            // Bad Case: Nothing to do here :-(
+                        }
+                        None => {
+                            log::trace!(
+                                "Step 3.2.2 for {} ({}) of \"{}\": Updated state of {}: None -> {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                AllocationState::Used,
+                            );
+                            register_state.insert(phys_reg, AllocationState::Used);
+                        }
+                    }
+                }
+
+                let mut register_state = Vec::from_iter(register_state.into_iter());
+                register_state.sort_by(|(_, state_a), (_, state_b)| state_a.cmp(&state_b));
+                for (phys_reg, state) in register_state.iter() {
+                    log::trace!(
+                        "Step 3.2.2 for {} ({}) of \"{}\": Final state of {}: {}",
+                        basic_block_id,
+                        label,
+                        function.identifier(),
+                        phys_reg,
+                        state,
+                    );
+                }
+
+                // Step 3.2.3: Perform actual register allocation
+                log::trace!(
+                    "Step 3.2.3 for {} ({}) of \"{}\": Perform actual register allocation for {}",
+                    basic_block_id,
+                    label,
+                    function.identifier(),
+                    current.get_virtual_register()
+                );
+                if let Some(hint) = current.hint.clone() {
+                    let (_, state) = register_state
+                        .iter()
+                        .find(|(phys_reg, _)| hint == *phys_reg)
+                        .unwrap();
+                    match state {
+                        AllocationState::Preferred | AllocationState::Unused => {
+                            log::trace!(
+                                "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for Hinted (and {}) {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                hint,
+                                state,
+                                current.get_virtual_register()
+                            );
+                            current.phys_reg = Some(hint);
+                        }
+                        AllocationState::Used => {
+                            self.split_interval(&mut current, hint, function, cfg, def_uses);
+
+                            log::trace!(
+                                "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for Hinted (and {}) {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                hint,
+                                state,
+                                current.get_virtual_register()
+                            );
+                            current.phys_reg = Some(hint);
+                        }
+                    };
+                } else {
+                    let (phys_reg, state) = register_state[0];
+                    match state {
+                        AllocationState::Unused => {
+                            log::trace!(
+                                "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for {} {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                state,
+                                current.get_virtual_register()
+                            );
+                            current.phys_reg = Some(phys_reg);
+                        }
+                        AllocationState::Preferred => {
+                            log::trace!(
+                                "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for {} {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                state,
+                                current.get_virtual_register()
+                            );
+                            current.phys_reg = Some(phys_reg);
+                        }
+                        AllocationState::Used => {
+                            let phys_reg = self.select_spill_target(&current, phys_reg, def_uses);
+                            self.split_interval(&mut current, phys_reg, function, cfg, def_uses);
+
+                            log::trace!(
+                                "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for Hinted (and {}) {}",
+                                basic_block_id,
+                                label,
+                                function.identifier(),
+                                phys_reg,
+                                state,
+                                current.get_virtual_register()
+                            );
+                            current.phys_reg = Some(phys_reg);
+                        }
+                    }
+                }
+
+                // Add current to active set
+                self.active.push_back(current);
+            }
+
+            // Add to live-out set
+            live_out.insert(basic_block_id, BTreeSet::new());
+            for interval in self.handled.iter().chain(self.active.iter()) {
+                if interval.range.get_to() != basic_block_range.get_to() {
+                    continue;
+                }
+
+                let virt_reg = interval.virt_reg.clone();
+                let phys_reg = interval.phys_reg.unwrap();
+                let phys_reg = phys_reg.resize(arch::WORD_SIZE);
+                let live_out = live_out.get_mut(&basic_block_id).unwrap();
+                live_out.insert((virt_reg, phys_reg));
+            }
+
+            // Re-add intervals
+            while let Some(interval) = self.active.pop_back() {
+                self.intervals.push(interval);
+            }
+            while let Some(interval) = self.handled.pop_back() {
+                self.intervals.push(interval);
+            }
+        }
+
+        for intervals in self.intervals.intervals.values() {
+            for interval in intervals {
+                log::trace!("Result of linear scan: {}", interval);
+            }
+        }
+    }
+
+    fn assign_phys_reg(&self, function: &mut Function) {
+        let entry = function.basic_block_by_id(BasicBlockID::ENTRY);
+        let position = entry.first_position();
+        let mut phys_param_regs = BTreeMap::new();
+        for (i, virt_reg) in function.virt_parameter_iter().enumerate() {
+            if let Some(virt_reg) = virt_reg {
+                if let Some(interval) = self.intervals.get_by_use(virt_reg, &position) {
+                    let phys_reg = interval.phys_reg.unwrap();
+                    phys_param_regs.insert(i, phys_reg);
+                }
+            }
+        }
+        for (i, phys_reg) in phys_param_regs.into_iter() {
+            function.mark_as_phys_parameter_register(phys_reg, i);
+        }
+
+        let function_idx = function.get_idx();
+        for basic_block in function.basic_blocks_mut() {
+            let basic_block_id = basic_block.get_id();
+
             for instruction in basic_block.instructions_mut() {
                 let instruction_idx = instruction.get_idx();
                 let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-                let mut callback = |operand: &mut Operand| {
+                let cb = |operand: &mut Operand| {
                     match operand {
                         Operand::VirtualRegister(virt_reg) => {
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(position))
-                                .unwrap()
-                                .clone();
-
-                            let phys_reg =
-                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
+                            let interval = self.intervals.get_by_use(virt_reg, &position).unwrap();
+                            let phys_reg = interval.phys_reg.unwrap().resize(virt_reg.size());
                             *operand = Operand::PhysicalRegister(phys_reg);
                         }
                         Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
-                            let phys_regs_per_range_a = virt_to_phys.get(virt_reg_a).unwrap();
-                            let (phys_reg_a, _) = phys_regs_per_range_a
-                                .iter()
-                                .find(|(_, range)| range.contains(position))
-                                .unwrap()
-                                .clone();
+                            let interval =
+                                self.intervals.get_by_use(virt_reg_a, &position).unwrap();
+                            let phys_reg_a = interval.phys_reg.unwrap().resize(virt_reg_a.size());
 
-                            let phys_reg_a =
-                                PhysicalRegister::resize(phys_reg_a, virt_reg_a.size as usize);
-
-                            let phys_regs_per_range_b = virt_to_phys.get(virt_reg_b).unwrap();
-                            let (phys_reg_b, _) = phys_regs_per_range_b
-                                .iter()
-                                .find(|(_, range)| range.contains(position))
-                                .unwrap()
-                                .clone();
-
-                            let phys_reg_b =
-                                PhysicalRegister::resize(phys_reg_b, virt_reg_b.size as usize);
+                            let interval =
+                                self.intervals.get_by_use(virt_reg_b, &position).unwrap();
+                            let phys_reg_b = interval.phys_reg.unwrap().resize(virt_reg_b.size());
 
                             *operand = Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b);
                         }
@@ -969,109 +1030,902 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                             virt_reg,
                             size,
                         }) => {
+                            let interval = self.intervals.get_by_use(virt_reg, &position).unwrap();
+                            let phys_reg = interval.phys_reg.unwrap().resize(virt_reg.size());
                             let size = *size;
-                            let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                            let (phys_reg, _) = phys_regs_per_range
-                                .iter()
-                                .find(|(_, range)| range.contains(position))
-                                .unwrap()
-                                .clone();
-
-                            let phys_reg =
-                                PhysicalRegister::resize(phys_reg, virt_reg.size as usize);
                             *operand =
                                 Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect {
                                     phys_reg,
                                     size,
                                 });
                         }
+
                         _ => { /* Nothing to do here! */ }
-                    };
+                    }
                 };
 
-                instruction.for_each_input_operand_mut(&mut callback);
-                instruction.for_each_output_operand_mut(&mut callback);
+                instruction.for_each_input_operand_mut(cb);
+                instruction.for_each_output_operand_mut(cb);
             }
-        }
-
-        // Step 2: Update parameter register list
-        let mut phys_regs = Vec::new();
-        for (i, virt_reg) in func.virt_parameter_iter().enumerate() {
-            if let Some(virt_reg) = virt_reg {
-                let phys_regs_per_range = virt_to_phys.get(&virt_reg).unwrap();
-                if let Some((phys_reg, _)) = phys_regs_per_range
-                    .iter()
-                    .min_by(|a, b| a.1.get_from().cmp(&b.1.get_from()))
-                {
-                    phys_regs.push((i, phys_reg));
-                }
-            }
-        }
-        for (i, phys_reg) in phys_regs.into_iter() {
-            func.mark_as_phys_parameter_register(*phys_reg, i);
         }
     }
 
-    fn remove_phis(&self, func: &mut Function) {
-        log::trace!("Step 1 of PHI Removeal: Remove all phi functions");
-        for basic_block in func.basic_blocks_mut() {
+    fn resolve_ssa(&mut self, function: &mut Function, cfg: &CFG) {
+        // Allocate local variables to temporarily store result of PHI function
+        let mut dst_virt_regs = Vec::new();
+        for basic_block in function.basic_blocks() {
+            for phi in basic_block.phi() {
+                match phi.get_dst() {
+                    Operand::VirtualRegister(virt_reg) => {
+                        dst_virt_regs.push(virt_reg.clone());
+                    }
+                    Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                        dst_virt_regs.push(virt_reg_a.clone());
+                        dst_virt_regs.push(virt_reg_b.clone());
+                    }
+                    _ => panic!(),
+                }
+            }
+        }
+        for virt_reg in dst_virt_regs.into_iter() {
+            self.spill_slots.get_or_create_virt(function, &virt_reg);
+        }
+
+        // Insert MOVs
+        for successor in function.basic_blocks() {
+            let successor_position = successor.first_position();
+
+            for phi in successor.phi() {
+                match phi.get_dst() {
+                    Operand::VirtualRegister(virt_reg) => {
+                        let tmp = Operand::LocalVariable(
+                            self.spill_slots.get_virt(function, virt_reg).unwrap(),
+                        );
+                        let interval = self
+                            .intervals
+                            .get_by_use_mut(virt_reg, &successor_position)
+                            .unwrap();
+                        let dst = Operand::PhysicalRegister(interval.phys_reg.unwrap());
+
+                        // Insert MOV into successor
+                        let instruction = Instruction::Mov(Mov::new(tmp.clone(), dst));
+                        let insertion = Insertion::new(successor_position + 1usize, instruction);
+                        self.patching.add_update(Update::Insertion(insertion));
+
+                        // Insert MOVs into predecessors
+                        'next_src_pair: for (label, src) in phi.get_srcs() {
+                            let predecessor = function.basic_block_by_label(label);
+                            let predecessor_position = predecessor.last_position();
+                            let operand = match src {
+                                Operand::Immediate(_) => Some(src.clone()),
+                                Operand::LocalVariable(_) => Some(src.clone()),
+                                Operand::VirtualRegister(virt_reg) => self
+                                    .intervals
+                                    .get_by_use(virt_reg, &predecessor_position)
+                                    .map(|interval| {
+                                        Operand::PhysicalRegister(interval.phys_reg.unwrap())
+                                    }),
+                                Operand::VirtualRegisterPair(..) => todo!(),
+                                _ => panic!(),
+                            };
+
+                            // Fast-path: Interval (or immediate) of predecessor existed
+                            if let Some(operand) = operand {
+                                let instruction =
+                                    Instruction::Mov(Mov::new(operand.clone(), tmp.clone()));
+                                let insertion = Insertion::new(predecessor_position, instruction);
+                                self.patching.add_update(Update::Insertion(insertion));
+                                continue 'next_src_pair;
+                            }
+
+                            // Slow path: Search for predecessor containing the virtual register
+                            let virt_reg = match src {
+                                Operand::VirtualRegister(virt_reg) => virt_reg,
+                                Operand::VirtualRegisterPair(_, _) => todo!(),
+                                _ => panic!(),
+                            };
+                            let mut handled_set: BTreeSet<BasicBlockID> = BTreeSet::new();
+                            let mut working_stack: Vec<BasicBlockID> = vec![predecessor.get_id()];
+                            'next_predecessor: while let Some(predecessor_bb_id) =
+                                working_stack.pop()
+                            {
+                                // Mark predecessor as processed or skip already processed entry
+                                if !handled_set.insert(predecessor_bb_id) {
+                                    continue 'next_predecessor;
+                                }
+                                let predecessor = function.basic_block_by_id(predecessor_bb_id);
+
+                                // Check for relevant entry in intervals
+                                assert!(self.active.is_empty());
+                                assert!(self.handled.is_empty());
+                                assert!(self.unhandled.is_empty());
+                                let mut interval: Option<&mut Interval> = None;
+                                for unhandled in self.intervals.intervals_mut(&predecessor_bb_id) {
+                                    // Skip non-relevant entries
+                                    if unhandled.range.get_to().function() != function.get_idx() {
+                                        continue;
+                                    }
+                                    if unhandled.range.get_to().basic_block() != predecessor_bb_id {
+                                        continue;
+                                    }
+                                    if unhandled.virt_reg != *virt_reg {
+                                        continue;
+                                    }
+
+                                    match &mut interval {
+                                        Some(interval) => {
+                                            if interval.range.get_to() < unhandled.range.get_to() {
+                                                *interval = unhandled;
+                                            }
+                                        }
+                                        None => {
+                                            interval = Some(unhandled);
+                                        }
+                                    }
+                                }
+                                match interval {
+                                    Some(interval) => {
+                                        let operand =
+                                            Operand::PhysicalRegister(interval.phys_reg.unwrap());
+                                        let position = Position::min(
+                                            interval.range.get_to() + 1,
+                                            predecessor.last_position(),
+                                        );
+                                        let instruction =
+                                            Instruction::Mov(Mov::new(operand, tmp.clone()));
+                                        let insertion = Insertion::new(position, instruction);
+                                        self.patching.add_update(Update::Insertion(insertion));
+
+                                        continue 'next_src_pair;
+                                    }
+                                    None => {
+                                        for predecessor_bb_id in
+                                            cfg.get_predecessors(predecessor_bb_id)
+                                        {
+                                            working_stack.push(*predecessor_bb_id);
+                                        }
+                                        continue 'next_predecessor;
+                                    }
+                                };
+                            }
+                            panic!();
+                        }
+                    }
+                    Operand::VirtualRegisterPair(_, _) => {
+                        todo!();
+                    }
+                    _ => panic!(),
+                };
+            }
+        }
+
+        for basic_block in function.basic_blocks_mut() {
             basic_block.resolve_phi();
         }
     }
 
-    fn update_lifetimes(&mut self, jit: &mut JITCompiler<Alloc, Asm>, function: &mut Function) {
-        let mut lifetimes = Lifetimes::new();
+    fn update_caller_callee_information(&self, function: &mut Function) {
+        let callee_saved_regs = BTreeSet::from_iter(arch::LIR_CALLEE_SAVED_REGS.iter().cloned());
+        let caller_saved_regs = BTreeSet::from_iter(arch::LIR_CALLER_SAVED_REGS.iter().cloned());
+        let mut used_callee_saved_regs = BTreeSet::new();
 
-        // Iterate over every interval associated with the function
-        while let Some(interval) = self.intervals.pop() {
-            let mut lifetime = interval.lifetime.clone();
-            lifetime.set_operand(Operand::PhysicalRegister(interval.phys_reg.unwrap()));
-            lifetimes.add_lifetime(lifetime);
+        let mut cb_mark_callee_saved_regs = |operand: &Operand| {
+            match operand {
+                Operand::PhysicalRegister(phys_reg) => {
+                    let phys_reg = phys_reg.resize(arch::WORD_SIZE);
+                    if callee_saved_regs.contains(&phys_reg) {
+                        used_callee_saved_regs.insert(phys_reg);
+                    }
+                }
+                Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b) => {
+                    let phys_reg_a = phys_reg_a.resize(arch::WORD_SIZE);
+                    if callee_saved_regs.contains(&phys_reg_a) {
+                        used_callee_saved_regs.insert(phys_reg_a);
+                    }
+
+                    let phys_reg_b = phys_reg_b.resize(arch::WORD_SIZE);
+                    if callee_saved_regs.contains(&phys_reg_b) {
+                        used_callee_saved_regs.insert(phys_reg_b);
+                    }
+                }
+                Operand::PhysicalRegisterIndirect(PhysicalRegisterIndirect {
+                    phys_reg, ..
+                }) => {
+                    let phys_reg = phys_reg.resize(arch::WORD_SIZE);
+                    if callee_saved_regs.contains(&phys_reg) {
+                        used_callee_saved_regs.insert(phys_reg);
+                    }
+                }
+                _ => { /* Noting to do here! */ }
+            }
+        };
+
+        let function_idx = function.get_idx();
+        for basic_block in function.basic_blocks_mut() {
+            let basic_block_id = basic_block.get_id();
+
+            for instruction in basic_block.instructions_mut() {
+                instruction.for_each_input_operand(&mut cb_mark_callee_saved_regs);
+                instruction.for_each_output_operand(&mut cb_mark_callee_saved_regs);
+
+                if let Instruction::Call(call) = instruction {
+                    let instruction_idx = call.get_idx();
+                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+
+                    let mut used_caller_saved_regs = BTreeSet::new();
+                    for interval in self.intervals.intervals(&basic_block_id) {
+                        let range = &interval.range;
+                        if range.get_from() < position && position < range.get_to() {
+                            let phys_reg = interval.phys_reg.unwrap().resize(arch::WORD_SIZE);
+                            if caller_saved_regs.contains(&phys_reg) {
+                                used_caller_saved_regs.insert(phys_reg);
+                            }
+                        }
+                    }
+
+                    call.set_used_caller_saved_regs(used_caller_saved_regs.into_iter());
+                }
+            }
         }
 
-        jit.lifetimes.insert(function.get_idx(), lifetimes);
+        function.set_used_callee_saved_regs(used_callee_saved_regs.into_iter());
     }
 
-    fn insert_spill_moves(&mut self) {
-        // Iterate over intervals and check for spill-slots
-        for interval in self.intervals.iter() {
-            let phys_reg = interval.phys_reg.unwrap();
+    fn split_interval(
+        &mut self,
+        current: &mut Interval,
+        phys_reg: PhysicalRegister,
+        function: &mut Function,
+        cfg: &CFG,
+        def_use: &DefinitionUses,
+    ) {
+        for i in 0..self.active.len() {
+            let interval = &mut self.active[i];
+            assert!(current.overlaps(interval));
 
-            if let Some(spill_slot) = &interval.move_to_mem {
-                log::trace!(
-                    "Step 1 of Inserting Spill Moves: Store {} to {} after {}",
-                    phys_reg,
-                    spill_slot,
-                    interval.max_position()
-                );
-
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::PhysicalRegister(phys_reg),
-                    Operand::LocalVariable(spill_slot.clone()),
-                ));
-                let position = interval.max_position() + 1usize;
-                let update = Update::Insertion(Insertion::new(position, instruction));
-
-                self.patching.add_update(update);
+            // Skip every non-relevant entry
+            if interval.phys_reg.unwrap() != phys_reg {
+                continue;
             }
 
-            if let Some(spill_slot) = &interval.move_from_mem {
+            let position = current.range.get_from();
+            let basic_block = function.basic_block_by_id(position.basic_block());
+
+            // Case 0: Next use of physical register is at end of range
+            //   active
+            //    |   current
+            //    |   |
+            // +---------+
+            // | +-+     | Basic Block
+            // | | | +-+ |
+            // | |X| | | | <- position
+            // | +-+ | | |
+            // |     +-+ |
+            // +---------+
+            if interval.range.get_to() == position {
+                if position != basic_block.last_position() {
+                    // Nothing left to do!
+                    return;
+                }
+            }
+
+            // Case 1: Next use of physical register is within interval of active
+            //   active
+            //    |   current
+            //    |   |
+            // +---------+
+            // | +-+     | Basic Block
+            // | | | +-+ |
+            // | | | | | | <- position
+            // | |x| | | |
+            // | +-+ +-+ |
+            // +---------+
+            let mut next_usage = None;
+            for usage in def_use.get_uses(&interval.virt_reg) {
+                // Skip every non-relevant entries
+                if !interval.range.contains(usage) {
+                    continue;
+                }
+                if *usage < position {
+                    continue;
+                }
+
+                // Find minimal next usage position
+                match next_usage {
+                    Some(other) => next_usage = Some(Position::min(other, *usage)),
+                    None => {
+                        next_usage = Some(*usage);
+                    }
+                }
+            }
+            if let Some(next_usage) = next_usage {
                 log::trace!(
-                    "Step 2 of Inserting Spill Moves: Store {} to {} after {}",
-                    spill_slot,
-                    phys_reg,
-                    interval.min_position()
+                    "Split interval {} before {} to spill register {}",
+                    interval,
+                    position,
+                    interval.virt_reg,
+                );
+                let mut other = interval.split_before(&next_usage);
+
+                // Update range of active interval
+                interval.range.set_to(position - 1);
+
+                // Assign spill slots
+                other.move_to_mem = interval.move_to_mem;
+                other.move_from_mem = true;
+                interval.move_to_mem = true;
+
+                let index = match self.unhandled.binary_search_by(|interval| {
+                    interval.range.get_from().cmp(&other.range.get_from())
+                }) {
+                    Ok(index) | Err(index) => index,
+                };
+                self.unhandled.insert(index, other);
+                return;
+            }
+
+            // Case 2: Next use of physical is within successive basic block(s)
+            //   active
+            //    |   current
+            //    |   |
+            // +---------+
+            // | +-+     | Basic Block
+            // | | | +-+ |
+            // | | | | | | <- position
+            // | | | | | |
+            // | +-+ +-+ |
+            // +---------+
+            //
+            // TODO: Remove unused accesses!
+
+            log::trace!(
+                "Split interval {} before {} to spill register {}",
+                interval,
+                position,
+                interval.virt_reg,
+            );
+
+            interval.range.set_to(position - 1);
+            interval.move_to_mem = true;
+
+            let target_virt_reg = interval.virt_reg.clone();
+            let mut handled_set: BTreeSet<BasicBlockID> = BTreeSet::new();
+            let mut working_stack: Vec<BasicBlockID> =
+                cfg.get_successors(basic_block.get_id()).copied().collect();
+            'next_successor: while let Some(successor_bb_id) = working_stack.pop() {
+                // Mark successor as processed or skip already processed entry
+                if !handled_set.insert(successor_bb_id) {
+                    continue;
+                }
+                let mut interval: Option<&mut Interval> = None;
+
+                // Check for relevant entry in active set
+                for active in self.active.iter_mut() {
+                    // Skip non-relevant entries
+                    if active.range.get_from().basic_block() != successor_bb_id {
+                        continue;
+                    }
+                    if active.virt_reg != target_virt_reg {
+                        continue;
+                    }
+
+                    match &mut interval {
+                        Some(interval) => {
+                            if interval.range.get_from() > active.range.get_from() {
+                                *interval = active;
+                            }
+                        }
+                        None => {
+                            interval = Some(active);
+                        }
+                    }
+                }
+
+                // Check for relevant entry in handled set
+                for handled in self.handled.iter_mut() {
+                    // Skip non-relevant entries
+                    if handled.range.get_from().basic_block() != successor_bb_id {
+                        continue;
+                    }
+                    if handled.virt_reg != target_virt_reg {
+                        continue;
+                    }
+
+                    match &mut interval {
+                        Some(interval) => {
+                            if interval.range.get_from() > handled.range.get_from() {
+                                *interval = handled;
+                            }
+                        }
+                        None => {
+                            interval = Some(handled);
+                        }
+                    }
+                }
+
+                // Check for relevant entry in unhandled set
+                for unhandled in self.unhandled.iter_mut() {
+                    // Skip non-relevant entries
+                    if unhandled.range.get_from().basic_block() != successor_bb_id {
+                        continue;
+                    }
+                    if unhandled.virt_reg != target_virt_reg {
+                        continue;
+                    }
+                    if unhandled.is_invalid() {
+                        continue;
+                    }
+
+                    match &mut interval {
+                        Some(interval) => {
+                            if interval.range.get_from() > unhandled.range.get_from() {
+                                *interval = unhandled;
+                            }
+                        }
+                        None => {
+                            interval = Some(unhandled);
+                        }
+                    }
+                }
+
+                // Check for relevant entry in remaining (also unhandled) intervals
+                for unhandled in self.intervals.intervals_mut(&successor_bb_id) {
+                    // Skip non-relevant entries
+                    if unhandled.range.get_from().basic_block() != successor_bb_id {
+                        continue;
+                    }
+                    if unhandled.virt_reg != target_virt_reg {
+                        continue;
+                    }
+                    if unhandled.is_invalid() {
+                        continue;
+                    }
+
+                    match &mut interval {
+                        Some(interval) => {
+                            if interval.range.get_from() > unhandled.range.get_from() {
+                                *interval = unhandled;
+                            }
+                        }
+                        None => {
+                            interval = Some(unhandled);
+                        }
+                    }
+                }
+
+                // Process results
+                let interval = match interval {
+                    Some(interval) => interval,
+                    None => {
+                        // If no matching interval was found, add successors of successor to
+                        // working list
+                        for successor_bb_id in cfg.get_successors(successor_bb_id) {
+                            working_stack.push(*successor_bb_id);
+                        }
+                        continue 'next_successor;
+                    }
+                };
+
+                log::trace!(
+                    "Interval {} must be loaded from memory due to spilling",
+                    interval,
                 );
 
-                let instruction = Instruction::Mov(Mov::new(
-                    Operand::LocalVariable(spill_slot.clone()),
-                    Operand::PhysicalRegister(phys_reg),
-                ));
-                let position = interval.min_position();
-                let update = Update::Insertion(Insertion::new(position, instruction));
-                self.patching.add_update(update);
+                // If no access: ignore it!
+                if !interval.move_from_mem && !interval.move_to_mem {
+                    let virt_reg = &interval.virt_reg;
+                    let range = &interval.range;
+                    let mut accessed = false;
+
+                    if range.contains(def_use.get_defintion(virt_reg)) {
+                        accessed = true;
+                    } else {
+                        for usage in def_use.get_uses(&virt_reg) {
+                            if range.contains(usage) {
+                                accessed = true;
+                                break;
+                            }
+                        }
+                    }
+
+                    if !accessed {
+                        interval.mark_invalid(true);
+
+                        // If no matching interval was found, add successors of successor to
+                        // working list
+                        for successor_bb_id in cfg.get_successors(successor_bb_id) {
+                            working_stack.push(*successor_bb_id);
+                        }
+                        continue 'next_successor;
+                    }
+                }
+
+                // Interval must be loaded from memory!
+                interval.move_from_mem = true;
+
+                // Every predecessor must store its value to memory
+                let mut handled_set: BTreeSet<BasicBlockID> = BTreeSet::new();
+                let mut working_stack: Vec<BasicBlockID> =
+                    cfg.get_predecessors(successor_bb_id).copied().collect();
+                'next_predecessor: while let Some(predecessor_bb_id) = working_stack.pop() {
+                    // Mark predecessor as processed or skip already processed entry
+                    if !handled_set.insert(predecessor_bb_id) {
+                        continue;
+                    }
+                    let mut interval: Option<&mut Interval> = None;
+
+                    // Check for relevant entry in active set
+                    for active in self.active.iter_mut() {
+                        // Skip non-relevant entries
+                        if active.range.get_to().basic_block() != predecessor_bb_id {
+                            continue;
+                        }
+                        if active.virt_reg != target_virt_reg {
+                            continue;
+                        }
+
+                        match &mut interval {
+                            Some(interval) => {
+                                if interval.range.get_to() < active.range.get_to() {
+                                    *interval = active;
+                                }
+                            }
+                            None => {
+                                interval = Some(active);
+                            }
+                        }
+                    }
+
+                    // Check for relevant entry in handled set
+                    for handled in self.handled.iter_mut() {
+                        // Skip non-relevant entries
+                        if handled.range.get_to().basic_block() != predecessor_bb_id {
+                            continue;
+                        }
+                        if handled.virt_reg != target_virt_reg {
+                            continue;
+                        }
+
+                        match &mut interval {
+                            Some(interval) => {
+                                if interval.range.get_to() < handled.range.get_to() {
+                                    *interval = handled;
+                                }
+                            }
+                            None => {
+                                interval = Some(handled);
+                            }
+                        }
+                    }
+
+                    // Check for relevant entry in unhandled set
+                    for unhandled in self.unhandled.iter_mut() {
+                        // Skip non-relevant entries
+                        if unhandled.range.get_to().basic_block() != predecessor_bb_id {
+                            continue;
+                        }
+                        if unhandled.virt_reg != target_virt_reg {
+                            continue;
+                        }
+                        if unhandled.is_invalid() {
+                            continue;
+                        }
+
+                        match &mut interval {
+                            Some(interval) => {
+                                if interval.range.get_to() < unhandled.range.get_to() {
+                                    *interval = unhandled;
+                                }
+                            }
+                            None => {
+                                interval = Some(unhandled);
+                            }
+                        }
+                    }
+
+                    // Check for relevant entry in remaining (also unhandled) intervals
+                    for unhandled in self.intervals.intervals_mut(&predecessor_bb_id) {
+                        // Skip non-relevant entries
+                        if unhandled.range.get_to().basic_block() != predecessor_bb_id {
+                            continue;
+                        }
+                        if unhandled.virt_reg != target_virt_reg {
+                            continue;
+                        }
+                        if unhandled.is_invalid() {
+                            continue;
+                        }
+
+                        match &mut interval {
+                            Some(interval) => {
+                                if interval.range.get_to() < unhandled.range.get_to() {
+                                    *interval = unhandled;
+                                }
+                            }
+                            None => {
+                                interval = Some(unhandled);
+                            }
+                        }
+                    }
+
+                    let interval = match interval {
+                        Some(interval) => interval,
+                        None => {
+                            // If no matching interval was found, add predecessors of predecessor to
+                            // working list
+                            for predecessor_bb_id in cfg.get_predecessors(predecessor_bb_id) {
+                                working_stack.push(*predecessor_bb_id);
+                            }
+                            continue 'next_predecessor;
+                        }
+                    };
+
+                    log::trace!(
+                        "Interval {} must be storedd to memory due to spilling",
+                        interval,
+                    );
+
+                    // Interval must be stored to memory!
+                    interval.move_to_mem = true;
+                }
+            }
+            self.unhandled.retain(|interval| !interval.is_invalid());
+            for (_, intervals) in self.intervals.intervals.iter_mut() {
+                intervals.retain(|interval| !interval.is_invalid());
+            }
+            return;
+        }
+    }
+
+    fn resolve_conflicts(&mut self, function: &mut Function, cfg: &CFG) {
+        //
+        // Resolve conflicts within basic blocks
+        //
+        for basic_block in function.basic_blocks() {
+            let basic_block_id = basic_block.get_id();
+            let mut intervals: Vec<_> = self.intervals.into_iter(&basic_block_id).collect();
+            for i in 0..intervals.len() {
+                let interval = &intervals[i];
+                let interval_position = interval.range.get_from();
+
+                let mut after: Option<usize> = None;
+                for j in 0..intervals.len() {
+                    let other = &intervals[j];
+                    let other_position = other.range.get_from();
+
+                    if interval.id == other.id {
+                        continue;
+                    }
+                    if interval.virt_reg != other.virt_reg {
+                        continue;
+                    }
+                    if interval_position >= other_position {
+                        continue;
+                    }
+
+                    match &mut after {
+                        Some(after) => {
+                            let after_position = intervals[*after].range.get_from();
+                            if other_position < after_position {
+                                *after = j;
+                            }
+                        }
+                        None => {
+                            after = Some(j);
+                        }
+                    };
+                }
+
+                let before = i;
+                if let Some(after) = after {
+                    if intervals[before].phys_reg == intervals[after].phys_reg {
+                        continue;
+                    }
+                    intervals[before].move_to_mem = true;
+                    intervals[after].move_from_mem = true;
+                }
+            }
+            self.intervals.extend(intervals.into_iter());
+        }
+
+        //
+        // Resolve conflicts between basic blocks
+        //
+
+        // Iterate over all basic blocks
+        let mut conflicts = BTreeMap::new();
+        for successor_basic_block_id in function.basic_blocks().map(|bb| bb.get_id()) {
+            let successor_basic_block = function.basic_block_by_id(successor_basic_block_id);
+
+            'successor_interval_loop: for successor_interval in
+                self.intervals.intervals(&successor_basic_block_id)
+            {
+                let virt_reg = &successor_interval.virt_reg;
+
+                // Skip non-relevant entries
+                if successor_interval.move_from_mem {
+                    continue 'successor_interval_loop;
+                }
+                if successor_interval.range.get_from() != successor_basic_block.first_position() {
+                    continue 'successor_interval_loop;
+                }
+                for phi in successor_basic_block.phi() {
+                    match phi.get_dst() {
+                        Operand::VirtualRegister(dst) => {
+                            if dst == virt_reg {
+                                continue 'successor_interval_loop;
+                            }
+                        }
+                        Operand::VirtualRegisterPair(dst_a, dst_b) => {
+                            if dst_a == virt_reg || dst_b == virt_reg {
+                                continue 'successor_interval_loop;
+                            }
+                        }
+                        _ => {
+                            // Nothing to do here!
+                        }
+                    }
+                }
+                let expected_phys_reg = successor_interval.phys_reg.unwrap();
+
+                let mut conflicting = false;
+                let mut potential_conflicts = BTreeSet::new();
+                'predecessor_loop: for predecessor_basic_block_id in
+                    cfg.get_predecessors(successor_basic_block_id).copied()
+                {
+                    let predecessor_basic_block =
+                        function.basic_block_by_id(predecessor_basic_block_id);
+
+                    'predecessor_interval_loop: for predecessor_interval in
+                        self.intervals.intervals(&predecessor_basic_block_id)
+                    {
+                        // Skip non-relevant entries
+                        if predecessor_interval.range.get_to()
+                            != predecessor_basic_block.last_position()
+                        {
+                            continue 'predecessor_interval_loop;
+                        }
+                        if predecessor_interval.virt_reg != *virt_reg {
+                            continue 'predecessor_interval_loop;
+                        }
+                        let got_phys_reg = predecessor_interval.phys_reg.unwrap();
+
+                        potential_conflicts
+                            .insert((predecessor_basic_block_id, predecessor_interval.id));
+
+                        if expected_phys_reg != got_phys_reg {
+                            conflicting = true;
+                        }
+                        continue 'predecessor_loop;
+                    }
+
+                    panic!("No precedent use for {}", successor_interval);
+                }
+
+                if conflicting {
+                    conflicts.insert(
+                        (successor_basic_block_id, successor_interval.id),
+                        potential_conflicts,
+                    );
+                }
             }
         }
+
+        for ((successor_basic_block_id, successor_interval_id), predecessors) in conflicts {
+            // Resolve conflict in predecessor
+            let interval = self
+                .intervals
+                .get_by_id_mut(&successor_basic_block_id, &successor_interval_id)
+                .unwrap();
+            interval.move_from_mem = true;
+            for (predecessor_basic_block_id, predecessor_interval_id) in predecessors {
+                let interval = self
+                    .intervals
+                    .get_by_id_mut(&predecessor_basic_block_id, &predecessor_interval_id)
+                    .unwrap();
+                interval.move_to_mem = true;
+            }
+        }
+    }
+
+    fn spill_registers(&mut self, function: &mut Function) {
+        let callback = |interval: &mut Interval| {
+            let spill_slot = match interval.move_from_mem || interval.move_to_mem {
+                true => self
+                    .spill_slots
+                    .get_or_create_virt(function, &interval.virt_reg),
+                false => {
+                    // Nothing to do here!
+                    return;
+                }
+            };
+
+            let phys_reg = interval.phys_reg.unwrap().resize(arch::WORD_SIZE);
+            let basic_block = function.basic_block_by_id(interval.range.get_from().basic_block());
+
+            if interval.move_from_mem {
+                assert!(spill_slot.size() == arch::WORD_SIZE);
+                let instruction = Instruction::Mov(Mov::new(
+                    Operand::LocalVariable(spill_slot.clone()),
+                    Operand::PhysicalRegister(phys_reg),
+                ));
+                let position =
+                    Position::max(interval.range.get_from(), basic_block.first_position() + 1);
+                let update = Update::Insertion(Insertion::new(position, instruction));
+                self.patching.add_update(update);
+            }
+
+            if interval.move_to_mem {
+                assert!(spill_slot.size() == arch::WORD_SIZE);
+                let instruction = Instruction::Mov(Mov::new(
+                    Operand::PhysicalRegister(phys_reg),
+                    Operand::LocalVariable(spill_slot),
+                ));
+                let position =
+                    Position::min(interval.range.get_to() + 1, basic_block.last_position());
+                let update = Update::Insertion(Insertion::new(position, instruction));
+                self.patching.add_update(update);
+            }
+        };
+        self.intervals.for_each_interval_mut(callback);
+    }
+
+    fn apply_updates(&mut self, function: &mut Function) {
+        self.patching.apply_updates(function);
+    }
+
+    fn clear(&mut self) {
+        self.spill_slots.clear();
+        self.active.clear();
+        self.handled.clear();
+        self.unhandled.clear();
+        self.intervals = Intervals::new();
+    }
+
+    fn select_spill_target(
+        &self,
+        current: &Interval,
+        default: PhysicalRegister,
+        def_uses: &DefinitionUses,
+    ) -> PhysicalRegister {
+        // Get a list of all condidates based on active set
+        let mut candidates: Vec<_> = self
+            .active
+            .iter()
+            .map(|interval| (interval, None))
+            .collect();
+
+        let start_position = current.range.get_from();
+        for (interval, position) in candidates.iter_mut() {
+            for usage in def_uses.get_uses(&interval.virt_reg) {
+                if *usage <= start_position {
+                    continue;
+                }
+
+                match position {
+                    Some(position) => {
+                        if usage < position {
+                            *position = *usage;
+                        }
+                    }
+                    None => {
+                        *position = Some(*usage);
+                    }
+                };
+            }
+        }
+
+        candidates.sort_by(|a, b| match (a, b) {
+            ((_, None), (_, None)) => Ordering::Equal,
+            ((_, None), (_, Some(_))) => Ordering::Greater,
+            ((_, Some(_)), (_, None)) => Ordering::Less,
+            ((_, Some(a)), (_, Some(b))) => a.cmp(b),
+        });
+
+        candidates
+            .first()
+            .map(|(interval, _)| interval.phys_reg.unwrap())
+            .unwrap_or(default)
     }
 }
 
@@ -1088,6 +1942,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
             PassIdentifier::Lowering,
             PassIdentifier::PreSimplification,
             PassIdentifier::CFG,
+            PassIdentifier::DefUses,
             PassIdentifier::Lifetime,
         ]
     }
@@ -1124,60 +1979,67 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
             return Ok(target);
         }
 
+        // Get releveant analysis results
+        let cfg = jit.cfgs.get(function_index).unwrap();
+        let loops = jit.loops.get(function_index).unwrap();
+
+        // Get and invalidate analysis results
+        let def_uses = jit.def_uses.remove(function_index).unwrap();
+        let lifetimes = jit.lifetimes.remove(function_index).unwrap();
+
         //
         // Step 1: Run Linear Scan on every function
         //
+        log::trace!("Run Linear Scan on \"{}\"", function.identifier());
+        self.linear_scan(&mut function, cfg, loops, &def_uses, &lifetimes);
 
-        // Step 1.1: Run linear scan
-        log::trace!("Running Linear Scan on \"{}\"", function.identifier());
-        let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
-        self.linear_scan(lifetimes, &mut function);
+        //
+        // Step 2: Resolve register allocation conflicts
+        //
+        log::trace!("Run Linear Scan on \"{}\"", function.identifier());
+        self.resolve_conflicts(&mut function, cfg);
 
-        // Step 1.2: Assign physical registers
+        //
+        // Step 3: Assign physical registers
+        //
         log::trace!(
             "Assign allocated physical register to \"{}\"",
             function.identifier()
         );
         self.assign_phys_reg(&mut function);
 
-        // Step 1.3: Add movs to resolve SSA form
+        //
+        // Step 4: Update caller/callee information
+        //
         log::trace!(
-            "Add movs to resolve SSA form of \"{}\"",
+            "Update caller/callee information for \"{}\"",
             function.identifier()
         );
-        self.resolve_ssa(&mut function);
-
-        // Step 1.4: Add movs operations
-        log::trace!(
-            "Insert required moves for spill operation in \"{}\"",
-            function.identifier()
-        );
-        self.insert_spill_moves();
-
-        // Step 1.5: Remove all phi instructions
-        log::trace!(
-            "Remove all PHI functions to resolve SSA form of \"{}\"",
-            function.identifier()
-        );
-        self.remove_phis(&mut function);
+        self.update_caller_callee_information(&mut function);
 
         //
-        // Step 2: Use physical register in lifetime information
+        // Step 5: Resolve SSA form
         //
-        log::trace!("Set phsycial registers in lifetime analysis");
-        self.update_lifetimes(jit, &mut function);
+        log::trace!("Resolve SSA form of \"{}\"", function.identifier());
+        self.resolve_ssa(&mut function, cfg);
 
         //
-        // Step 3: Apply updates
+        // Step 6: Insert spilling MOVs
         //
-        log::trace!("Apply updates to finialize linear scan");
-        self.patching.apply_updates(jit, &mut function);
+        log::trace!("Spill registers of \"{}\"", function.identifier());
+        self.spill_registers(&mut function);
 
         //
-        // Step 4: Re-add function
+        // Step 7: Apply updates
         //
-        let unique = jit.lowered_functions.insert(function);
-        assert!(unique);
+        log::trace!("Apply updates to \"{}\"", function.identifier());
+        self.apply_updates(&mut function);
+
+        // Step 8: Mark function as processed
+        jit.lowered_functions.insert(function);
+
+        // Step 9: Reset internal state
+        self.clear();
 
         Ok(target)
     }

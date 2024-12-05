@@ -3,6 +3,7 @@
 use alloc::slice::Iter;
 use alloc::slice::IterMut;
 use alloc::string::String;
+use alloc::vec;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::fmt::Display;
@@ -34,13 +35,19 @@ impl FunctionIndex {
 
     /// Create a new [`FunctionIndex`].
     pub const fn new(index: usize) -> Self {
+        if index == usize::MAX {
+            panic!("Maximum index exceeded!");
+        }
         Self(index)
     }
 }
 
 impl Display for FunctionIndex {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "Function{:x}", self.0)
+        if *self == FunctionIndex::MAX {
+            return write!(f, "MAX");
+        }
+        write!(f, "FunctionIndex({:x})", self.0)
     }
 }
 
@@ -58,6 +65,7 @@ pub struct Function {
     parameter_virt_regs: Vec<Option<VirtualRegister>>,
     parameter_phys_regs: Vec<Option<PhysicalRegister>>,
     labels: Vec<Label>,
+    used_callee_saved_regs: Vec<PhysicalRegister>,
 
     debug_loc: Option<Location>,
 }
@@ -117,6 +125,10 @@ impl Display for Function {
 impl Function {
     /// Create a new empty function
     pub fn new(identifier: String, index: FunctionIndex) -> Self {
+        let entry_label = Label::new(0);
+        let entry_basic_block = BasicBlock::entry(index, entry_label);
+        let exit_label = Label::new(1);
+        let exit_basic_block = BasicBlock::exit(index, exit_label);
         Self {
             identifier,
             index,
@@ -127,9 +139,10 @@ impl Function {
             virt_regs: Vec::new(),
             parameter_virt_regs: Vec::new(),
             parameter_phys_regs: Vec::new(),
-            labels: Vec::new(),
-            basic_blocks: alloc::vec![BasicBlock::ENTRY.clone(), BasicBlock::EXIT.clone()],
+            labels: vec![entry_label, exit_label],
+            basic_blocks: vec![entry_basic_block, exit_basic_block],
             debug_loc: None,
+            used_callee_saved_regs: Vec::new(),
         }
     }
 
@@ -244,8 +257,8 @@ impl Function {
         self.virt_regs.iter_mut()
     }
 
-    /// Get an iterator over all basic_blocks in programm order (including [`BasicBlock::ENTRY`] and
-    /// [`BasicBlock::EXIT`]).
+    /// Get an iterator over all basic_blocks in programm order (including [`BasicBlockID::ENTRY`] and
+    /// [`BasicBlockID::EXIT`]).
     pub fn basic_blocks(&self) -> Iter<'_, BasicBlock> {
         self.basic_blocks.iter()
     }
@@ -274,7 +287,7 @@ impl Function {
     }
 
     /// Get position `virt_reg` if it is a parameter.
-    pub fn get_pos_of_virt_parameter(&self, virt_reg: VirtualRegister) -> Option<usize> {
+    pub fn get_pos_of_virt_parameter(&self, virt_reg: &VirtualRegister) -> Option<usize> {
         self.parameter_virt_regs
             .iter()
             .enumerate()
@@ -294,20 +307,20 @@ impl Function {
     }
 
     /// Get an (mutable) iterator over all basic_blocks in programm order (including
-    /// [`BasicBlock::ENTRY`] and [`BasicBlock::EXIT`]).
+    /// [`BasicBlockID::ENTRY`] and [`BasicBlockID::EXIT`]).
     pub fn basic_blocks_mut(&mut self) -> IterMut<'_, BasicBlock> {
         self.basic_blocks.iter_mut()
     }
 
-    /// Get an iterator over regular basic_blocks in programm order (without [`BasicBlock::ENTRY`] and
-    /// [`BasicBlock::EXIT`]).
+    /// Get an iterator over regular basic_blocks in programm order (without [`BasicBlockID::ENTRY`] and
+    /// [`BasicBlockID::EXIT`]).
     pub fn regular_basic_blocks(&self) -> Iter<'_, BasicBlock> {
         let range = 1..self.basic_blocks.len() - 1;
         self.basic_blocks[range].iter()
     }
 
     /// Get an (mutable) iterator over regular basic_blocks in programm order (without
-    /// [`BasicBlock::ENTRY`] and [`BasicBlock::EXIT`]).
+    /// [`BasicBlockID::ENTRY`] and [`BasicBlockID::EXIT`]).
     pub fn regular_basic_blocks_mut(&mut self) -> IterMut<'_, BasicBlock> {
         let range = 1..self.basic_blocks.len() - 1;
         self.basic_blocks[range].iter_mut()
@@ -452,5 +465,19 @@ impl Function {
     /// Check if function is external defined.
     pub fn is_external(&self) -> bool {
         self.external
+    }
+
+    /// Get an [`Iterator`] over all active callee-saved [`PhysicalRegister`]s.
+    pub fn used_callee_saved_regs(&self) -> Iter<PhysicalRegister> {
+        self.used_callee_saved_regs.iter()
+    }
+
+    /// Get an [`Iterator`] over all active callee-saved [`PhysicalRegister`]s.
+    pub fn set_used_callee_saved_regs<Iter: Iterator<Item = PhysicalRegister>>(
+        &mut self,
+        phys_regs: Iter,
+    ) {
+        self.used_callee_saved_regs.clear();
+        self.used_callee_saved_regs.extend(phys_regs);
     }
 }

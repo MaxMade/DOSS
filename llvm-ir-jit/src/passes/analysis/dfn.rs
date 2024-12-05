@@ -1,14 +1,16 @@
-//!  pass to perform stable Depth-First-Search.
+//! Pass to calcualte Depth-First Numbering
 //! Based on `9.6.2 Depth-First Ordering` of `Compilers: Principles, Techniques, and Tools`.
 use core::marker::PhantomData;
 
 use alloc::collections;
+use alloc::collections::btree_map::BTreeMap;
+use alloc::collections::btree_set::BTreeSet;
 use alloc::vec;
+use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
-use crate::lowered::basic_block::BasicBlock;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -18,24 +20,24 @@ use crate::passes::pass::PassTarget;
 /// Assigned In-Order number.
 pub type InOrderNum = usize;
 
-/// Abstraction of stable Depth-First-Search Result.
+/// Abstraction of stable Depth-First-Numbering Result.
 ///
 /// The [Control-Flow-Graph](crate::passes::analysis::cfg::CFG) is processed in a top-down manner
-/// and strictly sorted by the basic block ID. This results in a stable DFS.
+/// and strictly sorted by the basic block ID. This results in a stable DFN.
 #[derive(Debug)]
-pub struct DFS {
+pub struct DFN {
     pub(crate) list: vec::Vec<BasicBlockID>,
     pub(crate) table: collections::BTreeMap<BasicBlockID, InOrderNum>,
 }
 
-/// Immutable in-order iterator over result of DFS.
-pub type DFSIter<'a> = alloc::slice::Iter<'a, BasicBlockID>;
+/// Immutable in-order iterator over result of DFN.
+pub type DFNIter<'a> = alloc::slice::Iter<'a, BasicBlockID>;
 
-/// Mutable in-order iterator over result of DFS.
-pub type DFSIterMut<'a> = alloc::slice::IterMut<'a, BasicBlockID>;
+/// Mutable in-order iterator over result of DFN.
+pub type DFNIterMut<'a> = alloc::slice::IterMut<'a, BasicBlockID>;
 
-impl DFS {
-    /// Create an empty DFS result.
+impl DFN {
+    /// Create an empty DFN result.
     pub fn new() -> Self {
         Self {
             list: vec::Vec::new(),
@@ -48,26 +50,26 @@ impl DFS {
         *self.table.get(&basic_block).unwrap()
     }
 
-    /// Returns an in-order iterator over result of DFS.
-    pub fn iter(&self) -> DFSIter<'_> {
+    /// Returns an in-order iterator over result of DFN.
+    pub fn iter(&self) -> DFNIter<'_> {
         self.list.iter()
     }
 
-    /// Returns an in-order (mutable) iterator over result of DFS.
-    pub fn iter_mut(&mut self) -> DFSIterMut<'_> {
+    /// Returns an in-order (mutable) iterator over result of DFN.
+    pub fn iter_mut(&mut self) -> DFNIterMut<'_> {
         self.list.iter_mut()
     }
 }
 
-/// Pass to perfrom Depth-First-Search on every function known to bitcode module.
+/// Pass to perfrom Depth-First-Numbering on every function known to bitcode module.
 #[derive(Debug)]
-pub struct DFSPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+pub struct DFNPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> DFSPass<Alloc, Asm> {
-    /// Create a new DFS pass.
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> DFNPass<Alloc, Asm> {
+    /// Create a new DFN pass.
     pub fn new() -> Self {
         Self {
             allocator: PhantomData,
@@ -76,9 +78,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> DFSPass<Alloc, Asm> {
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc, Asm> {
+impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc, Asm> {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
-        return &[PassIdentifier::DFS];
+        return &[PassIdentifier::DFN];
     }
 
     fn required_passes(&self) -> &[PassIdentifier] {
@@ -104,7 +106,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
             _ => panic!(
                 "Unexpected target \"{}\" for {} pass",
                 target,
-                PassIdentifier::DFS
+                PassIdentifier::DFN
             ),
         };
         let function = jit.lowered_functions.get(function_index).unwrap();
@@ -123,43 +125,33 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFSPass<Alloc
         /* Get control flow graph */
         let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
 
-        /* Prepare DFS */
-        let mut list = vec::Vec::with_capacity(cfg.successors.len());
-        let mut table = collections::BTreeMap::new();
+        /* Calculate depth-first numbering */
+        let mut visited = BTreeSet::new();
+        let mut result = Vec::new();
+        let mut working_set = Vec::new();
+        working_set.push(BasicBlockID::ENTRY);
+        while let Some(basic_block) = working_set.pop() {
+            if visited.contains(&basic_block) {
+                result.push(basic_block);
+                continue;
+            }
 
-        /* Allocate evaluation stack */
-        let mut eval_stack = vec::Vec::with_capacity(cfg.successors.len());
-        eval_stack.push(BasicBlock::ENTRY.get_id());
+            visited.insert(basic_block);
 
-        /* Perfom DFS */
-        let mut in_order_num = 0;
-        while let Some(basic_block) = eval_stack.pop() {
-            /* Update result of DFS */
-            list.push(basic_block.clone());
-            table.insert(basic_block.clone(), in_order_num);
-
-            log::trace!(
-                "Assigned in-order number of DFS to {}: {}",
-                basic_block,
-                in_order_num
-            );
-
-            /* Increment in-order number */
-            in_order_num += 1;
-
-            /* Add to evaluation stack if necessary */
-            let successors: collections::BTreeSet<_> =
-                cfg.get_successors(basic_block.clone()).collect();
-            for successor in successors.iter().rev() {
-                if !table.contains_key(*successor) {
-                    eval_stack.push((*successor).clone());
+            working_set.push(basic_block);
+            for successsor in cfg.get_successors(basic_block) {
+                if !visited.contains(successsor) {
+                    working_set.push(*successsor);
                 }
             }
         }
+        result.reverse();
+        let list = result;
+        let table: BTreeMap<_, _> = list.iter().enumerate().map(|(i, bb)| (*bb, i)).collect();
 
         /* Create final result */
-        let dfs = DFS { list, table };
-        jit.dfs.insert(function.get_idx(), dfs);
+        let dfn = DFN { list, table };
+        jit.dfn.insert(function.get_idx(), dfn);
 
         Ok(target)
     }

@@ -2,7 +2,7 @@
 
 # Compiler options
 CC=clang
-CFLAGS=-mno-mmx -mno-sse -mno-sse2
+CFLAGS=-mno-mmx -mno-sse -mno-sse2 -fno-inline
 
 C_SRCS = \
 	main_128_byte_reg \

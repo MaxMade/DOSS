@@ -3290,8 +3290,42 @@ impl<A: Allocator> GenericAssembler<A> {
                 let modrm = ModRM::new(Mod::Direct as u8, 7, rm as u8);
                 state.add(&[u8::from(modrm)]);
             }
+            (Operand::Immediate(src), Operand::Register(dst)) => {
+                // Resolve register
+                let (rm, rex, prefix) = self.assemble_register(dst, false, false, true);
+
+                // Write prefix (if any)
+                if let Some(prefix) = prefix {
+                    state.add(&[prefix as u8]);
+                }
+
+                // Write REX (if any)
+                if let Some(rex) = rex {
+                    state.add(&[u8::from(rex)]);
+                }
+
+                // Write opcode
+                let opcode = if size == 1 { 0xC0 } else { 0xC1 };
+                state.add(&[opcode]);
+
+                let modrm = ModRM::new(Mod::Direct as u8, 7, rm as u8);
+                state.add(&[u8::from(modrm)]);
+
+                // Write immediate
+                match src {
+                    Immediate::Immediate8(src) => state.add(&src.to_le_bytes()),
+                    Immediate::Immediate16(src) => {
+                        state.add(&i8::try_from(*src).unwrap().to_le_bytes())
+                    }
+                    Immediate::Immediate32(src) => {
+                        state.add(&i8::try_from(*src).unwrap().to_le_bytes())
+                    }
+                    Immediate::Immediate64(src) => {
+                        state.add(&i8::try_from(*src).unwrap().to_le_bytes())
+                    }
+                }
+            }
             (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
-            (Operand::Immediate(_), Operand::Register(_)) => todo!(),
             (Operand::Register(_), Operand::Memory(_)) => todo!(),
             (Operand::Memory(_), Operand::Register(_)) => todo!(),
             _ => panic!(

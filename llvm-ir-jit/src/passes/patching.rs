@@ -3,11 +3,7 @@
 use core::fmt::Display;
 
 use alloc::collections::VecDeque;
-use alloc::vec::Vec;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
-use crate::jit::JITCompiler;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::position::Position;
@@ -156,11 +152,7 @@ impl Patching {
     /// will be updated as well (e.g. the information of the
     /// [`LifetimePass`](crate::passes::analysis::lifetime::LifetimePass) will be updated and,
     /// thus, will remain valid).
-    pub fn apply_updates<Alloc: Allocator, Asm: Assembler<Alloc>>(
-        &mut self,
-        jit: &mut JITCompiler<Alloc, Asm>,
-        function: &mut Function,
-    ) {
+    pub fn apply_updates(&mut self, function: &mut Function) {
         // Sort updates stably
         self.updates
             .make_contiguous()
@@ -173,7 +165,6 @@ impl Patching {
         let function_idx = function.get_idx();
         let mut offset = 0isize;
         let mut prior_position: Option<Position> = None;
-        let mut applied_updates = Vec::new();
         while let Some(update) = self.updates.pop_front() {
             let position = update.get_position();
 
@@ -225,80 +216,6 @@ impl Patching {
 
             // Update prior position
             prior_position = Some(position);
-
-            // Mark update as applied
-            applied_updates.push(update);
-        }
-
-        // Re-add updates
-        assert!(
-            self.updates.is_empty(),
-            "Expected empty set, got {:?}",
-            self.updates
-        );
-        self.updates = VecDeque::from(applied_updates);
-
-        // Sort updates stably (again)
-        self.updates
-            .make_contiguous()
-            .sort_by(|a, b| a.get_position().cmp(&b.get_position()));
-
-        //
-        // Try to update lifetime analysis results
-        //
-        if let Some(lifetimes) = jit.lifetimes.get_mut(&function.get_idx()) {
-            // Iterate over all lifetimes
-            let mut updated_lifetimes = Vec::new();
-            while let Some(mut lifetime) = lifetimes.remove_lifetime() {
-                // Iterate over ranges
-                for range in lifetime.ranges_mut() {
-                    // Check if ranges correlates with update
-                    for update in self.updates.iter() {
-                        let shift = match update {
-                            Update::Removal(_) => -1isize,
-                            Update::Insertion(_) => 1isize,
-                            Update::Replacement(_) => 0isize,
-                        };
-
-                        let from_position = range.get_from();
-                        let update_position = update.get_position();
-                        if from_position.basic_block() == update_position.basic_block() {
-                            if update_position.instruction() <= from_position.instruction() {
-                                let new_from_position = from_position + shift;
-                                log::trace!(
-                                    "Updates 'from' lifetime analysis result: {} => {} (due to {})",
-                                    from_position,
-                                    new_from_position,
-                                    update
-                                );
-                                range.set_from(new_from_position);
-                            }
-                        }
-
-                        let to_position = range.get_to();
-                        let update_position = update.get_position();
-                        if to_position.basic_block() == update_position.basic_block() {
-                            if update_position.instruction() <= to_position.instruction() {
-                                let new_to_position = to_position + shift;
-                                log::trace!(
-                                    "Updates 'to' lifetime analysis result: {} => {} (due to {})",
-                                    to_position,
-                                    new_to_position,
-                                    update
-                                );
-                                range.set_to(new_to_position);
-                            }
-                        }
-                    }
-                }
-
-                updated_lifetimes.push(lifetime);
-            }
-
-            // Re-add lifetime information
-            for updated_lifetime in updated_lifetimes.into_iter() {
-                lifetimes.add_lifetime(updated_lifetime);
-            }
         }
 
         // Update position

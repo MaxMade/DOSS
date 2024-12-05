@@ -4,6 +4,7 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::slice::Iter;
+use core::slice::IterMut;
 
 use crate::debug::location::Location;
 use crate::lowered::instruction::InstructionIndex;
@@ -62,6 +63,11 @@ impl Phi {
     /// Get source [`Operand`]s.
     pub fn get_srcs(&self) -> Iter<'_, (Label, Operand)> {
         self.srcs.iter()
+    }
+
+    /// Get mutable source [`Operand`]s.
+    pub fn get_srcs_mut(&mut self) -> IterMut<'_, (Label, Operand)> {
+        self.srcs.iter_mut()
     }
 
     /// Set source [`Operand`]s.

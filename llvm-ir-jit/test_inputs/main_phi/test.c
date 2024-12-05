@@ -1,9 +1,14 @@
 #include <stdlib.h>
+#include <stdbool.h>
 
-int main (int argc, char *argv[])
+int main(int argc, char *argv[])
 {
-	int l = 1;
-	int r = 0;
+	if (argc < 3) {
+		return -1;
+	}
 
-	return l || r;
+	bool r = argv[1][0] == 'a';
+	bool l = argv[2][0] == 'b';
+
+	return r || l;
 }
