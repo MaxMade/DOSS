@@ -64,8 +64,8 @@ struct Cli {
     dump_cfgs: Option<String>,
 
     /// Dump result of depth-first search
-    #[clap(long, value_parser, value_name = "dump-dfs")]
-    dump_dfs: Option<String>,
+    #[clap(long, value_parser, value_name = "dump-dfn")]
+    dump_dfn: Option<String>,
 
     /// Dump result of lifetime analysis
     #[clap(long, value_parser, value_name = "dump-lifetimes")]
@@ -251,8 +251,8 @@ fn main() -> process::ExitCode {
         jit.dump_cfgs(&mut file);
     }
 
-    // Dump DFS (if necessary)
-    if let Some(file_name) = cli.dump_dfs {
+    // Dump DFN (if necessary)
+    if let Some(file_name) = cli.dump_dfn {
         let file = match OpenOptions::new()
             .read(true)
             .write(true)
@@ -267,7 +267,7 @@ fn main() -> process::ExitCode {
             }
         };
         let mut file = WriteAdapter(file);
-        jit.dump_dfs(&mut file);
+        jit.dump_dfn(&mut file);
     }
 
     // Dump DOM (if necessary)

@@ -10,7 +10,6 @@ use core::marker::PhantomData;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
-use crate::lowered::basic_block::BasicBlock;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::operand::Operand;
@@ -194,12 +193,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
                 }
 
                 Some(Instruction::Ret(_)) => {
-                    log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
-                    cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
+                    log::trace!("{} -> {}", from_bb_id, BasicBlockID::EXIT);
+                    cfg.add_edge(from_bb_id, BasicBlockID::EXIT);
                 }
                 Some(Instruction::Unreachable(_)) => {
-                    log::trace!("{} -> {}", from_bb_id, BasicBlock::EXIT.get_id());
-                    cfg.add_edge(from_bb_id, BasicBlock::EXIT.get_id());
+                    log::trace!("{} -> {}", from_bb_id, BasicBlockID::EXIT);
+                    cfg.add_edge(from_bb_id, BasicBlockID::EXIT);
                 }
                 Some(instr) => panic!(
                     "Expected terminator as last instruction of a basic block (Got: {})",
@@ -210,17 +209,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
         }
 
         if let Some(bb) = function.regular_basic_blocks().next() {
-            log::trace!("{} -> {}", BasicBlock::ENTRY.get_id(), bb.get_id());
-            cfg.add_edge(BasicBlock::ENTRY.get_id(), bb.get_id());
+            log::trace!("{} -> {}", BasicBlockID::ENTRY, bb.get_id());
+            cfg.add_edge(BasicBlockID::ENTRY, bb.get_id());
         }
 
         // Add mandatory edge from ENTRY to EXIT
-        log::trace!(
-            "{} -> {}",
-            BasicBlock::ENTRY.get_id(),
-            BasicBlock::EXIT.get_id()
-        );
-        cfg.add_edge(BasicBlock::ENTRY.get_id(), BasicBlock::EXIT.get_id());
+        log::trace!("{} -> {}", BasicBlockID::ENTRY, BasicBlockID::EXIT);
+        cfg.add_edge(BasicBlockID::ENTRY, BasicBlockID::EXIT);
 
         // Add CFG to JIT
         jit.cfgs.insert(function.get_idx(), cfg);

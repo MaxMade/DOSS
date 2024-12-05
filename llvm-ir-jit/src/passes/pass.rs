@@ -86,7 +86,7 @@ pub enum PassIdentifier {
     /// Analysis to eliminate dead code.
     DCE,
     /// Analysis pass to perform Depth-First-Search.
-    DFS,
+    DFN,
     /// Analysis pass to construct Dominator Tree.
     DOM,
     /// Analysis pass to find definition and uses.
@@ -113,7 +113,7 @@ impl Display for PassIdentifier {
             PassIdentifier::PostSimplification => write!(f, "Post-Simplications"),
             PassIdentifier::CFG => write!(f, "Control-Flow Graph Analysis"),
             PassIdentifier::DCE => write!(f, "Dead Code Elimination"),
-            PassIdentifier::DFS => write!(f, "Depth-First-Search"),
+            PassIdentifier::DFN => write!(f, "Depth-First Numbering"),
             PassIdentifier::DOM => write!(f, "Dominator Analysis"),
             PassIdentifier::DefUses => write!(f, "Definition/Uses Analysis"),
             PassIdentifier::Loops => write!(f, "Loops Analysis"),

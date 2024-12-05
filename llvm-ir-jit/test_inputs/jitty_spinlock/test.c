@@ -3,7 +3,7 @@
 typedef long __attribute__((aligned(64))) lock_t;
 
 static lock_t global_lock = 0;
-static int counter = 0;
+static volatile int counter = 0;
 
 static void lock_init(lock_t *lock) {
 	lock = 0;

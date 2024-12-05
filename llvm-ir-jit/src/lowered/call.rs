@@ -9,6 +9,7 @@ use crate::debug::location::Location;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
+use crate::lowered::operand::PhysicalRegister;
 
 /// `CALL` instructions
 #[derive(Debug, Clone)]
@@ -23,6 +24,9 @@ pub struct Call {
 
     // (Optional) destination operand
     dst: Option<Operand>,
+
+    // List of used caller saved registers
+    used_caller_saved_regs: Vec<PhysicalRegister>,
 
     debug_loc: Option<Location>,
 }
@@ -58,6 +62,7 @@ impl Call {
             target,
             parameters: Vec::from_iter(parameters),
             dst,
+            used_caller_saved_regs: Vec::new(),
             debug_loc: None,
         }
     }
@@ -91,6 +96,20 @@ impl Call {
     /// Set destination [`Operand`].
     pub fn set_dst(&mut self, dst: Option<Operand>) {
         self.dst = dst;
+    }
+
+    /// Get an [`Iterator`] over all active caller-saved [`PhysicalRegister`]s.
+    pub fn used_caller_saved_regs(&self) -> Iter<PhysicalRegister> {
+        self.used_caller_saved_regs.iter()
+    }
+
+    /// Get an [`Iterator`] over all active caller-saved [`PhysicalRegister`]s.
+    pub fn set_used_caller_saved_regs<Iter: Iterator<Item = PhysicalRegister>>(
+        &mut self,
+        phys_regs: Iter,
+    ) {
+        self.used_caller_saved_regs.clear();
+        self.used_caller_saved_regs.extend(phys_regs);
     }
 }
 

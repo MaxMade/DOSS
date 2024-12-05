@@ -14,6 +14,7 @@ use crate::jit::JITCompiler;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::VirtualRegister;
+use crate::lowered::operand::VirtualRegisterIndirect;
 use crate::lowered::position::Position;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -37,7 +38,7 @@ impl DefinitionUses {
     }
 
     /// Get [`Position`] for definition of `virt_reg`.
-    pub fn get_defintions(&self, virt_reg: &VirtualRegister) -> &Position {
+    pub fn get_defintion(&self, virt_reg: &VirtualRegister) -> &Position {
         self.definition.get(virt_reg).unwrap()
     }
 
@@ -51,7 +52,19 @@ impl DefinitionUses {
     }
 
     fn insert_definition(&mut self, virt_reg: VirtualRegister, position: Position) {
-        self.definition.insert(virt_reg.clone(), position);
+        let mut position = position;
+        match self.definition.get_mut(&virt_reg) {
+            Some(other) => {
+                assert!(other.basic_block() == position.basic_block());
+                if position < *other {
+                    core::mem::swap(other, &mut position);
+                }
+                self.insert_use(virt_reg, position);
+            }
+            None => {
+                self.definition.insert(virt_reg.clone(), position);
+            }
+        };
     }
 
     fn insert_use(&mut self, virt_reg: VirtualRegister, position: Position) {
@@ -129,19 +142,62 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
         let function_idx = function.get_idx();
         for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
+
+            for phi in basic_block.phi() {
+                let position = basic_block.first_position();
+                phi.for_each_output_operand(|operand: &Operand| {
+                    match operand {
+                        Operand::VirtualRegister(virt_reg) => {
+                            def_uses.insert_definition(virt_reg.clone(), position);
+                        }
+                        Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                            def_uses.insert_definition(virt_reg_a.clone(), position);
+                            def_uses.insert_definition(virt_reg_b.clone(), position);
+                        }
+                        _ => { /* Nothing to do here! */ }
+                    }
+                });
+            }
+
             for instruction in basic_block.instructions() {
                 let instruction_idx = instruction.get_idx();
                 let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-                instruction.for_each_output_operand(|operand| {
-                    if let Operand::VirtualRegister(virt_reg) = operand {
-                        def_uses.insert_definition(virt_reg.clone(), position.clone());
+                instruction.for_each_output_operand(|operand: &Operand| {
+                    match operand {
+                        Operand::VirtualRegister(virt_reg) => {
+                            def_uses.insert_definition(virt_reg.clone(), position);
+                        }
+                        Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                            def_uses.insert_definition(virt_reg_a.clone(), position);
+                            def_uses.insert_definition(virt_reg_b.clone(), position);
+                        }
+                        Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                            virt_reg,
+                            ..
+                        }) => {
+                            def_uses.insert_use(virt_reg.clone(), position);
+                        }
+                        _ => { /* Nothing to do here! */ }
                     }
                 });
 
-                instruction.for_each_input_operand(|operand| {
-                    if let Operand::VirtualRegister(virt_reg) = operand {
-                        def_uses.insert_use(virt_reg.clone(), position.clone());
+                instruction.for_each_input_operand(|operand: &Operand| {
+                    match operand {
+                        Operand::VirtualRegister(virt_reg) => {
+                            def_uses.insert_use(virt_reg.clone(), position);
+                        }
+                        Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
+                            def_uses.insert_use(virt_reg_a.clone(), position);
+                            def_uses.insert_use(virt_reg_b.clone(), position);
+                        }
+                        Operand::VirtualRegisterIndirect(VirtualRegisterIndirect {
+                            virt_reg,
+                            ..
+                        }) => {
+                            def_uses.insert_use(virt_reg.clone(), position);
+                        }
+                        _ => { /* Nothing to do here! */ }
                     }
                 });
             }

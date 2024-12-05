@@ -20,7 +20,7 @@ pub struct BasicBlockID(isize);
 
 impl BasicBlockID {
     const RAW_ENTRY_BASIC_BLOCK_ID: isize = -1;
-    const RAW_EXIT_BASIC_BLOCK_ID: isize = -2;
+    const RAW_EXIT_BASIC_BLOCK_ID: isize = isize::MAX;
 
     /// Entry basic block ID.
     pub const ENTRY: Self = BasicBlockID(Self::RAW_ENTRY_BASIC_BLOCK_ID);
@@ -32,7 +32,7 @@ impl BasicBlockID {
     pub const MIN: Self = BasicBlockID(0);
 
     /// Maximal (regular) [`BasicBlockID`]
-    pub const MAX: Self = BasicBlockID(isize::MAX);
+    pub const MAX: Self = BasicBlockID(isize::MAX - 1);
 
     /// Create a new (regular) [`BasicBlockID`]
     pub fn new(id: usize) -> Self {
@@ -60,7 +60,7 @@ impl Display for BasicBlockID {
             return write!(f, "EXIT");
         }
 
-        write!(f, "BasicBlock{}", self.0)
+        write!(f, "BasicBlockID({})", self.0)
     }
 }
 
@@ -84,19 +84,32 @@ pub struct BasicBlock {
 }
 
 impl BasicBlock {
-    /// Entry basic block.
-    pub const ENTRY: BasicBlock = BasicBlock {
-        id: BasicBlockID::ENTRY,
-        function: FunctionIndex::new(usize::MAX),
-        label: Label::new(usize::MAX),
-        instructions: Vec::new(),
-        phi_functions: Vec::new(),
-    };
+    /// Create `ENTRY` [`BasicBlock`].
+    pub const fn entry(function: FunctionIndex, label: Label) -> BasicBlock {
+        BasicBlock {
+            id: BasicBlockID::ENTRY,
+            function,
+            label,
+            instructions: Vec::new(),
+            phi_functions: Vec::new(),
+        }
+    }
+
+    /// Create `EXIT` [`BasicBlock`].
+    pub const fn exit(function: FunctionIndex, label: Label) -> BasicBlock {
+        BasicBlock {
+            id: BasicBlockID::EXIT,
+            function,
+            label,
+            instructions: Vec::new(),
+            phi_functions: Vec::new(),
+        }
+    }
 
     /// Entry basic block.
     pub const EXIT: BasicBlock = BasicBlock {
         id: BasicBlockID::EXIT,
-        function: FunctionIndex::new(usize::MAX),
+        function: FunctionIndex::MAX,
         label: Label::new(usize::MAX),
         instructions: Vec::new(),
         phi_functions: Vec::new(),

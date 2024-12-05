@@ -6,7 +6,7 @@ typedef struct {
 }  lock_t;
 
 static lock_t global_lock;
-static int counter = 0;
+static volatile int counter = 0;
 
 static void lock_init(lock_t *lock) {
 	lock->serving = 0;

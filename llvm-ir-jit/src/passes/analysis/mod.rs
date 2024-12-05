@@ -2,7 +2,7 @@
 
 pub mod cfg;
 pub mod def_use;
-pub mod dfs;
+pub mod dfn;
 pub mod dom;
 pub mod lifetime;
 pub mod loops;
