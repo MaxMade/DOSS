@@ -2,8 +2,9 @@
 
 use core::marker::PhantomData;
 
+use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::BTreeMap;
-use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
 
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
@@ -18,6 +19,7 @@ use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::position::Position;
+use crate::passes::analysis::cfg::CFG;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -37,37 +39,6 @@ pub struct CallingConventionPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
 }
 
 impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> {
-    const RET_VAL_REGS: [PhysicalRegister; 2] = [PhysicalRegister::RAX, PhysicalRegister::RDX];
-
-    const PARAM_REGS: [PhysicalRegister; 6] = [
-        PhysicalRegister::RDI,
-        PhysicalRegister::RSI,
-        PhysicalRegister::RDX,
-        PhysicalRegister::RCX,
-        PhysicalRegister::R8,
-        PhysicalRegister::R9,
-    ];
-
-    const CALLER_SAVED_REGS: [PhysicalRegister; 9] = [
-        PhysicalRegister::RAX,
-        PhysicalRegister::RDI,
-        PhysicalRegister::RSI,
-        PhysicalRegister::RDX,
-        PhysicalRegister::RCX,
-        PhysicalRegister::R8,
-        PhysicalRegister::R9,
-        PhysicalRegister::R10,
-        PhysicalRegister::R11,
-    ];
-
-    const CALLEE_SAVED_REGS: [PhysicalRegister; 5] = [
-        PhysicalRegister::RBX,
-        PhysicalRegister::R12,
-        PhysicalRegister::R13,
-        PhysicalRegister::R14,
-        PhysicalRegister::R15,
-    ];
-
     /// Create a new instance of [`CallingConventionPass`]
     pub fn new() -> Self {
         Self {
@@ -78,45 +49,35 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         }
     }
 
+    fn is_internal(function: &Function) -> bool {
+        let identifier = function.identifier();
+        if identifier.starts_with("llvm.lifetime")
+            || identifier.starts_with("llvm.va")
+            || identifier.starts_with("llvm.dbg")
+        {
+            return true;
+        }
+
+        return false;
+    }
+
     fn save_callee_saved_regs(
         &mut self,
-        jit: &mut JITCompiler<Alloc, Asm>,
         function: &mut Function,
+        cfg: &CFG,
     ) -> BTreeMap<PhysicalRegister, LocalVariable> {
-        // Step 1: Identify all used callee-saved registers
-        let mut used_callee_saved_regs = BTreeMap::from_iter(
-            Self::CALLEE_SAVED_REGS
-                .iter()
-                .cloned()
-                .map(|reg| (reg, false)),
-        );
-        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
-        let lifetimes = jit.lifetimes.get(&function.get_idx()).unwrap();
-
-        for lifetime in lifetimes.lifetimes() {
-            let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(arch::WORD_SIZE);
-            for callee_saved_reg in Self::CALLEE_SAVED_REGS {
-                if callee_saved_reg == phys_reg {
-                    used_callee_saved_regs.insert(phys_reg, true);
-                    break;
-                }
-            }
-        }
-
-        // Step 2: Allocate spill slots for all used callee-saved registers
+        let callee_saved_registers: Vec<_> = function
+            .used_callee_saved_regs()
+            .map(|phys_reg| phys_reg.resize(arch::WORD_SIZE))
+            .collect();
         let mut spill_slots = BTreeMap::new();
-        for (phys_reg, used) in used_callee_saved_regs.iter() {
-            // Skip unused registers
-            if !used {
-                continue;
-            }
-
-            let spill_slot =
-                function.allocate_symbol(arch::WORD_SIZE as u32, arch::WORD_SIZE as u32);
-            spill_slots.insert(*phys_reg, spill_slot);
+        for phys_reg in callee_saved_registers {
+            spill_slots.insert(
+                phys_reg,
+                self.spill_slots.get_or_create_phys(function, &phys_reg),
+            );
         }
 
-        // Step 3: Save used callee-saved registers
         for basic_block_id in cfg.get_successors(basic_block::BasicBlockID::ENTRY) {
             // Skip ENTRY/EXIT
             if basic_block_id.is_entry() || basic_block_id.is_exit() {
@@ -125,19 +86,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
             let basic_block = function.basic_block_by_id(*basic_block_id);
             let position = basic_block.first_position() + 1isize;
 
-            for (phys_reg, used) in used_callee_saved_regs.iter() {
-                // Skip unused registers
-                if !used {
-                    continue;
-                }
-
-                let spill_slot = spill_slots.get(phys_reg).unwrap();
+            for (phys_reg, spill_slot) in spill_slots.iter() {
                 let instruction = Instruction::Mov(Mov::new(
                     Operand::PhysicalRegister(*phys_reg),
                     Operand::LocalVariable(spill_slot.clone()),
                 ));
                 let update = Update::Insertion(Insertion::new(position, instruction));
-                log::trace!("Save used callee-saved register: {}", update);
                 self.patching.add_update(update);
             }
         }
@@ -147,12 +101,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn restore_callee_saved_regs(
         &mut self,
-        jit: &mut JITCompiler<Alloc, Asm>,
         function: &mut Function,
+        cfg: &CFG,
         callee_saved_regs: BTreeMap<PhysicalRegister, LocalVariable>,
     ) {
-        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
-
         // Step 1: Restore used callee-saved registers
         for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
             // Skip ENTRY/EXIT
@@ -161,56 +113,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
             }
             let basic_block = function.basic_block_by_id(*basic_block_id);
 
-            if let Some(Instruction::Ret(ret)) = basic_block.terminator() {
+            if let Some(Instruction::Ret(_)) = basic_block.terminator() {
                 let position = basic_block.last_position();
-
-                match ret.get_src() {
-                    None => { /* Nothing to do here! */ }
-                    Some(Operand::Immediate(immediate)) => {
-                        let instruction = Instruction::Mov(Mov::new(
-                            Operand::Immediate(*immediate),
-                            Operand::PhysicalRegister(
-                                Self::RET_VAL_REGS[0].resize(immediate.size()),
-                            ),
-                        ));
-                        let update = Update::Insertion(Insertion::new(position, instruction));
-                        log::trace!("Store return value register: {}", update);
-                        self.patching.add_update(update);
-                    }
-                    Some(Operand::PhysicalRegister(phys_reg)) => {
-                        let instruction = Instruction::Mov(Mov::new(
-                            Operand::PhysicalRegister(*phys_reg),
-                            Operand::PhysicalRegister(
-                                Self::RET_VAL_REGS[0].resize(phys_reg.size()),
-                            ),
-                        ));
-                        let update = Update::Insertion(Insertion::new(position, instruction));
-                        log::trace!("Store return value register: {}", update);
-                        self.patching.add_update(update);
-                    }
-                    Some(Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b)) => {
-                        let instruction = Instruction::Mov(Mov::new(
-                            Operand::PhysicalRegister(*phys_reg_a),
-                            Operand::PhysicalRegister(
-                                Self::RET_VAL_REGS[0].resize(phys_reg_a.size()),
-                            ),
-                        ));
-                        let update = Update::Insertion(Insertion::new(position, instruction));
-                        log::trace!("Store return value register: {} (Part 1)", update);
-                        self.patching.add_update(update);
-
-                        let instruction = Instruction::Mov(Mov::new(
-                            Operand::PhysicalRegister(*phys_reg_b),
-                            Operand::PhysicalRegister(
-                                Self::RET_VAL_REGS[1].resize(phys_reg_b.size()),
-                            ),
-                        ));
-                        let update = Update::Insertion(Insertion::new(position, instruction));
-                        log::trace!("Store return value register: {} (Part 2)", update);
-                        self.patching.add_update(update);
-                    }
-                    _ => panic!(),
-                }
 
                 for (phys_reg, spill_slot) in callee_saved_regs.iter() {
                     let instruction = Instruction::Mov(Mov::new(
@@ -218,7 +122,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         Operand::PhysicalRegister(*phys_reg),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
-                    log::trace!("Restore used callee-saved register: {}", update);
                     self.patching.add_update(update);
                 }
             }
@@ -227,152 +130,119 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn save_restore_caller_saved_regs(
         &mut self,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &JITCompiler<Alloc, Asm>,
         function: &mut Function,
     ) {
+        let mut caller_saved_registers = BTreeSet::new();
+        for basic_block in function.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                if let Instruction::Call(call) = instruction {
+                    if let Operand::Function(taget_function_index) = call.get_target() {
+                        if let Some(target_function) =
+                            jit.lowered_functions.get(&taget_function_index)
+                        {
+                            if Self::is_internal(target_function) {
+                                // Skip: Internal functions
+                                continue;
+                            }
+                        }
+                    }
+                    caller_saved_registers.extend(
+                        call.used_caller_saved_regs()
+                            .map(|phys_reg| phys_reg.resize(arch::WORD_SIZE)),
+                    );
+                }
+            }
+        }
+
+        for phys_reg in caller_saved_registers {
+            self.spill_slots.get_or_create_phys(function, &phys_reg);
+        }
+
         let function_idx = function.get_idx();
-        let lifetimes = jit.lifetimes.get(&function_idx).unwrap();
-
-        // Step 1: Identify all used caller-saved registers
-        let mut used_caller_saved_regs: BTreeMap<Position, BTreeSet<PhysicalRegister>> =
-            BTreeMap::new();
-        let mut insert_phys_reg_for_pos = |position: Position, phys_reg: PhysicalRegister| {
-            let phys_reg = phys_reg.resize(arch::WORD_SIZE);
-            match used_caller_saved_regs.get_mut(&position) {
-                Some(caller_saved_regs) => {
-                    caller_saved_regs.insert(phys_reg);
-                }
-                None => {
-                    let mut caller_saved_regs = BTreeSet::new();
-                    caller_saved_regs.insert(phys_reg);
-                    used_caller_saved_regs.insert(position, caller_saved_regs);
-                }
-            };
-        };
-        for basic_block in function.regular_basic_blocks() {
+        for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
 
             for instruction in basic_block.instructions() {
-                let instruction_idx = instruction.get_idx();
-
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::Function(taget_function_index) = call.get_target() {
-                        if let Some(target_function) =
-                            jit.lowered_functions.get(&taget_function_index)
-                        {
-                            let identifier = target_function.identifier();
-                            if identifier.starts_with("llvm.lifetime")
-                                || identifier.starts_with("llvm.va")
-                                || identifier.starts_with("llvm.dbg")
+                    for phys_reg in call.used_caller_saved_regs() {
+                        if let Operand::Function(taget_function_index) = call.get_target() {
+                            if let Some(target_function) =
+                                jit.lowered_functions.get(&taget_function_index)
                             {
-                                // Skip: Internal functions
-                                continue;
+                                if Self::is_internal(target_function) {
+                                    // Skip: Internal functions
+                                    continue;
+                                }
                             }
                         }
-                    }
+                        let spill_slot = self.spill_slots.get_phys(function, phys_reg).unwrap();
+                        let instruction_idx = instruction.get_idx();
+                        let position = Position::new(function_idx, basic_block_id, instruction_idx);
 
-                    let num_params = call.get_parameters().len();
-                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::PhysicalRegister(*phys_reg),
+                            Operand::LocalVariable(spill_slot.clone()),
+                        ));
+                        let update = Update::Insertion(Insertion::new(position, instruction));
+                        self.patching.add_update(update);
 
-                    for lifetime in lifetimes.lifetimes() {
-                        let phys_reg = lifetime.try_get_phys_reg().unwrap().resize(arch::WORD_SIZE);
-
-                        // Skip return value
-                        match call.get_dst() {
-                            Some(Operand::PhysicalRegister(dst))
-                                if PhysicalRegister::in_group(phys_reg, *dst) =>
-                            {
-                                continue
-                            }
-                            Some(Operand::PhysicalRegisterPair(dst_a, dst_b))
-                                if PhysicalRegister::in_group(phys_reg, *dst_a)
-                                    || PhysicalRegister::in_group(phys_reg, *dst_b) =>
-                            {
-                                continue
-                            }
-                            _ => { /* Nothing to do here! */ }
-                        }
-
-                        // Skip parameters
-                        if Self::PARAM_REGS[0..num_params]
-                            .iter()
-                            .any(|param| PhysicalRegister::in_group(*param, phys_reg))
-                        {
-                            continue;
-                        }
-
-                        for caller_saved_reg in Self::CALLER_SAVED_REGS {
-                            if PhysicalRegister::in_group(phys_reg, caller_saved_reg) {
-                                insert_phys_reg_for_pos(position, caller_saved_reg);
-                                break;
-                            }
-                        }
+                        let instruction = Instruction::Mov(Mov::new(
+                            Operand::LocalVariable(spill_slot.clone()),
+                            Operand::PhysicalRegister(*phys_reg),
+                        ));
+                        let update =
+                            Update::Insertion(Insertion::new(position + 1usize, instruction));
+                        self.patching.add_update(update);
                     }
                 }
             }
         }
+    }
 
-        // Step 2: Allocate spill slots for all used caller-saved registers
-        for phys_regs in used_caller_saved_regs.values() {
-            for phys_reg in phys_regs {
-                self.spill_slots.get_or_create(function, *phys_reg);
+    fn add_return(&mut self, function: &mut Function, cfg: &CFG) {
+        for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
+            // Skip ENTRY/EXIT
+            if basic_block_id.is_entry() || basic_block_id.is_exit() {
+                continue;
             }
-        }
+            let basic_block = function.basic_block_by_id(*basic_block_id);
 
-        // Step 3: Actual magic!
-        for basic_block in function.regular_basic_blocks() {
-            let basic_block_id = basic_block.get_id();
+            if let Some(Instruction::Ret(ret)) = basic_block.terminator() {
+                let operand = match ret.get_src() {
+                    Some(operand) => operand,
+                    None => continue,
+                };
 
-            for instruction in basic_block.instructions() {
-                let instruction_idx = instruction.get_idx();
+                match operand {
+                    Operand::Immediate(_) | Operand::Null(_) => operand,
 
-                if let Instruction::Call(call) = instruction {
-                    if let Operand::Function(taget_function_index) = call.get_target() {
-                        if let Some(target_function) =
-                            jit.lowered_functions.get(&taget_function_index)
-                        {
-                            let identifier = target_function.identifier();
-                            if identifier.starts_with("llvm.lifetime")
-                                || identifier.starts_with("llvm.va")
-                                || identifier.starts_with("llvm.dbg")
-                            {
-                                // Skip: Internal functions
-                                continue;
-                            }
-                        }
+                    Operand::VirtualRegister(_)
+                    | Operand::VirtualRegisterPair(..)
+                    | Operand::VirtualRegisterIndirect(_) => {
+                        panic!("Unexpected virtual register in RET instruction");
                     }
 
-                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
-
-                    // Step 3.1: Save used caller-saved registers
-                    if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
-                        for phys_reg in phys_regs.iter() {
-                            let spill_slot = self.spill_slots.get(function, *phys_reg).unwrap();
-                            let instruction = Instruction::Mov(Mov::new(
-                                Operand::PhysicalRegister(*phys_reg),
-                                Operand::LocalVariable(spill_slot.clone()),
-                            ));
-                            let update = Update::Insertion(Insertion::new(position, instruction));
-                            log::trace!("Save used caller-saved register: {}", update);
-                            self.patching.add_update(update);
-                        }
+                    Operand::PhysicalRegister(_)
+                    | Operand::PhysicalRegisterPair(..)
+                    | Operand::PhysicalRegisterIndirect(_) => {
+                        // Nothing to do here!
+                        continue;
                     }
 
-                    // Step 3.2: Restore used caller-saved registers
-                    if let Some(phys_regs) = used_caller_saved_regs.get(&position) {
-                        for phys_reg in phys_regs.iter() {
-                            let spill_slot = self.spill_slots.get(function, *phys_reg).unwrap();
-                            let instruction = Instruction::Mov(Mov::new(
-                                Operand::LocalVariable(spill_slot.clone()),
-                                Operand::PhysicalRegister(*phys_reg),
-                            ));
-                            let update =
-                                Update::Insertion(Insertion::new(position + 1usize, instruction));
-                            log::trace!("Restore used caller-saved register: {}", update);
-                            self.patching.add_update(update);
-                        }
-                    }
-                }
+                    _ => panic!("Unexpected operand for RET instruction"),
+                };
+
+                let position = basic_block.last_position();
+
+                let instruction = Instruction::Mov(Mov::new(
+                    operand.clone(),
+                    Operand::PhysicalRegister(
+                        PhysicalRegister::RAX.resize(operand.try_size().unwrap()),
+                    ),
+                ));
+                let update = Update::Insertion(Insertion::new(position, instruction));
+                self.patching.add_update(update);
             }
         }
     }
@@ -422,6 +292,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             return Ok(target);
         }
 
+        let cfg = jit.cfgs.get(function_index).unwrap();
         log::debug!(
             "Running {} pass on function '{}'",
             PassIdentifier::CallingConvention,
@@ -433,7 +304,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             "Save callee-saved registers of function '{}'",
             function.identifier()
         );
-        let callee_saved_regs = self.save_callee_saved_regs(jit, &mut function);
+        let callee_saved_regs = self.save_callee_saved_regs(&mut function, cfg);
 
         // Step 2: Save/restore caller-saved registers
         log::trace!(
@@ -447,18 +318,23 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             "Restore callee-saved registers of function '{}'",
             function.identifier()
         );
-        self.restore_callee_saved_regs(jit, &mut function, callee_saved_regs);
+        self.restore_callee_saved_regs(&mut function, cfg, callee_saved_regs);
+
+        log::trace!(
+            "Add return statement of function '{}'",
+            function.identifier()
+        );
+        self.add_return(&mut function, cfg);
 
         // Step 5: Apply updates
         log::trace!("Apply updates to finialize calling convention pass");
-        self.patching.apply_updates(jit, &mut function);
+        self.patching.apply_updates(&mut function);
 
         // Step 6: Mark function as processed
         jit.lowered_functions.insert(function);
 
         // Reset internal function-related state
-        self.patching = Patching::new();
-        self.spill_slots = SpillSlots::new();
+        self.spill_slots.clear();
 
         Ok(target)
     }

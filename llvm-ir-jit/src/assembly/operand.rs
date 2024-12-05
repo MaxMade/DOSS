@@ -191,7 +191,7 @@ impl Register {
                 Register::RDX | Register::EDX | Register::DX | Register::DH | Register::DL => {
                     Register::DL
                 }
-                Register::RDI | Register::EDI | Register::DI | Register::DIL => Register::DL,
+                Register::RDI | Register::EDI | Register::DI | Register::DIL => Register::DIL,
                 Register::RSI | Register::ESI | Register::SI | Register::SIL => Register::SIL,
                 Register::RBP | Register::EBP | Register::BP | Register::BPL => Register::BPL,
                 Register::RSP | Register::ESP | Register::SP | Register::SPL => Register::SPL,

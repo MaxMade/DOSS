@@ -135,7 +135,7 @@ impl Loops {
 
     /// Check if Control-flow graph is reducible
     pub fn is_reducible(&self) -> bool {
-        self.retreating_edges == self.back_edges
+        self.retreating_edges.is_subset(&self.back_edges)
     }
 }
 
@@ -166,7 +166,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
             PassIdentifier::Lowering,
             PassIdentifier::CFG,
             PassIdentifier::DCE,
-            PassIdentifier::DFS,
+            PassIdentifier::DFN,
             PassIdentifier::DOM,
         ]
     }
@@ -205,8 +205,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
         // Get CFG
         let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
 
-        // Get DFS numbering
-        let dfs = jit.dfs.get(&function.get_idx()).unwrap();
+        // Get DFN numbering
+        let dfn = jit.dfn.get(&function.get_idx()).unwrap();
 
         // Get DOM
         let dom = jit.doms.get(&function.get_idx()).unwrap();
@@ -218,10 +218,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
         log::trace!("Identify retreating edges");
         for (pred, succs) in cfg.successors.iter() {
             for succ in succs {
-                let dfs_pred = dfs.get_in_order_num(*pred);
-                let dfs_succ = dfs.get_in_order_num(*succ);
+                let dfn_pred = dfn.get_in_order_num(*pred);
+                let dfn_succ = dfn.get_in_order_num(*succ);
 
-                if dfs_succ <= dfs_pred {
+                if dfn_succ <= dfn_pred {
                     let edge = Edge::new(*pred, *succ);
                     log::trace!("Found retreating edge: {}", edge);
                     loops.retreating_edges.insert(edge);
@@ -239,7 +239,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
         }
 
         assert!(
-            loops.retreating_edges == loops.retreating_edges,
+            loops.retreating_edges.is_subset(&loops.back_edges),
             "Function \"{}\" is not reducible!",
             function.identifier()
         );

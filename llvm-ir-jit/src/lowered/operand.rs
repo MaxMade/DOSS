@@ -1325,6 +1325,14 @@ impl VirtualRegister {
     pub fn size(&self) -> usize {
         self.size as usize
     }
+
+    /// Resize [`VirtualRegister`].
+    pub fn resize(&self, size: usize) -> Self {
+        Self {
+            identifier: self.identifier,
+            size: size as _,
+        }
+    }
 }
 
 impl TryFrom<Operand> for VirtualRegister {

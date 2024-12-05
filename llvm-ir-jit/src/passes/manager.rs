@@ -9,7 +9,7 @@ use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
-use crate::passes::analysis::dfs::DFSPass;
+use crate::passes::analysis::dfn::DFNPass;
 use crate::passes::analysis::dom::DomTreePass;
 use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
@@ -128,8 +128,8 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
         let dce_pass = DCEPass::new();
         pass_manager.register_pass(dce_pass);
 
-        let dfs_pass = DFSPass::new();
-        pass_manager.register_pass(dfs_pass);
+        let dfn_pass = DFNPass::new();
+        pass_manager.register_pass(dfn_pass);
 
         let dom_pass = DomTreePass::new();
         pass_manager.register_pass(dom_pass);

@@ -143,7 +143,7 @@ impl InstructionIndex {
 
 impl Display for InstructionIndex {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.0)
+        write!(f, "InstructionIndex({})", self.0)
     }
 }
 

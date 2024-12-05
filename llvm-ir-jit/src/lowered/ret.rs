@@ -21,7 +21,10 @@ impl Display for Ret {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        write!(f, "ret")
+        match &self.operand {
+            Some(operand) => write!(f, "ret (using [{}])", operand),
+            None => write!(f, "ret"),
+        }
     }
 }
 

@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::jit::JITCompiler;
-use crate::lowered::basic_block;
+use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -99,7 +99,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
             }
 
             // Check if reached basic blocks contains entry basic block
-            if !reached_basic_blocks.contains(&basic_block::BasicBlock::ENTRY.get_id()) {
+            if !reached_basic_blocks.contains(&BasicBlockID::ENTRY) {
                 // If not, mark all basic blocks as dead
                 dead_basic_block_ids.extend(reached_basic_blocks.into_iter());
             }

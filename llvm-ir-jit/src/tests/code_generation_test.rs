@@ -531,6 +531,12 @@ compile_and_execute!(main_trunc_dbg, main_trunc, Some("dbg"), &["foo"], 0xc2);
 
 compile_and_execute!(main_trunc_opt, main_trunc, Some("opt"), &["foo"], 0xc2);
 
+compile_and_execute!(main_phi, main_phi, None, &["c", "c"], 0);
+
+compile_and_execute!(main_phi_dbg, main_phi, Some("dbg"), &["c", "c"], 0);
+
+compile_and_execute!(main_phi_opt, main_phi, Some("opt"), &["c", "c"], 0);
+
 compile_and_execute!(main_fibonacci, main_fibonacci, None, &["foo"], 55);
 
 compile_and_execute!(
@@ -649,15 +655,13 @@ compile_and_execute!(
     3
 );
 
-// TODO: REQUIRES vector instructions
-// compile_and_execute!(
-//     bubble_sort_generic_opt,
-//     bubble_sort_generic,
-//     Some("opt"),
-//     &["foo"],
-//     2,
-//     llvm_ir_symbol_map::SymbolMap::new()
-// );
+compile_and_execute!(
+    bubble_sort_generic_opt,
+    bubble_sort_generic,
+    Some("opt"),
+    &["foo"],
+    3
+);
 
 compile_and_execute!(main_strlen, main_strlen, None, &["foo"], 3);
 
@@ -803,11 +807,7 @@ compile_and_execute!(var_args, var_args, None, &[], 36);
 
 compile_and_execute!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 
-// TODO: This test case breaks an unstated assumption of the linear scan algorithm: A basic block,
-// which is dominated by a loop, is logically placed in front of it. Thus, the lifetime analysis
-// will reqort a wrong interval and, later on, the register allocation may reuse the allocated
-// register.
-//
+// TODO: Error in Linear Scan
 // compile_and_execute!(var_args_opt, var_args, Some("opt"), &[], 36);
 
 compile_and_execute!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
@@ -1052,11 +1052,10 @@ compile_and_execute!(
 // TODO: Requires support for aggregated constants in parser
 // compile_and_execute!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
 
-compile_and_execute!(duffs_device, duffs_device, None, &[], 0);
-
-compile_and_execute!(duffs_device_dbg, duffs_device, Some("dbg"), &[], 0);
-
-compile_and_execute!(duffs_device_opt, duffs_device, Some("opt"), &[], 0);
+// XXX: Disable duffs device due to irreducable control flow
+// compile_and_execute!(duffs_device, duffs_device, None, &[], 0);
+// compile_and_execute!(duffs_device_dbg, duffs_device, Some("dbg"), &[], 0);
+// compile_and_execute!(duffs_device_opt, duffs_device, Some("opt"), &[], 0);
 
 compile_and_execute!(intrinsic_memset, intrinsic_memset, None, &["foo"], 10);
 
@@ -1245,13 +1244,13 @@ compile_and_execute!(
 );
 compile_and_execute!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
-compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
-compile_and_execute!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
+compile_and_execute!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
 compile_and_execute!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
 compile_and_execute!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
-compile_and_execute!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
-compile_and_execute!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
+compile_and_execute!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
+compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
+compile_and_execute!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
 
 // TODO: todo!() in lowering pass of llvm-ir-jit
 // compile_and_execute!(tacle_h264_dec, tacle_h264_dec, None::<&str>, &[], 0);

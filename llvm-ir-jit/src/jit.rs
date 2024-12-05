@@ -23,7 +23,7 @@ use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::operand::SymbolID;
 use crate::debug::elf::ELF;
 use crate::debug::state::State as DebugState;
-use crate::lowered::basic_block::BasicBlock;
+use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::function::Function as LirFunction;
 use crate::lowered::function::FunctionIndex as LirFunctionIndex;
 use crate::lowered::instruction::LoweredInstruction;
@@ -31,7 +31,7 @@ use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
 use crate::lowered::position::Position;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::def_use::DefinitionUses;
-use crate::passes::analysis::dfs::DFS;
+use crate::passes::analysis::dfn::DFN;
 use crate::passes::analysis::dom::DomTree;
 use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
@@ -60,8 +60,8 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// CFGs for each function
     pub(crate) cfgs: BTreeMap<LirFunctionIndex, CFG>,
 
-    /// DFSs for each function
-    pub(crate) dfs: BTreeMap<LirFunctionIndex, DFS>,
+    /// DFNs for each function
+    pub(crate) dfn: BTreeMap<LirFunctionIndex, DFN>,
 
     /// DOMs for each function
     pub(crate) doms: BTreeMap<LirFunctionIndex, DomTree>,
@@ -130,7 +130,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             lowered_functions: BTreeSet::new(),
             def_uses: BTreeMap::new(),
             cfgs: BTreeMap::new(),
-            dfs: BTreeMap::new(),
+            dfn: BTreeMap::new(),
             doms: BTreeMap::new(),
             loops: BTreeMap::new(),
             lifetimes: BTreeMap::new(),
@@ -250,11 +250,11 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     }
 
     /// Dump depth-first search results using `Writer` in [dot](https://www.graphviz.org/doc/info/lang.html) format.
-    pub fn dump_dfs<Writer: Write>(&self, writer: &mut Writer) {
+    pub fn dump_dfn<Writer: Write>(&self, writer: &mut Writer) {
         writeln!(writer, "digraph G {{").unwrap();
         for function in &self.lowered_functions {
             let cfg = self.cfgs.get(&function.get_idx()).unwrap();
-            let dfs = self.dfs.get(&function.get_idx()).unwrap();
+            let dfn = self.dfn.get(&function.get_idx()).unwrap();
 
             writeln!(writer, "  subgraph function_{} {{", function.identifier()).unwrap();
             writeln!(writer, "    style=filled;").unwrap();
@@ -263,17 +263,17 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
             writeln!(
                 writer,
-                "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY (DFS: {})\\n{}\"];",
+                "    {}_ENTRY [shape=Mdiamond, label=\"ENTRY (DFN: {})\\n{}\"];",
                 function.identifier(),
-                dfs.get_in_order_num(BasicBlock::ENTRY.get_id()),
+                dfn.get_in_order_num(BasicBlockID::ENTRY),
                 function.identifier()
             )
             .unwrap();
             writeln!(
                 writer,
-                "    {}_EXIT [shape=Msquare, label=\"EXIT (DFS: {})\"];",
+                "    {}_EXIT [shape=Msquare, label=\"EXIT (DFN: {})\"];",
                 function.identifier(),
-                dfs.get_in_order_num(BasicBlock::EXIT.get_id())
+                dfn.get_in_order_num(BasicBlockID::EXIT)
             )
             .unwrap();
             for basic_block in function.regular_basic_blocks() {
@@ -296,11 +296,11 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
                 writeln!(
                     writer,
-                    "    {}_{} [label=\"{} (DFS: {})\\l | {}\\l\"];",
+                    "    {}_{} [label=\"{} (DFN: {})\\l | {}\\l\"];",
                     function.identifier(),
                     basic_block.get_id(),
                     basic_block.get_id(),
-                    dfs.get_in_order_num(basic_block.get_id()),
+                    dfn.get_in_order_num(basic_block.get_id()),
                     instructions.join("\\l")
                 )
                 .unwrap();
@@ -423,13 +423,13 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 
                 // Dump live variables
                 let mut live_operands = Vec::new();
-                for lifetime in lifetimes.lifetimes() {
+                for lifetime in lifetimes.iter() {
                     if lifetime
                         .ranges()
                         .iter()
-                        .any(|range| range.contains(basic_block.first_position()))
+                        .any(|range| range.contains(&basic_block.first_position()))
                     {
-                        live_operands.push(lifetime.get_operand());
+                        live_operands.push(lifetime.get_virtual_register());
                     }
                 }
                 writeln!(
@@ -474,13 +474,13 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                         instruction.get_idx(),
                     );
                     let mut live_operands = Vec::new();
-                    for lifetime in lifetimes.lifetimes() {
+                    for lifetime in lifetimes.iter() {
                         if lifetime
                             .ranges()
                             .iter()
-                            .any(|range| range.contains(position))
+                            .any(|range| range.contains(&position))
                         {
-                            live_operands.push(lifetime.get_operand());
+                            live_operands.push(lifetime.get_virtual_register());
                         }
                     }
                     writeln!(

@@ -74,7 +74,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                     if num_stack_parameters % 2 != 0 {
                         let instruction = Instruction::Sub(Sub::new(
                             Operand::Immediate(Immediate::Imm8(arch::WORD_SIZE as u8)),
-                            Operand::PhysicalRegister(arch::INSTRUCTION_STACK_POINTER),
+                            Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
                         ));
                         let insertion = Insertion::new(position, instruction);
                         self.patching.add_update(Update::Insertion(insertion));
@@ -92,7 +92,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                         Operand::Immediate(Immediate::Imm32(
                             (arch::WORD_SIZE * num_stack_parameters.next_multiple_of(2)) as u32,
                         )),
-                        Operand::PhysicalRegister(arch::INSTRUCTION_STACK_POINTER),
+                        Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
                     ));
                     let insertion = Insertion::new(position + 1usize, instruction);
                     self.patching.add_update(Update::Insertion(insertion));
@@ -222,7 +222,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         self.simplify_jumps(jit, &mut function);
 
         log::trace!("Apply prior updates");
-        self.patching.apply_updates(jit, &mut function);
+        self.patching.apply_updates(&mut function);
 
         log::trace!("Remove now unused virtual registers");
         self.cleanup_stale_virt_regs(&mut function);
