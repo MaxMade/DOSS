@@ -1517,6 +1517,21 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 }
                             }
 
+                            // XXX: Hacky workaround for compiler barrieres
+                            //
+                            // Currently, no optimizations are implemented which alter the order of
+                            // instructions. Thus, all compiler barrieres can be ignored!
+                            if let LLVMOperand::Constant(llvm_constant) = &instruction.func {
+                                if let llvm_ir_parser::bitcode::constant::Constant::Inlineasm { asm_string, constraints_string, ..  } = &*llvm_constant.as_ref() {
+                                    if asm_string == "" {
+                                        if constraints_string == "~{memory},~{dirflag},~{fpsr},~{flags}" {
+                                            log::warn!("Ignoring compiler barrier: {}", instruction.func);
+                                            continue;
+                                        }
+                                    }
+                                }
+                            }
+
                             // Parse operands
                             let (dst, dst_tmp) = match instruction.dst_operand.as_ref(){
                                 Some(dst) => {
