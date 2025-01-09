@@ -423,10 +423,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                     llvm_ir_parser::bitcode::constant::Constant::Aggregate { ty, values } => {
                         self.resolve_static_constant_aggregate(ty.clone(), &values[..])
                     }
+                    llvm_ir_parser::bitcode::constant::Constant::Data { ty, values } => {
+                        self.resolve_static_constant_aggregate(ty.clone(), &values[..])
+                    }
                     llvm_ir_parser::bitcode::constant::Constant::Float { .. } => {
                         panic!("No support for floating-point values")
                     }
-                    _ => todo!("{}", value),
+                    _ => todo!("{:?}", value),
                 },
                 LLVMOperand::Function(function) => {
                     self.resolve_static_function(function.upgrade().unwrap())
