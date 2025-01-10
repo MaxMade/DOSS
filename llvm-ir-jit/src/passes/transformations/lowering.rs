@@ -1727,9 +1727,43 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 lir_function.append_instruction(jmp);
                                 continue;
                             } else if let (Some(condition), Some(true_basic_block_id), Some(false_basic_block_id)) = (instruction.condition.clone(), instruction.if_true_dst_label, instruction.if_false_dst_label) {
-                                let condition = self.resolve_operand(condition, &mut lir_function);
                                 let true_label = basic_block_id_to_label.get_mut(&true_basic_block_id).unwrap().clone();
                                 let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
+                                let condition = match self.resolve_operand(condition, &mut lir_function) {
+                                    LirOperand::Immediate(immediate) => {
+                                        let non_zero = match immediate {
+                                            LirImmediate::Imm8(immediate) => immediate != 0,
+                                            LirImmediate::Imm16(immediate) => immediate != 0,
+                                            LirImmediate::Imm32(immediate) => immediate != 0,
+                                            LirImmediate::Imm64(immediate) => immediate != 0,
+                                        };
+
+                                        if non_zero {
+                                            // Generate jmp instruction
+                                            let mut jmp = LirInstruction::Jmp(LirJmp::new_unconditional(LirOperand::Label(true_label)));
+                                            log::trace!(
+                                                "Lowered '{}' to '{}'",
+                                                instruction,
+                                                jmp
+                                            );
+                                            jmp.set_debug_loc(location.clone());
+                                            lir_function.append_instruction(jmp);
+                                        } else {
+                                            // Generate jmp instruction
+                                            let mut jmp = LirInstruction::Jmp(LirJmp::new_unconditional(LirOperand::Label(true_label)));
+                                            log::trace!(
+                                                "Lowered '{}' to '{}'",
+                                                instruction,
+                                                jmp
+                                            );
+                                            jmp.set_debug_loc(location.clone());
+                                            lir_function.append_instruction(jmp);
+                                        };
+                                        continue;
+                                    }
+                                    LirOperand::Null(_) => todo!(),
+                                    condition => condition,
+                                };
 
                                 // Generate first jmp instruction
                                 let mut jmp = LirInstruction::Jmp(LirJmp::new_conditional(LirOperand::Label(true_label), Some(condition), LirPredicate::True));
