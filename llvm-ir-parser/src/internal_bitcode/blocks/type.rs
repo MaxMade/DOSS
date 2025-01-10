@@ -1139,7 +1139,15 @@ impl<'a> ProcessRecord<Type> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::type_code::TypeCode::X86MMX => todo!("TODO: Implement X86MMX"),
             codes::type_code::TypeCode::StructAnon => todo!("TODO: Implement StructAnon"),
-            codes::type_code::TypeCode::StructName => todo!("TODO: Implement StructName"),
+            codes::type_code::TypeCode::StructName => {
+                let mut name = String::new();
+                for operand in record.operands.iter() {
+                    let character = char::try_from(u32::try_from(*operand).unwrap()).unwrap();
+                    name.push(character);
+                }
+                self.current_name_struct_type = Some(name);
+                return Ok(PhantomData::default());
+            }
             codes::type_code::TypeCode::StructNamed => todo!("TODO: Implement StructNamed"),
             codes::type_code::TypeCode::Function => todo!("TODO: Implement Function"),
             codes::type_code::TypeCode::Token => todo!("TODO: Implement Token"),
