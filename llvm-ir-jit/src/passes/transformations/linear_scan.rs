@@ -26,13 +26,16 @@ use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::instruction::LoweredInstruction as _;
+use crate::lowered::lea::Lea;
 use crate::lowered::mov::Mov;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
 use crate::lowered::operand::PhysicalRegisterIndirect;
 use crate::lowered::operand::VirtualRegister;
 use crate::lowered::operand::VirtualRegisterIndirect;
+use crate::lowered::pop::Pop;
 use crate::lowered::position::Position;
+use crate::lowered::push::Push;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::def_use::DefinitionUses;
 use crate::passes::analysis::lifetime::Lifetime;
@@ -1106,6 +1109,43 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                         Operand::PhysicalRegister(interval.phys_reg.unwrap())
                                     }),
                                 Operand::VirtualRegisterPair(..) => todo!(),
+                                Operand::GlobalVariable(_) => {
+                                    // XXX: Handle global variables, such as
+                                    //   %313 = phi ptr [ @.str.5, %310 ], [ @.str.6, %311 ]
+                                    // correctly.
+                                    let push = Instruction::Push(Push::new(
+                                        Operand::PhysicalRegister(PhysicalRegister::RAX),
+                                    ));
+                                    let insertion = Insertion::new(predecessor_position, push);
+                                    self.patching.add_update(Update::Insertion(insertion));
+
+                                    let instruction = Instruction::Lea(Lea::new(
+                                        src.clone(),
+                                        Operand::PhysicalRegister(PhysicalRegister::RAX),
+                                        None,
+                                        None,
+                                        None,
+                                    ));
+                                    let insertion =
+                                        Insertion::new(predecessor_position, instruction);
+                                    self.patching.add_update(Update::Insertion(insertion));
+
+                                    let instruction = Instruction::Mov(Mov::new(
+                                        Operand::PhysicalRegister(PhysicalRegister::RAX),
+                                        tmp.clone(),
+                                    ));
+                                    let insertion =
+                                        Insertion::new(predecessor_position, instruction);
+                                    self.patching.add_update(Update::Insertion(insertion));
+
+                                    let pop = Instruction::Pop(Pop::new(
+                                        Operand::PhysicalRegister(PhysicalRegister::RAX),
+                                    ));
+                                    let insertion = Insertion::new(predecessor_position, pop);
+                                    self.patching.add_update(Update::Insertion(insertion));
+
+                                    continue 'next_src_pair;
+                                }
                                 _ => panic!(),
                             };
 

@@ -2246,7 +2246,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             let mut srcs = Vec::with_capacity(instruction.src_operands.len());
                             for (basic_block_id, src_operand) in instruction.src_operands.iter() {
                                 let label = *basic_block_id_to_label.get(basic_block_id).unwrap();
-                                let src = self.resolve_operand(src_operand.clone(), &mut lir_function);
+                                // XXX: Handle global variables, such as
+                                //   %313 = phi ptr [ @.str.5, %310 ], [ @.str.6, %311 ]
+                                // correctly.
+                                let src = if let LLVMOperand::GlobalVariable(global_var) = src_operand {
+                                    self.resolve_static_global_variable(global_var.clone())
+                                } else {
+                                    self.resolve_operand(src_operand.clone(), &mut lir_function)
+                                };
                                 srcs.push((label, src));
                             }
 
@@ -2628,7 +2635,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     }
                 }
             }
-
+            // Fix labels associated with PHI functions
             let mut updated_phis_per_basic_block = Vec::new();
             for curr_basic_block in lir_function.basic_blocks() {
                 let curr_label = curr_basic_block.label();
