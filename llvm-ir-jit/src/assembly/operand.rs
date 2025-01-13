@@ -754,7 +754,7 @@ impl Memory {
         }
     }
 
-    /// Get [`Memory`] operand for e.g. `mov %eax, (foo)`.
+    /// Get [`Memory`] operand for e.g. `mov %eax, foo(%rip)`.
     pub fn symbol(size: usize, symbol: Symbol) -> Memory {
         Self {
             size,
