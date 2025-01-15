@@ -81,13 +81,23 @@ pub enum Constant {
         /// Underlying value.
         operand: operand::Operand,
     },
-    // CeGep,
     // CeSelect,
     // CeExtractElt,
     // CeInsertElt,
     // CeShuffleVec,
     // CeCmp,
     // CeShufVecEx,
+    /// The result of an `getelementptr` operation.
+    CeGep {
+        /// Underlying type.
+        ty: ty::TypeRef,
+        /// Underlying type.
+        base_ty: ty::TypeRef,
+        /// Underlying source operand.
+        src_operand: operand::Operand,
+        /// List of offset operands.
+        offsets: Vec<operand::Operand>,
+    },
     /// The result of an `getelementptr` operation.
     CeInboundsGep {
         /// Underlying type.
@@ -158,6 +168,12 @@ impl Constant {
                 operand: _,
             } => ty.as_ref().size(),
             Constant::Data { ty, values: _ } => ty.as_ref().size(),
+            Constant::CeGep {
+                ty,
+                base_ty: _,
+                src_operand: _,
+                offsets: _,
+            } => ty.as_ref().size(),
             Constant::CeInboundsGep {
                 ty,
                 base_ty: _,
@@ -212,6 +228,12 @@ impl Constant {
                 operand: _,
             } => ty.as_ref().alignment(),
             Constant::Data { ty, values: _ } => ty.as_ref().alignment(),
+            Constant::CeGep {
+                ty,
+                base_ty: _,
+                src_operand: _,
+                offsets: _,
+            } => ty.as_ref().alignment(),
             Constant::CeInboundsGep {
                 ty,
                 base_ty: _,
@@ -325,6 +347,31 @@ impl Display for Constant {
                 }
                 write!(f, "]")
             }
+            Constant::CeGep {
+                ty: _,
+                base_ty,
+                src_operand,
+                offsets,
+            } => {
+                write!(f, "getelementptr")?;
+                write!(
+                    f,
+                    " ({}, {} {}, ",
+                    base_ty,
+                    src_operand.typed(),
+                    src_operand
+                )?;
+
+                let offsets_len = offsets.len();
+                for (i, offset) in offsets.iter().enumerate() {
+                    write!(f, "{} {}", offset.typed(), offset)?;
+                    if i < offsets_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+
+                write!(f, ")")
+            }
             Constant::CeInboundsGep {
                 ty: _,
                 base_ty,
@@ -402,6 +449,7 @@ impl Typed for Constant {
             Constant::String { ty, .. } => ty.clone(),
             Constant::CeCast { ty, .. } => ty.clone(),
             Constant::Data { ty, .. } => ty.clone(),
+            Constant::CeGep { ty, .. } => ty.clone(),
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
             Constant::Inlineasm { ty, .. } => ty.clone(),
             Constant::Undef { ty } => ty.clone(),
