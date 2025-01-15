@@ -92,7 +92,17 @@ pub enum Constant {
         /// Underlying value.
         operand: operand::OperandInternalRef,
     },
-    // CeGep,
+    /// The result of an `getelementptr` operation.
+    CeGep {
+        /// Underlying type.
+        ty: ty::TypeInternalRef,
+        /// Underlying type.
+        base_ty: ty::TypeInternalRef,
+        /// Underlying source operand.
+        src_operand: operand::OperandInternalRef,
+        /// List of offset operands.
+        offsets: Vec<operand::OperandInternalRef>,
+    },
     // CeSelect,
     // CeExtractElt,
     // CeInsertElt,
@@ -160,6 +170,12 @@ impl Constant {
                 operand: _,
             } => ty.as_ref().size(),
             Constant::Data { ty, values: _ } => ty.as_ref().size(),
+            Constant::CeGep {
+                ty,
+                base_ty: _,
+                src_operand: _,
+                offsets: _,
+            } => ty.as_ref().size(),
             Constant::CeInboundsGep {
                 ty,
                 base_ty: _,
@@ -205,13 +221,19 @@ impl Constant {
                 operand: _,
             } => ty.as_ref().alignment(),
             Constant::Data { ty, values: _ } => ty.as_ref().alignment(),
-            Constant::CeInboundsGep {
+            Constant::CeGep {
                 ty,
                 base_ty: _,
                 src_operand: _,
                 offsets: _,
             } => ty.as_ref().alignment(),
             Constant::Inlineasm { ty, .. } => ty.as_ref().alignment(),
+            Constant::CeInboundsGep {
+                ty,
+                base_ty: _,
+                src_operand: _,
+                offsets: _,
+            } => ty.as_ref().alignment(),
             Constant::Undef { ty } => ty.as_ref().alignment(),
             Constant::Poison { ty } => ty.as_ref().alignment(),
             Constant::CeBinop {
@@ -313,6 +335,31 @@ impl Display for Constant {
                     }
                 }
                 write!(f, "]")
+            }
+            Constant::CeGep {
+                ty: _,
+                base_ty,
+                src_operand,
+                offsets,
+            } => {
+                write!(f, "getelementptr")?;
+                write!(
+                    f,
+                    " ({}, {} {}, ",
+                    base_ty,
+                    src_operand.typed(),
+                    src_operand
+                )?;
+
+                let offsets_len = offsets.len();
+                for (i, offset) in offsets.iter().enumerate() {
+                    write!(f, "{} {}", offset.typed(), offset)?;
+                    if i < offsets_len - 1 {
+                        write!(f, ", ")?;
+                    }
+                }
+
+                write!(f, ")")
             }
             Constant::CeInboundsGep {
                 ty: _,
@@ -908,14 +955,14 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                 }
             }
             codes::constant_code::ConstantCode::CeCast => todo!(),
-            codes::constant_code::ConstantCode::CeGep => todo!(),
             codes::constant_code::ConstantCode::CeSelect => todo!(),
             codes::constant_code::ConstantCode::CeExtractElt => todo!(),
             codes::constant_code::ConstantCode::CeInsertElt => todo!(),
             codes::constant_code::ConstantCode::CeShuffleVec => todo!(),
             codes::constant_code::ConstantCode::CeCmp => todo!(),
             codes::constant_code::ConstantCode::CeShufVecEx => todo!(),
-            codes::constant_code::ConstantCode::CeInboundsGep => {
+            codes::constant_code::ConstantCode::CeGep
+            | codes::constant_code::ConstantCode::CeInboundsGep => {
                 /* Parse base type */
                 let base_ty = match record.operands.get(0) {
                     Some(base_ty) => *base_ty,
@@ -1247,6 +1294,7 @@ impl InternalTyped for Constant {
             Constant::String { ty, .. } => ty.clone(),
             Constant::CeCast { ty, .. } => ty.clone(),
             Constant::Data { ty, .. } => ty.clone(),
+            Constant::CeGep { ty, .. } => ty.clone(),
             Constant::CeInboundsGep { ty, .. } => ty.clone(),
             Constant::Inlineasm { ty, .. } => ty.clone(),
             Constant::Undef { ty } => ty.clone(),

@@ -91,6 +91,20 @@ impl BitcodeResolver {
                 ty: self.resolve_type(ty.clone()),
                 operand: self.resolve_operand(operand.clone()),
             }),
+            internal_bitcode::blocks::constant::Constant::CeGep {
+                ty,
+                base_ty,
+                src_operand,
+                offsets,
+            } => Reference::new(bitcode::constant::Constant::CeGep {
+                ty: self.resolve_type(ty.clone()),
+                base_ty: self.resolve_type(base_ty.clone()),
+                src_operand: self.resolve_operand(src_operand.clone()),
+                offsets: offsets
+                    .iter()
+                    .map(|offset| self.resolve_operand(offset.clone()))
+                    .collect(),
+            }),
             internal_bitcode::blocks::constant::Constant::CeInboundsGep {
                 ty,
                 base_ty,
