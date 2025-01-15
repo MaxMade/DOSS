@@ -779,7 +779,13 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
         };
         let section_name = match section_idx {
             0 => None,
-            _ => Some(self.section_names.get(section_idx).unwrap().clone()),
+            _ => match self.section_names.get(section_idx) {
+                Some(section_name) => Some(section_name.clone()),
+                None => {
+                    log::warn!("Unable to determine section name!");
+                    None
+                }
+            }
         };
 
         /* Try to parse visibility */
@@ -993,7 +999,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
             explicit_ty,
             identifier: "?".to_string(),
             initializer,
-            alignment: 1 << (alignment - 1),
+            alignment: 1 << (alignment.saturating_sub(1)),
             ty: ty::TypeInternalRef::new(ty::Type::OpaquePointer { addr_space: 0 }),
             linkage,
             constant,
