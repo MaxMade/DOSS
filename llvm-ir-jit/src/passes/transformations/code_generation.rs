@@ -244,6 +244,21 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                 };
                 AsmOperand::Symbol(symbol.clone())
             }
+            LirOperand::GlobalVariableWithOffset(lir_id, offset) => {
+                let asm_id = self.try_generate_global_var_symbol(jit, *lir_id);
+                let symbol = match self.function_symbols.get(&asm_id) {
+                    Some(sybmol) => sybmol,
+                    None => match self.global_var_symbols.get(&asm_id) {
+                        Some(symbol) => symbol,
+                        None => jit.assembly_symbols.get(&asm_id).unwrap(),
+                    },
+                };
+                AsmOperand::Memory(AsmMemory::symbol_displacement(
+                    arch::WORD_SIZE,
+                    symbol.clone(),
+                    AsmImmediate::smallest_imm(i64::try_from(*offset).unwrap()),
+                ))
+            }
             LirOperand::Function(lir_index) => {
                 let asm_id = self.try_generate_function_symbol(jit, *lir_index);
                 let symbol = match self.function_symbols.get(&asm_id) {

@@ -15,6 +15,9 @@ pub enum Operand {
     LocalVariable(LocalVariable),
     /// Unresolved memory operand in the scope of the compilation unit.
     GlobalVariable(GlobalVariableID),
+    /// Unresolved memory operand in the scope of the compilation unit with Offset (e.g., due to
+    /// constant getelementptr expression within initializer).
+    GlobalVariableWithOffset(GlobalVariableID, isize),
     /// Unresolved function operand in the scope of the compilation unit.
     Function(FunctionIndex),
     /// Label pseudo-operand.
@@ -47,6 +50,7 @@ impl Operand {
         match self {
             Operand::LocalVariable(symbol) => Ok(symbol.size()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.size()),
@@ -71,6 +75,7 @@ impl Operand {
         match self {
             Operand::LocalVariable(symbol) => Ok(symbol.alignment()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.size()),
@@ -96,6 +101,9 @@ impl Display for Operand {
         match self {
             Operand::LocalVariable(operand) => write!(f, "{}", operand),
             Operand::GlobalVariable(operand) => write!(f, "{}", operand),
+            Operand::GlobalVariableWithOffset(operand, offset) => {
+                write!(f, "{}{:+}", operand, offset)
+            }
             Operand::Function(operand) => write!(f, "{}", operand),
             Operand::Label(operand) => write!(f, "{}", operand),
             Operand::Immediate(operand) => write!(f, "{}", operand),
@@ -168,6 +176,7 @@ impl TryFrom<Operand> for LocalVariable {
         match value {
             Operand::LocalVariable(local_symbol) => Ok(local_symbol.clone()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
@@ -332,6 +341,7 @@ impl TryFrom<Operand> for GlobalVariableID {
         match value {
             Operand::LocalVariable(_) => Err(()),
             Operand::GlobalVariable(global_variable) => Ok(global_variable),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
@@ -418,6 +428,7 @@ impl TryFrom<Operand> for Immediate {
         match value {
             Operand::LocalVariable(_) => Err(()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.clone()),
@@ -1049,6 +1060,7 @@ impl TryFrom<Operand> for PhysicalRegister {
         match value {
             Operand::LocalVariable(_) => Err(()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
@@ -1342,6 +1354,7 @@ impl TryFrom<Operand> for VirtualRegister {
         match value {
             Operand::LocalVariable(_) => Err(()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
@@ -1413,6 +1426,7 @@ impl TryFrom<Operand> for VirtualRegisterIndirect {
         match value {
             Operand::LocalVariable(_) => Err(()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
@@ -1484,6 +1498,7 @@ impl TryFrom<Operand> for PhysicalRegisterIndirect {
         match value {
             Operand::LocalVariable(_) => Err(()),
             Operand::GlobalVariable(_) => Err(()),
+            Operand::GlobalVariableWithOffset(_, _) => Err(()),
             Operand::Function(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
