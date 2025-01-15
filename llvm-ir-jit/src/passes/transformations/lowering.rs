@@ -61,6 +61,7 @@ use llvm_ir_parser::bitcode::constant::Constant as LLVMConstant;
 use llvm_ir_parser::bitcode::constant::ConstantRef as LLVMConstantRef;
 use llvm_ir_parser::bitcode::function::FunctionRef as LLVMFunctionRef;
 use llvm_ir_parser::bitcode::global_variable::GlobalVariableRef as LLVMGlobalVariableRef;
+use llvm_ir_parser::bitcode::instructions::gep::Offset as LLVMOffset;
 use llvm_ir_parser::bitcode::local_variable::LocalVariableRef as LLVMLocalVariableRef;
 use llvm_ir_parser::bitcode::metadata::DebugInformation;
 use llvm_ir_parser::bitcode::metadata::Metadata as LLVMMetadata;
@@ -151,6 +152,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 LLVMConstant::Data { values, .. } => self.resovle_static_constant_data(&values[..]),
                 LLVMConstant::CeBinop { .. } => panic!("No support for constant operation"),
                 LLVMConstant::CeCast { .. } => panic!("No support for constant operation"),
+                LLVMConstant::CeGep { .. } => panic!("No support for constant operation"),
                 LLVMConstant::CeInboundsGep { .. } => panic!("No support for constant operation"),
                 LLVMConstant::Float { .. } => panic!("No support for floating-point values"),
                 LLVMConstant::Inlineasm { .. } => panic!("No support for inline assembly"),
@@ -429,7 +431,22 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                     llvm_ir_parser::bitcode::constant::Constant::Float { .. } => {
                         panic!("No support for floating-point values")
                     }
-                    _ => todo!("{:?}", value),
+                    llvm_ir_parser::bitcode::constant::Constant::CeGep { .. }
+                    | llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep { .. } => {
+                        let offset = LLVMOffset::calculate_const(&*constant.as_ref());
+                        if !offset.is_constant() {
+                            panic!("Unable to resolve non-constant CeGep: {}", constant);
+                        }
+
+                        let src = self.resolve_static_operand(offset.src().clone());
+                        let global_var_id = match src {
+                            LirOperand::GlobalVariable(global_var_id) => global_var_id,
+                            _ => panic!("Unable to resolve source operand of CeGep: {}", src),
+                        };
+                        let displacement = isize::try_from(offset.displacement()).unwrap();
+                        LirOperand::GlobalVariableWithOffset(global_var_id, displacement)
+                    }
+                    _ => todo!("{:?}", constant),
                 },
                 LLVMOperand::Function(function) => {
                     self.resolve_static_function(function.upgrade().unwrap())
@@ -600,6 +617,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                     LLVMCastOpcode::AddrspaceCast => todo!(),
                 }
             }
+            llvm_ir_parser::bitcode::constant::Constant::CeGep {
+                base_ty,
+                src_operand,
+                offsets,
+                ..
+            } => self.resolve_gep(
+                lir_function,
+                base_ty.clone(),
+                src_operand.clone(),
+                None,
+                &offsets[..],
+            ),
             llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep {
                 base_ty,
                 src_operand,
@@ -651,6 +680,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 panic!("No support for constant operation")
             }
             llvm_ir_parser::bitcode::constant::Constant::CeCast { .. } => {
+                panic!("No support for constant operation")
+            }
+            llvm_ir_parser::bitcode::constant::Constant::CeGep { .. } => {
                 panic!("No support for constant operation")
             }
             llvm_ir_parser::bitcode::constant::Constant::CeInboundsGep { .. } => {

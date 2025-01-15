@@ -517,10 +517,19 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                     writeln!(writer, ".quad {}", immediate).unwrap()
                 }
             },
-            crate::assembly::operand::Operand::Memory(_) => todo!(),
+            crate::assembly::operand::Operand::Memory(memory) => {
+                match (&memory.symbol, &memory.displacement) {
+                    (Some(symbol), Some(displacement)) => {
+                        let displacement: i64 = (*displacement).try_into().unwrap();
+                        writeln!(writer, ".quad {}{:+}", symbol.identifier(), displacement).unwrap()
+                    }
+                    (Some(symbol), None) => writeln!(writer, ".quad {}", symbol).unwrap(),
+                    _ => todo!(),
+                };
+            }
             crate::assembly::operand::Operand::Symbol(symbol_id) => {
                 let symbol = self.assembly_symbols.get(symbol_id).unwrap();
-                writeln!(writer, ".quad {}", symbol.identifier()).unwrap()
+                writeln!(writer, ".quad {}", symbol.identifier()).unwrap();
             }
             crate::assembly::operand::Operand::String(string) => {
                 write!(writer, ".byte ").unwrap();

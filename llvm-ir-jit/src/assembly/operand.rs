@@ -766,6 +766,18 @@ impl Memory {
         }
     }
 
+    /// Get [`Memory`] operand for e.g. `mov %eax, foo+8(%rip)`.
+    pub fn symbol_displacement(size: usize, symbol: Symbol, displacement: Immediate) -> Memory {
+        Self {
+            size,
+            base: None,
+            symbol: Some(symbol),
+            index: None,
+            scale: None,
+            displacement: Some(displacement),
+        }
+    }
+
     /// Get [`Memory`] operand for e.g. `mov %eax, ($42)`.
     pub fn displacement(size: usize, displacement: Immediate) -> Memory {
         Self {
@@ -882,7 +894,7 @@ impl Memory {
 impl Display for Memory {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         if let Some(symbol) = &self.symbol {
-            return write!(f, "{}(%rip)", symbol);
+            write!(f, "{}", symbol)?;
         }
 
         if let Some(displacement) = self.displacement {
@@ -892,13 +904,18 @@ impl Display for Memory {
                 Immediate::Immediate32(value) => value as i64,
                 Immediate::Immediate64(value) => value as i64,
             };
-            write!(f, "{}", value)?;
+            write!(f, "{:+}", value)?;
         }
 
         write!(f, "(")?;
 
         if let Some(base) = self.base {
             write!(f, "{}", base)?;
+            if self.index.is_some() || self.scale.is_some() {
+                write!(f, ", ")?;
+            }
+        } else if let Some(_) = &self.symbol {
+            write!(f, "%rip")?;
             if self.index.is_some() || self.scale.is_some() {
                 write!(f, ", ")?;
             }
