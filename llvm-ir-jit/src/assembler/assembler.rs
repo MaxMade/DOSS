@@ -29,6 +29,7 @@ use crate::assembler::state::State;
 use crate::assembly::add::Add;
 use crate::assembly::and::And;
 use crate::assembly::bsf::BSF;
+use crate::assembly::bsr::BSR;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
@@ -390,6 +391,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::CmpXChg(_) => todo!(),
                     Instruction::Nop(_) => { /* Nothing to do here! */ }
                     Instruction::BSF(bsf) => self.assemble_bsf(&mut state, function, bsf),
+                    Instruction::BSR(bsr) => self.assemble_bsr(&mut state, function, bsr),
                 }
 
                 let end = state.get_buffer().len();
@@ -3465,6 +3467,67 @@ impl<A: Allocator> GenericAssembler<A> {
         match (src, dst) {
             (Operand::Register(_), Operand::Register(_)) => {
                 state.add(&[0x0F, 0xBC]);
+            }
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
+    }
+
+    fn assemble_bsr(&mut self, state: &mut State, function: &Function, bsr: &BSR) {
+        let _ = function;
+
+        // Resolve operands
+        let src = bsr.get_src().unwrap();
+        let dst = bsr.get_dst().unwrap();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(dst, src, Some(0));
+        assert!(immediate.is_none());
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write opcode
+        match (src, dst) {
+            (Operand::Register(_), Operand::Register(_)) => {
+                state.add(&[0x0F, 0xBD]);
             }
 
             _ => panic!(
