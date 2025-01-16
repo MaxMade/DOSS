@@ -34,3 +34,4 @@ pub mod sub;
 pub mod xadd;
 pub mod xchg;
 pub mod xor;
+pub mod bsf;
