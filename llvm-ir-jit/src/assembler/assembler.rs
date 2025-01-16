@@ -28,6 +28,7 @@ use crate::assembler::relocation::RelocationWidth;
 use crate::assembler::state::State;
 use crate::assembly::add::Add;
 use crate::assembly::and::And;
+use crate::assembly::bsf::BSF;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
@@ -388,6 +389,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::XAdd(_) => todo!(),
                     Instruction::CmpXChg(_) => todo!(),
                     Instruction::Nop(_) => { /* Nothing to do here! */ }
+                    Instruction::BSF(bsf) => self.assemble_bsf(&mut state, function, bsf),
                 }
 
                 let end = state.get_buffer().len();
@@ -3437,6 +3439,67 @@ impl<A: Allocator> GenericAssembler<A> {
         let _ = function;
 
         state.add(&[0x48, 0xAB]);
+    }
+
+    fn assemble_bsf(&mut self, state: &mut State, function: &Function, bsf: &BSF) {
+        let _ = function;
+
+        // Resolve operands
+        let src = bsf.get_src().unwrap();
+        let dst = bsf.get_dst().unwrap();
+        let (rex, prefix, modrm, sib, displacement, immediate) =
+            self.assemble_binary_operands(dst, src, Some(0));
+        assert!(immediate.is_none());
+
+        // Write prefix (if any)
+        if let Some(prefix) = prefix {
+            state.add(&[u8::from(prefix)]);
+        }
+
+        // Write REX (if any)
+        if let Some(rex) = rex {
+            state.add(&[u8::from(rex)]);
+        }
+
+        // Write opcode
+        match (src, dst) {
+            (Operand::Register(_), Operand::Register(_)) => {
+                state.add(&[0x0F, 0xBC]);
+            }
+
+            _ => panic!(
+                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
+                src, dst
+            ),
+        };
+
+        // Write ModRM
+        state.add(&[u8::from(modrm)]);
+
+        // Write sib (if any)
+        if let Some(sib) = sib {
+            state.add(&[u8::from(sib)]);
+        }
+
+        // Write displacement (if any)
+        if let Some(displacement) = displacement {
+            match displacement {
+                Immediate::Immediate8(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate16(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate32(displacement) => state.add(&displacement.to_le_bytes()),
+                Immediate::Immediate64(displacement) => state.add(&displacement.to_le_bytes()),
+            }
+        }
+
+        // Write immediate (if any)
+        if let Some(immediate) = immediate {
+            match immediate {
+                Immediate::Immediate8(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate16(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate32(immediate) => state.add(&immediate.to_le_bytes()),
+                Immediate::Immediate64(immediate) => state.add(&immediate.to_le_bytes()),
+            }
+        }
     }
 }
 

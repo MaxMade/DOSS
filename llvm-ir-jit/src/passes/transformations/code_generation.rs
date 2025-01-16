@@ -36,6 +36,7 @@ use crate::lowered::predicate::Predicate as LirPredicate;
 use crate::assembly::add::Add as AsmAdd;
 use crate::assembly::and::And as AsmAnd;
 use crate::assembly::basic_block::BasicBlock as AsmBasicBlock;
+use crate::assembly::bsf::BSF as AsmBSF;
 use crate::assembly::call::Call as AsmCall;
 use crate::assembly::cmov::CMov as AsmCMov;
 use crate::assembly::cmp::Cmp as AsmCmp;
@@ -493,6 +494,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             return self.assemble_intrinsic_memcpy(lir_function);
         } else if identifier == "llvm.memset.p0.i64" {
             return self.assemble_intrinsic_memset(lir_function);
+        } else if identifier == "llvm.cttz.i64" {
+            return self.assemble_intrinsic_cttz::<64>(lir_function);
         } else if identifier == "llvm.returnaddress" {
             return self.assemble_intrinsic_returnaddress(lir_function);
         }
@@ -1775,6 +1778,63 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
         asm_basic_block
             .append_instruction(AsmInstruction::Mov(AsmMov::new(r8.clone(), rax.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Pop(AsmPop::new(rbp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Ret(AsmRet::new()));
+        asm_function.append_basic_block(asm_basic_block);
+
+        asm_function
+    }
+
+    fn assemble_intrinsic_cttz<const WIDTH: usize>(
+        &self,
+        lir_function: &mut LirFunction,
+    ) -> AsmFunction {
+        // cttz:
+        //  pushq %rbp
+        //  movq %rsp, %rbp
+        //
+        //  bsfq %rdi, %rax
+        //  mov $64, %rdi
+        //  cmovz %rdi, %rax
+        //
+        //  movq %rbp, %rsp
+        //  popq %rbp
+        //  ret
+
+        let identifier = alloc::format!("llvm.cttz.i{}", WIDTH);
+        let lir_function_idx = lir_function.get_idx();
+        log::trace!("Generate assembly for function \"{}\"", identifier);
+
+        // Create function
+        let asm_symbol_id = *self
+            .lir_function_index_to_asm_id
+            .get(&lir_function_idx)
+            .unwrap();
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, false, false);
+
+        let imm = AsmOperand::Immediate(AsmImmediate::Immediate8(i8::try_from(WIDTH).unwrap()));
+        let rbp = AsmOperand::Register(AsmRegister::RBP);
+        let rsp = AsmOperand::Register(AsmRegister::RSP);
+        let rdi = AsmOperand::Register(AsmRegister::RDI);
+        let rax = AsmOperand::Register(AsmRegister::RAX);
+        let mut asm_basic_block = AsmBasicBlock::new();
+        asm_basic_block.append_instruction(AsmInstruction::Push(AsmPush::new(rbp.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rsp.clone(), rbp.clone())));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::BSF(AsmBSF::new(rdi.clone(), rax.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(imm, rdi.clone())));
+
+        asm_basic_block.append_instruction(AsmInstruction::CMov(AsmCMov::new(
+            rdi,
+            rax,
+            AsmCondition::Z,
+        )));
 
         asm_basic_block
             .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
