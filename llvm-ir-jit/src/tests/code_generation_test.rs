@@ -1231,6 +1231,12 @@ compile_and_execute!(
     0
 );
 
+compile_and_execute!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
+
+compile_and_execute!(intrinsic_ffs_dbg, intrinsic_ffs, Some("dbg"), &[], 0);
+
+compile_and_execute!(intrinsic_ffs_opt, intrinsic_ffs, Some("opt"), &[], 0);
+
 compile_and_execute!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
 compile_and_execute!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_ammunition, tacle_ammunition, None::<&str>, &[], 0);

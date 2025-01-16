@@ -720,3 +720,9 @@ jit!(
     &[],
     0
 );
+
+jit!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
+
+jit!(intrinsic_ffs_dbg, intrinsic_ffs, Some("dbg"), &[], 0);
+
+jit!(intrinsic_ffs_opt, intrinsic_ffs, Some("opt"), &[], 0);
