@@ -9,6 +9,7 @@ use crate::assembly::operand::Operand;
 use crate::assembly::add::Add;
 use crate::assembly::and::And;
 use crate::assembly::bsf::BSF;
+use crate::assembly::bsr::BSR;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
@@ -64,6 +65,8 @@ pub enum Instruction {
     And(And),
     /// `BSF` instruction.
     BSF(BSF),
+    /// `BSR` instruction.
+    BSR(BSR),
     /// `CALL` instruction.
     Call(Call),
     /// `CMP` instruction.
@@ -159,6 +162,7 @@ impl Display for Instruction {
             Instruction::Add(instruction) => write!(f, "{}", instruction),
             Instruction::And(instruction) => write!(f, "{}", instruction),
             Instruction::BSF(instruction) => write!(f, "{}", instruction),
+            Instruction::BSR(instruction) => write!(f, "{}", instruction),
             Instruction::Xor(instruction) => write!(f, "{}", instruction),
             Instruction::Or(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
@@ -240,6 +244,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.modifies_flags(),
             Instruction::And(instruction) => instruction.modifies_flags(),
             Instruction::BSF(instruction) => instruction.modifies_flags(),
+            Instruction::BSR(instruction) => instruction.modifies_flags(),
             Instruction::Call(instruction) => instruction.modifies_flags(),
             Instruction::Cmp(instruction) => instruction.modifies_flags(),
             Instruction::CWD(instruction) => instruction.modifies_flags(),
@@ -292,6 +297,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.requires_flags(),
             Instruction::And(instruction) => instruction.requires_flags(),
             Instruction::BSF(instruction) => instruction.requires_flags(),
+            Instruction::BSR(instruction) => instruction.modifies_flags(),
             Instruction::Call(instruction) => instruction.requires_flags(),
             Instruction::Cmp(instruction) => instruction.requires_flags(),
             Instruction::Div(instruction) => instruction.requires_flags(),
@@ -344,6 +350,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::And(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::BSF(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::BSR(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Call(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Cmp(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::CWD(instruction) => instruction.set_debug_loc(debug_loc),
@@ -396,6 +403,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.get_debug_loc(),
             Instruction::And(instruction) => instruction.get_debug_loc(),
             Instruction::BSF(instruction) => instruction.get_debug_loc(),
+            Instruction::BSR(instruction) => instruction.get_debug_loc(),
             Instruction::Call(instruction) => instruction.get_debug_loc(),
             Instruction::Cmp(instruction) => instruction.get_debug_loc(),
             Instruction::CWD(instruction) => instruction.get_debug_loc(),
@@ -448,6 +456,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.get_condition(),
             Instruction::And(instruction) => instruction.get_condition(),
             Instruction::BSF(instruction) => instruction.get_condition(),
+            Instruction::BSR(instruction) => instruction.get_condition(),
             Instruction::Call(instruction) => instruction.get_condition(),
             Instruction::Cmp(instruction) => instruction.get_condition(),
             Instruction::CWD(instruction) => instruction.get_condition(),
@@ -500,6 +509,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.get_dst(),
             Instruction::And(instruction) => instruction.get_dst(),
             Instruction::BSF(instruction) => instruction.get_dst(),
+            Instruction::BSR(instruction) => instruction.get_dst(),
             Instruction::Call(instruction) => instruction.get_dst(),
             Instruction::Cmp(instruction) => instruction.get_dst(),
             Instruction::CWD(instruction) => instruction.get_dst(),
@@ -552,6 +562,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.get_src(),
             Instruction::And(instruction) => instruction.get_src(),
             Instruction::BSF(instruction) => instruction.get_src(),
+            Instruction::BSR(instruction) => instruction.get_src(),
             Instruction::Call(instruction) => instruction.get_src(),
             Instruction::Cmp(instruction) => instruction.get_src(),
             Instruction::CWD(instruction) => instruction.get_src(),
@@ -604,6 +615,7 @@ impl AssemblyInstruction for Instruction {
             Instruction::Add(instruction) => instruction.get_prefix(),
             Instruction::And(instruction) => instruction.get_prefix(),
             Instruction::BSF(instruction) => instruction.get_prefix(),
+            Instruction::BSR(instruction) => instruction.get_prefix(),
             Instruction::Call(instruction) => instruction.get_prefix(),
             Instruction::Cmp(instruction) => instruction.get_prefix(),
             Instruction::CWD(instruction) => instruction.get_prefix(),
