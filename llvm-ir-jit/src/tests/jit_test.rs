@@ -721,6 +721,12 @@ jit!(
     0
 );
 
+jit!(intrinsic_clz, intrinsic_clz, None::<&str>, &[], 0);
+
+jit!(intrinsic_clz_dbg, intrinsic_clz, Some("dbg"), &[], 0);
+
+jit!(intrinsic_clz_opt, intrinsic_clz, Some("opt"), &[], 0);
+
 jit!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
 
 jit!(intrinsic_ffs_dbg, intrinsic_ffs, Some("dbg"), &[], 0);
