@@ -1231,6 +1231,12 @@ compile_and_execute!(
     0
 );
 
+compile_and_execute!(intrinsic_clz, intrinsic_clz, None::<&str>, &[], 0);
+
+compile_and_execute!(intrinsic_clz_dbg, intrinsic_clz, Some("dbg"), &[], 0);
+
+compile_and_execute!(intrinsic_clz_opt, intrinsic_clz, Some("opt"), &[], 0);
+
 compile_and_execute!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
 
 compile_and_execute!(intrinsic_ffs_dbg, intrinsic_ffs, Some("dbg"), &[], 0);

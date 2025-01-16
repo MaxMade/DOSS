@@ -49,6 +49,7 @@ C_SRCS = \
 	\
 	duffs_device \
 	\
+	intrinsic_clz \
 	intrinsic_ffs \
 	intrinsic_memcpy \
 	intrinsic_memset \
