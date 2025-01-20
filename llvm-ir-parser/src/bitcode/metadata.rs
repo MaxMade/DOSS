@@ -1554,8 +1554,8 @@ impl Display for Metadata {
                     write!(f, "column: {}, ", column)?;
                 }
                 write!(f, "scope: {}", scope)?;
-                if let Some(_) = inlined_at {
-                    todo!();
+                if let Some(inlined_at) = inlined_at {
+                    write!(f, "inlinedAt: {}, ", inlined_at)?;
                 }
                 write!(f, ")")
             }
