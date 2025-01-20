@@ -818,3 +818,82 @@ impl LoweredInstruction for CompareExchange {
         f(&mut self.dst);
     }
 }
+
+/// `ATOMIC FENCE` instructions
+#[derive(Debug, Clone)]
+pub struct Fence {
+    idx: InstructionIndex,
+
+    /// Ordering
+    ordering: Ordering,
+
+    debug_loc: Option<Location>,
+}
+
+impl Display for Fence {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        if let Some(debug_loc) = &self.debug_loc {
+            write!(f, "{}; ", debug_loc)?;
+        }
+        write!(f, "atomic fence {}", self.ordering)
+    }
+}
+
+impl Fence {
+    /// Create a new lowered `fence` instruction.
+    pub const fn new(ordering: Ordering) -> Self {
+        Self {
+            idx: InstructionIndex::new(0),
+            ordering,
+            debug_loc: None,
+        }
+    }
+
+    /// Set [`Ordering`].
+    pub fn set_ordering(&mut self, ordering: Ordering) {
+        self.ordering = ordering;
+    }
+
+    /// Get [`Ordering`].
+    pub fn get_ordering(&self) -> &Ordering {
+        &self.ordering
+    }
+}
+
+impl LoweredInstruction for Fence {
+    fn is_terminator(&self) -> bool {
+        false
+    }
+
+    fn get_idx(&self) -> InstructionIndex {
+        self.idx
+    }
+
+    fn set_idx(&mut self, idx: InstructionIndex) {
+        self.idx = idx;
+    }
+
+    fn get_debug_loc(&self) -> Option<&Location> {
+        self.debug_loc.as_ref()
+    }
+
+    fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
+        self.debug_loc = debug_loc;
+    }
+
+    fn for_each_input_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+    }
+
+    fn for_each_output_operand<F: FnMut(&Operand)>(&self, f: F) {
+        let _ = f;
+    }
+
+    fn for_each_input_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+    }
+
+    fn for_each_output_operand_mut<F: FnMut(&mut Operand)>(&mut self, f: F) {
+        let _ = f;
+    }
+}

@@ -732,3 +732,9 @@ jit!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
 jit!(intrinsic_ffs_dbg, intrinsic_ffs, Some("dbg"), &[], 0);
 
 jit!(intrinsic_ffs_opt, intrinsic_ffs, Some("opt"), &[], 0);
+
+jit!(atomic_fence, atomic_fence, None, &["foo"], 0);
+
+jit!(atomic_fence_dbg, atomic_fence, Some("dbg"), &["foo"], 0);
+
+jit!(atomic_fence_opt, atomic_fence, Some("opt"), &["foo"], 0);

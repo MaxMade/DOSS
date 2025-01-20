@@ -9,6 +9,7 @@ use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
 use crate::lowered::atomics::Exchange as AtomicExchange;
 use crate::lowered::atomics::ExchangeAdd as AtomicExchangeAdd;
 use crate::lowered::atomics::ExchangeSub as AtomicExchangeSub;
+use crate::lowered::atomics::Fence as AtomicFence;
 use crate::lowered::atomics::Load as AtomicLoad;
 use crate::lowered::atomics::Store as AtomicStore;
 use crate::lowered::call::Call;
@@ -43,6 +44,8 @@ pub enum Instruction {
     Cmp(Cmp),
     /// `ATOMIC EXCHANGE` instruction
     AtomicExchange(AtomicExchange),
+    /// `ATOMIC Fence` instruction
+    AtomicFence(AtomicFence),
     /// `ATOMIC COMPARE EXCHANGE` instruction
     AtomicCompareExchange(AtomicCompareExchange),
     /// `ATOMIC EXCHANGE ADD` instruction
@@ -99,6 +102,7 @@ impl Display for Instruction {
             Instruction::Call(instruction) => write!(f, "{}", instruction),
             Instruction::Cmp(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchange(instruction) => write!(f, "{}", instruction),
+            Instruction::AtomicFence(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicCompareExchange(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchangeAdd(instruction) => write!(f, "{}", instruction),
             Instruction::AtomicExchangeSub(instruction) => write!(f, "{}", instruction),
@@ -303,6 +307,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.is_terminator(),
             Instruction::Cmp(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchange(instruction) => instruction.is_terminator(),
+            Instruction::AtomicFence(instruction) => instruction.is_terminator(),
             Instruction::AtomicCompareExchange(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.is_terminator(),
             Instruction::AtomicExchangeSub(instruction) => instruction.is_terminator(),
@@ -335,6 +340,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_idx(),
             Instruction::Cmp(instruction) => instruction.get_idx(),
             Instruction::AtomicExchange(instruction) => instruction.get_idx(),
+            Instruction::AtomicFence(instruction) => instruction.get_idx(),
             Instruction::AtomicCompareExchange(instruction) => instruction.get_idx(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_idx(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_idx(),
@@ -367,6 +373,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.set_idx(idx),
             Instruction::Cmp(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchange(instruction) => instruction.set_idx(idx),
+            Instruction::AtomicFence(instruction) => instruction.set_idx(idx),
             Instruction::AtomicCompareExchange(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchangeAdd(instruction) => instruction.set_idx(idx),
             Instruction::AtomicExchangeSub(instruction) => instruction.set_idx(idx),
@@ -399,6 +406,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.get_debug_loc(),
             Instruction::Cmp(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicExchange(instruction) => instruction.get_debug_loc(),
+            Instruction::AtomicFence(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicCompareExchange(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicExchangeAdd(instruction) => instruction.get_debug_loc(),
             Instruction::AtomicExchangeSub(instruction) => instruction.get_debug_loc(),
@@ -431,6 +439,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::Cmp(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicExchange(instruction) => instruction.set_debug_loc(debug_loc),
+            Instruction::AtomicFence(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicCompareExchange(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicExchangeAdd(instruction) => instruction.set_debug_loc(debug_loc),
             Instruction::AtomicExchangeSub(instruction) => instruction.set_debug_loc(debug_loc),
@@ -461,6 +470,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.for_each_input_operand(f),
             Instruction::Cmp(instruction) => instruction.for_each_input_operand(f),
             Instruction::AtomicExchange(instruction) => instruction.for_each_input_operand(f),
+            Instruction::AtomicFence(instruction) => instruction.for_each_input_operand(f),
             Instruction::AtomicCompareExchange(instruction) => {
                 instruction.for_each_input_operand(f)
             }
@@ -495,6 +505,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.for_each_output_operand(f),
             Instruction::Cmp(instruction) => instruction.for_each_output_operand(f),
             Instruction::AtomicExchange(instruction) => instruction.for_each_output_operand(f),
+            Instruction::AtomicFence(instruction) => instruction.for_each_output_operand(f),
             Instruction::AtomicCompareExchange(instruction) => {
                 instruction.for_each_output_operand(f)
             }
@@ -529,6 +540,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::Cmp(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::AtomicExchange(instruction) => instruction.for_each_input_operand_mut(f),
+            Instruction::AtomicFence(instruction) => instruction.for_each_input_operand_mut(f),
             Instruction::AtomicCompareExchange(instruction) => {
                 instruction.for_each_input_operand_mut(f)
             }
@@ -567,6 +579,7 @@ impl LoweredInstruction for Instruction {
             Instruction::Call(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::Cmp(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::AtomicExchange(instruction) => instruction.for_each_output_operand_mut(f),
+            Instruction::AtomicFence(instruction) => instruction.for_each_output_operand_mut(f),
             Instruction::AtomicCompareExchange(instruction) => {
                 instruction.for_each_output_operand_mut(f)
             }

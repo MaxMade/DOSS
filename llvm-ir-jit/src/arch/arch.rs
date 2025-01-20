@@ -257,6 +257,7 @@ where
         Instruction::Sub(sub) => { /* Nothing to do here! */ }
         Instruction::Unreachable(unreachable) => { /* Nothing to do here! */ }
         Instruction::Xor(xor) => { /* Nothing to do here! */ }
+        Instruction::AtomicFence(_) => { /* Nothing to do here! */ }
     }
 }
 
