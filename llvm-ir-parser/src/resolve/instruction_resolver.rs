@@ -76,6 +76,9 @@ impl BitcodeResolver {
             crate::internal_bitcode::instructions::instruction::Instruction::CompareExchange(
                 cmp_exchange,
             ) => self.create_and_resolve_instruction_cmp_exchange(cmp_exchange),
+            crate::internal_bitcode::instructions::instruction::Instruction::AtomicFence(
+                atomic_fence,
+            ) => self.create_and_resolve_instruction_atomic_fence(atomic_fence),
             crate::internal_bitcode::instructions::instruction::Instruction::AtomicRMW(
                 atomic_rmw,
             ) => self.create_and_resolve_instruction_atomic_rmw(atomic_rmw),
@@ -449,6 +452,24 @@ impl BitcodeResolver {
             ),
         )
     }
+
+    fn create_and_resolve_instruction_atomic_fence(
+        &mut self,
+        atomic_fence: &internal_bitcode::instructions::atomicfence::AtomicFence,
+    ) -> InstructionRef {
+        Reference::new(bitcode::instructions::instruction::Instruction::AtomicFence(
+            bitcode::instructions::atomicfence::AtomicFence {
+                pc: atomic_fence.pc.clone(),
+                ssid: atomic_fence.ssid.clone(),
+                ordering: atomic_fence.ordering.clone(),
+                debug_info: atomic_fence
+                    .debug_info
+                    .as_ref()
+                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
+            },
+        ))
+    }
+
 
     fn create_and_resolve_instruction_atomic_rmw(
         &mut self,
