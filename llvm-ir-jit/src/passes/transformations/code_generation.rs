@@ -1513,6 +1513,17 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
                         asm_instruction.set_debug_loc(lir_cmpxchg.get_debug_loc().cloned());
                         asm_basic_block.append_instruction(asm_instruction);
                     }
+                    crate::lowered::instruction::Instruction::AtomicFence(lir_fence) => {
+                        // See https://marabos.nl/atomics/hardware.html
+                        match lir_fence.get_ordering() {
+                            LirOrdering::SeqentialConsistency => {
+                                let mut asm_instruction = AsmInstruction::MFence(AsmMFence::new());
+                                asm_instruction.set_debug_loc(lir_fence.get_debug_loc().cloned());
+                                asm_basic_block.append_instruction(asm_instruction);
+                            }
+                            _ => { /* Nothing to do here! */ }
+                        }
+                    }
                 }
             }
 

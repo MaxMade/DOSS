@@ -47,6 +47,7 @@ use crate::assembly::instruction::Instruction;
 use crate::assembly::int::Int3;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::lea::Lea;
+use crate::assembly::mfence::MFence;
 use crate::assembly::mov::Mov;
 use crate::assembly::mov::MovSB;
 use crate::assembly::mov::MovSQ;
@@ -361,7 +362,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
                     Instruction::Int1(_) => todo!(),
                     Instruction::Int3(int3) => self.assemble_int3(&mut state, function, int3),
                     Instruction::Lea(lea) => self.assemble_lea(&mut state, function, lea),
-                    Instruction::MFence(_) => todo!(),
+                    Instruction::MFence(fence) => self.assemble_mfence(&mut state, function, fence),
                     Instruction::Mov(mov) => self.assemble_mov(&mut state, function, mov),
                     Instruction::MovSX(movsx) => self.assemble_movsx(&mut state, function, movsx),
                     Instruction::MovZX(movzx) => self.assemble_movzx(&mut state, function, movzx),
@@ -3417,6 +3418,12 @@ impl<A: Allocator> GenericAssembler<A> {
         let _ = function;
 
         state.add(&[0xCC]);
+    }
+
+    fn assemble_mfence(&mut self, state: &mut State, function: &Function, _: &MFence) {
+        let _ = function;
+
+        state.add(&[0x0F, 0xAE, 0xF0]);
     }
 
     fn assemble_stosb(&mut self, state: &mut State, function: &Function, _: &StoSB) {
