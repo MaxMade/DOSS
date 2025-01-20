@@ -2501,6 +2501,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             cmpxchg.set_debug_loc(location.clone());
                             lir_function.append_instruction(cmpxchg);
                         }
+                        llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicFence(_) => {
+                            todo!();
+                        }
                         llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicRMW(instruction) => {
                             match instruction.opcode {
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Xchg => {
