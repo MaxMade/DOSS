@@ -22,3 +22,4 @@ pub mod select;
 pub mod store;
 pub mod switch;
 pub mod unreachable;
+pub mod atomicfence;
