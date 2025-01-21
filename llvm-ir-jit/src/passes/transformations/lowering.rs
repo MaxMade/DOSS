@@ -19,6 +19,7 @@ use crate::lowered::and::And as LirAnd;
 use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
 use crate::lowered::atomics::Exchange as LirAtomicExchange;
 use crate::lowered::atomics::ExchangeAdd as LirAtomicExchangeAdd;
+use crate::lowered::atomics::ExchangeOr as LirAtomicExchangeOr;
 use crate::lowered::atomics::ExchangeSub as LirAtomicExchangeSub;
 use crate::lowered::atomics::Fence as LirAtomicFence;
 use crate::lowered::atomics::Load as AtomicLoad;
@@ -2614,7 +2615,31 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 }
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::And => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Nand => todo!(),
-                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Or => todo!(),
+                                llvm_ir_parser::parser::codes::opcode::RMWOperation::Or => {
+                                    // Resolve source, next value, destination and ordering
+                                    let ordering = Self::reslove_ordering(instruction.ordering);
+                                    let dst = self.resolve_operand(instruction.dst_operand.clone(), &mut lir_function);
+                                    let src = match self.resolve_operand(instruction.src_operand.clone(), &mut lir_function) {
+                                        LirOperand::VirtualRegister(operand) => {
+                                            let virtual_reg_indirect = LirVirtualRegisterIndirect {
+                                                virt_reg: operand,
+                                                size: instruction.next_value.typed().size() as u32,
+                                            };
+                                            LirOperand::VirtualRegisterIndirect(virtual_reg_indirect)
+                                        }
+                                        _ => todo!(),
+                                    };
+                                    let next_value = self.resolve_operand(instruction.next_value.clone(), &mut lir_function);
+
+                                    let mut exchange_or = LirInstruction::AtomicExchangeOr(LirAtomicExchangeOr::new(src, next_value, dst, ordering));
+                                    log::trace!(
+                                        "Lowered '{}' to '{}'",
+                                        instruction,
+                                        exchange_or
+                                    );
+                                    exchange_or.set_debug_loc(location.clone());
+                                    lir_function.append_instruction(exchange_or);
+                                }
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Xor => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Max => todo!(),
                                 llvm_ir_parser::parser::codes::opcode::RMWOperation::Min => todo!(),
