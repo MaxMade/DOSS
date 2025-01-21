@@ -46,6 +46,7 @@ C_SRCS = \
 	atomic_fn \
 	atomic_fence \
 	atomic_add_sub \
+	atomic_or \
 	\
 	bubble_sort_generic \
 	\
