@@ -258,6 +258,13 @@ where
         Instruction::Unreachable(unreachable) => { /* Nothing to do here! */ }
         Instruction::Xor(xor) => { /* Nothing to do here! */ }
         Instruction::AtomicFence(_) => { /* Nothing to do here! */ }
+        Instruction::AtomicExchangeOr(exchange_or) => match exchange_or.get_dst() {
+            Operand::VirtualRegister(virt_reg) => {
+                let phys_reg = PhysicalRegister::RAX.resize(virt_reg.size());
+                callback(virt_reg, &phys_reg);
+            }
+            _ => panic!(),
+        },
     }
 }
 

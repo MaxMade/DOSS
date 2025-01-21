@@ -975,21 +975,16 @@ compile_and_execute!(
 
 compile_and_execute!(atomic_add_sub, atomic_add_sub, None, &[], 4);
 
-compile_and_execute!(
-    atomic_add_sub_dbg,
-    atomic_add_sub,
-    Some("dbg"),
-    &[],
-    4
-);
+compile_and_execute!(atomic_add_sub_dbg, atomic_add_sub, Some("dbg"), &[], 4);
 
-compile_and_execute!(
-    atomic_add_sub_opt,
-    atomic_add_sub,
-    Some("opt"),
-    &[],
-    4
-);
+compile_and_execute!(atomic_add_sub_opt, atomic_add_sub, Some("opt"), &[], 4);
+
+compile_and_execute!(atomic_or, atomic_or, None, &[], 127);
+
+compile_and_execute!(atomic_or_dbg, atomic_or, Some("dbg"), &[], 127);
+
+// TODO: Error in Linear Scan
+// compile_and_execute!(atomic_or_opt, atomic_or, Some("opt"), &[], 127);
 
 compile_and_execute!(main_array_odd, main_array_odd, None, &[], 0);
 
