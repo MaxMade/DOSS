@@ -11,7 +11,6 @@ C_SRCS = \
 	main_array_odd \
 	main_array_2d \
 	main_assert \
-	main_atomic_add_sub \
 	main_call \
 	main_callbacks \
 	main_div \
@@ -43,7 +42,10 @@ C_SRCS = \
 	main_xor \
 	\
 	atoi \
+	\
 	atomic_fn \
+	atomic_fence \
+	atomic_add_sub \
 	\
 	bubble_sort_generic \
 	\
