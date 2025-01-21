@@ -509,6 +509,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             return self.assemble_intrinsic_ctlz::<64>(lir_function);
         } else if identifier == "llvm.returnaddress" {
             return self.assemble_intrinsic_returnaddress(lir_function);
+        } else if identifier == "llvm.trap" {
+            return self.assemble_intrinsic_trap(lir_function);
         }
 
         if lir_function.is_external() {
@@ -1905,6 +1907,46 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
             rax,
             AsmCondition::Z,
         )));
+
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Pop(AsmPop::new(rbp.clone())));
+        asm_basic_block.append_instruction(AsmInstruction::Ret(AsmRet::new()));
+        asm_function.append_basic_block(asm_basic_block);
+
+        asm_function
+    }
+
+    fn assemble_intrinsic_trap(&self, lir_function: &mut LirFunction) -> AsmFunction {
+        // trap:
+        //  pushq %rbp
+        //  movq %rsp, %rbp
+        //
+        //  int3
+        //
+        //  movq %rbp, %rsp
+        //  popq %rbp
+        //  ret
+
+        let identifier = "llvm.trap".to_string();
+        let lir_function_idx = lir_function.get_idx();
+        log::trace!("Generate assembly for function \"{}\"", identifier);
+
+        // Create function
+        let asm_symbol_id = *self
+            .lir_function_index_to_asm_id
+            .get(&lir_function_idx)
+            .unwrap();
+        let mut asm_function = AsmFunction::new(asm_symbol_id, identifier, false, false);
+
+        let rbp = AsmOperand::Register(AsmRegister::RBP);
+        let rsp = AsmOperand::Register(AsmRegister::RSP);
+        let mut asm_basic_block = AsmBasicBlock::new();
+        asm_basic_block.append_instruction(AsmInstruction::Push(AsmPush::new(rbp.clone())));
+        asm_basic_block
+            .append_instruction(AsmInstruction::Mov(AsmMov::new(rsp.clone(), rbp.clone())));
+
+        asm_basic_block.append_instruction(AsmInstruction::Int3(AsmInt3::new()));
 
         asm_basic_block
             .append_instruction(AsmInstruction::Mov(AsmMov::new(rbp.clone(), rsp.clone())));
