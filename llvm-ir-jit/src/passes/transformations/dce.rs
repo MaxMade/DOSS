@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -47,7 +47,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let function_idx = match &target {

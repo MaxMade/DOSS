@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
@@ -1994,7 +1994,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let function_index = match &target {

@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
 use crate::lowered::function::Function;
@@ -52,7 +52,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
 
     fn move_additional_params_to_stack(
         &mut self,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
         function: &mut Function,
     ) {
         let _ = jit;
@@ -109,7 +109,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
         }
     }
 
-    fn simplify_jumps(&mut self, jit: &mut JITCompiler<Alloc, Asm>, function: &mut Function) {
+    fn simplify_jumps(&mut self, jit: &mut Compiler<Alloc, Asm>, function: &mut Function) {
         let function_idx = function.get_idx();
         let def_uses = jit.def_uses.get(&function.get_idx()).unwrap();
         for basic_block in function.basic_blocks() {
@@ -190,7 +190,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let function_idx = match &target {

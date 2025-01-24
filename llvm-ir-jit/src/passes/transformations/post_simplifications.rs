@@ -9,7 +9,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::operand::Operand;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
@@ -147,7 +147,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let symbol_id = match &target {

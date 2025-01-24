@@ -25,15 +25,15 @@ use std::thread;
 
 use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::passes::manager::PassManager;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
-type UserspaceJITCompiler =
-    JITCompiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
+type UserspaceCompiler =
+    Compiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
 
 static QUERY_EXECUTOR: QueryExecutor = QueryExecutor::new();
 
@@ -298,9 +298,9 @@ macro_rules! compile_and_execute {
                     .expect("Unable to open output file");
 
                 // Create JIT
-                log::info!("{}: Prepare JITCompiler instance", stringify!($fn_name));
+                log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
                 let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-                let mut jit = UserspaceJITCompiler::new(bitcode, allocator).expect("Unable to create JIT compiler instance");
+                let mut jit = UserspaceCompiler::new(bitcode, allocator).expect("Unable to create JIT compiler instance");
 
                 // Initialize pass manager
                 let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");

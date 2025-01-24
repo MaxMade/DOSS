@@ -14,7 +14,7 @@ use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::SizedOperand as _;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::shift::Direction as LirShiftDirection;
 use crate::lowered::shift::Mode as LirShiftMode;
@@ -127,7 +127,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn try_generate_global_var_symbol(
         &mut self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         lir_global_variable_id: LirGlobalVariableID,
     ) -> AsmSymbolID {
         match self
@@ -197,7 +197,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn try_generate_function_symbol(
         &mut self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         lir_function_index: LirFunctionIndex,
     ) -> AsmSymbolID {
         match self.lir_function_index_to_asm_id.get(&lir_function_index) {
@@ -232,7 +232,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_operand(
         &mut self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         operand: &LirOperand,
     ) -> AsmOperand {
         match operand {
@@ -306,7 +306,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_local_symbol(
         &self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         lir_local_symbol: &LirLocalSymbol,
     ) -> AsmMemory {
         let _ = jit;
@@ -319,7 +319,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         )
     }
 
-    fn assemble_lir_label(&self, jit: &JITCompiler<Alloc, Asm>, lir_label: &LirLabel) -> AsmLabel {
+    fn assemble_lir_label(&self, jit: &Compiler<Alloc, Asm>, lir_label: &LirLabel) -> AsmLabel {
         let _ = jit;
 
         match self.labels.get(&lir_label) {
@@ -451,7 +451,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_blob(
         &mut self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         lir_blob: &[LirOperand],
     ) -> AsmOperand {
         AsmOperand::Blob(
@@ -462,7 +462,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         )
     }
 
-    fn generate_symbols(&mut self, jit: &mut JITCompiler<Alloc, Asm>) {
+    fn generate_symbols(&mut self, jit: &mut Compiler<Alloc, Asm>) {
         for lir_global_variable in jit.lowered_global_variables.iter() {
             log::trace!(
                 "Generate symbol for global variable \"{}\"",
@@ -484,7 +484,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_functions(
         &mut self,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
         lir_function: &mut LirFunction,
     ) -> AsmFunction {
         let identifier = lir_function.identifier();
@@ -1694,7 +1694,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         asm_function
     }
 
-    fn finialize(&mut self, jit: &mut JITCompiler<Alloc, Asm>, asm_function: AsmFunction) {
+    fn finialize(&mut self, jit: &mut Compiler<Alloc, Asm>, asm_function: AsmFunction) {
         for lir_global_symbol in jit.lowered_global_variables.iter() {
             let identifier = lir_global_symbol.identifier();
             log::trace!("Generate assembly for global symbol \"{}\"", identifier);
@@ -2153,7 +2153,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGeneratio
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let lir_function_index = match &target {
