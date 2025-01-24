@@ -162,14 +162,14 @@ impl Patching {
         // Apply update
         //
 
-        let function_idx = function.get_idx();
+        let symbol_id = function.get_symbol().id();
         let mut offset = 0isize;
         let mut prior_position: Option<Position> = None;
         while let Some(update) = self.updates.pop_front() {
             let position = update.get_position();
 
             // Sanity Check: address must match the given function
-            if position.function() != function_idx {
+            if position.function() != symbol_id {
                 panic!();
             }
 

@@ -9,6 +9,7 @@ use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
 use crate::lowered::function::Function;
@@ -24,7 +25,6 @@ use crate::lowered::sub::Sub;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
 use crate::passes::patching::Replacement;
@@ -52,17 +52,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
 
     fn move_additional_params_to_stack(
         &mut self,
-        jit: &mut Compiler<Alloc, Asm>,
+        compiler: &mut Compiler<Alloc, Asm>,
         function: &mut Function,
     ) {
-        let _ = jit;
+        let _ = compiler;
 
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
         for basic_block in function.basic_blocks_mut() {
             let basic_block_id = basic_block.get_id();
             for instruction in basic_block.instructions_mut() {
                 let instruction_idx = instruction.get_idx();
-                let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
                 if let Instruction::Call(call) = instruction {
                     if call.get_parameters().len() <= arch::NUM_PARAM_REGS {
@@ -109,15 +110,16 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
         }
     }
 
-    fn simplify_jumps(&mut self, jit: &mut Compiler<Alloc, Asm>, function: &mut Function) {
-        let function_idx = function.get_idx();
-        let def_uses = jit.def_uses.get(&function.get_idx()).unwrap();
+    fn simplify_jumps(&mut self, compiler: &mut Compiler<Alloc, Asm>, function: &mut Function) {
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
+        let def_uses = compiler.def_uses.get(&symbol_id).unwrap();
         for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
             let mut instruction_iter = basic_block.instructions().peekable();
             while let Some(instruction) = instruction_iter.next() {
                 let instruction_idx = instruction.get_idx();
-                let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
                 // Found cmp intruction
                 if let Instruction::Cmp(cmp) = instruction {
@@ -125,7 +127,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                     if let Some(Instruction::Jmp(jmp)) = instruction_iter.peek() {
                         let next_instruction_idx = jmp.get_idx();
                         let next_position =
-                            Position::new(function_idx, basic_block_id, next_instruction_idx);
+                            Position::new(symbol_id, basic_block_id, next_instruction_idx);
 
                         // Found cmp instruction with destination operand
                         if let Some(Operand::VirtualRegister(dst)) = cmp.get_dst() {
@@ -189,25 +191,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_idx = match &target {
-            PassTarget::Lowered(function_idx) => function_idx,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::PreSimplification
-            ),
-        };
-        let mut function = jit.lowered_functions.take(function_idx).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
-            jit.lowered_functions.insert(function);
+        if symbol.external() {
             return Ok(target);
         }
+
+        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -216,10 +211,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         );
 
         log::trace!("Move additional parameters to the stack");
-        self.move_additional_params_to_stack(jit, &mut function);
+        self.move_additional_params_to_stack(compiler, &mut function);
 
         log::trace!("Simplify jumps");
-        self.simplify_jumps(jit, &mut function);
+        self.simplify_jumps(compiler, &mut function);
 
         log::trace!("Apply prior updates");
         self.patching.apply_updates(&mut function);
@@ -228,7 +223,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         self.cleanup_stale_virt_regs(&mut function);
 
         // Re-add function
-        let unique = jit.lowered_functions.insert(function);
+        let unique = compiler.lowered_functions.insert(function);
         assert!(unique);
 
         // Reset internal function-related state

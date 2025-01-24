@@ -297,20 +297,20 @@ macro_rules! compile_and_execute {
                     .open(output_asm_path)
                     .expect("Unable to open output file");
 
-                // Create JIT
+                // Create compiler
                 log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
                 let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-                let mut jit = UserspaceCompiler::new(bitcode, allocator).expect("Unable to create JIT compiler instance");
+                let mut compiler = UserspaceCompiler::new(bitcode, allocator).expect("Unable to create compiler instance");
 
                 // Initialize pass manager
                 let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");
 
                 // Run passes
-                jit.dry_run(&mut pass_manager).expect("Unable to run passes");
+                compiler.dry_run(&mut pass_manager).expect("Unable to run passes");
 
                 // Generate assembly file
                 let mut output_writer = WriteAdapter(output);
-                jit.dump_asm(&mut output_writer);
+                compiler.dump_asm(&mut output_writer);
 
                 let mut command = Command::new("gcc");
                 command.arg(OsString::from(output_asm_str));
@@ -1265,7 +1265,7 @@ compile_and_execute!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
 compile_and_execute!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
 compile_and_execute!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
 
-// TODO: todo!() in lowering pass of llvm-ir-jit
+// TODO: todo!() in lowering pass of llvm-ir-compiler
 // compile_and_execute!(tacle_h264_dec, tacle_h264_dec, None::<&str>, &[], 0);
 // compile_and_execute!(tacle_ndes, tacle_ndes, None::<&str>, &[], 0);
 // compile_and_execute!(tacle_rijndael_dec, tacle_rijndael_dec, None::<&str>, &[], 0);

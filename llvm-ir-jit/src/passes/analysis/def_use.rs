@@ -11,6 +11,7 @@ use alloc::collections::btree_set::Iter;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::VirtualRegister;
@@ -19,7 +20,6 @@ use crate::lowered::position::Position;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 /// Definition and uses [`Position`]\(s\) for [`VirtualRegister`].
 #[derive(Debug)]
@@ -113,24 +113,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::DefUses
-            ),
-        };
-        let function = jit.lowered_functions.get(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
+        if symbol.external() {
             return Ok(target);
         }
+
+        let function = compiler.lowered_functions.get(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -139,7 +133,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
         );
 
         let mut def_uses = DefinitionUses::new();
-        let function_idx = function.get_idx();
         for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
 
@@ -161,7 +154,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
 
             for instruction in basic_block.instructions() {
                 let instruction_idx = instruction.get_idx();
-                let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                let position = Position::new(symbol.id(), basic_block_id, instruction_idx);
 
                 instruction.for_each_output_operand(|operand: &Operand| {
                     match operand {
@@ -203,7 +196,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
             }
         }
 
-        jit.def_uses.insert(function.get_idx(), def_uses);
+        compiler.def_uses.insert(symbol.id(), def_uses);
         Ok(target)
     }
 }

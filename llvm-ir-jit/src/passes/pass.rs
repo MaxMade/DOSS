@@ -4,34 +4,10 @@ use core::error::Error;
 use core::fmt::Debug;
 use core::fmt::Display;
 
-use alloc::string::String;
-
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::assembly::operand::SymbolID;
 use crate::compiler::compiler::Compiler;
-use crate::lowered::function::FunctionIndex;
-
-/// Target of [`Pass`]es.
-#[derive(Debug, Clone)]
-pub enum PassTarget {
-    /// Input Bitcode.
-    Bitcode(String),
-    /// Lowered Bitcode.
-    Lowered(FunctionIndex),
-    /// Assembled Bitcode.
-    Assembly(SymbolID),
-}
-
-impl Display for PassTarget {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        match self {
-            PassTarget::Bitcode(identifier) => write!(f, "{}@Bitcode", identifier),
-            PassTarget::Lowered(function_index) => write!(f, "{}@LoweredCode", function_index),
-            PassTarget::Assembly(symbol_id) => write!(f, "{}@AssemblyCode", symbol_id),
-        }
-    }
-}
+use crate::compiler::symbol::SymbolID;
 
 /// Abstraction of a pass.
 ///
@@ -58,12 +34,12 @@ pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
     /// re-run.
     fn invalidated_passes(&self) -> &[PassIdentifier];
 
-    /// Run transformation pass on [`PassTarget`].
+    /// Run transformation pass on [`SymbolID`].
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError>;
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError>;
 }
 
 impl<Alloc: Allocator, Asm: Assembler<Alloc>> PartialEq for dyn Pass<Alloc, Asm> {

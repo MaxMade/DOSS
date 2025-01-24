@@ -6,13 +6,12 @@ use core::slice::IterMut;
 
 use alloc::vec::Vec;
 
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::label::Label;
 use crate::lowered::phi::Phi;
 use crate::lowered::position::Position;
-
-use super::function::FunctionIndex;
 
 /// Numeric basic block ID
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -71,7 +70,7 @@ pub struct BasicBlock {
     id: BasicBlockID,
 
     /// Associated function.
-    function: FunctionIndex,
+    function: SymbolID,
 
     /// Instructions associated with basic block.
     instructions: Vec<Instruction>,
@@ -85,7 +84,7 @@ pub struct BasicBlock {
 
 impl BasicBlock {
     /// Create `ENTRY` [`BasicBlock`].
-    pub const fn entry(function: FunctionIndex, label: Label) -> BasicBlock {
+    pub const fn entry(function: SymbolID, label: Label) -> BasicBlock {
         BasicBlock {
             id: BasicBlockID::ENTRY,
             function,
@@ -96,7 +95,7 @@ impl BasicBlock {
     }
 
     /// Create `EXIT` [`BasicBlock`].
-    pub const fn exit(function: FunctionIndex, label: Label) -> BasicBlock {
+    pub const fn exit(function: SymbolID, label: Label) -> BasicBlock {
         BasicBlock {
             id: BasicBlockID::EXIT,
             function,
@@ -106,17 +105,8 @@ impl BasicBlock {
         }
     }
 
-    /// Entry basic block.
-    pub const EXIT: BasicBlock = BasicBlock {
-        id: BasicBlockID::EXIT,
-        function: FunctionIndex::MAX,
-        label: Label::new(usize::MAX),
-        instructions: Vec::new(),
-        phi_functions: Vec::new(),
-    };
-
     /// Create a new  basic block
-    pub fn new(function: FunctionIndex, id: BasicBlockID, label: Label) -> Self {
+    pub fn new(function: SymbolID, id: BasicBlockID, label: Label) -> Self {
         Self {
             id,
             label,
@@ -154,7 +144,7 @@ impl BasicBlock {
     /// is necessary.
     ///
     /// # Panics
-    /// - If the associated function index (`[FunctionIndex`]) of `self` does not match
+    /// - If the associated function index (`[Symbol`]) of `self` does not match
     /// `position.function()`, `panic!` will be triggered.
     /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
     /// `position.basic_block()`, `panic!` will be triggered.
@@ -203,7 +193,7 @@ impl BasicBlock {
     /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Panics
-    /// - If the associated function index (`[FunctionIndex`]) of `self` does not match
+    /// - If the associated function index (`[Symbol`]) of `self` does not match
     /// `position.function()`, `panic!` will be triggered.
     /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
     /// `position.basic_block()`, `panic!` will be triggered.
@@ -252,7 +242,7 @@ impl BasicBlock {
     /// [`Self::update_position_numbers`] is necessary.
     ///
     /// # Panics
-    /// - If the associated function index (`[FunctionIndex`]) of `self` does not match
+    /// - If the associated function index (`[Symbol`]) of `self` does not match
     /// `position.function()`, `panic!` will be triggered.
     /// - If the associated basic block ID (`[BasicBlockID`]) of `self` does not match
     /// `position.basic_block()`, `panic!` will be triggered.

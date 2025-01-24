@@ -8,11 +8,11 @@ use alloc::vec::Vec;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
@@ -46,25 +46,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_idx = match &target {
-            PassTarget::Lowered(function_idx) => function_idx,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::DCE
-            ),
-        };
-        let mut function = jit.lowered_functions.take(function_idx).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
-            jit.lowered_functions.insert(function);
+        if symbol.external() {
             return Ok(target);
         }
+
+        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -73,7 +66,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         );
 
         // Get control-flow graph
-        let cfg = jit.cfgs.get(&function_idx).unwrap();
+        let cfg = compiler.cfgs.get(&target).unwrap();
 
         // Iterate over every basic block of function
         let mut dead_basic_block_ids = BTreeSet::new();
@@ -112,7 +105,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         }
 
         // Re-add function
-        let unique = jit.lowered_functions.insert(function);
+        let unique = compiler.lowered_functions.insert(function);
         assert!(unique);
 
         Ok(target)

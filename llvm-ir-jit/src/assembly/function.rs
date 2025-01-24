@@ -3,38 +3,37 @@
 use core::borrow::{Borrow, BorrowMut};
 use core::fmt::Display;
 
-use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::assembly::basic_block::BasicBlock;
-use crate::assembly::operand::SymbolID;
+use crate::compiler::symbol::Symbol;
 use crate::debug::location::Location;
+use crate::debug::state::State as DebugInfo;
 
 /// Function containing assembly instructions.
 #[derive(Debug, Clone)]
 pub struct Function {
-    symbol: SymbolID,
-    identifier: String,
-    global: bool,
-    external: bool,
+    symbol: Symbol,
     basic_blocks: Vec<BasicBlock>,
+
+    debug_info: Option<DebugInfo>,
     debug_loc: Option<Location>,
 }
 
 impl Display for Function {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.identifier)
+        write!(f, "{}", self.identifier())
     }
 }
 
-impl Borrow<SymbolID> for Function {
-    fn borrow(&self) -> &SymbolID {
+impl Borrow<Symbol> for Function {
+    fn borrow(&self) -> &Symbol {
         self.symbol.borrow()
     }
 }
 
-impl BorrowMut<SymbolID> for Function {
-    fn borrow_mut(&mut self) -> &mut SymbolID {
+impl BorrowMut<Symbol> for Function {
+    fn borrow_mut(&mut self) -> &mut Symbol {
         self.symbol.borrow_mut()
     }
 }
@@ -43,7 +42,7 @@ impl Eq for Function {}
 
 impl PartialEq for Function {
     fn eq(&self, other: &Self) -> bool {
-        self.identifier.eq(&other.identifier)
+        self.symbol.eq(&other.symbol)
     }
 }
 
@@ -61,35 +60,33 @@ impl PartialOrd for Function {
 
 impl Function {
     /// Create a new [`Function`].
-    pub fn new(symbol: SymbolID, identifier: String, global: bool, external: bool) -> Self {
+    pub fn new(symbol: Symbol) -> Self {
         Self {
             symbol,
-            identifier,
-            global,
-            external,
             basic_blocks: Vec::new(),
+            debug_info: None,
             debug_loc: None,
         }
     }
 
-    /// Get [`SymbolID`].
-    pub fn id(&self) -> SymbolID {
+    /// Get [`Symbol`].
+    pub fn symbol(&self) -> Symbol {
         self.symbol.clone()
     }
 
     /// Get function identifier.
     pub fn identifier(&self) -> &str {
-        self.identifier.as_str()
+        self.symbol.identifier()
     }
 
     /// Check if function is globally visible.
-    pub fn is_global(&self) -> bool {
-        self.global
+    pub fn global(&self) -> bool {
+        self.symbol.global()
     }
 
     /// Check if function is externally visible.
-    pub fn is_external(&self) -> bool {
-        self.external
+    pub fn external(&self) -> bool {
+        self.symbol.external()
     }
 
     /// Get an interator over all [`BasicBlock`]
@@ -115,5 +112,20 @@ impl Function {
     /// Set [`Location`].
     pub fn set_debug_loc(&mut self, debug_loc: Option<Location>) {
         self.debug_loc = debug_loc;
+    }
+
+    /// Update [`DebugInfo`].
+    pub fn update_debug_info(&mut self, debug_info: DebugInfo) {
+        self.debug_info = Some(debug_info);
+    }
+
+    /// Get [`DebugInfo`].
+    pub fn get_debug_info(&self) -> Option<&DebugInfo> {
+        self.debug_info.as_ref()
+    }
+
+    /// Get mutable [`DebugInfo`].
+    pub fn get_debug_info_mut(&mut self) -> Option<&mut DebugInfo> {
+        self.debug_info.as_mut()
     }
 }

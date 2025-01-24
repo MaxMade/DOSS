@@ -10,6 +10,7 @@ use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
@@ -23,7 +24,6 @@ use crate::passes::analysis::cfg::CFG;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
 use crate::passes::patching::Update;
@@ -51,13 +51,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn is_internal(function: &Function) -> bool {
         let identifier = function.identifier();
-        if identifier.starts_with("llvm.lifetime")
-            || identifier.starts_with("llvm.va")
-            || identifier.starts_with("llvm.dbg")
-        {
+        if identifier.starts_with("llvm.va") {
             return true;
         }
-
         return false;
     }
 
@@ -130,17 +126,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn save_restore_caller_saved_regs(
         &mut self,
-        jit: &Compiler<Alloc, Asm>,
+        compiler: &Compiler<Alloc, Asm>,
         function: &mut Function,
     ) {
         let mut caller_saved_registers = BTreeSet::new();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
                 if let Instruction::Call(call) = instruction {
-                    if let Operand::Function(taget_function_index) = call.get_target() {
-                        if let Some(target_function) =
-                            jit.lowered_functions.get(&taget_function_index)
-                        {
+                    if let Operand::Symbol(symbol) = call.get_target() {
+                        if let Some(target_function) = compiler.lowered_functions.get(&symbol) {
                             if Self::is_internal(target_function) {
                                 // Skip: Internal functions
                                 continue;
@@ -159,17 +153,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
             self.spill_slots.get_or_create_phys(function, &phys_reg);
         }
 
-        let function_idx = function.get_idx();
+        let symbol_id = function.get_symbol().id();
         for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
 
             for instruction in basic_block.instructions() {
                 if let Instruction::Call(call) = instruction {
                     for phys_reg in call.used_caller_saved_regs() {
-                        if let Operand::Function(taget_function_index) = call.get_target() {
-                            if let Some(target_function) =
-                                jit.lowered_functions.get(&taget_function_index)
-                            {
+                        if let Operand::Symbol(symbol) = call.get_target() {
+                            if let Some(target_function) = compiler.lowered_functions.get(&symbol) {
                                 if Self::is_internal(target_function) {
                                     // Skip: Internal functions
                                     continue;
@@ -178,7 +170,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         }
                         let spill_slot = self.spill_slots.get_phys(function, phys_reg).unwrap();
                         let instruction_idx = instruction.get_idx();
-                        let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                        let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
                         let instruction = Instruction::Mov(Mov::new(
                             Operand::PhysicalRegister(*phys_reg),
@@ -272,32 +264,26 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::CallingConvention
-            ),
-        };
-        let mut function = jit.lowered_functions.take(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
-            jit.lowered_functions.insert(function);
+        if symbol.external() {
             return Ok(target);
         }
 
-        let cfg = jit.cfgs.get(function_index).unwrap();
+        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
+
         log::debug!(
             "Running {} pass on function '{}'",
             PassIdentifier::CallingConvention,
             function.identifier()
         );
+
+        let cfg = compiler.cfgs.get(&target).unwrap();
 
         // Step 1: Save callee-saved registers
         log::trace!(
@@ -311,7 +297,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             "Save/Restore caller-saved registers of function '{}'",
             function.identifier()
         );
-        self.save_restore_caller_saved_regs(jit, &mut function);
+        self.save_restore_caller_saved_regs(compiler, &mut function);
 
         // Step 3: Restore callee-saved registers
         log::trace!(
@@ -331,7 +317,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         self.patching.apply_updates(&mut function);
 
         // Step 6: Mark function as processed
-        jit.lowered_functions.insert(function);
+        compiler.lowered_functions.insert(function);
 
         // Reset internal function-related state
         self.spill_slots.clear();
