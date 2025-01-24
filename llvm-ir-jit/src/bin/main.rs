@@ -59,22 +59,6 @@ struct Cli {
     #[clap(long, value_parser, value_name = "dump-lowered-code")]
     dump_lowered_code: Option<String>,
 
-    /// Dump control-flow graph
-    #[clap(long, value_parser, value_name = "dump-cfgs")]
-    dump_cfgs: Option<String>,
-
-    /// Dump result of depth-first search
-    #[clap(long, value_parser, value_name = "dump-dfn")]
-    dump_dfn: Option<String>,
-
-    /// Dump result of lifetime analysis
-    #[clap(long, value_parser, value_name = "dump-lifetimes")]
-    dump_lifetimes: Option<String>,
-
-    /// Dump dominator tree
-    #[clap(long, value_parser, value_name = "dump-dom")]
-    dump_dom: Option<String>,
-
     /// Dump dominator tree
     #[clap(long, value_parser, value_name = "dump-asm")]
     dump_asm: Option<String>,
@@ -230,82 +214,6 @@ fn main() -> process::ExitCode {
         };
         let mut file = WriteAdapter(file);
         jit.dump_lowered_code(&mut file);
-    }
-
-    // Dump CFG (if necessary)
-    if let Some(file_name) = cli.dump_cfgs {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(file_name.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", file_name, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_cfgs(&mut file);
-    }
-
-    // Dump DFN (if necessary)
-    if let Some(file_name) = cli.dump_dfn {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(file_name.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", file_name, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_dfn(&mut file);
-    }
-
-    // Dump DOM (if necessary)
-    if let Some(file_name) = cli.dump_dom {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(file_name.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", file_name, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_dom(&mut file);
-    }
-
-    // Dump Lifetimes (if necessary)
-    if let Some(file_name) = cli.dump_lifetimes {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(file_name.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", file_name, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_lifetimes(&mut file);
     }
 
     // Dump assembly (if necessary)
