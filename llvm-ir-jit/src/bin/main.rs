@@ -55,10 +55,6 @@ struct Cli {
     #[clap(long, value_parser, value_name = "ignore-metadata")]
     ignore_metadata: bool,
 
-    /// Dump lowered code
-    #[clap(long, value_parser, value_name = "dump-lowered-code")]
-    dump_lowered_code: Option<String>,
-
     /// Dump dominator tree
     #[clap(long, value_parser, value_name = "dump-asm")]
     dump_asm: Option<String>,
@@ -196,25 +192,6 @@ fn main() -> process::ExitCode {
             }
         }
     };
-
-    // Dump lowered code (if necessary)
-    if let Some(file_name) = cli.dump_lowered_code {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(file_name.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", file_name, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_lowered_code(&mut file);
-    }
 
     // Dump assembly (if necessary)
     if let Some(assembly) = cli.dump_asm {

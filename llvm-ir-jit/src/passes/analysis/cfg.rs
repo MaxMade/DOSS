@@ -10,13 +10,13 @@ use core::marker::PhantomData;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::operand::Operand;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 /// Abstraction of Control-Flow-Graph for one particular function.
 #[derive(Debug)]
@@ -135,24 +135,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::CFG
-            ),
-        };
-        let function = jit.lowered_functions.get(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
+        if symbol.external() {
             return Ok(target);
         }
+
+        let function = compiler.lowered_functions.get(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -217,8 +211,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
         log::trace!("{} -> {}", BasicBlockID::ENTRY, BasicBlockID::EXIT);
         cfg.add_edge(BasicBlockID::ENTRY, BasicBlockID::EXIT);
 
-        // Add CFG to JIT
-        jit.cfgs.insert(function.get_idx(), cfg);
+        // Add CFG to compiler
+        compiler.cfgs.insert(target, cfg);
 
         return Ok(target);
     }

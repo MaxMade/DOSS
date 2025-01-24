@@ -6,7 +6,7 @@ use core::{ffi::c_void, mem, ptr::NonNull};
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::assembly::operand::Symbol;
+use crate::compiler::symbol::Symbol;
 use crate::utils::buffer::Buffer;
 
 /// 64-bit ELF Header

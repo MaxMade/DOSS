@@ -10,7 +10,6 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::fmt;
 use alloc::vec::Vec;
 
-use crate::alloc::string::ToString;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembler::assembler::AssemblerError;
@@ -19,13 +18,11 @@ use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Operand;
-use crate::assembly::operand::Symbol as AsmSymbol;
-use crate::assembly::operand::SymbolID;
+use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::Symbols;
 use crate::debug::elf::ELF;
-use crate::debug::state::State as DebugState;
+use crate::debug::state::Seed as DebugInfoSeed;
 use crate::lowered::function::Function as LirFunction;
-use crate::lowered::function::FunctionIndex as LirFunctionIndex;
 use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
 use crate::passes::analysis::cfg::CFG;
 use crate::passes::analysis::def_use::DefinitionUses;
@@ -35,10 +32,13 @@ use crate::passes::analysis::lifetime::Lifetimes;
 use crate::passes::analysis::loops::Loops;
 use crate::passes::manager::PassManager;
 use crate::passes::pass::PassError;
-use crate::passes::pass::PassTarget;
+use crate::passes::transformations::code_generation::CodeGenerationPass;
+use crate::passes::transformations::lowering::LoweringPass;
 use crate::utils::write::Write;
 
 use llvm_ir_parser::bitcode::bitcode;
+
+use super::symbol::SymbolType;
 
 /// Just-In-Time and Ahead-Of-Time Compiler.
 #[derive(Debug)]
@@ -53,22 +53,22 @@ pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     pub(crate) lowered_functions: BTreeSet<LirFunction>,
 
     /// Definition-Uses for each function
-    pub(crate) def_uses: BTreeMap<LirFunctionIndex, DefinitionUses>,
+    pub(crate) def_uses: BTreeMap<SymbolID, DefinitionUses>,
 
     /// CFGs for each function
-    pub(crate) cfgs: BTreeMap<LirFunctionIndex, CFG>,
+    pub(crate) cfgs: BTreeMap<SymbolID, CFG>,
 
     /// DFNs for each function
-    pub(crate) dfn: BTreeMap<LirFunctionIndex, DFN>,
+    pub(crate) dfn: BTreeMap<SymbolID, DFN>,
 
     /// DOMs for each function
-    pub(crate) doms: BTreeMap<LirFunctionIndex, DomTree>,
+    pub(crate) doms: BTreeMap<SymbolID, DomTree>,
 
     /// Identified loops for each function
-    pub(crate) loops: BTreeMap<LirFunctionIndex, Loops>,
+    pub(crate) loops: BTreeMap<SymbolID, Loops>,
 
     /// Lifetime information for each function
-    pub(crate) lifetimes: BTreeMap<LirFunctionIndex, Lifetimes>,
+    pub(crate) lifetimes: BTreeMap<SymbolID, Lifetimes>,
 
     /// Generated assembly functions.
     pub(crate) assembly_functions: BTreeSet<AsmFunction>,
@@ -76,14 +76,11 @@ pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Generated assembly global variables.
     pub(crate) assembly_gloabl_variables: BTreeSet<AsmGlobalVariable>,
 
-    /// Generated assembly variables and functions.
-    pub(crate) assembly_symbols: BTreeSet<AsmSymbol>,
-
-    /// State of the debugging information.
-    pub(crate) debug_state: DebugState,
-
     /// Symbol map.
     pub(crate) symbols: Symbols,
+
+    /// Seed for deriving shared debug information.
+    pub(crate) debug_info_seed: DebugInfoSeed,
 
     /// Assembler.
     pub(crate) assembler: Asm,
@@ -125,6 +122,7 @@ impl Error for CompilerError {
 impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
     /// Create a new [`Compiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, CompilerError> {
+        // Initialize symbol map
         let mut symbols = Symbols::new();
         for global_var in bitcode.global_variables.iter().cloned() {
             symbols.register_global_variable(global_var);
@@ -133,7 +131,8 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             symbols.register_function(function);
         }
 
-        let jit = Self {
+        // Initialize compiler instance
+        let mut compiler = Self {
             bitcode,
             lowered_global_variables: BTreeSet::new(),
             lowered_functions: BTreeSet::new(),
@@ -145,14 +144,27 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             lifetimes: BTreeMap::new(),
             assembly_functions: BTreeSet::new(),
             assembly_gloabl_variables: BTreeSet::new(),
-            assembly_symbols: BTreeSet::new(),
-            debug_state: DebugState::new(),
             symbols,
+            debug_info_seed: DebugInfoSeed::new(),
             assembler: Assembler::new(allocator),
             allocator: PhantomData,
         };
 
-        Ok(jit)
+        // Lower Global Variables
+        for llvm_global_var in compiler.bitcode.global_variables.iter().cloned() {
+            let lir_global_var = LoweringPass::lower_global_variable(&compiler, llvm_global_var);
+            let unique = compiler
+                .lowered_global_variables
+                .insert(lir_global_var.clone());
+            assert!(unique);
+
+            let asm_global_var =
+                CodeGenerationPass::assemble_global_variable(&compiler, lir_global_var);
+            let unique = compiler.assembly_gloabl_variables.insert(asm_global_var);
+            assert!(unique);
+        }
+
+        Ok(compiler)
     }
 
     /// Add a new [`LirGlobalVariable`].
@@ -210,8 +222,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
                     _ => todo!(),
                 };
             }
-            crate::assembly::operand::Operand::Symbol(symbol_id) => {
-                let symbol = self.assembly_symbols.get(symbol_id).unwrap();
+            crate::assembly::operand::Operand::Symbol(symbol) => {
                 writeln!(writer, ".quad {}", symbol.identifier()).unwrap();
             }
             crate::assembly::operand::Operand::String(string) => {
@@ -243,83 +254,96 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
 
     /// Dump assembler (in AT&T syntax).
     pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
-        // Dump debug locations
-        for (file_name, file_no) in self.debug_state.files() {
-            writeln!(writer, ".file {} \"{}\"", file_no, file_name).unwrap();
-        }
-
         // Dump globally visible symbols
-        for global_var in self.assembly_symbols.iter() {
-            if global_var.global() {
-                writeln!(writer, ".global {}", global_var.identifier()).unwrap();
+        for symbol in self.symbols.iter() {
+            if symbol.global() {
+                writeln!(writer, ".global {}", symbol.identifier()).unwrap();
             }
         }
         writeln!(writer, "").unwrap();
 
         // Dump read-only global symbols
         writeln!(writer, ".section .rodata").unwrap();
-        for global_var in self.assembly_gloabl_variables.iter() {
+        for symbol in self.symbols.iter() {
+            // Check if symbol belongs to global variable
+            if symbol.ty() != SymbolType::GlobalVariable {
+                continue;
+            }
+
             // Check if non-external symbol
-            if global_var.is_external() {
+            if symbol.external() {
                 continue;
             }
             // Check if constant symbol
-            if !global_var.is_constant() {
+            if !symbol.constant() {
                 continue;
             }
-
-            let symbol = self.assembly_symbols.get(&global_var.id()).unwrap();
-
             writeln!(writer, ".align {}", symbol.alignment()).unwrap();
-            writeln!(writer, "{}:", global_var.identifier()).unwrap();
+            writeln!(writer, "{}:", symbol.identifier()).unwrap();
+
+            let global_var = self.assembly_gloabl_variables.get(&symbol.id()).unwrap();
             self.dump_operand(writer, global_var.initializer());
         }
         writeln!(writer, "").unwrap();
 
         // Dump zero-initialized global symbols
         writeln!(writer, ".section .bss").unwrap();
-        for global_var in self.assembly_gloabl_variables.iter() {
+        for symbol in self.symbols.iter() {
+            // Check if symbol belongs to global variable
+            if symbol.ty() != SymbolType::GlobalVariable {
+                continue;
+            }
+
             // Check if non-external symbol
-            if global_var.is_external() {
+            if symbol.external() {
                 continue;
             }
             // Check if non-constant symbol
-            if global_var.is_constant() {
+            if symbol.constant() {
                 continue;
             }
+
+            let global_var = self.assembly_gloabl_variables.get(&symbol.id()).unwrap();
+
             // Check if zero initialized symbol symbol
             if !matches!(global_var.initializer(), Operand::Null(_)) {
                 continue;
             }
 
-            let symbol = self.assembly_symbols.get(&global_var.id()).unwrap();
-
             writeln!(writer, ".align {}", symbol.alignment()).unwrap();
-            writeln!(writer, "{}:", global_var.identifier()).unwrap();
+            writeln!(writer, "{}:", symbol.identifier()).unwrap();
+
             self.dump_operand(writer, global_var.initializer());
         }
         writeln!(writer, "").unwrap();
 
         // Dump remaining global symbols
         writeln!(writer, ".section .data").unwrap();
-        for global_var in self.assembly_gloabl_variables.iter() {
+        for symbol in self.symbols.iter() {
+            // Check if symbol belongs to global variable
+            if symbol.ty() != SymbolType::GlobalVariable {
+                continue;
+            }
+
             // Check if non-external symbol
-            if global_var.is_external() {
+            if symbol.external() {
                 continue;
             }
             // Check if non-constant symbol
-            if global_var.is_constant() {
+            if symbol.constant() {
                 continue;
             }
+
+            let global_var = self.assembly_gloabl_variables.get(&symbol.id()).unwrap();
+
             // Check if non-zero-initialized symbol symbol
             if matches!(global_var.initializer(), Operand::Null(_)) {
                 continue;
             }
 
-            let symbol = self.assembly_symbols.get(&global_var.id()).unwrap();
-
             writeln!(writer, ".align {}", symbol.alignment()).unwrap();
-            writeln!(writer, "{}:", global_var.identifier()).unwrap();
+            writeln!(writer, "{}:", symbol.identifier()).unwrap();
+
             self.dump_operand(writer, global_var.initializer());
         }
         writeln!(writer, "").unwrap();
@@ -327,6 +351,13 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         // Dump functions
         writeln!(writer, ".section .text").unwrap();
         for func in self.assembly_functions.iter() {
+            // Dump debug locations
+            if let Some(debug_info) = func.get_debug_info() {
+                for (file_name, file_no) in debug_info.files() {
+                    writeln!(writer, ".file {} \"{}\"", file_no, file_name).unwrap();
+                }
+            }
+
             if let Some(debug_loc) = func.get_debug_loc() {
                 writeln!(writer, "{}", debug_loc).unwrap();
             }
@@ -351,13 +382,6 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             writeln!(writer, "").unwrap();
         }
     }
-    fn filter_external(identifier: &str) -> bool {
-        if !identifier.starts_with("llvm.") {
-            return true;
-        }
-
-        return false;
-    }
 
     /// Perform dry run and save result as [`ELF`] files.
     pub fn compile<'b>(
@@ -369,21 +393,6 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         Asm: 'b,
     {
         let mut elfs = BTreeMap::new();
-        let mut targets = Vec::new();
-        for function in self.bitcode.declared_functions.iter() {
-            if function.prototype && Self::filter_external(function.identifier.as_str()) {
-                continue;
-            }
-
-            targets.push(PassTarget::Bitcode(function.identifier.clone()));
-        }
-
-        for target in targets {
-            if let Err(error) = pass_manager.run_passes(target, self) {
-                log::error!("Unable to execute pass_manager: {}", error);
-                return Err(CompilerError::PassError(error));
-            };
-        }
 
         // Prepare global function pointer table
         let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
@@ -392,12 +401,16 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
-        for symbol in self.assembly_symbols.iter() {
+        for symbol in self.symbols.iter() {
             if !symbol.is_function() {
                 continue;
             }
 
-            if symbol.external() && Self::filter_external(symbol.identifier()) {
+            if symbol.external() {
+                continue;
+            }
+
+            if symbol.identifier().starts_with("llvm.") {
                 continue;
             }
 
@@ -420,15 +433,21 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             return Err(CompilerError::AssemblerError(error));
         }
 
-        for function in self.assembly_functions.iter().filter(|function| {
-            !function.is_external() || !Self::filter_external(function.identifier())
-        }) {
+        for function in self.assembly_functions.iter() {
+            if function.external() {
+                continue;
+            }
+
+            if function.identifier().starts_with("llvm.") {
+                continue;
+            }
+
             if let Err(error) = self.assembler.assemble_function(function) {
                 log::error!("Unable to assemble function: {}", error);
                 return Err(CompilerError::AssemblerError(error));
             };
 
-            let elf = self.assembler.as_elf(self, function.id()).unwrap();
+            let elf = self.assembler.as_elf(self, function.symbol().id()).unwrap();
             elfs.insert(function.identifier(), elf);
         }
 
@@ -446,11 +465,12 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
     {
         let mut targets = Vec::new();
         for function in self.bitcode.declared_functions.iter() {
-            if function.prototype && Self::filter_external(function.identifier.as_str()) {
-                continue;
-            }
+            let symbol = self
+                .symbols
+                .get_by_identifier(&function.identifier)
+                .unwrap();
 
-            targets.push(PassTarget::Bitcode(function.identifier.clone()));
+            targets.push(symbol.id());
         }
 
         for target in targets {
@@ -475,11 +495,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         Asm: 'b,
     {
         // Run passes for "main" function.
-        let target = PassTarget::Bitcode("main".to_string());
-        if let Err(error) = pass_manager.run_passes(target, self) {
-            log::error!("Unable to run passes on function \"main\": {}", error);
-            return Err(CompilerError::PassError(error));
-        };
+        let main = self.symbols.get_by_identifier("main").unwrap();
 
         // Prepare global function pointer table
         let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
@@ -488,13 +504,16 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
-        for symbol in self.assembly_symbols.iter() {
+        for symbol in self.symbols.iter() {
             if !symbol.is_function() {
                 continue;
             }
 
-            if symbol.external() && Self::filter_external(symbol.identifier()) {
-                continue;
+            if symbol.external() {
+                // XXX: Intrinsiscs should be resolvable at this point!
+                if !symbol.identifier().starts_with("llvm.") {
+                    continue;
+                }
             }
 
             functions.push(symbol.clone());
@@ -517,7 +536,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         }
 
         // Resolve external functions
-        for symbol in self.assembly_symbols.iter() {
+        for symbol in self.symbols.iter() {
             if symbol.external() && !symbol.identifier().starts_with("llvm.") {
                 let identifier = symbol.identifier();
                 log::trace!("Resolving external symbol \"{}\"", identifier);
@@ -586,13 +605,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         }
 
         log::info!("Run main function");
-        let function = self
-            .assembly_functions
-            .iter()
-            .find(|function| function.identifier() == "main")
-            .unwrap();
-
-        let main_ptr: NonNull<c_void> = self.assembler.get_function(function.id());
+        let main_ptr: NonNull<c_void> = self.assembler.get_function(main.id());
         let main: fn(c_int, *mut c_void) -> c_int =
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
@@ -638,25 +651,20 @@ pub(crate) unsafe extern "C" fn compile<'a, Alloc: Allocator + 'a, Asm: Assemble
     pass_manager: *mut PassManager<'a, Alloc, Asm>,
     function_id: u64,
 ) {
-    let id = SymbolID::new_from_raw(function_id);
     let jit = jit.as_mut().unwrap();
+    let symbol_id = SymbolID::new_from_raw(usize::try_from(function_id).unwrap());
+    let symbol = jit.symbols.get_by_id(symbol_id);
     let pass_manager = pass_manager.as_mut().unwrap();
 
-    let identifier = jit
-        .assembly_symbols
-        .get(&id)
-        .unwrap()
-        .identifier()
-        .to_string();
-    let target = PassTarget::Bitcode(identifier.clone());
-    if let Err(error) = pass_manager.run_passes(target, jit) {
+    if let Err(error) = pass_manager.run_passes(symbol_id, jit) {
         panic!(
             "Unable to run passes on function \"{}\", {}",
-            identifier, error
+            symbol.identifier(),
+            error
         );
     }
 
-    let function = jit.assembly_functions.get(&id).unwrap();
+    let function = jit.assembly_functions.get(&symbol).unwrap();
     log::info!("Compiling function \"{}\"", function.identifier());
 
     if let Err(error) = jit.assembler.assemble_function(function) {

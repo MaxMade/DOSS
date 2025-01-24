@@ -7,6 +7,7 @@ use alloc::vec::Vec;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfn::DFNPass;
@@ -15,7 +16,6 @@ use crate::passes::analysis::lifetime::LifetimePass;
 use crate::passes::analysis::loops::LoopsPass;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
-use crate::passes::pass::PassTarget;
 use crate::passes::transformations::calling_convention::CallingConventionPass;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::dce::DCEPass;
@@ -163,9 +163,9 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
     /// Try to compute dependency graph and run all register passes in topological order.
     pub fn run_passes(
         &mut self,
-        target: PassTarget,
+        target: SymbolID,
         jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+    ) -> Result<SymbolID, PassError> {
         let mut target = target;
         let mut cached_targets = Vec::new();
 

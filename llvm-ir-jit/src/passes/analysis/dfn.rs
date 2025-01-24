@@ -11,11 +11,11 @@ use alloc::vec::Vec;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 /// Assigned In-Order number.
 pub type InOrderNum = usize;
@@ -97,24 +97,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::DFN
-            ),
-        };
-        let function = jit.lowered_functions.get(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
+        if symbol.external() {
             return Ok(target);
         }
+
+        let function = compiler.lowered_functions.get(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -123,7 +117,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc
         );
 
         /* Get control flow graph */
-        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+        let cfg = compiler.cfgs.get(&target).unwrap();
 
         /* Calculate depth-first numbering */
         let mut visited = BTreeSet::new();
@@ -151,7 +145,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc
 
         /* Create final result */
         let dfn = DFN { list, table };
-        jit.dfn.insert(function.get_idx(), dfn);
+        compiler.dfn.insert(target, dfn);
 
         Ok(target)
     }

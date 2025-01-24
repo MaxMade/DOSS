@@ -1,29 +1,21 @@
 //! Abstraction of a global variable.
 
-use core::borrow::{Borrow, BorrowMut};
+use core::borrow::Borrow;
 use core::fmt::Display;
 
-use alloc::string::String;
-
 use crate::assembly::operand::Operand;
-use crate::assembly::operand::SymbolID;
+use crate::compiler::symbol::{Symbol, SymbolID};
 
 /// GlobalVariable containing assembly instructions.
 #[derive(Debug, Clone)]
 pub struct GlobalVariable {
-    symbol: SymbolID,
-    identifier: String,
-    alignment: usize,
-    size: usize,
-    global: bool,
-    external: bool,
-    constant: bool,
+    symbol: Symbol,
     initializer: Operand,
 }
 
 impl Display for GlobalVariable {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "{}", self.identifier)
+        write!(f, "{}", self.symbol.identifier())
     }
 }
 
@@ -33,17 +25,11 @@ impl Borrow<SymbolID> for GlobalVariable {
     }
 }
 
-impl BorrowMut<SymbolID> for GlobalVariable {
-    fn borrow_mut(&mut self) -> &mut SymbolID {
-        self.symbol.borrow_mut()
-    }
-}
-
 impl Eq for GlobalVariable {}
 
 impl PartialEq for GlobalVariable {
     fn eq(&self, other: &Self) -> bool {
-        self.identifier.eq(&other.identifier)
+        self.symbol.eq(&other.symbol)
     }
 }
 
@@ -61,61 +47,46 @@ impl PartialOrd for GlobalVariable {
 
 impl GlobalVariable {
     /// Create a new [`GlobalVariable`].
-    pub fn new(
-        symbol: SymbolID,
-        identifier: String,
-        initializer: Operand,
-        size: usize,
-        alignment: usize,
-        global: bool,
-        external: bool,
-        constant: bool,
-    ) -> Self {
+    pub fn new(symbol: Symbol, initializer: Operand) -> Self {
         Self {
             symbol,
-            identifier,
-            size,
-            alignment,
-            global,
-            external,
-            constant,
             initializer,
         }
     }
 
     /// Get [`SymbolID`].
     pub fn id(&self) -> SymbolID {
-        self.symbol.clone()
+        self.symbol.id()
     }
 
     /// Get global variable identifier.
     pub fn identifier(&self) -> &str {
-        self.identifier.as_str()
+        self.symbol.identifier()
     }
 
     /// Get alignment of [`GlobalVariable`]
     pub fn alignment(&self) -> usize {
-        self.alignment
+        self.symbol.alignment()
     }
 
     /// Get size of [`GlobalVariable`]
     pub fn size(&self) -> usize {
-        self.size
+        self.symbol.size()
     }
 
     /// Check if global variable is globally visible.
-    pub fn is_global(&self) -> bool {
-        self.global
+    pub fn global(&self) -> bool {
+        self.symbol.global()
     }
 
     /// Check if global variable is externally visible.
-    pub fn is_external(&self) -> bool {
-        self.external
+    pub fn external(&self) -> bool {
+        self.symbol.external()
     }
 
     /// Check if global variable is externally visible.
-    pub fn is_constant(&self) -> bool {
-        self.constant
+    pub fn constant(&self) -> bool {
+        self.symbol.constant()
     }
 
     /// Get initializer values of [`GlobalVariable`]

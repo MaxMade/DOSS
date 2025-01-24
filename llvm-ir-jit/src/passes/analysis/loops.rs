@@ -13,11 +13,11 @@ use alloc::vec::Vec;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 #[derive(Debug, Clone)]
 /// Edge within control-flow graph
@@ -177,39 +177,33 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::Loops
-            ),
-        };
-        let function = jit.lowered_functions.get(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
+        if symbol.external() {
             return Ok(target);
         }
 
+        let function = compiler.lowered_functions.get(&symbol).unwrap();
+
         log::debug!(
             "Running {} pass on function '{}'",
-            PassIdentifier::Loops,
-            function.identifier()
+            PassIdentifier::CodeGeneration,
+            symbol.identifier()
         );
 
         // Get CFG
-        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+        let cfg = compiler.cfgs.get(&target).unwrap();
 
         // Get DFN numbering
-        let dfn = jit.dfn.get(&function.get_idx()).unwrap();
+        let dfn = compiler.dfn.get(&target).unwrap();
 
         // Get DOM
-        let dom = jit.doms.get(&function.get_idx()).unwrap();
+        let dom = compiler.doms.get(&target).unwrap();
 
         // Create an empty Loops
         let mut loops = Loops::new();
@@ -241,7 +235,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
         assert!(
             loops.retreating_edges.is_subset(&loops.back_edges),
             "Function \"{}\" is not reducible!",
-            function.identifier()
+            symbol.identifier()
         );
 
         // Step 3: Identify all netural loops
@@ -273,8 +267,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
                 .push(NaturalLoop::new(edge.clone(), natural_loop.into_iter()));
         }
 
-        // Add Loops to JIT
-        jit.loops.insert(function.get_idx(), loops);
+        // Add Loops to compiler
+        compiler.loops.insert(target, loops);
 
         return Ok(target);
     }

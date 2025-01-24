@@ -3,8 +3,8 @@
 use alloc::collections::btree_map::BTreeMap;
 
 use crate::arch::arch;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::function::Function;
-use crate::lowered::function::FunctionIndex;
 use crate::lowered::operand::LocalVariable;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::PhysicalRegister;
@@ -13,7 +13,7 @@ use crate::lowered::operand::VirtualRegister;
 /// Spill slot management.
 #[derive(Debug)]
 pub struct SpillSlots {
-    slots: BTreeMap<(FunctionIndex, Operand), LocalVariable>,
+    slots: BTreeMap<(SymbolID, Operand), LocalVariable>,
 }
 
 impl SpillSlots {
@@ -30,17 +30,18 @@ impl SpillSlots {
         function: &mut Function,
         register: &PhysicalRegister,
     ) -> LocalVariable {
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
         let register = register.resize(arch::WORD_SIZE);
         let operand = Operand::PhysicalRegister(register);
 
-        if let Some(symbol) = self.slots.get(&(function_idx, operand.clone())) {
-            return symbol.clone();
+        if let Some(local_var) = self.slots.get(&(symbol_id, operand.clone())) {
+            return local_var.clone();
         }
 
-        let symbol = function.allocate_symbol(arch::WORD_SIZE as _, arch::WORD_SIZE as _);
-        self.slots.insert((function_idx, operand), symbol.clone());
-        symbol
+        let local_var = function.allocate_symbol(arch::WORD_SIZE as _, arch::WORD_SIZE as _);
+        self.slots.insert((symbol_id, operand), local_var.clone());
+        local_var
     }
 
     /// Get existing spill slot for [`PhysicalRegister`] in [`Function`] (if any).
@@ -49,10 +50,11 @@ impl SpillSlots {
         function: &Function,
         register: &PhysicalRegister,
     ) -> Option<LocalVariable> {
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
         let register = register.resize(arch::WORD_SIZE);
         let operand = Operand::PhysicalRegister(register);
-        self.slots.get(&(function_idx, operand)).cloned()
+        self.slots.get(&(symbol_id, operand)).cloned()
     }
 
     /// Get or create new spill slot for [`VirtualRegister`] in [`Function`].
@@ -61,18 +63,19 @@ impl SpillSlots {
         function: &mut Function,
         register: &VirtualRegister,
     ) -> LocalVariable {
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
         assert!(register.size() <= arch::WORD_SIZE);
         let register = register.resize(arch::WORD_SIZE);
         let operand = Operand::VirtualRegister(register);
 
-        if let Some(symbol) = self.slots.get(&(function_idx, operand.clone())) {
-            return symbol.clone();
+        if let Some(local_var) = self.slots.get(&(symbol_id, operand.clone())) {
+            return local_var.clone();
         }
 
-        let symbol = function.allocate_symbol(arch::WORD_SIZE as _, arch::WORD_SIZE as _);
-        self.slots.insert((function_idx, operand), symbol.clone());
-        symbol
+        let local_var = function.allocate_symbol(arch::WORD_SIZE as _, arch::WORD_SIZE as _);
+        self.slots.insert((symbol_id, operand), local_var.clone());
+        local_var
     }
 
     /// Get existing spill slot for [`VirtualRegister`] in [`Function`] (if any).
@@ -81,9 +84,10 @@ impl SpillSlots {
         function: &Function,
         register: &VirtualRegister,
     ) -> Option<LocalVariable> {
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol();
+        let symbol_id = symbol.id();
         let operand = Operand::VirtualRegister(register.clone());
-        self.slots.get(&(function_idx, operand)).cloned()
+        self.slots.get(&(symbol_id, operand)).cloned()
     }
 
     /// Clear [`SpillSlots`], removing all entries.
