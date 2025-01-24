@@ -10,7 +10,7 @@ use std::process::ExitCode;
 use llvm_ir_jit::assembler::user_allocator::DefaultUserspaceAllocator;
 use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
 use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
-use llvm_ir_jit::jit::JITCompiler;
+use llvm_ir_jit::compiler::compiler::Compiler;
 use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
@@ -88,8 +88,8 @@ struct Cli {
     args: Vec<String>,
 }
 
-type UserspaceJITCompiler =
-    JITCompiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
+type UserspaceCompiler =
+    Compiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
 
 fn main() -> process::ExitCode {
     // Process command line arguments
@@ -149,7 +149,7 @@ fn main() -> process::ExitCode {
             return process::ExitCode::FAILURE;
         }
     };
-    let mut jit = match UserspaceJITCompiler::new(bitcode, allocator) {
+    let mut jit = match UserspaceCompiler::new(bitcode, allocator) {
         Ok(jit) => jit,
         Err(error) => {
             eprintln!("Unable to create JIT compiler instance: {}", error);

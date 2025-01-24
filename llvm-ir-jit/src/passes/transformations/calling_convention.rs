@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::lowered::basic_block;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
@@ -130,7 +130,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
 
     fn save_restore_caller_saved_regs(
         &mut self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         function: &mut Function,
     ) {
         let mut caller_saved_registers = BTreeSet::new();
@@ -273,7 +273,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let function_index = match &target {

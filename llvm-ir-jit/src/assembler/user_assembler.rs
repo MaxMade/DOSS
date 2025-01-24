@@ -15,8 +15,8 @@ use crate::assembly::function::Function;
 use crate::assembly::global_variable::GlobalVariable;
 use crate::assembly::operand::Symbol;
 use crate::assembly::operand::SymbolID;
+use crate::compiler::compiler::Compiler;
 use crate::debug::elf::ELF;
-use crate::jit::JITCompiler;
 use crate::passes::manager::PassManager;
 
 /// Specialized Assembler for Userspace.
@@ -59,9 +59,9 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
     >(
         &mut self,
         functions: Iter,
-        jit: NonNull<JITCompiler<A, Asm>>,
+        jit: NonNull<Compiler<A, Asm>>,
         pass_manager: NonNull<PassManager<'b, A, Asm>>,
-        compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
+        compile: NonNull<fn(*mut Compiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
         let callback = |symbol: &Symbol| -> Vec<u8> {
             // Code template for invoking the JIT to compile the referenced function. Ultimately, this
@@ -147,7 +147,7 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
             .initialize_function_pointer_table(functions, callback)
     }
 
-    fn as_elf<Asm>(&self, jit: &JITCompiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    fn as_elf<Asm>(&self, jit: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
     where
         Asm: Assembler<A>,
         Self: Sized,

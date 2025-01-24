@@ -76,10 +76,10 @@ use crate::assembly::shift::SHR;
 use crate::assembly::sub::Sub;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
+use crate::compiler::compiler::Compiler;
 use crate::debug::elf::ELF64Rela;
 use crate::debug::elf::ELF;
 use crate::debug::gdb::GDBInterface;
-use crate::jit::JITCompiler;
 use crate::passes::manager::PassManager;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
@@ -149,7 +149,7 @@ pub trait Assembler<A: Allocator>: Debug {
     /// Prepare global function table.
     ///
     /// To provide seamless compiling/updating mechanism for the
-    /// [`JITCompiler`], every [`Function`] is address using a separate
+    /// [`Compiler`], every [`Function`] is address using a separate
     /// entry in the **global function pointer table** (*GFP*) which will be allocated and
     /// initialized by [`prepare_function_table`](Assembler::prepare_function_table`).
     fn prepare_function_table<
@@ -160,9 +160,9 @@ pub trait Assembler<A: Allocator>: Debug {
     >(
         &mut self,
         functions: Iter,
-        jit: NonNull<JITCompiler<A, Asm>>,
+        jit: NonNull<Compiler<A, Asm>>,
         pass_manager: NonNull<PassManager<'b, A, Asm>>,
-        compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
+        compile: NonNull<fn(*mut Compiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError>;
 
     /// Try to compile a [`Function`].
@@ -176,7 +176,7 @@ pub trait Assembler<A: Allocator>: Debug {
     fn get_function(&self, id: SymbolID) -> NonNull<c_void>;
 
     /// Try to generate ELF file for [`SymbolID`].
-    fn as_elf<Asm>(&self, jit: &JITCompiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    fn as_elf<Asm>(&self, jit: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
     where
         Asm: Assembler<A>,
         Self: Sized;
@@ -319,9 +319,9 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
     >(
         &mut self,
         functions: Iter,
-        jit: NonNull<JITCompiler<A, Asm>>,
+        jit: NonNull<Compiler<A, Asm>>,
         pass_manager: NonNull<PassManager<'b, A, Asm>>,
-        compile: NonNull<fn(*mut JITCompiler<A, Asm>, u64)>,
+        compile: NonNull<fn(*mut Compiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
         let _ = functions;
         let _ = jit;
@@ -491,7 +491,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         *self.symbols.get(&id).unwrap()
     }
 
-    fn as_elf<Asm>(&self, jit: &JITCompiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    fn as_elf<Asm>(&self, jit: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
     where
         Asm: Assembler<A>,
         Self: Sized,

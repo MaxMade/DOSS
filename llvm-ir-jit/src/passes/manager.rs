@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfn::DFNPass;
@@ -164,7 +164,7 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
     pub fn run_passes(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         let mut target = target;
         let mut cached_targets = Vec::new();

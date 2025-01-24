@@ -9,7 +9,7 @@ use alloc::string::String;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::assembly::operand::SymbolID;
-use crate::jit::JITCompiler;
+use crate::compiler::compiler::Compiler;
 use crate::lowered::function::FunctionIndex;
 
 /// Target of [`Pass`]es.
@@ -62,7 +62,7 @@ pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError>;
 }
 
