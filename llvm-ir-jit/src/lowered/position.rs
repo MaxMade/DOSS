@@ -2,14 +2,14 @@
 
 use core::fmt::Display;
 
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
-use crate::lowered::function::FunctionIndex;
 use crate::lowered::instruction::InstructionIndex;
 
 /// Unique instruction positions.
 #[derive(Debug, Clone, Copy, Hash)]
 pub struct Position {
-    function: FunctionIndex,
+    function: SymbolID,
     basic_block: BasicBlockID,
     instruction: InstructionIndex,
 }
@@ -196,21 +196,21 @@ impl core::ops::SubAssign<isize> for Position {
 impl Position {
     /// Minimal [`Position`] possible.
     pub const MIN: Self = Self {
-        function: FunctionIndex::MIN,
+        function: SymbolID::INVALID,
         basic_block: BasicBlockID::MIN,
         instruction: InstructionIndex::MIN,
     };
 
     /// Maximal [`Position`] possible
     pub const MAX: Self = Self {
-        function: FunctionIndex::MAX,
+        function: SymbolID::INVALID,
         basic_block: BasicBlockID::MAX,
         instruction: InstructionIndex::MAX,
     };
 
     /// Create a new [`Position`].
     pub const fn new(
-        function: FunctionIndex,
+        function: SymbolID,
         basic_block: BasicBlockID,
         instruction: InstructionIndex,
     ) -> Self {
@@ -221,8 +221,8 @@ impl Position {
         }
     }
 
-    /// Get associated [`FunctionIndex`]
-    pub fn function(&self) -> FunctionIndex {
+    /// Get associated [`SymbolID`]
+    pub fn function(&self) -> SymbolID {
         self.function
     }
 

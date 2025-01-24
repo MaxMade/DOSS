@@ -2,14 +2,15 @@
 
 use alloc::slice::Iter;
 use alloc::slice::IterMut;
-use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::borrow::Borrow;
 use core::fmt::Display;
 use core::hash::Hash;
 
+use crate::compiler::symbol::Symbol;
 use crate::debug::location::Location;
+use crate::debug::state::State as DebugInfo;
 use crate::lowered::basic_block::BasicBlock;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::Instruction;
@@ -22,43 +23,11 @@ use crate::lowered::position::Position;
 
 use crate::lowered::instruction::LoweredInstruction;
 
-/// Globally unique Function index.
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct FunctionIndex(usize);
-
-impl FunctionIndex {
-    /// Minimal [`FunctionIndex`] possible.
-    pub const MIN: Self = Self(usize::MIN);
-
-    /// Maximal [`FunctionIndex`] possible.
-    pub const MAX: Self = Self(usize::MAX);
-
-    /// Create a new [`FunctionIndex`].
-    pub const fn new(index: usize) -> Self {
-        if index == usize::MAX {
-            panic!("Maximum index exceeded!");
-        }
-        Self(index)
-    }
-}
-
-impl Display for FunctionIndex {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        if *self == FunctionIndex::MAX {
-            return write!(f, "MAX");
-        }
-        write!(f, "FunctionIndex({:x})", self.0)
-    }
-}
-
 /// Abstraction of a function.
 #[derive(Debug, Clone)]
 pub struct Function {
-    identifier: String,
-    index: FunctionIndex,
-    global: bool,
+    symbol: Symbol,
     variadic: bool,
-    external: bool,
     basic_blocks: Vec<BasicBlock>,
     symbols: Vec<LocalVariable>,
     virt_regs: Vec<VirtualRegister>,
@@ -67,12 +36,13 @@ pub struct Function {
     labels: Vec<Label>,
     used_callee_saved_regs: Vec<PhysicalRegister>,
 
+    debug_info: Option<DebugInfo>,
     debug_loc: Option<Location>,
 }
 
 impl PartialEq for Function {
     fn eq(&self, other: &Self) -> bool {
-        self.index.eq(&other.index)
+        self.symbol.eq(&other.symbol)
     }
 }
 
@@ -80,25 +50,25 @@ impl Eq for Function {}
 
 impl PartialOrd for Function {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.index.partial_cmp(&other.index)
+        self.symbol.partial_cmp(&other.symbol)
     }
 }
 
 impl Ord for Function {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.index.cmp(&other.index)
+        self.symbol.cmp(&other.symbol)
     }
 }
 
 impl Hash for Function {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.index.hash(state)
+        self.symbol.hash(state)
     }
 }
 
-impl Borrow<FunctionIndex> for Function {
-    fn borrow(&self) -> &FunctionIndex {
-        &self.index
+impl Borrow<Symbol> for Function {
+    fn borrow(&self) -> &Symbol {
+        &self.symbol
     }
 }
 
@@ -107,7 +77,7 @@ impl Display for Function {
         if let Some(debug_loc) = &self.debug_loc {
             write!(f, "{}; ", debug_loc)?;
         }
-        writeln!(f, "{}:", self.identifier)?;
+        writeln!(f, "{}:", self.symbol.identifier())?;
         for basic_block in self.regular_basic_blocks() {
             writeln!(f, "  {}:", basic_block.label())?;
             for phi in basic_block.phi() {
@@ -124,23 +94,21 @@ impl Display for Function {
 
 impl Function {
     /// Create a new empty function
-    pub fn new(identifier: String, index: FunctionIndex) -> Self {
+    pub fn new(symbol: Symbol) -> Self {
         let entry_label = Label::new(0);
-        let entry_basic_block = BasicBlock::entry(index, entry_label);
+        let entry_basic_block = BasicBlock::entry(symbol.id(), entry_label);
         let exit_label = Label::new(1);
-        let exit_basic_block = BasicBlock::exit(index, exit_label);
+        let exit_basic_block = BasicBlock::exit(symbol.id(), exit_label);
         Self {
-            identifier,
-            index,
-            global: false,
+            symbol,
             variadic: false,
-            external: false,
             symbols: Vec::new(),
             virt_regs: Vec::new(),
             parameter_virt_regs: Vec::new(),
             parameter_phys_regs: Vec::new(),
             labels: vec![entry_label, exit_label],
             basic_blocks: vec![entry_basic_block, exit_basic_block],
+            debug_info: None,
             debug_loc: None,
             used_callee_saved_regs: Vec::new(),
         }
@@ -148,12 +116,12 @@ impl Function {
 
     /// Get function identifier.
     pub fn identifier(&self) -> &str {
-        self.identifier.as_str()
+        self.symbol.identifier()
     }
 
-    /// Get [`FunctionIndex`].
-    pub fn get_idx(&self) -> FunctionIndex {
-        self.index
+    /// Get [`Symbol`].
+    pub fn get_symbol(&self) -> &Symbol {
+        &self.symbol
     }
 
     /// Get [`Location`] (if available)
@@ -206,7 +174,7 @@ impl Function {
     /// Create a new empty basic block and append it to the function.
     pub fn create_basic_block(&mut self, label: Label) {
         let basic_block = BasicBlock::new(
-            self.get_idx(),
+            self.symbol.id(),
             BasicBlockID::new(self.basic_blocks.len() - 2),
             label,
         );
@@ -437,34 +405,24 @@ impl Function {
         }
     }
 
-    /// Make function globally visible.
-    pub fn mark_as_global(&mut self, global: bool) {
-        self.global = global;
-    }
-
-    /// Check if function is globally visible
-    pub fn is_global(&self) -> bool {
-        self.global
-    }
-
     /// Make function as variadic.
     pub fn mark_as_variadic(&mut self, variadic: bool) {
         self.variadic = variadic;
     }
 
     /// Check if function is variadic.
-    pub fn is_variadic(&self) -> bool {
+    pub fn variadic(&self) -> bool {
         self.variadic
     }
 
-    /// Make function as external.
-    pub fn mark_as_external(&mut self, external: bool) {
-        self.external = external;
+    /// Check if function is globally visible
+    pub fn global(&self) -> bool {
+        self.symbol.global()
     }
 
     /// Check if function is external defined.
-    pub fn is_external(&self) -> bool {
-        self.external
+    pub fn external(&self) -> bool {
+        self.symbol.external()
     }
 
     /// Get an [`Iterator`] over all active callee-saved [`PhysicalRegister`]s.
@@ -479,5 +437,20 @@ impl Function {
     ) {
         self.used_callee_saved_regs.clear();
         self.used_callee_saved_regs.extend(phys_regs);
+    }
+
+    /// Update [`DebugInfo`].
+    pub fn update_debug_info(&mut self, debug_info: DebugInfo) {
+        self.debug_info = Some(debug_info);
+    }
+
+    /// Get [`DebugInfo`].
+    pub fn get_debug_info(&self) -> Option<&DebugInfo> {
+        self.debug_info.as_ref()
+    }
+
+    /// Get mutable [`DebugInfo`].
+    pub fn get_debug_info_mut(&mut self) -> Option<&mut DebugInfo> {
+        self.debug_info.as_mut()
     }
 }

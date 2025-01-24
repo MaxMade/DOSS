@@ -35,11 +35,11 @@ impl DomTree {
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 /// Pass to perfrom Dominator analysis on every function known to bitcode module.
 #[derive(Debug)]
@@ -78,24 +78,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::DOM
-            ),
-        };
-        let function = jit.lowered_functions.get(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
+        if symbol.external() {
             return Ok(target);
         }
+
+        let function = compiler.lowered_functions.get(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -106,10 +100,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
         let mut idoms = BTreeMap::new();
 
         // Get control flow graph
-        let cfg = jit.cfgs.get(&function.get_idx()).unwrap();
+        let cfg = compiler.cfgs.get(&target).unwrap();
 
         // Get DFS numbering
-        let dfs = jit.dfn.get(&function.get_idx()).unwrap();
+        let dfs = compiler.dfn.get(&target).unwrap();
 
         // Create list of dominators
         for basic_block in function.basic_blocks() {
@@ -214,8 +208,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
             }
         }
 
-        jit.doms.insert(
-            function.get_idx(),
+        compiler.doms.insert(
+            target,
             DomTree {
                 doms,
                 idoms,

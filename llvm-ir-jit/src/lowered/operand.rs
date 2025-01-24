@@ -2,24 +2,20 @@
 
 use alloc::{boxed::Box, string::String, vec::Vec};
 
-use crate::lowered::label::Label;
+use crate::{compiler::symbol::Symbol, lowered::label::Label};
 
 use core::{borrow::Borrow, fmt::Display, hash::Hash};
-
-use super::function::FunctionIndex;
 
 /// Generic operand.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Operand {
     /// Unresolved memory operand in the scope of the function.
     LocalVariable(LocalVariable),
-    /// Unresolved memory operand in the scope of the compilation unit.
-    GlobalVariable(GlobalVariableID),
+    /// Unresolved function operand in the scope of the compilation unit.
+    Symbol(Symbol),
     /// Unresolved memory operand in the scope of the compilation unit with Offset (e.g., due to
     /// constant getelementptr expression within initializer).
-    GlobalVariableWithOffset(GlobalVariableID, isize),
-    /// Unresolved function operand in the scope of the compilation unit.
-    Function(FunctionIndex),
+    SymbolWithOffset(Symbol, isize),
     /// Label pseudo-operand.
     Label(Label),
     /// Immediate value.
@@ -49,9 +45,8 @@ impl Operand {
     pub fn try_size(&self) -> Result<usize, ()> {
         match self {
             Operand::LocalVariable(symbol) => Ok(symbol.size()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.size()),
             Operand::VirtualRegister(virt_reg) => Ok(virt_reg.size()),
@@ -74,9 +69,8 @@ impl Operand {
     pub fn try_alignment(&self) -> Result<usize, ()> {
         match self {
             Operand::LocalVariable(symbol) => Ok(symbol.alignment()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.size()),
             Operand::VirtualRegister(virt_reg) => Ok(virt_reg.size()),
@@ -100,11 +94,10 @@ impl Display for Operand {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Operand::LocalVariable(operand) => write!(f, "{}", operand),
-            Operand::GlobalVariable(operand) => write!(f, "{}", operand),
-            Operand::GlobalVariableWithOffset(operand, offset) => {
+            Operand::SymbolWithOffset(operand, offset) => {
                 write!(f, "{}{:+}", operand, offset)
             }
-            Operand::Function(operand) => write!(f, "{}", operand),
+            Operand::Symbol(operand) => write!(f, "{}", operand),
             Operand::Label(operand) => write!(f, "{}", operand),
             Operand::Immediate(operand) => write!(f, "{}", operand),
             Operand::VirtualRegister(operand) => write!(f, "{}", operand),
@@ -175,9 +168,8 @@ impl TryFrom<Operand> for LocalVariable {
     fn try_from(value: Operand) -> Result<Self, Self::Error> {
         match value {
             Operand::LocalVariable(local_symbol) => Ok(local_symbol.clone()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
@@ -225,36 +217,13 @@ impl Hash for LocalVariable {
     }
 }
 
-/// Globally unique Global Variable ID.
-#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Hash)]
-pub struct GlobalVariableID(usize);
-
-impl GlobalVariableID {
-    /// Minimal [`GlobalVariableID`] possible.
-    pub const MIN: Self = Self(usize::MIN);
-
-    /// Maximal [`GlobalVariableID`] possible.
-    pub const MAX: Self = Self(usize::MAX);
-
-    /// Create a new [`GlobalVariableID`].
-    pub const fn new(index: usize) -> Self {
-        Self(index)
-    }
-}
-
-impl Display for GlobalVariableID {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "GlobalVariableIndex({})", self.0)
-    }
-}
-
 /// Unresolved memory operand in the scope of the compilation unit.
 #[derive(Debug, Clone)]
 pub struct GlobalVariable {
     /// Identifier of global variable.
     identifier: String,
     /// Unique ID of global variable.
-    id: GlobalVariableID,
+    symbol: Symbol,
     /// Size of symbol in bytes.
     size: u32,
     /// Alignment of symbol in bytes.
@@ -273,7 +242,7 @@ impl GlobalVariable {
     /// Create a new [`GlobalVariable`].
     pub fn new(
         identifier: String,
-        id: GlobalVariableID,
+        symbol: Symbol,
         size: u32,
         alignment: u32,
         initializer: Box<Operand>,
@@ -283,7 +252,7 @@ impl GlobalVariable {
     ) -> Self {
         Self {
             identifier,
-            id,
+            symbol,
             size,
             alignment,
             initializer,
@@ -298,9 +267,9 @@ impl GlobalVariable {
         self.identifier.as_str()
     }
 
-    /// Get [`GlobalVariableID`] of [`GlobalVariable`].
-    pub fn id(&self) -> GlobalVariableID {
-        self.id
+    /// Get [`Symbol`] of [`GlobalVariable`].
+    pub fn symbol(&self) -> &Symbol {
+        &self.symbol
     }
 
     /// Get size of [`GlobalVariable`] in bytes.
@@ -334,45 +303,21 @@ impl GlobalVariable {
     }
 }
 
-impl TryFrom<Operand> for GlobalVariableID {
-    type Error = ();
-
-    fn try_from(value: Operand) -> Result<Self, Self::Error> {
-        match value {
-            Operand::LocalVariable(_) => Err(()),
-            Operand::GlobalVariable(global_variable) => Ok(global_variable),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
-            Operand::Label(_) => Err(()),
-            Operand::Immediate(_) => Err(()),
-            Operand::VirtualRegister(_) => Err(()),
-            Operand::VirtualRegisterPair(_, _) => Err(()),
-            Operand::PhysicalRegister(_) => Err(()),
-            Operand::PhysicalRegisterPair(_, _) => Err(()),
-            Operand::VirtualRegisterIndirect(_) => Err(()),
-            Operand::PhysicalRegisterIndirect(_) => Err(()),
-            Operand::Blob(_) => Err(()),
-            Operand::Null(_) => Err(()),
-            Operand::String(_) => Err(()),
-        }
-    }
-}
-
 impl Display for GlobalVariable {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "{}", self.identifier)
     }
 }
 
-impl Borrow<GlobalVariableID> for GlobalVariable {
-    fn borrow(&self) -> &GlobalVariableID {
-        &self.id
+impl Borrow<Symbol> for GlobalVariable {
+    fn borrow(&self) -> &Symbol {
+        &self.symbol
     }
 }
 
 impl PartialEq for GlobalVariable {
     fn eq(&self, other: &Self) -> bool {
-        self.id.eq(&other.id)
+        self.symbol.eq(&other.symbol)
     }
 }
 
@@ -380,19 +325,19 @@ impl Eq for GlobalVariable {}
 
 impl PartialOrd for GlobalVariable {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.id.partial_cmp(&other.id)
+        self.symbol.partial_cmp(&other.symbol)
     }
 }
 
 impl Ord for GlobalVariable {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        self.id.cmp(&other.id)
+        self.symbol.cmp(&other.symbol)
     }
 }
 
 impl Hash for GlobalVariable {
     fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
-        self.id.hash(state)
+        self.symbol.hash(state)
     }
 }
 
@@ -427,9 +372,8 @@ impl TryFrom<Operand> for Immediate {
     fn try_from(value: Operand) -> Result<Self, Self::Error> {
         match value {
             Operand::LocalVariable(_) => Err(()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(immediate) => Ok(immediate.clone()),
             Operand::VirtualRegister(_) => Err(()),
@@ -1059,9 +1003,8 @@ impl TryFrom<Operand> for PhysicalRegister {
     fn try_from(value: Operand) -> Result<Self, Self::Error> {
         match value {
             Operand::LocalVariable(_) => Err(()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
@@ -1353,9 +1296,8 @@ impl TryFrom<Operand> for VirtualRegister {
     fn try_from(value: Operand) -> Result<Self, Self::Error> {
         match value {
             Operand::LocalVariable(_) => Err(()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(virt_reg) => Ok(virt_reg),
@@ -1425,9 +1367,8 @@ impl TryFrom<Operand> for VirtualRegisterIndirect {
     fn try_from(value: Operand) -> Result<Self, Self::Error> {
         match value {
             Operand::LocalVariable(_) => Err(()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),
@@ -1497,9 +1438,8 @@ impl TryFrom<Operand> for PhysicalRegisterIndirect {
     fn try_from(value: Operand) -> Result<Self, Self::Error> {
         match value {
             Operand::LocalVariable(_) => Err(()),
-            Operand::GlobalVariable(_) => Err(()),
-            Operand::GlobalVariableWithOffset(_, _) => Err(()),
-            Operand::Function(_) => Err(()),
+            Operand::SymbolWithOffset(_, _) => Err(()),
+            Operand::Symbol(_) => Err(()),
             Operand::Label(_) => Err(()),
             Operand::Immediate(_) => Err(()),
             Operand::VirtualRegister(_) => Err(()),

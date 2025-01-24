@@ -10,10 +10,10 @@ use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::operand::Operand;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 
 /// Late simplication pass operating on assembly code.
 #[derive(Debug)]
@@ -146,24 +146,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol_id = match &target {
-            PassTarget::Assembly(symbol_id) => symbol_id,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::DCE
-            ),
-        };
-        let mut function = jit.assembly_functions.take(symbol_id).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
 
-        if function.is_external() {
-            jit.assembly_functions.insert(function);
+        // Early Out: do not perform any analysis on external functions
+        if symbol.external() {
             return Ok(target);
         }
+
+        let mut function = compiler.assembly_functions.take(&symbol).unwrap();
+
+        log::debug!(
+            "Running {} pass on function '{}'",
+            PassIdentifier::PostSimplification,
+            function.identifier()
+        );
 
         log::trace!("Eliminate redundant loads/stores");
         self.eliminate_redundant_loads_stores(&mut function);
@@ -172,7 +172,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         self.optimize_flow_of_control(&mut function);
 
         // Re-add function
-        let unique = jit.assembly_functions.insert(function);
+        let unique = compiler.assembly_functions.insert(function);
         assert!(unique);
 
         Ok(target)

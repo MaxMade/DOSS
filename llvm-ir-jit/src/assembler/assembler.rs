@@ -63,8 +63,6 @@ use crate::assembly::operand::Operand;
 use crate::assembly::operand::Register;
 use crate::assembly::operand::Scale;
 use crate::assembly::operand::SizedOperand;
-use crate::assembly::operand::Symbol;
-use crate::assembly::operand::SymbolID;
 use crate::assembly::or::Or;
 use crate::assembly::pop::Pop;
 use crate::assembly::push::Push;
@@ -77,6 +75,8 @@ use crate::assembly::sub::Sub;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::Symbol;
+use crate::compiler::symbol::SymbolID;
 use crate::debug::elf::ELF64Rela;
 use crate::debug::elf::ELF;
 use crate::debug::gdb::GDBInterface;
@@ -160,7 +160,7 @@ pub trait Assembler<A: Allocator>: Debug {
     >(
         &mut self,
         functions: Iter,
-        jit: NonNull<Compiler<A, Asm>>,
+        compiler: NonNull<Compiler<A, Asm>>,
         pass_manager: NonNull<PassManager<'b, A, Asm>>,
         compile: NonNull<fn(*mut Compiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError>;
@@ -176,7 +176,7 @@ pub trait Assembler<A: Allocator>: Debug {
     fn get_function(&self, id: SymbolID) -> NonNull<c_void>;
 
     /// Try to generate ELF file for [`SymbolID`].
-    fn as_elf<Asm>(&self, jit: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    fn as_elf<Asm>(&self, compiler: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
     where
         Asm: Assembler<A>,
         Self: Sized;
@@ -235,14 +235,14 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         log::trace!("Assembling global variables");
 
         for global_variable in global_variables {
-            if global_variable.is_external() {
+            if global_variable.external() {
                 continue;
             }
 
             // Step 1: Allocate memory
             let size = global_variable.size();
             let alignment = global_variable.alignment();
-            let constant = global_variable.is_constant();
+            let constant = global_variable.constant();
             let layout = Layout::from_size_align(size, alignment).unwrap();
             let mut buffer = match constant {
                 true => match self.allocator.allocate_read_only_buffer(layout) {
@@ -290,7 +290,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             self.gdb_interface.register_global_symbol(
                 global_variable.identifier(),
                 true,
-                global_variable.is_constant(),
+                global_variable.constant(),
                 buffer.get_start(),
                 buffer.get_size(),
             );
@@ -319,12 +319,12 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
     >(
         &mut self,
         functions: Iter,
-        jit: NonNull<Compiler<A, Asm>>,
+        compiler: NonNull<Compiler<A, Asm>>,
         pass_manager: NonNull<PassManager<'b, A, Asm>>,
         compile: NonNull<fn(*mut Compiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
         let _ = functions;
-        let _ = jit;
+        let _ = compiler;
         let _ = pass_manager;
         let _ = compile;
 
@@ -336,6 +336,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
 
         // Step 1: Assemble function instruction-wise
         let mut state = State::new();
+        let symbol = function.symbol();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
                 let start = state.get_buffer().len();
@@ -444,7 +445,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         // Step 2.6: Commit changes
         let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
-        let previous = self.functions.insert(function.id(), fn_buffer);
+        let previous = self.functions.insert(symbol.id(), fn_buffer);
         assert!(previous.is_none());
 
         //
@@ -452,7 +453,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         //
         let gfp = self.gfp.take().unwrap();
         let mut gfp_buffer = self.allocator.demote_from_executable(gfp);
-        let gfp_entry_ptr = self.symbols.get(&function.id()).unwrap();
+        let gfp_entry_ptr = self.symbols.get(&symbol.id()).unwrap();
         gfp_buffer.set_cursor_position_by_address(*gfp_entry_ptr);
 
         // Step 3.1: Write code tempalte
@@ -491,7 +492,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         *self.symbols.get(&id).unwrap()
     }
 
-    fn as_elf<Asm>(&self, jit: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    fn as_elf<Asm>(&self, compiler: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
     where
         Asm: Assembler<A>,
         Self: Sized,
@@ -500,7 +501,7 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
         let mut elf = ELF::new();
 
         // Fill primary sections of ELF
-        let symbol = jit.assembly_symbols.get(&id).unwrap();
+        let symbol = compiler.symbols.get_by_id(id);
         if symbol.is_function() {
             let buffer = self.functions.get(&symbol.id())?;
             let address = buffer.get_start();
@@ -530,14 +531,14 @@ impl<A: Allocator> Assembler<A> for GenericAssembler<A> {
             }
 
             for (target_id, relocation) in relocations.iter() {
-                let target_symbol = jit.assembly_symbols.get(target_id).unwrap();
+                let target_symbol = compiler.symbols.get_by_id(*target_id);
 
                 if symbol.is_function() {
-                    elf.add_text_relocation(target_symbol, relocation.clone());
+                    elf.add_text_relocation(&target_symbol, relocation.clone());
                 } else if !symbol.constant() {
-                    elf.add_data_relocation(target_symbol, relocation.clone());
+                    elf.add_data_relocation(&target_symbol, relocation.clone());
                 } else {
-                    elf.add_rodata_relocation(target_symbol, relocation.clone());
+                    elf.add_rodata_relocation(&target_symbol, relocation.clone());
                 }
             }
         }
@@ -2358,6 +2359,7 @@ impl<A: Allocator> GenericAssembler<A> {
     }
 
     fn assemble_call(&mut self, state: &mut State, function: &Function, call: &Call) {
+        let _ = function;
         match call.get_target() {
             Operand::Register(register) => {
                 let (rm, rex, prefix) = self.assemble_register(register, false, false, true);
@@ -2405,7 +2407,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     r_addend: -4,
                 };
                 log::trace!("Adding ELF relocation {:?}", x86_64_relocation);
-                match self.relocations.get_mut(&function.id()) {
+                match self.relocations.get_mut(&symbol.id()) {
                     Some(relocations) => {
                         let unique = relocations.insert((symbol.id(), x86_64_relocation));
                         assert!(unique);
@@ -2413,7 +2415,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     None => {
                         let mut relocations = BTreeSet::new();
                         relocations.insert((symbol.id(), x86_64_relocation));
-                        self.relocations.insert(function.id(), relocations);
+                        self.relocations.insert(symbol.id(), relocations);
                     }
                 };
 
@@ -3039,7 +3041,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     r_addend: -4,
                 };
                 log::trace!("Adding ELF relocation {:?}", x86_64_relocation);
-                match self.relocations.get_mut(&function.id()) {
+                match self.relocations.get_mut(&symbol.id()) {
                     Some(relocations) => {
                         let unique = relocations.insert((symbol.id(), x86_64_relocation));
                         assert!(unique);
@@ -3047,7 +3049,7 @@ impl<A: Allocator> GenericAssembler<A> {
                     None => {
                         let mut relocations = BTreeSet::new();
                         relocations.insert((symbol.id(), x86_64_relocation));
-                        self.relocations.insert(function.id(), relocations);
+                        self.relocations.insert(symbol.id(), relocations);
                     }
                 };
 

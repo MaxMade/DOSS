@@ -13,9 +13,9 @@ use crate::assembler::assembler::AssemblerError;
 use crate::assembler::assembler::GenericAssembler;
 use crate::assembly::function::Function;
 use crate::assembly::global_variable::GlobalVariable;
-use crate::assembly::operand::Symbol;
-use crate::assembly::operand::SymbolID;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::Symbol;
+use crate::compiler::symbol::SymbolID;
 use crate::debug::elf::ELF;
 use crate::passes::manager::PassManager;
 
@@ -59,12 +59,12 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
     >(
         &mut self,
         functions: Iter,
-        jit: NonNull<Compiler<A, Asm>>,
+        compiler: NonNull<Compiler<A, Asm>>,
         pass_manager: NonNull<PassManager<'b, A, Asm>>,
         compile: NonNull<fn(*mut Compiler<A, Asm>, u64)>,
     ) -> Result<(), AssemblerError> {
         let callback = |symbol: &Symbol| -> Vec<u8> {
-            // Code template for invoking the JIT to compile the referenced function. Ultimately, this
+            // Code template for invoking the compiler to compile the referenced function. Ultimately, this
             // will call [`assemble_function`]:
             //
             // TODO: Replace absolute by intruction-pointer-relative addresses.
@@ -119,10 +119,10 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
             // Step 2: Initialize global function table entry
             //
             buffer[0..compile_code_template.len()].copy_from_slice(compile_code_template);
-            // Step 2.1: Patch template code to pass JIT compiler as first argument
+            // Step 2.1: Patch template code to pass compiler compiler as first argument
             let start = compile_code_offset_jit;
             let end = start + 8;
-            buffer[start..end].copy_from_slice(&(jit.as_ptr() as u64).to_le_bytes());
+            buffer[start..end].copy_from_slice(&(compiler.as_ptr() as u64).to_le_bytes());
 
             // Step 2.2: Patch template code to pass pass mangager as second argument
             let start = compile_code_offset_pass_manager;
@@ -147,11 +147,11 @@ impl<A: Allocator> Assembler<A> for UserspaceAssembler<A> {
             .initialize_function_pointer_table(functions, callback)
     }
 
-    fn as_elf<Asm>(&self, jit: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
+    fn as_elf<Asm>(&self, compiler: &Compiler<A, Asm>, id: SymbolID) -> Option<ELF>
     where
         Asm: Assembler<A>,
         Self: Sized,
     {
-        self.assembler.as_elf(jit, id)
+        self.assembler.as_elf(compiler, id)
     }
 }

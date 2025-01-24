@@ -21,6 +21,7 @@ use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
+use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
@@ -45,7 +46,6 @@ use crate::passes::analysis::loops::Loops;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
-use crate::passes::pass::PassTarget;
 use crate::passes::patching::Insertion;
 use crate::passes::patching::Patching;
 use crate::passes::patching::Update;
@@ -158,8 +158,8 @@ impl Interval {
     /// Check if two [`Range`]s are adjecent.
     pub fn adjecent(&self, other: &Interval, function: &Function, cfg: &CFG) -> bool {
         let range_a = &self.range;
-        let function_idx_a = range_a.get_from().function();
-        assert!(function_idx_a == range_a.get_to().function());
+        let function_a = range_a.get_from().function();
+        assert!(function_a == range_a.get_to().function());
         let basic_block_id_a = range_a.get_from().basic_block();
         assert!(basic_block_id_a == range_a.get_to().basic_block());
         let instruction_idx_from_a = range_a.get_from().instruction();
@@ -167,8 +167,8 @@ impl Interval {
         assert!(instruction_idx_from_a <= instruction_idx_to_a);
 
         let range_b = &other.range;
-        let function_idx_b = range_b.get_from().function();
-        assert!(function_idx_b == range_b.get_to().function());
+        let function_b = range_b.get_from().function();
+        assert!(function_b == range_b.get_to().function());
         let basic_block_id_b = range_b.get_from().basic_block();
         assert!(basic_block_id_b == range_b.get_to().basic_block());
         let instruction_idx_from_b = range_b.get_from().instruction();
@@ -176,7 +176,7 @@ impl Interval {
         assert!(instruction_idx_from_b <= instruction_idx_to_b);
 
         // Sanity checks
-        assert!(function_idx_a == function_idx_b);
+        assert!(function_a == function_b);
 
         // Case 1: Same basic block
         if basic_block_id_a == basic_block_id_b {
@@ -460,7 +460,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         def_uses: &DefinitionUses,
         lifetimes: &Lifetimes,
     ) {
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol();
 
         //
         // Step 0: Convert lifetimes to intervals
@@ -512,7 +512,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 let mut cb_process_register_hint =
                     |virt_reg: &VirtualRegister, phys_reg: &PhysicalRegister| {
                         // Get current position
-                        let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                        let position = Position::new(symbol.id(), basic_block_id, instruction_idx);
                         let phys_reg = phys_reg.resize(arch::WORD_SIZE);
 
                         let mut splitted_intervals = Vec::new();
@@ -1003,13 +1003,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             function.mark_as_phys_parameter_register(phys_reg, i);
         }
 
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol().clone();
         for basic_block in function.basic_blocks_mut() {
             let basic_block_id = basic_block.get_id();
 
             for instruction in basic_block.instructions_mut() {
                 let instruction_idx = instruction.get_idx();
-                let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                let position = Position::new(symbol.id(), basic_block_id, instruction_idx);
 
                 let cb = |operand: &mut Operand| {
                     match operand {
@@ -1109,7 +1109,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                         Operand::PhysicalRegister(interval.phys_reg.unwrap())
                                     }),
                                 Operand::VirtualRegisterPair(..) => todo!(),
-                                Operand::GlobalVariable(_) => {
+                                Operand::Symbol(_) => {
                                     // XXX: Handle global variables, such as
                                     //   %313 = phi ptr [ @.str.5, %310 ], [ @.str.6, %311 ]
                                     // correctly.
@@ -1182,7 +1182,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 let mut interval: Option<&mut Interval> = None;
                                 for unhandled in self.intervals.intervals_mut(&predecessor_bb_id) {
                                     // Skip non-relevant entries
-                                    if unhandled.range.get_to().function() != function.get_idx() {
+                                    if unhandled.range.get_to().function()
+                                        != function.get_symbol().id()
+                                    {
                                         continue;
                                     }
                                     if unhandled.range.get_to().basic_block() != predecessor_bb_id {
@@ -1280,7 +1282,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             }
         };
 
-        let function_idx = function.get_idx();
+        let symbol = function.get_symbol().clone();
         for basic_block in function.basic_blocks_mut() {
             let basic_block_id = basic_block.get_id();
 
@@ -1290,7 +1292,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
 
                 if let Instruction::Call(call) = instruction {
                     let instruction_idx = call.get_idx();
-                    let position = Position::new(function_idx, basic_block_id, instruction_idx);
+                    let position = Position::new(symbol.id(), basic_block_id, instruction_idx);
 
                     let mut used_caller_saved_regs = BTreeSet::new();
                     for interval in self.intervals.intervals(&basic_block_id) {
@@ -1993,19 +1995,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
 
     fn run_pass(
         &mut self,
-        target: PassTarget,
-        jit: &mut Compiler<Alloc, Asm>,
-    ) -> Result<PassTarget, PassError> {
+        target: SymbolID,
+        compiler: &mut Compiler<Alloc, Asm>,
+    ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let function_index = match &target {
-            PassTarget::Lowered(function_index) => function_index,
-            _ => panic!(
-                "Unexpected target \"{}\" for {} pass",
-                target,
-                PassIdentifier::RegisterAllocation
-            ),
-        };
-        let mut function = jit.lowered_functions.take(function_index).unwrap();
+        let symbol = compiler.symbols.get_by_id(target);
+
+        // Early Out: do not perform any analysis on external functions
+        if symbol.external() {
+            return Ok(target);
+        }
+
+        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -2013,19 +2014,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
             function.identifier()
         );
 
-        // Early Out: do not perform any analysis on external functions
-        if function.is_external() {
-            jit.lowered_functions.insert(function);
-            return Ok(target);
-        }
-
         // Get releveant analysis results
-        let cfg = jit.cfgs.get(function_index).unwrap();
-        let loops = jit.loops.get(function_index).unwrap();
+        let cfg = compiler.cfgs.get(&target).unwrap();
+        let loops = compiler.loops.get(&target).unwrap();
 
         // Get and invalidate analysis results
-        let def_uses = jit.def_uses.remove(function_index).unwrap();
-        let lifetimes = jit.lifetimes.remove(function_index).unwrap();
+        let def_uses = compiler.def_uses.remove(&target).unwrap();
+        let lifetimes = compiler.lifetimes.remove(&target).unwrap();
 
         //
         // Step 1: Run Linear Scan on every function
@@ -2076,7 +2071,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         self.apply_updates(&mut function);
 
         // Step 8: Mark function as processed
-        jit.lowered_functions.insert(function);
+        compiler.lowered_functions.insert(function);
 
         // Step 9: Reset internal state
         self.clear();
