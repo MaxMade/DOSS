@@ -9,8 +9,6 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::string::String;
 
-use alloc::string::ToString;
-
 use llvm_ir_parser::bitcode::function::FunctionRef as LLVMFunctionRef;
 use llvm_ir_parser::bitcode::global_variable::GlobalVariableRef as LLVMGlobalVariableRef;
 
