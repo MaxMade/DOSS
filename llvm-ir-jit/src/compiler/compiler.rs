@@ -21,6 +21,7 @@ use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Operand;
 use crate::assembly::operand::Symbol as AsmSymbol;
 use crate::assembly::operand::SymbolID;
+use crate::compiler::symbol::Symbols;
 use crate::debug::elf::ELF;
 use crate::debug::state::State as DebugState;
 use crate::lowered::basic_block::BasicBlockID;
@@ -84,6 +85,9 @@ pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// State of the debugging information.
     pub(crate) debug_state: DebugState,
 
+    /// Symbol map.
+    pub(crate) symbols: Symbols,
+
     /// Assembler.
     pub(crate) assembler: Asm,
     allocator: PhantomData<Alloc>,
@@ -124,6 +128,14 @@ impl Error for CompilerError {
 impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
     /// Create a new [`Compiler`] instance.
     pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, CompilerError> {
+        let mut symbols = Symbols::new();
+        for global_var in bitcode.global_variables.iter().cloned() {
+            symbols.register_global_variable(global_var);
+        }
+        for function in bitcode.declared_functions.iter().cloned() {
+            symbols.register_function(function);
+        }
+
         let jit = Self {
             bitcode,
             lowered_global_variables: BTreeSet::new(),
@@ -138,6 +150,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             assembly_gloabl_variables: BTreeSet::new(),
             assembly_symbols: BTreeSet::new(),
             debug_state: DebugState::new(),
+            symbols,
             assembler: Assembler::new(allocator),
             allocator: PhantomData,
         };
