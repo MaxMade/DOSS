@@ -11,9 +11,9 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
+use crate::compiler::compiler::Compiler;
 use crate::debug::location::Location as DebugLocation;
 use crate::debug::state::State as DebugState;
-use crate::jit::JITCompiler;
 use crate::lowered::add::Add as LirAdd;
 use crate::lowered::and::And as LirAnd;
 use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
@@ -1121,7 +1121,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_metadata_location(
         &mut self,
-        jit: &JITCompiler<Alloc, Asm>,
+        jit: &Compiler<Alloc, Asm>,
         metadata: LLVMMetadataRef,
     ) -> DebugLocation {
         if let LLVMMetadata::DebugLocation {
@@ -1204,7 +1204,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
     fn run_pass(
         &mut self,
         target: PassTarget,
-        jit: &mut JITCompiler<Alloc, Asm>,
+        jit: &mut Compiler<Alloc, Asm>,
     ) -> Result<PassTarget, PassError> {
         // Find function associated with target
         let target_function_identifier = match &target {

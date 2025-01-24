@@ -1,4 +1,4 @@
-//! Just-In-Time compiler.
+//! Just-In-Time and Ahead-Of-Time Compiler.
 
 use core::error::Error;
 use core::ffi::c_int;
@@ -42,9 +42,9 @@ use crate::utils::write::Write;
 
 use llvm_ir_parser::bitcode::bitcode;
 
-/// Just-In-Time Compiler.
+/// Just-In-Time and Ahead-Of-Time Compiler.
 #[derive(Debug)]
-pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
+pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: bitcode::Bitcode,
 
@@ -91,23 +91,23 @@ pub struct JITCompiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
 
 /// Errors related to Just-In-Time compiling.
 #[derive(Debug, PartialEq, Eq)]
-pub enum JITCompilerError {
+pub enum CompilerError {
     /// Error during related to pass execution.
     PassError(PassError),
     /// Error during related to pass execution.
     AssemblerError(AssemblerError),
 }
 
-impl fmt::Display for JITCompilerError {
+impl fmt::Display for CompilerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            JITCompilerError::PassError(err) => write!(f, "Pass Error: {}", err),
-            JITCompilerError::AssemblerError(err) => write!(f, "Assembler Error: {}", err),
+            CompilerError::PassError(err) => write!(f, "Pass Error: {}", err),
+            CompilerError::AssemblerError(err) => write!(f, "Assembler Error: {}", err),
         }
     }
 }
 
-impl Error for JITCompilerError {
+impl Error for CompilerError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         None
     }
@@ -121,9 +121,9 @@ impl Error for JITCompilerError {
     }
 }
 
-impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
-    /// Create a new [`JITCompiler`] instance.
-    pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, JITCompilerError> {
+impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
+    /// Create a new [`Compiler`] instance.
+    pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, CompilerError> {
         let jit = Self {
             bitcode,
             lowered_global_variables: BTreeSet::new(),
@@ -700,7 +700,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     pub fn compile<'b>(
         &mut self,
         pass_manager: &mut PassManager<'b, Alloc, Asm>,
-    ) -> Result<BTreeMap<&str, ELF>, JITCompilerError>
+    ) -> Result<BTreeMap<&str, ELF>, CompilerError>
     where
         Alloc: 'b,
         Asm: 'b,
@@ -718,7 +718,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         for target in targets {
             if let Err(error) = pass_manager.run_passes(target, self) {
                 log::error!("Unable to execute pass_manager: {}", error);
-                return Err(JITCompilerError::PassError(error));
+                return Err(CompilerError::PassError(error));
             };
         }
 
@@ -726,7 +726,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
         let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
             NonNull::new(pass_manager as _).unwrap();
-        let compile_ptr: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
+        let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
         for symbol in self.assembly_symbols.iter() {
@@ -747,14 +747,14 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             compile_ptr,
         ) {
             log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(JITCompilerError::AssemblerError(error));
+            return Err(CompilerError::AssemblerError(error));
         }
 
         // Prepare global variables
         let global_vars = self.assembly_gloabl_variables.iter();
         if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
             log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(JITCompilerError::AssemblerError(error));
+            return Err(CompilerError::AssemblerError(error));
         }
 
         for function in self.assembly_functions.iter().filter(|function| {
@@ -762,7 +762,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         }) {
             if let Err(error) = self.assembler.assemble_function(function) {
                 log::error!("Unable to assemble function: {}", error);
-                return Err(JITCompilerError::AssemblerError(error));
+                return Err(CompilerError::AssemblerError(error));
             };
 
             let elf = self.assembler.as_elf(self, function.id()).unwrap();
@@ -776,7 +776,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     pub fn dry_run<'b>(
         &mut self,
         pass_manager: &mut PassManager<'b, Alloc, Asm>,
-    ) -> Result<(), JITCompilerError>
+    ) -> Result<(), CompilerError>
     where
         Alloc: 'b,
         Asm: 'b,
@@ -793,7 +793,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         for target in targets {
             if let Err(error) = pass_manager.run_passes(target, self) {
                 log::error!("Unable to execute pass_manager: {}", error);
-                return Err(JITCompilerError::PassError(error));
+                return Err(CompilerError::PassError(error));
             }
         }
 
@@ -806,7 +806,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         &mut self,
         pass_manager: &mut PassManager<'b, Alloc, Asm>,
         args: Iter,
-    ) -> Result<c_int, JITCompilerError>
+    ) -> Result<c_int, CompilerError>
     where
         Alloc: 'b,
         Asm: 'b,
@@ -815,14 +815,14 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
         let target = PassTarget::Bitcode("main".to_string());
         if let Err(error) = pass_manager.run_passes(target, self) {
             log::error!("Unable to run passes on function \"main\": {}", error);
-            return Err(JITCompilerError::PassError(error));
+            return Err(CompilerError::PassError(error));
         };
 
         // Prepare global function pointer table
         let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
         let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
             NonNull::new(pass_manager as _).unwrap();
-        let compile_ptr: NonNull<fn(*mut JITCompiler<Alloc, Asm>, u64)> =
+        let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
         for symbol in self.assembly_symbols.iter() {
@@ -843,14 +843,14 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
             compile_ptr,
         ) {
             log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(JITCompilerError::AssemblerError(error));
+            return Err(CompilerError::AssemblerError(error));
         }
 
         // Prepare global variables
         let global_vars = self.assembly_gloabl_variables.iter();
         if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
             log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(JITCompilerError::AssemblerError(error));
+            return Err(CompilerError::AssemblerError(error));
         }
 
         // Resolve external functions
@@ -914,7 +914,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
                             "Unable to resolve external symbol \"{}\"",
                             symbol.identifier()
                         );
-                        return Err(JITCompilerError::AssemblerError(
+                        return Err(CompilerError::AssemblerError(
                             AssemblerError::InvalidRelocation,
                         ));
                     }
@@ -961,7 +961,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
     }
 }
 
-/// Compile routine of [`JITCompiler`].
+/// Compile routine of [`Compiler`].
 ///
 /// # Safety
 /// This function will be directly called from the *global function pointer* table (*GFP*) which
@@ -971,7 +971,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> JITCompiler<Alloc, Asm> {
 /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
 /// that, there is only one mutable reference to the `jit` object.
 pub(crate) unsafe extern "C" fn compile<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a>(
-    jit: *mut JITCompiler<Alloc, Asm>,
+    jit: *mut Compiler<Alloc, Asm>,
     pass_manager: *mut PassManager<'a, Alloc, Asm>,
     function_id: u64,
 ) {
