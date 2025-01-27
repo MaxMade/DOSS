@@ -36,7 +36,7 @@ pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
 
     /// Run transformation pass on [`SymbolID`].
     fn run_pass(
-        &mut self,
+        &self,
         target: SymbolID,
         compiler: &mut Compiler<Alloc, Asm>,
     ) -> Result<SymbolID, PassError>;

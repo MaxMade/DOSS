@@ -30,11 +30,23 @@ use crate::passes::patching::Patching;
 use crate::passes::patching::Replacement;
 use crate::passes::patching::Update;
 
+struct State {
+    patching: Patching,
+    stale_virt_regs: BTreeSet<VirtualRegister>,
+}
+
+impl State {
+    pub fn new() -> Self {
+        Self {
+            patching: Patching::new(),
+            stale_virt_regs: BTreeSet::new(),
+        }
+    }
+}
+
 /// Early simplication pass operating on lowered intermediate representation.
 #[derive(Debug)]
 pub struct PreSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    patching: Patching,
-    stale_virt_regs: BTreeSet<VirtualRegister>,
     allocator: PhantomData<Asm>,
     assembler: PhantomData<Alloc>,
 }
@@ -43,15 +55,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
     /// Create a new instance of [`PreSimplificationPass`]
     pub fn new() -> Self {
         Self {
-            patching: Patching::new(),
-            stale_virt_regs: BTreeSet::new(),
             allocator: PhantomData,
             assembler: PhantomData,
         }
     }
 
     fn move_additional_params_to_stack(
-        &mut self,
+        state: &mut State,
         compiler: &mut Compiler<Alloc, Asm>,
         function: &mut Function,
     ) {
@@ -78,14 +88,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                             Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
                         ));
                         let insertion = Insertion::new(position, instruction);
-                        self.patching.add_update(Update::Insertion(insertion));
+                        state.patching.add_update(Update::Insertion(insertion));
                     }
 
                     // Push paramter onto stack in reverse order
                     for parameter in call.get_parameters().skip(arch::NUM_PARAM_REGS).rev() {
                         let instruction = Instruction::Push(Push::new(parameter.clone()));
                         let insertion = Insertion::new(position, instruction);
-                        self.patching.add_update(Update::Insertion(insertion));
+                        state.patching.add_update(Update::Insertion(insertion));
                     }
 
                     // Clean up of stack
@@ -96,7 +106,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                         Operand::PhysicalRegister(arch::LIR_STACK_POINTER),
                     ));
                     let insertion = Insertion::new(position + 1usize, instruction);
-                    self.patching.add_update(Update::Insertion(insertion));
+                    state.patching.add_update(Update::Insertion(insertion));
 
                     // Adjust number of arguments
                     let parameters: Vec<_> = call
@@ -110,7 +120,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
         }
     }
 
-    fn simplify_jumps(&mut self, compiler: &mut Compiler<Alloc, Asm>, function: &mut Function) {
+    fn simplify_jumps(
+        state: &mut State,
+        compiler: &mut Compiler<Alloc, Asm>,
+        function: &mut Function,
+    ) {
         let symbol = function.get_symbol();
         let symbol_id = symbol.id();
         let def_uses = compiler.def_uses.get(&symbol_id).unwrap();
@@ -143,7 +157,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                                         None,
                                         *cmp.get_predicate(),
                                     ));
-                                    self.patching.add_update(Update::Replacement(
+                                    state.patching.add_update(Update::Replacement(
                                         Replacement::new(position, updated_cmp),
                                     ));
 
@@ -153,11 +167,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
                                         None,
                                         *cmp.get_predicate(),
                                     ));
-                                    self.patching.add_update(Update::Replacement(
+                                    state.patching.add_update(Update::Replacement(
                                         Replacement::new(next_position, updated_jmp),
                                     ));
 
-                                    self.stale_virt_regs.insert(dst.clone());
+                                    state.stale_virt_regs.insert(dst.clone());
                                 }
                             }
                         }
@@ -167,8 +181,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
         }
     }
 
-    fn cleanup_stale_virt_regs(&self, function: &mut Function) {
-        for stale_virt_reg in self.stale_virt_regs.iter() {
+    fn cleanup_stale_virt_regs(state: &State, function: &mut Function) {
+        for stale_virt_reg in state.stale_virt_regs.iter() {
             function.free_virtual_register(&stale_virt_reg);
         }
     }
@@ -190,7 +204,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     }
 
     fn run_pass(
-        &mut self,
+        &self,
         target: SymbolID,
         compiler: &mut Compiler<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
@@ -202,6 +216,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             return Ok(target);
         }
 
+        let mut state = State::new();
         let mut function = compiler.lowered_functions.take(&symbol).unwrap();
 
         log::debug!(
@@ -211,24 +226,20 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         );
 
         log::trace!("Move additional parameters to the stack");
-        self.move_additional_params_to_stack(compiler, &mut function);
+        Self::move_additional_params_to_stack(&mut state, compiler, &mut function);
 
         log::trace!("Simplify jumps");
-        self.simplify_jumps(compiler, &mut function);
+        Self::simplify_jumps(&mut state, compiler, &mut function);
 
         log::trace!("Apply prior updates");
-        self.patching.apply_updates(&mut function);
+        state.patching.apply_updates(&mut function);
 
         log::trace!("Remove now unused virtual registers");
-        self.cleanup_stale_virt_regs(&mut function);
+        Self::cleanup_stale_virt_regs(&mut state, &mut function);
 
         // Re-add function
         let unique = compiler.lowered_functions.insert(function);
         assert!(unique);
-
-        // Reset internal function-related state
-        self.patching = Patching::new();
-        self.stale_virt_regs.clear();
 
         Ok(target)
     }
