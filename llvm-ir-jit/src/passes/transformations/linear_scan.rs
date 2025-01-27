@@ -424,15 +424,31 @@ impl Intervals {
     }
 }
 
-/// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
-#[derive(Debug)]
-pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
+struct State {
     spill_slots: SpillSlots,
     active: VecDeque<Interval>,
     handled: VecDeque<Interval>,
     unhandled: VecDeque<Interval>,
     intervals: Intervals,
     patching: Patching,
+}
+
+impl State {
+    fn new() -> Self {
+        Self {
+            spill_slots: SpillSlots::new(),
+            patching: Patching::new(),
+            active: VecDeque::new(),
+            handled: VecDeque::new(),
+            unhandled: VecDeque::new(),
+            intervals: Intervals::new(),
+        }
+    }
+}
+
+/// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
+#[derive(Debug)]
+pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
 }
@@ -441,19 +457,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     /// Create a new instance of the linear scan pass.
     pub fn new() -> Self {
         Self {
-            spill_slots: SpillSlots::new(),
-            patching: Patching::new(),
             allocator: PhantomData,
             assembler: PhantomData,
-            active: VecDeque::new(),
-            handled: VecDeque::new(),
-            unhandled: VecDeque::new(),
-            intervals: Intervals::new(),
         }
     }
 
     fn linear_scan(
-        &mut self,
+        state: &mut State,
         function: &mut Function,
         cfg: &CFG,
         loops: &Loops,
@@ -469,7 +479,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             "Step 0 for \"{}\": Convert lifetimes to intervals",
             function.identifier()
         );
-        self.intervals.convert(lifetimes.iter());
+        state.intervals.convert(lifetimes.iter());
 
         //
         // Step 1: Assign parameter registers
@@ -483,7 +493,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             .zip(arch::LIR_PARAM_REGS.iter())
         {
             if let Some(virt_reg) = parameter {
-                for interval in self.intervals.intervals_mut(&BasicBlockID::ENTRY) {
+                for interval in state.intervals.intervals_mut(&BasicBlockID::ENTRY) {
                     if interval.virt_reg == *virt_reg {
                         interval.hint = Some(phys_reg.resize(arch::WORD_SIZE));
                         log::trace!(
@@ -516,7 +526,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                         let phys_reg = phys_reg.resize(arch::WORD_SIZE);
 
                         let mut splitted_intervals = Vec::new();
-                        for interval in self.intervals.intervals_mut(&basic_block_id) {
+                        for interval in state.intervals.intervals_mut(&basic_block_id) {
                             // Ignore all non-relevant intervals
                             if !interval.contains(&position) {
                                 continue;
@@ -552,7 +562,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 splitted_intervals.push(other);
                             }
                         }
-                        self.intervals.extend(splitted_intervals.into_iter());
+                        state.intervals.extend(splitted_intervals.into_iter());
                     };
                 arch::register_hints(instruction, &mut cb_process_register_hint);
             }
@@ -645,12 +655,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             }
 
             // Step 3.2: Process intervals
-            assert!(self.active.is_empty());
-            assert!(self.handled.is_empty());
-            assert!(self.unhandled.is_empty());
-            self.unhandled
-                .extend(self.intervals.into_iter(&basic_block_id));
-            self.unhandled
+            assert!(state.active.is_empty());
+            assert!(state.handled.is_empty());
+            assert!(state.unhandled.is_empty());
+            state
+                .unhandled
+                .extend(state.intervals.into_iter(&basic_block_id));
+            state
+                .unhandled
                 .make_contiguous()
                 .sort_by(|a: &Interval, b: &Interval| a.range.get_from().cmp(&b.range.get_from()));
             log::trace!(
@@ -659,7 +671,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 label,
                 function.identifier()
             );
-            while let Some(mut current) = self.unhandled.pop_front() {
+            while let Some(mut current) = state.unhandled.pop_front() {
                 // Step 3.2.0: Prepare initial register state
                 log::trace!(
                     "Step 3.2.0 for {} ({}) of \"{}\": Prepare initial register state for {}",
@@ -688,7 +700,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     function.identifier()
                 );
                 let mut updated_active = Vec::new();
-                while let Some(active) = self.active.pop_front() {
+                while let Some(active) = state.active.pop_front() {
                     if !current.overlaps(&active) {
                         log::trace!(
                             "Step 3.2.1 for {} ({}) of \"{}\": Removed statle entry {} from active set",
@@ -697,12 +709,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                             function.identifier(),
                             active
                         );
-                        self.handled.push_back(active);
+                        state.handled.push_back(active);
                     } else {
                         updated_active.push(active);
                     }
                 }
-                self.active.extend(updated_active.into_iter());
+                state.active.extend(updated_active.into_iter());
 
                 // Step 3.2.2: Update register state
                 log::trace!(
@@ -800,14 +812,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                         }
                     }
                 }
-                for interval in self.handled.iter() {
+                for interval in state.handled.iter() {
                     if current.adjecent(interval, function, cfg) {
                         let virt_reg = &interval.virt_reg;
                         let phys_reg = &interval.phys_reg.as_ref().unwrap();
                         cb_update_state_adjecent(virt_reg, phys_reg);
                     }
                 }
-                for active in self.active.iter() {
+                for active in state.active.iter() {
                     assert!(current.overlaps(active));
                     let phys_reg = active.phys_reg.as_ref().unwrap();
                     let phys_reg = phys_reg.resize(arch::WORD_SIZE);
@@ -876,11 +888,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     current.get_virtual_register()
                 );
                 if let Some(hint) = current.hint.clone() {
-                    let (_, state) = register_state
+                    let (_, reg_state) = register_state
                         .iter()
                         .find(|(phys_reg, _)| hint == *phys_reg)
                         .unwrap();
-                    match state {
+                    match reg_state {
                         AllocationState::Preferred | AllocationState::Unused => {
                             log::trace!(
                                 "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for Hinted (and {}) {}",
@@ -888,13 +900,20 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 label,
                                 function.identifier(),
                                 hint,
-                                state,
+                                reg_state,
                                 current.get_virtual_register()
                             );
                             current.phys_reg = Some(hint);
                         }
                         AllocationState::Used => {
-                            self.split_interval(&mut current, hint, function, cfg, def_uses);
+                            Self::split_interval(
+                                state,
+                                &mut current,
+                                hint,
+                                function,
+                                cfg,
+                                def_uses,
+                            );
 
                             log::trace!(
                                 "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for Hinted (and {}) {}",
@@ -902,15 +921,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 label,
                                 function.identifier(),
                                 hint,
-                                state,
+                                reg_state,
                                 current.get_virtual_register()
                             );
                             current.phys_reg = Some(hint);
                         }
                     };
                 } else {
-                    let (phys_reg, state) = register_state[0];
-                    match state {
+                    let (phys_reg, reg_state) = register_state[0];
+                    match reg_state {
                         AllocationState::Unused => {
                             log::trace!(
                                 "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for {} {}",
@@ -918,7 +937,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 label,
                                 function.identifier(),
                                 phys_reg,
-                                state,
+                                reg_state,
                                 current.get_virtual_register()
                             );
                             current.phys_reg = Some(phys_reg);
@@ -930,14 +949,22 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 label,
                                 function.identifier(),
                                 phys_reg,
-                                state,
+                                reg_state,
                                 current.get_virtual_register()
                             );
                             current.phys_reg = Some(phys_reg);
                         }
                         AllocationState::Used => {
-                            let phys_reg = self.select_spill_target(&current, phys_reg, def_uses);
-                            self.split_interval(&mut current, phys_reg, function, cfg, def_uses);
+                            let phys_reg =
+                                Self::select_spill_target(state, &current, phys_reg, def_uses);
+                            Self::split_interval(
+                                state,
+                                &mut current,
+                                phys_reg,
+                                function,
+                                cfg,
+                                def_uses,
+                            );
 
                             log::trace!(
                                 "Step 3.2.3 for {} ({}) of \"{}\": Allocated for {} for Hinted (and {}) {}",
@@ -945,7 +972,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 label,
                                 function.identifier(),
                                 phys_reg,
-                                state,
+                                reg_state,
                                 current.get_virtual_register()
                             );
                             current.phys_reg = Some(phys_reg);
@@ -954,12 +981,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 }
 
                 // Add current to active set
-                self.active.push_back(current);
+                state.active.push_back(current);
             }
 
             // Add to live-out set
             live_out.insert(basic_block_id, BTreeSet::new());
-            for interval in self.handled.iter().chain(self.active.iter()) {
+            for interval in state.handled.iter().chain(state.active.iter()) {
                 if interval.range.get_to() != basic_block_range.get_to() {
                     continue;
                 }
@@ -972,28 +999,28 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             }
 
             // Re-add intervals
-            while let Some(interval) = self.active.pop_back() {
-                self.intervals.push(interval);
+            while let Some(interval) = state.active.pop_back() {
+                state.intervals.push(interval);
             }
-            while let Some(interval) = self.handled.pop_back() {
-                self.intervals.push(interval);
+            while let Some(interval) = state.handled.pop_back() {
+                state.intervals.push(interval);
             }
         }
 
-        for intervals in self.intervals.intervals.values() {
+        for intervals in state.intervals.intervals.values() {
             for interval in intervals {
                 log::trace!("Result of linear scan: {}", interval);
             }
         }
     }
 
-    fn assign_phys_reg(&self, function: &mut Function) {
+    fn assign_phys_reg(state: &State, function: &mut Function) {
         let entry = function.basic_block_by_id(BasicBlockID::ENTRY);
         let position = entry.first_position();
         let mut phys_param_regs = BTreeMap::new();
         for (i, virt_reg) in function.virt_parameter_iter().enumerate() {
             if let Some(virt_reg) = virt_reg {
-                if let Some(interval) = self.intervals.get_by_use(virt_reg, &position) {
+                if let Some(interval) = state.intervals.get_by_use(virt_reg, &position) {
                     let phys_reg = interval.phys_reg.unwrap();
                     phys_param_regs.insert(i, phys_reg);
                 }
@@ -1014,17 +1041,17 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 let cb = |operand: &mut Operand| {
                     match operand {
                         Operand::VirtualRegister(virt_reg) => {
-                            let interval = self.intervals.get_by_use(virt_reg, &position).unwrap();
+                            let interval = state.intervals.get_by_use(virt_reg, &position).unwrap();
                             let phys_reg = interval.phys_reg.unwrap().resize(virt_reg.size());
                             *operand = Operand::PhysicalRegister(phys_reg);
                         }
                         Operand::VirtualRegisterPair(virt_reg_a, virt_reg_b) => {
                             let interval =
-                                self.intervals.get_by_use(virt_reg_a, &position).unwrap();
+                                state.intervals.get_by_use(virt_reg_a, &position).unwrap();
                             let phys_reg_a = interval.phys_reg.unwrap().resize(virt_reg_a.size());
 
                             let interval =
-                                self.intervals.get_by_use(virt_reg_b, &position).unwrap();
+                                state.intervals.get_by_use(virt_reg_b, &position).unwrap();
                             let phys_reg_b = interval.phys_reg.unwrap().resize(virt_reg_b.size());
 
                             *operand = Operand::PhysicalRegisterPair(phys_reg_a, phys_reg_b);
@@ -1033,7 +1060,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                             virt_reg,
                             size,
                         }) => {
-                            let interval = self.intervals.get_by_use(virt_reg, &position).unwrap();
+                            let interval = state.intervals.get_by_use(virt_reg, &position).unwrap();
                             let phys_reg = interval.phys_reg.unwrap().resize(virt_reg.size());
                             let size = *size;
                             *operand =
@@ -1053,7 +1080,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_ssa(&mut self, function: &mut Function, cfg: &CFG) {
+    fn resolve_ssa(state: &mut State, function: &mut Function, cfg: &CFG) {
         // Allocate local variables to temporarily store result of PHI function
         let mut dst_virt_regs = Vec::new();
         for basic_block in function.basic_blocks() {
@@ -1071,7 +1098,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             }
         }
         for virt_reg in dst_virt_regs.into_iter() {
-            self.spill_slots.get_or_create_virt(function, &virt_reg);
+            state.spill_slots.get_or_create_virt(function, &virt_reg);
         }
 
         // Insert MOVs
@@ -1082,9 +1109,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 match phi.get_dst() {
                     Operand::VirtualRegister(virt_reg) => {
                         let tmp = Operand::LocalVariable(
-                            self.spill_slots.get_virt(function, virt_reg).unwrap(),
+                            state.spill_slots.get_virt(function, virt_reg).unwrap(),
                         );
-                        let interval = self
+                        let interval = state
                             .intervals
                             .get_by_use_mut(virt_reg, &successor_position)
                             .unwrap();
@@ -1093,7 +1120,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                         // Insert MOV into successor
                         let instruction = Instruction::Mov(Mov::new(tmp.clone(), dst));
                         let insertion = Insertion::new(successor_position + 1usize, instruction);
-                        self.patching.add_update(Update::Insertion(insertion));
+                        state.patching.add_update(Update::Insertion(insertion));
 
                         // Insert MOVs into predecessors
                         'next_src_pair: for (label, src) in phi.get_srcs() {
@@ -1102,7 +1129,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                             let operand = match src {
                                 Operand::Immediate(_) => Some(src.clone()),
                                 Operand::LocalVariable(_) => Some(src.clone()),
-                                Operand::VirtualRegister(virt_reg) => self
+                                Operand::VirtualRegister(virt_reg) => state
                                     .intervals
                                     .get_by_use(virt_reg, &predecessor_position)
                                     .map(|interval| {
@@ -1117,7 +1144,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                         Operand::PhysicalRegister(PhysicalRegister::RAX),
                                     ));
                                     let insertion = Insertion::new(predecessor_position, push);
-                                    self.patching.add_update(Update::Insertion(insertion));
+                                    state.patching.add_update(Update::Insertion(insertion));
 
                                     let instruction = Instruction::Lea(Lea::new(
                                         src.clone(),
@@ -1128,7 +1155,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                     ));
                                     let insertion =
                                         Insertion::new(predecessor_position, instruction);
-                                    self.patching.add_update(Update::Insertion(insertion));
+                                    state.patching.add_update(Update::Insertion(insertion));
 
                                     let instruction = Instruction::Mov(Mov::new(
                                         Operand::PhysicalRegister(PhysicalRegister::RAX),
@@ -1136,13 +1163,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                     ));
                                     let insertion =
                                         Insertion::new(predecessor_position, instruction);
-                                    self.patching.add_update(Update::Insertion(insertion));
+                                    state.patching.add_update(Update::Insertion(insertion));
 
                                     let pop = Instruction::Pop(Pop::new(
                                         Operand::PhysicalRegister(PhysicalRegister::RAX),
                                     ));
                                     let insertion = Insertion::new(predecessor_position, pop);
-                                    self.patching.add_update(Update::Insertion(insertion));
+                                    state.patching.add_update(Update::Insertion(insertion));
 
                                     continue 'next_src_pair;
                                 }
@@ -1154,7 +1181,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 let instruction =
                                     Instruction::Mov(Mov::new(operand.clone(), tmp.clone()));
                                 let insertion = Insertion::new(predecessor_position, instruction);
-                                self.patching.add_update(Update::Insertion(insertion));
+                                state.patching.add_update(Update::Insertion(insertion));
                                 continue 'next_src_pair;
                             }
 
@@ -1176,11 +1203,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                 let predecessor = function.basic_block_by_id(predecessor_bb_id);
 
                                 // Check for relevant entry in intervals
-                                assert!(self.active.is_empty());
-                                assert!(self.handled.is_empty());
-                                assert!(self.unhandled.is_empty());
+                                assert!(state.active.is_empty());
+                                assert!(state.handled.is_empty());
+                                assert!(state.unhandled.is_empty());
                                 let mut interval: Option<&mut Interval> = None;
-                                for unhandled in self.intervals.intervals_mut(&predecessor_bb_id) {
+                                for unhandled in state.intervals.intervals_mut(&predecessor_bb_id) {
                                     // Skip non-relevant entries
                                     if unhandled.range.get_to().function()
                                         != function.get_symbol().id()
@@ -1216,7 +1243,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                                         let instruction =
                                             Instruction::Mov(Mov::new(operand, tmp.clone()));
                                         let insertion = Insertion::new(position, instruction);
-                                        self.patching.add_update(Update::Insertion(insertion));
+                                        state.patching.add_update(Update::Insertion(insertion));
 
                                         continue 'next_src_pair;
                                     }
@@ -1246,7 +1273,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         }
     }
 
-    fn update_caller_callee_information(&self, function: &mut Function) {
+    fn update_caller_callee_information(state: &State, function: &mut Function) {
         let callee_saved_regs = BTreeSet::from_iter(arch::LIR_CALLEE_SAVED_REGS.iter().cloned());
         let caller_saved_regs = BTreeSet::from_iter(arch::LIR_CALLER_SAVED_REGS.iter().cloned());
         let mut used_callee_saved_regs = BTreeSet::new();
@@ -1295,7 +1322,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     let position = Position::new(symbol.id(), basic_block_id, instruction_idx);
 
                     let mut used_caller_saved_regs = BTreeSet::new();
-                    for interval in self.intervals.intervals(&basic_block_id) {
+                    for interval in state.intervals.intervals(&basic_block_id) {
                         let range = &interval.range;
                         if range.get_from() < position && position < range.get_to() {
                             let phys_reg = interval.phys_reg.unwrap().resize(arch::WORD_SIZE);
@@ -1314,15 +1341,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     }
 
     fn split_interval(
-        &mut self,
+        state: &mut State,
         current: &mut Interval,
         phys_reg: PhysicalRegister,
         function: &mut Function,
         cfg: &CFG,
         def_use: &DefinitionUses,
     ) {
-        for i in 0..self.active.len() {
-            let interval = &mut self.active[i];
+        for i in 0..state.active.len() {
+            let interval = &mut state.active[i];
             assert!(current.overlaps(interval));
 
             // Skip every non-relevant entry
@@ -1397,12 +1424,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 other.move_from_mem = true;
                 interval.move_to_mem = true;
 
-                let index = match self.unhandled.binary_search_by(|interval| {
+                let index = match state.unhandled.binary_search_by(|interval| {
                     interval.range.get_from().cmp(&other.range.get_from())
                 }) {
                     Ok(index) | Err(index) => index,
                 };
-                self.unhandled.insert(index, other);
+                state.unhandled.insert(index, other);
                 return;
             }
 
@@ -1442,7 +1469,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 let mut interval: Option<&mut Interval> = None;
 
                 // Check for relevant entry in active set
-                for active in self.active.iter_mut() {
+                for active in state.active.iter_mut() {
                     // Skip non-relevant entries
                     if active.range.get_from().basic_block() != successor_bb_id {
                         continue;
@@ -1464,7 +1491,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 }
 
                 // Check for relevant entry in handled set
-                for handled in self.handled.iter_mut() {
+                for handled in state.handled.iter_mut() {
                     // Skip non-relevant entries
                     if handled.range.get_from().basic_block() != successor_bb_id {
                         continue;
@@ -1486,7 +1513,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 }
 
                 // Check for relevant entry in unhandled set
-                for unhandled in self.unhandled.iter_mut() {
+                for unhandled in state.unhandled.iter_mut() {
                     // Skip non-relevant entries
                     if unhandled.range.get_from().basic_block() != successor_bb_id {
                         continue;
@@ -1511,7 +1538,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 }
 
                 // Check for relevant entry in remaining (also unhandled) intervals
-                for unhandled in self.intervals.intervals_mut(&successor_bb_id) {
+                for unhandled in state.intervals.intervals_mut(&successor_bb_id) {
                     // Skip non-relevant entries
                     if unhandled.range.get_from().basic_block() != successor_bb_id {
                         continue;
@@ -1597,7 +1624,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     let mut interval: Option<&mut Interval> = None;
 
                     // Check for relevant entry in active set
-                    for active in self.active.iter_mut() {
+                    for active in state.active.iter_mut() {
                         // Skip non-relevant entries
                         if active.range.get_to().basic_block() != predecessor_bb_id {
                             continue;
@@ -1619,7 +1646,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     }
 
                     // Check for relevant entry in handled set
-                    for handled in self.handled.iter_mut() {
+                    for handled in state.handled.iter_mut() {
                         // Skip non-relevant entries
                         if handled.range.get_to().basic_block() != predecessor_bb_id {
                             continue;
@@ -1641,7 +1668,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     }
 
                     // Check for relevant entry in unhandled set
-                    for unhandled in self.unhandled.iter_mut() {
+                    for unhandled in state.unhandled.iter_mut() {
                         // Skip non-relevant entries
                         if unhandled.range.get_to().basic_block() != predecessor_bb_id {
                             continue;
@@ -1666,7 +1693,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     }
 
                     // Check for relevant entry in remaining (also unhandled) intervals
-                    for unhandled in self.intervals.intervals_mut(&predecessor_bb_id) {
+                    for unhandled in state.intervals.intervals_mut(&predecessor_bb_id) {
                         // Skip non-relevant entries
                         if unhandled.range.get_to().basic_block() != predecessor_bb_id {
                             continue;
@@ -1711,21 +1738,21 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     interval.move_to_mem = true;
                 }
             }
-            self.unhandled.retain(|interval| !interval.is_invalid());
-            for (_, intervals) in self.intervals.intervals.iter_mut() {
+            state.unhandled.retain(|interval| !interval.is_invalid());
+            for (_, intervals) in state.intervals.intervals.iter_mut() {
                 intervals.retain(|interval| !interval.is_invalid());
             }
             return;
         }
     }
 
-    fn resolve_conflicts(&mut self, function: &mut Function, cfg: &CFG) {
+    fn resolve_conflicts(state: &mut State, function: &mut Function, cfg: &CFG) {
         //
         // Resolve conflicts within basic blocks
         //
         for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
-            let mut intervals: Vec<_> = self.intervals.into_iter(&basic_block_id).collect();
+            let mut intervals: Vec<_> = state.intervals.into_iter(&basic_block_id).collect();
             for i in 0..intervals.len() {
                 let interval = &intervals[i];
                 let interval_position = interval.range.get_from();
@@ -1767,7 +1794,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                     intervals[after].move_from_mem = true;
                 }
             }
-            self.intervals.extend(intervals.into_iter());
+            state.intervals.extend(intervals.into_iter());
         }
 
         //
@@ -1780,7 +1807,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
             let successor_basic_block = function.basic_block_by_id(successor_basic_block_id);
 
             'successor_interval_loop: for successor_interval in
-                self.intervals.intervals(&successor_basic_block_id)
+                state.intervals.intervals(&successor_basic_block_id)
             {
                 let virt_reg = &successor_interval.virt_reg;
 
@@ -1819,7 +1846,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                         function.basic_block_by_id(predecessor_basic_block_id);
 
                     'predecessor_interval_loop: for predecessor_interval in
-                        self.intervals.intervals(&predecessor_basic_block_id)
+                        state.intervals.intervals(&predecessor_basic_block_id)
                     {
                         // Skip non-relevant entries
                         if predecessor_interval.range.get_to()
@@ -1855,13 +1882,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
 
         for ((successor_basic_block_id, successor_interval_id), predecessors) in conflicts {
             // Resolve conflict in predecessor
-            let interval = self
+            let interval = state
                 .intervals
                 .get_by_id_mut(&successor_basic_block_id, &successor_interval_id)
                 .unwrap();
             interval.move_from_mem = true;
             for (predecessor_basic_block_id, predecessor_interval_id) in predecessors {
-                let interval = self
+                let interval = state
                     .intervals
                     .get_by_id_mut(&predecessor_basic_block_id, &predecessor_interval_id)
                     .unwrap();
@@ -1870,10 +1897,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
         }
     }
 
-    fn spill_registers(&mut self, function: &mut Function) {
+    fn spill_registers(state: &mut State, function: &mut Function) {
         let callback = |interval: &mut Interval| {
             let spill_slot = match interval.move_from_mem || interval.move_to_mem {
-                true => self
+                true => state
                     .spill_slots
                     .get_or_create_virt(function, &interval.virt_reg),
                 false => {
@@ -1894,7 +1921,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 let position =
                     Position::max(interval.range.get_from(), basic_block.first_position() + 1);
                 let update = Update::Insertion(Insertion::new(position, instruction));
-                self.patching.add_update(update);
+                state.patching.add_update(update);
             }
 
             if interval.move_to_mem {
@@ -1906,32 +1933,24 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
                 let position =
                     Position::min(interval.range.get_to() + 1, basic_block.last_position());
                 let update = Update::Insertion(Insertion::new(position, instruction));
-                self.patching.add_update(update);
+                state.patching.add_update(update);
             }
         };
-        self.intervals.for_each_interval_mut(callback);
+        state.intervals.for_each_interval_mut(callback);
     }
 
-    fn apply_updates(&mut self, function: &mut Function) {
-        self.patching.apply_updates(function);
-    }
-
-    fn clear(&mut self) {
-        self.spill_slots.clear();
-        self.active.clear();
-        self.handled.clear();
-        self.unhandled.clear();
-        self.intervals = Intervals::new();
+    fn apply_updates(state: &mut State, function: &mut Function) {
+        state.patching.apply_updates(function);
     }
 
     fn select_spill_target(
-        &self,
+        state: &State,
         current: &Interval,
         default: PhysicalRegister,
         def_uses: &DefinitionUses,
     ) -> PhysicalRegister {
         // Get a list of all condidates based on active set
-        let mut candidates: Vec<_> = self
+        let mut candidates: Vec<_> = state
             .active
             .iter()
             .map(|interval| (interval, None))
@@ -1994,7 +2013,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
     }
 
     fn run_pass(
-        &mut self,
+        &self,
         target: SymbolID,
         compiler: &mut Compiler<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
@@ -2006,6 +2025,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
             return Ok(target);
         }
 
+        let mut state = State::new();
         let mut function = compiler.lowered_functions.take(&symbol).unwrap();
 
         log::debug!(
@@ -2026,13 +2046,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         // Step 1: Run Linear Scan on every function
         //
         log::trace!("Run Linear Scan on \"{}\"", function.identifier());
-        self.linear_scan(&mut function, cfg, loops, &def_uses, &lifetimes);
+        Self::linear_scan(&mut state, &mut function, cfg, loops, &def_uses, &lifetimes);
 
         //
         // Step 2: Resolve register allocation conflicts
         //
         log::trace!("Run Linear Scan on \"{}\"", function.identifier());
-        self.resolve_conflicts(&mut function, cfg);
+        Self::resolve_conflicts(&mut state, &mut function, cfg);
 
         //
         // Step 3: Assign physical registers
@@ -2041,7 +2061,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
             "Assign allocated physical register to \"{}\"",
             function.identifier()
         );
-        self.assign_phys_reg(&mut function);
+        Self::assign_phys_reg(&mut state, &mut function);
 
         //
         // Step 4: Update caller/callee information
@@ -2050,31 +2070,28 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
             "Update caller/callee information for \"{}\"",
             function.identifier()
         );
-        self.update_caller_callee_information(&mut function);
+        Self::update_caller_callee_information(&mut state, &mut function);
 
         //
         // Step 5: Resolve SSA form
         //
         log::trace!("Resolve SSA form of \"{}\"", function.identifier());
-        self.resolve_ssa(&mut function, cfg);
+        Self::resolve_ssa(&mut state, &mut function, cfg);
 
         //
         // Step 6: Insert spilling MOVs
         //
         log::trace!("Spill registers of \"{}\"", function.identifier());
-        self.spill_registers(&mut function);
+        Self::spill_registers(&mut state, &mut function);
 
         //
         // Step 7: Apply updates
         //
         log::trace!("Apply updates to \"{}\"", function.identifier());
-        self.apply_updates(&mut function);
+        Self::apply_updates(&mut state, &mut function);
 
         // Step 8: Mark function as processed
         compiler.lowered_functions.insert(function);
-
-        // Step 9: Reset internal state
-        self.clear();
 
         Ok(target)
     }
