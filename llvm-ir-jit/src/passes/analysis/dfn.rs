@@ -96,7 +96,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc
     }
 
     fn run_pass(
-        &mut self,
+        &self,
         target: SymbolID,
         compiler: &mut Compiler<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {

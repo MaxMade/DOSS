@@ -29,11 +29,23 @@ use crate::passes::patching::Patching;
 use crate::passes::patching::Update;
 use crate::passes::spill_slots::SpillSlots;
 
+struct State {
+    patching: Patching,
+    spill_slots: SpillSlots,
+}
+
+impl State {
+    fn new() -> Self {
+        Self {
+            patching: Patching::new(),
+            spill_slots: SpillSlots::new(),
+        }
+    }
+}
+
 /// Pass to respect the System V calling convention.
 #[derive(Debug)]
 pub struct CallingConventionPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    patching: Patching,
-    spill_slots: SpillSlots,
     allocator: PhantomData<Alloc>,
     assembler: PhantomData<Asm>,
 }
@@ -42,8 +54,6 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
     /// Create a new instance of [`CallingConventionPass`]
     pub fn new() -> Self {
         Self {
-            patching: Patching::new(),
-            spill_slots: SpillSlots::new(),
             allocator: PhantomData,
             assembler: PhantomData,
         }
@@ -58,7 +68,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
     }
 
     fn save_callee_saved_regs(
-        &mut self,
+        state: &mut State,
         function: &mut Function,
         cfg: &CFG,
     ) -> BTreeMap<PhysicalRegister, LocalVariable> {
@@ -70,7 +80,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         for phys_reg in callee_saved_registers {
             spill_slots.insert(
                 phys_reg,
-                self.spill_slots.get_or_create_phys(function, &phys_reg),
+                state.spill_slots.get_or_create_phys(function, &phys_reg),
             );
         }
 
@@ -88,7 +98,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                     Operand::LocalVariable(spill_slot.clone()),
                 ));
                 let update = Update::Insertion(Insertion::new(position, instruction));
-                self.patching.add_update(update);
+                state.patching.add_update(update);
             }
         }
 
@@ -96,7 +106,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
     }
 
     fn restore_callee_saved_regs(
-        &mut self,
+        state: &mut State,
         function: &mut Function,
         cfg: &CFG,
         callee_saved_regs: BTreeMap<PhysicalRegister, LocalVariable>,
@@ -118,14 +128,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         Operand::PhysicalRegister(*phys_reg),
                     ));
                     let update = Update::Insertion(Insertion::new(position, instruction));
-                    self.patching.add_update(update);
+                    state.patching.add_update(update);
                 }
             }
         }
     }
 
     fn save_restore_caller_saved_regs(
-        &mut self,
+        state: &mut State,
         compiler: &Compiler<Alloc, Asm>,
         function: &mut Function,
     ) {
@@ -150,7 +160,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         }
 
         for phys_reg in caller_saved_registers {
-            self.spill_slots.get_or_create_phys(function, &phys_reg);
+            state.spill_slots.get_or_create_phys(function, &phys_reg);
         }
 
         let symbol_id = function.get_symbol().id();
@@ -168,7 +178,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                                 }
                             }
                         }
-                        let spill_slot = self.spill_slots.get_phys(function, phys_reg).unwrap();
+                        let spill_slot = state.spill_slots.get_phys(function, phys_reg).unwrap();
                         let instruction_idx = instruction.get_idx();
                         let position = Position::new(symbol_id, basic_block_id, instruction_idx);
 
@@ -177,7 +187,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                             Operand::LocalVariable(spill_slot.clone()),
                         ));
                         let update = Update::Insertion(Insertion::new(position, instruction));
-                        self.patching.add_update(update);
+                        state.patching.add_update(update);
 
                         let instruction = Instruction::Mov(Mov::new(
                             Operand::LocalVariable(spill_slot.clone()),
@@ -185,14 +195,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                         ));
                         let update =
                             Update::Insertion(Insertion::new(position + 1usize, instruction));
-                        self.patching.add_update(update);
+                        state.patching.add_update(update);
                     }
                 }
             }
         }
     }
 
-    fn add_return(&mut self, function: &mut Function, cfg: &CFG) {
+    fn add_return(state: &mut State, function: &mut Function, cfg: &CFG) {
         for basic_block_id in cfg.get_predecessors(basic_block::BasicBlockID::EXIT) {
             // Skip ENTRY/EXIT
             if basic_block_id.is_entry() || basic_block_id.is_exit() {
@@ -234,7 +244,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                     ),
                 ));
                 let update = Update::Insertion(Insertion::new(position, instruction));
-                self.patching.add_update(update);
+                state.patching.add_update(update);
             }
         }
     }
@@ -263,7 +273,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     }
 
     fn run_pass(
-        &mut self,
+        &self,
         target: SymbolID,
         compiler: &mut Compiler<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
@@ -275,6 +285,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             return Ok(target);
         }
 
+        let mut state = State::new();
         let mut function = compiler.lowered_functions.take(&symbol).unwrap();
 
         log::debug!(
@@ -290,37 +301,34 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             "Save callee-saved registers of function '{}'",
             function.identifier()
         );
-        let callee_saved_regs = self.save_callee_saved_regs(&mut function, cfg);
+        let callee_saved_regs = Self::save_callee_saved_regs(&mut state, &mut function, cfg);
 
         // Step 2: Save/restore caller-saved registers
         log::trace!(
             "Save/Restore caller-saved registers of function '{}'",
             function.identifier()
         );
-        self.save_restore_caller_saved_regs(compiler, &mut function);
+        Self::save_restore_caller_saved_regs(&mut state, compiler, &mut function);
 
         // Step 3: Restore callee-saved registers
         log::trace!(
             "Restore callee-saved registers of function '{}'",
             function.identifier()
         );
-        self.restore_callee_saved_regs(&mut function, cfg, callee_saved_regs);
+        Self::restore_callee_saved_regs(&mut state, &mut function, cfg, callee_saved_regs);
 
         log::trace!(
             "Add return statement of function '{}'",
             function.identifier()
         );
-        self.add_return(&mut function, cfg);
+        Self::add_return(&mut state, &mut function, cfg);
 
         // Step 5: Apply updates
         log::trace!("Apply updates to finialize calling convention pass");
-        self.patching.apply_updates(&mut function);
+        state.patching.apply_updates(&mut function);
 
         // Step 6: Mark function as processed
         compiler.lowered_functions.insert(function);
-
-        // Reset internal function-related state
-        self.spill_slots.clear();
 
         Ok(target)
     }
