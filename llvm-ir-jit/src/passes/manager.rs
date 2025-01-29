@@ -1,5 +1,14 @@
 //! Pass manager.
 
+#[cfg(feature = "std")]
+extern crate std;
+
+#[cfg(feature = "std")]
+use std::{fs::File, sync::Mutex};
+
+#[cfg(feature = "std")]
+use crate::passes::transformations::assembly::AssemblyPass;
+
 use alloc::boxed::Box;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
@@ -109,8 +118,7 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
         Ok(())
     }
 
-    /// Get initialized [`PassManager`] with all default passes.
-    pub fn all() -> Result<Self, PassError> {
+    fn base() -> Self {
         let mut pass_manager = Self::new();
 
         let lowering_pass = LoweringPass::new();
@@ -151,6 +159,30 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
 
         let post_simplification_pass = PostSimplificationPass::new();
         pass_manager.register_pass(post_simplification_pass);
+
+        pass_manager
+    }
+
+    /// Get initialized [`PassManager`] with all default passes used for AOT compilation to output
+    /// GNU assembler.
+    #[cfg(feature = "std")]
+    pub fn default_aot_asm(file: &'a Mutex<File>) -> Result<Self, PassError> {
+        let mut pass_manager = Self::base();
+
+        let assemby_pass = AssemblyPass::new(file);
+        pass_manager.register_pass(assemby_pass);
+
+        if let Err(error) = pass_manager.finalize() {
+            log::error!("Unable to initialize pass manager: {}", error);
+            return Err(error);
+        }
+
+        Ok(pass_manager)
+    }
+
+    /// Get initialized [`PassManager`] with all default passes used for JIT compilation.
+    pub fn default_jit() -> Result<Self, PassError> {
+        let mut pass_manager = Self::base();
 
         if let Err(error) = pass_manager.finalize() {
             log::error!("Unable to initialize pass manager: {}", error);
