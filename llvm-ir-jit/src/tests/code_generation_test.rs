@@ -26,7 +26,6 @@ use std::thread;
 use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::compiler::compiler::Compiler;
-use crate::passes::manager::PassManager;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -165,21 +164,6 @@ impl QueryExecutor {
     }
 }
 
-struct WriteAdapter<T: std::io::Write>(T);
-
-impl<T: std::io::Write> core::fmt::Write for WriteAdapter<T> {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        write!(self.0, "{}", s).expect("Unable to write to output");
-        Ok(())
-    }
-}
-
-impl<T: std::io::Write> crate::utils::write::Write for WriteAdapter<T> {
-    fn write(&mut self, buf: &[u8]) {
-        <T as std::io::Write>::write(&mut self.0, buf).unwrap();
-    }
-}
-
 fn compare_output(expected_output_file: &path::Path, got_output_file: &path::Path) {
     let _ = std::fs::create_dir_all(expected_output_file.parent().unwrap());
     let _ = std::fs::create_dir_all(got_output_file.parent().unwrap());
@@ -300,17 +284,10 @@ macro_rules! compile_and_execute {
                 // Create compiler
                 log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
                 let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-                let mut compiler = UserspaceCompiler::new(bitcode, allocator).expect("Unable to create compiler instance");
-
-                // Initialize pass manager
-                let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");
-
-                // Run passes
-                compiler.dry_run(&mut pass_manager).expect("Unable to run passes");
+                let compiler = UserspaceCompiler::new(bitcode, allocator).expect("Unable to create compiler instance");
 
                 // Generate assembly file
-                let mut output_writer = WriteAdapter(output);
-                compiler.dump_asm(&mut output_writer);
+                compiler.assemble(output).unwrap();
 
                 let mut command = Command::new("gcc");
                 command.arg(OsString::from(output_asm_str));

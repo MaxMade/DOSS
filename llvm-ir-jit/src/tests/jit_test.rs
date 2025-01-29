@@ -10,7 +10,6 @@ use std::vec::Vec;
 use crate::assembler::user_allocator::DefaultUserspaceAllocator;
 use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::compiler::compiler::Compiler;
-use crate::passes::manager::PassManager;
 use crate::tests::common;
 
 type UserspaceCompiler =
@@ -71,14 +70,11 @@ macro_rules! jit {
             let mut jit = UserspaceCompiler::new(bitcode, allocator)
                 .expect("Unable to create JIT compiler instance");
 
-            // Initialize pass manager
-            let mut pass_manager = PassManager::all().expect("Unable to initialize pass manager");
-
             // Run JIT
             let args: &[&str] = $args;
             let mut args: Vec<&str> = Vec::from(args);
             args.insert(0, "test");
-            let result = jit.run(&mut pass_manager, args.iter().map(|arg| *arg));
+            let result = jit.run(args.iter().map(|arg| *arg));
             match result {
                 Ok(code) => assert!(code as u8 == $exit_value),
                 Err(error) => panic!("Unable to execute JIT: {}", error),
