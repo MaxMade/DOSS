@@ -7,6 +7,15 @@ use core::marker::PhantomData;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
+use crate::assembler::allocator::Allocator;
+use crate::assembler::assembler::Assembler;
+use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::symbol::SymbolID;
+use crate::lowered::basic_block::BasicBlockID;
+use crate::passes::pass::Pass;
+use crate::passes::pass::PassError;
+use crate::passes::pass::PassIdentifier;
+
 /// Abstraction of a Dominator Tree.
 #[derive(Debug)]
 pub struct DomTree {
@@ -32,14 +41,6 @@ impl DomTree {
         }
     }
 }
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
-use crate::compiler::symbol::SymbolID;
-use crate::lowered::basic_block::BasicBlockID;
-use crate::passes::pass::Pass;
-use crate::passes::pass::PassError;
-use crate::passes::pass::PassIdentifier;
 
 /// Pass to perfrom Dominator analysis on every function known to bitcode module.
 #[derive(Debug)]
@@ -79,17 +80,17 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler_state.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
             return Ok(target);
         }
 
-        let function = compiler.lowered_functions.get(&symbol).unwrap();
+        let function = compiler_state.lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -100,10 +101,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
         let mut idoms = BTreeMap::new();
 
         // Get control flow graph
-        let cfg = compiler.cfgs.get(&target).unwrap();
+        let cfg = compiler_state.cfg();
 
         // Get DFS numbering
-        let dfs = compiler.dfn.get(&target).unwrap();
+        let dfs = compiler_state.dfn();
 
         // Create list of dominators
         for basic_block in function.basic_blocks() {
@@ -208,15 +209,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
             }
         }
 
-        compiler.doms.insert(
-            target,
-            DomTree {
-                doms,
-                idoms,
-                reverse_doms,
-                reverse_idoms,
-            },
-        );
+        let dom = DomTree {
+            doms,
+            idoms,
+            reverse_doms,
+            reverse_idoms,
+        };
+        compiler_state.set_dom(dom);
 
         Ok(target)
     }

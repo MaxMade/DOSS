@@ -10,7 +10,7 @@ use alloc::collections::btree_set::Iter;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
@@ -111,20 +111,20 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
         &[]
     }
 
-    fn run_pass(
+    fn run_pass<'a>(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler_state.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
             return Ok(target);
         }
 
-        let function = compiler.lowered_functions.get(&symbol).unwrap();
+        let function = compiler_state.lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -196,7 +196,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
             }
         }
 
-        compiler.def_uses.insert(symbol.id(), def_uses);
+        compiler_state.set_def_uses(def_uses);
         Ok(target)
     }
 }

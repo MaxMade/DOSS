@@ -6,7 +6,7 @@ use core::fmt::Display;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 
 /// Abstraction of a pass.
@@ -35,10 +35,10 @@ pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
     fn invalidated_passes(&self) -> &[PassIdentifier];
 
     /// Run transformation pass on [`SymbolID`].
-    fn run_pass(
+    fn run_pass<'a>(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<'a, Alloc, Asm>,
     ) -> Result<SymbolID, PassError>;
 }
 

@@ -9,7 +9,8 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
+use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block;
 use crate::lowered::function::Function;
@@ -59,8 +60,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         }
     }
 
-    fn is_internal(function: &Function) -> bool {
-        let identifier = function.identifier();
+    fn is_internal(symbol: &Symbol) -> bool {
+        let identifier = symbol.identifier();
         if identifier.starts_with("llvm.va") {
             return true;
         }
@@ -134,21 +135,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
         }
     }
 
-    fn save_restore_caller_saved_regs(
-        state: &mut State,
-        compiler: &Compiler<Alloc, Asm>,
-        function: &mut Function,
-    ) {
+    fn save_restore_caller_saved_regs(state: &mut State, function: &mut Function) {
         let mut caller_saved_registers = BTreeSet::new();
         for basic_block in function.basic_blocks() {
             for instruction in basic_block.instructions() {
                 if let Instruction::Call(call) = instruction {
                     if let Operand::Symbol(symbol) = call.get_target() {
-                        if let Some(target_function) = compiler.lowered_functions.get(&symbol) {
-                            if Self::is_internal(target_function) {
-                                // Skip: Internal functions
-                                continue;
-                            }
+                        if Self::is_internal(&symbol) {
+                            // Skip: Internal functions
+                            continue;
                         }
                     }
                     caller_saved_registers.extend(
@@ -171,11 +166,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
                 if let Instruction::Call(call) = instruction {
                     for phys_reg in call.used_caller_saved_regs() {
                         if let Operand::Symbol(symbol) = call.get_target() {
-                            if let Some(target_function) = compiler.lowered_functions.get(&symbol) {
-                                if Self::is_internal(target_function) {
-                                    // Skip: Internal functions
-                                    continue;
-                                }
+                            if Self::is_internal(&symbol) {
+                                // Skip: Internal functions
+                                continue;
                             }
                         }
                         let spill_slot = state.spill_slots.get_phys(function, phys_reg).unwrap();
@@ -275,10 +268,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler_state.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
@@ -286,7 +279,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         }
 
         let mut state = State::new();
-        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
+        let mut function = compiler_state.take_lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -294,7 +287,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             function.identifier()
         );
 
-        let cfg = compiler.cfgs.get(&target).unwrap();
+        let cfg = compiler_state.cfg();
 
         // Step 1: Save callee-saved registers
         log::trace!(
@@ -308,7 +301,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
             "Save/Restore caller-saved registers of function '{}'",
             function.identifier()
         );
-        Self::save_restore_caller_saved_regs(&mut state, compiler, &mut function);
+        Self::save_restore_caller_saved_regs(&mut state, &mut function);
 
         // Step 3: Restore callee-saved registers
         log::trace!(
@@ -328,7 +321,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         state.patching.apply_updates(&mut function);
 
         // Step 6: Mark function as processed
-        compiler.lowered_functions.insert(function);
+        compiler_state.set_lowered_function(function);
 
         Ok(target)
     }

@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::function::Function;
@@ -2015,10 +2015,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
@@ -2026,7 +2026,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         }
 
         let mut state = State::new();
-        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
+        let mut function = compiler.take_lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -2035,12 +2035,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         );
 
         // Get releveant analysis results
-        let cfg = compiler.cfgs.get(&target).unwrap();
-        let loops = compiler.loops.get(&target).unwrap();
+        let cfg = compiler.cfg();
+        let loops = compiler.loops();
 
         // Get and invalidate analysis results
-        let def_uses = compiler.def_uses.remove(&target).unwrap();
-        let lifetimes = compiler.lifetimes.remove(&target).unwrap();
+        let def_uses = compiler.def_uses();
+        let lifetimes = compiler.lifetimes();
 
         //
         // Step 1: Run Linear Scan on every function
@@ -2091,7 +2091,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         Self::apply_updates(&mut state, &mut function);
 
         // Step 8: Mark function as processed
-        compiler.lowered_functions.insert(function);
+        compiler.set_lowered_function(function);
 
         Ok(target)
     }
