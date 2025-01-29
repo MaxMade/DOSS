@@ -1,5 +1,11 @@
 //! Abstraction of a pass.
 
+#[cfg(feature = "std")]
+extern crate std;
+
+#[cfg(feature = "std")]
+use std::io::Error as IOError;
+
 use core::error::Error;
 use core::fmt::Debug;
 use core::fmt::Display;
@@ -77,8 +83,10 @@ pub enum PassIdentifier {
     SSADeconstruction,
     /// Calling convention pass to respect calling convention
     CallingConvention,
-    /// Transformation pass to generate assembly output
+    /// Transformation pass to cenerate x86_64 assembly code
     CodeGeneration,
+    /// Transformation pass to write GNU assembly to output file
+    Assembly,
 }
 
 impl Display for PassIdentifier {
@@ -98,13 +106,18 @@ impl Display for PassIdentifier {
             PassIdentifier::SSADeconstruction => write!(f, "SSA Deconstruction"),
             PassIdentifier::CallingConvention => write!(f, "Calling Convention"),
             PassIdentifier::CodeGeneration => write!(f, "Code Generation"),
+            PassIdentifier::Assembly => write!(f, "Assembly"),
         }
     }
 }
 
 /// Error associated with the [`Pass`] and [`PassManager`](crate::passes::manager::PassManager).
-#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+#[derive(Debug)]
 pub enum PassError {
+    #[cfg(feature = "std")]
+    /// [IO](std::io)-related errors.
+    IO(IOError),
+
     /// Multiple passes registered with same [`PassIdentifier`].
     DuplicatePass,
 
@@ -132,6 +145,8 @@ impl Error for PassError {
 impl Display for PassError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            #[cfg(feature = "std")]
+            PassError::IO(error) => write!(f, "IO Error: {}", error),
             PassError::DuplicatePass => write!(f, "Duplicate Pass"),
             PassError::MissingPass => write!(f, "Missing Pass"),
             PassError::CyclicDependency => write!(f, "Cyclic dependency"),
