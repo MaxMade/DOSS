@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
@@ -47,17 +47,17 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler_state.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
             return Ok(target);
         }
 
-        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
+        let mut function = compiler_state.take_lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -66,7 +66,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         );
 
         // Get control-flow graph
-        let cfg = compiler.cfgs.get(&target).unwrap();
+        let cfg = compiler_state.cfg();
 
         // Iterate over every basic block of function
         let mut dead_basic_block_ids = BTreeSet::new();
@@ -105,8 +105,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DCEPass<Alloc
         }
 
         // Re-add function
-        let unique = compiler.lowered_functions.insert(function);
-        assert!(unique);
+        compiler_state.set_lowered_function(function);
 
         Ok(target)
     }

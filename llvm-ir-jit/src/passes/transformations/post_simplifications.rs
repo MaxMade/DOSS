@@ -9,7 +9,7 @@ use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::operand::Operand;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -147,17 +147,17 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler_state.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
             return Ok(target);
         }
 
-        let mut function = compiler.assembly_functions.take(&symbol).unwrap();
+        let mut function = compiler_state.take_assembly_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -172,8 +172,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         self.optimize_flow_of_control(&mut function);
 
         // Re-add function
-        let unique = compiler.assembly_functions.insert(function);
-        assert!(unique);
+        compiler_state.set_assembly_function(function);
 
         Ok(target)
     }
