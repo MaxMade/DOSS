@@ -8,7 +8,7 @@ use alloc::vec::Vec;
 use crate::arch::arch;
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
@@ -62,10 +62,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
 
     fn move_additional_params_to_stack(
         state: &mut State,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
         function: &mut Function,
     ) {
-        let _ = compiler;
+        let _ = compiler_state;
 
         let symbol = function.get_symbol();
         let symbol_id = symbol.id();
@@ -122,12 +122,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
 
     fn simplify_jumps(
         state: &mut State,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
         function: &mut Function,
     ) {
         let symbol = function.get_symbol();
         let symbol_id = symbol.id();
-        let def_uses = compiler.def_uses.get(&symbol_id).unwrap();
+        let def_uses = compiler_state.def_uses();
         for basic_block in function.basic_blocks() {
             let basic_block_id = basic_block.get_id();
             let mut instruction_iter = basic_block.instructions().peekable();
@@ -206,10 +206,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler_state.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
@@ -217,7 +217,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         }
 
         let mut state = State::new();
-        let mut function = compiler.lowered_functions.take(&symbol).unwrap();
+        let mut function = compiler_state.take_lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -226,10 +226,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         );
 
         log::trace!("Move additional parameters to the stack");
-        Self::move_additional_params_to_stack(&mut state, compiler, &mut function);
+        Self::move_additional_params_to_stack(&mut state, compiler_state, &mut function);
 
         log::trace!("Simplify jumps");
-        Self::simplify_jumps(&mut state, compiler, &mut function);
+        Self::simplify_jumps(&mut state, compiler_state, &mut function);
 
         log::trace!("Apply prior updates");
         state.patching.apply_updates(&mut function);
@@ -238,8 +238,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
         Self::cleanup_stale_virt_regs(&mut state, &mut function);
 
         // Re-add function
-        let unique = compiler.lowered_functions.insert(function);
-        assert!(unique);
+        compiler_state.set_lowered_function(function);
 
         Ok(target)
     }

@@ -1,12 +1,18 @@
 //! Just-In-Time and Ahead-Of-Time Compiler.
 
+#[cfg(feature = "std")]
+extern crate std;
+
+#[cfg(feature = "std")]
+use std::{fs::File, io::Error as IOError, io::Write};
+
 use core::error::Error;
 use core::ffi::c_int;
 use core::ffi::c_void;
 use core::marker::PhantomData;
 use core::ptr::NonNull;
 
-use alloc::collections::{BTreeMap, BTreeSet};
+use alloc::collections::BTreeSet;
 use alloc::fmt;
 use alloc::vec::Vec;
 
@@ -15,12 +21,8 @@ use crate::assembler::assembler::Assembler;
 use crate::assembler::assembler::AssemblerError;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
-use crate::assembly::instruction::AssemblyInstruction;
-use crate::assembly::instruction::Instruction as AsmInstruction;
 use crate::assembly::operand::Operand;
-use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::Symbols;
-use crate::debug::elf::ELF;
 use crate::debug::state::Seed as DebugInfoSeed;
 use crate::lowered::function::Function as LirFunction;
 use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
@@ -34,62 +36,18 @@ use crate::passes::manager::PassManager;
 use crate::passes::pass::PassError;
 use crate::passes::transformations::code_generation::CodeGenerationPass;
 use crate::passes::transformations::lowering::LoweringPass;
-use crate::utils::write::Write;
 
-use llvm_ir_parser::bitcode::bitcode;
+use llvm_ir_parser::bitcode::bitcode::Bitcode;
 
 use super::symbol::SymbolType;
 
-/// Just-In-Time and Ahead-Of-Time Compiler.
-#[derive(Debug)]
-pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    /// Parsed LLVM bitcode.
-    pub(crate) bitcode: bitcode::Bitcode,
-
-    /// List of all lowered global variables (excluding functions)
-    pub(crate) lowered_global_variables: BTreeSet<LirGlobalVariable>,
-
-    /// List of all lowred functions
-    pub(crate) lowered_functions: BTreeSet<LirFunction>,
-
-    /// Definition-Uses for each function
-    pub(crate) def_uses: BTreeMap<SymbolID, DefinitionUses>,
-
-    /// CFGs for each function
-    pub(crate) cfgs: BTreeMap<SymbolID, CFG>,
-
-    /// DFNs for each function
-    pub(crate) dfn: BTreeMap<SymbolID, DFN>,
-
-    /// DOMs for each function
-    pub(crate) doms: BTreeMap<SymbolID, DomTree>,
-
-    /// Identified loops for each function
-    pub(crate) loops: BTreeMap<SymbolID, Loops>,
-
-    /// Lifetime information for each function
-    pub(crate) lifetimes: BTreeMap<SymbolID, Lifetimes>,
-
-    /// Generated assembly functions.
-    pub(crate) assembly_functions: BTreeSet<AsmFunction>,
-
-    /// Generated assembly global variables.
-    pub(crate) assembly_gloabl_variables: BTreeSet<AsmGlobalVariable>,
-
-    /// Symbol map.
-    pub(crate) symbols: Symbols,
-
-    /// Seed for deriving shared debug information.
-    pub(crate) debug_info_seed: DebugInfoSeed,
-
-    /// Assembler.
-    pub(crate) assembler: Asm,
-    allocator: PhantomData<Alloc>,
-}
-
 /// Errors related to Just-In-Time compiling.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum CompilerError {
+    #[cfg(feature = "std")]
+    /// Error during related to [IO](std::io).
+    IO(IOError),
+
     /// Error during related to pass execution.
     PassError(PassError),
     /// Error during related to pass execution.
@@ -99,6 +57,9 @@ pub enum CompilerError {
 impl fmt::Display for CompilerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            #[cfg(feature = "std")]
+            CompilerError::IO(err) => write!(f, "IO Error: {}", err),
+
             CompilerError::PassError(err) => write!(f, "Pass Error: {}", err),
             CompilerError::AssemblerError(err) => write!(f, "Assembler Error: {}", err),
         }
@@ -119,9 +80,331 @@ impl Error for CompilerError {
     }
 }
 
+/// State of [`Compiler`] associated with a single function.
+#[derive(Debug)]
+pub struct CompilerFnState<'a, Alloc: Allocator, Asm: Assembler<Alloc>> {
+    compiler: &'a Compiler<Alloc, Asm>,
+
+    /// Lowered Function.
+    lowered_function: Option<LirFunction>,
+
+    /// Definition and Uses of each [`VirtualRegister`](crate::lowered::operand::VirtualRegister).
+    def_uses: Option<DefinitionUses>,
+
+    /// Control-Flow Graph.
+    cfg: Option<CFG>,
+
+    /// Depth-First Numbering.
+    dfn: Option<DFN>,
+
+    /// Dominator Tree.
+    dom: Option<DomTree>,
+
+    /// Loop Information.
+    loops: Option<Loops>,
+
+    /// Lifetime Information for each [`VirtualRegister`](crate::lowered::operand::VirtualRegister).
+    lifetimes: Option<Lifetimes>,
+
+    /// Assembly Function..
+    assembly_function: Option<AsmFunction>,
+}
+
+impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> CompilerFnState<'a, Alloc, Asm> {
+    /// Create new [`CompilerFnState`] instance.
+    pub fn new(compiler: &'a Compiler<Alloc, Asm>) -> Self {
+        Self {
+            compiler,
+            lowered_function: None,
+            def_uses: None,
+            cfg: None,
+            dfn: None,
+            dom: None,
+            loops: None,
+            lifetimes: None,
+            assembly_function: None,
+        }
+    }
+    /// Get [`Bitcode`] instance.
+    pub fn bitcode(&self) -> &Bitcode {
+        &self.compiler.bitcode
+    }
+
+    /// Get [`Compiler`] instance.
+    pub fn compiler(&self) -> &Compiler<Alloc, Asm> {
+        self.compiler
+    }
+
+    /// Get [`Symbols`] instance from underlying [`Compiler].
+    pub fn symbols(&self) -> &Symbols {
+        &self.compiler.symbols
+    }
+
+    /// Get [`CompilerInfoSeed`] instance.
+    pub fn debug_info_seed(&self) -> &DebugInfoSeed {
+        &self.compiler.debug_info_seed
+    }
+
+    /// Set [`LirFunction`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`LirFunction`] is already set.
+    pub fn set_lowered_function(&mut self, lowered_function: LirFunction) {
+        if self.lowered_function.is_some() {
+            panic!("Existing lowered function must not be overwritten");
+        }
+
+        self.lowered_function = Some(lowered_function);
+    }
+
+    /// Get [`LirFunction].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`LirFunction`] is currently set.
+    pub fn lowered_function(&self) -> &LirFunction {
+        self.lowered_function.as_ref().unwrap()
+    }
+
+    /// Take [`LirFunction].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`LirFunction`] is currently set.
+    pub fn take_lowered_function(&mut self) -> LirFunction {
+        self.lowered_function.take().unwrap()
+    }
+
+    /// Set [`DefinitionUses`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`DefinitionUses`] is already set.
+    pub fn set_def_uses(&mut self, def_uses: DefinitionUses) {
+        if self.def_uses.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.def_uses = Some(def_uses);
+    }
+
+    /// Get [`DefinitionUses].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`DefinitionUses`] is currently set.
+    pub fn def_uses(&self) -> &DefinitionUses {
+        self.def_uses.as_ref().unwrap()
+    }
+
+    /// Take [`DefinitionUses].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`DefinitionUses`] is currently set.
+    pub fn take_def_uses(&mut self) -> DefinitionUses {
+        self.def_uses.take().unwrap()
+    }
+
+    /// Set [`CFG`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`CFG`] is already set.
+    pub fn set_cfg(&mut self, cfg: CFG) {
+        if self.cfg.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.cfg = Some(cfg);
+    }
+
+    /// Get [`CFG].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`CFG`] is currently set.
+    pub fn cfg(&self) -> &CFG {
+        self.cfg.as_ref().unwrap()
+    }
+
+    /// Take [`CFG].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`CFG`] is currently set.
+    pub fn take_cfg(&mut self) -> CFG {
+        self.cfg.take().unwrap()
+    }
+
+    /// Set [`DFN`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`DFN`] is already set.
+    pub fn set_dfn(&mut self, dfn: DFN) {
+        if self.dfn.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.dfn = Some(dfn);
+    }
+
+    /// Get [`DFN].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`DFN`] is currently set.
+    pub fn dfn(&self) -> &DFN {
+        self.dfn.as_ref().unwrap()
+    }
+
+    /// Take [`DFN].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`DFN`] is currently set.
+    pub fn take_dfn(&mut self) -> DFN {
+        self.dfn.take().unwrap()
+    }
+
+    /// Set [`DomTree`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`DomTree`] is already set.
+    pub fn set_dom(&mut self, dom: DomTree) {
+        if self.dom.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.dom = Some(dom);
+    }
+
+    /// Get [`DomTree].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`DomTree`] is currently set.
+    pub fn dom(&self) -> &DomTree {
+        self.dom.as_ref().unwrap()
+    }
+
+    /// Take [`DomTree].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`DomTree`] is currently set.
+    pub fn take_dom(&mut self) -> DomTree {
+        self.dom.take().unwrap()
+    }
+
+    /// Set [`Loops`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`Loops`] is already set.
+    pub fn set_loops(&mut self, loops: Loops) {
+        if self.loops.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.loops = Some(loops);
+    }
+
+    /// Get [`Loops].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`Loops`] is currently set.
+    pub fn loops(&self) -> &Loops {
+        self.loops.as_ref().unwrap()
+    }
+
+    /// Take [`Loops].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`Loops`] is currently set.
+    pub fn take_loops(&mut self) -> Loops {
+        self.loops.take().unwrap()
+    }
+
+    /// Set [`Lifetimes`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`Lifetimes`] is already set.
+    pub fn set_lifetimes(&mut self, lifetimes: Lifetimes) {
+        if self.lifetimes.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.lifetimes = Some(lifetimes);
+    }
+
+    /// Get [`Lifetimes].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`Lifetimes`] is currently set.
+    pub fn lifetimes(&self) -> &Lifetimes {
+        self.lifetimes.as_ref().unwrap()
+    }
+
+    /// Take [`Lifetimes].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`Lifetimes`] is currently set.
+    pub fn take_lifetimes(&mut self) -> Lifetimes {
+        self.lifetimes.take().unwrap()
+    }
+
+    /// Set [`AsmFunction`].
+    ///
+    /// # Panics
+    ///
+    /// This function will panic, if another [`AsmFunction`] is already set.
+    pub fn set_assembly_function(&mut self, assembly_function: AsmFunction) {
+        if self.assembly_function.is_some() {
+            panic!("Existing defintion-uses information must not be overwritten");
+        }
+
+        self.assembly_function = Some(assembly_function);
+    }
+
+    /// Get [`AsmFunction].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`AsmFunction`] is currently set.
+    pub fn assembly_function(&self) -> &AsmFunction {
+        self.assembly_function.as_ref().unwrap()
+    }
+
+    /// Take [`AsmFunction].
+    /// # Panics
+    ///
+    /// This function will panic, if no [`AsmFunction`] is currently set.
+    pub fn take_assembly_function(&mut self) -> AsmFunction {
+        self.assembly_function.take().unwrap()
+    }
+
+}
+
+/// Just-In-Time and Ahead-Of-Time Compiler.
+#[derive(Debug)]
+pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
+    /// Parsed LLVM bitcode.
+    pub(crate) bitcode: Bitcode,
+
+    /// List of all lowered global variables (excluding functions)
+    pub(crate) lowered_global_variables: BTreeSet<LirGlobalVariable>,
+
+    /// Generated assembly global variables.
+    pub(crate) assembly_gloabl_variables: BTreeSet<AsmGlobalVariable>,
+
+    /// Symbol map.
+    pub(crate) symbols: Symbols,
+
+    /// Seed for deriving shared debug information.
+    pub(crate) debug_info_seed: DebugInfoSeed,
+
+    /// Assembler.
+    pub(crate) assembler: Asm,
+    allocator: PhantomData<Alloc>,
+}
+
 impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
     /// Create a new [`Compiler`] instance.
-    pub fn new(bitcode: bitcode::Bitcode, allocator: Alloc) -> Result<Self, CompilerError> {
+    pub fn new(bitcode: Bitcode, allocator: Alloc) -> Result<Self, CompilerError> {
         // Initialize symbol map
         let mut symbols = Symbols::new();
         for global_var in bitcode.global_variables.iter().cloned() {
@@ -135,14 +418,6 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         let mut compiler = Self {
             bitcode,
             lowered_global_variables: BTreeSet::new(),
-            lowered_functions: BTreeSet::new(),
-            def_uses: BTreeMap::new(),
-            cfgs: BTreeMap::new(),
-            dfn: BTreeMap::new(),
-            doms: BTreeMap::new(),
-            loops: BTreeMap::new(),
-            lifetimes: BTreeMap::new(),
-            assembly_functions: BTreeSet::new(),
             assembly_gloabl_variables: BTreeSet::new(),
             symbols,
             debug_info_seed: DebugInfoSeed::new(),
@@ -167,103 +442,94 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         Ok(compiler)
     }
 
-    /// Add a new [`LirGlobalVariable`].
-    ///
-    /// * `force`: Allow overwriting existing entries
-    pub fn add_global_variable(&mut self, global_symbol: LirGlobalVariable, force: bool) {
-        if !self.lowered_global_variables.insert(global_symbol) && !force {
-            panic!();
-        }
-    }
-
-    /// Add a new [`LirFunction`].
-    ///
-    /// * `force`: Allow overwriting existing entries
-    pub fn add_function(&mut self, function: LirFunction, force: bool) {
-        if !self.lowered_functions.insert(function) && !force {
-            panic!();
-        }
-    }
-
-    /// Dump lowered instructions using `Writer`.
-    pub fn dump_lowered_code<Writer: Write>(&self, writer: &mut Writer) {
-        for lowered_symbol in &self.lowered_global_variables {
-            write!(writer, "{}", lowered_symbol).unwrap();
-        }
-
-        for lowered_function in &self.lowered_functions {
-            write!(writer, "{}", lowered_function).unwrap();
-        }
-    }
-
-    fn dump_operand<Writer: Write>(&self, writer: &mut Writer, operand: &Operand) {
+    #[cfg(feature = "std")]
+    fn write_operand(&self, file: &mut File, operand: &Operand) -> Result<(), CompilerError> {
         match operand {
             crate::assembly::operand::Operand::Immediate(immediate) => match immediate {
                 crate::assembly::operand::Immediate::Immediate8(immediate) => {
-                    writeln!(writer, ".byte {}", immediate).unwrap()
+                    writeln!(file, ".byte {}", immediate).map_err(|err| CompilerError::IO(err))?;
                 }
                 crate::assembly::operand::Immediate::Immediate16(immediate) => {
-                    writeln!(writer, ".value {}", immediate).unwrap()
+                    writeln!(file, ".value {}", immediate).map_err(|err| CompilerError::IO(err))?;
                 }
                 crate::assembly::operand::Immediate::Immediate32(immediate) => {
-                    writeln!(writer, ".long {}", immediate).unwrap()
+                    writeln!(file, ".long {}", immediate).map_err(|err| CompilerError::IO(err))?;
                 }
                 crate::assembly::operand::Immediate::Immediate64(immediate) => {
-                    writeln!(writer, ".quad {}", immediate).unwrap()
+                    writeln!(file, ".quad {}", immediate).map_err(|err| CompilerError::IO(err))?;
                 }
             },
             crate::assembly::operand::Operand::Memory(memory) => {
                 match (&memory.symbol, &memory.displacement) {
                     (Some(symbol), Some(displacement)) => {
                         let displacement: i64 = (*displacement).try_into().unwrap();
-                        writeln!(writer, ".quad {}{:+}", symbol.identifier(), displacement).unwrap()
+                        writeln!(file, ".quad {}{:+}", symbol.identifier(), displacement)
+                            .map_err(|err| CompilerError::IO(err))?;
                     }
-                    (Some(symbol), None) => writeln!(writer, ".quad {}", symbol).unwrap(),
+                    (Some(symbol), None) => {
+                        writeln!(file, ".quad {}", symbol).map_err(|err| CompilerError::IO(err))?;
+                    }
                     _ => todo!(),
                 };
             }
             crate::assembly::operand::Operand::Symbol(symbol) => {
-                writeln!(writer, ".quad {}", symbol.identifier()).unwrap();
+                writeln!(file, ".quad {}", symbol.identifier())
+                    .map_err(|err| CompilerError::IO(err))?;
             }
             crate::assembly::operand::Operand::String(string) => {
-                write!(writer, ".byte ").unwrap();
+                write!(file, ".byte ").map_err(|err| CompilerError::IO(err))?;
                 let len = string.len();
                 assert!(len != 0);
                 let mut characters = string.chars().peekable();
                 while let Some(character) = characters.next() {
-                    write!(writer, "0x{:02x}", character as u8).unwrap();
+                    write!(file, "0x{:02x}", character as u8)
+                        .map_err(|err| CompilerError::IO(err))?;
                     if characters.peek().is_some() {
-                        write!(writer, ", ").unwrap();
+                        write!(file, ", ").map_err(|err| CompilerError::IO(err))?;
                     }
                 }
-                writeln!(writer, "").unwrap();
+                writeln!(file, "").map_err(|err| CompilerError::IO(err))?;
             }
             crate::assembly::operand::Operand::Null(size) => {
                 if *size > 0 {
-                    writeln!(writer, ".zero {}", size).unwrap()
+                    writeln!(file, ".zero {}", size).map_err(|err| CompilerError::IO(err))?;
                 }
             }
             crate::assembly::operand::Operand::Blob(operands) => {
                 for operand in operands {
-                    self.dump_operand(writer, operand)
+                    self.write_operand(file, operand)?;
                 }
             }
             _ => panic!("Expected immediate, memory, or symbol as initializer of global variable"),
         }
+
+        Ok(())
     }
 
-    /// Dump assembler (in AT&T syntax).
-    pub fn dump_asm<Writer: Write>(&self, writer: &mut Writer) {
+    /// Compile file and ouput GNU assembly.
+    #[cfg(feature = "std")]
+    pub fn assemble(&self, file: std::fs::File) -> Result<(), CompilerError> {
+        let mut file = file;
+
+        //
+        // Step 1: Write prologue
+        //
+
         // Dump globally visible symbols
         for symbol in self.symbols.iter() {
             if symbol.global() {
-                writeln!(writer, ".global {}", symbol.identifier()).unwrap();
+                writeln!(file, ".global {}", symbol.identifier())
+                    .map_err(|err| CompilerError::IO(err))?;
             }
         }
-        writeln!(writer, "").unwrap();
+        writeln!(file, "").map_err(|err| CompilerError::IO(err))?;
+
+        //
+        // Step 2: Write global variables
+        //
 
         // Dump read-only global symbols
-        writeln!(writer, ".section .rodata").unwrap();
+        writeln!(file, ".section .rodata").map_err(|err| CompilerError::IO(err))?;
         for symbol in self.symbols.iter() {
             // Check if symbol belongs to global variable
             if symbol.ty() != SymbolType::GlobalVariable {
@@ -278,16 +544,17 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             if !symbol.constant() {
                 continue;
             }
-            writeln!(writer, ".align {}", symbol.alignment()).unwrap();
-            writeln!(writer, "{}:", symbol.identifier()).unwrap();
+            writeln!(file, ".align {}", symbol.alignment())
+                .map_err(|err| CompilerError::IO(err))?;
+            writeln!(file, "{}:", symbol.identifier()).map_err(|err| CompilerError::IO(err))?;
 
             let global_var = self.assembly_gloabl_variables.get(&symbol.id()).unwrap();
-            self.dump_operand(writer, global_var.initializer());
+            self.write_operand(&mut file, global_var.initializer())?;
         }
-        writeln!(writer, "").unwrap();
+        writeln!(file, "").map_err(|err| CompilerError::IO(err))?;
 
         // Dump zero-initialized global symbols
-        writeln!(writer, ".section .bss").unwrap();
+        writeln!(file, ".section .bss").map_err(|err| CompilerError::IO(err))?;
         for symbol in self.symbols.iter() {
             // Check if symbol belongs to global variable
             if symbol.ty() != SymbolType::GlobalVariable {
@@ -310,15 +577,16 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
                 continue;
             }
 
-            writeln!(writer, ".align {}", symbol.alignment()).unwrap();
-            writeln!(writer, "{}:", symbol.identifier()).unwrap();
+            writeln!(file, ".align {}", symbol.alignment())
+                .map_err(|err| CompilerError::IO(err))?;
+            writeln!(file, "{}:", symbol.identifier()).map_err(|err| CompilerError::IO(err))?;
 
-            self.dump_operand(writer, global_var.initializer());
+            self.write_operand(&mut file, global_var.initializer())?;
         }
-        writeln!(writer, "").unwrap();
+        writeln!(file, "").map_err(|err| CompilerError::IO(err))?;
 
         // Dump remaining global symbols
-        writeln!(writer, ".section .data").unwrap();
+        writeln!(file, ".section .data").map_err(|err| CompilerError::IO(err))?;
         for symbol in self.symbols.iter() {
             // Check if symbol belongs to global variable
             if symbol.ty() != SymbolType::GlobalVariable {
@@ -341,153 +609,26 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
                 continue;
             }
 
-            writeln!(writer, ".align {}", symbol.alignment()).unwrap();
-            writeln!(writer, "{}:", symbol.identifier()).unwrap();
+            writeln!(file, ".align {}", symbol.alignment())
+                .map_err(|err| CompilerError::IO(err))?;
+            writeln!(file, "{}:", symbol.identifier()).map_err(|err| CompilerError::IO(err))?;
 
-            self.dump_operand(writer, global_var.initializer());
+            self.write_operand(&mut file, global_var.initializer())?;
         }
-        writeln!(writer, "").unwrap();
+        writeln!(file, "").map_err(|err| CompilerError::IO(err))?;
 
-        // Dump functions
-        writeln!(writer, ".section .text").unwrap();
-        for func in self.assembly_functions.iter() {
-            // Dump debug locations
-            if let Some(debug_info) = func.get_debug_info() {
-                for (file_name, file_no) in debug_info.files() {
-                    writeln!(writer, ".file {} \"{}\"", file_no, file_name).unwrap();
-                }
-            }
+        //
+        // Step 3: Write functions
+        //
 
-            if let Some(debug_loc) = func.get_debug_loc() {
-                writeln!(writer, "{}", debug_loc).unwrap();
-            }
-            writeln!(writer, "{}:", func.identifier()).unwrap();
+        todo!();
 
-            for basic_block in func.basic_blocks() {
-                for instruction in basic_block.instructions() {
-                    match instruction {
-                        AsmInstruction::Label(_) => {
-                            writeln!(writer, "  {}:", instruction).unwrap();
-                        }
-                        instruction => {
-                            if let Some(debug_loc) = instruction.get_debug_loc() {
-                                writeln!(writer, "    {}", debug_loc).unwrap();
-                            }
-                            writeln!(writer, "    {}", instruction).unwrap();
-                        }
-                    }
-                }
-            }
-
-            writeln!(writer, "").unwrap();
-        }
-    }
-
-    /// Perform dry run and save result as [`ELF`] files.
-    pub fn compile<'b>(
-        &mut self,
-        pass_manager: &mut PassManager<'b, Alloc, Asm>,
-    ) -> Result<BTreeMap<&str, ELF>, CompilerError>
-    where
-        Alloc: 'b,
-        Asm: 'b,
-    {
-        let mut elfs = BTreeMap::new();
-
-        // Prepare global function pointer table
-        let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
-        let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
-            NonNull::new(pass_manager as _).unwrap();
-        let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
-            NonNull::new(compile::<Alloc, Asm> as _).unwrap();
-        let mut functions = Vec::new();
-        for symbol in self.symbols.iter() {
-            if !symbol.is_function() {
-                continue;
-            }
-
-            if symbol.external() {
-                continue;
-            }
-
-            if symbol.identifier().starts_with("llvm.") {
-                continue;
-            }
-
-            functions.push(symbol.clone());
-        }
-        if let Err(error) = self.assembler.prepare_function_table(
-            functions.iter(),
-            jit_ptr,
-            pass_manager_ptr,
-            compile_ptr,
-        ) {
-            log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(CompilerError::AssemblerError(error));
-        }
-
-        // Prepare global variables
-        let global_vars = self.assembly_gloabl_variables.iter();
-        if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
-            log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(CompilerError::AssemblerError(error));
-        }
-
-        for function in self.assembly_functions.iter() {
-            if function.external() {
-                continue;
-            }
-
-            if function.identifier().starts_with("llvm.") {
-                continue;
-            }
-
-            if let Err(error) = self.assembler.assemble_function(function) {
-                log::error!("Unable to assemble function: {}", error);
-                return Err(CompilerError::AssemblerError(error));
-            };
-
-            let elf = self.assembler.as_elf(self, function.symbol().id()).unwrap();
-            elfs.insert(function.identifier(), elf);
-        }
-
-        Ok(elfs)
-    }
-
-    /// Perform dry run without executing any code - only execute passes.
-    pub fn dry_run<'b>(
-        &mut self,
-        pass_manager: &mut PassManager<'b, Alloc, Asm>,
-    ) -> Result<(), CompilerError>
-    where
-        Alloc: 'b,
-        Asm: 'b,
-    {
-        let mut targets = Vec::new();
-        for function in self.bitcode.declared_functions.iter() {
-            let symbol = self
-                .symbols
-                .get_by_identifier(&function.identifier)
-                .unwrap();
-
-            targets.push(symbol.id());
-        }
-
-        for target in targets {
-            if let Err(error) = pass_manager.run_passes(target, self) {
-                log::error!("Unable to execute pass_manager: {}", error);
-                return Err(CompilerError::PassError(error));
-            }
-        }
-
-        Ok(())
     }
 
     /// Run the `main` function with the specified `args`.
     #[cfg(feature = "std")]
     pub fn run<'b, Iter: Iterator<Item = &'a str> + Clone>(
         &mut self,
-        pass_manager: &mut PassManager<'b, Alloc, Asm>,
         args: Iter,
     ) -> Result<c_int, CompilerError>
     where
@@ -497,10 +638,19 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
         // Run passes for "main" function.
         let main = self.symbols.get_by_identifier("main").unwrap();
 
+        // Create pass manager
+        let mut pass_manager = match PassManager::all() {
+            Ok(pass_manager) => pass_manager,
+            Err(error) => {
+                log::error!("Unable to create pass manager: {}", error);
+                return Err(CompilerError::PassError(error));
+            }
+        };
+
         // Prepare global function pointer table
         let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
         let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
-            NonNull::new(pass_manager as _).unwrap();
+            NonNull::new(&mut pass_manager as _).unwrap();
         let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
             NonNull::new(compile::<Alloc, Asm> as _).unwrap();
         let mut functions = Vec::new();
@@ -647,31 +797,9 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
 /// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
 /// that, there is only one mutable reference to the `jit` object.
 pub(crate) unsafe extern "C" fn compile<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a>(
-    jit: *mut Compiler<Alloc, Asm>,
-    pass_manager: *mut PassManager<'a, Alloc, Asm>,
-    function_id: u64,
+    _: *mut Compiler<Alloc, Asm>,
+    _: *mut PassManager<'a, Alloc, Asm>,
+    _: u64,
 ) {
-    let jit = jit.as_mut().unwrap();
-    let symbol_id = SymbolID::new_from_raw(usize::try_from(function_id).unwrap());
-    let symbol = jit.symbols.get_by_id(symbol_id);
-    let pass_manager = pass_manager.as_mut().unwrap();
-
-    if let Err(error) = pass_manager.run_passes(symbol_id, jit) {
-        panic!(
-            "Unable to run passes on function \"{}\", {}",
-            symbol.identifier(),
-            error
-        );
-    }
-
-    let function = jit.assembly_functions.get(&symbol).unwrap();
-    log::info!("Compiling function \"{}\"", function.identifier());
-
-    if let Err(error) = jit.assembler.assemble_function(function) {
-        panic!(
-            "Unable to compile function \"{}\": {}",
-            function.identifier(),
-            error
-        );
-    }
+    todo!()
 }

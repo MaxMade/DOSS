@@ -6,7 +6,7 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
@@ -162,9 +162,9 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
 
     /// Try to compute dependency graph and run all register passes in topological order.
     pub fn run_passes(
-        &mut self,
+        &self,
         target: SymbolID,
-        jit: &mut Compiler<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         let mut target = target;
         let mut cached_targets = Vec::new();
@@ -173,11 +173,11 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
         for i in 0..num_passes {
             cached_targets.push(target.clone());
 
-            let (first, second) = self.passes.split_at_mut(i);
+            let (first, second) = self.passes.split_at(i);
 
             // Execute pass.
-            let pass = &mut second[0];
-            target = match pass.run_pass(target, jit) {
+            let pass = &second[0];
+            target = match pass.run_pass(target, compiler_state) {
                 Ok(target) => target,
                 Err(error) => {
                     log::error!(
@@ -191,13 +191,13 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
 
             // Re-run invalidated passes.
             let invalidated_passes = pass.invalidated_passes();
-            for (i, pass) in first.iter_mut().enumerate() {
+            for (i, pass) in first.iter().enumerate() {
                 if pass.pass_identifiers().iter().any(|pass| {
                     invalidated_passes
                         .iter()
                         .any(|invalidated_pass| pass == invalidated_pass)
                 }) {
-                    match pass.run_pass(cached_targets[i].clone(), jit) {
+                    match pass.run_pass(cached_targets[i].clone(), compiler_state) {
                         Ok(target) => target,
                         Err(error) => {
                             log::error!(

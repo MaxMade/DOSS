@@ -14,7 +14,7 @@ use alloc::vec::Vec;
 
 use crate::assembler::allocator::Allocator;
 use crate::assembler::assembler::Assembler;
-use crate::compiler::compiler::Compiler;
+use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::InstructionIndex;
@@ -443,17 +443,17 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut Compiler<Alloc, Asm>,
+        compiler: &mut CompilerFnState<Alloc, Asm>,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols.get_by_id(target);
+        let symbol = compiler.symbols().get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
             return Ok(target);
         }
 
-        let function = compiler.lowered_functions.get(&symbol).unwrap();
+        let function = compiler.lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -461,8 +461,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
             function.identifier()
         );
 
-        let cfg = compiler.cfgs.get(&target).unwrap();
-        let loops = compiler.loops.get(&target).unwrap();
+        let cfg = compiler.cfg();
+        let loops = compiler.loops();
 
         // Calculate lifetimes
         let mut working_list = VecDeque::from_iter(
@@ -830,7 +830,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
             }
         }
 
-        compiler.lifetimes.insert(target, lifetimes);
+        compiler.set_lifetimes(lifetimes);
 
         Ok(target)
     }

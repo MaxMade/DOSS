@@ -1,7 +1,5 @@
 #![feature(c_size_t)]
 
-use std::fs::OpenOptions;
-use std::io::Write;
 use std::path;
 use std::process;
 
@@ -11,7 +9,6 @@ use llvm_ir_jit::assembler::user_allocator::DefaultUserspaceAllocator;
 use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
 use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
 use llvm_ir_jit::compiler::compiler::Compiler;
-use llvm_ir_jit::passes::manager::PassManager;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -19,21 +16,6 @@ use clap::Parser;
 
 #[allow(dead_code)]
 const STACK_SIZE: usize = 16 * 1024 * 1024;
-
-struct WriteAdapter<T: std::io::Write>(T);
-
-impl<T: std::io::Write> core::fmt::Write for WriteAdapter<T> {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        write!(self.0, "{}", s).unwrap();
-        Ok(())
-    }
-}
-
-impl<T: std::io::Write> llvm_ir_jit::utils::write::Write for WriteAdapter<T> {
-    fn write(&mut self, buf: &[u8]) {
-        <T as std::io::Write>::write(&mut self.0, buf).unwrap();
-    }
-}
 
 /// LLVM IR Parser on command-line.
 #[derive(Parser)]
@@ -43,21 +25,17 @@ struct Cli {
     #[clap(short, long, action = clap::ArgAction::Count)]
     verbose: u8,
 
-    /// Run passes but do not JIT compile code.
-    #[clap(long, value_parser, value_name = "dry-run")]
-    dry_run: bool,
-
-    /// Run passes and assembler (must not be combinded with --dry-run).
-    #[clap(long, value_parser, value_name = "compile")]
-    compile: Option<String>,
-
     /// Ignore metadata.
-    #[clap(long, value_parser, value_name = "ignore-metadata")]
-    ignore_metadata: bool,
+    #[clap(short = 'g', value_parser, value_name = "ignore-metadata")]
+    debugging: bool,
 
-    /// Dump dominator tree
-    #[clap(long, value_parser, value_name = "dump-asm")]
-    dump_asm: Option<String>,
+    /// Compile source file, but do not assemble (must not be combinded with -c).
+    #[clap(short = 'S', value_parser, value_name = "FILE")]
+    asm: Option<String>,
+
+    /// Compile or assemble source file, but do not link (must not be combinded with -S).
+    #[clap(short = 'c', value_parser, value_name = "DIR")]
+    obj: Option<String>,
 
     /// Bitcode name to operate on.
     #[clap(value_parser)]
@@ -102,21 +80,12 @@ fn main() -> process::ExitCode {
     let bitreader = BitReader::new(&bitcode[..]);
 
     // Create bitcode abstraction
-    let ignore_metadata = cli.ignore_metadata;
+    let ignore_metadata = !cli.debugging;
     let mut bitcode_reader = BitcodeReader::new(bitreader, ignore_metadata);
     let bitcode = match bitcode_reader.parse() {
         Ok(bitcode) => bitcode,
         Err(error) => {
             eprintln!("Unable to create module from bitcode reader: {}", error);
-            return process::ExitCode::FAILURE;
-        }
-    };
-
-    // Prepare pass manager
-    let mut pass_manager = match PassManager::all() {
-        Ok(pass_manager) => pass_manager,
-        Err(error) => {
-            eprintln!("Unable to initialize pass manager: {}", error);
             return process::ExitCode::FAILURE;
         }
     };
@@ -141,76 +110,41 @@ fn main() -> process::ExitCode {
     let mut args = std::vec![cli.file];
     args.extend_from_slice(&cli.args[..]);
 
-    // Prepare JIT
-    let dry_run = cli.dry_run;
-    let compile = cli.compile;
-    let exit_code = if dry_run {
-        match jit.dry_run(&mut pass_manager) {
-            Ok(_) => process::ExitCode::from(ExitCode::SUCCESS),
+    // Compile source file, but do not assemble
+    if let Some(file) = cli.asm {
+        let file = match std::fs::File::options()
+            .write(true)
+            .create(true)
+            .open(file.as_str())
+        {
+            Ok(file) => file,
+            Err(error) => {
+                log::error!("Unable to open {}: {}", file, error);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+
+        match jit.assemble(file) {
+            Ok(_) => {
+                return process::ExitCode::from(ExitCode::SUCCESS);
+            }
             Err(err) => {
                 log::error!("Unable to perform dry run: {}", err);
-                process::ExitCode::from(ExitCode::FAILURE)
-            }
-        }
-    } else if let Some(directory) = compile {
-        match jit.compile(&mut pass_manager) {
-            Ok(elfs) => {
-                for (identifier, mut elf) in elfs {
-                    let buffer = elf.serialize(true, true);
-
-                    let file_name = format!("{}/{}.o", directory, identifier);
-                    let mut file = match std::fs::File::options()
-                        .write(true)
-                        .create(true)
-                        .open(file_name.as_str())
-                    {
-                        Ok(file) => file,
-                        Err(error) => {
-                            log::error!("Unable to open {}: {}", file_name, error);
-                            return process::ExitCode::from(ExitCode::FAILURE);
-                        }
-                    };
-
-                    if let Err(error) = file.write(buffer.as_slice()) {
-                        log::error!("Unable to write {}: {}", file_name, error);
-                        return process::ExitCode::from(ExitCode::FAILURE);
-                    }
-                }
-                process::ExitCode::from(ExitCode::SUCCESS)
-            }
-            Err(error) => {
-                log::error!("Unable to perform dry run: {}", error);
-                process::ExitCode::from(ExitCode::FAILURE)
-            }
-        }
-    } else {
-        match jit.run(&mut pass_manager, args.iter().map(|arg| arg.as_str())) {
-            Ok(exit_code) => ExitCode::from(exit_code as u8),
-            Err(err) => {
-                log::error!("Unable to invoke JIT compiler: {}", err);
-                process::ExitCode::from(ExitCode::FAILURE)
+                return process::ExitCode::from(ExitCode::FAILURE);
             }
         }
     };
 
-    // Dump assembly (if necessary)
-    if let Some(assembly) = cli.dump_asm {
-        let file = match OpenOptions::new()
-            .read(true)
-            .write(true)
-            .create(true)
-            .truncate(true)
-            .open(assembly.as_str())
-        {
-            Ok(file) => file,
-            Err(err) => {
-                log::error!("Unable to open file {}: {}", assembly, err);
-                return process::ExitCode::from(ExitCode::FAILURE);
-            }
-        };
-        let mut file = WriteAdapter(file);
-        jit.dump_asm(&mut file);
-    }
+    // Compile or assemble source file, but do not link
+    if let Some(_) = cli.obj {
+        todo!();
+    };
 
-    return exit_code;
+    match jit.run(args.iter().map(|arg| arg.as_str())) {
+        Ok(exit_code) => ExitCode::from(exit_code as u8),
+        Err(err) => {
+            log::error!("Unable to invoke JIT compiler: {}", err);
+            process::ExitCode::from(ExitCode::FAILURE)
+        }
+    }
 }
