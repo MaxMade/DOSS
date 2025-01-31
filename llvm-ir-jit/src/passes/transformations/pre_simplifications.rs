@@ -1,15 +1,12 @@
 //! Early simplication pass operating on lowered intermediate representation.
 
-use core::marker::PhantomData;
-
 use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
 use crate::lowered::function::Function;
@@ -46,23 +43,17 @@ impl State {
 
 /// Early simplication pass operating on lowered intermediate representation.
 #[derive(Debug)]
-pub struct PreSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Asm>,
-    assembler: PhantomData<Alloc>,
-}
+pub struct PreSimplificationPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> {
+impl PreSimplificationPass {
     /// Create a new instance of [`PreSimplificationPass`]
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 
     fn move_additional_params_to_stack(
         state: &mut State,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState,
         function: &mut Function,
     ) {
         let _ = compiler_state;
@@ -122,7 +113,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
 
     fn simplify_jumps(
         state: &mut State,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler_state: &mut CompilerFnState,
         function: &mut Function,
     ) {
         let symbol = function.get_symbol();
@@ -188,9 +179,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PreSimplificationPass<Alloc, Asm> 
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
-    for PreSimplificationPass<Alloc, Asm>
-{
+impl Pass for PreSimplificationPass {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::PreSimplification]
     }
@@ -206,10 +195,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {

@@ -10,16 +10,15 @@ use core::error::Error;
 use core::fmt::Debug;
 use core::fmt::Display;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
 
 /// Abstraction of a pass.
 ///
 /// The `Pass`es allow to collect and process information about intermediate code and enable its
 /// transformation. Its insights will be later used for optimizations and code generation.
-pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
+pub trait Pass {
     /// Get associated [`PassIdentifier`s](crate::passes::pass::PassIdentifier).
     fn pass_identifiers(&self) -> &[PassIdentifier];
 
@@ -44,11 +43,12 @@ pub trait Pass<Alloc: Allocator, Asm: Assembler<Alloc>>: Debug {
     fn run_pass<'a>(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<'a, Alloc, Asm>,
+        compiler: &Compiler<'a>,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError>;
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> PartialEq for dyn Pass<Alloc, Asm> {
+impl PartialEq for dyn Pass {
     fn eq(&self, other: &Self) -> bool {
         self.pass_identifiers() == other.pass_identifiers()
     }

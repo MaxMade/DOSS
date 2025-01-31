@@ -1,17 +1,15 @@
 //! Transformation pass to respect the System V calling convention.
 
-use core::marker::PhantomData;
-
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
@@ -46,18 +44,12 @@ impl State {
 
 /// Pass to respect the System V calling convention.
 #[derive(Debug)]
-pub struct CallingConventionPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct CallingConventionPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> {
+impl CallingConventionPass {
     /// Create a new instance of [`CallingConventionPass`]
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 
     fn is_internal(symbol: &Symbol) -> bool {
@@ -243,9 +235,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CallingConventionPass<Alloc, Asm> 
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
-    for CallingConventionPass<Alloc, Asm>
-{
+impl Pass for CallingConventionPass {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::CallingConvention]
     }
@@ -268,10 +258,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {

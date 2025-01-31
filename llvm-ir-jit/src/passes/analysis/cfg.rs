@@ -5,12 +5,11 @@
 use alloc::collections;
 use alloc::collections::BTreeMap;
 use core::fmt;
-use core::marker::PhantomData;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::operand::Operand;
@@ -105,22 +104,16 @@ impl CFG {
 
 /// Pass to construct control flow graph of every function known to bitcode module.
 #[derive(Debug)]
-pub struct CFGPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct CFGPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> CFGPass<Alloc, Asm> {
+impl CFGPass {
     /// Create a new CFG pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc, Asm> {
+impl Pass for CFGPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::CFG];
     }
@@ -136,10 +129,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CFGPass<Alloc
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<'_, Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.compiler().symbols.get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {

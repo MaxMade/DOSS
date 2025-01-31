@@ -4,7 +4,10 @@
 extern crate std;
 
 #[cfg(feature = "std")]
-use std::{fs::File, sync::Mutex};
+use std::{
+    fs::File,
+    sync::{Arc, Mutex},
+};
 
 #[cfg(feature = "std")]
 use crate::passes::transformations::assembly::AssemblyPass;
@@ -14,9 +17,7 @@ use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::compiler::compiler::CompilerFnState;
-use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+use crate::compiler::{compiler::Compiler, symbol::SymbolID};
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfn::DFNPass;
@@ -37,19 +38,18 @@ use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
 ///
 /// The [`Pass`] resolves the dependency graph and invoke the registered [`Pass`]es
 /// in topological order.
-#[derive(Debug)]
-pub struct PassManager<'a, Alloc: Allocator, Asm: Assembler<Alloc>> {
-    passes: Vec<Box<dyn Pass<Alloc, Asm> + 'a>>,
+pub struct PassManager<'a> {
+    passes: Vec<Box<dyn Pass + 'a>>,
 }
 
-impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Alloc, Asm> {
+impl<'a> PassManager<'a> {
     /// Create an empty [`PassManager`].
     pub fn new() -> Self {
         Self { passes: Vec::new() }
     }
 
     /// Register new pass.
-    pub fn register_pass<T: Pass<Alloc, Asm> + 'a>(&mut self, pass: T) {
+    pub fn register_pass<T: Pass + 'a>(&mut self, pass: T) {
         self.passes.push(Box::new(pass));
     }
 
@@ -166,37 +166,36 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
     /// Get initialized [`PassManager`] with all default passes used for AOT compilation to output
     /// GNU assembler.
     #[cfg(feature = "std")]
-    pub fn default_aot_asm(file: &'a Mutex<File>) -> Result<Self, PassError> {
+    pub fn aot_asm(file: Arc<Mutex<File>>) -> Self {
         let mut pass_manager = Self::base();
 
         let assemby_pass = AssemblyPass::new(file);
         pass_manager.register_pass(assemby_pass);
 
         if let Err(error) = pass_manager.finalize() {
-            log::error!("Unable to initialize pass manager: {}", error);
-            return Err(error);
+            panic!("Unable to initialize pass manager: {}", error);
         }
 
-        Ok(pass_manager)
+        pass_manager
     }
 
-    /// Get initialized [`PassManager`] with all default passes used for JIT compilation.
-    pub fn default_jit() -> Result<Self, PassError> {
+    /// Get initialized [`PassManager`] with all default passes.
+    pub fn default() -> Self {
         let mut pass_manager = Self::base();
 
         if let Err(error) = pass_manager.finalize() {
-            log::error!("Unable to initialize pass manager: {}", error);
-            return Err(error);
+            panic!("Unable to initialize pass manager: {}", error);
         }
 
-        Ok(pass_manager)
+        pass_manager
     }
 
     /// Try to compute dependency graph and run all register passes in topological order.
     pub fn run_passes(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         let mut target = target;
         let mut cached_targets = Vec::new();
@@ -209,7 +208,7 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
 
             // Execute pass.
             let pass = &second[0];
-            target = match pass.run_pass(target, compiler_state) {
+            target = match pass.run_pass(target, compiler, compiler_state) {
                 Ok(target) => target,
                 Err(error) => {
                     log::error!(
@@ -229,7 +228,7 @@ impl<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a> PassManager<'a, Allo
                         .iter()
                         .any(|invalidated_pass| pass == invalidated_pass)
                 }) {
-                    match pass.run_pass(cached_targets[i].clone(), compiler_state) {
+                    match pass.run_pass(cached_targets[i].clone(), compiler, compiler_state) {
                         Ok(target) => target,
                         Err(error) => {
                             log::error!(

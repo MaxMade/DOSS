@@ -1,34 +1,36 @@
-//! Imported symbols from [`libc`] crate
+//! Imported symbols from `libc` crate
 
-use core::{ffi::c_void, ptr::NonNull};
+use alloc::collections::btree_map::BTreeMap;
 
+#[cfg(feature = "std")]
 use libc;
 
 #[cfg(feature = "std")]
-/// List of imported symbols from [`libc`].
-pub const SYMBOLS: &[(&'static str, NonNull<c_void>)] = &[
-    ("atoi", unsafe {
-        NonNull::new_unchecked(libc::atoi as *mut c_void)
-    }),
-    ("clock_gettime", unsafe {
-        NonNull::new_unchecked(libc::clock_gettime as *mut c_void)
-    }),
-    ("printf", unsafe {
-        NonNull::new_unchecked(libc::printf as *mut c_void)
-    }),
-    ("puts", unsafe {
-        NonNull::new_unchecked(libc::puts as *mut c_void)
-    }),
-    ("strcmp", unsafe {
-        NonNull::new_unchecked(libc::strcmp as *mut c_void)
-    }),
-    ("strcpy", unsafe {
-        NonNull::new_unchecked(libc::strcpy as *mut c_void)
-    }),
-    ("strlen", unsafe {
-        NonNull::new_unchecked(libc::strlen as *mut c_void)
-    }),
-    ("strtol", unsafe {
-        NonNull::new_unchecked(libc::strtol as *mut c_void)
-    }),
-];
+use lazy_static::lazy_static;
+
+#[cfg(feature = "std")]
+lazy_static! {
+    /// Export symbols from libc
+    pub static ref SYMBOLS: BTreeMap<&'static str, usize> = {
+        let mut symbols = BTreeMap::new();
+
+        symbols.insert("atoi", libc::atoi as usize);
+        symbols.insert("clock_gettime", libc::clock_gettime as usize);
+        symbols.insert("fprintf", libc::fprintf as usize);
+        symbols.insert("printf", libc::printf as usize);
+        symbols.insert("putchar", libc::putchar as usize);
+        symbols.insert("puts", libc::puts as usize);
+        symbols.insert("stderr", unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) } as usize);
+        symbols.insert("stdout", unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) } as usize);
+        symbols.insert("strcmp", libc::strcmp as usize);
+        symbols.insert("strcpy", libc::strcpy as usize);
+        symbols.insert("strlen", libc::strlen as usize);
+        symbols.insert("strtol", libc::strtol as usize);
+
+        symbols
+    };
+}
+
+#[cfg(not(feature = "std"))]
+/// Export symbols from libc
+pub static SYMBOLS: BTreeMap<&'static str, usize> = BTreeMap::new();

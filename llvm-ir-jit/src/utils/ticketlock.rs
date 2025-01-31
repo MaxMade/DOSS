@@ -46,6 +46,12 @@ impl<T> TicketLock<T> {
             }
         }
     }
+
+    /// Execute callback `cb` in critical section of [`TicketLock`].
+    pub fn cs<R, F: FnOnce(&mut T) -> R>(&self, cb: F) -> R {
+        let mut guard = self.lock();
+        cb(&mut *guard)
+    }
 }
 
 unsafe impl<T: Send> Send for TicketLock<T> {}

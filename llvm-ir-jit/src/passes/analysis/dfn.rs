@@ -1,6 +1,5 @@
 //! Pass to calcualte Depth-First Numbering
 //! Based on `9.6.2 Depth-First Ordering` of `Compilers: Principles, Techniques, and Tools`.
-use core::marker::PhantomData;
 
 use alloc::collections;
 use alloc::collections::btree_map::BTreeMap;
@@ -8,10 +7,10 @@ use alloc::collections::btree_set::BTreeSet;
 use alloc::vec;
 use alloc::vec::Vec;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -63,22 +62,16 @@ impl DFN {
 
 /// Pass to perfrom Depth-First-Numbering on every function known to bitcode module.
 #[derive(Debug)]
-pub struct DFNPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct DFNPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> DFNPass<Alloc, Asm> {
+impl DFNPass {
     /// Create a new DFN pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc, Asm> {
+impl Pass for DFNPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::DFN];
     }
@@ -98,10 +91,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DFNPass<Alloc
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {

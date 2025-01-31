@@ -16,6 +16,7 @@ use crate::jit::allocator::TargetBufferType;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::assembler::AssemblerError;
 use crate::utils::buddy_allocator::BuddyAllocator;
+use crate::utils::ticketlock::TicketLock;
 
 #[derive(Debug, Clone, Copy)]
 enum Protection {
@@ -35,16 +36,15 @@ impl Display for Protection {
 }
 
 /// Specialized Allocator JIT Compilers in Userspace.
-#[derive(Debug)]
 pub struct UserspaceAllocator<
     const EXECUTABLE_BUFFER_PAGES: usize,
     const READONLY_BUFFER_PAGES: usize,
     const READWRITE_BUFFER_PAGES: usize,
     const ORDER: usize,
 > {
-    executable_buffer_allocator: BuddyAllocator<5, 16>, /* Min. Size: 32 Bytes (2^5 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
-    read_only_buffer_allocator: BuddyAllocator<3, 16>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
-    read_write_buffer_allocator: BuddyAllocator<3, 16>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    executable_buffer_allocator: TicketLock<BuddyAllocator<5, 16>>, /* Min. Size: 32 Bytes (2^5 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    read_only_buffer_allocator: TicketLock<BuddyAllocator<3, 16>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
+    read_write_buffer_allocator: TicketLock<BuddyAllocator<3, 16>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
     page_size: usize,
     raw_mem: *mut c_void,
     raw_size: usize,
@@ -67,9 +67,9 @@ impl<
     pub fn new() -> Result<Self, AssemblerError> {
         // Create an empty allocator
         let mut allocator = Self {
-            executable_buffer_allocator: BuddyAllocator::new(),
-            read_only_buffer_allocator: BuddyAllocator::new(),
-            read_write_buffer_allocator: BuddyAllocator::new(),
+            executable_buffer_allocator: TicketLock::new(BuddyAllocator::new()),
+            read_only_buffer_allocator: TicketLock::new(BuddyAllocator::new()),
+            read_write_buffer_allocator: TicketLock::new(BuddyAllocator::new()),
             page_size: 0,
             raw_mem: ptr::null_mut(),
             raw_size: 0,
@@ -131,16 +131,19 @@ impl<
             let mut ptr: NonNull<c_void> = NonNull::new(mem).unwrap().cast();
             allocator
                 .executable_buffer_allocator
+                .lock()
                 .initialize(ptr, total_executable_buffer_size);
             ptr = ptr.byte_add(total_executable_buffer_size);
 
             allocator
                 .read_only_buffer_allocator
+                .lock()
                 .initialize(ptr, total_read_only_buffer_size);
             ptr = ptr.byte_add(total_read_only_buffer_size);
 
             allocator
                 .read_write_buffer_allocator
+                .lock()
                 .initialize(ptr, total_read_write_buffer_size);
         }
 
@@ -223,11 +226,8 @@ impl<
         ORDER,
     >
 {
-    fn allocate_executable_buffer(
-        &mut self,
-        layout: Layout,
-    ) -> Result<WritableBuffer, AssemblerError> {
-        match self.executable_buffer_allocator.allocate(layout) {
+    fn allocate_executable_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError> {
+        match self.executable_buffer_allocator.lock().allocate(layout) {
             Ok(ptr) => {
                 self.update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
                 let buffer = unsafe {
@@ -249,19 +249,17 @@ impl<
         }
     }
 
-    fn deallocate_executable_buffer(&mut self, buffer: ExecutableBuffer) {
+    fn deallocate_executable_buffer(&self, buffer: ExecutableBuffer) {
         log::trace!("Freeing {}", buffer);
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         self.executable_buffer_allocator
+            .lock()
             .deallocate(ptr.cast(), layout)
     }
 
-    fn allocate_read_only_buffer(
-        &mut self,
-        layout: Layout,
-    ) -> Result<WritableBuffer, AssemblerError> {
-        match self.read_only_buffer_allocator.allocate(layout) {
+    fn allocate_read_only_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError> {
+        match self.read_only_buffer_allocator.lock().allocate(layout) {
             Ok(ptr) => {
                 self.update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
                 let buffer = unsafe {
@@ -283,19 +281,17 @@ impl<
         }
     }
 
-    fn deallocate_read_only_buffer(&mut self, buffer: ReadOnlyBuffer) {
+    fn deallocate_read_only_buffer(&self, buffer: ReadOnlyBuffer) {
         log::trace!("Freeing {}", buffer);
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         self.read_only_buffer_allocator
+            .lock()
             .deallocate(ptr.cast(), layout)
     }
 
-    fn allocate_read_write_buffer(
-        &mut self,
-        layout: Layout,
-    ) -> Result<WritableBuffer, AssemblerError> {
-        match self.read_write_buffer_allocator.allocate(layout) {
+    fn allocate_read_write_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError> {
+        match self.read_write_buffer_allocator.lock().allocate(layout) {
             Ok(ptr) => {
                 self.update_protection(ptr.cast(), layout.size(), Protection::ReadWrite);
                 let buffer =
@@ -311,15 +307,16 @@ impl<
         }
     }
 
-    fn deallocate_writable_buffer(&mut self, buffer: WritableBuffer) {
+    fn deallocate_writable_buffer(&self, buffer: WritableBuffer) {
         log::trace!("Freeing {}", buffer);
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         self.read_write_buffer_allocator
+            .lock()
             .deallocate(ptr.cast(), layout)
     }
 
-    fn promote_executable(&mut self, buffer: WritableBuffer) -> ExecutableBuffer {
+    fn promote_executable(&self, buffer: WritableBuffer) -> ExecutableBuffer {
         if !matches!(
             buffer.get_target_buffer_type(),
             Some(TargetBufferType::ExecutableBuffer)
@@ -340,7 +337,7 @@ impl<
         return buffer;
     }
 
-    fn promote_read_only(&mut self, buffer: WritableBuffer) -> ReadOnlyBuffer {
+    fn promote_read_only(&self, buffer: WritableBuffer) -> ReadOnlyBuffer {
         if !matches!(
             buffer.get_target_buffer_type(),
             Some(TargetBufferType::ReadOnlyBuffer)
@@ -357,7 +354,7 @@ impl<
         return buffer;
     }
 
-    fn demote_from_executable(&mut self, buffer: ExecutableBuffer) -> WritableBuffer {
+    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> WritableBuffer {
         let (ptr, layout) = unsafe { buffer.destroy() };
         let buffer = unsafe {
             WritableBuffer::new(
@@ -373,7 +370,7 @@ impl<
         buffer
     }
 
-    fn demote_from_read_only(&mut self, buffer: ReadOnlyBuffer) -> WritableBuffer {
+    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> WritableBuffer {
         let (ptr, layout) = unsafe { buffer.destroy() };
         let buffer = unsafe {
             WritableBuffer::new(
