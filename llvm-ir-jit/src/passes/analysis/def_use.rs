@@ -8,10 +8,10 @@ use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::btree_set::Iter;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::VirtualRegister;

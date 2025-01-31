@@ -8,8 +8,6 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::operand::SizedOperand as _;
 use crate::compiler::compiler::Compiler;
@@ -17,6 +15,8 @@ use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::shift::Direction as LirShiftDirection;
 use crate::lowered::shift::Mode as LirShiftMode;

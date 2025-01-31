@@ -7,9 +7,9 @@ use std::path::Path;
 use std::string::String;
 use std::vec::Vec;
 
-use crate::assembler::user_allocator::DefaultUserspaceAllocator;
-use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::compiler::compiler::Compiler;
+use crate::jit::user_allocator::DefaultUserspaceAllocator;
+use crate::jit::user_assembler::UserspaceAssembler;
 use crate::tests::common;
 
 type UserspaceCompiler =

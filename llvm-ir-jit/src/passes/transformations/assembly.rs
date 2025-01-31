@@ -8,8 +8,6 @@ use std::sync::Mutex;
 
 use core::marker::PhantomData;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::operand::Operand;
@@ -17,6 +15,8 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;

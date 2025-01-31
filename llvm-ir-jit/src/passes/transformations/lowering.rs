@@ -8,14 +8,14 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::debug::location::Location as DebugLocation;
 use crate::debug::state::Seed as DebugInfoSeed;
 use crate::debug::state::State as DebugInfo;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::lowered::add::Add as LirAdd;
 use crate::lowered::and::And as LirAnd;
 use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;

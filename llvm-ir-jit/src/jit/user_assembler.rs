@@ -7,16 +7,16 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
-use crate::assembler::assembler::AssemblerError;
-use crate::assembler::assembler::GenericAssembler;
 use crate::assembly::function::Function;
 use crate::assembly::global_variable::GlobalVariable;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::debug::elf::ELF;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
+use crate::jit::assembler::AssemblerError;
+use crate::jit::assembler::GenericAssembler;
 use crate::passes::manager::PassManager;
 
 /// Specialized Assembler for Userspace.

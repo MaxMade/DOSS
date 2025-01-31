@@ -4,7 +4,7 @@ use core::fmt::Display;
 use core::sync::atomic::AtomicU64;
 use core::sync::atomic::AtomicU8;
 
-use crate::assembler::allocator::ExecutableBuffer;
+use crate::jit::allocator::ExecutableBuffer;
 
 /// Abstraction of GFP entry.
 #[derive(Debug)]
