@@ -23,9 +23,9 @@ use std::sync::Condvar;
 use std::sync::Mutex;
 use std::thread;
 
-use crate::assembler::user_allocator::DefaultUserspaceAllocator;
-use crate::assembler::user_assembler::UserspaceAssembler;
 use crate::compiler::compiler::Compiler;
+use crate::jit::user_allocator::DefaultUserspaceAllocator;
+use crate::jit::user_assembler::UserspaceAssembler;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;

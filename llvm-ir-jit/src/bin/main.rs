@@ -5,10 +5,10 @@ use std::process;
 
 use std::process::ExitCode;
 
-use llvm_ir_jit::assembler::user_allocator::DefaultUserspaceAllocator;
-use llvm_ir_jit::assembler::user_allocator::UserspaceAllocator;
-use llvm_ir_jit::assembler::user_assembler::UserspaceAssembler;
 use llvm_ir_jit::compiler::compiler::Compiler;
+use llvm_ir_jit::jit::user_allocator::DefaultUserspaceAllocator;
+use llvm_ir_jit::jit::user_allocator::UserspaceAllocator;
+use llvm_ir_jit::jit::user_assembler::UserspaceAssembler;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 

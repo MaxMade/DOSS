@@ -16,36 +16,36 @@ pub enum Mod {
 /// Register definition.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
 pub enum Reg {
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: `AL`, `AX`, `EAX`, `RAX`
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: `R8L`, `R8W`, `R8D`, `R8`
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: `AL`, `AX`, `EAX`, `RAX`
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: `R8L`, `R8W`, `R8D`, `R8`
     RaxR8 = 0b000,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: CL, CX, ECX, RCX
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R9L, R9W, R9D, R9
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: CL, CX, ECX, RCX
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R9L, R9W, R9D, R9
     RcxR9 = 0b001,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: DL, DX, EDX, RDX
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R10L, R10W, R10D, R10
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: DL, DX, EDX, RDX
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R10L, R10W, R10D, R10
     RdxR10 = 0b010,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: BL, BX, EBX, RBX
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R11L, R11W, R11D, R11
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: BL, BX, EBX, RBX
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R11L, R11W, R11D, R11
     RbxR11 = 0b011,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: AH, SPL1, SP, ESP, RSP
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R12L, R12W, R12D, R12
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: AH, SPL1, SP, ESP, RSP
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R12L, R12W, R12D, R12
     RspR12 = 0b100,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: CH, BPL1, BP, EBP, RBP
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R13L, R13W, R13D, R13
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: CH, BPL1, BP, EBP, RBP
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R13L, R13W, R13D, R13
     RbpR13 = 0b101,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: DH, SIL1, SI, ESI, RSI
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R14L, R14W, R14D, R14
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: DH, SIL1, SI, ESI, RSI
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R14L, R14W, R14D, R14
     RsiR14 = 0b110,
 
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 0`: BH, DIL1, DI, EDI, RDI
-    /// With [`REX`](crate::assembler::prefix::REX)`.X = 1`: R15L, R15W, R15D, R15
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 0`: BH, DIL1, DI, EDI, RDI
+    /// With [`REX`](crate::jit::prefix::REX)`.X = 1`: R15L, R15W, R15D, R15
     RdiR15 = 0b111,
 }
 

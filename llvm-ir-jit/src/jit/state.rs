@@ -7,9 +7,9 @@ use core::slice::Iter;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::vec::Vec;
 
-use crate::assembler::relocation::Relocation;
-use crate::assembler::relocation::RelocationType;
 use crate::assembly::operand::Label;
+use crate::jit::relocation::Relocation;
+use crate::jit::relocation::RelocationType;
 
 /// Function-specific assembler state.
 #[derive(Debug)]
@@ -57,7 +57,7 @@ impl State {
 
     /// Resolve all [`Relocation`]s of type [`RelocationType::Label`] using the (start) position of
     /// the corrosponding allocated
-    /// [`WritableBuffer`](crate::assembler::allocator::WritableBuffer).
+    /// [`WritableBuffer`](crate::jit::allocator::WritableBuffer).
     pub fn resolve_local_relocations(&mut self, position: NonNull<c_void>) {
         for relocation in self.relocations.iter_mut() {
             let label = match relocation.get_ty() {
