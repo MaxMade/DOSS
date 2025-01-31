@@ -19,13 +19,13 @@ use alloc::collections::BTreeSet;
 use alloc::fmt;
 use alloc::vec::Vec;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
-use crate::assembler::assembler::AssemblerError;
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
 use crate::compiler::symbol::Symbols;
 use crate::debug::state::Seed as DebugInfoSeed;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
+use crate::jit::assembler::AssemblerError;
 use crate::lowered::function::Function as LirFunction;
 use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
 use crate::passes::analysis::cfg::CFG;

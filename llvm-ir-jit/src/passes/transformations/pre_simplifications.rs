@@ -6,10 +6,10 @@ use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::lowered::add::Add;
 use crate::lowered::cmp::Cmp;
 use crate::lowered::function::Function;

@@ -7,10 +7,10 @@ use alloc::collections::BTreeMap;
 use core::fmt;
 use core::marker::PhantomData;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::Instruction;
 use crate::lowered::operand::Operand;

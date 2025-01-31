@@ -13,10 +13,10 @@ use alloc::boxed::Box;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::vec::Vec;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 use crate::passes::analysis::cfg::CFGPass;
 use crate::passes::analysis::def_use::DefinitionUsesPass;
 use crate::passes::analysis::dfn::DFNPass;

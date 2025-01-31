@@ -10,10 +10,10 @@ use core::error::Error;
 use core::fmt::Debug;
 use core::fmt::Display;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::assembler::Assembler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
+use crate::jit::allocator::Allocator;
+use crate::jit::assembler::Assembler;
 
 /// Abstraction of a pass.
 ///

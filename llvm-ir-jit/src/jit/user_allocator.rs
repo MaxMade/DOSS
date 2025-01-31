@@ -9,12 +9,12 @@ use core::fmt::Display;
 use core::ptr;
 use core::ptr::NonNull;
 
-use crate::assembler::allocator::Allocator;
-use crate::assembler::allocator::ExecutableBuffer;
-use crate::assembler::allocator::ReadOnlyBuffer;
-use crate::assembler::allocator::TargetBufferType;
-use crate::assembler::allocator::WritableBuffer;
-use crate::assembler::assembler::AssemblerError;
+use crate::jit::allocator::Allocator;
+use crate::jit::allocator::ExecutableBuffer;
+use crate::jit::allocator::ReadOnlyBuffer;
+use crate::jit::allocator::TargetBufferType;
+use crate::jit::allocator::WritableBuffer;
+use crate::jit::assembler::AssemblerError;
 use crate::utils::buddy_allocator::BuddyAllocator;
 
 #[derive(Debug, Clone, Copy)]

@@ -6,8 +6,8 @@ use core::ptr::NonNull;
 
 use crate::assembly::operand::Label;
 
-use crate::assembler::allocator::WritableBuffer;
-use crate::assembler::assembler::AssemblerError;
+use crate::jit::allocator::WritableBuffer;
+use crate::jit::assembler::AssemblerError;
 
 /// Relocation type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
