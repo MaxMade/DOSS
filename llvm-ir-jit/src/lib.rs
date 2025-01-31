@@ -15,4 +15,5 @@ pub mod lowered;
 pub mod passes;
 pub mod utils;
 
+pub mod env;
 mod tests;
