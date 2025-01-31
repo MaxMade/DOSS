@@ -6,6 +6,7 @@
 
 pub mod allocator;
 pub mod assembler;
+pub mod gfp;
 pub mod operand;
 pub mod prefix;
 pub mod relocation;
