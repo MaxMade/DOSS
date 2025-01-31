@@ -9,7 +9,6 @@
 use core::borrow::Borrow;
 use core::cmp::Ordering;
 use core::fmt::Display;
-use core::marker::PhantomData;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
@@ -18,10 +17,10 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::function::Function;
 use crate::lowered::instruction::Instruction;
@@ -448,18 +447,12 @@ impl State {
 
 /// Perform register allocation and SSA deconstruct using Linear Scan Algorithm.
 #[derive(Debug)]
-pub struct LinearScanPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct LinearScanPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
+impl LinearScanPass {
     /// Create a new instance of the linear scan pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 
     fn linear_scan(
@@ -1990,7 +1983,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LinearScanPass<Alloc, Asm> {
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPass<Alloc, Asm> {
+impl Pass for LinearScanPass {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[
             PassIdentifier::RegisterAllocation,
@@ -2015,10 +2008,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
@@ -2026,7 +2020,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         }
 
         let mut state = State::new();
-        let mut function = compiler.take_lowered_function();
+        let mut function = compiler_state.take_lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -2035,12 +2029,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         );
 
         // Get releveant analysis results
-        let cfg = compiler.cfg();
-        let loops = compiler.loops();
+        let cfg = compiler_state.cfg();
+        let loops = compiler_state.loops();
 
         // Get and invalidate analysis results
-        let def_uses = compiler.def_uses();
-        let lifetimes = compiler.lifetimes();
+        let def_uses = compiler_state.def_uses();
+        let lifetimes = compiler_state.lifetimes();
 
         //
         // Step 1: Run Linear Scan on every function
@@ -2091,7 +2085,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LinearScanPas
         Self::apply_updates(&mut state, &mut function);
 
         // Step 8: Mark function as processed
-        compiler.set_lowered_function(function);
+        compiler_state.set_lowered_function(function);
 
         Ok(target)
     }

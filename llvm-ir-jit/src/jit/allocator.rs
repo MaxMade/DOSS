@@ -552,62 +552,53 @@ impl Drop for WritableBuffer {
 }
 
 /// Specialized Allocator Trait for JIT Compilers.
-pub trait Allocator: Debug {
+pub trait Allocator {
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ExecutableBuffer`] using
     /// [`promote_executable`](Allocator::promote_executable).
     ///
     /// If the underlying allocations succeeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
-    fn allocate_executable_buffer(
-        &mut self,
-        layout: Layout,
-    ) -> Result<WritableBuffer, AssemblerError>;
+    fn allocate_executable_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`ExecutableBuffer`].
-    fn deallocate_executable_buffer(&mut self, buffer: ExecutableBuffer);
+    fn deallocate_executable_buffer(&self, buffer: ExecutableBuffer);
 
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ReadOnlyBuffer`] using
     /// [`promote_read_only`](Allocator::promote_read_only).
     ///
     /// If the underlying allocations succeeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
-    fn allocate_read_only_buffer(
-        &mut self,
-        layout: Layout,
-    ) -> Result<WritableBuffer, AssemblerError>;
+    fn allocate_read_only_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`ReadOnlyBuffer`].
-    fn deallocate_read_only_buffer(&mut self, buffer: ReadOnlyBuffer);
+    fn deallocate_read_only_buffer(&self, buffer: ReadOnlyBuffer);
 
     /// Allocate a new [`WritableBuffer`] (which can not be promoted).
     ///
     /// If the underlying allocations succeeds `Some(buffer)` is returned, otherwise `None` is
     /// returned.
-    fn allocate_read_write_buffer(
-        &mut self,
-        layout: Layout,
-    ) -> Result<WritableBuffer, AssemblerError>;
+    fn allocate_read_write_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError>;
 
     /// Free the underlying memory of a [`WritableBuffer`].
-    fn deallocate_writable_buffer(&mut self, buffer: WritableBuffer);
+    fn deallocate_writable_buffer(&self, buffer: WritableBuffer);
 
     /// Convert a [`WritableBuffer`] to [`ExecutableBuffer`].
     ///
     /// # Panics
     /// If `buffer.get_target_buffer_type()` does not return
     /// [`ExecutableBuffer`](TargetBufferType::ExecutableBuffer), this function will panic.
-    fn promote_executable(&mut self, buffer: WritableBuffer) -> ExecutableBuffer;
+    fn promote_executable(&self, buffer: WritableBuffer) -> ExecutableBuffer;
 
     /// Convert a [`ExecutableBuffer`] back again to a [`WritableBuffer`].
-    fn demote_from_executable(&mut self, buffer: ExecutableBuffer) -> WritableBuffer;
+    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> WritableBuffer;
 
     /// Convert a [`ReadOnlyBuffer`] to [`ExecutableBuffer`].
     ///
     /// # Panics
     /// If `buffer.get_target_buffer_type()` does not return
     /// [`ReadOnlyBuffer`](TargetBufferType::ReadOnlyBuffer), this function will panic.
-    fn promote_read_only(&mut self, buffer: WritableBuffer) -> ReadOnlyBuffer;
+    fn promote_read_only(&self, buffer: WritableBuffer) -> ReadOnlyBuffer;
 
     /// Convert a [`ReadOnlyBuffer`] back again to a [`WritableBuffer`].
-    fn demote_from_read_only(&mut self, buffer: ReadOnlyBuffer) -> WritableBuffer;
+    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> WritableBuffer;
 }

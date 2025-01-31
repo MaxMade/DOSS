@@ -2,16 +2,14 @@
 
 //! Definition and use of variables.
 
-use core::marker::PhantomData;
-
 use alloc::collections::btree_map::BTreeMap;
 use alloc::collections::btree_set::BTreeSet;
 use alloc::collections::btree_set::Iter;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::operand::Operand;
 use crate::lowered::operand::VirtualRegister;
@@ -83,22 +81,16 @@ impl DefinitionUses {
 
 /// Pass to construct [`DefinitionUses`]
 #[derive(Debug)]
-pub struct DefinitionUsesPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct DefinitionUsesPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> DefinitionUsesPass<Alloc, Asm> {
+impl DefinitionUsesPass {
     /// Create a new DefinitionUses pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUsesPass<Alloc, Asm> {
+impl Pass for DefinitionUsesPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::DefUses];
     }
@@ -114,10 +106,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DefinitionUse
     fn run_pass<'a>(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {

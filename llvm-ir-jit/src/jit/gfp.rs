@@ -4,13 +4,15 @@ use core::fmt::Display;
 use core::sync::atomic::AtomicU64;
 use core::sync::atomic::AtomicU8;
 
+use alloc::boxed::Box;
+
 use crate::jit::allocator::ExecutableBuffer;
+use crate::utils::rocell::ReadOnlyCell;
 
 /// Abstraction of GFP entry.
-#[derive(Debug)]
 pub struct Entry {
-    pending: AtomicU8,
-    destination: AtomicU64,
+    pending: Box<ReadOnlyCell<AtomicU8>>,
+    destination: Box<ReadOnlyCell<AtomicU64>>,
     trampoline: Option<ExecutableBuffer>,
     function: Option<ExecutableBuffer>,
 }
@@ -26,12 +28,29 @@ impl Display for Entry {
     }
 }
 
+impl Drop for Entry {
+    fn drop(&mut self) {
+        if let Some(trampoline) = &self.trampoline {
+            panic!(
+                "An in-use active executable buffer {} (trampoline) must never be dropped!",
+                trampoline
+            );
+        }
+        if let Some(function) = &self.function {
+            panic!(
+                "An in-use active executable buffer {} (function) must never be dropped!",
+                function
+            );
+        }
+    }
+}
+
 impl Entry {
     /// Create new [`Entry`].
     pub fn new() -> Self {
         Self {
-            pending: AtomicU8::new(0),
-            destination: AtomicU64::new(0),
+            pending: Box::new(ReadOnlyCell::new(AtomicU8::new(0))),
+            destination: Box::new(ReadOnlyCell::new(AtomicU64::new(0))),
             trampoline: None,
             function: None,
         }

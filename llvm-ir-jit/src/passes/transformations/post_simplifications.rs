@@ -1,34 +1,26 @@
 //! Late simplication pass operating on assembly code.
 
-use core::marker::PhantomData;
-
 use crate::assembly::function::Function;
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
 use crate::assembly::jmp::Jmp;
 use crate::assembly::operand::Operand;
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
 /// Late simplication pass operating on assembly code.
 #[derive(Debug)]
-pub struct PostSimplificationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Asm>,
-    assembler: PhantomData<Alloc>,
-}
+pub struct PostSimplificationPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm> {
+impl PostSimplificationPass {
     /// Create a new instance of [`PostSimplificationPass`]
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 
     fn eliminate_redundant_loads_stores(&self, function: &mut Function) {
@@ -129,9 +121,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> PostSimplificationPass<Alloc, Asm>
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
-    for PostSimplificationPass<Alloc, Asm>
-{
+impl Pass for PostSimplificationPass {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::PostSimplification]
     }
@@ -147,10 +137,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
