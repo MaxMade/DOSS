@@ -5,17 +5,16 @@
 use core::borrow::Borrow;
 use core::cmp::Ordering;
 use core::fmt::Display;
-use core::marker::PhantomData;
 
 use alloc::collections::vec_deque::VecDeque;
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block::BasicBlockID;
 use crate::lowered::instruction::InstructionIndex;
 use crate::lowered::instruction::LoweredInstruction;
@@ -407,22 +406,16 @@ impl AsRef<[Range]> for Lifetime {
 
 /// Pass to gather lifetime information for each function known to bitcode module.
 #[derive(Debug)]
-pub struct LifetimePass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct LifetimePass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> LifetimePass<Alloc, Asm> {
+impl LifetimePass {
     /// Create a new Lifetime pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<Alloc, Asm> {
+impl Pass for LifetimePass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         &[PassIdentifier::Lifetime]
     }
@@ -443,17 +436,18 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
             return Ok(target);
         }
 
-        let function = compiler.lowered_function();
+        let function = compiler_state.lowered_function();
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -461,8 +455,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
             function.identifier()
         );
 
-        let cfg = compiler.cfg();
-        let loops = compiler.loops();
+        let cfg = compiler_state.cfg();
+        let loops = compiler_state.loops();
 
         // Calculate lifetimes
         let mut working_list = VecDeque::from_iter(
@@ -830,7 +824,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LifetimePass<
             }
         }
 
-        compiler.set_lifetimes(lifetimes);
+        compiler_state.set_lifetimes(lifetimes);
 
         Ok(target)
     }

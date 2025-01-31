@@ -2,12 +2,12 @@
 
 use std::path;
 use std::process;
-
 use std::process::ExitCode;
 
 use llvm_ir_jit::compiler::compiler::Compiler;
+use llvm_ir_jit::jit::jit::JITRef;
+use llvm_ir_jit::jit::jit::JIT;
 use llvm_ir_jit::jit::user_allocator::DefaultUserspaceAllocator;
-use llvm_ir_jit::jit::user_allocator::UserspaceAllocator;
 use llvm_ir_jit::jit::user_assembler::UserspaceAssembler;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
@@ -45,9 +45,6 @@ struct Cli {
     #[clap(value_parser, value_name = "ARGS")]
     args: Vec<String>,
 }
-
-type UserspaceCompiler =
-    Compiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
 
 fn main() -> process::ExitCode {
     // Process command line arguments
@@ -89,23 +86,6 @@ fn main() -> process::ExitCode {
             return process::ExitCode::FAILURE;
         }
     };
-
-    // Prepare JIT
-    let allocator = match UserspaceAllocator::new() {
-        Ok(allocator) => allocator,
-        Err(error) => {
-            eprintln!("Unable to initialize allocator: {}", error);
-            return process::ExitCode::FAILURE;
-        }
-    };
-    let mut jit = match UserspaceCompiler::new(bitcode, allocator) {
-        Ok(jit) => jit,
-        Err(error) => {
-            eprintln!("Unable to create JIT compiler instance: {}", error);
-            return process::ExitCode::FAILURE;
-        }
-    };
-
     // Prepare arguments
     let mut args = std::vec![cli.file];
     args.extend_from_slice(&cli.args[..]);
@@ -124,7 +104,7 @@ fn main() -> process::ExitCode {
             }
         };
 
-        match jit.assemble(file) {
+        match Compiler::asm(bitcode, file) {
             Ok(_) => {
                 return process::ExitCode::from(ExitCode::SUCCESS);
             }
@@ -140,11 +120,22 @@ fn main() -> process::ExitCode {
         todo!();
     };
 
-    match jit.run(args.iter().map(|arg| arg.as_str())) {
+    // Prepare JIT compiler
+    let allocator = match DefaultUserspaceAllocator::new() {
+        Ok(allocator) => allocator,
+        Err(error) => {
+            eprintln!("Unable to initialize allocator: {}", error);
+            return process::ExitCode::FAILURE;
+        }
+    };
+    let compiler = Compiler::new(bitcode);
+    let jit: JITRef<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>> =
+        JIT::new(compiler, allocator);
+    match jit.run(args[..].iter().map(|arg| arg.as_str())) {
         Ok(exit_code) => ExitCode::from(exit_code as u8),
-        Err(err) => {
-            log::error!("Unable to invoke JIT compiler: {}", err);
-            process::ExitCode::from(ExitCode::FAILURE)
+        Err(error) => {
+            eprintln!("Unable to run JIT compiler: {}", error);
+            return process::ExitCode::FAILURE;
         }
     }
 }

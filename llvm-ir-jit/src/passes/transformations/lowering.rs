@@ -1,7 +1,5 @@
 //! Lower LLVM IR to low-level internal intermediate representation.
 
-use core::marker::PhantomData;
-
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -14,8 +12,7 @@ use crate::compiler::symbol::SymbolID;
 use crate::debug::location::Location as DebugLocation;
 use crate::debug::state::Seed as DebugInfoSeed;
 use crate::debug::state::State as DebugInfo;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::add::Add as LirAdd;
 use crate::lowered::and::And as LirAnd;
 use crate::lowered::atomics::CompareExchange as AtomicCompareExchange;
@@ -77,10 +74,7 @@ use llvm_ir_parser::parser::codes::opcode::CastOpcode as LLVMCastOpcode;
 
 /// Lower LLVM IR to low-level internal intermediate representation.
 #[derive(Debug)]
-pub struct LoweringPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct LoweringPass {}
 
 struct State {
     debug_info: Option<DebugInfo>,
@@ -96,43 +90,50 @@ impl State {
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
+impl LoweringPass {
     /// Create a new `Lowering` pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 
     /// Resolve a opearnd
     fn resolve_operand(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         operand: LLVMOperand,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
         match operand {
             LLVMOperand::Constant(constant) => {
-                Self::resolve_constant(state, compiler_state, constant, lir_function)
+                Self::resolve_constant(state, compiler, compiler_state, constant, lir_function)
             }
             LLVMOperand::Function(function) => Self::resolve_function(
                 state,
+                compiler,
                 compiler_state,
                 function.upgrade().unwrap(),
                 lir_function,
             ),
-            LLVMOperand::GlobalVariable(global_var) => {
-                Self::resolve_global_variable(state, compiler_state, global_var, lir_function)
-            }
-            LLVMOperand::LocalVariable(local_var) => {
-                Self::resolve_local_variable(state, compiler_state, local_var, lir_function)
-            }
+            LLVMOperand::GlobalVariable(global_var) => Self::resolve_global_variable(
+                state,
+                compiler,
+                compiler_state,
+                global_var,
+                lir_function,
+            ),
+            LLVMOperand::LocalVariable(local_var) => Self::resolve_local_variable(
+                state,
+                compiler,
+                compiler_state,
+                local_var,
+                lir_function,
+            ),
             LLVMOperand::Metadata(_) => todo!(),
         }
     }
 
-    fn resolve_static_operand(compiler: &Compiler<Alloc, Asm>, operand: LLVMOperand) -> LirOperand {
+    fn resolve_static_operand(compiler: &Compiler, operand: LLVMOperand) -> LirOperand {
         match operand {
             LLVMOperand::Constant(constant) => match constant.as_ref() {
                 LLVMConstant::Null { ty } => {
@@ -176,14 +177,15 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_function(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         llvm_function: LLVMFunctionRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
         let _ = state;
+        let _ = compiler_state;
 
-        let function_symbol =
-            Self::resolve_static_function(compiler_state.compiler(), llvm_function);
+        let function_symbol = Self::resolve_static_function(compiler, llvm_function);
 
         let virt_reg = LirOperand::VirtualRegister(
             lir_function.allocate_virtual_register(arch::WORD_SIZE as u32),
@@ -200,10 +202,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         virt_reg
     }
 
-    fn resolve_static_function(
-        compiler: &Compiler<Alloc, Asm>,
-        function: LLVMFunctionRef,
-    ) -> LirOperand {
+    fn resolve_static_function(compiler: &Compiler, function: LLVMFunctionRef) -> LirOperand {
         let symbol = compiler
             .symbols
             .get_by_identifier(&function.identifier)
@@ -213,13 +212,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_global_variable(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         global_var: LLVMGlobalVariableRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
         let _ = state;
-        let global_variable =
-            Self::resolve_static_global_variable(compiler_state.compiler(), global_var);
+        let _ = compiler_state;
+        let global_variable = Self::resolve_static_global_variable(compiler, global_var);
 
         let virt_reg = LirOperand::VirtualRegister(
             lir_function.allocate_virtual_register(arch::WORD_SIZE as u32),
@@ -237,7 +237,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_static_global_variable(
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         global_var: LLVMGlobalVariableRef,
     ) -> LirOperand {
         let symbol = compiler
@@ -250,10 +250,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     /// Resolve a local variable.
     fn resolve_local_variable(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         local_var: LLVMLocalVariableRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
+        let _ = compiler;
         let _ = compiler_state;
 
         if let Some(virt_reg) = state.local_var_to_operand.get(&local_var) {
@@ -308,10 +310,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         operand
     }
 
-    fn resolve_static_constant_null(
-        compiler: &Compiler<Alloc, Asm>,
-        ty: LLVMTypeRef,
-    ) -> LirOperand {
+    fn resolve_static_constant_null(compiler: &Compiler, ty: LLVMTypeRef) -> LirOperand {
         let _ = compiler;
 
         match ty.as_ref().size() {
@@ -325,7 +324,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_constant_immediate(
         _state: &mut State,
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         ty: LLVMTypeRef,
         value: isize,
         lir_function: &mut LirFunction,
@@ -376,7 +375,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_static_constant_immediate(
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         ty: LLVMTypeRef,
         value: isize,
     ) -> LirOperand {
@@ -396,7 +395,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 
     fn resolve_static_constant_aggregate(
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         tys: LLVMTypeRef,
         values: &[LLVMOperand],
     ) -> LirOperand {
@@ -499,10 +498,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         LirOperand::Blob(blob)
     }
 
-    fn resovle_static_constant_data(
-        compiler: &Compiler<Alloc, Asm>,
-        values: &[LLVMOperand],
-    ) -> LirOperand {
+    fn resovle_static_constant_data(compiler: &Compiler, values: &[LLVMOperand]) -> LirOperand {
         let operands = values
             .iter()
             .map(|value| match value {
@@ -522,10 +518,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         LirOperand::Blob(operands)
     }
 
-    fn resolve_static_constant_string(
-        compiler: &Compiler<Alloc, Asm>,
-        value: String,
-    ) -> LirOperand {
+    fn resolve_static_constant_string(compiler: &Compiler, value: String) -> LirOperand {
         let _ = compiler;
 
         LirOperand::String(value.clone())
@@ -533,39 +526,30 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_constant(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         constant: LLVMConstantRef,
         lir_function: &mut LirFunction,
     ) -> LirOperand {
         match &*constant.as_ref() {
             llvm_ir_parser::bitcode::constant::Constant::Null { ty } => {
-                Self::resolve_static_constant_null(compiler_state.compiler(), ty.clone())
+                Self::resolve_static_constant_null(compiler, ty.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::Undef { ty } => {
-                Self::resolve_static_constant_null(compiler_state.compiler(), ty.clone())
+                Self::resolve_static_constant_null(compiler, ty.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::Poison { ty } => {
-                Self::resolve_static_constant_null(compiler_state.compiler(), ty.clone())
+                Self::resolve_static_constant_null(compiler, ty.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::Integer { ty, value } => {
-                Self::resolve_constant_immediate(
-                    state,
-                    compiler_state.compiler(),
-                    ty.clone(),
-                    *value,
-                    lir_function,
-                )
+                Self::resolve_constant_immediate(state, compiler, ty.clone(), *value, lir_function)
             }
             llvm_ir_parser::bitcode::constant::Constant::Float { .. } => todo!(),
             llvm_ir_parser::bitcode::constant::Constant::Aggregate { ty, values } => {
-                Self::resolve_static_constant_aggregate(
-                    compiler_state.compiler(),
-                    ty.clone(),
-                    &values[..],
-                )
+                Self::resolve_static_constant_aggregate(compiler, ty.clone(), &values[..])
             }
             llvm_ir_parser::bitcode::constant::Constant::String { value, .. } => {
-                Self::resolve_static_constant_string(compiler_state.compiler(), value.clone())
+                Self::resolve_static_constant_string(compiler, value.clone())
             }
             llvm_ir_parser::bitcode::constant::Constant::CeBinop {
                 opcode,
@@ -580,12 +564,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 );
                 let left_src_operand = Self::resolve_operand(
                     state,
+                    compiler,
                     compiler_state,
                     left_src_operand.clone(),
                     lir_function,
                 );
                 let right_src_operand = Self::resolve_operand(
                     state,
+                    compiler,
                     compiler_state,
                     right_src_operand.clone(),
                     lir_function,
@@ -619,8 +605,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             llvm_ir_parser::bitcode::constant::Constant::CeCast {
                 opcode, operand, ..
             } => {
-                let operand =
-                    Self::resolve_operand(state, compiler_state, operand.clone(), lir_function);
+                let operand = Self::resolve_operand(
+                    state,
+                    compiler,
+                    compiler_state,
+                    operand.clone(),
+                    lir_function,
+                );
                 match opcode {
                     LLVMCastOpcode::Trunc => todo!(),
                     LLVMCastOpcode::ZExt => todo!(),
@@ -652,6 +643,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 ..
             } => Self::resolve_gep(
                 state,
+                compiler,
                 compiler_state,
                 lir_function,
                 base_ty.clone(),
@@ -666,6 +658,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 ..
             } => Self::resolve_gep(
                 state,
+                compiler,
                 compiler_state,
                 lir_function,
                 base_ty.clone(),
@@ -677,7 +670,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                 let blob = values
                     .iter()
                     .map(|value| {
-                        Self::resolve_operand(state, compiler_state, value.clone(), lir_function)
+                        Self::resolve_operand(
+                            state,
+                            compiler,
+                            compiler_state,
+                            value.clone(),
+                            lir_function,
+                        )
                     })
                     .collect();
                 LirOperand::Blob(blob)
@@ -686,10 +685,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         }
     }
 
-    fn resolve_static_constant(
-        compiler: &Compiler<Alloc, Asm>,
-        constant: LLVMConstantRef,
-    ) -> LirOperand {
+    fn resolve_static_constant(compiler: &Compiler, constant: LLVMConstantRef) -> LirOperand {
         match &*constant.as_ref() {
             llvm_ir_parser::bitcode::constant::Constant::Null { ty } => {
                 Self::resolve_static_constant_null(compiler, ty.clone())
@@ -733,7 +729,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_gep(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         lir_function: &mut LirFunction,
         base_ty: LLVMTypeRef,
         src_operand: LLVMOperand,
@@ -756,8 +753,13 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         };
 
         // Loop till all offsets are processed
-        let mut src =
-            Self::resolve_operand(state, compiler_state, src_operand.clone(), lir_function);
+        let mut src = Self::resolve_operand(
+            state,
+            compiler,
+            compiler_state,
+            src_operand.clone(),
+            lir_function,
+        );
         let mut index: Option<LirOperand> = None;
         let mut scale: Option<LirImmediate> = None;
         let mut displacement: Option<LirImmediate> = None;
@@ -799,6 +801,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                                     next_scale = Some(LirImmediate::from(next_ty.size()));
                                     next_index = Some(Self::resolve_operand(
                                         state,
+                                        compiler,
                                         compiler_state,
                                         LLVMOperand::LocalVariable(local_var.clone()),
                                         lir_function,
@@ -828,6 +831,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                                     let mul = LirInstruction::Mul(LirMul::new(
                                         Self::resolve_local_variable(
                                             state,
+                                            compiler,
                                             compiler_state,
                                             local_var.clone(),
                                             lir_function,
@@ -927,6 +931,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                                     next_scale = Some(LirImmediate::from(next_ty.size()));
                                     next_index = Some(Self::resolve_operand(
                                         state,
+                                        compiler,
                                         compiler_state,
                                         LLVMOperand::LocalVariable(local_var.clone()),
                                         lir_function,
@@ -956,6 +961,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
                                     let mul = LirInstruction::Mul(LirMul::new(
                                         Self::resolve_local_variable(
                                             state,
+                                            compiler,
                                             compiler_state,
                                             local_var.clone(),
                                             lir_function,
@@ -1166,9 +1172,12 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     fn resolve_metadata_location(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &CompilerFnState,
         metadata: LLVMMetadataRef,
     ) -> DebugLocation {
+        let _ = compiler_state;
+
         if let LLVMMetadata::DebugLocation {
             line,
             column,
@@ -1176,9 +1185,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             ..
         } = &*metadata.as_ref()
         {
-            let scope = compiler_state.bitcode().get_metadata_by_id(*scope);
+            let scope = compiler.bitcode.get_metadata_by_id(*scope);
             if let LLVMMetadata::Subprogram { file, .. } = &*scope.as_ref() {
-                let file = compiler_state.bitcode().get_metadata_by_id(file.unwrap());
+                let file = compiler.bitcode.get_metadata_by_id(file.unwrap());
                 if let LLVMMetadata::File {
                     file, directory, ..
                 } = &*file.as_ref()
@@ -1199,7 +1208,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
             }
 
             if let LLVMMetadata::LexicalBlock { file, .. } = &*scope.as_ref() {
-                let file = compiler_state.bitcode().get_metadata_by_id(file.unwrap());
+                let file = compiler.bitcode.get_metadata_by_id(file.unwrap());
                 if let LLVMMetadata::File {
                     file, directory, ..
                 } = &*file.as_ref()
@@ -1221,7 +1230,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
         }
 
         if let LLVMMetadata::Subprogram { scope, line, .. } = &*metadata.as_ref() {
-            let scope = compiler_state.bitcode().get_metadata_by_id(*scope);
+            let scope = compiler.bitcode.get_metadata_by_id(*scope);
             if let LLVMMetadata::File {
                 file, directory, ..
             } = &*scope.as_ref()
@@ -1246,7 +1255,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
 
     /// Lower given [`LLVMGlobalVariableRef`].
     pub fn lower_global_variable(
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         global_var: LLVMGlobalVariableRef,
     ) -> LirGlobalVariable {
         let identifier = global_var.identifier.clone();
@@ -1276,7 +1285,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoweringPass<Alloc, Asm> {
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<Alloc, Asm> {
+impl Pass for LoweringPass {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::Lowering]
     }
@@ -1292,10 +1301,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -1303,15 +1313,14 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             symbol.identifier()
         );
 
-        let mut state = State::new(compiler_state.debug_info_seed().clone());
+        let mut state = State::new(compiler.debug_info_seed.clone());
 
         //
         // Step 1: Lower function
         //
 
         // Create empty lowered function.
-        let llvm_function = compiler_state
-            .compiler()
+        let llvm_function = compiler
             .bitcode
             .declared_functions
             .iter()
@@ -1321,9 +1330,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
 
         // Update debugging location
         if let Some(metadata) = &llvm_function.metadata {
-            let metadata = compiler_state.bitcode().get_metadata_by_id(*metadata);
+            let metadata = compiler.bitcode.get_metadata_by_id(*metadata);
             let debug_location =
-                Self::resolve_metadata_location(&mut state, compiler_state, metadata);
+                Self::resolve_metadata_location(&mut state, compiler, compiler_state, metadata);
             lir_function.set_debug_loc(Some(debug_location));
         }
 
@@ -1354,6 +1363,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
             let src = LirOperand::VirtualRegister(param_virt_reg);
             let dst = Self::resolve_local_variable(
                 &mut state,
+                compiler,
                 compiler_state,
                 parameter.clone(),
                 &mut lir_function,
@@ -1386,6 +1396,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                 let location = match instruction.get_debug_info() {
                     Some(debug_info) => Some(Self::resolve_metadata_location(
                         &mut state,
+                        compiler,
                         compiler_state,
                         debug_info.clone(),
                     )),
@@ -1412,8 +1423,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         );
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Store(store) => {
-                        let src = Self::resolve_operand(&mut state, compiler_state, store.src_operand.clone(), &mut lir_function);
-                        let dst = match Self::resolve_operand(&mut state, compiler_state, store.dst_operand.clone(), &mut lir_function) {
+                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, store.src_operand.clone(), &mut lir_function);
+                        let dst = match Self::resolve_operand(&mut state, compiler, compiler_state, store.dst_operand.clone(), &mut lir_function) {
                             LirOperand::VirtualRegister(virt_reg) => LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg, size: store.src_operand.typed().size() as u32}),
                             dst => dst,
                         };
@@ -1430,11 +1441,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         lir_function.append_instruction(mov);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Load(load) => {
-                        let src = match Self::resolve_operand(&mut state, compiler_state, load.src_operand.clone(), &mut lir_function) {
+                        let src = match Self::resolve_operand(&mut state, compiler, compiler_state, load.src_operand.clone(), &mut lir_function) {
                             LirOperand::VirtualRegister(virt_reg) => LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg, size: load.dst_operand.typed().size() as u32}),
                             src => src,
                         };
-                        let dst = Self::resolve_operand(&mut state, compiler_state, load.dst_operand.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, load.dst_operand.clone(), &mut lir_function);
 
                         match (src, dst) {
                             (LirOperand::LocalVariable(src), LirOperand::VirtualRegister(dst)) => {
@@ -1535,7 +1546,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Ret(ret) => {
                         let mut instruction = match &ret.operand {
                             Some(operand) => {
-                                let operand = Self::resolve_operand(&mut state, compiler_state, operand.clone(), &mut lir_function);
+                                let operand = Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function);
 
                                 // XXX: Generate immediate mov instruction (to satisfy register
                                 // contraints of x86)
@@ -1623,7 +1634,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         // Parse operands
                         let (dst, dst_tmp) = match instruction.dst_operand.as_ref(){
                             Some(dst) => {
-                                let dst = Self::resolve_operand(&mut state, compiler_state, dst.clone(), &mut lir_function);
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, dst.clone(), &mut lir_function);
                                 let tmp = match &dst {
                                     LirOperand::VirtualRegister(virt_reg) => {
                                         LirOperand::VirtualRegister(lir_function.allocate_virtual_register(virt_reg.size))
@@ -1645,7 +1656,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             match parameter {
                                 LLVMOperand::Function(func) => {
                                     // Generate immediate mov instruction
-                                    let src = Self::resolve_operand(&mut state, compiler_state, LLVMOperand::Function(func.clone()), &mut lir_function);
+                                    let src = Self::resolve_operand(&mut state, compiler, compiler_state, LLVMOperand::Function(func.clone()), &mut lir_function);
                                     let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
                                     let mut lea = LirInstruction::Lea(LirLea::new(src, dst.clone(), None, None, None));
                                     log::trace!(
@@ -1658,7 +1669,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     parameters.push(dst);
                                 }
                                 LLVMOperand::Constant(constant) => {
-                                    let src = Self::resolve_constant(&mut state, compiler_state, constant.clone(), &mut lir_function);
+                                    let src = Self::resolve_constant(&mut state, compiler, compiler_state, constant.clone(), &mut lir_function);
                                     let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(constant.size() as u32));
 
                                     // Generate immediate mov instruction
@@ -1673,7 +1684,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     parameters.push(dst);
                                 }
                                 LLVMOperand::GlobalVariable(_) | LLVMOperand::LocalVariable(_) => {
-                                    let parameter = Self::resolve_operand(&mut state, compiler_state, parameter.clone(), &mut lir_function);
+                                    let parameter = Self::resolve_operand(&mut state, compiler, compiler_state, parameter.clone(), &mut lir_function);
                                     let parameter = match parameter {
                                         LirOperand::LocalVariable(_) => {
                                             let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(arch::WORD_SIZE as u32));
@@ -1716,8 +1727,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             }
                         }
                         let target = match &instruction.func {
-                            LLVMOperand::Function(func) => Self::resolve_static_function(compiler_state.compiler(), func.upgrade().unwrap()),
-                            _ => Self::resolve_operand(&mut state, compiler_state, instruction.func.clone(), &mut lir_function),
+                            LLVMOperand::Function(func) => Self::resolve_static_function(compiler, func.upgrade().unwrap()),
+                            _ => Self::resolve_operand(&mut state, compiler, compiler_state, instruction.func.clone(), &mut lir_function),
                         };
 
                         // Generate call instruction
@@ -1768,9 +1779,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         }
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::ICmp(instruction) => {
-                        let left_src = Self::resolve_operand(&mut state, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                        let right_src = Self::resolve_operand(&mut state, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                        let right_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
 
                         let predicate = match instruction.kind {
@@ -1816,7 +1827,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         } else if let (Some(condition), Some(true_basic_block_id), Some(false_basic_block_id)) = (instruction.condition.clone(), instruction.if_true_dst_label, instruction.if_false_dst_label) {
                             let true_label = basic_block_id_to_label.get_mut(&true_basic_block_id).unwrap().clone();
                             let false_label = basic_block_id_to_label.get_mut(&false_basic_block_id).unwrap().clone();
-                            let condition = match Self::resolve_operand(&mut state, compiler_state, condition, &mut lir_function) {
+                            let condition = match Self::resolve_operand(&mut state, compiler, compiler_state, condition, &mut lir_function) {
                                 LirOperand::Immediate(immediate) => {
                                     let non_zero = match immediate {
                                         LirImmediate::Imm8(immediate) => immediate != 0,
@@ -1878,10 +1889,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::BinOp(instruction) => {
                         if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Sdiv {
-                            let quotient = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                            let quotient = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                             let remainder = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let dividend = Self::resolve_operand(&mut state, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
+                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
 
                             // XXX: Generate immediate mov instruction (to satisfy register
                             // contraints of x86)
@@ -1906,10 +1917,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             continue;
 
                         } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Udiv {
-                            let quotient = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                            let quotient = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                             let remainder = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let dividend = Self::resolve_operand(&mut state, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
+                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
 
                             // XXX: Generate immediate mov instruction (to satisfy register
                             // contraints of x86)
@@ -1934,9 +1945,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             continue;
                         } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Srem {
                             let quotient = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let remainder = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                            let dividend = Self::resolve_operand(&mut state, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
+                            let remainder = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
 
                             // XXX: Generate immediate mov instruction (to satisfy register
                             // contraints of x86)
@@ -1961,9 +1972,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             continue;
                         } else if instruction.opcode == llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Urem {
                             let quotient = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(instruction.dst_operand.typed().size() as u32));
-                            let remainder = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                            let dividend = Self::resolve_operand(&mut state, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
-                            let divisor = Self::resolve_operand(&mut state, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
+                            let remainder = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                            let dividend = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                            let divisor = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
 
                             // XXX: Generate immediate mov instruction (to satisfy register
                             // contraints of x86)
@@ -1988,8 +1999,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             continue;
                         }
 
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                        let src = Self::resolve_operand(&mut state, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.left_src_operand.clone(), &mut lir_function);
 
                         // Generate immediate mov instruction
                         let mut mov = LirInstruction::Mov(LirMov::new(src, dst.clone()));
@@ -2001,7 +2012,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         mov.set_debug_loc(location.clone());
                         lir_function.append_instruction(mov);
 
-                        let src = Self::resolve_operand(&mut state, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
+                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.right_src_operand.clone(), &mut lir_function);
 
                         match instruction.opcode {
                             llvm_ir_parser::parser::codes::opcode::BinaryOpcode::Add => {
@@ -2123,8 +2134,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::CastOp(instruction) => {
                         match instruction.opcode {
                             llvm_ir_parser::parser::codes::opcode::CastOpcode::Trunc => {
-                                let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
                                 let tmp = LirOperand::LocalVariable(lir_function.allocate_symbol(instruction.src_operand.typed().size() as u32, instruction.src_operand.typed().alignment() as u32));
 
@@ -2150,11 +2161,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             llvm_ir_parser::parser::codes::opcode::CastOpcode::ZExt => {
                                 let src_size = instruction.src_operand.typed().size();
                                 let src_alignment = instruction.src_operand.alignment();
-                                let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                                let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
 
                                 let dst_size = instruction.dst_operand.typed().size();
                                 let dst_alignment = instruction.dst_operand.alignment();
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
                                 // XXX: `i1` is always represented as `i8`, thus, `zext i1 x,
                                 // i8 y` will effectively result in `zext i8 x, i8 y` aka. a
@@ -2229,8 +2240,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                 }
                             }
                             llvm_ir_parser::parser::codes::opcode::CastOpcode::SExt => {
-                                let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
                                 let mut mov = LirInstruction::MovSx(LirMovSx::new(src, dst ));
 
@@ -2263,10 +2274,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             }
                             llvm_ir_parser::parser::codes::opcode::CastOpcode::PtrToInt => {
                                 let src_size = instruction.src_operand.typed().size();
-                                let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                                let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
 
                                 let dst_size = instruction.dst_operand.typed().size();
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
                                 if src_size != dst_size {
                                     panic!();
@@ -2291,10 +2302,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             }
                             llvm_ir_parser::parser::codes::opcode::CastOpcode::IntToPtr => {
                                 let src_size = instruction.src_operand.typed().size();
-                                let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                                let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
 
                                 let dst_size = instruction.dst_operand.typed().size();
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
                                 if src_size != dst_size {
                                     panic!();
@@ -2325,11 +2336,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         let base_ty = instruction.base_ty.clone();
                         let offset = &instruction.offsets[..];
                         let src = instruction.src_operand.clone();
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                        Self::resolve_gep(&mut state, compiler_state, &mut lir_function, base_ty, src, Some(dst), offset);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        Self::resolve_gep(&mut state, compiler, compiler_state, &mut lir_function, base_ty, src, Some(dst), offset);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Phi(instruction) => {
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                         let mut srcs = Vec::with_capacity(instruction.src_operands.len());
                         for (basic_block_id, src_operand) in instruction.src_operands.iter() {
                             let label = *basic_block_id_to_label.get(basic_block_id).unwrap();
@@ -2337,9 +2348,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             //   %313 = phi ptr [ @.str.5, %310 ], [ @.str.6, %311 ]
                             // correctly.
                             let src = if let LLVMOperand::GlobalVariable(global_var) = src_operand {
-                                Self::resolve_static_global_variable(compiler_state.compiler(), global_var.clone())
+                                Self::resolve_static_global_variable(compiler, global_var.clone())
                             } else {
-                                Self::resolve_operand(&mut state, compiler_state, src_operand.clone(), &mut lir_function)
+                                Self::resolve_operand(&mut state, compiler, compiler_state, src_operand.clone(), &mut lir_function)
                             };
                             srcs.push((label, src));
                         }
@@ -2356,9 +2367,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Switch(instruction) => {
                         log::warn!("Unoptimized switch instruction");
-                        let left_src = Self::resolve_operand(&mut state, compiler_state, instruction.condition.clone(), &mut lir_function);
+                        let left_src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.condition.clone(), &mut lir_function);
 
-                        let right_srcs: Vec<_> = instruction.values.iter().map(|operand| Self::resolve_operand(&mut state, compiler_state, operand.clone(), &mut lir_function)).zip(instruction.labels.iter()).collect();
+                        let right_srcs: Vec<_> = instruction.values.iter().map(|operand| Self::resolve_operand(&mut state, compiler, compiler_state, operand.clone(), &mut lir_function)).zip(instruction.labels.iter()).collect();
                         for (right_src, basic_block_id) in right_srcs {
                             let dst = LirOperand::VirtualRegister(lir_function
                                 .allocate_virtual_register(arch::WORD_SIZE as u32));
@@ -2404,10 +2415,10 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         lir_function.append_instruction(LirInstruction::Unreachable(LirUnreachable::new()));
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::Select(select) => {
-                        let dst = Self::resolve_operand(&mut state, compiler_state, select.dst_operand.clone(), &mut lir_function);
-                        let condition = Self::resolve_operand(&mut state, compiler_state, select.condition.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, select.dst_operand.clone(), &mut lir_function);
+                        let condition = Self::resolve_operand(&mut state, compiler, compiler_state, select.condition.clone(), &mut lir_function);
 
-                        let true_src = match Self::resolve_operand(&mut state, compiler_state, select.true_operand.clone(), &mut lir_function) {
+                        let true_src = match Self::resolve_operand(&mut state, compiler, compiler_state, select.true_operand.clone(), &mut lir_function) {
                             LirOperand::Immediate(imm) => {
                                 let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(select.true_operand.typed().size() as u32));
                                 let src = LirOperand::Immediate(imm);
@@ -2423,7 +2434,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             }
                             operand => operand,
                         };
-                        let false_src = match Self::resolve_operand(&mut state, compiler_state, select.false_operand.clone(), &mut lir_function) {
+                        let false_src = match Self::resolve_operand(&mut state, compiler, compiler_state, select.false_operand.clone(), &mut lir_function) {
                             LirOperand::Immediate(imm) => {
                                 let dst = LirOperand::VirtualRegister(lir_function.allocate_virtual_register(select.false_operand.typed().size() as u32));
                                 let src = LirOperand::Immediate(imm);
@@ -2459,8 +2470,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         lir_function.append_instruction(cmov);
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::ExtractValue(instruction) => {
-                        let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                         let indices = &instruction.indices[..];
 
                         // XXX: Handle special case: src is register pair
@@ -2495,7 +2506,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                         todo!();
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::CompareExchange(instruction) => {
-                        let src = match Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
+                        let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                             LirOperand::VirtualRegister(operand) => {
                                 let virtual_reg_indirect= LirVirtualRegisterIndirect {
                                     virt_reg: operand,
@@ -2505,9 +2516,9 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             }
                             _ => todo!(),
                         };
-                        let expected = Self::resolve_operand(&mut state, compiler_state, instruction.expected_value.clone(), &mut lir_function);
-                        let desired = Self::resolve_operand(&mut state, compiler_state, instruction.next_value.clone(), &mut lir_function);
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let expected = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.expected_value.clone(), &mut lir_function);
+                        let desired = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
                         // XXX: Hacky way to simplify ordering constraints
                         let failure_ordering = Self::reslove_ordering(instruction.failure_ordering);
                         let success_ordering = Self::reslove_ordering(instruction.success_ordering);
@@ -2561,8 +2572,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             llvm_ir_parser::parser::codes::opcode::RMWOperation::Xchg => {
                                 // Resolve source, next value, destination and ordering
                                 let ordering = Self::reslove_ordering(instruction.ordering);
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                                let src = match Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                                     LirOperand::VirtualRegister(operand) => {
                                         let virtual_reg_indirect= LirVirtualRegisterIndirect {
                                             virt_reg: operand,
@@ -2572,7 +2583,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler_state, instruction.next_value.clone(), &mut lir_function);
+                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
                                 // Generate immediate mov instruction
                                 let mut mov = LirInstruction::Mov(LirMov::new(next_value.clone(), dst.clone()));
@@ -2597,8 +2608,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             llvm_ir_parser::parser::codes::opcode::RMWOperation::Add => {
                                 // Resolve source, next value, destination and ordering
                                 let ordering = Self::reslove_ordering(instruction.ordering);
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                                let src = match Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                                     LirOperand::VirtualRegister(operand) => {
                                         let virtual_reg_indirect = LirVirtualRegisterIndirect {
                                             virt_reg: operand,
@@ -2608,7 +2619,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler_state, instruction.next_value.clone(), &mut lir_function);
+                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
                                 // Generate immediate mov instruction
                                 let mut mov = LirInstruction::Mov(LirMov::new(next_value.clone(), dst.clone()));
@@ -2633,8 +2644,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             llvm_ir_parser::parser::codes::opcode::RMWOperation::Sub => {
                                 // Resolve source, next value, destination and ordering
                                 let ordering = Self::reslove_ordering(instruction.ordering);
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                                let src = match Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                                     LirOperand::VirtualRegister(operand) => {
                                         let virtual_reg_indirect = LirVirtualRegisterIndirect {
                                             virt_reg: operand,
@@ -2644,7 +2655,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler_state, instruction.next_value.clone(), &mut lir_function);
+                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
                                 // Generate immediate mov instruction
                                 let mut mov = LirInstruction::Mov(LirMov::new(next_value.clone(), dst.clone()));
@@ -2671,8 +2682,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                             llvm_ir_parser::parser::codes::opcode::RMWOperation::Or => {
                                 // Resolve source, next value, destination and ordering
                                 let ordering = Self::reslove_ordering(instruction.ordering);
-                                let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
-                                let src = match Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
+                                let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                                let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                                     LirOperand::VirtualRegister(operand) => {
                                         let virtual_reg_indirect = LirVirtualRegisterIndirect {
                                             virt_reg: operand,
@@ -2682,7 +2693,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                                     }
                                     _ => todo!(),
                                 };
-                                let next_value = Self::resolve_operand(&mut state, compiler_state, instruction.next_value.clone(), &mut lir_function);
+                                let next_value = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.next_value.clone(), &mut lir_function);
 
                                 let mut exchange_or = LirInstruction::AtomicExchangeOr(LirAtomicExchangeOr::new(src, next_value, dst, ordering));
                                 log::trace!(
@@ -2706,11 +2717,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicLoad(instruction) => {
                         let ordering = Self::reslove_ordering(instruction.ordering);
-                        let src = match Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
+                        let src = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function) {
                             LirOperand::VirtualRegister(virt_reg) => LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg, size: instruction.dst_operand.typed().size() as u32}),
                             src => src,
                         };
-                        let dst = Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
+                        let dst = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function);
 
                         let mut atomic_load = LirInstruction::AtomicLoad(AtomicLoad::new(src, dst, ordering));
 
@@ -2726,8 +2737,8 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoweringPass<
                     }
                     llvm_ir_parser::bitcode::instructions::instruction::Instruction::AtomicStore(instruction) => {
                         let ordering = Self::reslove_ordering(instruction.ordering);
-                        let src = Self::resolve_operand(&mut state, compiler_state, instruction.src_operand.clone(), &mut lir_function);
-                        let dst = match Self::resolve_operand(&mut state, compiler_state, instruction.dst_operand.clone(), &mut lir_function) {
+                        let src = Self::resolve_operand(&mut state, compiler, compiler_state, instruction.src_operand.clone(), &mut lir_function);
+                        let dst = match Self::resolve_operand(&mut state, compiler, compiler_state, instruction.dst_operand.clone(), &mut lir_function) {
                             LirOperand::VirtualRegister(virt_reg) => LirOperand::VirtualRegisterIndirect(LirVirtualRegisterIndirect { virt_reg, size: instruction.src_operand.typed().size() as u32}),
                             dst => dst,
                         };

@@ -4,16 +4,16 @@
 
 use core::cmp::Ordering;
 use core::fmt::Display;
-use core::marker::PhantomData;
+
 use core::slice::Iter;
 
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -141,22 +141,16 @@ impl Loops {
 
 /// Pass to construct control flow graph of every function known to bitcode module.
 #[derive(Debug)]
-pub struct LoopsPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct LoopsPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> LoopsPass<Alloc, Asm> {
+impl LoopsPass {
     /// Create a new Loops pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<Alloc, Asm> {
+impl Pass for LoopsPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::Loops];
     }
@@ -178,10 +172,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for LoopsPass<All
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {

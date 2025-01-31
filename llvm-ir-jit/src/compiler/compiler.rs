@@ -4,27 +4,26 @@
 extern crate std;
 
 #[cfg(feature = "std")]
-use std::{io::Error as IOError, sync::Mutex};
+use std::{
+    fs::File,
+    io::Error as IOError,
+    sync::{Arc, Mutex},
+};
 
 #[cfg(feature = "std")]
 use crate::passes::transformations::assembly::AssemblyPass;
 
 use core::error::Error;
-use core::ffi::c_int;
-use core::ffi::c_void;
-use core::marker::PhantomData;
-use core::ptr::NonNull;
 
 use alloc::collections::BTreeSet;
 use alloc::fmt;
-use alloc::vec::Vec;
 
 use crate::assembly::function::Function as AsmFunction;
 use crate::assembly::global_variable::GlobalVariable as AsmGlobalVariable;
+use crate::compiler::symbol::Symbol;
+use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::Symbols;
 use crate::debug::state::Seed as DebugInfoSeed;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
 use crate::jit::assembler::AssemblerError;
 use crate::lowered::function::Function as LirFunction;
 use crate::lowered::operand::GlobalVariable as LirGlobalVariable;
@@ -41,10 +40,7 @@ use crate::passes::transformations::lowering::LoweringPass;
 
 use llvm_ir_parser::bitcode::bitcode::Bitcode;
 
-use super::symbol::Symbol;
-use super::symbol::SymbolType;
-
-/// Errors related to Just-In-Time compiling.
+/// Errors related to Ahead-of-Time compiling.
 #[derive(Debug)]
 pub enum CompilerError {
     #[cfg(feature = "std")]
@@ -53,6 +49,7 @@ pub enum CompilerError {
 
     /// Error during related to pass execution.
     PassError(PassError),
+
     /// Error during related to pass execution.
     AssemblerError(AssemblerError),
 }
@@ -85,9 +82,7 @@ impl Error for CompilerError {
 
 /// State of [`Compiler`] associated with a single function.
 #[derive(Debug)]
-pub struct CompilerFnState<'a, Alloc: Allocator, Asm: Assembler<Alloc>> {
-    compiler: &'a Compiler<Alloc, Asm>,
-
+pub struct CompilerFnState {
     /// Lowered Function.
     lowered_function: Option<LirFunction>,
 
@@ -113,11 +108,10 @@ pub struct CompilerFnState<'a, Alloc: Allocator, Asm: Assembler<Alloc>> {
     assembly_function: Option<AsmFunction>,
 }
 
-impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> CompilerFnState<'a, Alloc, Asm> {
+impl CompilerFnState {
     /// Create new [`CompilerFnState`] instance.
-    pub fn new(compiler: &'a Compiler<Alloc, Asm>) -> Self {
+    pub fn new() -> Self {
         Self {
-            compiler,
             lowered_function: None,
             def_uses: None,
             cfg: None,
@@ -127,25 +121,6 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> CompilerFnState<'a, Alloc, Asm
             lifetimes: None,
             assembly_function: None,
         }
-    }
-    /// Get [`Bitcode`] instance.
-    pub fn bitcode(&self) -> &Bitcode {
-        &self.compiler.bitcode
-    }
-
-    /// Get [`Compiler`] instance.
-    pub fn compiler(&self) -> &Compiler<Alloc, Asm> {
-        self.compiler
-    }
-
-    /// Get [`Symbols`] instance from underlying [`Compiler].
-    pub fn symbols(&self) -> &Symbols {
-        &self.compiler.symbols
-    }
-
-    /// Get [`DebugInfoSeed`] instance.
-    pub fn debug_info_seed(&self) -> &DebugInfoSeed {
-        &self.compiler.debug_info_seed
     }
 
     /// Set [`LirFunction`].
@@ -330,9 +305,8 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> CompilerFnState<'a, Alloc, Asm
     }
 }
 
-/// Just-In-Time and Ahead-Of-Time Compiler.
-#[derive(Debug)]
-pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
+/// Ahead-Of-Time Compiler Interface.
+pub struct Compiler<'a> {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: Bitcode,
 
@@ -345,17 +319,72 @@ pub struct Compiler<Alloc: Allocator, Asm: Assembler<Alloc>> {
     /// Symbol map.
     pub(crate) symbols: Symbols,
 
+    /// Pass manager
+    pub(crate) pass_manager: PassManager<'a>,
+
     /// Seed for deriving shared debug information.
     pub(crate) debug_info_seed: DebugInfoSeed,
-
-    /// Assembler.
-    pub(crate) assembler: Asm,
-    allocator: PhantomData<Alloc>,
 }
 
-impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
+impl<'a> Compiler<'a> {
+    /// Compile file and ouput GNU assembly.
+    #[cfg(feature = "std")]
+    pub fn asm(bitcode: Bitcode, output: File) -> Result<(), CompilerError> {
+        let file = Arc::new(Mutex::new(output));
+
+        //
+        // Create Compiler
+        //
+        let pass_manager = PassManager::aot_asm(file.clone());
+        let compiler = Self::raw(bitcode, pass_manager);
+
+        //
+        // Write global variables
+        //
+        if let Err(error) = AssemblyPass::output_global_variables(&compiler, file.clone()) {
+            log::error!("Unable to output global variables: {}", error);
+            return Err(CompilerError::PassError(error));
+        }
+
+        //
+        // Write functions
+        //
+
+        // Execute passes for all functions
+        for symbol in compiler.symbols.iter() {
+            // Skip all non-function entries
+            if symbol.ty() != crate::compiler::symbol::SymbolType::Function {
+                continue;
+            }
+
+            // Skip all external functions
+            if symbol.external() {
+                if !Self::is_callable_intrinsic(symbol) {
+                    continue;
+                }
+            }
+
+            if let Err(error) = compiler.run_passes(symbol.id()) {
+                log::error!(
+                    "Unable to execute passes on \"{}\": {}",
+                    symbol.identifier(),
+                    error
+                );
+                return Err(error);
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Create a default [`Compiler`] instance.
+    pub fn new(bitcode: Bitcode) -> Self {
+        let pass_manager = PassManager::default();
+        Self::raw(bitcode, pass_manager)
+    }
+
     /// Create a new [`Compiler`] instance.
-    pub fn new(bitcode: Bitcode, allocator: Alloc) -> Result<Self, CompilerError> {
+    fn raw(bitcode: Bitcode, pass_manager: PassManager<'a>) -> Self {
         // Initialize symbol map
         let mut symbols = Symbols::new();
         for global_var in bitcode.global_variables.iter().cloned() {
@@ -371,9 +400,8 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             lowered_global_variables: BTreeSet::new(),
             assembly_gloabl_variables: BTreeSet::new(),
             symbols,
+            pass_manager,
             debug_info_seed: DebugInfoSeed::new(),
-            assembler: Assembler::new(allocator),
-            allocator: PhantomData,
         };
 
         // Lower Global Variables
@@ -390,226 +418,23 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
             assert!(unique);
         }
 
-        Ok(compiler)
+        compiler
     }
 
-    /// Compile file and ouput GNU assembly.
-    #[cfg(feature = "std")]
-    pub fn assemble(&self, file: std::fs::File) -> Result<(), CompilerError> {
-        let mut file = file;
-
-        //
-        // Write global variables
-        //
-        if let Err(error) = AssemblyPass::output_global_variables(self, &mut file) {
-            log::error!("Unable to output global variables: {}", error);
-            return Err(CompilerError::PassError(error));
+    /// Run all registered [`Pass`](crate::passes::pass::Pass) on [`SymbolID`].
+    pub fn run_passes(&self, symbol: SymbolID) -> Result<CompilerFnState, CompilerError> {
+        let mut compiler_state = CompilerFnState::new();
+        match self
+            .pass_manager
+            .run_passes(symbol, self, &mut compiler_state)
+        {
+            Ok(_) => Ok(compiler_state),
+            Err(error) => Err(CompilerError::PassError(error)),
         }
-
-        //
-        // Write functions
-        //
-
-        // Create pass manager
-        let file = Mutex::new(file);
-        let pass_manager = match PassManager::default_aot_asm(&file) {
-            Ok(pass_manager) => pass_manager,
-            Err(error) => {
-                log::error!("Unable to create pass manager: {}", error);
-                return Err(CompilerError::PassError(error));
-            }
-        };
-
-        // Execute passes for all functions
-        for symbol in self.symbols.iter() {
-            // Skip all non-function entries
-            if symbol.ty() != SymbolType::Function {
-                continue;
-            }
-
-            // Skip all external functions
-            if symbol.external() {
-                if !Self::is_callable_intrinsic(symbol) {
-                    continue;
-                }
-            }
-
-            let mut compiler_state = CompilerFnState::new(self);
-            if let Err(error) = pass_manager.run_passes(symbol.id(), &mut compiler_state) {
-                log::error!(
-                    "Unable to execute passes on \"{}\": {}",
-                    symbol.identifier(),
-                    error
-                );
-                return Err(CompilerError::PassError(error));
-            }
-        }
-
-        Ok(())
     }
 
-    /// Run the `main` function with the specified `args`.
-    #[cfg(feature = "std")]
-    pub fn run<'b, Iter: Iterator<Item = &'a str> + Clone>(
-        &mut self,
-        args: Iter,
-    ) -> Result<c_int, CompilerError>
-    where
-        Alloc: 'b,
-        Asm: 'b,
-    {
-        // Run passes for "main" function.
-        let main = self.symbols.get_by_identifier("main").unwrap();
-
-        // Create pass manager
-        let mut pass_manager = match PassManager::default_jit() {
-            Ok(pass_manager) => pass_manager,
-            Err(error) => {
-                log::error!("Unable to create pass manager: {}", error);
-                return Err(CompilerError::PassError(error));
-            }
-        };
-
-        // Prepare global function pointer table
-        let jit_ptr: NonNull<Self> = NonNull::new(self as _).unwrap();
-        let pass_manager_ptr: NonNull<PassManager<'b, Alloc, Asm>> =
-            NonNull::new(&mut pass_manager as _).unwrap();
-        let compile_ptr: NonNull<fn(*mut Compiler<Alloc, Asm>, u64)> =
-            NonNull::new(compile::<Alloc, Asm> as _).unwrap();
-        let mut functions = Vec::new();
-        for symbol in self.symbols.iter() {
-            if !symbol.is_function() {
-                continue;
-            }
-
-            if symbol.external() {
-                // XXX: Intrinsiscs should be resolvable at this point!
-                if !symbol.identifier().starts_with("llvm.") {
-                    continue;
-                }
-            }
-
-            functions.push(symbol.clone());
-        }
-        if let Err(error) = self.assembler.prepare_function_table(
-            functions.iter(),
-            jit_ptr,
-            pass_manager_ptr,
-            compile_ptr,
-        ) {
-            log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(CompilerError::AssemblerError(error));
-        }
-
-        // Prepare global variables
-        let global_vars = self.assembly_gloabl_variables.iter();
-        if let Err(error) = self.assembler.prepare_global_variables(global_vars) {
-            log::error!("Unable to initialize function pointer table: {}", error);
-            return Err(CompilerError::AssemblerError(error));
-        }
-
-        // Resolve external functions
-        for symbol in self.symbols.iter() {
-            if symbol.external() && !symbol.identifier().starts_with("llvm.") {
-                let identifier = symbol.identifier();
-                log::trace!("Resolving external symbol \"{}\"", identifier);
-                match identifier {
-                    "printf" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::printf as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "puts" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::puts as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "putchar" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::putchar as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "fprintf" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::fprintf as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "strcmp" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::strcmp as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "strcpy" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::strcpy as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "strlen" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::strlen as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "atoi" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::atoi as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "strtol" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::strtol as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "clock_gettime" => {
-                        let addr: NonNull<c_void> = NonNull::new(libc::clock_gettime as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "stdout" => {
-                        let stdout = unsafe { libc::fdopen(libc::STDOUT_FILENO, c"w".as_ptr()) };
-                        let addr: NonNull<c_void> = NonNull::new(stdout as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    "stderr" => {
-                        let stderr = unsafe { libc::fdopen(libc::STDERR_FILENO, c"w".as_ptr()) };
-                        let addr: NonNull<c_void> = NonNull::new(stderr as _).unwrap();
-                        self.assembler.add_external_symbol(symbol.id(), addr);
-                    }
-                    _ => {
-                        log::error!(
-                            "Unable to resolve external symbol \"{}\"",
-                            symbol.identifier()
-                        );
-                        return Err(CompilerError::AssemblerError(
-                            AssemblerError::InvalidRelocation,
-                        ));
-                    }
-                };
-            }
-        }
-
-        log::info!("Run main function");
-        let main_ptr: NonNull<c_void> = self.assembler.get_function(main.id());
-        let main: fn(c_int, *mut c_void) -> c_int =
-            unsafe { core::mem::transmute(main_ptr.as_ptr()) };
-
-        // Prepare parameters
-        let argc = args.clone().count();
-        let num_bytes: usize = args.clone().map(|string| string.as_bytes().len() + 1).sum();
-        let mut strings = Vec::new();
-        strings.resize(num_bytes, 0u8);
-        let mut strings = strings.into_boxed_slice();
-
-        let mut ptrs = Vec::new();
-        ptrs.resize(8 * (argc + 1), 0u8);
-        let mut ptrs = ptrs.into_boxed_slice();
-
-        let mut offset = 0;
-        for (i, string) in args.enumerate() {
-            let ptr = unsafe { strings.as_ptr().add(offset) };
-            ptrs[i * 8..(i + 1) * 8].copy_from_slice(&(ptr as u64).to_le_bytes());
-
-            strings[offset..offset + string.bytes().len()].copy_from_slice(string.as_bytes());
-
-            offset += string.bytes().len() + 1;
-        }
-        let argv: *mut c_void = ptrs.as_mut_ptr().cast();
-
-        let result = Ok(main(argc as i32, argv));
-
-        result
-    }
-
-    fn is_callable_intrinsic(symbol: &Symbol) -> bool {
+    /// Check if [`Symbol`] is a callable intrinsic.
+    pub fn is_callable_intrinsic(symbol: &Symbol) -> bool {
         let identifier = symbol.identifier();
         if !identifier.starts_with("llvm.") {
             return false;
@@ -622,21 +447,4 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Compiler<Alloc, Asm> {
 
         return true;
     }
-}
-
-/// Compile routine of [`Compiler`].
-///
-/// # Safety
-/// This function will be directly called from the *global function pointer* table (*GFP*) which
-/// is generated using [`prepare_function_table`](Assembler::prepare_function_table) at runtime.
-///
-/// The embedded code does not/can not known the restrictions imposed by the Rust's safety
-/// guarantees. Thus, it is the responsibility of the programmer to enforce these, e.g. to ensure
-/// that, there is only one mutable reference to the `jit` object.
-pub(crate) unsafe extern "C" fn compile<'a, Alloc: Allocator + 'a, Asm: Assembler<Alloc> + 'a>(
-    _: *mut Compiler<Alloc, Asm>,
-    _: *mut PassManager<'a, Alloc, Asm>,
-    _: u64,
-) {
-    todo!()
 }

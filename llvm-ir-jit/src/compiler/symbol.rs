@@ -60,7 +60,7 @@ impl SymbolID {
     /// # Safety
     /// Every [`SymbolID`] must be unique. Thus, it is the responsibility of the programmer to
     /// create only valid [`SymbolID`].
-    pub unsafe fn new_from_raw(id: usize) -> Self {
+    pub unsafe fn from_raw(id: usize) -> Self {
         Self(id)
     }
 }

@@ -15,5 +15,6 @@ pub mod state;
 #[cfg(feature = "std")]
 pub mod user_allocator;
 
+pub mod jit;
 #[cfg(feature = "std")]
 pub mod user_assembler;

@@ -24,15 +24,10 @@ use std::sync::Mutex;
 use std::thread;
 
 use crate::compiler::compiler::Compiler;
-use crate::jit::user_allocator::DefaultUserspaceAllocator;
-use crate::jit::user_assembler::UserspaceAssembler;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
-
-type UserspaceCompiler =
-    Compiler<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>>;
 
 static QUERY_EXECUTOR: QueryExecutor = QueryExecutor::new();
 
@@ -283,11 +278,7 @@ macro_rules! compile_and_execute {
 
                 // Create compiler
                 log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
-                let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-                let compiler = UserspaceCompiler::new(bitcode, allocator).expect("Unable to create compiler instance");
-
-                // Generate assembly file
-                compiler.assemble(output).unwrap();
+                Compiler::asm(bitcode, output).expect("Unable to create compiler instance");
 
                 let mut command = Command::new("gcc");
                 command.arg(OsString::from(output_asm_str));

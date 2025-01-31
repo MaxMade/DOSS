@@ -6,7 +6,7 @@ use std::fs::File;
 use std::io::Write;
 use std::sync::Mutex;
 
-use core::marker::PhantomData;
+use alloc::sync::Arc;
 
 use crate::assembly::instruction::AssemblyInstruction;
 use crate::assembly::instruction::Instruction;
@@ -15,35 +15,29 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
 use crate::passes::pass::PassIdentifier;
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct AssemblyPass<'a, Alloc: Allocator, Asm: Assembler<Alloc>> {
-    file: &'a Mutex<File>,
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
+pub struct AssemblyPass {
+    file: Arc<Mutex<File>>,
 }
 
-impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> AssemblyPass<'a, Alloc, Asm> {
+impl AssemblyPass {
     /// Generate a new [`AssemblyPass`] instance.
-    pub fn new(file: &'a Mutex<File>) -> Self {
-        Self {
-            file,
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+    pub fn new(file: Arc<Mutex<File>>) -> Self {
+        Self { file }
     }
 
     /// Output global variables to GNU assembly file
     pub fn output_global_variables(
-        compiler: &Compiler<Alloc, Asm>,
-        file: &mut File,
+        compiler: &Compiler,
+        file: Arc<Mutex<File>>,
     ) -> Result<(), PassError> {
+        let mut guard = file.lock().unwrap();
+        let file = &mut *guard;
         for symbol in compiler.symbols.iter() {
             // Skip all non global variables
             if symbol.ty() != SymbolType::GlobalVariable {
@@ -98,7 +92,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> AssemblyPass<'a, Alloc, Asm> {
     }
 
     fn output_operand(
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         file: &mut File,
         operand: &Operand,
     ) -> Result<(), PassError> {
@@ -167,9 +161,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> AssemblyPass<'a, Alloc, Asm> {
     }
 }
 
-impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
-    for AssemblyPass<'a, Alloc, Asm>
-{
+impl Pass for AssemblyPass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         &[PassIdentifier::Assembly]
     }
@@ -185,10 +177,11 @@ impl<'a, Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm>
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
         let function = compiler_state.assembly_function();
 
         log::debug!(

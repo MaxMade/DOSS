@@ -1,6 +1,5 @@
 //! Transformations of (lowered) intermediate representation to individual assembly instructions.
 
-use core::marker::PhantomData;
 use core::mem;
 use core::sync::atomic;
 
@@ -15,8 +14,7 @@ use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::Symbol;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::instruction::LoweredInstruction;
 use crate::lowered::shift::Direction as LirShiftDirection;
 use crate::lowered::shift::Mode as LirShiftMode;
@@ -104,23 +102,17 @@ impl State {
 
 /// Lower LLVM IR to low-level x86_64 intermediate representation.
 #[derive(Debug)]
-pub struct CodeGenerationPass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct CodeGenerationPass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
+impl CodeGenerationPass {
     /// Create a new `CodeGenerationPass` pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 
     /// Assemble global variable.
     pub fn assemble_global_variable(
-        compiler: &Compiler<Alloc, Asm>,
+        compiler: &Compiler,
         lir_global_variable: LirGlobalVariable,
     ) -> AsmGlobalVariable {
         let symbol = lir_global_variable.symbol().clone();
@@ -132,7 +124,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_operand(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler_state: &CompilerFnState,
         operand: &LirOperand,
     ) -> AsmOperand {
         match operand {
@@ -179,7 +171,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_local_symbol(
         state: &State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler_state: &CompilerFnState,
         lir_local_symbol: &LirLocalSymbol,
     ) -> AsmMemory {
         let _ = compiler_state;
@@ -194,7 +186,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_label(
         state: &State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler_state: &CompilerFnState,
         lir_label: &LirLabel,
     ) -> AsmLabel {
         let _ = compiler_state;
@@ -328,7 +320,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
 
     fn assemble_lir_blob(
         state: &mut State,
-        compiler_state: &CompilerFnState<Alloc, Asm>,
+        compiler_state: &CompilerFnState,
         lir_blob: &[LirOperand],
     ) -> AsmOperand {
         AsmOperand::Blob(
@@ -339,10 +331,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         )
     }
 
-    fn assemble_static_lir_blob(
-        compiler: &Compiler<Alloc, Asm>,
-        lir_blob: &[LirOperand],
-    ) -> AsmOperand {
+    fn assemble_static_lir_blob(compiler: &Compiler, lir_blob: &[LirOperand]) -> AsmOperand {
         AsmOperand::Blob(
             lir_blob
                 .iter()
@@ -716,10 +705,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
         AsmLabel::new(LABEL_COUNT.fetch_add(1, atomic::Ordering::Relaxed))
     }
 
-    fn assemble_static_lir_operand(
-        compiler: &Compiler<Alloc, Asm>,
-        lir_operand: &LirOperand,
-    ) -> AsmOperand {
+    fn assemble_static_lir_operand(compiler: &Compiler, lir_operand: &LirOperand) -> AsmOperand {
         match lir_operand {
             LirOperand::LocalVariable(_) => todo!(),
             LirOperand::Symbol(symbol) => AsmOperand::Symbol(symbol.clone()),
@@ -747,7 +733,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> CodeGenerationPass<Alloc, Asm> {
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGenerationPass<Alloc, Asm> {
+impl Pass for CodeGenerationPass {
     fn pass_identifiers(&self) -> &[crate::passes::pass::PassIdentifier] {
         &[PassIdentifier::CodeGeneration]
     }
@@ -769,10 +755,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGeneratio
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         log::debug!(
             "Running {} pass on function '{}'",
@@ -1378,7 +1365,7 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for CodeGeneratio
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }
                             (AsmOperand::Symbol(symbol) , None, None, None) => {
-                                let symbol = compiler_state.symbols().get_by_id(symbol.id());
+                                let symbol = compiler.symbols.get_by_id(symbol.id());
                                 let src = AsmOperand::Memory(AsmMemory::symbol(symbol.size(), symbol.clone()));
                                 AsmInstruction::Lea(AsmLea::new(src, dst.clone()))
                             }

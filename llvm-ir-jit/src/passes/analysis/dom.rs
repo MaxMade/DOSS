@@ -2,15 +2,13 @@
 //!
 //! Based on `9.6.1 Dominators` of `Compilers: Principles, Techniques, and Tools`.
 
-use core::marker::PhantomData;
-
 use alloc::collections::BTreeMap;
 use alloc::collections::BTreeSet;
 
+use crate::compiler::compiler::Compiler;
 use crate::compiler::compiler::CompilerFnState;
 use crate::compiler::symbol::SymbolID;
-use crate::jit::allocator::Allocator;
-use crate::jit::assembler::Assembler;
+
 use crate::lowered::basic_block::BasicBlockID;
 use crate::passes::pass::Pass;
 use crate::passes::pass::PassError;
@@ -44,22 +42,16 @@ impl DomTree {
 
 /// Pass to perfrom Dominator analysis on every function known to bitcode module.
 #[derive(Debug)]
-pub struct DomTreePass<Alloc: Allocator, Asm: Assembler<Alloc>> {
-    allocator: PhantomData<Alloc>,
-    assembler: PhantomData<Asm>,
-}
+pub struct DomTreePass {}
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> DomTreePass<Alloc, Asm> {
+impl DomTreePass {
     /// Create a new DomTree pass.
     pub fn new() -> Self {
-        Self {
-            allocator: PhantomData,
-            assembler: PhantomData,
-        }
+        Self {}
     }
 }
 
-impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<Alloc, Asm> {
+impl Pass for DomTreePass {
     fn pass_identifiers(&self) -> &[PassIdentifier] {
         return &[PassIdentifier::DOM];
     }
@@ -80,10 +72,11 @@ impl<Alloc: Allocator, Asm: Assembler<Alloc>> Pass<Alloc, Asm> for DomTreePass<A
     fn run_pass(
         &self,
         target: SymbolID,
-        compiler_state: &mut CompilerFnState<Alloc, Asm>,
+        compiler: &Compiler,
+        compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError> {
         // Find function associated with target
-        let symbol = compiler_state.symbols().get_by_id(target);
+        let symbol = compiler.symbols.get_by_id(target);
 
         // Early Out: do not perform any analysis on external functions
         if symbol.external() {
