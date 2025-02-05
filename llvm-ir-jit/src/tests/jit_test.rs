@@ -734,3 +734,4 @@ jit!(atomic_fence, atomic_fence, None, &["foo"], 0);
 jit!(atomic_fence_dbg, atomic_fence, Some("dbg"), &["foo"], 0);
 
 jit!(atomic_fence_opt, atomic_fence, Some("opt"), &["foo"], 0);
+jit!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
