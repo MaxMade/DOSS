@@ -26,6 +26,8 @@ lazy_static! {
         symbols.insert("strcpy", libc::strcpy as usize);
         symbols.insert("strlen", libc::strlen as usize);
         symbols.insert("strtol", libc::strtol as usize);
+        symbols.insert("pthread_create", libc::pthread_create as usize);
+        symbols.insert("pthread_join", libc::pthread_join as usize);
 
         symbols
     };

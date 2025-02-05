@@ -469,10 +469,9 @@ jit!(main_div_dbg, main_div, Some("dbg"), &["1", "2", "3",], 8);
 
 jit!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 
-// TODO: Multithreaded applications are currently unsupported
-// jit!(jitty_spinlock, jitty_spinlock, None, &[], 156);
-// jit!(jitty_spinlock_dbg, jitty_spinlock, Some("dbg"), &[], 156);
-// jit!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
+jit!(jitty_spinlock, jitty_spinlock, None, &[], 156);
+jit!(jitty_spinlock_dbg, jitty_spinlock, Some("dbg"), &[], 156);
+jit!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
 
 jit!(main_spilling, main_spilling, None, &[], 120);
 
