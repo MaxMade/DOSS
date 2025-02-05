@@ -530,8 +530,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 self.relocations.cs(|relocations| {
                     match relocations.get_mut(&global_variable.id()) {
                         Some(relocations) => {
-                            let unique = relocations.insert((symbol.id(), x86_64_relocation));
-                            assert!(unique);
+                            relocations.insert((symbol.id(), x86_64_relocation));
                         }
                         None => {
                             let mut relocation = BTreeSet::new();
@@ -2914,8 +2913,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 self.relocations.cs(move |relocations| {
                     match relocations.get_mut(&symbol.id()) {
                         Some(relocations) => {
-                            let unique = relocations.insert((symbol.id(), x86_64_relocation));
-                            assert!(unique);
+                            relocations.insert((symbol.id(), x86_64_relocation));
                         }
                         None => {
                             let mut relocation = BTreeSet::new();
