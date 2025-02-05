@@ -734,4 +734,23 @@ jit!(atomic_fence, atomic_fence, None, &["foo"], 0);
 jit!(atomic_fence_dbg, atomic_fence, Some("dbg"), &["foo"], 0);
 
 jit!(atomic_fence_opt, atomic_fence, Some("opt"), &["foo"], 0);
+// jit!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
 jit!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
+// jit!(tacle_ammunition, tacle_ammunition, None::<&str>, &[], 0);
+// jit!(tacle_anagram, tacle_anagram, None::<&str>, &[], 0);
+jit!(
+    tacle_cjpeg_transupp,
+    tacle_cjpeg_transupp,
+    None::<&str>,
+    &[],
+    0
+);
+// jit!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
+// jit!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
+// jit!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
+// jit!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
+// jit!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
+// jit!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
+// jit!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
+// jit!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
+// jit!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
