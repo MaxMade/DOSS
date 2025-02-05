@@ -752,5 +752,5 @@ jit!(
 jit!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
 // jit!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
 // jit!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
-// jit!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
+jit!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
 // jit!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
