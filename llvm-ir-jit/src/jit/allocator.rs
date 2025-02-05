@@ -298,6 +298,7 @@ impl Display for TargetBufferType {
 #[derive(Debug)]
 pub struct WritableBuffer {
     start: NonNull<c_void>,
+    virt_start: NonNull<c_void>,
     size: usize,
     alignment: usize,
     target_buffer_type: Option<TargetBufferType>,
@@ -323,6 +324,35 @@ impl WritableBuffer {
     ) -> Self {
         Self {
             start,
+            virt_start: start,
+            size,
+            alignment,
+            target_buffer_type,
+            position: 0,
+        }
+    }
+
+    /// Create a new [`WritableBuffer`] which is mapped twice of which at least one mapping is
+    /// writable. The writable mapping starts at `virt_start`.
+    ///
+    /// # Unsafe
+    ///
+    /// This function is marked as `unsafe` due to being part of the buffer management und, thus,
+    /// dealing with raw pointers. Only
+    /// [`allocate_executable_buffer`](Allocator::allocate_executable_buffer),
+    /// [`allocate_read_only_buffer`](Allocator::allocate_read_only_buffer) or
+    /// [`allocate_read_write_buffer`](Allocator::allocate_read_write_buffer) should invoke this
+    /// function if no other object reference the underlying memory.
+    pub unsafe fn new_virt(
+        start: NonNull<c_void>,
+        virt_start: NonNull<c_void>,
+        size: usize,
+        alignment: usize,
+        target_buffer_type: Option<TargetBufferType>,
+    ) -> Self {
+        Self {
+            start,
+            virt_start,
             size,
             alignment,
             target_buffer_type,
@@ -417,7 +447,7 @@ impl WritableBuffer {
 
         // Copy data
         let buffer: &mut [u8] =
-            unsafe { core::slice::from_raw_parts_mut(self.start.as_ptr().cast(), self.size) };
+            unsafe { core::slice::from_raw_parts_mut(self.virt_start.as_ptr().cast(), self.size) };
         buffer[self.position..self.position + num].copy_from_slice(bytes);
 
         // Check bounds
@@ -442,7 +472,7 @@ impl WritableBuffer {
         }
 
         let buffer: &mut [u8] =
-            unsafe { core::slice::from_raw_parts_mut(self.start.as_ptr().cast(), self.size) };
+            unsafe { core::slice::from_raw_parts_mut(self.virt_start.as_ptr().cast(), self.size) };
         for i in 0..num {
             let start = i * pattern.len();
             let end = start + pattern.len();
@@ -476,14 +506,21 @@ impl Display for WritableBuffer {
         let start = self.get_start();
         let size = self.get_size();
         let end = unsafe { start.byte_add(size) };
-        match self.target_buffer_type {
-            Some(target_buffer_type) => write!(
-                f,
-                "[{:p}:{:p}][rw-] (target: {})",
-                start, end, target_buffer_type
-            ),
-            None => write!(f, "[{:p}:{:p}][rw-]", start, end),
+
+        write!(f, "[{:p}:{:p}]", start, end)?;
+        write!(f, "[rw-]")?;
+
+        if self.start != self.virt_start {
+            let virt_start = self.virt_start;
+            let virt_end = unsafe { start.byte_add(size) };
+            write!(f, "[{:p}:{:p}]", virt_start, virt_end)?;
         }
+
+        if let Some(target_buffer_type) = self.target_buffer_type {
+            write!(f, " (target: {})", target_buffer_type)?;
+        }
+
+        Ok(())
     }
 }
 
