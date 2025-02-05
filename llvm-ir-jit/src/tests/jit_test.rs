@@ -500,24 +500,23 @@ jit!(var_args_dbg, var_args, Some("dbg"), &[], 36);
 // TODO: Error in Linear Scan
 // jit!(var_args_opt, var_args, Some("opt"), &[], 36);
 
-// TODO: Multithreaded applications are currently unsupported
-// jit!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
-//
-// jit!(
-//     jitty_ticketlock_dbg,
-//     jitty_ticketlock,
-//     Some("dbg"),
-//     &[],
-//     156
-// );
-//
-// jit!(
-//     jitty_ticketlock_opt,
-//     jitty_ticketlock,
-//     Some("opt"),
-//     &[],
-//     156
-// );
+jit!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
+
+jit!(
+    jitty_ticketlock_dbg,
+    jitty_ticketlock,
+    Some("dbg"),
+    &[],
+    156
+);
+
+jit!(
+    jitty_ticketlock_opt,
+    jitty_ticketlock,
+    Some("opt"),
+    &[],
+    156
+);
 
 jit!(
     var_args_stack_alignment,
