@@ -10,9 +10,11 @@ use alloc::string::String;
 
 use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::SymbolID;
+use crate::debug::gdb::GDBInterface;
 use crate::jit::allocator::Allocator;
 use crate::jit::assembler::Assembler;
 use crate::jit::assembler::AssemblerError;
+use crate::utils::ticketlock::TicketLock;
 
 /// Errors related to JIT-in-Time compiling.
 #[derive(Debug)]
@@ -51,6 +53,7 @@ impl Error for JITError {
 pub struct JIT<'a, Alloc: Allocator, Asm: Assembler<'a, Alloc>> {
     compiler: Compiler<'a>,
     assembler: Asm,
+    gdb_interface: TicketLock<GDBInterface>,
 
     phantom: PhantomData<Alloc>,
 }
@@ -67,6 +70,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<'a, Alloc>> JIT<'a, Alloc, Asm> {
             JIT {
                 compiler,
                 assembler,
+                gdb_interface: TicketLock::new(GDBInterface::new()),
                 phantom: PhantomData,
             }
         })

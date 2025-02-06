@@ -1,20 +1,17 @@
 //! Relocations for assembled code.
 
-use core::ffi::c_void;
 use core::fmt::Display;
-use core::ptr::NonNull;
 
 use crate::assembly::operand::Label;
 
-use crate::jit::allocator::WritableBuffer;
-use crate::jit::assembler::AssemblerError;
+use crate::compiler::symbol::SymbolID;
 
 /// Relocation type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RelocationType {
-    /// Relocation relative to current instruction pointer (`rip` register) for addresses
+    /// Relocation relative to current instruction pointer (`rip` register) for symbol
     /// (functions, variables, etc.).
-    Address(NonNull<c_void>),
+    Symbol(SymbolID),
     /// Relocation relative to current instruction pointer (`rip` register) for function-local
     /// labels.
     Label(Label),
@@ -23,8 +20,8 @@ pub enum RelocationType {
 impl Display for RelocationType {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            RelocationType::Address(relocation) => write!(f, "{:p}", relocation),
-            RelocationType::Label(relocation) => write!(f, "{}", relocation),
+            RelocationType::Symbol(symbol) => write!(f, "{}", symbol),
+            RelocationType::Label(label) => write!(f, "{}", label),
         }
     }
 }
@@ -76,10 +73,10 @@ pub struct Relocation {
 }
 
 impl Relocation {
-    /// Create a new [`Relocation`].
+    /// Create a new [`Relocation`] targeting `.text`.
     ///
     /// Relocate a symbol of type `ty` at `instruction_offset + offset` (relative to the start of the
-    /// [`WritableBuffer`]) for `width` byte(s).
+    /// underlying buffer for `width` byte(s).
     ///
     /// # Details
     /// The x86_64 architecture introduced `RIP`-relative addressing. Hereby, the effective address
@@ -88,8 +85,8 @@ impl Relocation {
     ///
     /// # Panic
     /// If the `offset` combinded with the `width` is greater than `instruction_len`,
-    /// [`new`](Relocation::new) will [`panic`]!
-    pub fn new(
+    /// [`text`](Relocation::text) will [`panic`]!
+    pub fn text(
         instruction_offset: usize,
         instruction_len: usize,
         offset: usize,
@@ -103,6 +100,20 @@ impl Relocation {
         Self {
             instruction_offset,
             instruction_len,
+            offset,
+            ty,
+            width,
+        }
+    }
+
+    /// Create a new [`Relocation`] targeting `.data`/`.rodata`/`.bss`/....
+    ///
+    /// Relocate a symbol of type `ty` at `offset` (relative to the start of the
+    /// underlying buffer) for `width` byte(s).
+    pub fn data(offset: usize, ty: RelocationType, width: RelocationWidth) -> Self {
+        Self {
+            instruction_offset: 0,
+            instruction_len: 0,
             offset,
             ty,
             width,
@@ -131,52 +142,9 @@ impl Relocation {
         &self.width
     }
 
-    /// Update `addr`ess of [`RelocationType`].
-    pub fn set_address(&mut self, addr: NonNull<c_void>) {
-        self.ty = RelocationType::Address(addr);
-    }
-
-    /// Resolve relocation based on current instruction pointer (`ip`).
-    ///
-    /// # Panics
-    /// If a [`Relocation`] of type [`Label`](RelocationType::Label) is passed,
-    /// [`resolve`](Relocation::resolve) will [`panic`].
-    pub fn resolve(&self, buffer: &mut WritableBuffer) -> Result<(), AssemblerError> {
-        // Get target absolute address from relocation
-        let addr = match self.ty {
-            RelocationType::Address(addr) => addr,
-            RelocationType::Label(label) => panic!("Unable to resolve Label {}", label),
-        };
-
-        // Calculate relocation value in respect to next instruction pointer.
-        let next_ip = unsafe {
-            buffer
-                .get_start()
-                .byte_add(self.instruction_offset + self.instruction_len)
-        };
-        let relative_offset = unsafe { addr.offset_from(next_ip) };
-        let value: &[u8] = match self.width {
-            RelocationWidth::Byte => &i8::try_from(relative_offset)
-                .map(|value| value.to_le_bytes())
-                .map_err(|_| AssemblerError::InvalidRelocation)?,
-            RelocationWidth::HalfWord => &i16::try_from(relative_offset)
-                .map(|value| value.to_le_bytes())
-                .map_err(|_| AssemblerError::InvalidRelocation)?,
-            RelocationWidth::Word => &i32::try_from(relative_offset)
-                .map(|value| value.to_le_bytes())
-                .map_err(|_| AssemblerError::InvalidRelocation)?,
-            RelocationWidth::Quad => &i64::try_from(relative_offset)
-                .map(|value| value.to_le_bytes())
-                .map_err(|_| AssemblerError::InvalidRelocation)?,
-        };
-
-        // Apply relocation
-        let saved_offset = buffer.get_cursor_position();
-        buffer.set_cursor_position(self.instruction_offset + self.offset);
-        buffer.write_bytes(value);
-        buffer.set_cursor_position(saved_offset);
-
-        Ok(())
+    /// Update [`SymbolID`] of [`RelocationType`].
+    pub fn set_symbol(&mut self, id: SymbolID) {
+        self.ty = RelocationType::Symbol(id);
     }
 }
 
