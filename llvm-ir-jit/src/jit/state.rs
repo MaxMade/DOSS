@@ -1,7 +1,5 @@
 //! (Volatile) State of assembler targeting individual functions.
 
-use core::ffi::c_void;
-use core::ptr::NonNull;
 use core::slice::Iter;
 
 use alloc::collections::btree_map::BTreeMap;
@@ -9,7 +7,6 @@ use alloc::vec::Vec;
 
 use crate::assembly::operand::Label;
 use crate::jit::relocation::Relocation;
-use crate::jit::relocation::RelocationType;
 
 /// Function-specific assembler state.
 #[derive(Debug)]
@@ -29,9 +26,24 @@ impl State {
         }
     }
 
+    /// Get raw (shared) access to underlying buffer.
+    pub fn buffer(&self) -> &[u8] {
+        &self.buffer[..]
+    }
+
+    /// Get raw (mutable) access to underlying buffer.
+    pub fn buffer_mut(&mut self) -> &mut [u8] {
+        &mut self.buffer[..]
+    }
+
     /// Add raw byte sequence.
-    pub fn add(&mut self, instruction: &[u8]) {
-        self.buffer.extend_from_slice(instruction);
+    pub fn buffer_add(&mut self, bytes: &[u8]) {
+        self.buffer.extend_from_slice(bytes);
+    }
+
+    /// Get current length of underlying buffer.
+    pub fn buffer_len(&self) -> usize {
+        self.buffer.len()
     }
 
     /// Add [`Label`] at current position
@@ -55,24 +67,34 @@ impl State {
         self.relocations.iter()
     }
 
-    /// Resolve all [`Relocation`]s of type [`RelocationType::Label`] using the (start) position of
-    /// the corrosponding allocated
-    /// [`WritableBuffer`](crate::jit::allocator::WritableBuffer).
-    pub fn resolve_local_relocations(&mut self, position: NonNull<c_void>) {
-        for relocation in self.relocations.iter_mut() {
-            let label = match relocation.get_ty() {
-                RelocationType::Label(label) => label,
-                RelocationType::Address(_) => {
-                    /* Nothing to do here! */
-                    continue;
-                }
-            };
+    /// Get byte offset for given [`Label`]s.
+    pub fn label(&self, label: &Label) -> Option<usize> {
+        self.labels.get(label).copied()
+    }
 
-            let offset = self.labels.get(&label).unwrap();
-            let addr = unsafe { position.byte_add(*offset) };
+    /// Try to resolve the [`Relocation`]s
+    ///
+    /// Call `cb` for each relocation entry. Hereby, the relocations entries are processed
+    /// independently from the overall [`State`] (- meaning those are move out beforehand). Thus,
+    /// [`try_resolve`](State::try_resolve) is able to modify its internal buffer state. `cb` should return `true` if
+    /// the [`Relocation`] was successfully resolved and should be removed from [`State`].
+    /// Otherwise [`false`] should be returned and the [`Relocation`] remains unresolved in
+    /// [`State`].
+    pub fn try_resolve<F: FnMut(&mut Self, &Relocation) -> bool>(&mut self, cb: F) {
+        let mut cb = cb;
 
-            relocation.set_address(addr);
+        // Move relocations out of Self
+        let mut relocations = Vec::new();
+        core::mem::swap(&mut relocations, &mut self.relocations);
+
+        relocations.retain(|relocation| !cb(self, relocation));
+
+        // Re-add relocations to Self
+        if self.relocations.len() != 0 {
+            panic!("The internal relocations state must not be modified during the invokation of the callback function!");
         }
+        core::mem::swap(&mut relocations, &mut self.relocations);
+        assert!(relocations.len() == 0);
     }
 }
 

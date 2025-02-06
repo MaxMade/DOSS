@@ -145,9 +145,10 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for UserspaceAssembler<'a, Alloc
 
                         // Initialize entry.destination (L2)
                         let offset = 0x11;
-                        entry
-                            .destination()
-                            .store(buffer.get_start().as_ptr() as u64 + offset, AtomicOrdering::Release);
+                        entry.destination().store(
+                            buffer.get_start().as_ptr() as u64 + offset,
+                            AtomicOrdering::Release,
+                        );
 
                         let trampoline = self.assembler.allocator().promote_executable(buffer);
                         entry.set_trampoline(trampoline);
