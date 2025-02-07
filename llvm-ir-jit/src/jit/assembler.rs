@@ -148,14 +148,17 @@ where
     fn prepare_gfp(&self) -> Result<(), AssemblerError>;
 
     /// Try to compile a [`Function`].
-    fn assemble_function(&self, function: &Function) -> Result<(), AssemblerError>;
+    fn assemble_function(
+        &self,
+        function: &Function,
+    ) -> Result<(NonNull<c_void>, usize), AssemblerError>;
 
     /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.
     ///
     /// # Panics
     ///
     /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
-    fn get_function(&self, id: SymbolID) -> NonNull<c_void>;
+    fn get_address(&self, id: SymbolID) -> NonNull<c_void>;
 
     /// Try to generate ELF file for [`SymbolID`].
     fn as_elf(&self, id: SymbolID) -> Option<ELF>;
@@ -189,7 +192,10 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
         panic!("The generic assembler must never be prepare the global function pointer table directly");
     }
 
-    fn assemble_function(&self, function: &Function) -> Result<(), AssemblerError> {
+    fn assemble_function(
+        &self,
+        function: &Function,
+    ) -> Result<(NonNull<c_void>, usize), AssemblerError> {
         log::trace!("Assembling function \"{}\"", function.identifier());
 
         // Step 1: Assemble function instruction-wise
@@ -281,6 +287,7 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
         // Step 2.4: Commit changes
         let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
+        let fn_size = fn_buffer.get_size();
         self.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&function.symbol().id()).unwrap();
 
@@ -305,10 +312,10 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
         // IA-32 Architectures Software Developer’s Manual Volume 3`
         arch::serialize();
 
-        Ok(())
+        Ok((fn_ptr, fn_size))
     }
 
-    fn get_function(&self, symbol: SymbolID) -> NonNull<c_void> {
+    fn get_address(&self, symbol: SymbolID) -> NonNull<c_void> {
         *self.symbols.lock().get(&symbol).unwrap()
     }
 

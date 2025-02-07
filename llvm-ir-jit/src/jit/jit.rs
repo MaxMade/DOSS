@@ -86,6 +86,12 @@ impl<'a, Alloc: Allocator, Asm: Assembler<'a, Alloc>> JIT<'a, Alloc, Asm> {
         &self.assembler
     }
 
+    /// Executable callback `cb` on [`GDBInterface`] instance.
+    pub fn gdb<F: FnOnce(&mut GDBInterface)>(&self, cb: F) {
+        let mut gdb = self.gdb_interface.lock();
+        cb(&mut *gdb);
+    }
+
     /// Run the `main` function with the specified `args`.
     #[cfg(feature = "std")]
     pub fn run<'c, Iter: Iterator<Item = &'c str> + Clone>(
@@ -124,7 +130,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<'a, Alloc>> JIT<'a, Alloc, Asm> {
                 return Err(error);
             }
         };
-        let main_ptr = self.assembler.get_function(main.id());
+        let main_ptr = self.assembler.get_address(main.id());
         let main: fn(core::ffi::c_int, *mut c_void) -> core::ffi::c_int =
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
