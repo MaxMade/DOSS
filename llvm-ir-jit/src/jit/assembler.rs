@@ -70,6 +70,7 @@ use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::gfp::Entry;
 use crate::jit::jit::JIT;
+use crate::jit::nop_allocator::NOPAllocator;
 use crate::jit::operand::Mod;
 use crate::jit::operand::ModRM;
 use crate::jit::operand::Reg;
@@ -148,10 +149,7 @@ where
     fn prepare_gfp(&self) -> Result<(), AssemblerError>;
 
     /// Try to compile a [`Function`].
-    fn assemble_function(
-        &self,
-        function: &Function,
-    ) -> Result<(NonNull<c_void>, usize), AssemblerError>;
+    fn assemble(&self, function: &Function) -> Result<(NonNull<c_void>, usize), AssemblerError>;
 
     /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.
     ///
@@ -159,9 +157,6 @@ where
     ///
     /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
     fn get_address(&self, id: SymbolID) -> NonNull<c_void>;
-
-    /// Try to generate ELF file for [`SymbolID`].
-    fn as_elf(&self, id: SymbolID) -> Option<ELF>;
 }
 
 /// Generic x86_64 Assembler implementing [`Allocator`].
@@ -192,10 +187,7 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
         panic!("The generic assembler must never be prepare the global function pointer table directly");
     }
 
-    fn assemble_function(
-        &self,
-        function: &Function,
-    ) -> Result<(NonNull<c_void>, usize), AssemblerError> {
+    fn assemble(&self, function: &Function) -> Result<(NonNull<c_void>, usize), AssemblerError> {
         log::trace!("Assembling function \"{}\"", function.identifier());
 
         // Step 1: Assemble function instruction-wise
@@ -317,10 +309,6 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
 
     fn get_address(&self, symbol: SymbolID) -> NonNull<c_void> {
         *self.symbols.lock().get(&symbol).unwrap()
-    }
-
-    fn as_elf(&self, _: SymbolID) -> Option<ELF> {
-        todo!();
     }
 }
 
@@ -504,6 +492,134 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
     /// Get underlying [`Allocator`].
     pub fn allocator(&self) -> &Alloc {
         &self.allocator
+    }
+
+    /// Assemble all [`GlobalVariable`]s and add them to the [`ELF`].
+    pub fn assemble_global_variables<'b, Iter: Iterator<Item = &'b GlobalVariable>>(
+        _: &'b Compiler,
+        global_vars: Iter,
+        _: &mut ELF,
+    ) {
+        for global_var in global_vars {
+            // Skip all external global variables
+            if global_var.external() {
+                continue;
+            }
+
+            todo!();
+        }
+    }
+
+    /// Assemble [`Function`] and add it to the [`ELF`].
+    pub fn assemble_functions<'b, Iter: Iterator<Item = &'b Function>>(
+        _: &'b Compiler,
+        functions: Iter,
+        elf: &mut ELF,
+    ) {
+        // Process functions
+        let mut state = State::new();
+        let mut symbol_map = BTreeMap::new();
+        for function in functions {
+            // Skip all external functions
+            if function.external() {
+                continue;
+            }
+
+            // Align symbol
+            let symbol = function.symbol();
+            let alignment = symbol.alignment();
+            let offset = state.buffer_len() % alignment;
+            if offset != 0 {
+                let padding = alignment - offset;
+                for _ in 0..padding {
+                    state.buffer_add(&[0x00]);
+                }
+            }
+
+            // Process function
+            let start = state.buffer_len();
+            Self::function(&mut state, function);
+            let end = state.buffer_len();
+            let size = end - start;
+
+            // Add symbol to ELF
+            elf.add_function(
+                symbol.identifier(),
+                symbol.global(),
+                start as *const c_void,
+                size,
+            );
+
+            // Add to internal symbol map
+            symbol_map.insert(symbol.id(), start);
+        }
+
+        // Resolve relocations
+        state.try_resolve(|state, relocation| {
+            let instruction_offset = relocation.get_instruction_offset();
+            let instruction_len = relocation.get_instruction_len();
+            let base = instruction_offset + instruction_len;
+
+            let offset = relocation.get_instruction_offset() + relocation.get_offset();
+
+            let target = match relocation.get_ty() {
+                RelocationType::Label(label) => state.label(label).unwrap(),
+                RelocationType::Symbol(symbol_id) => match symbol_map.get(symbol_id) {
+                    Some(target) => *target,
+                    None => todo!(),
+                },
+            };
+
+            let value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();
+
+            match relocation.get_width() {
+                RelocationWidth::Byte => match i8::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 1]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+                RelocationWidth::HalfWord => match i16::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 2]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+                RelocationWidth::Word => match i32::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 4]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+                RelocationWidth::Quad => match i64::try_from(value) {
+                    Ok(value) => {
+                        state.buffer_mut()[offset..offset + 8]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                    Err(_) => {
+                        let error = AssemblerError::InvalidRelocation;
+                        panic!("Invalid width for relocation {}: {}", relocation, error);
+                    }
+                },
+            }
+
+            true
+        });
+
+        // Add .text section
+        elf.add_text_section(state.buffer());
     }
 
     fn function(state: &mut State, function: &Function) {
@@ -3645,3 +3761,6 @@ impl<'a, Alloc: Allocator> Drop for GenericAssembler<Alloc> {
         }
     }
 }
+
+/// Type alias for [`GenericAssembler`] targeting Ahead-of-Time (AoT) compilation.
+pub type AOTAssembler = GenericAssembler<NOPAllocator>;

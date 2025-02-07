@@ -7,11 +7,14 @@ extern crate std;
 use std::{
     fs::File,
     io::Error as IOError,
+    io::Write as IOWrite,
     sync::{Arc, Mutex},
 };
 
 #[cfg(feature = "std")]
-use crate::passes::transformations::assembly::AssemblyPass;
+use crate::{
+    debug::elf::ELF, jit::assembler::AOTAssembler, passes::transformations::assembly::AssemblyPass,
+};
 
 use core::error::Error;
 
@@ -372,6 +375,79 @@ impl<'a> Compiler<'a> {
                 );
                 return Err(error);
             }
+        }
+
+        Ok(())
+    }
+
+    /// Compile file and ouput relocatable object file.
+    #[cfg(feature = "std")]
+    pub fn obj(bitcode: Bitcode, file: File) -> Result<(), CompilerError> {
+        let mut file = file;
+
+        //
+        // Create Compiler
+        //
+
+        use alloc::vec::Vec;
+
+        let pass_manager = PassManager::default();
+        let compiler = Self::raw(bitcode, pass_manager);
+
+        let mut elf = ELF::new();
+
+        //
+        // Assemble global variables
+        //
+        AOTAssembler::assemble_global_variables(
+            &compiler,
+            compiler.assembly_gloabl_variables.iter(),
+            &mut elf,
+        );
+
+        //
+        // Assemble functions
+        //
+
+        // Execute passes for all functions
+        let mut states = Vec::new();
+        for symbol in compiler.symbols.iter() {
+            // Skip all non-function entries
+            if symbol.ty() != crate::compiler::symbol::SymbolType::Function {
+                continue;
+            }
+
+            // Skip all external functions
+            if symbol.external() {
+                if !Self::is_callable_intrinsic(symbol) {
+                    continue;
+                }
+            }
+
+            // Run passes
+            let mut state = match compiler.run_passes(symbol.id()) {
+                Ok(state) => state,
+                Err(error) => {
+                    log::error!(
+                        "Unable to execute passes on \"{}\": {}",
+                        symbol.identifier(),
+                        error
+                    );
+                    return Err(error);
+                }
+            };
+
+            states.push(state.take_assembly_function());
+        }
+        AOTAssembler::assemble_functions(&compiler, states.iter(), &mut elf);
+
+        //
+        // Write resulting ELF to file
+        //
+        let buffer = elf.serialize(false);
+        if let Err(error) = file.write_all(buffer.as_slice()) {
+            log::error!("Unable to write ELF to file: {}", error);
+            return Err(CompilerError::IO(error));
         }
 
         Ok(())

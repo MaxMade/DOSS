@@ -192,7 +192,7 @@ impl<'a, Alloc: Allocator, Asm: Assembler<'a, Alloc>> JIT<'a, Alloc, Asm> {
 
         // TODO: Re-use analysis results?
 
-        if let Err(error) = jit.assembler.assemble_function(state.assembly_function()) {
+        if let Err(error) = jit.assembler.assemble(state.assembly_function()) {
             panic!(
                 "Unable to generate machine code for function \"{}\": {}",
                 symbol.identifier(),
