@@ -4,6 +4,7 @@ use core::ffi::c_void;
 use core::ptr::NonNull;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
+use alloc::format;
 use alloc::rc::Weak;
 
 use crate::assembly::function::Function;
@@ -119,6 +120,16 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for UserspaceAssembler<'a, Alloc
                             .allocator()
                             .demote_from_executable(trampoline);
 
+                        let identifier = format!("{}@gfp", symbol.identifier());
+                        jit.gdb(|gdb| {
+                            gdb.register_function(
+                                identifier.as_str(),
+                                true,
+                                buffer.get_start(),
+                                buffer.get_size(),
+                            )
+                        });
+
                         // Write code skeletton
                         buffer.set_cursor_position(0);
                         buffer.write_bytes(&code);
@@ -190,26 +201,45 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for UserspaceAssembler<'a, Alloc
 
         if let Err(error) = self
             .assembler
-            .initialize_global_variables(symbols, compiler)
+            .initialize_global_variables(symbols.clone(), compiler)
         {
             log::error!("Unable to initialize global variables: {}", error);
             return Err(error);
         }
 
-        Ok(())
-    }
+        for symbol_id in symbols {
+            let symbol = compiler.symbols.get_by_id(symbol_id);
+            let addr = self.get_address(symbol_id);
 
-    fn assemble_function(&self, function: &Function) -> Result<(), AssemblerError> {
-        if let Err(error) = self.assembler.assemble_function(function) {
-            log::error!("Unable to assemble function: {}", error);
-            return Err(error);
+            jit.gdb(|gdb| {
+                gdb.register_function(symbol.identifier(), symbol.global(), addr, symbol.size())
+            });
         }
 
         Ok(())
     }
 
-    fn get_function(&self, symbol_id: SymbolID) -> NonNull<c_void> {
-        self.assembler.get_function(symbol_id)
+    fn assemble_function(
+        &self,
+        function: &Function,
+    ) -> Result<(NonNull<c_void>, usize), AssemblerError> {
+        match self.assembler.assemble_function(function) {
+            Ok((addr, size)) => {
+                let jit = self.jit.upgrade().unwrap();
+                jit.gdb(|gdb| {
+                    gdb.register_function(function.identifier(), function.global(), addr, size)
+                });
+                Ok((addr, size))
+            }
+            Err(error) => {
+                log::error!("Unable to assemble function: {}", error);
+                Err(error)
+            }
+        }
+    }
+
+    fn get_address(&self, symbol_id: SymbolID) -> NonNull<c_void> {
+        self.assembler.get_address(symbol_id)
     }
 
     fn as_elf(&self, _: SymbolID) -> Option<ELF> {
