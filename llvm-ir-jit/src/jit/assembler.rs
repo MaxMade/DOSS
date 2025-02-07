@@ -64,6 +64,7 @@ use crate::assembly::xor::Xor;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
+use crate::debug::elf::ELF64Rela;
 use crate::debug::elf::ELF;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ReadOnlyBuffer;
@@ -498,21 +499,82 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
     pub fn assemble_global_variables<'b, Iter: Iterator<Item = &'b GlobalVariable>>(
         _: &'b Compiler,
         global_vars: Iter,
-        _: &mut ELF,
+        elf: &mut ELF,
     ) {
+        let mut state_data = State::new();
+        let mut symbol_map_data = BTreeMap::new();
+
+        let mut state_rodata = State::new();
+        let mut symbol_map_rodata = BTreeMap::new();
+
         for global_var in global_vars {
             // Skip all external global variables
             if global_var.external() {
                 continue;
             }
 
-            todo!();
+            // Process .rodata
+            let (state, symbol_map) = if global_var.constant() {
+                // Found .rodata
+                (&mut state_rodata, &mut symbol_map_rodata)
+            } else {
+                // Found .data
+                //
+                // TODO: Implement .bss support
+                (&mut state_data, &mut symbol_map_data)
+            };
+
+            // Align symbol
+            let alignment = global_var.alignment();
+            let offset = state.buffer_len() % alignment;
+            if offset != 0 {
+                let padding = alignment - offset;
+                for _ in 0..padding {
+                    state.buffer_add(&[0x00]);
+                }
+            }
+
+            // Process function
+            let start = state.buffer_len();
+            Self::global_variable(state, global_var, global_var.initializer());
+            let end = state.buffer_len();
+            let size = end - start;
+
+            // Add symbol to ELF
+            //
+            // TODO: Implement .bss support
+            elf.add_global_symbol(
+                global_var.identifier(),
+                global_var.global(),
+                global_var.constant(),
+                start as _,
+                size,
+            );
+
+            // Add to internal symbol map
+            symbol_map.insert(global_var.id(), start);
         }
+
+        let mut states = [state_data, state_rodata];
+
+        let mut symbol_map = [symbol_map_data, symbol_map_rodata];
+
+        for (state, _symbol_map) in states.iter_mut().zip(symbol_map.iter_mut()) {
+            state.try_resolve(|_state, _relocation| {
+                todo!();
+            });
+        }
+
+        // Add .data section
+        elf.add_data_section(states[0].buffer());
+
+        // Add .rodata section
+        elf.add_rodata_section(states[1].buffer());
     }
 
     /// Assemble [`Function`] and add it to the [`ELF`].
     pub fn assemble_functions<'b, Iter: Iterator<Item = &'b Function>>(
-        _: &'b Compiler,
+        compiler: &'b Compiler,
         functions: Iter,
         elf: &mut ELF,
     ) {
@@ -564,9 +626,20 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
 
             let target = match relocation.get_ty() {
                 RelocationType::Label(label) => state.label(label).unwrap(),
-                RelocationType::Symbol(symbol_id) => match symbol_map.get(symbol_id) {
+                RelocationType::Symbol(target) => match symbol_map.get(target) {
                     Some(target) => *target,
-                    None => todo!(),
+                    None => {
+                        let addend = isize::try_from(relocation.get_offset()).unwrap()
+                            - isize::try_from(relocation.get_instruction_len()).unwrap();
+                        let elf64rela = ELF64Rela {
+                            r_offset: offset as _,
+                            r_info: ELF64Rela::R_X86_64_PC32,
+                            r_addend: addend as _,
+                        };
+                        let target = compiler.symbols.get_by_id(*target);
+                        elf.add_text_relocation(&target, elf64rela);
+                        return true;
+                    }
                 },
             };
 
