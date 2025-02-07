@@ -257,7 +257,7 @@ impl ELF {
             sh_name: string_table.len() as _,
             sh_type: ELF64_SHT_PROGBITS,
             sh_flags: ELF64_SHF_TEXT,
-            sh_addr: 0,   // XXX: Will be added during add_text_section()
+            sh_addr: 0,
             sh_offset: 0, // XXX: Will be added during serialize()
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
@@ -273,7 +273,7 @@ impl ELF {
             sh_name: string_table.len() as _,
             sh_type: ELF64_SHT_PROGBITS,
             sh_flags: ELF64_SHF_DATA,
-            sh_addr: 0,   // XXX: Will be added during add_data_section()
+            sh_addr: 0,
             sh_offset: 0, // XXX: Will be added during serialize()
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
@@ -289,7 +289,7 @@ impl ELF {
             sh_name: string_table.len() as _,
             sh_type: ELF64_SHT_PROGBITS,
             sh_flags: ELF64_SHF_RODATA,
-            sh_addr: 0,   // XXX: Will be added during add_rodata_section()
+            sh_addr: 0,
             sh_offset: 0, // XXX: Will be added during serialize()
             sh_size: 0,   // XXX: Will be added during serialize()
             sh_link: 0,
@@ -397,7 +397,7 @@ impl ELF {
         &mut self,
         identifier: &str,
         is_global: bool,
-        addr: NonNull<c_void>,
+        addr: *const c_void,
         size: usize,
     ) {
         // Add entry to Symbol table.
@@ -410,7 +410,7 @@ impl ELF {
             },
             st_other: 0,
             st_shndx: ELF_SECTION_HEADER_TABLE_TEXT_IDX as _,
-            st_value: addr.as_ptr() as _, // XXX: Will be converted to offset during serialization
+            st_value: addr as _, // XXX: Will be converted to offset during serialization
             st_size: size as _,
         });
         self.string_table.extend(identifier.as_bytes());
@@ -418,33 +418,21 @@ impl ELF {
     }
 
     /// Add `.text` section
-    pub fn add_text_section(&mut self, addr: NonNull<c_void>, size: usize) {
+    pub fn add_text_section(&mut self, text: &[u8]) {
         self.text.clear();
-        let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-        self.text.extend_from_slice(slice);
-
-        let text = &mut self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize];
-        text.sh_addr = addr.as_ptr() as _;
+        self.text.extend_from_slice(text);
     }
 
     /// Add `.rodata` section
-    pub fn add_rodata_section(&mut self, addr: NonNull<c_void>, size: usize) {
+    pub fn add_rodata_section(&mut self, rodata: &[u8]) {
         self.rodata.clear();
-        let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-        self.rodata.extend_from_slice(slice);
-
-        let data = &mut self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize];
-        data.sh_addr = addr.as_ptr() as _;
+        self.rodata.extend_from_slice(rodata);
     }
 
     /// Add `.data` section
-    pub fn add_data_section(&mut self, addr: NonNull<c_void>, size: usize) {
+    pub fn add_data_section(&mut self, data: &[u8]) {
         self.data.clear();
-        let slice: &[u8] = unsafe { core::slice::from_raw_parts(addr.as_ptr().cast(), size) };
-        self.data.extend_from_slice(slice);
-
-        let rodata = &mut self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize];
-        rodata.sh_addr = addr.as_ptr() as _;
+        self.data.extend_from_slice(data);
     }
 
     /// Add a relocation in `.text` for external `target` symbol.
@@ -571,7 +559,7 @@ impl ELF {
     }
 
     /// Serialize [`ELF`]
-    pub fn serialize(&mut self, pic: bool, weaken: bool) -> Buffer {
+    pub fn serialize(&mut self, weaken: bool) -> Buffer {
         // Sort symbol table:
         // 1) Undef
         // 2) Local
@@ -628,6 +616,8 @@ impl ELF {
         }
 
         // Weaken relocations
+        //
+        // TODO: Is this necessary for relocatable objects?
         if weaken {
             for symbol in self.symbol_table.iter_mut().skip(1) {
                 if symbol.st_info == ELF64_STI_LOCAL_FUNC {
@@ -752,13 +742,6 @@ impl ELF {
                 }
                 _ => panic!(),
             }
-        }
-
-        // Remove sh_addr for PIC
-        if pic {
-            self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize].sh_addr = 0;
-            self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize].sh_addr = 0;
-            self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize].sh_addr = 0;
         }
 
         // Allocate buffer
