@@ -116,8 +116,28 @@ fn main() -> process::ExitCode {
     };
 
     // Compile or assemble source file, but do not link
-    if let Some(_) = cli.obj {
-        todo!();
+    if let Some(file) = cli.obj {
+        let file = match std::fs::File::options()
+            .write(true)
+            .create(true)
+            .open(file.as_str())
+        {
+            Ok(file) => file,
+            Err(error) => {
+                log::error!("Unable to open {}: {}", file, error);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        };
+
+        match Compiler::obj(bitcode, file) {
+            Ok(_) => {
+                return process::ExitCode::from(ExitCode::SUCCESS);
+            }
+            Err(err) => {
+                log::error!("Unable to perform dry run: {}", err);
+                return process::ExitCode::from(ExitCode::FAILURE);
+            }
+        }
     };
 
     // Prepare JIT compiler

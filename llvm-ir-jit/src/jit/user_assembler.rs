@@ -11,7 +11,6 @@ use crate::assembly::function::Function;
 use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
-use crate::debug::elf::ELF;
 use crate::jit::allocator::Allocator;
 use crate::jit::assembler::Assembler;
 use crate::jit::assembler::AssemblerError;
@@ -219,11 +218,8 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for UserspaceAssembler<'a, Alloc
         Ok(())
     }
 
-    fn assemble_function(
-        &self,
-        function: &Function,
-    ) -> Result<(NonNull<c_void>, usize), AssemblerError> {
-        match self.assembler.assemble_function(function) {
+    fn assemble(&self, function: &Function) -> Result<(NonNull<c_void>, usize), AssemblerError> {
+        match self.assembler.assemble(function) {
             Ok((addr, size)) => {
                 let jit = self.jit.upgrade().unwrap();
                 jit.gdb(|gdb| {
@@ -240,9 +236,5 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for UserspaceAssembler<'a, Alloc
 
     fn get_address(&self, symbol_id: SymbolID) -> NonNull<c_void> {
         self.assembler.get_address(symbol_id)
-    }
-
-    fn as_elf(&self, _: SymbolID) -> Option<ELF> {
-        todo!();
     }
 }

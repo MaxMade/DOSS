@@ -16,5 +16,6 @@ pub mod state;
 pub mod user_allocator;
 
 pub mod jit;
+pub mod nop_allocator;
 #[cfg(feature = "std")]
 pub mod user_assembler;
