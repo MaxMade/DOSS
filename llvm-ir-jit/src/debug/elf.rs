@@ -1,7 +1,7 @@
 //! Executable and Linking Format (ELF) support.
 
 use core::cmp::Ordering;
-use core::{ffi::c_void, mem, ptr::NonNull};
+use core::{ffi::c_void, mem};
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -368,7 +368,7 @@ impl ELF {
         identifier: &str,
         is_global: bool,
         is_constant: bool,
-        addr: NonNull<c_void>,
+        addr: *const c_void,
         size: usize,
     ) {
         // Add entry to Symbol table.
@@ -385,7 +385,7 @@ impl ELF {
             } else {
                 ELF_SECTION_HEADER_TABLE_DATA_IDX as _
             },
-            st_value: addr.as_ptr() as _, // XXX: Will be converted to offset during serialization
+            st_value: addr as _, // XXX: Will be converted to offset during serialization
             st_size: size as _,
         });
         self.string_table.extend(identifier.as_bytes());
