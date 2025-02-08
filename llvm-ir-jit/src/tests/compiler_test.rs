@@ -1782,9 +1782,9 @@ mod obj {
     // TODO: Error in Linear Scan
     // compile!(atomic_or_opt, atomic_or, Some("opt"), &[], 127);
 
-    // compile!(main_array_odd, main_array_odd, None, &[], 0);
+    compile!(main_array_odd, main_array_odd, None, &[], 0);
 
-    // compile!(main_array_odd_opt, main_array_odd, Some("opt"), &[], 0);
+    compile!(main_array_odd_opt, main_array_odd, Some("opt"), &[], 0);
 
     compile!(main_ptr_constants, main_ptr_constants, None, &[], 0);
 
