@@ -11,6 +11,7 @@ use core::ptr::NonNull;
 
 use alloc::vec::Vec;
 
+use crate::debug::elf::Section;
 use crate::debug::elf::ELF;
 use crate::utils::buffer::Buffer;
 
@@ -80,12 +81,12 @@ impl GDBInterface {
         &mut self,
         identifier: &str,
         is_global: bool,
-        is_constant: bool,
+        section: Section,
         addr: NonNull<c_void>,
         size: usize,
     ) {
         let mut elf = ELF::new();
-        elf.add_global_symbol(identifier, is_global, is_constant, addr.as_ptr(), size);
+        elf.add_global_symbol(identifier, is_global, section, addr.as_ptr(), size);
         let buffer = elf.serialize(false);
 
         // Create code entry
