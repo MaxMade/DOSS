@@ -1921,21 +1921,21 @@ mod obj {
         0
     );
 
-    // compile!(
-    //     intrinsic_returnaddress,
-    //     intrinsic_returnaddress,
-    //     None::<&str>,
-    //     &[],
-    //     0
-    // );
+    compile!(
+        intrinsic_returnaddress,
+        intrinsic_returnaddress,
+        None::<&str>,
+        &[],
+        0
+    );
 
-    // compile!(
-    //     intrinsic_returnaddress_opt,
-    //     intrinsic_returnaddress,
-    //     Some("opt"),
-    //     &[],
-    //     0
-    // );
+    compile!(
+        intrinsic_returnaddress_opt,
+        intrinsic_returnaddress,
+        Some("opt"),
+        &[],
+        0
+    );
 
     // compile!(intrinsic_clz, intrinsic_clz, None::<&str>, &[], 0);
 
