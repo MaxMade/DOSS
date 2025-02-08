@@ -1487,9 +1487,9 @@ mod obj {
 
     compile!(main_array_opt, main_array, Some("opt"), &["foo"], 3);
 
-    // compile!(main_array_2d, main_array_2d, None, &[], 0);
+    compile!(main_array_2d, main_array_2d, None, &[], 0);
 
-    // compile!(main_array_2d_opt, main_array_2d, Some("opt"), &[], 0);
+    compile!(main_array_2d_opt, main_array_2d, Some("opt"), &[], 0);
 
     compile!(main_struct, main_struct, None, &["foo"], 74);
 
