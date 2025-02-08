@@ -1819,15 +1819,15 @@ mod obj {
     // compile!(duffs_device, duffs_device, None, &[], 0);
     // compile!(duffs_device_opt, duffs_device, Some("opt"), &[], 0);
 
-    // compile!(intrinsic_memset, intrinsic_memset, None, &["foo"], 10);
+    compile!(intrinsic_memset, intrinsic_memset, None, &["foo"], 10);
 
-    // compile!(
-    //     intrinsic_memset_opt,
-    //     intrinsic_memset,
-    //     Some("opt"),
-    //     &["foo"],
-    //     10
-    // );
+    compile!(
+        intrinsic_memset_opt,
+        intrinsic_memset,
+        Some("opt"),
+        &["foo"],
+        10
+    );
 
     // compile!(atomic_fn, atomic_fn, None, &["foo"], 0);
 
