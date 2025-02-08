@@ -1837,21 +1837,21 @@ mod obj {
 
     compile!(atomic_fence_opt, atomic_fence, Some("opt"), &["foo"], 0);
 
-    // compile!(
-    //     main_large_intermediate,
-    //     main_large_intermediate,
-    //     None::<&str>,
-    //     &["foo"],
-    //     0
-    // );
+    compile!(
+        main_large_intermediate,
+        main_large_intermediate,
+        None::<&str>,
+        &["foo"],
+        0
+    );
 
-    // compile!(
-    //     main_large_intermediate_opt,
-    //     main_large_intermediate,
-    //     Some("opt"),
-    //     &["foo"],
-    //     0
-    // );
+    compile!(
+        main_large_intermediate_opt,
+        main_large_intermediate,
+        Some("opt"),
+        &["foo"],
+        0
+    );
 
     // compile!(
     //     jitty_struct_thread,
