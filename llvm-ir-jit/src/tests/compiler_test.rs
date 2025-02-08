@@ -1853,21 +1853,21 @@ mod obj {
         0
     );
 
-    // compile!(
-    //     jitty_struct_thread,
-    //     jitty_struct_thread,
-    //     None::<&str>,
-    //     &["foo"],
-    //     0
-    // );
+    compile!(
+        jitty_struct_thread,
+        jitty_struct_thread,
+        None::<&str>,
+        &["foo"],
+        0
+    );
 
-    // compile!(
-    //     jitty_struct_thread_opt,
-    //     jitty_struct_thread,
-    //     Some("opt"),
-    //     &["foo"],
-    //     0
-    // );
+    compile!(
+        jitty_struct_thread_opt,
+        jitty_struct_thread,
+        Some("opt"),
+        &["foo"],
+        0
+    );
 
     // compile!(
     //     main_rev_for_loop,
