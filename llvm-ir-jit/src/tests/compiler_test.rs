@@ -1810,7 +1810,7 @@ mod obj {
     //     9
     // );
 
-    // compile!(main_128_byte_reg, main_128_byte_reg, None, &[], 66);
+    compile!(main_128_byte_reg, main_128_byte_reg, None, &[], 66);
 
     // TODO: Requires support for aggregated constants in parser
     // compile!(main_128_byte_reg_opt, main_128_byte_reg, Some("opt"), &[], 66);
