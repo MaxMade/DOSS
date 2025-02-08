@@ -1569,15 +1569,15 @@ mod obj {
     //     55
     // );
 
-    // compile!(bubble_sort_generic, bubble_sort_generic, None, &["foo"], 3);
+    compile!(bubble_sort_generic, bubble_sort_generic, None, &["foo"], 3);
 
-    // compile!(
-    //     bubble_sort_generic_opt,
-    //     bubble_sort_generic,
-    //     Some("opt"),
-    //     &["foo"],
-    //     3
-    // );
+    compile!(
+        bubble_sort_generic_opt,
+        bubble_sort_generic,
+        Some("opt"),
+        &["foo"],
+        3
+    );
 
     compile!(main_strlen, main_strlen, None, &["foo"], 3);
 
