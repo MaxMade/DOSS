@@ -1759,9 +1759,9 @@ mod obj {
         5 /* SIGTRAP */
     );
 
-    // compile!(main_assert, main_assert, None, &["42"], 42);
+    compile!(main_assert, main_assert, None, &["42"], 42);
 
-    // compile!(main_assert_opt, main_assert, Some("opt"), &["42"], 42);
+    compile!(main_assert_opt, main_assert, Some("opt"), &["42"], 42);
 
     compile!(main_int_ptr_casts, main_int_ptr_casts, None, &["42"], 2);
 
