@@ -590,11 +590,6 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         let mut state = State::new();
         let mut symbol_map = BTreeMap::new();
         for function in functions {
-            // Skip all external functions
-            if function.external() {
-                continue;
-            }
-
             // Align symbol
             let symbol = function.symbol();
             let alignment = symbol.alignment();
