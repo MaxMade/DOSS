@@ -1559,15 +1559,15 @@ mod obj {
 
     compile!(main_fn_ptr_opt, main_fn_ptr, Some("opt"), &["foo"], 42);
 
-    // compile!(intrinsic_memcpy, intrinsic_memcpy, None, &["foo"], 55);
+    compile!(intrinsic_memcpy, intrinsic_memcpy, None, &["foo"], 55);
 
-    // compile!(
-    //     intrinsic_memcpy_opt,
-    //     intrinsic_memcpy,
-    //     Some("opt"),
-    //     &["foo"],
-    //     55
-    // );
+    compile!(
+        intrinsic_memcpy_opt,
+        intrinsic_memcpy,
+        Some("opt"),
+        &["foo"],
+        55
+    );
 
     compile!(bubble_sort_generic, bubble_sort_generic, None, &["foo"], 3);
 
