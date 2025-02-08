@@ -1,6 +1,7 @@
 //! Executable and Linking Format (ELF) support.
 
 use core::cmp::Ordering;
+use core::fmt::Display;
 use core::{ffi::c_void, mem};
 
 use alloc::vec;
@@ -84,6 +85,7 @@ pub struct ELF64SectionHeader {
     sh_entsize: u64,
 }
 const ELF64_SHT_PROGBITS: u32 = 0x01;
+const ELF64_SHT_NOBITS: u32 = 0x08;
 const ELF64_SHT_RELA: u32 = 0x04;
 const ELF64_SHF_RODATA: u64 = 0x02; // SHF_ALLOC
 const ELF64_SHF_DATA: u64 = 0x03; // SHF_WRITE | SHF_ALLOC
@@ -168,6 +170,30 @@ impl ELF64Rela {
     const IDX_SHIFT: u64 = 32;
 }
 
+/// Rust Abstraction of a section.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Section {
+    /// `.text` section
+    TEXT,
+    /// `.data` section
+    DATA,
+    /// `.bss` section
+    BSS,
+    /// `.rodata` section
+    RODATA,
+}
+
+impl Display for Section {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Section::TEXT => write!(f, ".text"),
+            Section::DATA => write!(f, ".data"),
+            Section::BSS => write!(f, ".bss"),
+            Section::RODATA => write!(f, ".rodata"),
+        }
+    }
+}
+
 /// Rust Abstraction of ELF
 #[derive(Debug)]
 pub struct ELF {
@@ -178,16 +204,19 @@ pub struct ELF {
     string_table: Vec<u8>,
     text: Vec<u8>,
     data: Vec<u8>,
+    bss: Vec<u8>,
     rodata: Vec<u8>,
     rela_text: Vec<ELF64Rela>,
     rela_data: Vec<ELF64Rela>,
+    rela_bss: Vec<ELF64Rela>,
     rela_rodata: Vec<ELF64Rela>,
 }
 const ELF_SECTION_HEADER_TABLE_SYMTAB_IDX: u32 = 1;
 const ELF_SECTION_HEADER_TABLE_STRTAB_IDX: u32 = 2;
 const ELF_SECTION_HEADER_TABLE_TEXT_IDX: u32 = 3;
 const ELF_SECTION_HEADER_TABLE_DATA_IDX: u32 = 4;
-const ELF_SECTION_HEADER_TABLE_RODATA_IDX: u32 = 5;
+const ELF_SECTION_HEADER_TABLE_BSS_IDX: u32 = 5;
+const ELF_SECTION_HEADER_TABLE_RODATA_IDX: u32 = 6;
 
 impl ELF {
     /// Create a new, empty [`ELF`].
@@ -284,6 +313,22 @@ impl ELF {
         string_table.extend(c".data".to_bytes());
         string_table.push('\0' as u8);
 
+        // Add .bss entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_NOBITS,
+            sh_flags: ELF64_SHF_DATA,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
+            sh_link: 0,
+            sh_info: 0,
+            sh_addralign: 1,
+            sh_entsize: 0,
+        });
+        string_table.extend(c".bss".to_bytes());
+        string_table.push('\0' as u8);
+
         // Add .rodata entry to Section Table Header
         section_header_table.push(ELF64SectionHeader {
             sh_name: string_table.len() as _,
@@ -332,6 +377,22 @@ impl ELF {
         string_table.extend(c".rela.data".to_bytes());
         string_table.push('\0' as u8);
 
+        // Add .rela.bss entry to Section Table Header
+        section_header_table.push(ELF64SectionHeader {
+            sh_name: string_table.len() as _,
+            sh_type: ELF64_SHT_RELA,
+            sh_flags: ELF64_SHF_RELA,
+            sh_addr: 0,
+            sh_offset: 0, // XXX: Will be added during serialize()
+            sh_size: 0,   // XXX: Will be added during serialize()
+            sh_link: ELF_SECTION_HEADER_TABLE_SYMTAB_IDX,
+            sh_info: ELF_SECTION_HEADER_TABLE_BSS_IDX,
+            sh_addralign: 1,
+            sh_entsize: mem::size_of::<ELF64Rela>() as _,
+        });
+        string_table.extend(c".rela.bss".to_bytes());
+        string_table.push('\0' as u8);
+
         // Add .rela.rodata entry to Section Table Header
         section_header_table.push(ELF64SectionHeader {
             sh_name: string_table.len() as _,
@@ -355,9 +416,11 @@ impl ELF {
             string_table,
             text: Vec::new(),
             data: Vec::new(),
+            bss: Vec::new(),
             rodata: Vec::new(),
             rela_text: Vec::new(),
             rela_data: Vec::new(),
+            rela_bss: Vec::new(),
             rela_rodata: Vec::new(),
         }
     }
@@ -367,7 +430,7 @@ impl ELF {
         &mut self,
         identifier: &str,
         is_global: bool,
-        is_constant: bool,
+        section: Section,
         addr: *const c_void,
         size: usize,
     ) {
@@ -380,11 +443,12 @@ impl ELF {
                 ELF64_STI_LOCAL_OBJECT
             },
             st_other: 0,
-            st_shndx: if is_constant {
-                ELF_SECTION_HEADER_TABLE_RODATA_IDX as _
-            } else {
-                ELF_SECTION_HEADER_TABLE_DATA_IDX as _
-            },
+            st_shndx: match section {
+                Section::DATA => ELF_SECTION_HEADER_TABLE_DATA_IDX,
+                Section::BSS => ELF_SECTION_HEADER_TABLE_BSS_IDX,
+                Section::RODATA => ELF_SECTION_HEADER_TABLE_RODATA_IDX,
+                Section::TEXT => panic!("Unable to place global symbol in .text section"),
+            } as _,
             st_value: addr as _, // XXX: Will be converted to offset during serialization
             st_size: size as _,
         });
@@ -435,10 +499,13 @@ impl ELF {
         self.data.extend_from_slice(data);
     }
 
-    /// Add a relocation in `.text` for external `target` symbol.
-    pub fn add_text_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
-        let mut relocation = relocation;
+    /// Add `.bss` section
+    pub fn add_bss_section(&mut self, data: &[u8]) {
+        self.bss.clear();
+        self.bss.extend_from_slice(data);
+    }
 
+    fn prepare_relocation(&mut self, target: &Symbol, relocation: &mut ELF64Rela) {
         let identifier = target.identifier();
         let idx = match self.symbol_table.iter().position(|symbol| {
             self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
@@ -473,88 +540,33 @@ impl ELF {
         };
 
         relocation.r_info |= (idx as u64) << ELF64Rela::IDX_SHIFT;
+    }
+
+    /// Add a relocation in `.text` for external `target` symbol.
+    pub fn add_text_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
+        let mut relocation = relocation;
+        self.prepare_relocation(target, &mut relocation);
         self.rela_text.push(relocation);
     }
 
     /// Add a relocation in `.data` for external `target` symbol.
     pub fn add_data_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
         let mut relocation = relocation;
-
-        let identifier = target.identifier();
-        let idx = match self.symbol_table.iter().position(|symbol| {
-            self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
-        }) {
-            Some(idx) => idx,
-            None => {
-                // Create new symbol table entry
-                let symbol = match target.is_function() {
-                    true => ELF64Sym {
-                        st_name: self.string_table.len() as _,
-                        st_info: ELF64_STI_GLOBAL_FUNC,
-                        st_other: 0,
-                        st_shndx: 0,
-                        st_value: 0,
-                        st_size: 0,
-                    },
-                    false => ELF64Sym {
-                        st_name: self.string_table.len() as _,
-                        st_info: ELF64_STI_GLOBAL_OBJECT,
-                        st_other: 0,
-                        st_shndx: 0,
-                        st_value: 0,
-                        st_size: 0,
-                    },
-                };
-                self.symbol_table.push(symbol);
-                self.string_table.extend_from_slice(identifier.as_bytes());
-                self.string_table.push('\0' as u8);
-
-                self.symbol_table.len() - 1
-            }
-        };
-
-        relocation.r_info |= (idx as u64) << ELF64Rela::IDX_SHIFT;
+        self.prepare_relocation(target, &mut relocation);
         self.rela_data.push(relocation);
+    }
+
+    /// Add a relocation in `.bss` for external `target` symbol.
+    pub fn add_bss_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
+        let mut relocation = relocation;
+        self.prepare_relocation(target, &mut relocation);
+        self.rela_bss.push(relocation);
     }
 
     /// Add a relocation in `.rodata` for external `target` symbol.
     pub fn add_rodata_relocation(&mut self, target: &Symbol, relocation: ELF64Rela) {
         let mut relocation = relocation;
-
-        let identifier = target.identifier();
-        let idx = match self.symbol_table.iter().position(|symbol| {
-            self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
-        }) {
-            Some(idx) => idx,
-            None => {
-                // Create new symbol table entry
-                let symbol = match target.is_function() {
-                    true => ELF64Sym {
-                        st_name: self.string_table.len() as _,
-                        st_info: ELF64_STI_GLOBAL_FUNC,
-                        st_other: 0,
-                        st_shndx: 0,
-                        st_value: 0,
-                        st_size: 0,
-                    },
-                    false => ELF64Sym {
-                        st_name: self.string_table.len() as _,
-                        st_info: ELF64_STI_GLOBAL_OBJECT,
-                        st_other: 0,
-                        st_shndx: 0,
-                        st_value: 0,
-                        st_size: 0,
-                    },
-                };
-                self.symbol_table.push(symbol);
-                self.string_table.extend_from_slice(identifier.as_bytes());
-                self.string_table.push('\0' as u8);
-
-                self.symbol_table.len() - 1
-            }
-        };
-
-        relocation.r_info |= (idx as u64) << ELF64Rela::IDX_SHIFT;
+        self.prepare_relocation(target, &mut relocation);
         self.rela_rodata.push(relocation);
     }
 
@@ -637,6 +649,7 @@ impl ELF {
             .rela_text
             .iter_mut()
             .chain(self.rela_data.iter_mut())
+            .chain(self.rela_bss.iter_mut())
             .chain(self.rela_rodata.iter_mut())
         {
             let old_idx = relocation.r_info >> ELF64Rela::IDX_SHIFT;
@@ -671,6 +684,10 @@ impl ELF {
         let size_data = self.data.len();
         offset += size_data;
 
+        let offset_bss = offset;
+        let size_bss = self.bss.len();
+        offset += size_bss;
+
         let offset_rodata = offset;
         let size_rodata = self.rodata.len();
         offset += size_rodata;
@@ -682,6 +699,10 @@ impl ELF {
         let offset_rela_data = offset;
         let size_rela_data = self.rela_data.len() * size_of::<ELF64Rela>();
         offset += size_rela_data;
+
+        let offset_rela_bss = offset;
+        let size_rela_bss = self.rela_bss.len() * size_of::<ELF64Rela>();
+        offset += size_rela_bss;
 
         let offset_rela_rodata = offset;
         let size_rela_rodata = self.rela_rodata.len() * size_of::<ELF64Rela>();
@@ -724,6 +745,10 @@ impl ELF {
                     section_header.sh_offset = offset_data as _;
                     section_header.sh_size = size_data as _;
                 }
+                ELF64_SHT_NOBITS => {
+                    section_header.sh_offset = offset_bss as _;
+                    section_header.sh_size = size_bss as _;
+                }
                 ELF64_SHT_PROGBITS if section_header.sh_flags == ELF64_SHF_RODATA => {
                     section_header.sh_offset = offset_rodata as _;
                     section_header.sh_size = size_rodata as _;
@@ -735,6 +760,10 @@ impl ELF {
                 ELF64_SHT_RELA if section_header.sh_info == ELF_SECTION_HEADER_TABLE_DATA_IDX => {
                     section_header.sh_offset = offset_rela_data as _;
                     section_header.sh_size = size_rela_data as _;
+                }
+                ELF64_SHT_RELA if section_header.sh_info == ELF_SECTION_HEADER_TABLE_BSS_IDX => {
+                    section_header.sh_offset = offset_rela_bss as _;
+                    section_header.sh_size = size_rela_bss as _;
                 }
                 ELF64_SHT_RELA if section_header.sh_info == ELF_SECTION_HEADER_TABLE_RODATA_IDX => {
                     section_header.sh_offset = offset_rela_rodata as _;
@@ -759,12 +788,16 @@ impl ELF {
         buffer.write_bytes(&self.string_table[..]);
         buffer.write_bytes(&self.text[..]);
         buffer.write_bytes(&self.data[..]);
+        buffer.write_bytes(&self.bss[..]);
         buffer.write_bytes(&self.rodata[..]);
         for rela_text in self.rela_text.iter() {
             buffer.write(rela_text);
         }
         for rela_data in self.rela_data.iter() {
             buffer.write(rela_data);
+        }
+        for rela_bss in self.rela_bss.iter() {
+            buffer.write(rela_bss);
         }
         for rela_rodata in self.rela_rodata.iter() {
             buffer.write(rela_rodata);

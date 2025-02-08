@@ -65,6 +65,7 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::debug::elf::ELF64Rela;
+use crate::debug::elf::Section;
 use crate::debug::elf::ELF;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ReadOnlyBuffer;
@@ -504,6 +505,9 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         let mut state_data = State::new();
         let mut symbol_map_data = BTreeMap::new();
 
+        let mut state_bss = State::new();
+        let mut symbol_map_bss = BTreeMap::new();
+
         let mut state_rodata = State::new();
         let mut symbol_map_rodata = BTreeMap::new();
 
@@ -514,14 +518,15 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             }
 
             // Process .rodata
-            let (state, symbol_map) = if global_var.constant() {
+            let (state, section, symbol_map) = if global_var.constant() {
                 // Found .rodata
-                (&mut state_rodata, &mut symbol_map_rodata)
+                (&mut state_rodata, Section::RODATA, &mut symbol_map_rodata)
+            } else if matches!(global_var.initializer(), Operand::Null(_)) {
+                // Found .bss
+                (&mut state_bss, Section::BSS, &mut symbol_map_bss)
             } else {
                 // Found .data
-                //
-                // TODO: Implement .bss support
-                (&mut state_data, &mut symbol_map_data)
+                (&mut state_data, Section::DATA, &mut symbol_map_data)
             };
 
             // Align symbol
@@ -546,7 +551,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             elf.add_global_symbol(
                 global_var.identifier(),
                 global_var.global(),
-                global_var.constant(),
+                section,
                 start as _,
                 size,
             );
@@ -555,9 +560,9 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             symbol_map.insert(global_var.id(), start);
         }
 
-        let mut states = [state_data, state_rodata];
+        let mut states = [state_data, state_bss, state_rodata];
 
-        let mut symbol_map = [symbol_map_data, symbol_map_rodata];
+        let mut symbol_map = [symbol_map_data, symbol_map_bss, symbol_map_rodata];
 
         for (state, _symbol_map) in states.iter_mut().zip(symbol_map.iter_mut()) {
             state.try_resolve(|_state, _relocation| {
@@ -568,8 +573,11 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         // Add .data section
         elf.add_data_section(states[0].buffer());
 
+        // Add .bss section
+        elf.add_bss_section(states[1].buffer());
+
         // Add .rodata section
-        elf.add_rodata_section(states[1].buffer());
+        elf.add_rodata_section(states[2].buffer());
     }
 
     /// Assemble [`Function`] and add it to the [`ELF`].
