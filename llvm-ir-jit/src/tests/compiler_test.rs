@@ -1733,15 +1733,15 @@ mod obj {
     // TODO: Requires support for additional attributes in parser
     // compile!(jitty_printf_opt, jitty_printf, Some("opt"), &[], 0);
 
-    // compile!(libc_fprintf, libc_fprintf, None, &["foo", "bar"], 0);
+    compile!(libc_fprintf, libc_fprintf, None, &["foo", "bar"], 0);
 
-    // compile!(
-    //     libc_fprintf_opt,
-    //     libc_fprintf,
-    //     Some("opt"),
-    //     &["foo", "bar"],
-    //     0
-    // );
+    compile!(
+        libc_fprintf_opt,
+        libc_fprintf,
+        Some("opt"),
+        &["foo", "bar"],
+        0
+    );
 
     compile!(
         main_reachable_no_return,
