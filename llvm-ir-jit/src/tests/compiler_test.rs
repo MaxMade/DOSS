@@ -1869,21 +1869,21 @@ mod obj {
         0
     );
 
-    // compile!(
-    //     main_rev_for_loop,
-    //     main_rev_for_loop,
-    //     None::<&str>,
-    //     &["1", "2", "3"],
-    //     4
-    // );
+    compile!(
+        main_rev_for_loop,
+        main_rev_for_loop,
+        None::<&str>,
+        &["1", "2", "3"],
+        4
+    );
 
-    // compile!(
-    //     main_rev_for_loop_opt,
-    //     main_rev_for_loop,
-    //     Some("opt"),
-    //     &["1", "2", "3"],
-    //     4
-    // );
+    compile!(
+        main_rev_for_loop_opt,
+        main_rev_for_loop,
+        Some("opt"),
+        &["1", "2", "3"],
+        4
+    );
 
     compile!(main_nested_call, main_nested_call, None::<&str>, &[], 5);
 
