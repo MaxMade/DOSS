@@ -1937,13 +1937,13 @@ mod obj {
         0
     );
 
-    // compile!(intrinsic_clz, intrinsic_clz, None::<&str>, &[], 0);
+    compile!(intrinsic_clz, intrinsic_clz, None::<&str>, &[], 0);
 
-    // compile!(intrinsic_clz_opt, intrinsic_clz, Some("opt"), &[], 0);
+    compile!(intrinsic_clz_opt, intrinsic_clz, Some("opt"), &[], 0);
 
-    // compile!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
+    compile!(intrinsic_ffs, intrinsic_ffs, None::<&str>, &[], 0);
 
-    // compile!(intrinsic_ffs_opt, intrinsic_ffs, Some("opt"), &[], 0);
+    compile!(intrinsic_ffs_opt, intrinsic_ffs, Some("opt"), &[], 0);
 
     // compile!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
     compile!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
