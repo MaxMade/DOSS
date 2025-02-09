@@ -632,14 +632,20 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 RelocationType::Symbol(target) => match symbol_map.get(target) {
                     Some(target) => *target,
                     None => {
+                        let target = compiler.symbols.get_by_id(*target);
+
                         let addend = isize::try_from(relocation.get_offset()).unwrap()
                             - isize::try_from(relocation.get_instruction_len()).unwrap();
+
+                        let info = match target.external() {
+                            true => ELF64Rela::R_X86_64_PLT32,
+                            false => ELF64Rela::R_X86_64_PC32,
+                        };
                         let elf64rela = ELF64Rela {
                             r_offset: offset as _,
-                            r_info: ELF64Rela::R_X86_64_PC32,
+                            r_info: info as _,
                             r_addend: addend as _,
                         };
-                        let target = compiler.symbols.get_by_id(*target);
                         elf.add_text_relocation(&target, elf64rela);
                         return true;
                     }
