@@ -125,9 +125,7 @@ pub struct ELF64Sym {
 }
 const ELF64_STB_LOCAL: u8 = 0x00; // Local symbol
 const ELF64_STB_GLOBAL: u8 = 0x01; // Global symbol
-const ELF64_STB_WEAK: u8 = 0x02; // Weak symbol
-                                 //
-const ELF64_STT_NOTYPE: u8 = 0x00; // Symbol is associated with no type
+                                   //
 const ELF64_STT_OBJECT: u8 = 0x01; // Symbol is a data object
 const ELF64_STT_FUNC: u8 = 0x02; // Symbol is a code object
                                  //
@@ -136,8 +134,6 @@ const ELF64_STI_GLOBAL_OBJECT: u8 = (ELF64_STB_GLOBAL << 4) | ELF64_STT_OBJECT;
 
 const ELF64_STI_LOCAL_FUNC: u8 = (ELF64_STB_LOCAL << 4) | ELF64_STT_FUNC;
 const ELF64_STI_GLOBAL_FUNC: u8 = (ELF64_STB_GLOBAL << 4) | ELF64_STT_FUNC;
-
-const ELF64_STI_WEAK_NOTYPE: u8 = (ELF64_STB_WEAK << 4) | ELF64_STT_NOTYPE;
 
 const ELF64_SYM_NULL: ELF64Sym = ELF64Sym {
     st_name: 0,
@@ -166,6 +162,9 @@ impl ELF64Rela {
 
     /// 32-bit pc-relative relocation.
     pub const R_X86_64_PC32: u64 = 0x2;
+
+    /// 32-bit PLT relocation.
+    pub const R_X86_64_PLT32: u64 = 0x4;
 
     const IDX_SHIFT: u64 = 32;
 }
@@ -571,7 +570,7 @@ impl ELF {
     }
 
     /// Serialize [`ELF`]
-    pub fn serialize(&mut self, weaken: bool) -> Buffer {
+    pub fn serialize(&mut self) -> Buffer {
         // Sort symbol table:
         // 1) Undef
         // 2) Local
@@ -625,23 +624,6 @@ impl ELF {
             let address = symbol.st_value;
             let base = self.section_header_table[symbol.st_shndx as usize].sh_addr;
             symbol.st_value = address.saturating_sub(base);
-        }
-
-        // Weaken relocations
-        //
-        // TODO: Is this necessary for relocatable objects?
-        if weaken {
-            for symbol in self.symbol_table.iter_mut().skip(1) {
-                if symbol.st_info == ELF64_STI_LOCAL_FUNC {
-                    symbol.st_info = ELF64_STI_GLOBAL_FUNC;
-                } else if symbol.st_info == ELF64_STI_LOCAL_OBJECT {
-                    symbol.st_info = ELF64_STI_GLOBAL_OBJECT;
-                } else if symbol.st_info == ELF64_STI_GLOBAL_FUNC && symbol.st_shndx == 0 {
-                    symbol.st_info = ELF64_STI_WEAK_NOTYPE;
-                } else if symbol.st_info == ELF64_STI_GLOBAL_OBJECT && symbol.st_shndx == 0 {
-                    symbol.st_info = ELF64_STI_WEAK_NOTYPE;
-                }
-            }
         }
 
         // Fix r_info of ELF64Rela
@@ -712,22 +694,25 @@ impl ELF {
             match section_header.sh_type {
                 0 => { /* Nothing to do here! */ }
                 ELF64_SHT_SYMTAB => {
-                    let mut sh_info = 0;
-                    for (i, symbol) in self.symbol_table.iter().enumerate().rev() {
-                        if symbol.st_info == ELF64_STI_WEAK_NOTYPE {
-                            continue;
-                        }
+                    let mut sh_info = 1;
 
-                        let local = symbol.st_info != ELF64_STI_GLOBAL_OBJECT
-                            && symbol.st_info != ELF64_STI_GLOBAL_FUNC;
-                        let undefinded = symbol.st_shndx == 0;
-
-                        if local || undefinded {
-                            sh_info = i;
+                    let mut symbols = self.symbol_table.iter().enumerate().peekable();
+                    symbols.next();
+                    while let Some((_, curr)) = symbols.next() {
+                        if curr.st_info != ELF64_STI_LOCAL_OBJECT
+                            && curr.st_info != ELF64_STI_LOCAL_FUNC
+                        {
                             break;
                         }
+                        if let Some((i, next)) = symbols.peek() {
+                            if next.st_info != ELF64_STI_LOCAL_OBJECT
+                                && next.st_info != ELF64_STI_LOCAL_FUNC
+                            {
+                                sh_info = *i;
+                                break;
+                            }
+                        }
                     }
-                    sh_info += 1;
 
                     section_header.sh_info = sh_info as _;
                     section_header.sh_offset = offset_symtab as _;

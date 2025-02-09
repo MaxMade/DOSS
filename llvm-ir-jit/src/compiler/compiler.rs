@@ -444,7 +444,7 @@ impl<'a> Compiler<'a> {
         //
         // Write resulting ELF to file
         //
-        let buffer = elf.serialize(true);
+        let buffer = elf.serialize();
         if let Err(error) = file.write_all(buffer.as_slice()) {
             log::error!("Unable to write ELF to file: {}", error);
             return Err(CompilerError::IO(error));
