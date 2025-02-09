@@ -11,8 +11,8 @@ use core::ptr::NonNull;
 
 use alloc::vec::Vec;
 
-use crate::debug::elf::Section;
-use crate::debug::elf::ELF;
+use crate::compiler::elf::Section;
+use crate::compiler::elf::ELF;
 use crate::utils::buffer::Buffer;
 
 #[allow(dead_code)]

@@ -13,7 +13,7 @@ use std::{
 
 #[cfg(feature = "std")]
 use crate::{
-    debug::elf::ELF, jit::assembler::AOTAssembler, passes::transformations::assembly::AssemblyPass,
+    compiler::elf::ELF, jit::assembler::AOTAssembler, passes::transformations::assembly::AssemblyPass,
 };
 
 use core::error::Error;
