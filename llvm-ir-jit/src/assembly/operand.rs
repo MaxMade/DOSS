@@ -889,6 +889,11 @@ impl Memory {
             displacement: Some(Self::fixup_displacement(displacement)),
         }
     }
+
+    /// Resize memory operand.
+    pub fn resize(&mut self, size: usize) {
+        self.size = size;
+    }
 }
 
 impl Display for Memory {
