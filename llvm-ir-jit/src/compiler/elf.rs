@@ -572,21 +572,10 @@ impl ELF {
     /// Serialize [`ELF`]
     pub fn serialize(&mut self) -> Buffer {
         // Sort symbol table:
-        // 1) Undef
-        // 2) Local
+        // 1) Local
+        // 2) Undef
         // 3) Global
         let cmp = |symbol_a: &ELF64Sym, symbol_b: &ELF64Sym| -> Ordering {
-            // Check for undefined symbols
-            let undefined_a = symbol_a.st_shndx == 0;
-            let undefined_b = symbol_b.st_shndx == 0;
-
-            match (undefined_a, undefined_b) {
-                (false, true) => return Ordering::Less,
-                (true, false) => return Ordering::Greater,
-                (false, false) => { /* Nothing to do here! */ }
-                (true, true) => { /* Nothing to do here! */ }
-            }
-
             // Check for local symbols
             let local_a = symbol_a.st_info != ELF64_STI_GLOBAL_OBJECT
                 && symbol_a.st_info != ELF64_STI_GLOBAL_FUNC;
@@ -594,6 +583,17 @@ impl ELF {
                 && symbol_b.st_info != ELF64_STI_GLOBAL_FUNC;
 
             match (local_a, local_b) {
+                (false, true) => return Ordering::Less,
+                (true, false) => return Ordering::Greater,
+                (false, false) => { /* Nothing to do here! */ }
+                (true, true) => { /* Nothing to do here! */ }
+            }
+
+            // Check for undefined symbols
+            let undefined_a = symbol_a.st_shndx == 0;
+            let undefined_b = symbol_b.st_shndx == 0;
+
+            match (undefined_a, undefined_b) {
                 (false, true) => return Ordering::Less,
                 (true, false) => return Ordering::Greater,
                 (false, false) => { /* Nothing to do here! */ }
