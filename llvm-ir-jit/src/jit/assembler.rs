@@ -498,7 +498,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
 
     /// Assemble all [`GlobalVariable`]s and add them to the [`ELF`].
     pub fn assemble_global_variables<'b, Iter: Iterator<Item = &'b GlobalVariable>>(
-        _: &'b Compiler,
+        compiler: &'b Compiler,
         global_vars: Iter,
         elf: &mut ELF,
     ) {
@@ -560,24 +560,107 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             symbol_map.insert(global_var.id(), start);
         }
 
+        const DATA_IDX: usize = 0;
+        const BSS_IDX: usize = 1;
+        const RODATA_IDX: usize = 2;
         let mut states = [state_data, state_bss, state_rodata];
-
         let mut symbol_map = [symbol_map_data, symbol_map_bss, symbol_map_rodata];
 
-        for (state, _symbol_map) in states.iter_mut().zip(symbol_map.iter_mut()) {
-            state.try_resolve(|_state, _relocation| {
-                todo!();
+        for (i, (state, symbol_map)) in states.iter_mut().zip(symbol_map.iter_mut()).enumerate() {
+            state.try_resolve(|state, relocation| {
+                assert!(relocation.get_instruction_offset() == 0);
+                assert!(relocation.get_instruction_len() == 0);
+                let offset = relocation.get_offset();
+
+                let value = match relocation.get_ty() {
+                    RelocationType::Label(label) => panic!(
+                        "Unsupported reference in initializer of global variable: {}",
+                        label
+                    ),
+                    RelocationType::Symbol(target) => match symbol_map.get(target) {
+                        Some(target) => *target,
+                        None => {
+                            let target = compiler.symbols.get_by_id(*target);
+
+                            let addend = isize::try_from(relocation.get_offset()).unwrap()
+                                - isize::try_from(relocation.get_instruction_len()).unwrap();
+
+                            let info = match target.external() {
+                                true => ELF64Rela::R_X86_64_PLT32,
+                                false => ELF64Rela::R_X86_64_PC32,
+                            };
+                            let elf64rela = ELF64Rela {
+                                r_offset: offset as _,
+                                r_info: info as _,
+                                r_addend: addend as _,
+                            };
+
+                            match i {
+                                DATA_IDX => elf.add_data_relocation(&target, elf64rela),
+                                BSS_IDX => elf.add_bss_relocation(&target, elf64rela),
+                                RODATA_IDX => elf.add_rodata_relocation(&target, elf64rela),
+                                _ => panic!(),
+                            };
+                            return true;
+                        }
+                    },
+                };
+
+                match relocation.get_width() {
+                    RelocationWidth::Byte => match i8::try_from(value) {
+                        Ok(value) => {
+                            state.buffer_mut()[offset..offset + 1]
+                                .copy_from_slice(&value.to_le_bytes());
+                        }
+                        Err(_) => {
+                            let error = AssemblerError::InvalidRelocation;
+                            panic!("Invalid width for relocation {}: {}", relocation, error);
+                        }
+                    },
+                    RelocationWidth::HalfWord => match i16::try_from(value) {
+                        Ok(value) => {
+                            state.buffer_mut()[offset..offset + 2]
+                                .copy_from_slice(&value.to_le_bytes());
+                        }
+                        Err(_) => {
+                            let error = AssemblerError::InvalidRelocation;
+                            panic!("Invalid width for relocation {}: {}", relocation, error);
+                        }
+                    },
+                    RelocationWidth::Word => match i32::try_from(value) {
+                        Ok(value) => {
+                            state.buffer_mut()[offset..offset + 4]
+                                .copy_from_slice(&value.to_le_bytes());
+                        }
+                        Err(_) => {
+                            let error = AssemblerError::InvalidRelocation;
+                            panic!("Invalid width for relocation {}: {}", relocation, error);
+                        }
+                    },
+                    RelocationWidth::Quad => match i64::try_from(value) {
+                        Ok(value) => {
+                            state.buffer_mut()[offset..offset + 8]
+                                .copy_from_slice(&value.to_le_bytes());
+                        }
+                        Err(_) => {
+                            let error = AssemblerError::InvalidRelocation;
+                            panic!("Invalid width for relocation {}: {}", relocation, error);
+                        }
+                    },
+                }
+
+                true
             });
         }
 
         // Add .data section
-        elf.add_data_section(states[0].buffer());
+        elf.add_data_section(states[DATA_IDX].buffer());
 
         // Add .bss section
-        elf.add_bss_section(states[1].buffer());
+        elf.add_bss_section(states[BSS_IDX].buffer());
 
         // Add .rodata section
-        elf.add_rodata_section(states[2].buffer());
+        elf.add_rodata_section(states[RODATA_IDX].buffer());
     }
 
     /// Assemble [`Function`] and add it to the [`ELF`].
