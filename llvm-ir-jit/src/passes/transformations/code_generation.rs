@@ -928,12 +928,12 @@ impl Pass for CodeGenerationPass {
             for (i, asm_src) in asm_registers.into_iter().enumerate() {
                 let asm_dst = match asm_reg_save {
                     AsmMemory {
-                        size,
                         base: Some(base),
                         symbol: None,
                         index: None,
                         scale: _,
                         displacement: Some(displacement),
+                        ..
                     } => {
                         let displacement = match displacement {
                             AsmImmediate::Immediate8(immediate) => {
@@ -949,7 +949,11 @@ impl Pass for CodeGenerationPass {
                                 AsmImmediate::Immediate64(immediate + 8 * i as i64)
                             }
                         };
-                        AsmOperand::Memory(AsmMemory::base_displacement(size, base, displacement))
+                        AsmOperand::Memory(AsmMemory::base_displacement(
+                            asm_src.size(),
+                            base,
+                            displacement,
+                        ))
                     }
                     _ => panic!(),
                 };
@@ -971,16 +975,16 @@ impl Pass for CodeGenerationPass {
             (lir_virt_reg_iter.next(), lir_phys_reg_iter.next())
         {
             if let Some(lir_phys_reg) = lir_phys_reg {
-                let asm_src = AsmOperand::Memory(AsmMemory::base_displacement(
-                    8,
-                    AsmRegister::RSP,
-                    AsmImmediate::Immediate64(stack_frame_size as i64 + 16 + i * 8),
-                ));
                 let asm_dst = Self::assemble_lir_operand(
                     &mut state,
                     compiler_state,
                     &LirOperand::PhysicalRegister(*lir_phys_reg),
                 );
+                let asm_src = AsmOperand::Memory(AsmMemory::base_displacement(
+                    asm_dst.size(),
+                    AsmRegister::RSP,
+                    AsmImmediate::Immediate64(stack_frame_size as i64 + 16 + i * 8),
+                ));
                 let asm_mov = AsmInstruction::Mov(AsmMov::new(asm_src, asm_dst));
                 asm_basic_block.append_instruction(asm_mov);
             }
@@ -1403,7 +1407,8 @@ impl Pass for CodeGenerationPass {
                                 asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
                             }
-                            (AsmOperand::Immediate(src), AsmOperand::Memory(dst)) => {
+                            (AsmOperand::Immediate(src), AsmOperand::Memory(mut dst)) => {
+                                dst.resize(src.size());
                                 let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Immediate(src),
                                     AsmOperand::Memory(dst),
@@ -1419,7 +1424,8 @@ impl Pass for CodeGenerationPass {
                                 asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
                             }
-                            (AsmOperand::Register(src), AsmOperand::Memory(dst)) => {
+                            (AsmOperand::Register(src), AsmOperand::Memory(mut dst)) => {
+                                dst.resize(src.size());
                                 let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Register(src),
                                     AsmOperand::Memory(dst),
@@ -1427,7 +1433,8 @@ impl Pass for CodeGenerationPass {
                                 asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);
                             }
-                            (AsmOperand::Memory(src), AsmOperand::Register(dst)) => {
+                            (AsmOperand::Memory(mut src), AsmOperand::Register(dst)) => {
+                                src.resize(dst.size());
                                 let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Memory(src),
                                     AsmOperand::Register(dst),
@@ -1451,10 +1458,11 @@ impl Pass for CodeGenerationPass {
                                 AsmOperand::Memory(dst),
                             ) => {
                                 log::warn!("Assume storing address of local variable to other local variable!");
-
+                                let mut tmp = dst.clone();
+                                tmp.resize(base.size());
                                 let mut asm_mov = AsmInstruction::Mov(AsmMov::new(
                                     AsmOperand::Register(base),
-                                    AsmOperand::Memory(dst.clone()),
+                                    AsmOperand::Memory(tmp),
                                 ));
                                 asm_mov.set_debug_loc(lir_instruction.get_debug_loc().cloned());
                                 asm_basic_block.append_instruction(asm_mov);

@@ -10,6 +10,11 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
 use alloc::rc::Weak;
+use zydis::ffi::OperandMemory as ZydisMemory;
+use zydis::EncoderOperand as ZydisOperand;
+use zydis::EncoderRequest as ZydisEncoderRequest;
+use zydis::Mnemonic as ZydisMnemonic;
+use zydis::Register as ZydisRegister;
 
 use crate::arch::arch;
 use crate::assembly::add::Add;
@@ -62,23 +67,18 @@ use crate::assembly::xadd::XAdd;
 use crate::assembly::xchg::XChg;
 use crate::assembly::xor::Xor;
 use crate::compiler::compiler::Compiler;
-use crate::compiler::symbol::SymbolID;
-use crate::compiler::symbol::SymbolType;
 use crate::compiler::elf::ELF64Rela;
 use crate::compiler::elf::Section;
 use crate::compiler::elf::ELF;
+use crate::compiler::symbol::SymbolID;
+use crate::compiler::symbol::SymbolType;
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::gfp::Entry;
 use crate::jit::jit::JIT;
 use crate::jit::nop_allocator::NOPAllocator;
-use crate::jit::operand::Mod;
-use crate::jit::operand::ModRM;
-use crate::jit::operand::Reg;
-use crate::jit::operand::SIB;
 use crate::jit::prefix::Prefix;
-use crate::jit::prefix::REX;
 use crate::jit::relocation::Relocation;
 use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
@@ -728,7 +728,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     Instruction::Int0(_) => todo!(),
                     Instruction::Int1(_) => todo!(),
                     Instruction::Int3(int3) => Self::assemble_int3(state, function, int3),
-                    Instruction::Lea(lea) => Self::assemble_lea(state, function, lea),
+                    Instruction::Lea(lea) => Self::assemble_lea(state, function, lea), // TOOO
                     Instruction::MFence(fence) => Self::assemble_mfence(state, function, fence),
                     Instruction::Mov(mov) => Self::assemble_mov(state, function, mov),
                     Instruction::MovSX(movsx) => Self::assemble_movsx(state, function, movsx),
@@ -807,3017 +807,933 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         }
     }
 
-    fn assemble_register(
-        register: &Register,
-        is_modrm_reg: bool,
-        is_sib_index: bool,
-        is_modrm_rm_sib_base: bool,
-    ) -> (Reg, Option<REX>, Option<Prefix>) {
+    fn assemble_register(_: &mut State, register: &Register) -> ZydisRegister {
         match register {
-            Register::RAX => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RBX => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RCX => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RDX => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RDI => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RSI => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RBP => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RSP => (
-                Reg::RspR12,
-                Some(REX {
-                    w: true,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R8 => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R9 => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R10 => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R11 => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R12 => (
-                Reg::RspR12,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R13 => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R14 => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R15 => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: true,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::RIP => panic!("Unable to directly address {}", register),
-            Register::RFLAGS => panic!("Unable to directly address {}", register),
-            Register::EAX => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::EBX => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::ECX => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::EDX => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::EDI => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::ESI => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::EBP => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::ESP => (
-                Reg::RspR12,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R8D => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R9D => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R10D => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R11D => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R12D => (
-                Reg::RspR12,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R13D => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R14D => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R15D => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::EIP => panic!("Unable to directly address {}", register),
-            Register::EFLAGS => panic!("Unable to directly address {}", register),
-            Register::AX => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::BX => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::CX => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::DX => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::DI => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::SI => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::BP => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::SP => (
-                Reg::RspR12,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R8W => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R9W => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R10W => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R11W => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R12W => (
-                Reg::RspR12,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R13W => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R14W => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::R15W => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                Some(Prefix::OperandSizeOverwrite),
-            ),
-            Register::IP => panic!("Unable to directly address {}", register),
-            Register::FLAGS => panic!("Unable to directly address {}", register),
-            Register::AH => todo!(),
-            Register::BH => todo!(),
-            Register::CH => todo!(),
-            Register::DH => todo!(),
-            Register::AL => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::BL => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::CL => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::DL => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::SIL => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::DIL => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: false,
-                    r: false && is_modrm_reg,
-                    x: false && is_sib_index,
-                    b: false && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::BPL => todo!(),
-            Register::SPL => todo!(),
-            Register::R8B => (
-                Reg::RaxR8,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R9B => (
-                Reg::RcxR9,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R10B => (
-                Reg::RdxR10,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R11B => (
-                Reg::RbxR11,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R12B => (
-                Reg::RspR12,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R13B => (
-                Reg::RbpR13,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R14B => (
-                Reg::RsiR14,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
-            Register::R15B => (
-                Reg::RdiR15,
-                Some(REX {
-                    w: false,
-                    r: true && is_modrm_reg,
-                    x: true && is_sib_index,
-                    b: true && is_modrm_rm_sib_base,
-                }),
-                None,
-            ),
+            Register::RAX => ZydisRegister::RAX,
+            Register::RBX => ZydisRegister::RBX,
+            Register::RCX => ZydisRegister::RCX,
+            Register::RDX => ZydisRegister::RDX,
+            Register::RDI => ZydisRegister::RDI,
+            Register::RSI => ZydisRegister::RSI,
+            Register::RBP => ZydisRegister::RBP,
+            Register::RSP => ZydisRegister::RSP,
+            Register::R8 => ZydisRegister::R8,
+            Register::R9 => ZydisRegister::R9,
+            Register::R10 => ZydisRegister::R10,
+            Register::R11 => ZydisRegister::R11,
+            Register::R12 => ZydisRegister::R12,
+            Register::R13 => ZydisRegister::R13,
+            Register::R14 => ZydisRegister::R14,
+            Register::R15 => ZydisRegister::R15,
+            Register::RIP => ZydisRegister::RIP,
+            Register::RFLAGS => ZydisRegister::RFLAGS,
+            Register::EAX => ZydisRegister::EAX,
+            Register::EBX => ZydisRegister::EBX,
+            Register::ECX => ZydisRegister::ECX,
+            Register::EDX => ZydisRegister::EDX,
+            Register::EDI => ZydisRegister::EDI,
+            Register::ESI => ZydisRegister::ESI,
+            Register::EBP => ZydisRegister::EBP,
+            Register::ESP => ZydisRegister::ESP,
+            Register::R8D => ZydisRegister::R8D,
+            Register::R9D => ZydisRegister::R9D,
+            Register::R10D => ZydisRegister::R10D,
+            Register::R11D => ZydisRegister::R11D,
+            Register::R12D => ZydisRegister::R12D,
+            Register::R13D => ZydisRegister::R13D,
+            Register::R14D => ZydisRegister::R14D,
+            Register::R15D => ZydisRegister::R15D,
+            Register::EIP => ZydisRegister::EIP,
+            Register::EFLAGS => ZydisRegister::EFLAGS,
+            Register::AX => ZydisRegister::AX,
+            Register::BX => ZydisRegister::BX,
+            Register::CX => ZydisRegister::CX,
+            Register::DX => ZydisRegister::DX,
+            Register::DI => ZydisRegister::DI,
+            Register::SI => ZydisRegister::SI,
+            Register::BP => ZydisRegister::BP,
+            Register::SP => ZydisRegister::SP,
+            Register::R8W => ZydisRegister::R8W,
+            Register::R9W => ZydisRegister::R9W,
+            Register::R10W => ZydisRegister::R10W,
+            Register::R11W => ZydisRegister::R11W,
+            Register::R12W => ZydisRegister::R12W,
+            Register::R13W => ZydisRegister::R13W,
+            Register::R14W => ZydisRegister::R14W,
+            Register::R15W => ZydisRegister::R15W,
+            Register::IP => ZydisRegister::IP,
+            Register::FLAGS => ZydisRegister::FLAGS,
+            Register::AH => ZydisRegister::AH,
+            Register::BH => ZydisRegister::BH,
+            Register::CH => ZydisRegister::CH,
+            Register::DH => ZydisRegister::DH,
+            Register::AL => ZydisRegister::AL,
+            Register::BL => ZydisRegister::BL,
+            Register::CL => ZydisRegister::CL,
+            Register::DL => ZydisRegister::DL,
+            Register::SIL => ZydisRegister::SIL,
+            Register::DIL => ZydisRegister::DIL,
+            Register::BPL => ZydisRegister::BPL,
+            Register::SPL => ZydisRegister::SPL,
+            Register::R8B => ZydisRegister::R8B,
+            Register::R9B => ZydisRegister::R9B,
+            Register::R10B => ZydisRegister::R10B,
+            Register::R11B => ZydisRegister::R11B,
+            Register::R12B => ZydisRegister::R12B,
+            Register::R13B => ZydisRegister::R13B,
+            Register::R14B => ZydisRegister::R14B,
+            Register::R15B => ZydisRegister::R15B,
         }
     }
 
-    fn assemble_memory(
-        memory: &Memory,
-        reg: u8,
-    ) -> (
-        Option<REX>,
-        Option<Prefix>,
-        ModRM,
-        Option<SIB>,
-        Option<Immediate>,
-    ) {
-        // XXX: Symbols and their associated relocation must be handled by each instruction
-        // individually
-        if let Some(_) = &memory.symbol {
-            panic!("Symbols and their associated relocation must be handled by each instruction individually");
-        }
-
-        match (
-            &memory.base,
-            &memory.index,
-            &memory.scale,
-            &memory.displacement,
-        ) {
-            (None, None, _, None) => todo!(),
-            (None, None, _, Some(_)) => todo!(),
-            (None, Some(_), None, None) => todo!(),
-            (None, Some(_), None, Some(_)) => todo!(),
-            (None, Some(_), Some(_), None) => todo!(),
-            (None, Some(_), Some(_), Some(_)) => todo!(),
-            (Some(base), None, _, None) => {
-                // XXX: Currently only 8-byte registers are supported as base
-                assert!(base.size() == 8);
-
-                let mut mode = Mod::Indirect;
-
-                let (rm, rex, prefix) = Self::assemble_register(base, false, false, true);
-                let rex = match rex {
-                    Some(rex) => Some(REX {
-                        w: false,
-                        r: rex.r,
-                        x: rex.x,
-                        b: rex.b,
-                    }),
-                    None => None,
-                };
-
-                // Check if SIB byte is required!
-                let mut sib = None;
-                if rm as u8 == 0b100 {
-                    let ss = 0b00;
-                    let index = 0b100;
-                    sib = Some(SIB::new(ss, index, rm as u8));
-                }
-
-                // Handle special case: RIP-relative addressing
-                let mut displacement = None;
-                if rm as u8 == 0b101 {
-                    mode = Mod::IndirectDisplacement8;
-                    displacement = Some(Immediate::Immediate8(0));
-                }
-
-                // Combine RegRM byte
-                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
-
-                return (rex, prefix, modrm, sib, displacement);
-            }
-            (Some(base), None, _, Some(displacement)) => {
-                // XXX: Currently only 8-byte registers are supported as base
-                assert!(base.size() == 8);
-
-                let mode = match displacement {
-                    Immediate::Immediate8(_) => Mod::IndirectDisplacement8,
-                    Immediate::Immediate32(_) => Mod::IndirectDisplacement32,
-                    _ => panic!("Unsupported displacement {:?}", displacement),
-                };
-                let (rm, rex, prefix) = Self::assemble_register(base, false, false, true);
-                let rex = match rex {
-                    Some(rex) => Some(REX {
-                        w: false,
-                        r: rex.r,
-                        x: rex.x,
-                        b: rex.b,
-                    }),
-                    None => None,
-                };
-
-                // Check if SIB byte is required!
-                let mut sib = None;
-                if rm as u8 == 0b100 {
-                    let ss = 0b00;
-                    let index = 0b100;
-                    sib = Some(SIB::new(ss, index, rm as u8));
-                }
-
-                // Combine RegRM byte
-                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
-
-                return (rex, prefix, modrm, sib, Some(*displacement));
-            }
-            (Some(_), Some(_), None, None) => todo!(),
-            (Some(_), Some(_), None, Some(_)) => todo!(),
-            (Some(_), Some(_), Some(_), None) => todo!(),
-            (Some(base), Some(index), Some(scale), Some(displacement)) => {
-                // XXX: Currently only 8-byte registers are supported as base
-                assert!(base.size() == 8);
-
-                let mode = match displacement {
-                    Immediate::Immediate8(_) => Mod::IndirectDisplacement8,
-                    Immediate::Immediate32(_) => Mod::IndirectDisplacement32,
-                    _ => panic!("Unsupported displacement {:?}", displacement),
-                };
-
-                let rm = 0b100; // Use SIB byte
-
-                let (reg_base, rex_base, prefix_base) =
-                    Self::assemble_register(base, false, false, true);
-                let rex_base = match rex_base {
-                    Some(rex) => Some(REX {
-                        w: false,
-                        r: rex.r,
-                        x: rex.x,
-                        b: rex.b,
-                    }),
-                    None => None,
-                };
-
-                let (reg_index, rex_index, prefix_index) =
-                    Self::assemble_register(index, false, true, false);
-                let rex_index = match rex_index {
-                    Some(rex) => Some(REX {
-                        w: false,
-                        r: rex.r,
-                        x: rex.x,
-                        b: rex.b,
-                    }),
-                    None => None,
-                };
-
-                let scale = match scale {
-                    Scale::Scale1 => 0b00,
-                    Scale::Scale2 => 0b01,
-                    Scale::Scale4 => 0b10,
-                    Scale::Scale8 => 0b11,
-                };
-
-                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
-
-                // Combine REX byte
-                let rex = match (rex_base, rex_index) {
-                    (None, None) => None,
-                    (None, Some(rex)) | (Some(rex), None) => Some(rex),
-                    (Some(rex_base), Some(rex_index)) => Some(REX::merge(rex_base, rex_index)),
-                };
-
-                // Combine prefix byte
-                let prefix = match (prefix_base, prefix_index) {
-                    (None, None) => None,
-                    (Some(prefix_base), Some(prefix_index)) => {
-                        assert!(prefix_base == prefix_index);
-                        Some(prefix_base)
-                    }
-                    _ => panic!(),
-                };
-
-                return (
-                    rex,
-                    prefix,
-                    modrm,
-                    Some(SIB::new(scale, reg_index as u8, reg_base as u8)),
-                    Some(*displacement),
-                );
-            }
-        };
-    }
-
-    fn assemble_binary_operands(
-        src: &Operand,
-        dst: &Operand,
-        opcode: Option<u8>,
-    ) -> (
-        Option<REX>,
-        Option<Prefix>,
-        ModRM,
-        Option<SIB>,
-        Option<Immediate>, /* displacement */
-        Option<Immediate>, /* immediate */
-    ) {
-        match (src, dst) {
-            (Operand::Register(src), Operand::Register(dst)) => {
-                // Combine RegRM byte
-                let mode = Mod::Direct;
-                let (reg, src_rex, src_prefix) = Self::assemble_register(src, true, false, false);
-                let (rm, dst_rex, dst_prefix) = Self::assemble_register(dst, false, false, true);
-                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
-
-                // Combine REX byte
-                let rex = match (src_rex, dst_rex) {
-                    (None, None) => None,
-                    (None, Some(rex)) | (Some(rex), None) => Some(rex),
-                    (Some(src_rex), Some(dst_rex)) => Some(REX::merge(src_rex, dst_rex)),
-                };
-
-                let prefix = match (src_prefix, dst_prefix) {
-                    (None, None) => None,
-                    (Some(_), None) | (None, Some(_)) => {
-                        // XXX: Only used by sign extending instructions, can be ignored
-                        None
-                    }
-                    (Some(src_prefix), Some(dst_prefix)) => {
-                        assert!(src_prefix == dst_prefix);
-                        Some(src_prefix)
-                    }
-                };
-
-                (rex, prefix, modrm, None, None, None)
-            }
-
-            (Operand::Memory(mem), Operand::Immediate(imm))
-            | (Operand::Immediate(imm), Operand::Memory(mem)) => {
-                let (rex_mem, prefix_mem, modrm, sib, displacement) =
-                    Self::assemble_memory(mem, opcode.unwrap());
-
-                // Calculate REX/PREFIX based on immediate src
-                let (rex_imm, prefix_imm) = match imm {
-                    Immediate::Immediate8(_) => (None, Some(Prefix::OperandSizeOverwrite)),
-                    Immediate::Immediate16(_) => (None, Some(Prefix::OperandSizeOverwrite)),
-                    Immediate::Immediate32(_) => (None, None),
-                    Immediate::Immediate64(_) => (
-                        Some(REX {
-                            w: true,
-                            r: false,
-                            x: false,
-                            b: false,
-                        }),
-                        Some(Prefix::OperandSizeOverwrite),
-                    ),
-                };
-
-                let rex = match (rex_mem, rex_imm) {
-                    (None, None) => None,
-                    (None, Some(rex_imm)) => Some(rex_imm),
-                    (Some(rex_mem), None) => Some(rex_mem),
-                    (Some(rex_mem), Some(rex_imm)) => Some(REX::merge(rex_mem, rex_imm)),
-                };
-
-                let prefix = match (prefix_mem, prefix_imm) {
-                    (None, None) => None,
-                    (None, Some(prefix_imm)) => Some(prefix_imm),
-                    (Some(prefix_mem), None) => Some(prefix_mem),
-                    (Some(prefix_mem), Some(prefix_imm)) => {
-                        assert!(prefix_mem == prefix_imm);
-                        Some(prefix_mem)
-                    }
-                };
-
-                (rex, prefix, modrm, sib, displacement, Some(*imm))
-            }
-
-            (Operand::Immediate(imm), Operand::Register(reg))
-            | (Operand::Register(reg), Operand::Immediate(imm)) => {
-                // Combine RegRM byte
-                let mode = Mod::Direct;
-                let (rm, rex, prefix) = Self::assemble_register(reg, false, false, true);
-                let reg = opcode.unwrap();
-                let modrm = ModRM::new(mode as u8, reg as u8, rm as u8);
-
-                (rex, prefix, modrm, None, None, Some(*imm))
-            }
-
-            (Operand::Register(reg), Operand::Memory(mem))
-            | (Operand::Memory(mem), Operand::Register(reg)) => {
-                // Calculate REX/PREFIX based on source register
-                let (reg, rex_reg, prefix_reg) = Self::assemble_register(reg, true, false, false);
-
-                let (rex_mem, prefix_mem, modrm, sib, displacement) =
-                    Self::assemble_memory(mem, reg as u8);
-
-                let rex = match (rex_mem, rex_reg) {
-                    (None, None) => None,
-                    (None, Some(rex_reg)) => Some(rex_reg),
-                    (Some(rex_mem), None) => Some(rex_mem),
-                    (Some(rex_mem), Some(rex_reg)) => Some(REX::merge(rex_mem, rex_reg)),
-                };
-
-                let prefix = match (prefix_mem, prefix_reg) {
-                    (None, None) => None,
-                    (None, Some(prefix_reg)) => Some(prefix_reg),
-                    (Some(prefix_mem), None) => Some(prefix_mem),
-                    (Some(prefix_mem), Some(prefix_reg)) => {
-                        assert!(prefix_mem == prefix_reg);
-                        Some(prefix_mem)
-                    }
-                };
-
-                (rex, prefix, modrm, sib, displacement, None)
-            }
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for binary instruction",
-                src, dst
-            ),
+    fn assemble_immediate(_: &mut State, immediate: &Immediate) -> ZydisOperand {
+        match immediate {
+            Immediate::Immediate8(immediate) => ZydisOperand::from(*immediate),
+            Immediate::Immediate16(immediate) => ZydisOperand::from(*immediate),
+            Immediate::Immediate32(immediate) => ZydisOperand::from(*immediate),
+            Immediate::Immediate64(immediate) => ZydisOperand::from(*immediate),
         }
     }
 
-    fn assemble_push(state: &mut State, function: &Function, push: &Push) {
-        let _ = function;
-
-        match push.get_src().unwrap() {
-            Operand::Register(register) => {
-                // Resolve register
-                let (reg, rex, prefix) = Self::assemble_register(register, false, false, true);
-
-                // Write prefix (if necessary)
-                if matches!(rex, Some(rex) if rex.b) {
-                    state.buffer_add(&[0x41]);
-                }
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write opcode
-                let opcode = 0x50 + reg as u8;
-                state.buffer_add(&[opcode]);
-            }
-            Operand::Immediate(Immediate::Immediate8(immediate)) => {
-                state.buffer_add(&[0x6A]);
-                state.buffer_add(&immediate.to_le_bytes());
-            }
-            Operand::Immediate(Immediate::Immediate16(immediate)) => {
-                state.buffer_add(&[0x68]);
-                state.buffer_add(&immediate.to_le_bytes());
-            }
-            Operand::Immediate(Immediate::Immediate32(immediate)) => {
-                state.buffer_add(&[0x68]);
-                state.buffer_add(&immediate.to_le_bytes());
-            }
-            Operand::Immediate(Immediate::Immediate64(immediate)) => {
-                let immediate = i32::try_from(*immediate).unwrap();
-                state.buffer_add(&[0x68]);
-                state.buffer_add(&immediate.to_le_bytes());
-            }
-            Operand::Memory(_) => todo!(),
-            operand => panic!("Did not expect {} as input operand of PUSH!", operand),
-        }
-    }
-
-    fn assemble_mov(state: &mut State, function: &Function, mov: &Mov) {
-        let _ = function;
-
-        // Resolve operands
-        let src = mov.get_src().unwrap();
-        let dst = mov.get_dst().unwrap();
-
-        // Handle MOVABS
-        if let (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(reg)) =
-            (src, dst)
-        {
-            // Check if immediate is *not* sign extensible
-            let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-            if *imm as u64 & mask != mask && *imm as u64 & mask != 0 {
-                // Resolve register
-                let (reg, rex_reg, prefix_reg) = Self::assemble_register(reg, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix_reg {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX
-                let rex = REX {
-                    w: true,
-                    r: false,
-                    x: false,
-                    b: false,
-                };
-                match rex_reg {
-                    Some(rex_reg) => state.buffer_add(&[u8::from(REX::merge(rex_reg, rex))]),
-                    None => state.buffer_add(&[u8::from(rex)]),
-                }
-
-                // Write opcode
-                let opcode = 0xB8 + reg as u8;
-                state.buffer_add(&[opcode]);
-
-                // Write immediate
-                state.buffer_add(&imm.to_le_bytes());
-                return;
-            }
+    fn assemble_memory(state: &mut State, memory: &Memory) -> ZydisOperand {
+        if let Some(symbol) = &memory.symbol {
+            todo!("Unsupported symbol ({}) in memory operand", symbol);
         }
 
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(src, dst, Some(0));
+        let base = memory
+            .base
+            .map(|base| Self::assemble_register(state, &base));
 
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
+        let index = memory
+            .index
+            .map(|index| Self::assemble_register(state, &index));
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(src), Operand::Register(_)) => {
-                let size = src.size();
-                if size == 1 {
-                    0x88
-                } else {
-                    0x89
-                }
-            }
-            (Operand::Register(_), Operand::Immediate(_)) => todo!(),
-
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0xC7
-                } else {
-                    todo!();
-                }
-            }
-            (Operand::Immediate(imm), Operand::Register(_))
-            | (Operand::Immediate(imm), Operand::Memory(_)) => {
-                let size = imm.size();
-                if size == 1 {
-                    0xC6
-                } else {
-                    0xC7
-                }
-            }
-            (Operand::Register(src), Operand::Memory(_)) => {
-                let size = src.size();
-                if size == 1 {
-                    0x88
-                } else {
-                    0x89
-                }
-            }
-            (Operand::Memory(_), Operand::Register(dst)) => {
-                let size = dst.size();
-                if size == 1 {
-                    0x8A
-                } else {
-                    0x8B
-                }
-            }
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_sub(state: &mut State, function: &Function, sub: &Sub) {
-        let _ = function;
-
-        // Resolve operands
-        let src = sub.get_src().unwrap();
-        let dst = sub.get_dst().unwrap();
-        let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(src, dst, Some(5));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x28
-                } else {
-                    0x29
-                }
-            }
-
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0x81
-                } else {
-                    todo!();
-                }
-            }
-
-            (Operand::Immediate(_), Operand::Memory(_))
-            | (Operand::Immediate(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x80
-                } else {
-                    0x81
-                }
-            }
-
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_pop(state: &mut State, function: &Function, pop: &Pop) {
-        let _ = function;
-
-        match pop.get_dst().unwrap() {
-            Operand::Register(register) => {
-                // Resolve register
-                let (reg, rex, prefix) = Self::assemble_register(register, false, false, true);
-
-                // Write prefix (if necessary)
-                if matches!(rex, Some(rex) if rex.b) {
-                    state.buffer_add(&[0x41]);
-                }
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write opcode
-                let opcode = 0x58 + reg as u8;
-                state.buffer_add(&[opcode]);
-            }
-            Operand::Memory(_) => todo!(),
-            operand => panic!("Did not expect {} as input operand of POP!", operand),
-        }
-    }
-
-    fn assemble_ret(state: &mut State, function: &Function, ret: &Ret) {
-        let _ = function;
-
-        let _ = ret;
-        state.buffer_add(&[0xC3]);
-    }
-
-    fn assemble_jmp(state: &mut State, function: &Function, jmp: &Jmp) {
-        let _ = function;
-
-        let condition: Option<u8> = jmp.get_condition().map(|condition| match condition {
-            Condition::A => 0x87,
-            Condition::AE => 0x83,
-            Condition::B => 0x82,
-            Condition::BE => 0x86,
-            Condition::C => 0x82,
-            Condition::E => 0x84,
-            Condition::G => 0x8F,
-            Condition::GE => 0x8D,
-            Condition::L => 0x8C,
-            Condition::LE => 0x8E,
-            Condition::NC => 0x83,
-            Condition::NE => 0x85,
-            Condition::NG => 0x8E,
-            Condition::NGE => 0x8C,
-            Condition::NL => 0x8D,
-            Condition::NLE => 0x8F,
-            Condition::NO => 0x81,
-            Condition::NP => 0x8B,
-            Condition::NS => 0x89,
-            Condition::NZ => 0x85,
-            Condition::O => 0x80,
-            Condition::PE => 0x8A,
-            Condition::PO => 0x8B,
-            Condition::S => 0x88,
-            Condition::Z => 0x84,
-            Condition::ECXZ => todo!(),
-            Condition::RCXZ => todo!(),
+        let scale = memory.scale.map(|scale| match scale {
+            Scale::Scale1 => 1,
+            Scale::Scale2 => 2,
+            Scale::Scale4 => 4,
+            Scale::Scale8 => 8,
         });
 
-        match (condition, jmp.get_src().unwrap()) {
-            (None, Operand::Register(_)) => todo!(),
-            (None, Operand::Immediate(Immediate::Immediate64(_))) => todo!(),
-            (None, Operand::Immediate(_)) => todo!(),
-            (None, Operand::Memory(_)) => todo!(),
-            (None, Operand::Label(label)) => {
-                // Use 32bit displacement, just to be sure ;-)
-                // Encoding: E9 aa bb cc dd
-                let relocation = Relocation::text(
-                    state.get_buffer().len(),
-                    5,
-                    1,
-                    RelocationType::Label(*label),
-                    RelocationWidth::Word,
-                );
-                log::trace!("Adding internal relocation {}", relocation);
-                state.add_relocation(relocation);
-                state.buffer_add(&[0xE9, 0x00, 0x00, 0x00, 0x00]);
+        let displacement: Option<i64> =
+            memory.displacement.map(|displacement| match displacement {
+                Immediate::Immediate8(immediate) => immediate as _,
+                Immediate::Immediate16(immediate) => immediate as _,
+                Immediate::Immediate32(immediate) => immediate as _,
+                Immediate::Immediate64(immediate) => immediate as _,
+            });
+
+        let size = memory.size as _;
+
+        match (base, index, scale, displacement) {
+            (None, None, None, Some(displacement)) => {
+                ZydisOperand::mem_abs(size, u64::try_from(displacement).unwrap())
             }
-            (None, Operand::Symbol(_)) => todo!(),
-            (Some(_), Operand::Register(_)) => todo!(),
-            (Some(_), Operand::Immediate(Immediate::Immediate64(_))) => todo!(),
-            (Some(_), Operand::Immediate(_)) => todo!(),
-            (Some(_), Operand::Memory(_)) => todo!(),
-            (Some(condition), Operand::Label(label)) => {
+            (Some(base), None, _, None) => ZydisOperand::mem_base_disp(size, base, 0),
+            (Some(base), None, _, Some(displacement)) => {
+                ZydisOperand::mem_base_disp(size, base, i32::try_from(displacement).unwrap())
+            }
+            _ => panic!("Unsupported memory operand: {}", memory),
+        }
+    }
+
+    fn assemble_operand(state: &mut State, operand: &Operand) -> ZydisOperand {
+        match operand {
+            Operand::Register(register) => Self::assemble_register(state, register).into(),
+            Operand::Immediate(immediate) => Self::assemble_immediate(state, immediate),
+            Operand::Memory(memory) => Self::assemble_memory(state, memory),
+            Operand::Symbol(_) => todo!(),
+            Operand::Null(_) => todo!(),
+            Operand::String(_) | Operand::Blob(_) | Operand::Label(_) => {
+                panic!("Invalid operand for Zydis: {}", operand)
+            }
+        }
+    }
+
+    fn assemble_push(state: &mut State, _: &Function, instruction: &Push) {
+        let src = instruction.get_src().unwrap();
+        let operand = Self::assemble_operand(state, src);
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::PUSH)
+            .add_operand(operand)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_mov(state: &mut State, _: &Function, instruction: &Mov) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOV)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_sub(state: &mut State, _: &Function, instruction: &Sub) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::SUB)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_pop(state: &mut State, _: &Function, instruction: &Pop) {
+        let dst = instruction.get_dst().unwrap();
+        let operand = Self::assemble_operand(state, dst);
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::POP)
+            .add_operand(operand)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_ret(state: &mut State, _: &Function, _: &Ret) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::RET)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_jmp(state: &mut State, _: &Function, instruction: &Jmp) {
+        let mnemonic = match instruction.get_condition() {
+            None => ZydisMnemonic::JMP,
+            Some(Condition::A) => ZydisMnemonic::JNBE,
+            Some(Condition::AE) => ZydisMnemonic::JNB,
+            Some(Condition::B) => ZydisMnemonic::JB,
+            Some(Condition::BE) => ZydisMnemonic::JBE,
+            Some(Condition::E) => ZydisMnemonic::JZ,
+            Some(Condition::NE) => ZydisMnemonic::JNZ,
+            Some(Condition::G) => ZydisMnemonic::JNLE,
+            Some(Condition::GE) => ZydisMnemonic::JNL,
+            Some(Condition::NG) => todo!(),
+            Some(Condition::NGE) => todo!(),
+            Some(Condition::L) => ZydisMnemonic::JL,
+            Some(Condition::LE) => ZydisMnemonic::JLE,
+            Some(Condition::NL) => todo!(),
+            Some(Condition::NLE) => todo!(),
+            Some(Condition::C) => todo!(),
+            Some(Condition::NC) => todo!(),
+            Some(Condition::ECXZ) => todo!(),
+            Some(Condition::RCXZ) => todo!(),
+            Some(Condition::NO) => todo!(),
+            Some(Condition::NP) => todo!(),
+            Some(Condition::NS) => todo!(),
+            Some(Condition::NZ) => ZydisMnemonic::JNZ,
+            Some(Condition::O) => todo!(),
+            Some(Condition::PE) => todo!(),
+            Some(Condition::PO) => todo!(),
+            Some(Condition::S) => todo!(),
+            Some(Condition::Z) => ZydisMnemonic::JZ,
+        };
+
+        let src = instruction.get_src().unwrap();
+        match src {
+            Operand::Label(label) => {
                 // Use 32bit displacement, just to be sure ;-)
                 // Encoding: 0F XX aa bb cc dd
+                let src = Self::assemble_immediate(state, &Immediate::Immediate32(0x11_22_33_44));
+                let request = ZydisEncoderRequest::new64(mnemonic)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+
+                // XXX: Assert expected instruction encoding
+                let len = request.len();
+                assert!(len > 4);
+                assert!(request[len - 4] == 0x44);
+                assert!(request[len - 3] == 0x33);
+                assert!(request[len - 2] == 0x22);
+                assert!(request[len - 1] == 0x11);
+
                 let relocation = Relocation::text(
                     state.get_buffer().len(),
-                    6,
-                    2,
+                    len,
+                    len - 4,
                     RelocationType::Label(*label),
                     RelocationWidth::Word,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
-                state.buffer_add(&[0x0F]);
-                state.buffer_add(&[condition]);
-                state.buffer_add(&[0x00, 0x00, 0x00, 0x00]);
+
+                state.buffer_add(&request[..]);
             }
-            (Some(_), Operand::Symbol(_)) => todo!(),
-            (None, operand) => panic!("Did not expect {} as input operand of JMP!", operand),
-            (Some(condition), operand) => panic!(
-                "Did not expect {} as input operand of J{}!",
-                operand, condition
-            ),
-        }
-    }
-
-    fn assemble_cmp(state: &mut State, function: &Function, cmp: &Cmp) {
-        let _ = function;
-
-        let left_src = cmp.get_left_src();
-        let right_src = cmp.get_right_src();
-        let size = right_src.size();
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(right_src, left_src, Some(7));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (right_src, left_src) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x38
-                } else {
-                    0x39
-                }
-            }
-
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0x81
-                } else {
-                    todo!();
-                }
-            }
-
-            (Operand::Immediate(_), Operand::Memory(_))
-            | (Operand::Immediate(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x80
-                } else {
-                    0x81
-                }
-            }
-
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected left source operand ({}) and right source operand ({}) combination for CMP instruction",
-                left_src, right_src
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_setcc(state: &mut State, function: &Function, setcc: &SetCC) {
-        let _ = function;
-
-        let condition = match setcc.get_condition().unwrap() {
-            Condition::A => 0x97,
-            Condition::AE => 0x93,
-            Condition::B => 0x92,
-            Condition::BE => 0x96,
-            Condition::C => 0x92,
-            Condition::E => 0x94,
-            Condition::G => 0x9F,
-            Condition::GE => 0x9D,
-            Condition::L => 0x9C,
-            Condition::LE => 0x9E,
-            Condition::NC => 0x93,
-            Condition::NE => 0x95,
-            Condition::NG => 0x9E,
-            Condition::NGE => 0x9C,
-            Condition::NL => 0x9D,
-            Condition::NLE => 0x9F,
-            Condition::NO => 0x91,
-            Condition::NP => 0x9B,
-            Condition::NS => 0x99,
-            Condition::NZ => 0x95,
-            Condition::O => 0x90,
-            Condition::PE => 0x9A,
-            Condition::PO => 0x9B,
-            Condition::S => 0x98,
-            Condition::Z => 0x94,
-            Condition::ECXZ => todo!(),
-            Condition::RCXZ => todo!(),
-        };
-
-        match setcc.get_dst().unwrap() {
-            Operand::Register(register) => {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(register, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                state.buffer_add(&[0x0f]);
-
-                // Write Condition
-                state.buffer_add(&[condition]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 0, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            Operand::Memory(_) => todo!(),
-            operand => panic!("Did not expect {} as input operand of POP!", operand),
-        }
-    }
-
-    fn assemble_add(state: &mut State, function: &Function, add: &Add) {
-        let _ = function;
-
-        // Resolve operands
-        let src = add.get_src().unwrap();
-        let dst = add.get_dst().unwrap();
-        let size = dst.size();
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(src, dst, Some(0));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x00
-                } else {
-                    0x01
-                }
-            }
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0x81
-                } else {
-                    todo!();
-                }
-            }
-
-            (Operand::Immediate(_), Operand::Memory(_))
-            | (Operand::Immediate(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x80
-                } else {
-                    0x81
-                }
-            }
-
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_cmov(state: &mut State, function: &Function, cmov: &CMov) {
-        let _ = function;
-
-        // Resolve condition
-        let condition: u8 = match cmov.get_condition().unwrap() {
-            Condition::A => 0x47,
-            Condition::AE => 0x43,
-            Condition::B => 0x42,
-            Condition::BE => 0x46,
-            Condition::C => 0x42,
-            Condition::E => 0x44,
-            Condition::G => 0x4F,
-            Condition::GE => 0x4D,
-            Condition::L => 0x4C,
-            Condition::LE => 0x4E,
-            Condition::NC => 0x43,
-            Condition::NE => 0x45,
-            Condition::NG => 0x4E,
-            Condition::NGE => 0x4C,
-            Condition::NL => 0x4D,
-            Condition::NLE => 0x4F,
-            Condition::NO => 0x41,
-            Condition::NP => 0x4B,
-            Condition::NS => 0x49,
-            Condition::NZ => 0x45,
-            Condition::O => 0x40,
-            Condition::PE => 0x4A,
-            Condition::PO => 0x4B,
-            Condition::S => 0x48,
-            Condition::Z => 0x44,
-            Condition::ECXZ => todo!(),
-            Condition::RCXZ => todo!(),
-        };
-
-        // Resolve operands
-        let src = cmov.get_src().unwrap();
-        let dst = cmov.get_dst().unwrap();
-        assert!(src.size() == dst.size());
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(dst, src, Some(0));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        state.buffer_add(&[0x0F]);
-
-        // Write condition
-        state.buffer_add(&[condition]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_call(state: &mut State, function: &Function, call: &Call) {
-        let _ = function;
-        match call.get_target() {
-            Operand::Register(register) => {
-                let (rm, rex, prefix) = Self::assemble_register(register, false, false, true);
-                let modrm = ModRM::new(Mod::Direct as u8, 2, rm as u8);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                state.buffer_add(&[0xFF]);
-
-                // Write modrm
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            Operand::Immediate(Immediate::Immediate64(_)) => todo!(),
+            Operand::Register(_) => todo!(),
             Operand::Immediate(_) => todo!(),
             Operand::Memory(_) => todo!(),
+            Operand::Symbol(_) => todo!(),
+            _ => panic!("Unsupported operand for JMP/JCC: {}", src),
+        };
+    }
+
+    fn assemble_cmp(state: &mut State, _: &Function, instruction: &Cmp) {
+        let src = instruction.get_left_src();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_right_src();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::CMP)
+            .add_operand(src)
+            .add_operand(dst)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_setcc(state: &mut State, _: &Function, instruction: &SetCC) {
+        let mnemonic = match instruction.get_condition().unwrap() {
+            Condition::A => ZydisMnemonic::SETNBE,
+            Condition::AE => ZydisMnemonic::SETNB,
+            Condition::B => ZydisMnemonic::SETB,
+            Condition::BE => ZydisMnemonic::SETBE,
+            Condition::E => ZydisMnemonic::SETZ,
+            Condition::NE => ZydisMnemonic::SETNZ,
+            Condition::G => ZydisMnemonic::SETNLE,
+            Condition::GE => ZydisMnemonic::SETNL,
+            Condition::NG => todo!(),
+            Condition::NGE => todo!(),
+            Condition::L => ZydisMnemonic::SETL,
+            Condition::LE => ZydisMnemonic::SETLE,
+            Condition::NL => todo!(),
+            Condition::NLE => todo!(),
+            Condition::C => todo!(),
+            Condition::NC => todo!(),
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+            Condition::NO => todo!(),
+            Condition::NP => todo!(),
+            Condition::NS => todo!(),
+            Condition::NZ => ZydisMnemonic::SETNZ,
+            Condition::O => todo!(),
+            Condition::PE => todo!(),
+            Condition::PO => todo!(),
+            Condition::S => todo!(),
+            Condition::Z => ZydisMnemonic::SETZ,
+        };
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(mnemonic)
+            .add_operand(dst)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_add(state: &mut State, _: &Function, instruction: &Add) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::ADD)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_cmov(state: &mut State, _: &Function, instruction: &CMov) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let mnemonic = match instruction.get_condition().unwrap() {
+            Condition::A => todo!(),
+            Condition::AE => todo!(),
+            Condition::B => todo!(),
+            Condition::BE => todo!(),
+            Condition::E => ZydisMnemonic::CMOVZ,
+            Condition::NE => ZydisMnemonic::CMOVNZ,
+            Condition::G => todo!(),
+            Condition::GE => todo!(),
+            Condition::NG => todo!(),
+            Condition::NGE => todo!(),
+            Condition::L => todo!(),
+            Condition::LE => todo!(),
+            Condition::NL => todo!(),
+            Condition::NLE => todo!(),
+            Condition::C => todo!(),
+            Condition::NC => todo!(),
+            Condition::ECXZ => todo!(),
+            Condition::RCXZ => todo!(),
+            Condition::NO => todo!(),
+            Condition::NP => todo!(),
+            Condition::NS => todo!(),
+            Condition::NZ => ZydisMnemonic::CMOVNZ,
+            Condition::O => todo!(),
+            Condition::PE => todo!(),
+            Condition::PO => todo!(),
+            Condition::S => todo!(),
+            Condition::Z => ZydisMnemonic::CMOVZ,
+        };
+
+        let request = ZydisEncoderRequest::new64(mnemonic)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_call(state: &mut State, _: &Function, instruction: &Call) {
+        match instruction.get_target() {
             Operand::Symbol(symbol) => {
-                // Add internal relocation
+                // Use 32bit displacement, just to be sure ;-)
+                let target =
+                    Self::assemble_immediate(state, &Immediate::Immediate32(0x11_22_33_44));
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::CALL)
+                    .add_operand(target)
+                    .encode()
+                    .unwrap();
+
+                // XXX: Assert expected instruction encoding
+                let len = request.len();
+                assert!(len > 4);
+                assert!(request[len - 4] == 0x44);
+                assert!(request[len - 3] == 0x33);
+                assert!(request[len - 2] == 0x22);
+                assert!(request[len - 1] == 0x11);
+
                 let relocation = Relocation::text(
                     state.get_buffer().len(),
-                    5,
-                    1,
+                    len,
+                    len - 4,
                     RelocationType::Symbol(symbol.id()),
                     RelocationWidth::Word,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
 
-                // Use 32bit displacement, just to be sure ;-)
-                // Encoding: E8 aa bb cc dd
-                state.buffer_add(&[0xE8, 0x00, 0x00, 0x00, 0x00]);
+                state.buffer_add(&request[..]);
             }
+            Operand::Register(register) => {
+                let target: ZydisOperand = Self::assemble_register(state, register).into();
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::CALL)
+                    .add_operand(target)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
+            Operand::Immediate(_) => todo!(),
+            Operand::Memory(_) => todo!(),
             target => panic!("Unexpected target ({}) for CALL instruction", target),
         }
     }
 
-    fn assemble_shl(state: &mut State, function: &Function, shl: &SHL) {
-        let _ = function;
+    fn assemble_shl(state: &mut State, _: &Function, instruction: &SHL) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
 
-        // Resolve operands
-        let src = shl.get_src().unwrap();
-        let dst = shl.get_dst().unwrap();
-        let size = src.size();
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::SHL)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_shr(state: &mut State, _: &Function, instruction: &SHR) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::SHR)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_imul(state: &mut State, _: &Function, instruction: &IMul) {
+        let original_src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, original_src);
+
+        let original_dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, original_dst);
+
+        match (original_src, original_dst) {
+            (Operand::Register(_), Operand::Register(_)) => {
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::IMUL)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
+            (Operand::Immediate(_), Operand::Register(_)) => {
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::IMUL)
+                    .add_operand(dst.clone())
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
+            _ => todo!("Unsupported operand combination for {}", instruction),
+        };
+    }
+
+    fn assemble_div(state: &mut State, _: &Function, instruction: &Div) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::DIV)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_idiv(state: &mut State, _: &Function, instruction: &IDiv) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::IDIV)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_and(state: &mut State, _: &Function, instruction: &And) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::AND)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_or(state: &mut State, _: &Function, instruction: &Or) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::OR)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_xor(state: &mut State, _: &Function, instruction: &Xor) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::XOR)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_lea(state: &mut State, _: &Function, instruction: &Lea) {
+        let src = instruction.get_src().unwrap();
+        let dst = instruction.get_dst().unwrap();
 
         match (src, dst) {
-            (Operand::Register(src), Operand::Register(dst))
-                if Register::in_group(*src, Register::RCX) =>
-            {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(dst, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = if size == 1 { 0xD2 } else { 0xD3 };
-                state.buffer_add(&[opcode]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 4, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
-            (Operand::Immediate(imm), Operand::Register(reg)) => {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(reg, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = if size == 1 { 0xC0 } else { 0xC1 };
-                state.buffer_add(&[opcode]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 4, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write immeidate
-                let immediate = match imm {
-                    Immediate::Immediate8(imm) => *imm as u8,
-                    Immediate::Immediate16(imm) => i8::try_from(*imm).unwrap() as u8,
-                    Immediate::Immediate32(imm) => i8::try_from(*imm).unwrap() as u8,
-                    Immediate::Immediate64(imm) => i8::try_from(*imm).unwrap() as u8,
-                };
-                state.buffer_add(&[immediate]);
-            }
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for SHL instruction",
-                src, dst
-            ),
-        };
-    }
-
-    fn assemble_shr(state: &mut State, function: &Function, shr: &SHR) {
-        let _ = function;
-
-        // Resolve operands
-        let src = shr.get_src().unwrap();
-        let dst = shr.get_dst().unwrap();
-        let size = dst.size();
-
-        match (src, dst) {
-            (Operand::Register(src), Operand::Register(dst))
-                if Register::in_group(*src, Register::RCX) =>
-            {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(dst, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = if size == 1 { 0xD2 } else { 0xD3 };
-                state.buffer_add(&[opcode]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 5, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
-            (Operand::Immediate(imm), Operand::Register(dst)) => {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(dst, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = if size == 1 { 0xC0 } else { 0xC1 };
-                state.buffer_add(&[opcode]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 5, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write immeidate
-                let immediate = match imm {
-                    Immediate::Immediate8(imm) => *imm as u8,
-                    Immediate::Immediate16(imm) => i8::try_from(*imm).unwrap() as u8,
-                    Immediate::Immediate32(imm) => i8::try_from(*imm).unwrap() as u8,
-                    Immediate::Immediate64(imm) => i8::try_from(*imm).unwrap() as u8,
-                };
-                state.buffer_add(&[immediate]);
-            }
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for SHL instruction",
-                src, dst
-            ),
-        };
-    }
-
-    fn assemble_imul(state: &mut State, function: &Function, imul: &IMul) {
-        let _ = function;
-
-        let src = imul.get_src().unwrap();
-        let dst = imul.get_dst().unwrap();
-        match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                // Resolve operands
-                let (rex, prefix, modrm, sib, _, _) =
-                    Self::assemble_binary_operands(dst, src, Some(0));
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                state.buffer_add(&[0x0F, 0xAF]);
-
-                // Write ModRM
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write sib (if any)
-                if let Some(sib) = sib {
-                    state.buffer_add(&[u8::from(sib)]);
-                }
-            }
-            (Operand::Immediate(src), Operand::Register(_)) => {
-                // Resolve operands
-                let (rex, prefix, modrm, sib, _, _) =
-                    Self::assemble_binary_operands(dst, dst, Some(0));
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = match src.size() {
-                    1 => 0x6B,
-                    _ => 0x69,
-                };
-                state.buffer_add(&[opcode]);
-
-                // Write ModRM
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write sib (if any)
-                if let Some(sib) = sib {
-                    state.buffer_add(&[u8::from(sib)]);
-                }
-
-                // Write immediate
-                match src {
-                    Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                    Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                    Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                    Immediate::Immediate64(immediate) => {
-                        let immediate = i32::try_from(*immediate).unwrap();
-                        state.buffer_add(&immediate.to_le_bytes());
-                    }
-                }
-            }
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-    }
-
-    fn assemble_div(state: &mut State, function: &Function, div: &Div) {
-        let _ = function;
-
-        let src = div.get_src().unwrap();
-        match src {
-            Operand::Register(register) => {
-                let (rm, rex, prefix) = Self::assemble_register(register, true, false, false);
-                let modrm = ModRM::new(0b11, 6, rm as u8);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                if register.size() == 1 {
-                    state.buffer_add(&[0xF6])
-                } else {
-                    state.buffer_add(&[0xF7])
-                };
-
-                // Write ModRM
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            Operand::Memory(_) => todo!(),
-            _ => panic!("Unexpected divisor ({}) for DIV instruction", src),
-        };
-    }
-
-    fn assemble_idiv(state: &mut State, function: &Function, idiv: &IDiv) {
-        let _ = function;
-
-        let src = idiv.get_src().unwrap();
-        match src {
-            Operand::Register(register) => {
-                let (rm, rex, prefix) = Self::assemble_register(register, true, false, false);
-                let modrm = ModRM::new(0b11, 7, rm as u8);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                if register.size() == 1 {
-                    state.buffer_add(&[0xF6])
-                } else {
-                    state.buffer_add(&[0xF7])
-                };
-
-                // Write ModRM
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            Operand::Memory(_) => todo!(),
-            _ => panic!("Unexpected divisor ({}) for DIV instruction", src),
-        };
-    }
-
-    fn assemble_and(state: &mut State, function: &Function, and: &And) {
-        let _ = function;
-
-        // Resolve operands
-        let src = and.get_src().unwrap();
-        let dst = and.get_dst().unwrap();
-        let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(src, dst, Some(4));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x20
-                } else {
-                    0x21
-                }
-            }
-
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0x81
-                } else {
-                    todo!();
-                }
-            }
-
-            (Operand::Immediate(_), Operand::Memory(_))
-            | (Operand::Immediate(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x80
-                } else {
-                    0x81
-                }
-            }
-
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_or(state: &mut State, function: &Function, or: &Or) {
-        let _ = function;
-
-        // Resolve operands
-        let src = or.get_src().unwrap();
-        let dst = or.get_dst().unwrap();
-        let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(src, dst, Some(1));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x08
-                } else {
-                    0x09
-                }
-            }
-
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0x81
-                } else {
-                    todo!();
-                }
-            }
-
-            (Operand::Immediate(_), Operand::Memory(_))
-            | (Operand::Immediate(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x80
-                } else {
-                    0x81
-                }
-            }
-
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_xor(state: &mut State, function: &Function, xor: &Xor) {
-        let _ = function;
-
-        // Resolve operands
-        let src = xor.get_src().unwrap();
-        let dst = xor.get_dst().unwrap();
-        let size = src.size();
-        let (rex, prefix, modrm, sib, displacement, mut immediate) =
-            Self::assemble_binary_operands(src, dst, Some(6));
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x30
-                } else {
-                    0x31
-                }
-            }
-
-            (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Memory(_))
-            | (Operand::Immediate(Immediate::Immediate64(imm)), Operand::Register(_)) => {
-                // Check if immediate is sign extensible
-                let mask: u64 = 0xff_ff_ff_ff_80_00_00_00;
-                if *imm as u64 & mask == mask || *imm as u64 & mask == 0 {
-                    immediate = Some(Immediate::Immediate32(*imm as i32));
-                    0x81
-                } else {
-                    todo!();
-                }
-            }
-
-            (Operand::Immediate(_), Operand::Memory(_))
-            | (Operand::Immediate(_), Operand::Register(_)) => {
-                if size == 1 {
-                    0x80
-                } else {
-                    0x81
-                }
-            }
-
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_lea(state: &mut State, function: &Function, lea: &Lea) {
-        let _ = function;
-
-        let src = lea.get_src().unwrap();
-        let dst = lea.get_dst().unwrap();
-
-        match (src, dst) {
-            (Operand::Symbol(symbol), Operand::Register(register))
-            | (
+            (
                 Operand::Memory(Memory {
-                    size: _,
+                    base: Some(base),
+                    symbol: None,
+                    index: Some(index),
+                    scale: Some(scale),
+                    displacement,
+                    ..
+                }),
+                Operand::Register(_),
+            ) => {
+                let displacement = match displacement {
+                    None => 0,
+                    Some(Immediate::Immediate8(displacement)) => {
+                        i64::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate16(displacement)) => {
+                        i64::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate32(displacement)) => {
+                        i64::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate64(displacement)) => {
+                        i64::try_from(*displacement).unwrap()
+                    }
+                };
+
+                let scale = match scale {
+                    Scale::Scale1 => 1,
+                    Scale::Scale2 => 2,
+                    Scale::Scale4 => 4,
+                    Scale::Scale8 => 8,
+                };
+
+                let src = ZydisOperand::mem_custom(ZydisMemory {
+                    base: Self::assemble_register(state, base),
+                    index: Self::assemble_register(state, index),
+                    scale,
+                    displacement,
+                    size: arch::WORD_SIZE as _,
+                });
+
+                let dst = Self::assemble_operand(state, dst);
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
+            }
+            (
+                Operand::Memory(Memory {
                     base: None,
                     symbol: Some(symbol),
                     index: None,
                     scale: _,
-                    displacement: None,
+                    displacement,
+                    ..
                 }),
-                Operand::Register(register),
+                Operand::Register(reg),
             ) => {
-                // Prepare location Encoding 8D XX aa bb cc dd
-                let (reg, rex, prefix) = Self::assemble_register(register, true, false, false);
-                let modrm = ModRM::new(0b00, reg as u8, 0b101);
+                // Use 32bit displacement, just to be sure ;-)
+                let src = ZydisOperand::mem_custom(ZydisMemory {
+                    base: ZydisRegister::RIP,
+                    index: ZydisRegister::NONE,
+                    scale: 0,
+                    displacement: 0x11_22_33_44,
+                    size: arch::WORD_SIZE as _,
+                });
+                let dst = Self::assemble_operand(state, dst);
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
+                    .add_operand(dst.clone())
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
 
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
+                // XXX: Assert expected instruction encoding
+                let len = request.len();
+                assert!(len > 4);
+                assert!(request[len - 4] == 0x44);
+                assert!(request[len - 3] == 0x33);
+                assert!(request[len - 2] == 0x22);
+                assert!(request[len - 1] == 0x11);
 
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Add internal relocation
                 let relocation = Relocation::text(
                     state.get_buffer().len(),
-                    6,
-                    2,
+                    len,
+                    len - 4,
                     RelocationType::Symbol(symbol.id()),
                     RelocationWidth::Word,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
 
-                // Write opcode
-                state.buffer_add(&[0x8D]);
+                state.buffer_add(&request[..]);
 
-                // Write ModRM
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write displacement
-                state.buffer_add(&[0x00, 0x00, 0x00, 0x00]);
-            }
-            (Operand::Memory(_), Operand::Register(_)) => {
-                let (rex, prefix, modrm, sib, displacement, immediate) =
-                    Self::assemble_binary_operands(src, dst, None);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[u8::from(prefix)]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                state.buffer_add(&[0x8D]);
-
-                // Write ModRM
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write sib (if any)
-                if let Some(sib) = sib {
-                    state.buffer_add(&[u8::from(sib)]);
-                }
-
-                // Write displacement (if any)
                 if let Some(displacement) = displacement {
-                    match displacement {
+                    let displacement = match displacement {
                         Immediate::Immediate8(displacement) => {
-                            state.buffer_add(&displacement.to_le_bytes())
+                            i32::try_from(*displacement).unwrap()
                         }
                         Immediate::Immediate16(displacement) => {
-                            state.buffer_add(&displacement.to_le_bytes())
+                            i32::try_from(*displacement).unwrap()
                         }
                         Immediate::Immediate32(displacement) => {
-                            state.buffer_add(&displacement.to_le_bytes())
+                            i32::try_from(*displacement).unwrap()
                         }
                         Immediate::Immediate64(displacement) => {
-                            state.buffer_add(&displacement.to_le_bytes())
+                            i32::try_from(*displacement).unwrap()
                         }
+                    };
+                    let src = ZydisOperand::mem_base_disp(
+                        arch::WORD_SIZE as _,
+                        Self::assemble_register(state, reg),
+                        displacement,
+                    );
+                    let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
+                        .add_operand(dst)
+                        .add_operand(src)
+                        .encode()
+                        .unwrap();
+                    state.buffer_add(&request[..]);
+                }
+            }
+            (
+                Operand::Memory(Memory {
+                    base: Some(base),
+                    index: None,
+                    scale: _,
+                    displacement,
+                    ..
+                }),
+                Operand::Register(_),
+            ) => {
+                let displacement = match displacement {
+                    None => 0,
+                    Some(Immediate::Immediate8(displacement)) => {
+                        i32::try_from(*displacement).unwrap()
                     }
-                }
-
-                // Write immediate (if any)
-                if let Some(immediate) = immediate {
-                    match immediate {
-                        Immediate::Immediate8(immediate) => {
-                            state.buffer_add(&immediate.to_le_bytes())
-                        }
-                        Immediate::Immediate16(immediate) => {
-                            state.buffer_add(&immediate.to_le_bytes())
-                        }
-                        Immediate::Immediate32(immediate) => {
-                            state.buffer_add(&immediate.to_le_bytes())
-                        }
-                        Immediate::Immediate64(immediate) => {
-                            state.buffer_add(&immediate.to_le_bytes())
-                        }
+                    Some(Immediate::Immediate16(displacement)) => {
+                        i32::try_from(*displacement).unwrap()
                     }
-                }
-            }
-            _ => panic!(
-                "Did not expect src ({}) and dst ({}) operand combination for LEA",
-                src, dst
-            ),
-        }
-    }
-
-    fn assemble_movsx(state: &mut State, function: &Function, movsx: &MovSX) {
-        let _ = function;
-
-        // Resolve operands
-        let src = movsx.get_src().unwrap();
-        let dst = movsx.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(dst, src, None);
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        match (src, dst) {
-            (Operand::Register(_), Operand::Register(_))
-            | (Operand::Register(_), Operand::Memory(_)) => match (src.size(), dst.size()) {
-                (1, 2) | (1, 4) | (1, 8) => state.buffer_add(&[0x0F, 0xBE]),
-                (2, 4) | (2, 8) => state.buffer_add(&[0x0F, 0xBF]),
-                (4, 8) => state.buffer_add(&[0x63]),
-                (src_size, dst_size) => panic!(
-                    "Unexpected src size ({}) and dst size ({}) combination for MOVSX instruction",
-                    src_size, dst_size
-                ),
-            },
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOVSX instruction",
-                src, dst
-            ),
-        };
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_movzx(state: &mut State, function: &Function, movzx: &MovZX) {
-        let _ = function;
-
-        // Resolve operands
-        let src = movzx.get_src().unwrap();
-        let dst = movzx.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(dst, src, None);
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        match (src, dst) {
-            (Operand::Register(_), Operand::Register(_))
-            | (Operand::Register(_), Operand::Memory(_)) => match (src.size(), dst.size()) {
-                (1, 2) | (1, 4) | (1, 8) => state.buffer_add(&[0x0F, 0xB6]),
-                (2, 4) | (2, 8) => state.buffer_add(&[0x0F, 0xB7]),
-                (src_size, dst_size) => panic!(
-                    "Unexpected src size ({}) and dst size ({}) combination for MOVZX instruction",
-                    src_size, dst_size
-                ),
-            },
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOVZX instruction",
-                src, dst
-            ),
-        };
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
-    }
-
-    fn assemble_movsb(state: &mut State, function: &Function, _: &MovSB) {
-        let _ = function;
-
-        state.buffer_add(&[0xa4]);
-    }
-
-    fn assemble_movsq(state: &mut State, function: &Function, _: &MovSQ) {
-        let _ = function;
-
-        state.buffer_add(&[0x48, 0xa5]);
-    }
-
-    fn assemble_sar(state: &mut State, function: &Function, sar: &SAR) {
-        let _ = function;
-
-        // Resolve operands
-        let src = sar.get_src().unwrap();
-        let dst = sar.get_dst().unwrap();
-        let size = src.size();
-
-        match (src, dst) {
-            (Operand::Register(src), Operand::Register(dst))
-                if Register::in_group(*src, Register::RCX) =>
-            {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(dst, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = if size == 1 { 0xD2 } else { 0xD3 };
-                state.buffer_add(&[opcode]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 7, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-            }
-            (Operand::Immediate(src), Operand::Register(dst)) => {
-                // Resolve register
-                let (rm, rex, prefix) = Self::assemble_register(dst, false, false, true);
-
-                // Write prefix (if any)
-                if let Some(prefix) = prefix {
-                    state.buffer_add(&[prefix as u8]);
-                }
-
-                // Write REX (if any)
-                if let Some(rex) = rex {
-                    state.buffer_add(&[u8::from(rex)]);
-                }
-
-                // Write opcode
-                let opcode = if size == 1 { 0xC0 } else { 0xC1 };
-                state.buffer_add(&[opcode]);
-
-                let modrm = ModRM::new(Mod::Direct as u8, 7, rm as u8);
-                state.buffer_add(&[u8::from(modrm)]);
-
-                // Write immediate
-                match src {
-                    Immediate::Immediate8(src) => state.buffer_add(&src.to_le_bytes()),
-                    Immediate::Immediate16(src) => {
-                        state.buffer_add(&i8::try_from(*src).unwrap().to_le_bytes())
+                    Some(Immediate::Immediate32(displacement)) => {
+                        i32::try_from(*displacement).unwrap()
                     }
-                    Immediate::Immediate32(src) => {
-                        state.buffer_add(&i8::try_from(*src).unwrap().to_le_bytes())
+                    Some(Immediate::Immediate64(displacement)) => {
+                        i32::try_from(*displacement).unwrap()
                     }
-                    Immediate::Immediate64(src) => {
-                        state.buffer_add(&i8::try_from(*src).unwrap().to_le_bytes())
-                    }
-                }
+                };
+
+                let src = ZydisOperand::mem_base_disp(
+                    arch::WORD_SIZE as _,
+                    Self::assemble_register(state, base),
+                    displacement,
+                );
+
+                let dst = Self::assemble_operand(state, dst);
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .unwrap();
+                state.buffer_add(&request[..]);
             }
-            (Operand::Immediate(_), Operand::Memory(_)) => todo!(),
-            (Operand::Register(_), Operand::Memory(_)) => todo!(),
-            (Operand::Memory(_), Operand::Register(_)) => todo!(),
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for SHL instruction",
-                src, dst
-            ),
-        };
-    }
+            _ => {
+                let src = Self::assemble_operand(state, src);
+                let dst = Self::assemble_operand(state, dst);
 
-    fn assemble_cdq(state: &mut State, function: &Function, _: &CDQ) {
-        let _ = function;
-
-        state.buffer_add(&[0x99]);
-    }
-
-    fn assemble_cwd(state: &mut State, function: &Function, _: &CWD) {
-        let _ = function;
-
-        state.buffer_add(&[0x99]);
-    }
-
-    fn assemble_cqo(state: &mut State, function: &Function, _: &CQO) {
-        let _ = function;
-
-        state.buffer_add(&[0x48, 0x99]);
-    }
-
-    fn assemble_xchg(state: &mut State, function: &Function, xchg: &XChg) {
-        let _ = function;
-
-        // Resolve operands
-        let src = xchg.get_src().unwrap();
-        let dst = xchg.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(src, dst, None);
-        assert!(immediate.is_none());
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(reg), Operand::Memory(_))
-            | (Operand::Memory(_), Operand::Register(reg)) => {
-                if reg.size() == 1 {
-                    0x86
-                } else {
-                    0x87
-                }
-            }
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(&[opcode]);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
+                let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
+                    .add_operand(dst)
+                    .add_operand(src)
+                    .encode()
+                    .expect(alloc::format!("{}", instruction).as_str());
+                state.buffer_add(&request[..]);
             }
         }
     }
 
-    fn assemble_xadd(state: &mut State, function: &Function, xadd: &XAdd) {
-        let _ = function;
+    fn assemble_movsx(state: &mut State, _: &Function, instruction: &MovSX) {
+        let src = instruction.get_src().unwrap();
+        let dst = instruction.get_dst().unwrap();
 
-        // Resolve operands
-        let src = xadd.get_src().unwrap();
-        let dst = xadd.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(src, dst, None);
-        assert!(immediate.is_none());
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        let opcode = match (src, dst) {
-            (Operand::Register(reg), Operand::Memory(_))
-            | (Operand::Memory(_), Operand::Register(reg)) => {
-                if reg.size() == 1 {
-                    &[0x0f, 0xc0]
-                } else {
-                    &[0x0f, 0xc1]
-                }
-            }
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
-        state.buffer_add(opcode);
-
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
-
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
-
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-    }
-
-    fn assemble_int3(state: &mut State, function: &Function, _: &Int3) {
-        let _ = function;
-
-        state.buffer_add(&[0xCC]);
-    }
-
-    fn assemble_mfence(state: &mut State, function: &Function, _: &MFence) {
-        let _ = function;
-
-        state.buffer_add(&[0x0F, 0xAE, 0xF0]);
-    }
-
-    fn assemble_stosb(state: &mut State, function: &Function, _: &StoSB) {
-        let _ = function;
-
-        state.buffer_add(&[0xAA]);
-    }
-
-    fn assemble_stosw(state: &mut State, function: &Function, _: &StoSW) {
-        let _ = function;
-
-        state.buffer_add(&[0xAB]);
-    }
-
-    fn assemble_stosd(state: &mut State, function: &Function, _: &StoSD) {
-        let _ = function;
-
-        state.buffer_add(&[0xAB]);
-    }
-
-    fn assemble_stosq(state: &mut State, function: &Function, _: &StoSQ) {
-        let _ = function;
-
-        state.buffer_add(&[0x48, 0xAB]);
-    }
-
-    fn assemble_bsf(state: &mut State, function: &Function, bsf: &BSF) {
-        let _ = function;
-
-        // Resolve operands
-        let src = bsf.get_src().unwrap();
-        let dst = bsf.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(dst, src, Some(0));
-        assert!(immediate.is_none());
-
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
-
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
-
-        // Write opcode
-        match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                state.buffer_add(&[0x0F, 0xBC]);
-            }
-
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
+        let mnemonic = match src.size() == 4 && dst.size() == 8 {
+            true => ZydisMnemonic::MOVSXD,
+            false => ZydisMnemonic::MOVSX,
         };
 
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
+        let src = Self::assemble_operand(state, src);
 
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
+        let dst = Self::assemble_operand(state, dst);
 
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
-
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
+        let request = ZydisEncoderRequest::new64(mnemonic)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
     }
 
-    fn assemble_bsr(state: &mut State, function: &Function, bsr: &BSR) {
-        let _ = function;
+    fn assemble_movzx(state: &mut State, _: &Function, instruction: &MovZX) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
 
-        // Resolve operands
-        let src = bsr.get_src().unwrap();
-        let dst = bsr.get_dst().unwrap();
-        let (rex, prefix, modrm, sib, displacement, immediate) =
-            Self::assemble_binary_operands(dst, src, Some(0));
-        assert!(immediate.is_none());
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
 
-        // Write prefix (if any)
-        if let Some(prefix) = prefix {
-            state.buffer_add(&[u8::from(prefix)]);
-        }
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOVZX)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
 
-        // Write REX (if any)
-        if let Some(rex) = rex {
-            state.buffer_add(&[u8::from(rex)]);
-        }
+    fn assemble_movsb(state: &mut State, _: &Function, _: &MovSB) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOVSB)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
 
-        // Write opcode
-        match (src, dst) {
-            (Operand::Register(_), Operand::Register(_)) => {
-                state.buffer_add(&[0x0F, 0xBD]);
-            }
+    fn assemble_movsq(state: &mut State, _: &Function, _: &MovSQ) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::MOVSQ)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
 
-            _ => panic!(
-                "Unexpected src ({}) and dst ({}) combination for MOV instruction",
-                src, dst
-            ),
-        };
+    fn assemble_sar(state: &mut State, _: &Function, instruction: &SAR) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
 
-        // Write ModRM
-        state.buffer_add(&[u8::from(modrm)]);
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
 
-        // Write sib (if any)
-        if let Some(sib) = sib {
-            state.buffer_add(&[u8::from(sib)]);
-        }
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::SAR)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
 
-        // Write displacement (if any)
-        if let Some(displacement) = displacement {
-            match displacement {
-                Immediate::Immediate8(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate16(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate32(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-                Immediate::Immediate64(displacement) => {
-                    state.buffer_add(&displacement.to_le_bytes())
-                }
-            }
-        }
+    fn assemble_cdq(state: &mut State, _: &Function, _: &CDQ) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::CDQ)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
 
-        // Write immediate (if any)
-        if let Some(immediate) = immediate {
-            match immediate {
-                Immediate::Immediate8(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate16(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate32(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-                Immediate::Immediate64(immediate) => state.buffer_add(&immediate.to_le_bytes()),
-            }
-        }
+    fn assemble_cwd(state: &mut State, _: &Function, _: &CWD) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::CWD)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_cqo(state: &mut State, _: &Function, _: &CQO) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::CQO)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_xchg(state: &mut State, _: &Function, instruction: &XChg) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::XCHG)
+            .add_operand(src)
+            .add_operand(dst)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_xadd(state: &mut State, _: &Function, instruction: &XAdd) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::XADD)
+            .add_operand(src)
+            .add_operand(dst)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_int3(state: &mut State, _: &Function, _: &Int3) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::INT3)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_mfence(state: &mut State, _: &Function, _: &MFence) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::MFENCE)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_stosb(state: &mut State, _: &Function, _: &StoSB) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::STOSB)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_stosw(state: &mut State, _: &Function, _: &StoSW) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::STOSW)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_stosd(state: &mut State, _: &Function, _: &StoSD) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::STOSD)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_stosq(state: &mut State, _: &Function, _: &StoSQ) {
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::STOSQ)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_bsf(state: &mut State, _: &Function, instruction: &BSF) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::BSF)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_bsr(state: &mut State, _: &Function, instruction: &BSR) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::BSR)
+            .add_operand(dst)
+            .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
     }
 }
 
