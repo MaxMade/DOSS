@@ -219,6 +219,7 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
             let instruction_offset = relocation.get_instruction_offset();
             let instruction_len = relocation.get_instruction_len();
             let base = unsafe { addr.byte_add(instruction_offset + instruction_len) };
+            let addend = relocation.get_addend();
 
             let offset = relocation.get_instruction_offset() + relocation.get_offset();
 
@@ -230,7 +231,8 @@ impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
                 }
             };
 
-            let value = unsafe { target.offset_from(base) };
+            let mut value = unsafe { target.offset_from(base) };
+            value += addend;
             match relocation.get_width() {
                 RelocationWidth::Byte => match i8::try_from(value) {
                     Ok(value) => {
@@ -446,6 +448,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 assert!(*relocation.get_width() == RelocationWidth::Quad);
 
                 let offset = relocation.get_offset();
+                let addend = i64::try_from(relocation.get_addend()).unwrap();
 
                 let symbol_id = match relocation.get_ty() {
                     RelocationType::Symbol(symbol_id) => symbol_id,
@@ -454,10 +457,10 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     }
                 };
 
-                let addr = *self.symbols.lock().get(&symbol_id).unwrap();
+                let mut addr = self.symbols.lock().get(&symbol_id).unwrap().as_ptr() as i64;
+                addr += addend;
                 let buffer = state.buffer_mut();
-                buffer[offset..offset + arch::WORD_SIZE]
-                    .copy_from_slice(&(addr.as_ptr() as u64).to_le_bytes());
+                buffer[offset..offset + arch::WORD_SIZE].copy_from_slice(&addr.to_le_bytes());
                 true
             });
 
@@ -573,19 +576,21 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 assert!(relocation.get_instruction_offset() == 0);
                 assert!(relocation.get_instruction_len() == 0);
                 let offset = relocation.get_offset();
+                let addend = relocation.get_addend();
 
-                let value = match relocation.get_ty() {
+                let mut value = match relocation.get_ty() {
                     RelocationType::Label(label) => panic!(
                         "Unsupported reference in initializer of global variable: {}",
                         label
                     ),
                     RelocationType::Symbol(target) => match symbol_map.get(target) {
-                        Some(target) => *target,
+                        Some(target) => *target as isize,
                         None => {
                             let target = compiler.symbols.get_by_id(*target);
 
                             let addend = isize::try_from(relocation.get_offset()).unwrap()
-                                - isize::try_from(relocation.get_instruction_len()).unwrap();
+                                - isize::try_from(relocation.get_instruction_len()).unwrap()
+                                + addend;
 
                             let info = match target.external() {
                                 true => ELF64Rela::R_X86_64_PLT32,
@@ -607,6 +612,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                         }
                     },
                 };
+                value += addend;
 
                 match relocation.get_width() {
                     RelocationWidth::Byte => match i8::try_from(value) {
@@ -709,6 +715,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             let instruction_offset = relocation.get_instruction_offset();
             let instruction_len = relocation.get_instruction_len();
             let base = instruction_offset + instruction_len;
+            let addend = relocation.get_addend();
 
             let offset = relocation.get_instruction_offset() + relocation.get_offset();
 
@@ -720,7 +727,8 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                         let target = compiler.symbols.get_by_id(*target);
 
                         let addend = isize::try_from(relocation.get_offset()).unwrap()
-                            - isize::try_from(relocation.get_instruction_len()).unwrap();
+                            - isize::try_from(relocation.get_instruction_len()).unwrap()
+                            + addend;
 
                         let info = match target.external() {
                             true => ELF64Rela::R_X86_64_PLT32,
@@ -737,7 +745,8 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 },
             };
 
-            let value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();
+            let mut value = isize::try_from(target).unwrap() - isize::try_from(base).unwrap();
+            value += addend;
 
             match relocation.get_width() {
                 RelocationWidth::Byte => match i8::try_from(value) {
@@ -841,7 +850,9 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     Instruction::SHR(shr) => Self::assemble_shr(state, function, shr),
                     Instruction::XChg(xchg) => Self::assemble_xchg(state, function, xchg),
                     Instruction::XAdd(xadd) => Self::assemble_xadd(state, function, xadd),
-                    Instruction::CmpXChg(cmpxchg) => Self::assemble_cmpxchg(state, function, cmpxchg),
+                    Instruction::CmpXChg(cmpxchg) => {
+                        Self::assemble_cmpxchg(state, function, cmpxchg)
+                    }
                     Instruction::Nop(_) => { /* Nothing to do here! */ }
                     Instruction::BSF(bsf) => Self::assemble_bsf(state, function, bsf),
                     Instruction::BSR(bsr) => Self::assemble_bsr(state, function, bsr),
@@ -864,12 +875,37 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             Operand::Immediate(Immediate::Immediate64(operand)) => {
                 state.buffer_add(&operand.to_le_bytes())
             }
-            Operand::Memory(_) => todo!(),
+            Operand::Memory(Memory {
+                size: _,
+                base: None,
+                symbol: Some(symbol),
+                index: None,
+                scale: _,
+                displacement,
+            }) => {
+                let addend = match displacement {
+                    None => 0,
+                    Some(Immediate::Immediate8(immediate)) => isize::try_from(*immediate).unwrap(),
+                    Some(Immediate::Immediate16(immediate)) => isize::try_from(*immediate).unwrap(),
+                    Some(Immediate::Immediate32(immediate)) => isize::try_from(*immediate).unwrap(),
+                    Some(Immediate::Immediate64(immediate)) => isize::try_from(*immediate).unwrap(),
+                };
+                let relocation = Relocation::data(
+                    state.buffer_len(),
+                    RelocationType::Symbol(symbol.id()),
+                    RelocationWidth::Quad,
+                    addend,
+                );
+                state.add_relocation(relocation);
+
+                state.buffer_add(&[0; arch::WORD_SIZE]);
+            }
             Operand::Symbol(symbol) => {
                 let relocation = Relocation::data(
                     state.buffer_len(),
                     RelocationType::Symbol(symbol.id()),
                     RelocationWidth::Quad,
+                    0,
                 );
                 state.add_relocation(relocation);
 
@@ -1149,6 +1185,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     len - 4,
                     RelocationType::Label(*label),
                     RelocationWidth::Word,
+                    0,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
@@ -1304,6 +1341,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     len - 4,
                     RelocationType::Symbol(symbol.id()),
                     RelocationWidth::Word,
+                    0,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
@@ -1556,6 +1594,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     len - 4,
                     RelocationType::Symbol(symbol.id()),
                     RelocationWidth::Word,
+                    0,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);

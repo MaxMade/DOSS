@@ -70,6 +70,7 @@ pub struct Relocation {
 
     ty: RelocationType,
     width: RelocationWidth,
+    addend: isize,
 }
 
 impl Relocation {
@@ -92,6 +93,7 @@ impl Relocation {
         offset: usize,
         ty: RelocationType,
         width: RelocationWidth,
+        addend: isize,
     ) -> Self {
         if offset + usize::from(width) > instruction_len {
             panic!("Overflowing relocation");
@@ -103,6 +105,7 @@ impl Relocation {
             offset,
             ty,
             width,
+            addend,
         }
     }
 
@@ -110,13 +113,14 @@ impl Relocation {
     ///
     /// Relocate a symbol of type `ty` at `offset` (relative to the start of the
     /// underlying buffer) for `width` byte(s).
-    pub fn data(offset: usize, ty: RelocationType, width: RelocationWidth) -> Self {
+    pub fn data(offset: usize, ty: RelocationType, width: RelocationWidth, addend: isize) -> Self {
         Self {
             instruction_offset: 0,
             instruction_len: 0,
             offset,
             ty,
             width,
+            addend,
         }
     }
 
@@ -124,13 +128,20 @@ impl Relocation {
     pub fn get_instruction_offset(&self) -> usize {
         self.instruction_offset
     }
+
     /// Get target instruction length of [`Relocation`].
     pub fn get_instruction_len(&self) -> usize {
         self.instruction_len
     }
+
     /// Get offset of [`Relocation`].
     pub fn get_offset(&self) -> usize {
         self.offset
+    }
+
+    /// Get addend of [`Relocation`].
+    pub fn get_addend(&self) -> isize {
+        self.addend
     }
 
     /// Get [`RelocationType`] of [`Relocation`].
