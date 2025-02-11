@@ -24,6 +24,7 @@ use crate::assembly::bsr::BSR;
 use crate::assembly::call::Call;
 use crate::assembly::cmov::CMov;
 use crate::assembly::cmp::Cmp;
+use crate::assembly::cmpxchg::CmpXChg;
 use crate::assembly::condition::Condition;
 use crate::assembly::convert::CDQ;
 use crate::assembly::convert::CQO;
@@ -840,7 +841,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     Instruction::SHR(shr) => Self::assemble_shr(state, function, shr),
                     Instruction::XChg(xchg) => Self::assemble_xchg(state, function, xchg),
                     Instruction::XAdd(xadd) => Self::assemble_xadd(state, function, xadd),
-                    Instruction::CmpXChg(_) => todo!(),
+                    Instruction::CmpXChg(cmpxchg) => Self::assemble_cmpxchg(state, function, cmpxchg),
                     Instruction::Nop(_) => { /* Nothing to do here! */ }
                     Instruction::BSF(bsf) => Self::assemble_bsf(state, function, bsf),
                     Instruction::BSR(bsr) => Self::assemble_bsr(state, function, bsr),
@@ -1752,6 +1753,21 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         let dst = Self::assemble_operand(state, dst);
 
         let request = ZydisEncoderRequest::new64(ZydisMnemonic::XADD)
+            .add_operand(src)
+            .add_operand(dst)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_cmpxchg(state: &mut State, _: &Function, instruction: &CmpXChg) {
+        let src = instruction.get_src().unwrap();
+        let src = Self::assemble_operand(state, src);
+
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::CMPXCHG)
             .add_operand(src)
             .add_operand(dst)
             .encode()
