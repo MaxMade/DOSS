@@ -1945,9 +1945,9 @@ mod obj {
 
     compile!(intrinsic_ffs_opt, intrinsic_ffs, Some("opt"), &[], 0);
 
-    // compile!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
+    compile!(tacle_adpcm_dec, tacle_adpcm_dec, None::<&str>, &[], 0);
     compile!(tacle_adpcm_enc, tacle_adpcm_enc, None::<&str>, &[], 0);
-    // compile!(tacle_ammunition, tacle_ammunition, None::<&str>, &[], 0);
+    compile!(tacle_ammunition, tacle_ammunition, None::<&str>, &[], 0);
     // compile!(tacle_anagram, tacle_anagram, None::<&str>, &[], 0);
     compile!(
         tacle_cjpeg_transupp,
@@ -1958,8 +1958,8 @@ mod obj {
     );
     // compile!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
     // compile!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
-    // compile!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
-    // compile!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
+    compile!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
+    compile!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
     compile!(tacle_dijkstra, tacle_dijkstra, None::<&str>, &[], 0);
     // compile!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
     // compile!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
