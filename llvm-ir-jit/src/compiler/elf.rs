@@ -553,27 +553,35 @@ impl ELF {
     }
 
     /// Add `.text` section
-    pub fn add_text_section(&mut self, text: &[u8]) {
+    pub fn add_text_section(&mut self, text: &[u8], alignment: usize) {
         self.text.clear();
         self.text.extend_from_slice(text);
+        self.section_header_table[ELF_SECTION_HEADER_TABLE_TEXT_IDX as usize].sh_addralign =
+            alignment as _;
     }
 
     /// Add `.rodata` section
-    pub fn add_rodata_section(&mut self, rodata: &[u8]) {
+    pub fn add_rodata_section(&mut self, rodata: &[u8], alignment: usize) {
         self.rodata.clear();
         self.rodata.extend_from_slice(rodata);
+        self.section_header_table[ELF_SECTION_HEADER_TABLE_RODATA_IDX as usize].sh_addralign =
+            alignment as _;
     }
 
     /// Add `.data` section
-    pub fn add_data_section(&mut self, data: &[u8]) {
+    pub fn add_data_section(&mut self, data: &[u8], alignment: usize) {
         self.data.clear();
         self.data.extend_from_slice(data);
+        self.section_header_table[ELF_SECTION_HEADER_TABLE_DATA_IDX as usize].sh_addralign =
+            alignment as _;
     }
 
     /// Add `.bss` section
-    pub fn add_bss_section(&mut self, data: &[u8]) {
+    pub fn add_bss_section(&mut self, data: &[u8], alignment: usize) {
         self.bss.clear();
         self.bss.extend_from_slice(data);
+        self.section_header_table[ELF_SECTION_HEADER_TABLE_BSS_IDX as usize].sh_addralign =
+            alignment as _;
     }
 
     fn prepare_relocation(&mut self, target: &Symbol, relocation: &mut ELF64Rela) {
