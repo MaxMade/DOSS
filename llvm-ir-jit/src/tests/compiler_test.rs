@@ -1649,9 +1649,9 @@ mod obj {
 
     compile!(main_div_opt, main_div, Some("opt"), &["1", "2", "3",], 8);
 
-    // compile!(jitty_spinlock, jitty_spinlock, None, &[], 156);
+    compile!(jitty_spinlock, jitty_spinlock, None, &[], 156);
 
-    // compile!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
+    compile!(jitty_spinlock_opt, jitty_spinlock, Some("opt"), &[], 156);
 
     compile!(main_spilling, main_spilling, None, &[], 120);
 
@@ -1670,15 +1670,15 @@ mod obj {
     // TODO: Error in Linear Scan
     // compile!(var_args_opt, var_args, Some("opt"), &[], 36);
 
-    // compile!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
+    compile!(jitty_ticketlock, jitty_ticketlock, None, &[], 156);
 
-    // compile!(
-    //     jitty_ticketlock_opt,
-    //     jitty_ticketlock,
-    //     Some("opt"),
-    //     &[],
-    //     156
-    // );
+    compile!(
+        jitty_ticketlock_opt,
+        jitty_ticketlock,
+        Some("opt"),
+        &[],
+        156
+    );
 
     compile!(
         var_args_stack_alignment,
