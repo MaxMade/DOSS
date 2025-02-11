@@ -1728,7 +1728,7 @@ mod obj {
         0
     );
 
-    // compile!(jitty_printf, jitty_printf, None, &[], 0);
+    compile!(jitty_printf, jitty_printf, None, &[], 0);
 
     // TODO: Requires support for additional attributes in parser
     // compile!(jitty_printf_opt, jitty_printf, Some("opt"), &[], 0);
