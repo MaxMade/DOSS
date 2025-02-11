@@ -41,10 +41,7 @@ pub struct AtomicFence {
 
 impl AtomicFence {
     /// Create new `load` instruction.
-    pub fn new(
-        ssid: opcode::SyncScope,
-        ordering: opcode::AtomicOrderingCode,
-    ) -> Self {
+    pub fn new(ssid: opcode::SyncScope, ordering: opcode::AtomicOrderingCode) -> Self {
         Self {
             pc: 0,
             ssid,

@@ -1,6 +1,7 @@
 //! Abstraction of LLVM 15 Instructions.
 
 pub mod alloca;
+pub mod atomicfence;
 pub mod atomicload;
 pub mod atomicrmw;
 pub mod atomicstore;
@@ -22,4 +23,3 @@ pub mod select;
 pub mod store;
 pub mod switch;
 pub mod unreachable;
-pub mod atomicfence;
