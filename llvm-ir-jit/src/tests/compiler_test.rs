@@ -1705,11 +1705,11 @@ mod obj {
         list,
         None,
         &[
-            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
-            "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
-            "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
-            "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
-            "g3", "c"
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
         ],
         0
     );
@@ -1719,11 +1719,11 @@ mod obj {
         list,
         Some("opt"),
         &[
-            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s", "a1",
-            "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f", "b", "c",
-            "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4", "g0", "g1",
-            "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2", "g2", "g3", "a3",
-            "g3", "c"
+            "f", "c", "a1", "f", "c", "b", "c", "a1", "b", "c", "e", "c", "a1", "e", "c", "s",
+            "a1", "s", "a2", "s", "a3", "s", "a4", "c", "a1", "f", "b", "a2", "f", "b", "a3", "f",
+            "b", "c", "p3", "f", "b", "p2", "f", "b", "p1", "f", "b", "c", "a1", "a2", "a3", "a4",
+            "g0", "g1", "g2", "g3", "c", "g0", "g1", "g2", "g3", "a1", "g1", "g2", "g3", "a2",
+            "g2", "g3", "a3", "g3", "c"
         ],
         0
     );
@@ -1796,19 +1796,19 @@ mod obj {
         0
     );
 
-    // compile!(main_callbacks_0, main_callbacks, None, &[], 4);
+    compile!(main_callbacks_0, main_callbacks, None, &[], 4);
 
-    // compile!(main_callbacks_opt_0, main_callbacks, Some("opt"), &[], 4);
+    compile!(main_callbacks_opt_0, main_callbacks, Some("opt"), &[], 4);
 
-    // compile!(main_callbacks_1, main_callbacks, None, &["foo"], 9);
+    compile!(main_callbacks_1, main_callbacks, None, &["foo"], 9);
 
-    // compile!(
-    //     main_callbacks_opt_1,
-    //     main_callbacks,
-    //     Some("opt"),
-    //     &["foo"],
-    //     9
-    // );
+    compile!(
+        main_callbacks_opt_1,
+        main_callbacks,
+        Some("opt"),
+        &["foo"],
+        9
+    );
 
     compile!(main_128_byte_reg, main_128_byte_reg, None, &[], 66);
 
