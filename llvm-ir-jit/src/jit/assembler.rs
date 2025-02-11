@@ -588,14 +588,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                         None => {
                             let target = compiler.symbols.get_by_id(*target);
 
-                            let addend = isize::try_from(relocation.get_offset()).unwrap()
-                                - isize::try_from(relocation.get_instruction_len()).unwrap()
-                                + addend;
-
-                            let info = match target.external() {
-                                true => ELF64Rela::R_X86_64_PLT32,
-                                false => ELF64Rela::R_X86_64_PC32,
-                            };
+                            let info = ELF64Rela::R_X86_64_64;
                             let elf64rela = ELF64Rela {
                                 r_offset: offset as _,
                                 r_info: info as _,
@@ -1563,7 +1556,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     displacement,
                     ..
                 }),
-                Operand::Register(reg),
+                Operand::Register(_),
             ) => {
                 // Use 32bit displacement, just to be sure ;-)
                 let src = ZydisOperand::mem_custom(ZydisMemory {
@@ -1573,6 +1566,23 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     displacement: 0x11_22_33_44,
                     size: arch::WORD_SIZE as _,
                 });
+
+                let displacement = match displacement {
+                    None => 0,
+                    Some(Immediate::Immediate8(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate16(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate32(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                    Some(Immediate::Immediate64(displacement)) => {
+                        isize::try_from(*displacement).unwrap()
+                    }
+                };
+
                 let dst = Self::assemble_operand(state, dst);
                 let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
                     .add_operand(dst.clone())
@@ -1594,40 +1604,12 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     len - 4,
                     RelocationType::Symbol(symbol.id()),
                     RelocationWidth::Word,
-                    0,
+                    displacement,
                 );
                 log::trace!("Adding internal relocation {}", relocation);
                 state.add_relocation(relocation);
 
                 state.buffer_add(&request[..]);
-
-                if let Some(displacement) = displacement {
-                    let displacement = match displacement {
-                        Immediate::Immediate8(displacement) => {
-                            i32::try_from(*displacement).unwrap()
-                        }
-                        Immediate::Immediate16(displacement) => {
-                            i32::try_from(*displacement).unwrap()
-                        }
-                        Immediate::Immediate32(displacement) => {
-                            i32::try_from(*displacement).unwrap()
-                        }
-                        Immediate::Immediate64(displacement) => {
-                            i32::try_from(*displacement).unwrap()
-                        }
-                    };
-                    let src = ZydisOperand::mem_base_disp(
-                        arch::WORD_SIZE as _,
-                        Self::assemble_register(state, reg),
-                        displacement,
-                    );
-                    let request = ZydisEncoderRequest::new64(ZydisMnemonic::LEA)
-                        .add_operand(dst)
-                        .add_operand(src)
-                        .encode()
-                        .unwrap();
-                    state.buffer_add(&request[..]);
-                }
             }
             (
                 Operand::Memory(Memory {

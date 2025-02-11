@@ -4,6 +4,7 @@ use core::cmp::Ordering;
 use core::fmt::Display;
 use core::{ffi::c_void, mem};
 
+use alloc::collections::btree_map::BTreeMap;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -431,7 +432,10 @@ impl ELF {
             let name_idx = symbol.st_name as usize;
             if let Some(symbol_name) = self.string_table.get(name_idx..name_idx + name_len) {
                 if name == symbol_name {
-                    return Some(i);
+                    if matches!(self.string_table.get(name_idx + name_len), Some(byte) if *byte == 0)
+                    {
+                        return Some(i);
+                    }
                 }
             }
         }
@@ -678,12 +682,16 @@ impl ELF {
                 let symbol_i = &self.symbol_table[i];
                 let symbol_j = &self.symbol_table[j];
                 if cmp(symbol_i, symbol_j) == Ordering::Greater {
-                    symbol_table_idx_mapping[i] = j;
-                    symbol_table_idx_mapping[j] = i;
+                    symbol_table_idx_mapping.swap(i, j);
                     self.symbol_table.swap(i, j);
                 }
             }
         }
+        let mut tmp = BTreeMap::new();
+        for (i, j) in symbol_table_idx_mapping.iter().enumerate() {
+            tmp.insert(*j as u64, i as u64);
+        }
+        let symbol_table_idx_mapping = tmp;
 
         // Fix st_value of ELF64Sym: convert address to offset
         for symbol in self.symbol_table.iter_mut() {
@@ -701,10 +709,10 @@ impl ELF {
             .chain(self.rela_rodata.iter_mut())
         {
             let old_idx = relocation.r_info >> ELF64Rela::IDX_SHIFT;
-            let new_idx = symbol_table_idx_mapping[old_idx as usize];
+            let new_idx = *symbol_table_idx_mapping.get(&old_idx).unwrap();
 
-            relocation.r_info &= (1 << ELF64Rela::IDX_SHIFT) - 1;
-            relocation.r_info |= (new_idx as u64) << ELF64Rela::IDX_SHIFT;
+            relocation.r_info = ((new_idx as u64) << ELF64Rela::IDX_SHIFT)
+                | (relocation.r_info & ((1 << ELF64Rela::IDX_SHIFT) - 1));
         }
 
         // Fix header
