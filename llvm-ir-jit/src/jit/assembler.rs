@@ -48,6 +48,7 @@ use crate::assembly::mov::StoSB;
 use crate::assembly::mov::StoSD;
 use crate::assembly::mov::StoSQ;
 use crate::assembly::mov::StoSW;
+use crate::assembly::neg::Neg;
 use crate::assembly::operand::Immediate;
 use crate::assembly::operand::Memory;
 use crate::assembly::operand::Operand;
@@ -827,7 +828,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                     Instruction::StoSQ(stosq) => Self::assemble_stosq(state, function, stosq),
                     Instruction::Or(or) => Self::assemble_or(state, function, or),
                     Instruction::Xor(xor) => Self::assemble_xor(state, function, xor),
-                    Instruction::Neg(_) => todo!(),
+                    Instruction::Neg(neg) => Self::assemble_neg(state, function, neg),
                     Instruction::Pop(pop) => Self::assemble_pop(state, function, pop),
                     Instruction::Push(push) => Self::assemble_push(state, function, push),
                     Instruction::Ret(ret) => Self::assemble_ret(state, function, ret),
@@ -1443,6 +1444,17 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         let request = ZydisEncoderRequest::new64(ZydisMnemonic::XOR)
             .add_operand(dst)
             .add_operand(src)
+            .encode()
+            .unwrap();
+        state.buffer_add(&request[..]);
+    }
+
+    fn assemble_neg(state: &mut State, _: &Function, instruction: &Neg) {
+        let dst = instruction.get_dst().unwrap();
+        let dst = Self::assemble_operand(state, dst);
+
+        let request = ZydisEncoderRequest::new64(ZydisMnemonic::NEG)
+            .add_operand(dst)
             .encode()
             .unwrap();
         state.buffer_add(&request[..]);
