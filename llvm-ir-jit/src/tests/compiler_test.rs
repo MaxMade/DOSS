@@ -1696,9 +1696,9 @@ mod obj {
         0
     );
 
-    // compile!(libc_printf, libc_printf, None, &[], 31);
+    compile!(libc_printf, libc_printf, None, &[], 31);
 
-    // compile!(libc_printf_opt, libc_printf, Some("opt"), &[], 31);
+    compile!(libc_printf_opt, libc_printf, Some("opt"), &[], 31);
 
     // compile!(
     //     list,
