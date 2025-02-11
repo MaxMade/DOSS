@@ -621,6 +621,12 @@ jit!(
     2
 );
 
+jit!(atomic_add_sub, atomic_add_sub, None, &[], 4);
+
+jit!(atomic_add_sub_dbg, atomic_add_sub, Some("dbg"), &[], 4);
+
+jit!(atomic_add_sub_opt, atomic_add_sub, Some("opt"), &[], 4);
+
 jit!(main_ptr_constants, main_ptr_constants, None, &[], 0);
 
 jit!(
