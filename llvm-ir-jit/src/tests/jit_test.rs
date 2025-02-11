@@ -355,6 +355,14 @@ jit!(
     3
 );
 
+jit!(
+    bubble_sort_generic_opt,
+    bubble_sort_generic,
+    Some("opt"),
+    &["foo"],
+    3
+);
+
 jit!(main_strlen, main_strlen, None, &["foo"], 3);
 
 jit!(main_strlen_dbg, main_strlen, Some("dbg"), &["foo"], 3);
