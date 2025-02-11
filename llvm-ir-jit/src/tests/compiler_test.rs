@@ -1964,7 +1964,7 @@ mod obj {
     // compile!(tacle_huff_dec, tacle_huff_dec, None::<&str>, &[], 0);
     // compile!(tacle_huff_enc, tacle_huff_enc, None::<&str>, &[], 0);
     compile!(tacle_petrinet, tacle_petrinet, None::<&str>, &[], 0);
-    compile!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
+    // compile!(tacle_statemate, tacle_statemate, None::<&str>, &[], 0);
 
     // TODO: todo!() in lowering pass of llvm-ir-compiler
     // compile!(tacle_h264_dec, tacle_h264_dec, None::<&str>, &[], 0);

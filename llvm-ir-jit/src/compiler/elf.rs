@@ -424,6 +424,21 @@ impl ELF {
         }
     }
 
+    fn get_symbol_idx_by_name(&self, identifier: &str) -> Option<usize> {
+        let name = identifier.as_bytes();
+        let name_len = name.len();
+        for (i, symbol) in self.symbol_table.iter().enumerate() {
+            let name_idx = symbol.st_name as usize;
+            if let Some(symbol_name) = self.string_table.get(name_idx..name_idx + name_len) {
+                if name == symbol_name {
+                    return Some(i);
+                }
+            }
+        }
+
+        None
+    }
+
     /// Add global symbol to [`ELF`].
     pub fn add_global_symbol(
         &mut self,
@@ -433,26 +448,55 @@ impl ELF {
         addr: *const c_void,
         size: usize,
     ) {
-        // Add entry to Symbol table.
-        self.symbol_table.push(ELF64Sym {
-            st_name: self.string_table.len() as _,
-            st_info: if is_global {
-                ELF64_STI_GLOBAL_OBJECT
-            } else {
-                ELF64_STI_LOCAL_OBJECT
-            },
-            st_other: 0,
-            st_shndx: match section {
-                Section::DATA => ELF_SECTION_HEADER_TABLE_DATA_IDX,
-                Section::BSS => ELF_SECTION_HEADER_TABLE_BSS_IDX,
-                Section::RODATA => ELF_SECTION_HEADER_TABLE_RODATA_IDX,
-                Section::TEXT => panic!("Unable to place global symbol in .text section"),
-            } as _,
-            st_value: addr as _, // XXX: Will be converted to offset during serialization
-            st_size: size as _,
-        });
-        self.string_table.extend(identifier.as_bytes());
-        self.string_table.push('\0' as u8);
+        match self.get_symbol_idx_by_name(identifier) {
+            Some(idx) => {
+                let old = &self.symbol_table[idx];
+                let symbol = ELF64Sym {
+                    st_name: old.st_name,
+                    st_info: if is_global {
+                        ELF64_STI_GLOBAL_OBJECT
+                    } else {
+                        ELF64_STI_LOCAL_OBJECT
+                    },
+                    st_other: 0,
+                    st_shndx: match section {
+                        Section::DATA => ELF_SECTION_HEADER_TABLE_DATA_IDX,
+                        Section::BSS => ELF_SECTION_HEADER_TABLE_BSS_IDX,
+                        Section::RODATA => ELF_SECTION_HEADER_TABLE_RODATA_IDX,
+                        Section::TEXT => panic!("Unable to place global symbol in .text section"),
+                    } as _,
+                    st_value: addr as _, // XXX: Will be converted to offset during serialization
+                    st_size: size as _,
+                };
+
+                // Overwrite symbol
+                self.symbol_table[idx] = symbol;
+            }
+            None => {
+                let symbol = ELF64Sym {
+                    st_name: self.string_table.len() as _,
+                    st_info: if is_global {
+                        ELF64_STI_GLOBAL_OBJECT
+                    } else {
+                        ELF64_STI_LOCAL_OBJECT
+                    },
+                    st_other: 0,
+                    st_shndx: match section {
+                        Section::DATA => ELF_SECTION_HEADER_TABLE_DATA_IDX,
+                        Section::BSS => ELF_SECTION_HEADER_TABLE_BSS_IDX,
+                        Section::RODATA => ELF_SECTION_HEADER_TABLE_RODATA_IDX,
+                        Section::TEXT => panic!("Unable to place global symbol in .text section"),
+                    } as _,
+                    st_value: addr as _, // XXX: Will be converted to offset during serialization
+                    st_size: size as _,
+                };
+
+                // Add entry to Symbol table.
+                self.symbol_table.push(symbol);
+                self.string_table.extend(identifier.as_bytes());
+                self.string_table.push('\0' as u8);
+            }
+        };
     }
 
     /// Add function to [`ELF`].
@@ -463,21 +507,45 @@ impl ELF {
         addr: *const c_void,
         size: usize,
     ) {
-        // Add entry to Symbol table.
-        self.symbol_table.push(ELF64Sym {
-            st_name: self.string_table.len() as _,
-            st_info: if is_global {
-                ELF64_STI_GLOBAL_FUNC
-            } else {
-                ELF64_STI_LOCAL_FUNC
-            },
-            st_other: 0,
-            st_shndx: ELF_SECTION_HEADER_TABLE_TEXT_IDX as _,
-            st_value: addr as _, // XXX: Will be converted to offset during serialization
-            st_size: size as _,
-        });
-        self.string_table.extend(identifier.as_bytes());
-        self.string_table.push('\0' as u8);
+        match self.get_symbol_idx_by_name(identifier) {
+            Some(idx) => {
+                let old = &self.symbol_table[idx];
+                let symbol = ELF64Sym {
+                    st_name: old.st_name,
+                    st_info: if is_global {
+                        ELF64_STI_GLOBAL_FUNC
+                    } else {
+                        ELF64_STI_LOCAL_FUNC
+                    },
+                    st_other: 0,
+                    st_shndx: ELF_SECTION_HEADER_TABLE_TEXT_IDX as _,
+                    st_value: addr as _, // XXX: Will be converted to offset during serialization
+                    st_size: size as _,
+                };
+
+                // Overwrite symbol
+                self.symbol_table[idx] = symbol;
+            }
+            None => {
+                let symbol = ELF64Sym {
+                    st_name: self.string_table.len() as _,
+                    st_info: if is_global {
+                        ELF64_STI_GLOBAL_FUNC
+                    } else {
+                        ELF64_STI_LOCAL_FUNC
+                    },
+                    st_other: 0,
+                    st_shndx: ELF_SECTION_HEADER_TABLE_TEXT_IDX as _,
+                    st_value: addr as _, // XXX: Will be converted to offset during serialization
+                    st_size: size as _,
+                };
+
+                // Add entry to Symbol table.
+                self.symbol_table.push(symbol);
+                self.string_table.extend(identifier.as_bytes());
+                self.string_table.push('\0' as u8);
+            }
+        };
     }
 
     /// Add `.text` section
@@ -506,9 +574,7 @@ impl ELF {
 
     fn prepare_relocation(&mut self, target: &Symbol, relocation: &mut ELF64Rela) {
         let identifier = target.identifier();
-        let idx = match self.symbol_table.iter().position(|symbol| {
-            self.string_table[symbol.st_name as usize..].starts_with(identifier.as_bytes())
-        }) {
+        let idx = match self.get_symbol_idx_by_name(identifier) {
             Some(idx) => idx,
             None => {
                 // Create new symbol table entry
