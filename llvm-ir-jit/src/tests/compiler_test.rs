@@ -1889,21 +1889,21 @@ mod obj {
 
     compile!(main_nested_call_opt, main_nested_call, Some("opt"), &[], 5);
 
-    // compile!(
-    //     jitty_proc_fs_lookup,
-    //     jitty_proc_fs_lookup,
-    //     None::<&str>,
-    //     &[],
-    //     0
-    // );
+    compile!(
+        jitty_proc_fs_lookup,
+        jitty_proc_fs_lookup,
+        None::<&str>,
+        &[],
+        0
+    );
 
-    // compile!(
-    //     jitty_proc_fs_lookup_opt,
-    //     jitty_proc_fs_lookup,
-    //     Some("opt"),
-    //     &[],
-    //     0
-    // );
+    compile!(
+        jitty_proc_fs_lookup_opt,
+        jitty_proc_fs_lookup,
+        Some("opt"),
+        &[],
+        0
+    );
 
     compile!(
         jitty_net_ipv6_generate_flow_label,
