@@ -507,8 +507,13 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         global_vars: Iter,
         elf: &mut ELF,
     ) {
+        let mut alignment_data = 1;
         let mut state_data = State::new();
+
+        let mut alignment_bss = 1;
         let mut state_bss = State::new();
+
+        let mut alignment_rodata = 1;
         let mut state_rodata = State::new();
 
         for global_var in global_vars {
@@ -516,21 +521,24 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             if global_var.external() {
                 continue;
             }
+            let alignment = global_var.alignment();
 
             // Process .rodata
             let (state, section) = if global_var.constant() {
                 // Found .rodata
+                alignment_rodata = usize::max(alignment_rodata, alignment);
                 (&mut state_rodata, Section::RODATA)
             } else if matches!(global_var.initializer(), Operand::Null(_)) {
                 // Found .bss
+                alignment_bss = usize::max(alignment_bss, alignment);
                 (&mut state_bss, Section::BSS)
             } else {
                 // Found .data
+                alignment_data = usize::max(alignment_data, alignment);
                 (&mut state_data, Section::DATA)
             };
 
             // Align symbol
-            let alignment = global_var.alignment();
             let offset = state.buffer_len() % alignment;
             if offset != 0 {
                 let padding = alignment - offset;
@@ -596,13 +604,13 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         }
 
         // Add .data section
-        elf.add_data_section(states[DATA_IDX].buffer());
+        elf.add_data_section(states[DATA_IDX].buffer(), alignment_data);
 
         // Add .bss section
-        elf.add_bss_section(states[BSS_IDX].buffer());
+        elf.add_bss_section(states[BSS_IDX].buffer(), alignment_bss);
 
         // Add .rodata section
-        elf.add_rodata_section(states[RODATA_IDX].buffer());
+        elf.add_rodata_section(states[RODATA_IDX].buffer(), alignment_rodata);
     }
 
     /// Assemble [`Function`] and add it to the [`ELF`].
@@ -614,10 +622,12 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         // Process functions
         let mut state = State::new();
         let mut symbol_map = BTreeMap::new();
+        let mut alignment_text = 1;
         for function in functions {
             // Align symbol
             let symbol = function.symbol();
             let alignment = symbol.alignment();
+            alignment_text = usize::max(alignment_text, alignment);
             let offset = state.buffer_len() % alignment;
             if offset != 0 {
                 let padding = alignment - offset;
@@ -729,7 +739,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         });
 
         // Add .text section
-        elf.add_text_section(state.buffer());
+        elf.add_text_section(state.buffer(), alignment_text);
     }
 
     fn function(state: &mut State, function: &Function) {
