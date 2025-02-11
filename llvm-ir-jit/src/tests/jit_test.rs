@@ -770,7 +770,7 @@ jit!(
     &[],
     0
 );
-// jit!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
+jit!(tacle_g723_enc, tacle_g723_enc, None::<&str>, &[], 0);
 // jit!(tacle_gsm_enc, tacle_gsm_enc, None::<&str>, &[], 0);
 // jit!(tacle_gsm_dec, tacle_gsm_dec, None::<&str>, &[], 0);
 // jit!(tacle_cjpeg_wrbmp, tacle_cjpeg_wrbmp, None::<&str>, &[], 0);
