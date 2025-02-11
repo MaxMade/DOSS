@@ -2,7 +2,6 @@
 
 use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
-use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::arch::arch;
@@ -518,7 +517,7 @@ impl LoweringPass {
         LirOperand::Blob(operands)
     }
 
-    fn resolve_static_constant_string(compiler: &Compiler, value: String) -> LirOperand {
+    fn resolve_static_constant_string(compiler: &Compiler, value: Vec<u8>) -> LirOperand {
         let _ = compiler;
 
         LirOperand::String(value.clone())
