@@ -1829,9 +1829,9 @@ mod obj {
         10
     );
 
-    // compile!(atomic_fn, atomic_fn, None, &["foo"], 0);
+    compile!(atomic_fn, atomic_fn, None, &["foo"], 0);
 
-    // compile!(atomic_fn_opt, atomic_fn, Some("opt"), &["foo"], 0);
+    compile!(atomic_f_opt, atomic_fn, Some("opt"), &["foo"], 0);
 
     compile!(atomic_fence, atomic_fence, None, &["foo"], 0);
 
