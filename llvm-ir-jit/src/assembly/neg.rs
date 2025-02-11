@@ -68,7 +68,7 @@ impl AssemblyInstruction for Neg {
     }
 
     fn get_dst(&self) -> Option<&Operand> {
-        None
+        Some(&self.operand)
     }
 
     fn get_src(&self) -> Option<&Operand> {
