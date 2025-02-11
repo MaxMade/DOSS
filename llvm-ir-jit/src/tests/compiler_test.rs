@@ -1777,7 +1777,7 @@ mod obj {
 
     compile!(atomic_add_sub_opt, atomic_add_sub, Some("opt"), &[], 4);
 
-    // compile!(atomic_or, atomic_or, None, &[], 127);
+    compile!(atomic_or, atomic_or, None, &[], 127);
 
     // TODO: Error in Linear Scan
     // compile!(atomic_or_opt, atomic_or, Some("opt"), &[], 127);
