@@ -611,11 +611,12 @@ jit!(
     10
 );
 
-jit!(atomic_fn, atomic_fn, None, &["foo"], 0);
-
-jit!(atomic_fn_dbg, atomic_fn, Some("dbg"), &["foo"], 0);
-
-jit!(atomic_fn_opt, atomic_fn, Some("opt"), &["foo"], 0);
+// TODO: Requires redirecting stdout/stderr
+// jit!(atomic_fn, atomic_fn, None, &["foo"], 0);
+//
+// jit!(atomic_fn_dbg, atomic_fn, Some("dbg"), &["foo"], 0);
+//
+// jit!(atomic_fn_opt, atomic_fn, Some("opt"), &["foo"], 0);
 
 jit!(main_int_ptr_casts, main_int_ptr_casts, None, &["42"], 2);
 
