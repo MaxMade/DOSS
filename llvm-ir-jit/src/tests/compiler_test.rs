@@ -1773,9 +1773,9 @@ mod obj {
         2
     );
 
-    // compile!(atomic_add_sub, atomic_add_sub, None, &[], 4);
+    compile!(atomic_add_sub, atomic_add_sub, None, &[], 4);
 
-    // compile!(atomic_add_sub_opt, atomic_add_sub, Some("opt"), &[], 4);
+    compile!(atomic_add_sub_opt, atomic_add_sub, Some("opt"), &[], 4);
 
     // compile!(atomic_or, atomic_or, None, &[], 127);
 
