@@ -922,7 +922,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
                 }
             }
             Operand::String(string) => {
-                state.buffer_add(string.as_bytes());
+                state.buffer_add(&string[..]);
             }
             _ => panic!("Unable to initialize global variable with {}", operand),
         }
