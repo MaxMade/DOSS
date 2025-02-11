@@ -60,7 +60,7 @@ pub enum Constant {
         /// Underlying type.
         ty: ty::TypeRef,
         /// Underlying value.
-        value: String,
+        value: Vec<u8>,
     },
     /// Constant binary operation.
     CeBinop {
@@ -280,11 +280,11 @@ impl Display for Constant {
 
                 let mut got_length = 0;
                 write!(f, "c\"")?;
-                for character in value.chars() {
-                    if character.is_ascii() && character.ne(&'\"') {
-                        write!(f, "{}", character)?;
+                for value in value.iter() {
+                    if value.is_ascii() && *value != '\"' as u8 {
+                        write!(f, "{}", *value as char)?;
                     } else {
-                        write!(f, "\\{:02x}", character as u8)?;
+                        write!(f, "\\{:02x}", value)?;
                     }
 
                     got_length += 1;

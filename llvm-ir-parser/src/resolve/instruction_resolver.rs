@@ -457,19 +457,20 @@ impl BitcodeResolver {
         &mut self,
         atomic_fence: &internal_bitcode::instructions::atomicfence::AtomicFence,
     ) -> InstructionRef {
-        Reference::new(bitcode::instructions::instruction::Instruction::AtomicFence(
-            bitcode::instructions::atomicfence::AtomicFence {
-                pc: atomic_fence.pc.clone(),
-                ssid: atomic_fence.ssid.clone(),
-                ordering: atomic_fence.ordering.clone(),
-                debug_info: atomic_fence
-                    .debug_info
-                    .as_ref()
-                    .map(|debug_info| self.resolve_metadata(debug_info.clone())),
-            },
-        ))
+        Reference::new(
+            bitcode::instructions::instruction::Instruction::AtomicFence(
+                bitcode::instructions::atomicfence::AtomicFence {
+                    pc: atomic_fence.pc.clone(),
+                    ssid: atomic_fence.ssid.clone(),
+                    ordering: atomic_fence.ordering.clone(),
+                    debug_info: atomic_fence
+                        .debug_info
+                        .as_ref()
+                        .map(|debug_info| self.resolve_metadata(debug_info.clone())),
+                },
+            ),
+        )
     }
-
 
     fn create_and_resolve_instruction_atomic_rmw(
         &mut self,

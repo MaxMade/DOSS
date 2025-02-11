@@ -71,7 +71,7 @@ pub enum Constant {
         /// Underlying type.
         ty: ty::TypeInternalRef,
         /// Underlying value.
-        value: String,
+        value: Vec<u8>,
     },
     /// Constant binary operation.
     CeBinop {
@@ -267,11 +267,11 @@ impl Display for Constant {
             Constant::Float { value, .. } => write!(f, "{}", value),
             Constant::String { value, .. } => {
                 write!(f, "c\"")?;
-                for character in value.chars() {
-                    if character.is_ascii() && character.ne(&'\"') {
-                        write!(f, "{}", character)?;
+                for value in value.iter() {
+                    if value.is_ascii() && *value != '\"' as u8 {
+                        write!(f, "{}", *value as u8)?;
                     } else {
-                        write!(f, "\\{:02x}", character as u8)?;
+                        write!(f, "\\{:02x}", value)?;
                     }
                 }
 
@@ -640,15 +640,15 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     }
                 };
 
-                let mut string = String::new();
+                let mut string = Vec::new();
                 for element in array.iter() {
                     match element {
                         record::AbbreviatedRecordOperand::FixedWidthOperand { value }
                         | record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
-                            string.push(char::from_u32(*value as u32).unwrap_or('�'));
+                            string.push(*value as u8);
                         }
                         record::AbbreviatedRecordOperand::Char6Operand { value } => {
-                            string.push(*value);
+                            string.push(*value as u8);
                         }
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
@@ -677,7 +677,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     ),
                 };
                 while string.len() < ty_len {
-                    string.push('\0');
+                    string.push(0);
                 }
 
                 Constant::String { ty, value: string }
@@ -876,9 +876,9 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             codes::constant_code::ConstantCode::Aggregate => todo!(),
             codes::constant_code::ConstantCode::String => todo!(),
             codes::constant_code::ConstantCode::CString => {
-                let mut string = String::new();
+                let mut string = Vec::new();
                 for operand in record.operands.iter() {
-                    string.push(char::from_u32(*operand as u32).unwrap_or('�'));
+                    string.push(*operand as u8);
                 }
 
                 /* Get current type (from Settype entry) */

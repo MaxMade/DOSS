@@ -785,7 +785,7 @@ impl<'a> ProcessRecord<GlobalVariable> for bitcode_reader::BitcodeReader<'a> {
                     log::warn!("Unable to determine section name!");
                     None
                 }
-            }
+            },
         };
 
         /* Try to parse visibility */

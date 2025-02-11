@@ -496,13 +496,14 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                 }
             }
             codes::opcode::FunctionCode::InstFence => {
-                let _: PhantomData<atomicfence::AtomicFence> = match self.process_abbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process getelementptr instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<atomicfence::AtomicFence> =
+                    match self.process_abbrev_record(record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process getelementptr instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
             codes::opcode::FunctionCode::InstLoadAtomic => {
