@@ -3,7 +3,6 @@
 use core::fmt::Display;
 use core::num::TryFromIntError;
 
-use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::assembly::condition::Condition;
@@ -1025,7 +1024,7 @@ pub enum Operand {
     /// Null Pseudo-Operand.
     Null(usize),
     /// String Pseudo-Operand.
-    String(String),
+    String(Vec<u8>),
 }
 
 impl Operand {
@@ -1095,7 +1094,15 @@ impl Display for Operand {
                 write!(f, "]")
             }
             Operand::String(string) => {
-                write!(f, "\"{}\"", string)
+                write!(f, "\"")?;
+                for value in string.iter() {
+                    if value.is_ascii_alphanumeric() {
+                        write!(f, "{}", *value as char)?;
+                    } else {
+                        write!(f, "\\{:02x}", value)?;
+                    }
+                }
+                write!(f, "\"")
             }
         }
     }
@@ -1111,7 +1118,7 @@ impl SizedOperand for Operand {
             Operand::Symbol(symbol) => symbol.size(),
             Operand::Blob(operands) => operands.iter().map(|operand| operand.size()).sum(),
             Operand::Null(size) => *size,
-            Operand::String(string) => string.bytes().len(),
+            Operand::String(string) => string.len(),
         }
     }
 }

@@ -132,16 +132,25 @@ impl AssemblyPass {
                 write!(file, ".byte ").map_err(|err| PassError::IO(err))?;
                 let len = string.len();
                 assert!(len != 0);
-                let mut characters = string.chars().peekable();
+                let mut characters = string.iter().peekable();
                 while let Some(character) = characters.next() {
-                    write!(file, "0x{:02x}", character as u8).map_err(|err| PassError::IO(err))?;
+                    write!(file, "0x{:02x}", character).map_err(|err| PassError::IO(err))?;
                     if characters.peek().is_some() {
                         write!(file, ", ").map_err(|err| PassError::IO(err))?;
                     }
                 }
 
-                writeln!(file, " // \"{}\"", string.escape_default())
-                    .map_err(|err| PassError::IO(err))?;
+                write!(file, " // \"").map_err(|err| PassError::IO(err))?;
+
+                for value in string {
+                    if value.is_ascii_alphanumeric() {
+                        write!(file, "{}", *value as char).map_err(|err| PassError::IO(err))?;
+                    } else {
+                        write!(file, "\\{:02x}", value).map_err(|err| PassError::IO(err))?;
+                    }
+                }
+
+                writeln!(file, "\"").map_err(|err| PassError::IO(err))?;
                 writeln!(file, "").map_err(|err| PassError::IO(err))?;
             }
             crate::assembly::operand::Operand::Null(size) => {

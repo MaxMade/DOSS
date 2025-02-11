@@ -37,7 +37,7 @@ pub enum Operand {
     /// Null operand.
     Null(usize),
     /// String operand.
-    String(String),
+    String(Vec<u8>),
 }
 
 impl Operand {
@@ -133,7 +133,15 @@ impl Display for Operand {
                 write!(f, "]")
             }
             Operand::String(string) => {
-                write!(f, "\"{}\"", string)
+                write!(f, "\"")?;
+                for value in string {
+                    if value.is_ascii_alphanumeric() {
+                        write!(f, "{}", *value as char)?;
+                    } else {
+                        write!(f, "\\{:02x}", value)?;
+                    }
+                }
+                write!(f, "\"")
             }
         }
     }
