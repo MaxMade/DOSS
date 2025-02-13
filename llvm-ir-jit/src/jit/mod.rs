@@ -6,6 +6,7 @@
 
 pub mod allocator;
 pub mod assembler;
+pub mod callbacks;
 pub mod gfp;
 pub mod jit;
 pub mod operand;
@@ -15,3 +16,6 @@ pub mod state;
 
 #[cfg(feature = "std")]
 pub mod user_allocator;
+
+#[cfg(feature = "std")]
+pub mod user_callbacks;
