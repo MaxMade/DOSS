@@ -7,6 +7,7 @@
 pub mod allocator;
 pub mod assembler;
 pub mod gfp;
+pub mod jit;
 pub mod operand;
 pub mod prefix;
 pub mod relocation;
@@ -14,8 +15,3 @@ pub mod state;
 
 #[cfg(feature = "std")]
 pub mod user_allocator;
-
-pub mod jit;
-pub mod nop_allocator;
-#[cfg(feature = "std")]
-pub mod user_assembler;

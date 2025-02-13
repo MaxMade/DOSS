@@ -1,15 +1,11 @@
 //! x86_64 Assembler
 
-use core::alloc::Layout;
 use core::error::Error;
 use core::ffi::c_void;
 use core::fmt::Debug;
 use core::fmt::Display;
-use core::ptr::NonNull;
-use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::collections::btree_map::BTreeMap;
-use alloc::rc::Weak;
 use zydis::ffi::OperandMemory as ZydisMemory;
 use zydis::EncoderOperand as ZydisOperand;
 use zydis::EncoderRequest as ZydisEncoderRequest;
@@ -72,20 +68,11 @@ use crate::compiler::compiler::Compiler;
 use crate::compiler::elf::ELF64Rela;
 use crate::compiler::elf::Section;
 use crate::compiler::elf::ELF;
-use crate::compiler::symbol::SymbolID;
-use crate::compiler::symbol::SymbolType;
-use crate::jit::allocator::Allocator;
-use crate::jit::allocator::ReadOnlyBuffer;
-use crate::jit::allocator::WritableBuffer;
-use crate::jit::gfp::Entry;
-use crate::jit::jit::JIT;
-use crate::jit::nop_allocator::NOPAllocator;
 use crate::jit::prefix::Prefix;
 use crate::jit::relocation::Relocation;
 use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
-use crate::utils::ticketlock::TicketLock;
 
 /// [`Assembler](crate:assembler] specific [`Error`]s.
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -124,385 +111,81 @@ impl Error for AssemblerError {
     }
 }
 
-/// Abstraction of an [`Assembler`] implementations.
-pub trait Assembler<'a, Alloc: Allocator>
-where
-    Self: Sized,
-{
-    /// Create a new [`Assembler`] using the given [`Allocator`].
-    fn new(jit: Weak<JIT<'a, Alloc, Self>>, allocator: Alloc) -> Self;
+/// Generic x86_64 Assembler.
+pub struct Assembler {}
 
-    /// Prepare global variables.
-    ///
-    /// Prior to the actual assembling process, the location (address) of every global variable
-    /// must be fixed. [`prepare_global_variables`](Assembler::prepare_global_variables) will allocate and
-    /// initialize the required memory.
-    ///
-    /// As the global variables may be initialized with function pointers, the respective address
-    /// must be known at the point in time. Therefore,
-    /// [`prepare_gfp`](Assembler::prepare_gfp`) must be used beforehand,
-    /// otherwise `panic` may be triggered.
-    fn prepare_global_variables(&self) -> Result<(), AssemblerError>;
-
-    /// Prepare global function table.
-    ///
-    /// To provide seamless compiling/updating mechanism for the
-    /// [`Compiler`], every [`Function`] is address using a separate
-    /// entry in the **global function pointer table** (*GFP*) which will be allocated and
-    /// initialized by [`prepare_gfp`](Assembler::prepare_gfp`).
-    fn prepare_gfp(&self) -> Result<(), AssemblerError>;
-
-    /// Try to compile a [`Function`].
-    fn assemble(&self, function: &Function) -> Result<(NonNull<c_void>, usize), AssemblerError>;
-
-    /// Get pointer to **Function Pointer Table** entry corrosponding to `id`.
-    ///
-    /// # Panics
-    ///
-    /// `id` must refer to a valid function symbol, otherwise `panic` will be triggered.
-    fn get_address(&self, id: SymbolID) -> NonNull<c_void>;
-}
-
-/// Generic x86_64 Assembler implementing [`Allocator`].
-///
-/// The [`GenericAssembler`] is intended as teh base
-pub struct GenericAssembler<A: Allocator> {
-    allocator: A,
-
-    symbols: TicketLock<BTreeMap<SymbolID, NonNull<c_void>>>,
-
-    gfp: TicketLock<BTreeMap<SymbolID, Entry>>,
-
-    global_symbols: TicketLock<BTreeMap<SymbolID, WritableBuffer>>,
-
-    const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>>,
-}
-
-impl<'a, Alloc: Allocator> Assembler<'a, Alloc> for GenericAssembler<Alloc> {
-    fn new(_: Weak<JIT<'a, Alloc, Self>>, _: Alloc) -> Self {
-        panic!("The generic assembler must never be instantiated directly");
+impl Assembler {
+    /// Process a [`GlobalVariable`].
+    pub fn global_variable(state: &mut State, global_var: &GlobalVariable) {
+        Self::assemble_initializer(state, global_var.initializer());
     }
 
-    fn prepare_global_variables(&self) -> Result<(), AssemblerError> {
-        panic!("The generic assembler must never be prepare global variables directly");
-    }
-
-    fn prepare_gfp(&self) -> Result<(), AssemblerError> {
-        panic!("The generic assembler must never be prepare the global function pointer table directly");
-    }
-
-    fn assemble(&self, function: &Function) -> Result<(NonNull<c_void>, usize), AssemblerError> {
-        log::trace!("Assembling function \"{}\"", function.identifier());
-
-        // Step 1: Assemble function instruction-wise
-        let mut state = State::new();
-        Self::function(&mut state, function);
-
-        //
-        // Step 2: Write interal state to buffer
-        //
-        let layout =
-            Layout::from_size_align(state.get_buffer().len(), arch::FUNCTION_ALIGNMENT).unwrap();
-
-        // Step 2.1: Allocate writable buffer
-        let mut fn_buffer = match self.allocator.allocate_executable_buffer(layout) {
-            Ok(fn_buffer) => fn_buffer,
-            Err(error) => {
-                log::error!("Unable to allocate writable buffer: {}", error);
-                return Err(error);
-            }
-        };
-        let addr = fn_buffer.get_start();
-
-        // Step 2.4: Resolve relocation relocations
-        state.try_resolve(|state, relocation| {
-            let instruction_offset = relocation.get_instruction_offset();
-            let instruction_len = relocation.get_instruction_len();
-            let base = unsafe { addr.byte_add(instruction_offset + instruction_len) };
-            let addend = relocation.get_addend();
-
-            let offset = relocation.get_instruction_offset() + relocation.get_offset();
-
-            let target = match relocation.get_ty() {
-                RelocationType::Symbol(symbol_id) => *self.symbols.lock().get(symbol_id).unwrap(),
-                RelocationType::Label(label) => {
-                    let offset = state.label(label).unwrap();
-                    unsafe { addr.byte_add(offset) }
-                }
-            };
-
-            let mut value = unsafe { target.offset_from(base) };
-            value += addend;
-            match relocation.get_width() {
-                RelocationWidth::Byte => match i8::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 1]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-                RelocationWidth::HalfWord => match i16::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 2]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-                RelocationWidth::Word => match i32::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 4]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-                RelocationWidth::Quad => match i64::try_from(value) {
-                    Ok(value) => {
-                        state.buffer_mut()[offset..offset + 8]
-                            .copy_from_slice(&value.to_le_bytes());
-                    }
-                    Err(_) => {
-                        let error = AssemblerError::InvalidRelocation;
-                        panic!("Invalid width for relocation {}: {}", relocation, error);
-                    }
-                },
-            }
-
-            true
-        });
-
-        // Step 2.3: Copy internal buffer to buffer
-        fn_buffer.write_bytes(state.get_buffer());
-
-        // Step 2.4: Commit changes
-        let fn_buffer = self.allocator.promote_executable(fn_buffer);
-        let fn_ptr = fn_buffer.get_start();
-        let fn_size = fn_buffer.get_size();
-        self.gfp.cs(|gfp| {
-            let entry = gfp.get_mut(&function.symbol().id()).unwrap();
-
-            // Step 2.4.1: Update function of global function pointer table entry
-            if let Some(old) = entry.take_function() {
-                self.allocator.deallocate_executable_buffer(old)
-            }
-            entry.set_function(fn_buffer);
-
-            // Step 2.4.2: Mark entry as processed
-            entry.pending().store(0, AtomicOrdering::Release);
-
-            // Step 2.4.3: Update destination of global function pointer table entry
-            entry
-                .destination()
-                .store(fn_ptr.as_ptr() as u64, AtomicOrdering::Release);
-        });
-
-        // Step 3: Make speculative execution happy ;-)
-        //
-        // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
-        // IA-32 Architectures Software Developer’s Manual Volume 3`
-        arch::serialize();
-
-        Ok((fn_ptr, fn_size))
-    }
-
-    fn get_address(&self, symbol: SymbolID) -> NonNull<c_void> {
-        *self.symbols.lock().get(&symbol).unwrap()
-    }
-}
-
-impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
-    /// Initialize [`GenericAssembler`].
-    pub fn initialize(allocator: Alloc) -> Self {
-        Self {
-            allocator,
-            symbols: TicketLock::new(BTreeMap::new()),
-            gfp: TicketLock::new(BTreeMap::new()),
-            global_symbols: TicketLock::new(BTreeMap::new()),
-            const_global_symbols: TicketLock::new(BTreeMap::new()),
-        }
-    }
-
-    /// Add external symbols from [`env`](crate::env).
-    pub fn add_external_symbols(&self, compiler: &Compiler) {
-        self.symbols.cs(|symbols| {
-            if cfg!(feature = "std") {
-                for (identifier, addr) in crate::env::libc::SYMBOLS.iter() {
-                    if let Some(symbol) = compiler.symbols.get_by_identifier(identifier) {
-                        symbols.insert(symbol.id(), NonNull::new(*addr as *mut c_void).unwrap());
-                    }
-                }
-            }
-        });
-    }
-
-    /// Intialize *global function pointer* table (**GFP**) from `callback` of specialized [`Assembler`].
-    pub fn initialize_function_pointer_table_entry<F: FnMut(&mut Entry)>(
-        &self,
-        size: usize,
-        target: SymbolID,
-        cb: F,
-    ) -> Result<(), AssemblerError> {
-        let mut cb = cb;
-
-        let trampoline = match self.allocator.allocate_executable_buffer(
-            Layout::from_size_align(size, arch::FUNCTION_ALIGNMENT).unwrap(),
-        ) {
-            Ok(trampoline) => self.allocator.promote_executable(trampoline),
-            Err(error) => {
-                log::error!("Unable to allocate trampoline: {}", error);
-                return Err(AssemblerError::OutOfMemory);
-            }
-        };
-        let addr = trampoline.get_start();
-
-        let mut entry = Entry::new();
-        entry.set_trampoline(trampoline);
-        cb(&mut entry);
-
-        self.symbols.cs(|symbols| {
-            symbols.insert(target, addr);
-        });
-
-        self.gfp.cs(|gfp| {
-            let previous = gfp.insert(target, entry);
-            assert!(previous.is_none());
-        });
-
-        Ok(())
-    }
-
-    /// Intialize all global variables.
-    pub fn initialize_global_variables<Iter: Iterator<Item = SymbolID>>(
-        &self,
-        symbols: Iter,
-        compiler: &Compiler,
-    ) -> Result<(), AssemblerError> {
-        let mut global_variables = BTreeMap::new();
-
-        for symbol in symbols {
-            let symbol = compiler.symbols.get_by_id(symbol);
-            assert!(!symbol.external());
-            assert!(symbol.ty() == SymbolType::GlobalVariable);
-
-            // Step 1: Allocate memory
-            let size = symbol.size();
-            let alignment = symbol.alignment();
-            let constant = symbol.constant();
-            let layout = Layout::from_size_align(size, alignment).unwrap();
-            let addr = match constant {
-                true => match self.allocator.allocate_read_only_buffer(layout) {
-                    Ok(buffer) => {
-                        let addr = buffer.get_start();
-                        let prev = global_variables.insert(symbol.id(), buffer);
-                        assert!(prev.is_none());
-                        addr
-                    }
-                    Err(error) => {
-                        log::error!("Unable to allocate buffer for {}: {}", symbol, error);
-                        return Err(error);
-                    }
-                },
-                false => match self.allocator.allocate_read_write_buffer(layout) {
-                    Ok(buffer) => {
-                        let addr = buffer.get_start();
-                        let prev = global_variables.insert(symbol.id(), buffer);
-                        assert!(prev.is_none());
-                        addr
-                    }
-                    Err(error) => {
-                        log::error!("Unable to allocate buffer for {}: {}", symbol, error);
-                        return Err(error);
-                    }
-                },
-            };
-
-            self.symbols.lock().insert(symbol.id(), addr);
-        }
-
-        for (symbol, mut buffer) in global_variables {
-            let symbol = compiler.symbols.get_by_id(symbol);
-            assert!(!symbol.external());
-            assert!(symbol.ty() == SymbolType::GlobalVariable);
-
-            let mut state = State::new();
-
-            // Step 2: Initialize global_symbols
-            let global_var = compiler
-                .assembly_gloabl_variables
-                .get(&symbol.id())
-                .unwrap();
-            Self::global_variable(&mut state, global_var, global_var.initializer());
-
-            // Step 3: Resolve relocations
-            state.try_resolve(|state, relocation| {
-                assert!(relocation.get_instruction_offset() == 0);
-                assert!(relocation.get_instruction_len() == 0);
-                assert!(*relocation.get_width() == RelocationWidth::Quad);
-
-                let offset = relocation.get_offset();
-                let addend = i64::try_from(relocation.get_addend()).unwrap();
-
-                let symbol_id = match relocation.get_ty() {
-                    RelocationType::Symbol(symbol_id) => symbol_id,
-                    RelocationType::Label(_) => {
-                        panic!("Unexpected relocation type for initializer of global varible")
-                    }
+    /// Process a [`Function`].
+    pub fn function(state: &mut State, function: &Function) {
+        for basic_block in function.basic_blocks() {
+            for instruction in basic_block.instructions() {
+                if let Some(prefix) = instruction.get_prefix() {
+                    state.buffer_add(&[u8::from(Prefix::from(prefix))]);
                 };
 
-                let mut addr = self.symbols.lock().get(&symbol_id).unwrap().as_ptr() as i64;
-                addr += addend;
-                let buffer = state.buffer_mut();
-                buffer[offset..offset + arch::WORD_SIZE].copy_from_slice(&addr.to_le_bytes());
-                true
-            });
-
-            if state.relocations().len() != 0 {
-                for relocation in state.relocations() {
-                    log::error!(
-                        "Unresolved relocations for global variable \"{}\": {}",
-                        symbol.identifier(),
-                        relocation
-                    )
+                match instruction {
+                    Instruction::Label(label) => state.add_label(*label),
+                    Instruction::Add(add) => Self::assemble_add(state, function, add),
+                    Instruction::And(and) => Self::assemble_and(state, function, and),
+                    Instruction::Call(call) => Self::assemble_call(state, function, call),
+                    Instruction::Cmp(cmp) => Self::assemble_cmp(state, function, cmp),
+                    Instruction::CWD(cwd) => Self::assemble_cwd(state, function, cwd),
+                    Instruction::CDQ(cdq) => Self::assemble_cdq(state, function, cdq),
+                    Instruction::CQO(cqo) => Self::assemble_cqo(state, function, cqo),
+                    Instruction::Div(div) => Self::assemble_div(state, function, div),
+                    Instruction::IDiv(idiv) => Self::assemble_idiv(state, function, idiv),
+                    Instruction::IMul(imul) => Self::assemble_imul(state, function, imul),
+                    Instruction::Jmp(jmp) => Self::assemble_jmp(state, function, jmp),
+                    Instruction::Int(_) => todo!(),
+                    Instruction::Int0(_) => todo!(),
+                    Instruction::Int1(_) => todo!(),
+                    Instruction::Int3(int3) => Self::assemble_int3(state, function, int3),
+                    Instruction::Lea(lea) => Self::assemble_lea(state, function, lea), // TOOO
+                    Instruction::MFence(fence) => Self::assemble_mfence(state, function, fence),
+                    Instruction::Mov(mov) => Self::assemble_mov(state, function, mov),
+                    Instruction::MovSX(movsx) => Self::assemble_movsx(state, function, movsx),
+                    Instruction::MovZX(movzx) => Self::assemble_movzx(state, function, movzx),
+                    Instruction::CMov(cmov) => Self::assemble_cmov(state, function, cmov),
+                    Instruction::MovSB(movsb) => Self::assemble_movsb(state, function, movsb),
+                    Instruction::MovSW(_) => todo!(),
+                    Instruction::MovSD(_) => todo!(),
+                    Instruction::MovSQ(movsq) => Self::assemble_movsq(state, function, movsq),
+                    Instruction::StoSB(stosb) => Self::assemble_stosb(state, function, stosb),
+                    Instruction::StoSW(stosw) => Self::assemble_stosw(state, function, stosw),
+                    Instruction::StoSD(stosd) => Self::assemble_stosd(state, function, stosd),
+                    Instruction::StoSQ(stosq) => Self::assemble_stosq(state, function, stosq),
+                    Instruction::Or(or) => Self::assemble_or(state, function, or),
+                    Instruction::Xor(xor) => Self::assemble_xor(state, function, xor),
+                    Instruction::Neg(neg) => Self::assemble_neg(state, function, neg),
+                    Instruction::Pop(pop) => Self::assemble_pop(state, function, pop),
+                    Instruction::Push(push) => Self::assemble_push(state, function, push),
+                    Instruction::Ret(ret) => Self::assemble_ret(state, function, ret),
+                    Instruction::Sub(sub) => Self::assemble_sub(state, function, sub),
+                    Instruction::SAL(_) => todo!(),
+                    Instruction::SAR(sar) => Self::assemble_sar(state, function, sar),
+                    Instruction::SetCC(setcc) => Self::assemble_setcc(state, function, setcc),
+                    Instruction::SHL(shl) => Self::assemble_shl(state, function, shl),
+                    Instruction::SHR(shr) => Self::assemble_shr(state, function, shr),
+                    Instruction::XChg(xchg) => Self::assemble_xchg(state, function, xchg),
+                    Instruction::XAdd(xadd) => Self::assemble_xadd(state, function, xadd),
+                    Instruction::CmpXChg(cmpxchg) => {
+                        Self::assemble_cmpxchg(state, function, cmpxchg)
+                    }
+                    Instruction::Nop(_) => { /* Nothing to do here! */ }
+                    Instruction::BSF(bsf) => Self::assemble_bsf(state, function, bsf),
+                    Instruction::BSR(bsr) => Self::assemble_bsr(state, function, bsr),
                 }
-                return Err(AssemblerError::InvalidRelocation);
-            }
-
-            // Step 4: Commit changes
-            assert!(state.buffer_len() == buffer.get_size());
-            buffer.set_cursor_position(0);
-            buffer.write_bytes(state.buffer());
-
-            if global_var.constant() {
-                let buffer = self.allocator.promote_read_only(buffer);
-                let previous = self
-                    .const_global_symbols
-                    .lock()
-                    .insert(global_var.id(), buffer);
-                assert!(previous.is_none());
-            } else {
-                let previous = self.global_symbols.lock().insert(global_var.id(), buffer);
-                assert!(previous.is_none());
             }
         }
-
-        Ok(())
-    }
-
-    /// Get underlying [`Allocator`].
-    pub fn allocator(&self) -> &Alloc {
-        &self.allocator
     }
 
     /// Assemble all [`GlobalVariable`]s and add them to the [`ELF`].
-    pub fn assemble_global_variables<'b, Iter: Iterator<Item = &'b GlobalVariable>>(
+    pub fn global_variables<'b, Iter: Iterator<Item = &'b GlobalVariable>>(
         compiler: &'b Compiler,
         global_vars: Iter,
         elf: &mut ELF,
@@ -549,7 +232,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
 
             // Process function
             let start = state.buffer_len();
-            Self::global_variable(state, global_var, global_var.initializer());
+            Self::assemble_initializer(state, global_var.initializer());
             let end = state.buffer_len();
             let size = end - start;
 
@@ -614,7 +297,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
     }
 
     /// Assemble [`Function`] and add it to the [`ELF`].
-    pub fn assemble_functions<'b, Iter: Iterator<Item = &'b Function>>(
+    pub fn functions<'b, Iter: Iterator<Item = &'b Function>>(
         compiler: &'b Compiler,
         functions: Iter,
         elf: &mut ELF,
@@ -742,70 +425,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         elf.add_text_section(state.buffer(), alignment_text);
     }
 
-    fn function(state: &mut State, function: &Function) {
-        for basic_block in function.basic_blocks() {
-            for instruction in basic_block.instructions() {
-                if let Some(prefix) = instruction.get_prefix() {
-                    state.buffer_add(&[u8::from(Prefix::from(prefix))]);
-                };
-
-                match instruction {
-                    Instruction::Label(label) => state.add_label(*label),
-                    Instruction::Add(add) => Self::assemble_add(state, function, add),
-                    Instruction::And(and) => Self::assemble_and(state, function, and),
-                    Instruction::Call(call) => Self::assemble_call(state, function, call),
-                    Instruction::Cmp(cmp) => Self::assemble_cmp(state, function, cmp),
-                    Instruction::CWD(cwd) => Self::assemble_cwd(state, function, cwd),
-                    Instruction::CDQ(cdq) => Self::assemble_cdq(state, function, cdq),
-                    Instruction::CQO(cqo) => Self::assemble_cqo(state, function, cqo),
-                    Instruction::Div(div) => Self::assemble_div(state, function, div),
-                    Instruction::IDiv(idiv) => Self::assemble_idiv(state, function, idiv),
-                    Instruction::IMul(imul) => Self::assemble_imul(state, function, imul),
-                    Instruction::Jmp(jmp) => Self::assemble_jmp(state, function, jmp),
-                    Instruction::Int(_) => todo!(),
-                    Instruction::Int0(_) => todo!(),
-                    Instruction::Int1(_) => todo!(),
-                    Instruction::Int3(int3) => Self::assemble_int3(state, function, int3),
-                    Instruction::Lea(lea) => Self::assemble_lea(state, function, lea), // TOOO
-                    Instruction::MFence(fence) => Self::assemble_mfence(state, function, fence),
-                    Instruction::Mov(mov) => Self::assemble_mov(state, function, mov),
-                    Instruction::MovSX(movsx) => Self::assemble_movsx(state, function, movsx),
-                    Instruction::MovZX(movzx) => Self::assemble_movzx(state, function, movzx),
-                    Instruction::CMov(cmov) => Self::assemble_cmov(state, function, cmov),
-                    Instruction::MovSB(movsb) => Self::assemble_movsb(state, function, movsb),
-                    Instruction::MovSW(_) => todo!(),
-                    Instruction::MovSD(_) => todo!(),
-                    Instruction::MovSQ(movsq) => Self::assemble_movsq(state, function, movsq),
-                    Instruction::StoSB(stosb) => Self::assemble_stosb(state, function, stosb),
-                    Instruction::StoSW(stosw) => Self::assemble_stosw(state, function, stosw),
-                    Instruction::StoSD(stosd) => Self::assemble_stosd(state, function, stosd),
-                    Instruction::StoSQ(stosq) => Self::assemble_stosq(state, function, stosq),
-                    Instruction::Or(or) => Self::assemble_or(state, function, or),
-                    Instruction::Xor(xor) => Self::assemble_xor(state, function, xor),
-                    Instruction::Neg(neg) => Self::assemble_neg(state, function, neg),
-                    Instruction::Pop(pop) => Self::assemble_pop(state, function, pop),
-                    Instruction::Push(push) => Self::assemble_push(state, function, push),
-                    Instruction::Ret(ret) => Self::assemble_ret(state, function, ret),
-                    Instruction::Sub(sub) => Self::assemble_sub(state, function, sub),
-                    Instruction::SAL(_) => todo!(),
-                    Instruction::SAR(sar) => Self::assemble_sar(state, function, sar),
-                    Instruction::SetCC(setcc) => Self::assemble_setcc(state, function, setcc),
-                    Instruction::SHL(shl) => Self::assemble_shl(state, function, shl),
-                    Instruction::SHR(shr) => Self::assemble_shr(state, function, shr),
-                    Instruction::XChg(xchg) => Self::assemble_xchg(state, function, xchg),
-                    Instruction::XAdd(xadd) => Self::assemble_xadd(state, function, xadd),
-                    Instruction::CmpXChg(cmpxchg) => {
-                        Self::assemble_cmpxchg(state, function, cmpxchg)
-                    }
-                    Instruction::Nop(_) => { /* Nothing to do here! */ }
-                    Instruction::BSF(bsf) => Self::assemble_bsf(state, function, bsf),
-                    Instruction::BSR(bsr) => Self::assemble_bsr(state, function, bsr),
-                }
-            }
-        }
-    }
-
-    fn global_variable(state: &mut State, global_variable: &GlobalVariable, operand: &Operand) {
+    fn assemble_initializer(state: &mut State, operand: &Operand) {
         match operand {
             Operand::Immediate(Immediate::Immediate8(operand)) => {
                 state.buffer_add(&operand.to_le_bytes())
@@ -857,7 +477,7 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
             }
             Operand::Blob(operands) => {
                 for operand in operands {
-                    Self::global_variable(state, global_variable, operand);
+                    Self::assemble_initializer(state, operand);
                 }
             }
             Operand::Null(operand) => {
@@ -1819,29 +1439,3 @@ impl<'a, Alloc: Allocator> GenericAssembler<Alloc> {
         state.buffer_add(&request[..]);
     }
 }
-
-impl<'a, Alloc: Allocator> Drop for GenericAssembler<Alloc> {
-    fn drop(&mut self) {
-        while let Some((_, global_symbol)) = self.global_symbols.lock().pop_first() {
-            self.allocator.deallocate_writable_buffer(global_symbol);
-        }
-
-        while let Some((_, const_global_symbol)) = self.const_global_symbols.lock().pop_first() {
-            self.allocator
-                .deallocate_read_only_buffer(const_global_symbol);
-        }
-
-        while let Some((_, mut entry)) = self.gfp.lock().pop_first() {
-            if let Some(trampoline) = entry.take_trampoline() {
-                self.allocator.deallocate_executable_buffer(trampoline);
-            }
-
-            if let Some(function) = entry.take_function() {
-                self.allocator.deallocate_executable_buffer(function);
-            }
-        }
-    }
-}
-
-/// Type alias for [`GenericAssembler`] targeting Ahead-of-Time (AoT) compilation.
-pub type AOTAssembler = GenericAssembler<NOPAllocator>;

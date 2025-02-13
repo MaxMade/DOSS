@@ -13,8 +13,7 @@ use std::{
 
 #[cfg(feature = "std")]
 use crate::{
-    compiler::elf::ELF, jit::assembler::AOTAssembler,
-    passes::transformations::assembly::AssemblyPass,
+    compiler::elf::ELF, jit::assembler::Assembler, passes::transformations::assembly::AssemblyPass,
 };
 
 use core::error::Error;
@@ -400,7 +399,7 @@ impl<'a> Compiler<'a> {
         //
         // Assemble global variables
         //
-        AOTAssembler::assemble_global_variables(
+        Assembler::global_variables(
             &compiler,
             compiler.assembly_gloabl_variables.iter(),
             &mut elf,
@@ -440,7 +439,7 @@ impl<'a> Compiler<'a> {
 
             states.push(state.take_assembly_function());
         }
-        AOTAssembler::assemble_functions(&compiler, states.iter(), &mut elf);
+        Assembler::functions(&compiler, states.iter(), &mut elf);
 
         //
         // Write resulting ELF to file

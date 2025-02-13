@@ -30,6 +30,14 @@ impl<T> TicketLock<T> {
         }
     }
 
+    /// Returns a mutable reference to the underlying data.
+    ///
+    /// Since this call borrows the [`TicketLock`] mutably, no actual locking needs to take place –
+    /// the mutable borrow statically guarantees no locks exist.
+    pub fn get_mut(&mut self) -> &mut T {
+        self.data.get_mut()
+    }
+
     /// Lock [`TicketLock`] instance and get derecencable [`TicketLockGuard`].
     pub fn lock(&self) -> TicketLockGuard<'_, T> {
         // Acquire ticketlock
