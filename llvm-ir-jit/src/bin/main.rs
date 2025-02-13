@@ -5,10 +5,8 @@ use std::process;
 use std::process::ExitCode;
 
 use llvm_ir_jit::compiler::compiler::Compiler;
-use llvm_ir_jit::jit::jit::JITRef;
 use llvm_ir_jit::jit::jit::JIT;
 use llvm_ir_jit::jit::user_allocator::DefaultUserspaceAllocator;
-use llvm_ir_jit::jit::user_assembler::UserspaceAssembler;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
@@ -149,13 +147,19 @@ fn main() -> process::ExitCode {
         }
     };
     let compiler = Compiler::new(bitcode);
-    let jit: JITRef<DefaultUserspaceAllocator, UserspaceAssembler<DefaultUserspaceAllocator>> =
-        JIT::new(compiler, allocator);
+    let mut jit: JIT<DefaultUserspaceAllocator> = match JIT::new(compiler, allocator) {
+        Ok(jit) => jit,
+        Err(error) => {
+            eprintln!("Unable to initialize JIT compiler: {}", error);
+            return process::ExitCode::FAILURE;
+        }
+    };
+
+    // Run JIT compiler
     match jit.run(args[..].iter().map(|arg| arg.as_str())) {
         Ok(exit_code) => ExitCode::from(exit_code as u8),
         Err(error) => {
             eprintln!("Unable to run JIT compiler: {}", error);
             return process::ExitCode::FAILURE;
-        }
-    }
+        } }
 }

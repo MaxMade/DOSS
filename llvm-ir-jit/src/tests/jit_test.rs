@@ -8,10 +8,8 @@ use std::string::String;
 use std::vec::Vec;
 
 use crate::compiler::compiler::Compiler;
-use crate::jit::jit::JITRef;
 use crate::jit::jit::JIT;
 use crate::jit::user_allocator::DefaultUserspaceAllocator;
-use crate::jit::user_assembler::UserspaceAssembler;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -67,10 +65,8 @@ macro_rules! jit {
             let allocator =
                 DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
             let compiler = Compiler::new(bitcode);
-            let jit: JITRef<
-                DefaultUserspaceAllocator,
-                UserspaceAssembler<DefaultUserspaceAllocator>,
-            > = JIT::new(compiler, allocator);
+            let mut jit: JIT<DefaultUserspaceAllocator> =
+                JIT::new(compiler, allocator).expect("Unable to initialize JIT compiler");
 
             // Run JIT
             let args: &[&str] = $args;
