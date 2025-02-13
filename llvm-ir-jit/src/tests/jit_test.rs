@@ -10,6 +10,7 @@ use std::vec::Vec;
 use crate::compiler::compiler::Compiler;
 use crate::jit::jit::JIT;
 use crate::jit::user_allocator::DefaultUserspaceAllocator;
+use crate::jit::user_callbacks::UserspaceCallbacks;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -65,7 +66,7 @@ macro_rules! jit {
             let allocator =
                 DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
             let compiler = Compiler::new(bitcode);
-            let mut jit: JIT<DefaultUserspaceAllocator> =
+            let mut jit: JIT<UserspaceCallbacks, DefaultUserspaceAllocator> =
                 JIT::new(compiler, allocator).expect("Unable to initialize JIT compiler");
 
             // Run JIT

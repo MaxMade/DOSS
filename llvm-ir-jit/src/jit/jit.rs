@@ -3,6 +3,7 @@
 use core::alloc::Layout;
 use core::error::Error;
 use core::ffi::c_void;
+use core::marker::PhantomData;
 use core::ptr::NonNull;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
@@ -23,7 +24,9 @@ use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::assembler::Assembler;
 use crate::jit::assembler::AssemblerError;
-use crate::jit::gfp::Entry;
+use crate::jit::callbacks::Callbacks;
+use crate::jit::gfp::Entry as GFPEntry;
+use crate::jit::gfp::State as GFPState;
 use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
@@ -62,26 +65,28 @@ impl Error for JITError {
     }
 }
 
-struct InternalJIT<'a, Alloc: Allocator> {
+struct InternalJIT<'a, CBs: Callbacks, Alloc: Allocator> {
     compiler: Compiler<'a>,
 
     allocator: Alloc,
 
     symbols: TicketLock<BTreeMap<SymbolID, NonNull<c_void>>>,
 
-    gfp: TicketLock<BTreeMap<SymbolID, Entry>>,
+    gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
     global_symbols: TicketLock<BTreeMap<SymbolID, WritableBuffer>>,
 
     const_global_symbols: TicketLock<BTreeMap<SymbolID, ReadOnlyBuffer>>,
 
     gdb_interface: TicketLock<GDBInterface>,
+
+    phantom: PhantomData<CBs>,
 }
 
 /// Just-in-Time Compiler Interface
-pub struct JIT<'a, Alloc: Allocator>(Box<InternalJIT<'a, Alloc>>);
+pub struct JIT<'a, CBs: Callbacks, Alloc: Allocator>(Box<InternalJIT<'a, CBs, Alloc>>);
 
-impl<'a, Alloc: Allocator> JIT<'a, Alloc> {
+impl<'a, CBs: Callbacks, Alloc: Allocator> JIT<'a, CBs, Alloc> {
     /// Create new [`JIT`] instance.
     pub fn new(compiler: Compiler<'a>, allocator: Alloc) -> Result<Self, JITError> {
         Ok(Self(InternalJIT::new(compiler, allocator)?))
@@ -139,7 +144,7 @@ impl<'a, Alloc: Allocator> JIT<'a, Alloc> {
     }
 }
 
-impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
+impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
     fn new(compiler: Compiler<'a>, allocator: Alloc) -> Result<Box<Self>, JITError> {
         let mut jit = Box::new(Self {
             compiler,
@@ -149,6 +154,7 @@ impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
             global_symbols: TicketLock::new(BTreeMap::new()),
             const_global_symbols: TicketLock::new(BTreeMap::new()),
             gdb_interface: TicketLock::new(GDBInterface::new()),
+            phantom: PhantomData
         });
 
         if let Err(error) = jit.initialize_gfp() {
@@ -200,7 +206,7 @@ impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
             //
             // Caution: The address of the `destination` member must not change. Therefore, the
             // newly created `entry` must immediately be added to the `gfp`.
-            let entry = Entry::new();
+            let entry = GFPEntry::new();
             let previous = self.gfp.get_mut().insert(symbol.id(), entry);
             assert!(previous.is_none());
             let entry = self.gfp.get_mut().get_mut(&symbol.id()).unwrap();
@@ -454,7 +460,7 @@ impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
         Ok(())
     }
 
-    fn assemble(&self, function: &Function) -> Result<(), JITError> {
+    fn assemble(&self, function: &Function) -> Result<NonNull<c_void>, JITError> {
         let mut state = State::new();
 
         // Step 1: Assemble function instruction-wise
@@ -547,25 +553,17 @@ impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
         // Step 2.4: Commit changes
         let fn_buffer = self.allocator.promote_executable(fn_buffer);
         let fn_ptr = fn_buffer.get_start();
-        self.gfp.cs(|gfp| {
+        if let Some(old) = self.gfp.cs(|gfp| {
             let entry = gfp.get_mut(&function.symbol().id()).unwrap();
-
-            // Step 2.4.1: Update function of global function pointer table entry
-            if let Some(old) = entry.take_function() {
-                self.allocator.deallocate_executable_buffer(old)
-            }
+            let old = entry.take_function();
             entry.set_function(fn_buffer);
 
-            // Step 2.4.2: Mark entry as processed
-            entry.pending().store(0, AtomicOrdering::Release);
+            old
+        }) {
+            self.allocator.deallocate_executable_buffer(old)
+        }
 
-            // Step 2.4.3: Update destination of global function pointer table entry
-            entry
-                .destination()
-                .store(fn_ptr.as_ptr() as u64, AtomicOrdering::Release);
-        });
-
-        Ok(())
+        Ok(fn_ptr)
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
@@ -585,6 +583,27 @@ impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
 
         log::info!("Compiling function \"{}\"", symbol.identifier());
 
+        // Get current metadata of entry
+        let metadata = jit.gfp.cs(|gfp| {
+            let entry = gfp.get(&target).unwrap();
+            entry.metadata()
+        });
+
+        let cap_compile = loop {
+            match metadata.try_compiling::<CBs>() {
+                Ok(cap_compile) => break cap_compile,
+                Err(GFPState::Pending) => {
+                    core::hint::spin_loop();
+                },
+                Err(GFPState::CycleDetected) => {
+                    todo!();
+                },
+                Err(GFPState::Finshied) => {
+                    return;
+                },
+            };
+        };
+
         // Run compiler passes
         let state = match jit.compiler.run_passes(target) {
             Ok(state) => state,
@@ -600,23 +619,34 @@ impl<'a, Alloc: Allocator> InternalJIT<'a, Alloc> {
         // TODO: Re-use analysis results?
 
         // Assemble function
-        if let Err(error) = jit.assemble(state.assembly_function()) {
-            panic!(
-                "Unable to generate machine code for function \"{}\": {}",
-                symbol.identifier(),
-                error
-            );
-        }
+        let addr = match jit.assemble(state.assembly_function()) {
+            Ok(addr) => addr,
+            Err(error) => {
+                panic!(
+                    "Unable to generate machine code for function \"{}\": {}",
+                    symbol.identifier(),
+                    error
+                );
+            }
+        };
+
+        // Add symbol
+        jit.symbols.cs(|symbols| {
+            symbols.insert(target, addr);
+        });
 
         // Make speculative execution happy ;-)
         //
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
         arch::serialize();
+
+        // Signal finished compilation
+        metadata.finished_compiling(cap_compile, addr);
     }
 }
 
-impl<'a, Alloc: Allocator> Drop for InternalJIT<'a, Alloc> {
+impl<'a, CBs: Callbacks, Alloc: Allocator> Drop for InternalJIT<'a, CBs, Alloc> {
     fn drop(&mut self) {
         while let Some((_, global_symbol)) = self.global_symbols.get_mut().pop_first() {
             self.allocator.deallocate_writable_buffer(global_symbol);
