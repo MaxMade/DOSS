@@ -95,11 +95,10 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> JIT<'a, CBs, Alloc> {
 
     /// Run the `main` function with the specified `args`.
     #[cfg(feature = "std")]
-    pub fn run<'c, Iter: Iterator<Item = &'c str> + Clone>(
-        &mut self,
-        args: Iter,
-    ) -> Result<core::ffi::c_int, JITError> {
-        use alloc::{string::ToString, vec::Vec};
+    pub fn run<'c, S: AsRef<str>>(&mut self, args: &[S]) -> Result<core::ffi::c_int, JITError> {
+        use core::slice;
+
+        use alloc::{string::ToString, vec, vec::Vec};
 
         //
         // Run main function
@@ -118,28 +117,34 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> JIT<'a, CBs, Alloc> {
             unsafe { core::mem::transmute(main_ptr.as_ptr()) };
 
         // Prepare parameters
-        let argc = args.clone().count();
-        let num_bytes: usize = args.clone().map(|string| string.as_bytes().len() + 1).sum();
-        let mut strings = Vec::new();
-        strings.resize(num_bytes, 0u8);
-        let mut strings = strings.into_boxed_slice();
+        let mut arguments = vec![0u8; arch::WORD_SIZE * (args.len() + 1)];
+        for (i, argument) in args.iter().enumerate() {
+            let offset = arguments.len() as u64;
 
-        let mut ptrs = Vec::new();
-        ptrs.resize(8 * (argc + 1), 0u8);
-        let mut ptrs = ptrs.into_boxed_slice();
+            // Copy argument
+            arguments.extend_from_slice(argument.as_ref().as_bytes());
+            arguments.push(0x00);
 
-        let mut offset = 0;
-        for (i, string) in args.enumerate() {
-            let ptr = unsafe { strings.as_ptr().add(offset) };
-            ptrs[i * 8..(i + 1) * 8].copy_from_slice(&(ptr as u64).to_le_bytes());
-
-            strings[offset..offset + string.bytes().len()].copy_from_slice(string.as_bytes());
-
-            offset += string.bytes().len() + 1;
+            // Save offset within arguments
+            let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
+            argv_i.copy_from_slice(&offset.to_le_bytes());
         }
-        let argv: *mut c_void = ptrs.as_mut_ptr().cast();
 
+        // Get underlying memory
+        let (ptr, len, cap) = arguments.into_raw_parts();
+        let addr = ptr as u64;
+        let arguments = unsafe { slice::from_raw_parts_mut(ptr, len) };
+        for i in 0..args.len() {
+            let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
+            let offset = u64::from_le_bytes(argv_i.try_into().unwrap());
+            argv_i.copy_from_slice(&(addr + offset).to_le_bytes());
+        }
+
+        let argc = args.len() as i32;
+        let argv = ptr as *mut c_void;
         let result = Ok(main(argc as i32, argv));
+
+        unsafe { drop(Vec::from_raw_parts(ptr, len, cap)) };
 
         result
     }

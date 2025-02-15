@@ -157,7 +157,7 @@ fn main() -> process::ExitCode {
     };
 
     // Run JIT compiler
-    match jit.run(args[..].iter().map(|arg| arg.as_str())) {
+    match jit.run(&args[..]) {
         Ok(exit_code) => ExitCode::from(exit_code as u8),
         Err(error) => {
             eprintln!("Unable to run JIT compiler: {}", error);
