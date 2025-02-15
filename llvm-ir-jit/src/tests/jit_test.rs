@@ -73,7 +73,7 @@ macro_rules! jit {
             let args: &[&str] = $args;
             let mut args: Vec<&str> = Vec::from(args);
             args.insert(0, "test");
-            let result = jit.run(args.iter().map(|arg| *arg));
+            let result = jit.run(&args[..]);
             match result {
                 Ok(code) => assert!(code as u8 == $exit_value),
                 Err(error) => panic!("Unable to execute JIT: {}", error),
