@@ -20,6 +20,7 @@ use crate::compiler::symbol::SymbolID;
 use crate::compiler::symbol::SymbolType;
 use crate::debug::gdb::GDBInterface;
 use crate::jit::allocator::Allocator;
+use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::assembler::Assembler;
@@ -154,7 +155,7 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
             global_symbols: TicketLock::new(BTreeMap::new()),
             const_global_symbols: TicketLock::new(BTreeMap::new()),
             gdb_interface: TicketLock::new(GDBInterface::new()),
-            phantom: PhantomData
+            phantom: PhantomData,
         });
 
         if let Err(error) = jit.initialize_gfp() {
@@ -212,7 +213,7 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
             let entry = self.gfp.get_mut().get_mut(&symbol.id()).unwrap();
 
             // Allocate trampoline
-            const TRAMPOLINE_SIZE: usize = 140;
+            const TRAMPOLINE_SIZE: usize = 0x70;
             let layout = Layout::from_size_align(
                 TRAMPOLINE_SIZE,
                 usize::max(symbol.alignment(), arch::FUNCTION_ALIGNMENT),
@@ -228,60 +229,45 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
             let addr = trampoline.get_start();
 
             let raw_symbol_id = symbol.id().raw();
-            // 0000000000000000 <trampoline>:
+            // 0000000000000000 <entry>:
             //    0:	49 ba 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%r10 # entry.destination (1)
             //    7:	dd ee ff
-            //
-            // 000000000000000a <L0>:
             //    a:	41 ff 22             	jmp    *(%r10)
-            //
-            // 000000000000000d <L1>:
-            //    d:	f3 90                	pause
-            //    f:	eb f9                	jmp    a <L0>
-            //
-            // 0000000000000011 <L2>:
-            //   11:	48 8d 05 f9 ff ff ff 	lea    -0x7(%rip),%rax          # <L2>
-            //   18:	4c 8d 1d ee ff ff ff 	lea    -0x12(%rip),%r11         # <L1>
-            //   1f:	f0 4d 0f b1 1a       	lock cmpxchg %r11,(%r10)
-            //   24:	75 e4                	jne    a <L0>
-            //   26:	55                   	push   %rbp
-            //   27:	48 89 e5             	mov    %rsp,%rbp
-            //   2a:	48 83 ec 40          	sub    $0x40,%rsp
-            //   2e:	4c 89 55 c8          	mov    %r10,-0x38(%rbp)
-            //   32:	48 89 7d d0          	mov    %rdi,-0x30(%rbp)
-            //   36:	48 89 75 d8          	mov    %rsi,-0x28(%rbp)
-            //   3a:	48 89 55 e0          	mov    %rdx,-0x20(%rbp)
-            //   3e:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
-            //   42:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
-            //   46:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
-            //   4a:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax # raw_jit_compile_ptr (2)
-            //   51:	dd ee ff
-            //   54:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi # raw_symbol_id (3)
-            //   5b:	55 66 77
-            //   5e:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi # raw_jit_ptr (4)
-            //   65:	dd ee ff
-            //   68:	ff d0                	call   *%rax
-            //   6a:	48 8b 45 c8          	mov    -0x38(%rbp),%rax
-            //   6e:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
-            //   72:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
-            //   76:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
-            //   7a:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
-            //   7e:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
-            //   82:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
-            //   86:	48 89 ec             	mov    %rbp,%rsp
-            //   89:	5d                   	pop    %rbp
-            //   8a:	ff 20                	jmp    *(%rax)
+            // 000000000000000d <L0>:
+            //    d:	55                   	push   %rbp
+            //    e:	48 89 e5             	mov    %rsp,%rbp
+            //   11:	48 83 ec 30          	sub    $0x30,%rsp
+            //   15:	48 89 7d d0          	mov    %rdi,-0x30(%rbp)
+            //   19:	48 89 75 d8          	mov    %rsi,-0x28(%rbp)
+            //   1d:	48 89 55 e0          	mov    %rdx,-0x20(%rbp)
+            //   21:	48 89 4d e8          	mov    %rcx,-0x18(%rbp)
+            //   25:	4c 89 45 f0          	mov    %r8,-0x10(%rbp)
+            //   29:	4c 89 4d f8          	mov    %r9,-0x8(%rbp)
+            //   2d:	48 b8 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rax # entry.destination (1)
+            //   34:	dd ee ff
+            //   37:	48 bf 00 11 22 33 44 	movabs $0x7766554433221100,%rdi # raw_symbol_id (3)
+            //   3e:	55 66 77
+            //   41:	48 be 88 99 aa bb cc 	movabs $0xffeeddccbbaa9988,%rsi # raw_jit_ptr (4)
+            //   48:	dd ee ff
+            //   4b:	ff d0                	call   *%rax
+            //   4d:	48 8b 7d d0          	mov    -0x30(%rbp),%rdi
+            //   51:	48 8b 75 d8          	mov    -0x28(%rbp),%rsi
+            //   55:	48 8b 55 e0          	mov    -0x20(%rbp),%rdx
+            //   59:	48 8b 4d e8          	mov    -0x18(%rbp),%rcx
+            //   5d:	4c 8b 45 f0          	mov    -0x10(%rbp),%r8
+            //   61:	4c 8b 4d f8          	mov    -0x8(%rbp),%r9
+            //   65:	48 89 ec             	mov    %rbp,%rsp
+            //   68:	5d                   	pop    %rbp
+            //   69:	eb 95                	jmp    0 <entry>
             let code: [u8; TRAMPOLINE_SIZE] = [
-                0x49, 0xba, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x41, 0xff, 0x22, 0xf3,
-                0x90, 0xeb, 0xf9, 0x48, 0x8d, 0x05, 0xf9, 0xff, 0xff, 0xff, 0x4c, 0x8d, 0x1d, 0xee,
-                0xff, 0xff, 0xff, 0xf0, 0x4d, 0x0f, 0xb1, 0x1a, 0x75, 0xe4, 0x55, 0x48, 0x89, 0xe5,
-                0x48, 0x83, 0xec, 0x40, 0x4c, 0x89, 0x55, 0xc8, 0x48, 0x89, 0x7d, 0xd0, 0x48, 0x89,
-                0x75, 0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c, 0x89, 0x45, 0xf0,
-                0x4c, 0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
-                0x48, 0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48, 0xbe, 0x88, 0x99,
-                0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0xff, 0xd0, 0x48, 0x8b, 0x45, 0xc8, 0x48, 0x8b,
-                0x7d, 0xd0, 0x48, 0x8b, 0x75, 0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8,
-                0x4c, 0x8b, 0x45, 0xf0, 0x4c, 0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0xff, 0x20,
+                0x49, 0xba, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x41, 0xff, 0x22, 0x55,
+                0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x30, 0x48, 0x89, 0x7d, 0xd0, 0x48, 0x89, 0x75,
+                0xd8, 0x48, 0x89, 0x55, 0xe0, 0x48, 0x89, 0x4d, 0xe8, 0x4c, 0x89, 0x45, 0xf0, 0x4c,
+                0x89, 0x4d, 0xf8, 0x48, 0xb8, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff, 0x48,
+                0xbf, 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x48, 0xbe, 0x88, 0x99, 0xaa,
+                0xbb, 0xcc, 0xdd, 0xee, 0xff, 0xff, 0xd0, 0x48, 0x8b, 0x7d, 0xd0, 0x48, 0x8b, 0x75,
+                0xd8, 0x48, 0x8b, 0x55, 0xe0, 0x48, 0x8b, 0x4d, 0xe8, 0x4c, 0x8b, 0x45, 0xf0, 0x4c,
+                0x8b, 0x4d, 0xf8, 0x48, 0x89, 0xec, 0x5d, 0xeb, 0x95, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc,
             ];
             let raw_entry_destination_ptr = entry.destination().as_ptr();
 
@@ -304,22 +290,22 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
             trampoline.write_bytes(&(raw_entry_destination_ptr as u64).to_le_bytes());
 
             // Relocate JIT::complile (2)
-            let offset = 0x4c;
+            let offset = 0x2f;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_jit_compile_ptr as u64).to_le_bytes());
 
             // Relocate raw_symbol_id (3)
-            let offset = 0x56;
+            let offset = 0x39;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_symbol_id as u64).to_le_bytes());
 
             // Relocate raw_jit_ptr (4)
-            let offset = 0x60;
+            let offset = 0x43;
             trampoline.set_cursor_position(offset);
             trampoline.write_bytes(&(raw_jit_ptr as u64).to_le_bytes());
 
             // Initialize entry.destination (L2)
-            let offset = 0x11;
+            let offset = 0x0d;
             entry.destination().store(
                 trampoline.get_start().as_ptr() as u64 + offset,
                 AtomicOrdering::Release,
@@ -460,7 +446,7 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
         Ok(())
     }
 
-    fn assemble(&self, function: &Function) -> Result<NonNull<c_void>, JITError> {
+    fn assemble(&self, function: &Function) -> Result<ExecutableBuffer, JITError> {
         let mut state = State::new();
 
         // Step 1: Assemble function instruction-wise
@@ -473,14 +459,14 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
             Layout::from_size_align(state.get_buffer().len(), arch::FUNCTION_ALIGNMENT).unwrap();
 
         // Step 2.1: Allocate writable buffer
-        let mut fn_buffer = match self.allocator.allocate_executable_buffer(layout) {
+        let mut buffer = match self.allocator.allocate_executable_buffer(layout) {
             Ok(fn_buffer) => fn_buffer,
             Err(error) => {
                 log::error!("Unable to allocate writable buffer: {}", error);
                 return Err(JITError::AssemblerError(error));
             }
         };
-        let addr = fn_buffer.get_start();
+        let addr = buffer.get_start();
 
         // Step 2.2: Resolve relocation relocations
         state.try_resolve(|state, relocation| {
@@ -548,22 +534,12 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
         });
 
         // Step 2.3: Copy internal buffer to buffer
-        fn_buffer.write_bytes(state.get_buffer());
+        buffer.write_bytes(state.get_buffer());
 
         // Step 2.4: Commit changes
-        let fn_buffer = self.allocator.promote_executable(fn_buffer);
-        let fn_ptr = fn_buffer.get_start();
-        if let Some(old) = self.gfp.cs(|gfp| {
-            let entry = gfp.get_mut(&function.symbol().id()).unwrap();
-            let old = entry.take_function();
-            entry.set_function(fn_buffer);
+        let buffer = self.allocator.promote_executable(buffer);
 
-            old
-        }) {
-            self.allocator.deallocate_executable_buffer(old)
-        }
-
-        Ok(fn_ptr)
+        Ok(buffer)
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
@@ -579,30 +555,35 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
         // Convert raw values to Rust types
         let jit = &*jit;
         let target = SymbolID::from_raw(usize::try_from(id).unwrap());
-        let symbol = jit.compiler.symbols.get_by_id(target);
 
-        log::info!("Compiling function \"{}\"", symbol.identifier());
-
-        // Get current metadata of entry
-        let metadata = jit.gfp.cs(|gfp| {
-            let entry = gfp.get(&target).unwrap();
-            entry.metadata()
+        // Get request GFP entry
+        let request = jit.gfp.cs(|gfp| {
+            let entry = gfp.get_mut(&target).unwrap();
+            entry.try_compiling::<CBs>()
         });
 
-        let cap_compile = loop {
-            match metadata.try_compiling::<CBs>() {
-                Ok(cap_compile) => break cap_compile,
-                Err(GFPState::Pending) => {
+        let cap_compile = match request {
+            Ok(cap_compile) => cap_compile,
+            Err((GFPState::Pending, handle)) => {
+                while handle.poll() != GFPState::Finshied {
                     core::hint::spin_loop();
-                },
-                Err(GFPState::CycleDetected) => {
-                    todo!();
-                },
-                Err(GFPState::Finshied) => {
-                    return;
-                },
-            };
+                }
+
+                return;
+            }
+            Err((GFPState::Finshied, _)) => {
+                return;
+            }
+            Err((GFPState::CycleDetected, _)) => {
+                todo!();
+            }
+            Err((GFPState::Unused, _)) => {
+                panic!();
+            }
         };
+
+        let symbol = jit.compiler.symbols.get_by_id(target);
+        log::info!("Compiling function \"{}\"", symbol.identifier());
 
         // Run compiler passes
         let state = match jit.compiler.run_passes(target) {
@@ -619,7 +600,7 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
         // TODO: Re-use analysis results?
 
         // Assemble function
-        let addr = match jit.assemble(state.assembly_function()) {
+        let buffer = match jit.assemble(state.assembly_function()) {
             Ok(addr) => addr,
             Err(error) => {
                 panic!(
@@ -632,17 +613,22 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
 
         // Add symbol
         jit.symbols.cs(|symbols| {
-            symbols.insert(target, addr);
+            symbols.insert(target, buffer.get_start());
         });
+
+        // Signal finished compilation
+        if let Some(old_buffer) = jit.gfp.cs(|gfp| {
+            let entry = gfp.get_mut(&target).unwrap();
+            entry.finished_compiling(cap_compile, buffer)
+        }) {
+            jit.allocator.deallocate_executable_buffer(old_buffer);
+        }
 
         // Make speculative execution happy ;-)
         //
         // For more details, see `8.1.3 Handling Self- and Cross-Modifying Code` of `Intel® 64 and
         // IA-32 Architectures Software Developer’s Manual Volume 3`
         arch::serialize();
-
-        // Signal finished compilation
-        metadata.finished_compiling(cap_compile, addr);
     }
 }
 
