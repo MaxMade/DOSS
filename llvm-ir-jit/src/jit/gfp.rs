@@ -1,21 +1,28 @@
 //! Abstraction of **G**lobal **F**unction **P**ointer Entry
 
-use core::ffi::c_void;
 use core::fmt::Display;
 use core::marker::PhantomData;
-use core::ptr::NonNull;
 use core::sync::atomic::AtomicU64;
+use core::sync::atomic::AtomicU8;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
+use alloc::boxed::Box;
 use alloc::sync::Arc;
 
 use crate::jit::allocator::ExecutableBuffer;
 use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::TID;
+
+/// Token to signal capability for compiling requested [`Entry`].
+#[derive(Debug)]
+pub struct CompilingCapability(PhantomData<()>);
 
 /// Current [`State`] of GFP [`Entry`] from the perspektive of the [`JIT`](crate::jit::jit::JIT).
 #[derive(Debug, PartialEq, Eq)]
-#[repr(u64)]
+#[repr(u8)]
 pub enum State {
+    /// GFP entry is currently unused.
+    Unused = 0x00,
     /// GFP entry is mark as pending for compilation.
     Pending = 0x01,
     /// compilation of GFP entry is completed.
@@ -25,14 +32,11 @@ pub enum State {
 }
 
 impl State {
-    const STATE_MASK: u64 = 0x00_00_00_00_FF_FF_FF_FF;
-    const TID_MASK: u64 = 0xFF_FF_FF_FF_00_00_00_00;
-    const TID_SHIFT: u64 = 32;
+    const UNUSED: u8 = Self::Unused as u8;
+    const PENDING: u8 = Self::Pending as u8;
+    const FINSHIED: u8 = Self::Finshied as u8;
+    const CYCLE_DETECTED: u8 = Self::CycleDetected as u8;
 }
-
-/// Token to signal capability for compiling requested [`Entry`].
-#[derive(Debug)]
-pub struct CompilingCapability(PhantomData<()>);
 
 impl Display for CompilingCapability {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
@@ -43,6 +47,7 @@ impl Display for CompilingCapability {
 impl Display for State {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
+            State::Unused => write!(f, "Unused"),
             State::Pending => write!(f, "Pending"),
             State::Finshied => write!(f, "Finshied"),
             State::CycleDetected => write!(f, "Cycle Detected"),
@@ -50,18 +55,29 @@ impl Display for State {
     }
 }
 
-/// Abstraction of GFP entry.
-pub struct Entry {
-    state: Arc<AtomicU64>,
-    destination: Arc<AtomicU64>,
-    trampoline: Option<ExecutableBuffer>,
-    function: Option<ExecutableBuffer>,
+/// Handle for polling a pending [`Entry`].
+pub struct Handle(Arc<AtomicU8>);
+
+impl Handle {
+    /// Poll the [`Handle`].
+    pub fn poll(&self) -> State {
+        match self.0.load(AtomicOrdering::Relaxed) {
+            State::UNUSED => State::Unused,
+            State::PENDING => State::Pending,
+            State::FINSHIED => State::Finshied,
+            State::CYCLE_DETECTED => State::CycleDetected,
+            value => panic!("Unexpected value for State: {:x}", value),
+        }
+    }
 }
 
-/// Handle for Metadata related to [`Entry`].
-pub struct Metadata {
-    state: Arc<AtomicU64>,
-    destination: Arc<AtomicU64>,
+/// Abstraction of GFP entry.
+pub struct Entry {
+    state: Arc<AtomicU8>,
+    tid: Option<TID>,
+    destination: Box<AtomicU64>,
+    trampoline: Option<ExecutableBuffer>,
+    function: Option<ExecutableBuffer>,
 }
 
 impl Display for Entry {
@@ -96,19 +112,97 @@ impl Entry {
     /// Create new [`Entry`].
     pub fn new() -> Self {
         Self {
-            state: Arc::new(AtomicU64::new(State::TID_MASK as u64)),
-            destination: Arc::new(AtomicU64::new(0)),
+            state: Arc::new(AtomicU8::new(State::Unused as u8)),
+            tid: None,
+            destination: Box::new(AtomicU64::new(0)),
             trampoline: None,
             function: None,
         }
     }
 
-    /// Get [`Metadata`] associated with [`Entry`].
-    pub fn metadata(&self) -> Metadata {
-        Metadata {
-            state: self.state.clone(),
-            destination: self.destination.clone()
+    /// Try to compile [`Entry`].
+    ///
+    /// Hereby, the following return values are possible:
+    /// 1) `Ok(`[`CompilingCapability`]`)`: The current thread can proceed with compiling the
+    ///    respective function.
+    /// 2) `Err((`[`State::Pending`]`, `[`Handle`]`))`: The corresponding function is currently compiled by another
+    ///    thread and the [`Handle`] should be used to [`State`] updates.
+    /// 3) `Err((`[`State::Finshied`]`, _))`: The corresponding function is already compiled by another
+    ///    thread.
+    /// 3) `Err((`[`State::CycleDetected`]`, _))`: A indirect invocation of the target function by the
+    ///    current thread was identified.
+    pub fn try_compiling<CBs: Callbacks>(
+        &mut self,
+    ) -> Result<CompilingCapability, (State, Handle)> {
+        match self.state.load(AtomicOrdering::Relaxed) {
+            State::UNUSED => {
+                assert!(self.tid.is_none());
+                self.tid = Some(CBs::get_tid());
+                self.state.store(State::PENDING, AtomicOrdering::Relaxed);
+                Ok(CompilingCapability(PhantomData))
+            }
+            State::PENDING => {
+                let new = CBs::get_tid();
+                match self.tid {
+                    None => {
+                        self.tid = Some(CBs::get_tid());
+                        Ok(CompilingCapability(PhantomData))
+                    }
+                    Some(old) => {
+                        if old == new {
+                            Err((State::CycleDetected, Handle(self.state.clone())))
+                        } else {
+                            Err((State::Pending, Handle(self.state.clone())))
+                        }
+                    }
+                }
+            }
+            State::FINSHIED => {
+                assert!(self.tid.is_none());
+                Err((State::Finshied, Handle(self.state.clone())))
+            }
+            state => panic!("Unexpected state for trying compiling: {}", state),
         }
+    }
+
+    /// Mark [`Entry`] as [`pending`](State::Pending) but do not attempt to compile it (e.g., due to
+    /// a constrained execution environment).
+    pub fn request_compiling(&mut self) {
+        match self.state.load(AtomicOrdering::Relaxed) {
+            State::UNUSED => {
+                assert!(self.tid.is_none());
+                self.state.store(State::PENDING, AtomicOrdering::Relaxed);
+            }
+            State::PENDING => {
+                // Nothing to do here!
+            }
+            state => panic!("Unexpected state for requesting compiling: {}", state),
+        };
+    }
+
+    /// Mark compililation of [`Entry`] as finished.
+    pub fn finished_compiling(
+        &mut self,
+        token: CompilingCapability,
+        function: ExecutableBuffer,
+    ) -> Option<ExecutableBuffer> {
+        let _ = token;
+
+        // Get address of function
+        let addr = function.get_start();
+
+        // Replace function
+        let old = self.function.replace(function);
+
+        // Redirect callers
+        self.destination
+            .store(addr.as_ptr() as u64, AtomicOrdering::Relaxed);
+
+        // Update internal state
+        self.state.store(State::FINSHIED, AtomicOrdering::Relaxed);
+        self.tid = None;
+
+        old
     }
 
     /// Get reference to destination field
@@ -152,74 +246,7 @@ impl Entry {
 
     /// Reset internal [`State`].
     pub fn reset_state(&mut self) {
-        self.state.store(State::TID_MASK, AtomicOrdering::Relaxed);
-    }
-}
-
-impl Metadata {
-    /// Try to compile [`Entry`].
-    ///
-    /// Hereby, the following return values are possible:
-    /// 1) `Ok(`[`CompilingCapability`]`)`: The current thread can proceed with compiling the
-    ///    respective function.
-    /// 2) `Err(`[`State::Pending`]`)`: The corresponding function is currently compiled by another
-    ///    thread.
-    /// 3) `Err(`[`State::Finshied`]`)`: The corresponding function is already compiled by another
-    ///    thread.
-    /// 3) `Err(`[`State::CycleDetected`]`)`: A indirect invocation of the target function by the
-    ///    current thread was identified.
-    pub fn try_compiling<CBs: Callbacks>(&self) -> Result<CompilingCapability, State> {
-        let tid = CBs::get_tid().raw() as u64;
-        let shifted_tid = tid << State::TID_SHIFT;
-
-        let state = self
-            .state
-            .fetch_update(AtomicOrdering::Release, AtomicOrdering::Acquire, |value| {
-                if value & State::TID_MASK == State::TID_MASK {
-                    if value & State::Finshied as u64 == 0 {
-                        return Some(value & (shifted_tid | State::STATE_MASK));
-                    }
-                }
-
-                return Some(value);
-            })
-            .unwrap();
-
-        // Case 1: Entry is already compiled
-        if state & State::Finshied as u64 != 0 {
-            assert!(state & State::TID_MASK == State::TID_MASK);
-            return Err(State::Finshied);
-
-        // Case 2: Entry is ready to be compiled
-        } else if state & State::TID_MASK == State::TID_MASK {
-            return Ok(CompilingCapability(PhantomData));
-
-        // Case 3: Entry is already compiled by current thread
-        } else if State::TID_MASK == shifted_tid {
-            return Err(State::CycleDetected);
-
-        // Case 4: Entry is currently compiled by other thread
-        } else {
-            return Err(State::Pending);
-        }
-    }
-
-    /// Mark [`Entry`] as [`pending`](State::Pending) but do not attempt to compile it (e.g., due to
-    /// a constrained execution environment).
-    pub fn request_compiling(&self) {
-        self.state
-            .fetch_or(State::Pending as u64, AtomicOrdering::Relaxed);
-    }
-
-    /// Mark compililation of [`Entry`] as finished.
-    pub fn finished_compiling(&self, token: CompilingCapability, addr: NonNull<c_void>) {
-        let _ = token;
-
-        self.destination.store(addr.as_ptr() as u64, AtomicOrdering::Release);
-
-        self.state.store(
-            State::TID_MASK | State::Finshied as u64,
-            AtomicOrdering::Release,
-        );
+        self.state.store(State::UNUSED, AtomicOrdering::Relaxed);
+        self.tid = None;
     }
 }
