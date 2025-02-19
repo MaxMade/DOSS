@@ -309,7 +309,7 @@ impl CompilerFnState {
 }
 
 /// Ahead-Of-Time Compiler Interface.
-pub struct Compiler<'a> {
+pub struct Compiler {
     /// Parsed LLVM bitcode.
     pub(crate) bitcode: Bitcode,
 
@@ -323,13 +323,13 @@ pub struct Compiler<'a> {
     pub(crate) symbols: Symbols,
 
     /// Pass manager
-    pub(crate) pass_manager: PassManager<'a>,
+    pub(crate) pass_manager: PassManager,
 
     /// Seed for deriving shared debug information.
     pub(crate) debug_info_seed: DebugInfoSeed,
 }
 
-impl<'a> Compiler<'a> {
+impl Compiler {
     /// Compile file and ouput GNU assembly.
     #[cfg(feature = "std")]
     pub fn asm(bitcode: Bitcode, output: File) -> Result<(), CompilerError> {
@@ -460,7 +460,7 @@ impl<'a> Compiler<'a> {
     }
 
     /// Create a new [`Compiler`] instance.
-    fn raw(bitcode: Bitcode, pass_manager: PassManager<'a>) -> Self {
+    fn raw(bitcode: Bitcode, pass_manager: PassManager) -> Self {
         // Initialize symbol map
         let mut symbols = Symbols::new();
         for global_var in bitcode.global_variables.iter().cloned() {
