@@ -40,10 +40,10 @@ pub trait Pass {
     fn invalidated_passes(&self) -> &[PassIdentifier];
 
     /// Run transformation pass on [`SymbolID`].
-    fn run_pass<'a>(
+    fn run_pass(
         &self,
         target: SymbolID,
-        compiler: &Compiler<'a>,
+        compiler: &Compiler,
         compiler_state: &mut CompilerFnState,
     ) -> Result<SymbolID, PassError>;
 }

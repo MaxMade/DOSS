@@ -66,8 +66,8 @@ impl Error for JITError {
     }
 }
 
-struct InternalJIT<'a, CBs: Callbacks, Alloc: Allocator> {
-    compiler: Compiler<'a>,
+struct InternalJIT<CBs: Callbacks, Alloc: Allocator> {
+    compiler: Compiler,
 
     allocator: Alloc,
 
@@ -85,11 +85,11 @@ struct InternalJIT<'a, CBs: Callbacks, Alloc: Allocator> {
 }
 
 /// Just-in-Time Compiler Interface
-pub struct JIT<'a, CBs: Callbacks, Alloc: Allocator>(Box<InternalJIT<'a, CBs, Alloc>>);
+pub struct JIT<CBs: Callbacks, Alloc: Allocator>(Box<InternalJIT<CBs, Alloc>>);
 
-impl<'a, CBs: Callbacks, Alloc: Allocator> JIT<'a, CBs, Alloc> {
+impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// Create new [`JIT`] instance.
-    pub fn new(compiler: Compiler<'a>, allocator: Alloc) -> Result<Self, JITError> {
+    pub fn new(compiler: Compiler, allocator: Alloc) -> Result<Self, JITError> {
         Ok(Self(InternalJIT::new(compiler, allocator)?))
     }
 
@@ -150,8 +150,8 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> JIT<'a, CBs, Alloc> {
     }
 }
 
-impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
-    fn new(compiler: Compiler<'a>, allocator: Alloc) -> Result<Box<Self>, JITError> {
+impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
+    fn new(compiler: Compiler, allocator: Alloc) -> Result<Box<Self>, JITError> {
         let mut jit = Box::new(Self {
             compiler,
             allocator,
@@ -637,7 +637,7 @@ impl<'a, CBs: Callbacks, Alloc: Allocator> InternalJIT<'a, CBs, Alloc> {
     }
 }
 
-impl<'a, CBs: Callbacks, Alloc: Allocator> Drop for InternalJIT<'a, CBs, Alloc> {
+impl<CBs: Callbacks, Alloc: Allocator> Drop for InternalJIT<CBs, Alloc> {
     fn drop(&mut self) {
         while let Some((_, global_symbol)) = self.global_symbols.get_mut().pop_first() {
             self.allocator.deallocate_writable_buffer(global_symbol);
