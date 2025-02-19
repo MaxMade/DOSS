@@ -148,13 +148,14 @@ fn main() -> process::ExitCode {
         }
     };
     let compiler = Compiler::new(bitcode);
-    let mut jit: JIT<UserspaceCallbacks, DefaultUserspaceAllocator> = match JIT::new(compiler, allocator) {
-        Ok(jit) => jit,
-        Err(error) => {
-            eprintln!("Unable to initialize JIT compiler: {}", error);
-            return process::ExitCode::FAILURE;
-        }
-    };
+    let mut jit: JIT<UserspaceCallbacks, DefaultUserspaceAllocator> =
+        match JIT::new(compiler, allocator) {
+            Ok(jit) => jit,
+            Err(error) => {
+                eprintln!("Unable to initialize JIT compiler: {}", error);
+                return process::ExitCode::FAILURE;
+            }
+        };
 
     // Run JIT compiler
     match jit.run(&args[..]) {
@@ -162,5 +163,6 @@ fn main() -> process::ExitCode {
         Err(error) => {
             eprintln!("Unable to run JIT compiler: {}", error);
             return process::ExitCode::FAILURE;
-        } }
+        }
+    }
 }

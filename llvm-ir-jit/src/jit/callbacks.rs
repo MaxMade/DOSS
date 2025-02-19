@@ -33,7 +33,6 @@ impl TID {
 
 /// Callbacks for Just-in-Time compiler
 pub trait Callbacks {
-
     /// Get thread ID
     fn get_tid() -> TID;
 }
