@@ -172,3 +172,6 @@ impl GDBInterface {
         self.code_entries.push(unsafe { Box::from_raw(new_head) });
     }
 }
+
+unsafe impl Send for GDBInterface {}
+unsafe impl Sync for GDBInterface {}
