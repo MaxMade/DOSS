@@ -732,3 +732,13 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
         (mem, size)
     }
 }
+
+unsafe impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize> Send
+    for BuddyAllocator<MIN_LOG_SIZE, MAX_LOG_SIZE>
+{
+}
+
+unsafe impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize> Sync
+    for BuddyAllocator<MIN_LOG_SIZE, MAX_LOG_SIZE>
+{
+}
