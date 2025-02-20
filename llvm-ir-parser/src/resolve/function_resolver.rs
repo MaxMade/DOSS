@@ -1,7 +1,7 @@
 //! Resolve functions.
 
-use alloc::rc::Rc;
-use alloc::rc::Weak;
+use alloc::sync::Arc;
+use alloc::sync::Weak;
 
 use crate::bitcode;
 use crate::bitcode::function::FunctionRef;
@@ -170,7 +170,7 @@ impl BitcodeResolver {
             }
         }
 
-        let reference = Reference::from(Rc::new_cyclic(
+        let reference = Reference::from(Arc::new_cyclic(
             |weak_reference: &Weak<bitcode::function::Function>| {
                 // Insert weak reference into lookup table
                 self.function_operands.insert(

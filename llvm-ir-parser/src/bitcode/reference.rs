@@ -1,7 +1,7 @@
 //! Shared references.
 
-use alloc::rc::Rc;
-use alloc::rc::Weak;
+use alloc::sync::Arc;
+use alloc::sync::Weak;
 use core::borrow::Borrow;
 use core::fmt::Debug;
 use core::fmt::Display;
@@ -10,7 +10,7 @@ use core::hash::Hash;
 use core::ops::Deref;
 
 /// Shared reference wrapper.
-pub struct Reference<T>(Rc<T>)
+pub struct Reference<T>(Arc<T>)
 where
     T: Sized;
 
@@ -22,12 +22,12 @@ where
     ///
     /// * `t`: Owned `T`.
     pub fn new(t: T) -> Self {
-        Reference(Rc::new(t))
+        Reference(Arc::new(t))
     }
 
     /// Creates a new `WeakReference` to this allocation.
     pub fn downgrade(&self) -> WeakReference<T> {
-        WeakReference(Rc::downgrade(&self.0))
+        WeakReference(Arc::downgrade(&self.0))
     }
 
     /// Constructs a new `Reference<T>` while giving you a `WeakReference<T>` to the allocation, to
@@ -36,19 +36,19 @@ where
     where
         F: FnOnce(&Weak<T>) -> T,
     {
-        Self(Rc::new_cyclic(data_fn))
+        Self(Arc::new_cyclic(data_fn))
     }
 
-    /// Returns a mutable reference into the given Rc, if there are no other Rc or Weak pointers to the same allocation.
+    /// Returns a mutable reference into the given Arc, if there are no other Rc or Weak pointers to the same allocation.
     ///
     /// Returns None otherwise, because it is not safe to mutate a shared value.
     pub fn get_mut(&mut self) -> Option<&mut T> {
-        Rc::get_mut(&mut self.0)
+        Arc::get_mut(&mut self.0)
     }
 
     /// Provides a raw pointer to the data.
     pub fn as_ptr(&self) -> *const T {
-        Rc::as_ptr(&self.0)
+        Arc::as_ptr(&self.0)
     }
 }
 
@@ -128,8 +128,8 @@ impl<T: Pointer> Pointer for Reference<T> {
     }
 }
 
-impl<T> From<Rc<T>> for Reference<T> {
-    fn from(value: Rc<T>) -> Self {
+impl<T> From<Arc<T>> for Reference<T> {
+    fn from(value: Arc<T>) -> Self {
         Self(value)
     }
 }
