@@ -8,8 +8,8 @@ use core::slice::Iter;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
-use alloc::sync::Arc;
 use alloc::string::String;
+use alloc::sync::Arc;
 
 use alloc::vec::Vec;
 use llvm_ir_parser::bitcode::function::FunctionRef as LLVMFunctionRef;

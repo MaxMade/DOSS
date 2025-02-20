@@ -7,10 +7,7 @@ use std::path::Path;
 use std::string::String;
 use std::vec::Vec;
 
-use crate::compiler::compiler::Compiler;
-use crate::jit::jit::JIT;
-use crate::jit::user_allocator::DefaultUserspaceAllocator;
-use crate::jit::user_callbacks::UserspaceCallbacks;
+use crate::jit::jit;
 use crate::tests::common;
 
 use llvm_ir_parser::parser::bit_reader::BitReader;
@@ -61,19 +58,11 @@ macro_rules! jit {
                     .expect("Unable to create output directory"),
             );
 
-            // Create JIT
-            log::info!("{}: Prepare Compiler instance", stringify!($fn_name));
-            let allocator =
-                DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
-            let compiler = Compiler::new(bitcode);
-            let mut jit: JIT<UserspaceCallbacks, DefaultUserspaceAllocator> =
-                JIT::new(compiler, allocator).expect("Unable to initialize JIT compiler");
-
             // Run JIT
             let args: &[&str] = $args;
             let mut args: Vec<&str> = Vec::from(args);
             args.insert(0, "test");
-            let result = jit.run(&args[..]);
+            let result = jit::userspace::test_execute(bitcode, &args[..]);
             match result {
                 Ok(code) => assert!(code as u8 == $exit_value),
                 Err(error) => panic!("Unable to execute JIT: {}", error),

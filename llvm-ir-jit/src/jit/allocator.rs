@@ -594,7 +594,6 @@ impl Drop for WritableBuffer {
     }
 }
 
-
 unsafe impl Send for WritableBuffer {}
 unsafe impl Sync for WritableBuffer {}
 
