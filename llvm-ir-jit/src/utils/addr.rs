@@ -1,6 +1,6 @@
 //! Abstraction of an address.
 
-use core::marker::PhantomData;
+use core::{marker::PhantomData, ptr::NonNull};
 
 /// Abstraction of an address.
 #[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -14,6 +14,23 @@ impl<T> Address<T> {
     pub fn byte_offset_from(&self, other: Self) -> isize {
         self.addr as isize - other.addr as isize
     }
+
+    /// Calculates the offset from a pointer in bytes.
+    pub const fn byte_add(self, count: usize) -> Address<T> {
+        let mut ret = self;
+        ret.addr += count as u64;
+        ret
+    }
+
+    /// Creates a new [`Address`].
+    pub fn new(ptr: *mut T) -> Address<T> {
+        Self::from(ptr)
+    }
+
+    /// Acquires the underlying `*mut` pointer.
+    pub const fn as_ptr(self) -> *mut T {
+        self.addr as _
+    }
 }
 
 impl<T> Clone for Address<T> {
@@ -26,6 +43,15 @@ impl<T> Clone for Address<T> {
 }
 
 impl<T> Copy for Address<T> {}
+
+impl<T> From<NonNull<T>> for Address<T> {
+    fn from(value: NonNull<T>) -> Self {
+        Self {
+            addr: value.as_ptr() as u64,
+            phantom: PhantomData,
+        }
+    }
+}
 
 impl<T> From<*const T> for Address<T> {
     fn from(value: *const T) -> Self {
@@ -54,5 +80,16 @@ impl<T> Into<*const T> for Address<T> {
 impl<T> Into<*mut T> for Address<T> {
     fn into(self) -> *mut T {
         self.addr as _
+    }
+}
+
+impl<T> TryInto<NonNull<T>> for Address<T> {
+    type Error = ();
+
+    fn try_into(self) -> Result<NonNull<T>, Self::Error> {
+        match NonNull::new(self.into()) {
+            Some(ptr) => Ok(ptr),
+            None => Err(()),
+        }
     }
 }

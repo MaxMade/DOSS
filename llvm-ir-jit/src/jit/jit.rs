@@ -4,7 +4,6 @@ use core::alloc::Layout;
 use core::error::Error;
 use core::ffi::c_void;
 use core::marker::PhantomData;
-use core::ptr::NonNull;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
 use alloc::boxed::Box;
@@ -31,6 +30,7 @@ use crate::jit::gfp::State as GFPState;
 use crate::jit::relocation::RelocationType;
 use crate::jit::relocation::RelocationWidth;
 use crate::jit::state::State;
+use crate::utils::addr::Address;
 use crate::utils::ticketlock::TicketLock;
 
 /// Errors related to JIT-in-Time compiling.
@@ -71,7 +71,7 @@ struct InternalJIT<CBs: Callbacks, Alloc: Allocator> {
 
     allocator: Alloc,
 
-    symbols: TicketLock<BTreeMap<SymbolID, NonNull<c_void>>>,
+    symbols: TicketLock<BTreeMap<SymbolID, Address<c_void>>>,
 
     gfp: TicketLock<BTreeMap<SymbolID, GFPEntry>>,
 
@@ -86,6 +86,8 @@ struct InternalJIT<CBs: Callbacks, Alloc: Allocator> {
 
 /// Just-in-Time Compiler Interface
 pub struct JIT<CBs: Callbacks, Alloc: Allocator>(Box<InternalJIT<CBs, Alloc>>);
+
+// static USERSPACE_JIT: JIT<crate::jit::user_callbacks::UserspaceCallbacks, crate::jit::user_allocator::DefaultUserspaceAllocator> = todo!();
 
 impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
     /// Create new [`JIT`] instance.
@@ -186,7 +188,7 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
                 if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
                     self.symbols
                         .get_mut()
-                        .insert(symbol.id(), NonNull::new(*addr as *mut c_void).unwrap());
+                        .insert(symbol.id(), Address::new(*addr as *mut c_void));
                 }
             }
         }
@@ -319,7 +321,7 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
             let trampoline = self.allocator.promote_executable(trampoline);
             entry.set_trampoline(trampoline);
 
-            self.symbols.get_mut().insert(symbol.id(), addr);
+            self.symbols.get_mut().insert(symbol.id(), addr.into());
         }
 
         Ok(())
@@ -371,7 +373,7 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
                 },
             };
 
-            self.symbols.get_mut().insert(symbol.id(), addr);
+            self.symbols.get_mut().insert(symbol.id(), addr.into());
         }
         for symbol in self.compiler.symbols.iter() {
             // Skip every external symbol
@@ -471,13 +473,13 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
                 return Err(JITError::AssemblerError(error));
             }
         };
-        let addr = buffer.get_start();
+        let addr: Address<c_void> = buffer.get_start().into();
 
         // Step 2.2: Resolve relocation relocations
         state.try_resolve(|state, relocation| {
             let instruction_offset = relocation.get_instruction_offset();
             let instruction_len = relocation.get_instruction_len();
-            let base = unsafe { addr.byte_add(instruction_offset + instruction_len) };
+            let base = addr.byte_add(instruction_offset + instruction_len);
             let addend = relocation.get_addend();
 
             let offset = relocation.get_instruction_offset() + relocation.get_offset();
@@ -486,11 +488,11 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
                 RelocationType::Symbol(symbol_id) => *self.symbols.lock().get(symbol_id).unwrap(),
                 RelocationType::Label(label) => {
                     let offset = state.label(label).unwrap();
-                    unsafe { addr.byte_add(offset) }
+                    addr.byte_add(offset)
                 }
             };
 
-            let mut value = unsafe { target.offset_from(base) };
+            let mut value = target.byte_offset_from(base);
             value += addend;
             match relocation.get_width() {
                 RelocationWidth::Byte => match i8::try_from(value) {
@@ -618,7 +620,7 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
 
         // Add symbol
         jit.symbols.cs(|symbols| {
-            symbols.insert(target, buffer.get_start());
+            symbols.insert(target, buffer.get_start().into());
         });
 
         // Signal finished compilation
