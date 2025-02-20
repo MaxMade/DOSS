@@ -50,6 +50,38 @@ impl<T> InitCell<T> {
             panic!();
         }
     }
+
+    /// Initialized [`InitCell`] from Function.
+    ///
+    /// # Unsafe
+    /// This function assumes that `f` will call [`MaybeUninit::write`] to initialize the
+    /// underlying data. Othewise, dereferencing the [`InitCell`] will yield undefined behaviour.
+    ///
+    /// # Panics
+    /// This function will [`panic`], if another [`Self::initialize`] call is current executed or
+    /// has already finished.
+    pub unsafe fn initialize_from_fn<F>(&self, f: F)
+    where
+        F: FnOnce(&mut MaybeUninit<T>),
+    {
+        if self
+            .state
+            .swap(Self::INIT_IN_PROGRESS, AtomicOrdering::Relaxed)
+            != Self::INIT_AVAIL
+        {
+            panic!();
+        }
+
+        f(self.data.get().as_mut().unwrap());
+
+        if self
+            .state
+            .swap(Self::INIT_IN_FINISHED, AtomicOrdering::Relaxed)
+            != Self::INIT_IN_PROGRESS
+        {
+            panic!();
+        }
+    }
 }
 
 impl<T> Deref for InitCell<T> {
@@ -74,5 +106,5 @@ impl<T> DerefMut for InitCell<T> {
     }
 }
 
-unsafe impl<T: Sync> Sync for InitCell<T> { }
-unsafe impl<T: Send> Send for InitCell<T> { }
+unsafe impl<T: Sync> Sync for InitCell<T> {}
+unsafe impl<T: Send> Send for InitCell<T> {}

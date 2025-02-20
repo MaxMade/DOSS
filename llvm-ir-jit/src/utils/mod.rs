@@ -1,7 +1,7 @@
 //! Common utilities.
 
+pub mod addr;
 pub mod buddy_allocator;
 pub mod buffer;
-pub mod ticketlock;
 pub mod initcell;
-pub mod addr;
+pub mod ticketlock;

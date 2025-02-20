@@ -6,7 +6,6 @@ use core::ffi::c_void;
 use core::marker::PhantomData;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
-use alloc::boxed::Box;
 use alloc::collections::btree_map::BTreeMap;
 use alloc::fmt;
 use alloc::format;
@@ -66,7 +65,8 @@ impl Error for JITError {
     }
 }
 
-struct InternalJIT<CBs: Callbacks, Alloc: Allocator> {
+/// Just-in-Time Variant of [`Compiler`].
+pub struct JIT<CBs: Callbacks, Alloc: Allocator> {
     compiler: Compiler,
 
     allocator: Alloc,
@@ -84,103 +84,7 @@ struct InternalJIT<CBs: Callbacks, Alloc: Allocator> {
     phantom: PhantomData<CBs>,
 }
 
-/// Just-in-Time Compiler Interface
-pub struct JIT<CBs: Callbacks, Alloc: Allocator>(Box<InternalJIT<CBs, Alloc>>);
-
-// static USERSPACE_JIT: JIT<crate::jit::user_callbacks::UserspaceCallbacks, crate::jit::user_allocator::DefaultUserspaceAllocator> = todo!();
-
 impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
-    /// Create new [`JIT`] instance.
-    pub fn new(compiler: Compiler, allocator: Alloc) -> Result<Self, JITError> {
-        Ok(Self(InternalJIT::new(compiler, allocator)?))
-    }
-
-    /// Run the `main` function with the specified `args`.
-    #[cfg(feature = "std")]
-    pub fn run<'c, S: AsRef<str>>(&mut self, args: &[S]) -> Result<core::ffi::c_int, JITError> {
-        use core::slice;
-
-        use alloc::{string::ToString, vec, vec::Vec};
-
-        //
-        // Run main function
-        //
-        log::info!("Run main function");
-        let main = match self.0.compiler.symbols.get_by_identifier("main") {
-            Some(symbol) => symbol,
-            None => {
-                let error = JITError::MissingSymbol("main".to_string());
-                log::error!("Unable to invoke compiler: {}", error);
-                return Err(error);
-            }
-        };
-        let main_ptr = *self.0.symbols.lock().get(&main.id()).unwrap();
-        let main: fn(core::ffi::c_int, *mut c_void) -> core::ffi::c_int =
-            unsafe { core::mem::transmute(main_ptr.as_ptr()) };
-
-        // Prepare parameters
-        let mut arguments = vec![0u8; arch::WORD_SIZE * (args.len() + 1)];
-        for (i, argument) in args.iter().enumerate() {
-            let offset = arguments.len() as u64;
-
-            // Copy argument
-            arguments.extend_from_slice(argument.as_ref().as_bytes());
-            arguments.push(0x00);
-
-            // Save offset within arguments
-            let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
-            argv_i.copy_from_slice(&offset.to_le_bytes());
-        }
-
-        // Get underlying memory
-        let (ptr, len, cap) = arguments.into_raw_parts();
-        let addr = ptr as u64;
-        let arguments = unsafe { slice::from_raw_parts_mut(ptr, len) };
-        for i in 0..args.len() {
-            let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
-            let offset = u64::from_le_bytes(argv_i.try_into().unwrap());
-            argv_i.copy_from_slice(&(addr + offset).to_le_bytes());
-        }
-
-        let argc = args.len() as i32;
-        let argv = ptr as *mut c_void;
-        let result = Ok(main(argc as i32, argv));
-
-        unsafe { drop(Vec::from_raw_parts(ptr, len, cap)) };
-
-        result
-    }
-}
-
-impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
-    fn new(compiler: Compiler, allocator: Alloc) -> Result<Box<Self>, JITError> {
-        let mut jit = Box::new(Self {
-            compiler,
-            allocator,
-            symbols: TicketLock::new(BTreeMap::new()),
-            gfp: TicketLock::new(BTreeMap::new()),
-            global_symbols: TicketLock::new(BTreeMap::new()),
-            const_global_symbols: TicketLock::new(BTreeMap::new()),
-            gdb_interface: TicketLock::new(GDBInterface::new()),
-            phantom: PhantomData,
-        });
-
-        if let Err(error) = jit.initialize_gfp() {
-            log::error!(
-                "Unable to initialize global function pointer table (GFP): {}",
-                error
-            );
-            return Err(error);
-        };
-
-        if let Err(error) = jit.initialize_symbols() {
-            log::error!("Unable to initialize symbols: {}", error);
-            return Err(error);
-        };
-
-        Ok(jit)
-    }
-
     fn initialize_gfp(&mut self) -> Result<(), JITError> {
         // Add external symbols
         if cfg!(feature = "std") {
@@ -411,7 +315,7 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
                     }
                 };
 
-                let mut addr = self.symbols.lock().get(&symbol_id).unwrap().as_ptr() as i64;
+                let mut addr = self.symbols.get_mut().get(&symbol_id).unwrap().as_ptr() as i64;
                 addr += addend;
                 let buffer = state.buffer_mut();
                 buffer[offset..offset + arch::WORD_SIZE].copy_from_slice(&addr.to_le_bytes());
@@ -639,7 +543,7 @@ impl<CBs: Callbacks, Alloc: Allocator> InternalJIT<CBs, Alloc> {
     }
 }
 
-impl<CBs: Callbacks, Alloc: Allocator> Drop for InternalJIT<CBs, Alloc> {
+impl<CBs: Callbacks, Alloc: Allocator> Drop for JIT<CBs, Alloc> {
     fn drop(&mut self) {
         while let Some((_, global_symbol)) = self.global_symbols.get_mut().pop_first() {
             self.allocator.deallocate_writable_buffer(global_symbol);
@@ -659,5 +563,159 @@ impl<CBs: Callbacks, Alloc: Allocator> Drop for InternalJIT<CBs, Alloc> {
                 self.allocator.deallocate_executable_buffer(function);
             }
         }
+    }
+}
+
+/// Userspace implementation of [`JIT`].
+#[cfg(feature = "std")]
+pub mod userspace {
+    use core::slice;
+
+    use alloc::string::ToString;
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    use llvm_ir_parser::bitcode::bitcode::Bitcode;
+
+    use super::*;
+    use crate::jit::user_allocator::DefaultUserspaceAllocator;
+    use crate::jit::user_callbacks::UserspaceCallbacks;
+    use crate::utils::initcell::InitCell;
+
+    type UserspaceJIT = JIT<UserspaceCallbacks, DefaultUserspaceAllocator>;
+
+    static JIT: InitCell<UserspaceJIT> = InitCell::new();
+
+    fn run<'c, S: AsRef<str>>(
+        jit: &UserspaceJIT,
+        args: &[S],
+    ) -> Result<core::ffi::c_int, JITError> {
+        let main = match jit.compiler.symbols.get_by_identifier("main") {
+            Some(symbol) => symbol,
+            None => {
+                let error = JITError::MissingSymbol("main".to_string());
+                log::error!("Unable to invoke compiler: {}", error);
+                return Err(error);
+            }
+        };
+        let main_ptr = *jit.symbols.lock().get(&main.id()).unwrap();
+        let main: fn(core::ffi::c_int, *mut c_void) -> core::ffi::c_int =
+            unsafe { core::mem::transmute(main_ptr.as_ptr()) };
+
+        // Prepare parameters
+        let mut arguments = vec![0u8; arch::WORD_SIZE * (args.len() + 1)];
+        for (i, argument) in args.iter().enumerate() {
+            let offset = arguments.len() as u64;
+
+            // Copy argument
+            arguments.extend_from_slice(argument.as_ref().as_bytes());
+            arguments.push(0x00);
+
+            // Save offset within arguments
+            let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
+            argv_i.copy_from_slice(&offset.to_le_bytes());
+        }
+
+        // Get underlying memory
+        let (ptr, len, cap) = arguments.into_raw_parts();
+        let addr = ptr as u64;
+        let arguments = unsafe { slice::from_raw_parts_mut(ptr, len) };
+        for i in 0..args.len() {
+            let argv_i = &mut arguments[i * arch::WORD_SIZE..(i + 1) * arch::WORD_SIZE];
+            let offset = u64::from_le_bytes(argv_i.try_into().unwrap());
+            argv_i.copy_from_slice(&(addr + offset).to_le_bytes());
+        }
+
+        let argc = args.len() as i32;
+        let argv = ptr as *mut c_void;
+        let result = Ok(main(argc as i32, argv));
+
+        unsafe { drop(Vec::from_raw_parts(ptr, len, cap)) };
+
+        result
+    }
+
+    /// Execute the `main` function with the specified `args`.
+    pub fn execute<'c, S: AsRef<str>>(
+        bitcode: Bitcode,
+        args: &[S],
+    ) -> Result<core::ffi::c_int, JITError> {
+        //
+        // Initialize JIT compiler
+        //
+        let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
+        let compiler = Compiler::new(bitcode);
+        unsafe {
+            JIT.initialize_from_fn(|jit| {
+                let jit = jit.write(JIT {
+                    compiler,
+                    allocator,
+                    symbols: TicketLock::new(BTreeMap::new()),
+                    gfp: TicketLock::new(BTreeMap::new()),
+                    global_symbols: TicketLock::new(BTreeMap::new()),
+                    const_global_symbols: TicketLock::new(BTreeMap::new()),
+                    gdb_interface: TicketLock::new(GDBInterface::new()),
+                    phantom: PhantomData,
+                });
+
+                if let Err(error) = jit.initialize_gfp() {
+                    panic!(
+                        "Unable to initialize global function pointer table (GFP): {}",
+                        error
+                    );
+                };
+
+                if let Err(error) = jit.initialize_symbols() {
+                    panic!("Unable to initialize symbols: {}", error);
+                };
+            })
+        };
+
+        //
+        // Run main function
+        //
+        log::info!("Run main function");
+        run(&JIT, args)
+    }
+
+    #[cfg(test)]
+    /// Execute the `main` function with the specified `args` in `cfg(test)` setup.
+    pub fn test_execute<'c, S: AsRef<str>>(
+        bitcode: Bitcode,
+        args: &[S],
+    ) -> Result<core::ffi::c_int, JITError> {
+        //
+        // Initialize JIT compiler
+        //
+        let allocator = DefaultUserspaceAllocator::new().expect("Unable to initialize allocator");
+        let compiler = Compiler::new(bitcode);
+
+        let mut jit = UserspaceJIT {
+            compiler,
+            allocator,
+            symbols: TicketLock::new(BTreeMap::new()),
+            gfp: TicketLock::new(BTreeMap::new()),
+            global_symbols: TicketLock::new(BTreeMap::new()),
+            const_global_symbols: TicketLock::new(BTreeMap::new()),
+            gdb_interface: TicketLock::new(GDBInterface::new()),
+            phantom: PhantomData,
+        };
+
+        if let Err(error) = jit.initialize_gfp() {
+            panic!(
+                "Unable to initialize global function pointer table (GFP): {}",
+                error
+            );
+        };
+
+        if let Err(error) = jit.initialize_symbols() {
+            panic!("Unable to initialize symbols: {}", error);
+        };
+
+        //
+        // Run main function
+        //
+        log::info!("Run main function");
+        run(&jit, args)
     }
 }
