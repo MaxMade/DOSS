@@ -16,6 +16,7 @@ use crate::jit::allocator::ReadOnlyBuffer;
 use crate::jit::allocator::TargetBufferType;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::assembler::AssemblerError;
+use crate::utils::addr::Address;
 use crate::utils::buddy_allocator::BuddyAllocator;
 use crate::utils::ticketlock::TicketLock;
 
@@ -53,13 +54,13 @@ pub struct UserspaceAllocator<
     fd_read_only_mem: c_int,
     fd_read_write_mem: c_int,
 
-    raw_executable_mem: *mut c_void,
-    raw_read_only_mem: *mut c_void,
-    raw_read_write_mem: *mut c_void,
+    raw_executable_mem: Address<c_void>,
+    raw_read_only_mem: Address<c_void>,
+    raw_read_write_mem: Address<c_void>,
 
-    raw_virt_executable_mem: *mut c_void,
-    raw_virt_read_only_mem: *mut c_void,
-    raw_virt_read_write_mem: *mut c_void,
+    raw_virt_executable_mem: Address<c_void>,
+    raw_virt_read_only_mem: Address<c_void>,
+    raw_virt_read_write_mem: Address<c_void>,
 }
 
 impl<
@@ -128,13 +129,13 @@ impl<
             read_write_buffer_allocator: TicketLock::new(read_write_buffer_allocator),
             page_size,
 
-            raw_executable_mem,
-            raw_read_only_mem,
-            raw_read_write_mem,
+            raw_executable_mem: Address::from(raw_executable_mem),
+            raw_read_only_mem: Address::from(raw_read_only_mem),
+            raw_read_write_mem: Address::from(raw_read_write_mem),
 
-            raw_virt_executable_mem,
-            raw_virt_read_only_mem,
-            raw_virt_read_write_mem,
+            raw_virt_executable_mem: Address::from(raw_virt_executable_mem),
+            raw_virt_read_only_mem: Address::from(raw_virt_read_only_mem),
+            raw_virt_read_write_mem: Address::from(raw_virt_read_write_mem),
 
             fd_executable_mem,
             fd_read_only_mem,
@@ -234,16 +235,16 @@ impl<
         let read_only_buffer_size = READONLY_BUFFER_PAGES * self.page_size;
         let read_write_buffer_size = READWRITE_BUFFER_PAGES * self.page_size;
         unsafe {
-            libc::munmap(self.raw_executable_mem, executable_buffer_size);
-            libc::munmap(self.raw_virt_executable_mem, executable_buffer_size);
-            libc::close(self.fd_executable_mem);
+            libc::munmap(self.raw_executable_mem.into(), executable_buffer_size);
+            libc::munmap(self.raw_virt_executable_mem.into(), executable_buffer_size);
+            libc::close(self.fd_executable_mem.into());
 
-            libc::munmap(self.raw_read_only_mem, read_only_buffer_size);
-            libc::munmap(self.raw_virt_read_only_mem, read_only_buffer_size);
-            libc::close(self.fd_read_only_mem);
+            libc::munmap(self.raw_read_only_mem.into(), read_only_buffer_size);
+            libc::munmap(self.raw_virt_read_only_mem.into(), read_only_buffer_size);
+            libc::close(self.fd_read_only_mem.into());
 
-            libc::munmap(self.raw_read_write_mem, read_write_buffer_size);
-            libc::munmap(self.raw_virt_read_write_mem, read_write_buffer_size);
+            libc::munmap(self.raw_read_write_mem.into(), read_write_buffer_size);
+            libc::munmap(self.raw_virt_read_write_mem.into(), read_write_buffer_size);
             libc::close(self.fd_read_write_mem);
         };
     }
