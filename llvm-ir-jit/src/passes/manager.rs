@@ -39,7 +39,7 @@ use crate::passes::transformations::pre_simplifications::PreSimplificationPass;
 /// The [`Pass`] resolves the dependency graph and invoke the registered [`Pass`]es
 /// in topological order.
 pub struct PassManager {
-    passes: Vec<Box<dyn Pass + 'static>>,
+    passes: Vec<Box<dyn Pass + Sync + Send + 'static>>,
 }
 
 impl PassManager {
@@ -49,7 +49,7 @@ impl PassManager {
     }
 
     /// Register new pass.
-    pub fn register_pass<T: Pass + 'static>(&mut self, pass: T) {
+    pub fn register_pass<T: Pass + Send + Sync + 'static>(&mut self, pass: T) {
         self.passes.push(Box::new(pass));
     }
 
