@@ -589,7 +589,7 @@ impl Drop for WritableBuffer {
 }
 
 /// Specialized Allocator Trait for JIT Compilers.
-pub trait Allocator {
+pub trait Allocator: Send + Sync {
     /// Allocate a new [`WritableBuffer`] which can be promoted to a [`ExecutableBuffer`] using
     /// [`promote_executable`](Allocator::promote_executable).
     ///
