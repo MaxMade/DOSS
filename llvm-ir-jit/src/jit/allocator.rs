@@ -143,6 +143,9 @@ impl Drop for ExecutableBuffer {
     }
 }
 
+unsafe impl Send for ExecutableBuffer {}
+unsafe impl Sync for ExecutableBuffer {}
+
 /// Read-only buffer which can be used to execute instructions.
 #[derive(Debug)]
 pub struct ReadOnlyBuffer {
@@ -275,6 +278,9 @@ impl Drop for ReadOnlyBuffer {
         panic!("ReadOnlyBuffers must never be droped! Use ReadOnlyBuffer::destroy instead!")
     }
 }
+
+unsafe impl Send for ReadOnlyBuffer {}
+unsafe impl Sync for ReadOnlyBuffer {}
 
 /// Target buffer type.
 #[derive(Debug, Copy, Clone)]
@@ -587,6 +593,10 @@ impl Drop for WritableBuffer {
         panic!("WritableBuffers must never be droped! Use WritableBuffer::destroy instead!")
     }
 }
+
+
+unsafe impl Send for WritableBuffer {}
+unsafe impl Sync for WritableBuffer {}
 
 /// Specialized Allocator Trait for JIT Compilers.
 pub trait Allocator: Send + Sync {
