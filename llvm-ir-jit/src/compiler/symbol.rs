@@ -8,7 +8,7 @@ use core::slice::Iter;
 use core::sync::atomic::AtomicUsize;
 use core::sync::atomic::Ordering as AtomicOrdering;
 
-use alloc::rc::Rc;
+use alloc::sync::Arc;
 use alloc::string::String;
 
 use alloc::vec::Vec;
@@ -103,7 +103,7 @@ struct InnerSymbol {
 
 /// Symbol.
 #[derive(Debug, Clone, Hash)]
-pub struct Symbol(Rc<InnerSymbol>);
+pub struct Symbol(Arc<InnerSymbol>);
 
 impl Symbol {
     /// Check if [`Symbol`] is valid.
@@ -224,7 +224,7 @@ impl Symbols {
         {
             Ok(idx) => self.symbols_by_identifier[idx].clone(),
             Err(idx) => {
-                let symbol = Symbol(Rc::new(InnerSymbol {
+                let symbol = Symbol(Arc::new(InnerSymbol {
                     id: SymbolID::new(),
                     ty: SymbolType::GlobalVariable,
                     identifier: global_var.identifier.clone(),
@@ -263,7 +263,7 @@ impl Symbols {
         {
             Ok(idx) => self.symbols_by_identifier[idx].clone(),
             Err(idx) => {
-                let symbol = Symbol(Rc::new(InnerSymbol {
+                let symbol = Symbol(Arc::new(InnerSymbol {
                     id: SymbolID::new(),
                     ty: SymbolType::Function,
                     identifier: function.identifier.clone(),
