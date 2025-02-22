@@ -17,4 +17,8 @@ pub mod lowered;
 pub mod passes;
 pub mod utils;
 
+
+#[cfg(feature = "freestanding")]
+pub mod freestanding;
+
 mod tests;
