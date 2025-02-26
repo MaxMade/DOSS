@@ -65,6 +65,10 @@ fn create_env_bitcode(
 //! Imported/exported symbols from bitcode file.
 
 use core::ffi::c_void;
+use core::sync::atomic::AtomicPtr;
+use core::sync::atomic::Ordering as AtomicOrdering;
+use core::mem;
+use core::ptr;
 
 use crate::utils::addr::Address;
 
@@ -86,15 +90,15 @@ lazy_static! {{
         )?;
     }
 
-    // Step 1.3: Writ epilogue for imported symbols
+    // Step 1.3: Write epilogue for imported symbols
     writeln!(
         file,
-        "\
-    ];
+        "\t];
 }}"
     )?;
 
     writeln!(file, "")?;
+
     writeln!(file, "extern \"C\" {{")?;
     for symbol in imported_symbols.iter() {
         writeln!(file, "\t/// Imported bitcode symbol \"{}\"", symbol)?;
@@ -103,8 +107,32 @@ lazy_static! {{
 
     writeln!(file, "}}")?;
 
-    // TODO: Currently ignore exported symbols
-    let _ = exported_symbols;
+    writeln!(file, "")?;
+
+    // Step 2: Dump exported symbols
+    for symbol in exported_symbols {
+        writeln!(
+            file,
+            "\
+#[allow(non_upper_case_globals)]
+static __bitcode_{}: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
+",
+            symbol
+        )?;
+
+        writeln!(
+            file,
+            "\
+/// Exported bitcode symbol \"{symbol}\"
+#[no_mangle]
+pub fn {symbol}(arg0: usize, arg1: usize, arg2: usize, arg3: usize, arg4: usize, arg5: usize) -> usize {{
+    let ptr = __bitcode_{symbol}.load(AtomicOrdering::Relaxed);
+    let function: fn(usize, usize, usize, usize, usize, usize) -> usize = unsafe {{ mem::transmute(ptr) }};
+    function(arg0, arg1, arg2, arg3, arg4, arg5)
+}}\
+        "
+        )?;
+    }
 
     Ok(())
 }
