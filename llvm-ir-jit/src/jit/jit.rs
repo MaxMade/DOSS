@@ -90,9 +90,7 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         if cfg!(feature = "std") {
             for (identifier, addr) in crate::env::libc::SYMBOLS.iter() {
                 if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
-                    self.symbols
-                        .get_mut()
-                        .insert(symbol.id(), Address::new(*addr as *mut c_void));
+                    self.symbols.get_mut().insert(symbol.id(), *addr);
                 }
             }
         }
