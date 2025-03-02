@@ -27,8 +27,9 @@ const ENV_BITCODE_RS: &str = "./src/env/bitcode.rs";
 
 fn create_empty_env_bitcode() -> Result<(), IOError> {
     let mut file = OpenOptions::new()
-        .create(true)
         .write(true)
+        .create(true)
+        .truncate(true)
         .open(ENV_BITCODE_RS)?;
 
     write!(
