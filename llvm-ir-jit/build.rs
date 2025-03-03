@@ -39,10 +39,16 @@ fn create_empty_env_bitcode() -> Result<(), IOError> {
 
 use core::ffi::c_void;
 
+use crate::jit::allocator::Allocator;
+use crate::jit::callbacks::Callbacks;
+use crate::jit::jit::JIT;
 use crate::utils::addr::Address;
 
 /// Imported symbols from bitcode file.
 pub static SYMBOLS: [(&'static str, Address<c_void>); 0] = [];
+
+/// Initialize exported symbols with addresses of **GFP**.
+pub fn initialize<CBs: Callbacks, Alloc: Allocator>(_: &mut JIT<CBs, Alloc>) {{ }}
 "
     )?;
 
@@ -71,6 +77,9 @@ use core::sync::atomic::Ordering as AtomicOrdering;
 use core::mem;
 use core::ptr;
 
+use crate::jit::allocator::Allocator;
+use crate::jit::callbacks::Callbacks;
+use crate::jit::jit::JIT;
 use crate::utils::addr::Address;
 
 use lazy_static::lazy_static;
@@ -110,8 +119,8 @@ lazy_static! {{
 
     writeln!(file, "")?;
 
-    // Step 2: Dump exported symbols
     for symbol in exported_symbols {
+        // Step 2.1: Create indirektion for external symbols
         writeln!(
             file,
             "\
@@ -121,6 +130,7 @@ static __bitcode_{}: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
             symbol
         )?;
 
+        // Step 2.2: Create wrapper functions for external symbols
         writeln!(
             file,
             "\
@@ -130,10 +140,22 @@ pub fn {symbol}(arg0: usize, arg1: usize, arg2: usize, arg3: usize, arg4: usize,
     let ptr = __bitcode_{symbol}.load(AtomicOrdering::Relaxed);
     let function: fn(usize, usize, usize, usize, usize, usize) -> usize = unsafe {{ mem::transmute(ptr) }};
     function(arg0, arg1, arg2, arg3, arg4, arg5)
-}}\
-        "
+}}
+"
         )?;
     }
+
+    // Step 2.3: Create initialization function for external functions
+    writeln!(
+        file,
+        "\
+/// Initialize exported symbols with addresses of **GFP**.
+pub fn initialize<CBs: Callbacks, Alloc: Allocator>(jit: &mut JIT<CBs, Alloc>) {{"
+    )?;
+    for symbol in exported_symbols {
+        writeln!(file, "    __bitcode_{symbol}.store(jit.address(\"{symbol}\").unwrap().as_ptr(), AtomicOrdering::Relaxed);")?;
+    }
+    writeln!(file, "}}")?;
 
     Ok(())
 }

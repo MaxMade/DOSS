@@ -95,6 +95,14 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             }
         }
 
+        if cfg!(feature = "freestanding") {
+            for (identifier, addr) in crate::env::bitcode::SYMBOLS.iter() {
+                if let Some(symbol) = self.compiler.symbols.get_by_identifier(identifier) {
+                    self.symbols.get_mut().insert(symbol.id(), *addr);
+                }
+            }
+        }
+
         // Get relevant pointers
         let raw_jit_ptr = self as *const Self;
         let raw_jit_compile_ptr = Self::handler as *const fn(u64, *const Self);
@@ -224,6 +232,10 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
             entry.set_trampoline(trampoline);
 
             self.symbols.get_mut().insert(symbol.id(), addr.into());
+        }
+
+        if cfg!(feature = "freestanding") {
+            crate::env::bitcode::initialize(self);
         }
 
         Ok(())
@@ -449,6 +461,13 @@ impl<CBs: Callbacks, Alloc: Allocator> JIT<CBs, Alloc> {
         let buffer = self.allocator.promote_executable(buffer);
 
         Ok(buffer)
+    }
+
+    /// Try to lookup [`Address`] for identifier.
+    pub fn address(&self, identifier: &str) -> Option<Address<c_void>> {
+        let symbol = self.compiler.symbols.get_by_identifier(identifier)?;
+        self.symbols
+            .cs(|symbols| symbols.get(&symbol.id()).cloned())
     }
 
     /// Low-level wrapper for [`compile`] routine of [`JIT`].
