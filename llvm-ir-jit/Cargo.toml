@@ -22,6 +22,9 @@ llvm-ir-parser = { path = "../llvm-ir-parser", default-features = false }
 log = { version = "0.4" }
 zydis = { version = "4.1.1", default-features = false, features = ["encoder", "nolibc" ] }
 
+[build-dependencies]
+shellexpand = { version = "3.1" }
+
 [features]
 default = [ "std", "bin" ]
 std = [ "dep:env_logger", "dep:libc", "dep:clap" ]

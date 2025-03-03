@@ -23,9 +23,136 @@ impl BuildError {
 
 impl Error for BuildError {}
 
+fn path_bitcode_asm() -> String {
+    let out_dir = env::var("OUT_DIR").unwrap();
+    format!("{out_dir}/bitcode.S")
+}
+
+fn path_bitcode_obj() -> String {
+    let out_dir = env::var("OUT_DIR").unwrap();
+    format!("{out_dir}/bitcode.o")
+}
+
+fn path_bitcode_lib() -> String {
+    let out_dir = env::var("OUT_DIR").unwrap();
+    format!("{out_dir}/libbitcode.a")
+}
+
+fn assemble() -> Result<(), IOError> {
+    let out_dir = env::var("OUT_DIR").unwrap();
+
+    const AS: &str = "as";
+    let mut cmd = Command::new(AS);
+    cmd.arg(path_bitcode_asm())
+        .arg("-o")
+        .arg(path_bitcode_obj());
+
+    match cmd.status() {
+        Ok(exit_code) => {
+            if !exit_code.success() {
+                panic!(
+                    "Unexpected exit code of assembler invocation: {}",
+                    exit_code
+                );
+            }
+        }
+        Err(error) => {
+            return Err(error);
+        }
+    }
+
+    const AR: &str = "ar";
+    let mut cmd = Command::new(AR);
+    cmd.arg("rcs")
+        .arg(path_bitcode_lib())
+        .arg(path_bitcode_obj());
+
+    match cmd.status() {
+        Ok(exit_code) => {
+            if !exit_code.success() {
+                panic!(
+                    "Unexpected exit code of archiving utility invocation: {}",
+                    exit_code
+                );
+            }
+        }
+        Err(error) => {
+            return Err(error);
+        }
+    }
+
+    println!("cargo::rustc-link-search=native={}", out_dir);
+    println!("cargo::rustc-link-lib=static=bitcode");
+    Ok(())
+}
+
+fn create_empty_env_asm() -> Result<(), IOError> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path_bitcode_asm())?;
+
+    write!(
+        file,
+        "\
+.global RAW_BITCODE
+.global RAW_BITCODE_SIZE
+
+.section rodata
+
+.align 8
+RAW_BITCODE:
+RAW_BITCODE_END:
+
+
+.align 8
+RAW_BITCODE_SIZE:
+	.quad RAW_BITCODE_END - RAW_BITCODE
+
+"
+    )?;
+
+    Ok(())
+}
+
+fn create_env_asm(target_bitcode: &str) -> Result<(), IOError> {
+    let target_bitcode = shellexpand::tilde(target_bitcode);
+    let target_bitcode = shellexpand::env(&target_bitcode).unwrap();
+
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path_bitcode_asm())?;
+
+    write!(
+        file,
+        "\
+.global RAW_BITCODE
+.global RAW_BITCODE_SIZE
+
+.section rodata
+
+.align 8
+RAW_BITCODE:
+	.incbin \"{target_bitcode}\"
+RAW_BITCODE_END:
+
+
+.align 8
+RAW_BITCODE_SIZE:
+	.quad RAW_BITCODE_END - RAW_BITCODE
+
+"
+    )?;
+
+    Ok(())
+}
+
 const ENV_BITCODE_RS: &str = "./src/env/bitcode.rs";
 
-fn create_empty_env_bitcode() -> Result<(), IOError> {
+fn create_empty_env_rs() -> Result<(), IOError> {
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
@@ -49,16 +176,21 @@ pub static SYMBOLS: [(&'static str, Address<c_void>); 0] = [];
 
 /// Initialize exported symbols with addresses of **GFP**.
 pub fn initialize<CBs: Callbacks, Alloc: Allocator>(_: &mut JIT<CBs, Alloc>) {{ }}
+
+extern \"C\" {{
+    /// Raw input bitcode file.
+    pub static RAW_BITCODE: *const c_void;
+
+    /// Size of raw input bitcode file.
+    pub static RAW_BITCODE_SIZE: u64;
+}}
 "
     )?;
 
     Ok(())
 }
 
-fn create_env_bitcode(
-    imported_symbols: &[String],
-    exported_symbols: &[String],
-) -> Result<(), IOError> {
+fn create_env_rs(imported_symbols: &[String], exported_symbols: &[String]) -> Result<(), IOError> {
     let mut file = OpenOptions::new()
         .write(true)
         .create(true)
@@ -70,6 +202,10 @@ fn create_env_bitcode(
         file,
         "\
 //! Imported/exported symbols from bitcode file.
+
+#![allow(unused)]
+#![allow(non_snake_case)]
+#![allow(non_upper_case_globals)]
 
 use core::ffi::c_void;
 use core::sync::atomic::AtomicPtr;
@@ -123,10 +259,7 @@ lazy_static! {{
         // Step 2.1: Create indirektion for external symbols
         writeln!(
             file,
-            "\
-#[allow(non_upper_case_globals)]
-static __bitcode_{}: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
-",
+            "static __bitcode_{}: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());",
             symbol
         )?;
 
@@ -157,21 +290,55 @@ pub fn initialize<CBs: Callbacks, Alloc: Allocator>(jit: &mut JIT<CBs, Alloc>) {
     }
     writeln!(file, "}}")?;
 
+    writeln!(file, "")?;
+
+    // Step 3: Include bitcode file
+    writeln!(
+        file,
+        "
+extern \"C\" {{
+    /// Raw input bitcode file.
+    pub static RAW_BITCODE: *const c_void;
+
+    /// Size of raw input bitcode file.
+    pub static RAW_BITCODE_SIZE: u64;
+}}
+"
+    )?;
     Ok(())
 }
 
 fn main() -> Result<(), BuildError> {
-    // Rerun build script, if TARGET_BITCODE environment variables has changed
+    // Rerun build script, if CFLAGS or TARGET_BITCODE environment variables has changed
+    println!("cargo::rerun-if-env-changed=CFLAGS");
     println!("cargo::rerun-if-env-changed=TARGET_BITCODE");
 
     // Check if thread_local environment variable exists
     let target_bitcode = match env::var("TARGET_BITCODE") {
         Ok(target_bitcode) => target_bitcode,
         Err(_) => {
-            if let Err(error) = create_empty_env_bitcode() {
+            if let Err(error) = create_empty_env_rs() {
                 println!(
-                    "cargo::error=Unable to create {}: {}",
+                    "cargo::error=unable to create {}: {}",
                     ENV_BITCODE_RS, error
+                );
+                return Err(BuildError::new());
+            };
+
+            if let Err(error) = create_empty_env_asm() {
+                println!(
+                    "cargo::error=unable to create {}: {}",
+                    path_bitcode_asm(),
+                    error
+                );
+                return Err(BuildError::new());
+            };
+
+            if let Err(error) = assemble() {
+                println!(
+                    "cargo::error=unable to create {}: {}",
+                    path_bitcode_obj(),
+                    error
                 );
                 return Err(BuildError::new());
             };
@@ -201,17 +368,18 @@ fn main() -> Result<(), BuildError> {
                 if let (Some(symbol), Some(section)) = (rows.next(), rows.next()) {
                     if section == "T" {
                         exported_symbols.push(symbol.to_string());
-                        continue;
+                    } else {
+                        println!("cargo::warning=externally defined symbol `{}` in section `{}` will be ignored", symbol, section);
                     }
+                } else {
+                    println!("cargo::error=invalid output of {}: {}", COMMAND, line);
+                    return Err(BuildError::new());
                 }
-
-                println!("cargo::error=Invalid output of {}: {}", COMMAND, line);
-                return Err(BuildError::new());
             }
             exported_symbols
         }
         Err(error) => {
-            println!("cargo::error=Invocation of {} failed: {}", COMMAND, error);
+            println!("cargo::error=invocation of {} failed: {}", COMMAND, error);
             return Err(BuildError::new());
         }
     };
@@ -237,15 +405,33 @@ fn main() -> Result<(), BuildError> {
             imported_symbols
         }
         Err(error) => {
-            println!("cargo::error=Invocation of {} failed: {}", COMMAND, error);
+            println!("cargo::error=invocation of {} failed: {}", COMMAND, error);
             return Err(BuildError::new());
         }
     };
 
-    if let Err(error) = create_env_bitcode(&imported_symbols, &exported_symbols) {
+    if let Err(error) = create_env_rs(&imported_symbols, &exported_symbols) {
         println!(
-            "cargo::error=Unable to create {}: {}",
+            "cargo::error=unable to create {}: {}",
             ENV_BITCODE_RS, error
+        );
+        return Err(BuildError::new());
+    };
+
+    if let Err(error) = create_env_asm(&target_bitcode) {
+        println!(
+            "cargo::error=unable to create {}: {}",
+            path_bitcode_asm(),
+            error
+        );
+        return Err(BuildError::new());
+    };
+
+    if let Err(error) = assemble() {
+        println!(
+            "cargo::error=unable to create {}: {}",
+            path_bitcode_obj(),
+            error
         );
         return Err(BuildError::new());
     };
