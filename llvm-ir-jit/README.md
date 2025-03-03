@@ -22,7 +22,7 @@ For an optimized build, the `--release` flag may be passed.
 # Build static library
 cargo build --lib
 # Build freestanding static library
-export CFLAGS="-mno-red-zone -mno-mmx -mno-sse -mno-sse2 -ffreestanding"
+export CFLAGS="-mno-red-zone -mno-mmx -mno-sse -mno-sse2 -ffreestanding -fno-stack-protector"
 cargo build-freestanding
 ```
 
