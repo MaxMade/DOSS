@@ -23,7 +23,7 @@ For an optimized build, the `--release` flag may be passed.
 cargo build --lib
 # Build freestanding static library
 export CFLAGS="-mno-red-zone -mno-mmx -mno-sse -mno-sse2 -ffreestanding"
-cargo build --lib --no-default-features --features freestanding --target ./x86_64-freestanding.json -Z build-std="core,alloc,compiler_builtins"
+cargo build-freestanding
 ```
 
 ### Running `llvm-ir-jit`

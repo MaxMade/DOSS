@@ -1,2 +1,5 @@
+[alias]
+build-freestanding  = "build --lib --no-default-features --features freestanding --target ./x86_64-freestanding.json -Z build-std=core,alloc,compiler_builtins"
+
 [net]
 git-fetch-with-cli = true
