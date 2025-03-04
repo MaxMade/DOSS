@@ -80,13 +80,25 @@ To start the debugging session, the debug-build should be used.
 rust-gdb target/debug/llvm-ir-jit
 ```
 
+### LLVM
+
+As of the time of writing, the latest supported LLVM version is **18.1.6**.
+Future versions may potentially be supported but are currently untested.
+To build `clang` from source, see the following guide:
+
+```sh
+git clone --branch "llvmorg-18.1.6" --depth 1 https://github.com/llvm/llvm-project.git
+cd llvm-project
+cmake -S llvm -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_PROJECTS="clang"
+make -C build -j `nproc`
+```
+
 ## Resources
 
 * LLVM
-	* [LLVM Bitcode File Format](https://www.llvm.org/docs/BitCodeFormat.html)
-	* [LLVM Language Reference Manual](https://llvm.org/docs/LangRef.html)
-	* [LLVM: include/llvm/Bitcode/LLVMBitCodes.h Source File](https://llvm.org/doxygen/LLVMBitCodes_8h_source.html)
 	* [GitHub - llvm/llvm-project](https://github.com/llvm/llvm-project)
+	* [LLVM Language Reference Manual](https://llvm.org/docs/LangRef.html)
+	* [LLVM Bitcode File Format](https://www.llvm.org/docs/BitCodeFormat.html)
 * Rust
 	* [The Rust Programming Language](https://doc.rust-lang.org/stable/book/)
 	* [The rustdoc book](https://doc.rust-lang.org/rustdoc/)
