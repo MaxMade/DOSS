@@ -1,4 +1,4 @@
-//! Freestanding implementation of [`Log`](log::Log).
+//! Freestanding implementation of [`Log`].
 
 use core::fmt::Write;
 
@@ -44,7 +44,7 @@ impl<const BUFFER_LEN: usize> Write for InternalLogger<BUFFER_LEN> {
     }
 }
 
-/// Freestanding implementation of [`Log`](log::Log).
+/// Freestanding implementation of [`Log`].
 pub struct Logger<const BUFFER_LEN: usize>(TicketLock<InternalLogger<BUFFER_LEN>>);
 
 /// Default freestanding [`Logger`].

@@ -9,7 +9,7 @@ use crate::utils::addr::Address;
 
 /// [`Callbacks`] in Userspace
 #[derive(Debug)]
-pub struct UserspaceCallbacks();
+pub struct FreestandingCallbacks();
 
 extern "C" {
     fn doss_get_tid() -> c_int;
@@ -29,7 +29,7 @@ extern "C" {
     fn doss_initial_pool(mem: *mut *mut c_void, size: *mut c_ulong);
 }
 
-impl Callbacks for UserspaceCallbacks {
+impl Callbacks for FreestandingCallbacks {
     fn get_tid() -> TID {
         let raw_tid = unsafe { u32::try_from(doss_get_tid()).unwrap() };
         TID::new(raw_tid)

@@ -736,3 +736,107 @@ pub mod userspace {
         run(&jit, args)
     }
 }
+
+/// Freestanding implementation of [`JIT`].
+#[cfg(feature = "freestanding")]
+pub mod freestanding {
+    use core::ffi::CStr;
+
+    use alloc::slice;
+    use llvm_ir_parser::parser::bit_reader::BitReader;
+    use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
+
+    use super::*;
+
+    use crate::env::bitcode::{RAW_BITCODE, RAW_BITCODE_SIZE};
+    use crate::freestanding::global_allocator::HEAP;
+    use crate::freestanding::logger::FREESTANDING_LOGGER;
+    use crate::jit::freestanding_allocator::FreestandingAllocator;
+    use crate::jit::freestanding_callbacks::FreestandingCallbacks;
+
+    use crate::utils::initcell::InitCell;
+
+    type FreestandingJIT = JIT<FreestandingCallbacks, FreestandingAllocator<FreestandingCallbacks>>;
+    static JIT: InitCell<FreestandingJIT> = InitCell::new();
+
+    /// Initialize [`JIT`] compiler and try to run function specified by `identifier`.
+    ///
+    /// # Panics
+    #[no_mangle]
+    pub fn jit_compile(identifier: *const i8) {
+        //
+        // Step 1: Initialize allocators
+        //
+        let (mem, size) = FreestandingCallbacks::initial_pool();
+        let (global_allocator_mem, global_allocator_size) = (mem, size / 2);
+        let (buffer_allocator_mem, buffer_allocator_size) = (mem.byte_add(size / 2), size / 2);
+
+        // Step 1.1: Initialize global allocator
+        HEAP.initialize(
+            global_allocator_mem.try_into().unwrap(),
+            global_allocator_size,
+        );
+
+        // Step 1.1: Initialize buffer allocator
+        let allocator: FreestandingAllocator<FreestandingCallbacks> =
+            FreestandingAllocator::new(buffer_allocator_mem, buffer_allocator_size);
+
+        //
+        // Step 2: Initialize logging
+        //
+        log::set_logger(&FREESTANDING_LOGGER).unwrap();
+
+        //
+        // Step 3: Intialize JIT compiler
+        //
+
+        // Step 3.1: Parse bitcode
+        let raw_bitcode = unsafe {
+            slice::from_raw_parts(RAW_BITCODE as _, usize::try_from(RAW_BITCODE_SIZE).unwrap())
+        };
+        let bit_reader = BitReader::new(raw_bitcode);
+        let mut bitcode_reader = BitcodeReader::new(bit_reader, false);
+        let bitcode = bitcode_reader.parse().expect("Unable to parse bitcode");
+
+        // Step 3.2: Initialize AOT compiler
+        let compiler = Compiler::new(bitcode);
+
+        // Step 3.3: Initialize JIT compiler
+        unsafe {
+            JIT.initialize_from_fn(|jit| {
+                let jit = jit.write(JIT {
+                    compiler,
+                    allocator,
+                    symbols: TicketLock::new(BTreeMap::new()),
+                    gfp: TicketLock::new(BTreeMap::new()),
+                    global_symbols: TicketLock::new(BTreeMap::new()),
+                    const_global_symbols: TicketLock::new(BTreeMap::new()),
+                    gdb_interface: TicketLock::new(GDBInterface::new()),
+                    phantom: PhantomData,
+                });
+
+                if let Err(error) = jit.initialize_gfp() {
+                    panic!(
+                        "Unable to initialize global function pointer table (GFP): {}",
+                        error
+                    );
+                };
+
+                if let Err(error) = jit.initialize_symbols() {
+                    panic!("Unable to initialize symbols: {}", error);
+                };
+            })
+        };
+
+        // Step 4: Execute function
+        let identifier = unsafe { CStr::from_ptr(identifier).to_str().unwrap() };
+        let symbol = JIT
+            .compiler
+            .symbols
+            .get_by_identifier(identifier)
+            .expect("Unable to find requested symbol");
+        let function: fn() =
+            unsafe { core::mem::transmute(JIT.symbols.lock().get(&symbol.id()).unwrap().as_ptr()) };
+        function();
+    }
+}

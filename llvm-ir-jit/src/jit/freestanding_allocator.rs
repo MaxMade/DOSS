@@ -3,7 +3,6 @@
 use core::alloc::Layout;
 use core::ffi::c_void;
 use core::marker::PhantomData;
-use core::ptr;
 
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
@@ -17,55 +16,18 @@ use crate::utils::addr::Address;
 use crate::utils::buddy_allocator::BuddyAllocator;
 use crate::utils::ticketlock::TicketLock;
 
-struct Memory {
-    executable_mem: Address<c_void>,
-    read_only_mem: Address<c_void>,
-    read_write_mem: Address<c_void>,
-
-    size_executable_mem: usize,
-    size_read_only_mem: usize,
-    size_read_write_mem: usize,
-}
-
-impl Memory {
-    const fn new() -> Self {
-        Self {
-            executable_mem: Address::new(ptr::null()),
-            read_only_mem: Address::new(ptr::null()),
-            read_write_mem: Address::new(ptr::null()),
-
-            size_executable_mem: 0,
-            size_read_only_mem: 0,
-            size_read_write_mem: 0,
-        }
-    }
-}
-
 /// Specialized Allocator JIT Compilers in freestanding environments.
 pub struct FreestandingAllocator<CBs: Callbacks + Send + Sync> {
     executable_buffer_allocator: TicketLock<BuddyAllocator<5, 16>>, /* Min. Size: 32 Bytes (2^5 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
     read_only_buffer_allocator: TicketLock<BuddyAllocator<3, 16>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
     read_write_buffer_allocator: TicketLock<BuddyAllocator<3, 16>>, /* Min. Size: 8 Bytes (2^3 Bytes), Max. Size: 65536 Bytes (2^16 Bytes) */
 
-    memory: TicketLock<Memory>,
-
     phantom: PhantomData<CBs>,
 }
 
 impl<CBs: Callbacks + Send + Sync> FreestandingAllocator<CBs> {
     /// Create a new [`FreestandingAllocator`].
-    pub fn new() -> Self {
-        Self {
-            executable_buffer_allocator: TicketLock::new(BuddyAllocator::new()),
-            read_only_buffer_allocator: TicketLock::new(BuddyAllocator::new()),
-            read_write_buffer_allocator: TicketLock::new(BuddyAllocator::new()),
-            memory: TicketLock::new(Memory::new()),
-            phantom: PhantomData,
-        }
-    }
-
-    /// Initialize [`FreestandingAllocator`].
-    pub fn initialize(&self, mem: Address<c_void>, len: usize) {
+    pub fn new(mem: Address<c_void>, len: usize) -> Self {
         // TODO:
         //
         // Make this allocator safer. Similarly to the UserspaceAllocator, the protection of each
@@ -82,31 +44,31 @@ impl<CBs: Callbacks + Send + Sync> FreestandingAllocator<CBs> {
         let read_only_mem = mem.byte_add(size_executable_mem);
         let read_write_mem = mem.byte_add(size_executable_mem + size_read_only_mem);
 
-        self.memory.cs(|memory| {
-            memory.size_executable_mem = size_executable_mem;
-            memory.size_read_only_mem = size_read_only_mem;
-            memory.size_read_write_mem = size_read_write_mem;
+        let mut executable_buffer_allocator = BuddyAllocator::new();
+        unsafe {
+            executable_buffer_allocator
+                .initialize(executable_mem.try_into().unwrap(), size_executable_mem)
+        };
 
-            memory.executable_mem = executable_mem;
-            memory.read_only_mem = read_only_mem;
-            memory.read_write_mem = read_write_mem;
-        });
+        let mut read_only_buffer_allocator = BuddyAllocator::new();
+        unsafe {
+            read_only_buffer_allocator
+                .initialize(read_only_mem.try_into().unwrap(), size_read_only_mem)
+        };
 
-        self.executable_buffer_allocator.cs(|allocator| {
-            unsafe {
-                allocator.initialize(executable_mem.try_into().unwrap(), size_executable_mem)
-            };
-        });
+        let mut read_write_buffer_allocator = BuddyAllocator::new();
+        unsafe {
+            read_write_buffer_allocator
+                .initialize(read_write_mem.try_into().unwrap(), size_read_write_mem)
+        };
 
-        self.read_only_buffer_allocator.cs(|allocator| {
-            unsafe { allocator.initialize(read_only_mem.try_into().unwrap(), size_read_only_mem) };
-        });
+        Self {
+            executable_buffer_allocator: TicketLock::new(executable_buffer_allocator),
+            read_only_buffer_allocator: TicketLock::new(read_only_buffer_allocator),
+            read_write_buffer_allocator: TicketLock::new(read_write_buffer_allocator),
 
-        self.read_write_buffer_allocator.cs(|allocator| {
-            unsafe {
-                allocator.initialize(read_write_mem.try_into().unwrap(), size_read_write_mem)
-            };
-        });
+            phantom: PhantomData,
+        }
     }
 }
 
