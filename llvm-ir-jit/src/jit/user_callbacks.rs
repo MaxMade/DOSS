@@ -34,6 +34,10 @@ impl Callbacks for UserspaceCallbacks {
         todo!("Currently unused callback in userspace!");
     }
 
+    fn mmemcpy(_: &mut [u8], _: &[u8]) {
+        todo!("Currently unused callback in userspace!");
+    }
+
     fn stop_the_world() {
         todo!("Currently unused callback in userspace!");
     }

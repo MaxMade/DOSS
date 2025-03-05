@@ -22,6 +22,8 @@ extern "C" {
 
     fn doss_mprotect(addr: *mut c_void, len: c_ulong, prot: c_int) -> c_int;
 
+    fn doss_mmemcpy(dst: *mut c_void, src: *const c_void, len: c_ulong);
+
     fn doss_stop_the_world();
 
     fn doss_resume_the_world();
@@ -78,5 +80,23 @@ impl Callbacks for FreestandingCallbacks {
         unsafe { doss_initial_pool(&mut ptr, &mut len) };
 
         (Address::new(ptr), len.try_into().unwrap())
+    }
+
+    fn mmemcpy(dst: &mut [u8], src: &[u8]) {
+        if dst.len() != src.len() {
+            panic!(
+                "source slice length ({}) does not match destination slice length ({})",
+                src.len(),
+                dst.len()
+            );
+        }
+
+        unsafe {
+            doss_mmemcpy(
+                dst.as_mut_ptr() as _,
+                src.as_ptr() as _,
+                c_ulong::try_from(dst.len()).unwrap(),
+            )
+        };
     }
 }

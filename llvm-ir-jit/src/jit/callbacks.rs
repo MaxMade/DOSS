@@ -72,6 +72,13 @@ pub trait Callbacks {
         prot: i32,
     ) -> Result<Address<c_void>, Address<c_void>>;
 
+    /// Copy from `src` to `dst` across mapping boundaries. If `dst` is currently mapped read-only
+    /// or executable, [`mmemcpy`](Callbacks::mmemcpy) must not fail.
+    ///
+    /// # Panics
+    /// If the underlying lengths of `dst` and `src` do not match, this function shall [`panic`].
+    fn mmemcpy(dst: &mut [u8], src: &[u8]);
+
     /// Stops the world and pause all forms of concurrency.
     fn stop_the_world();
 
