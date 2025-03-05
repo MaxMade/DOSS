@@ -2,8 +2,11 @@
 
 use crate::jit::callbacks::Callbacks;
 use crate::jit::callbacks::TID;
+use crate::utils::addr::Address;
 
 use libc;
+
+use core::ffi::c_void;
 
 /// [`Callbacks`] in Userspace
 #[derive(Debug)]
@@ -13,5 +16,33 @@ impl Callbacks for UserspaceCallbacks {
     fn get_tid() -> TID {
         let tid = unsafe { libc::gettid() };
         TID::new(u32::try_from(tid).unwrap())
+    }
+
+    fn putchar(_: char) {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    fn malloc(_: usize) -> Option<Address<c_void>> {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    fn free(_: Address<c_void>) {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    fn mprotect(_: Address<c_void>, _: usize, _: i32) -> Result<Address<c_void>, Address<c_void>> {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    fn stop_the_world() {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    fn resume_the_world() {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    fn initial_pool() -> (Address<c_void>, usize) {
+        todo!("Currently unused callback in userspace!");
     }
 }

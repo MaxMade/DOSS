@@ -1,0 +1,82 @@
+//! [`Callbacks`] in freestanding enviroments.
+
+use core::ffi::{c_int, c_ulong, c_void};
+use core::ptr;
+
+use crate::jit::callbacks::Callbacks;
+use crate::jit::callbacks::TID;
+use crate::utils::addr::Address;
+
+/// [`Callbacks`] in Userspace
+#[derive(Debug)]
+pub struct UserspaceCallbacks();
+
+extern "C" {
+    fn doss_get_tid() -> c_int;
+
+    fn doss_putchar(c: c_int) -> c_int;
+
+    fn doss_malloc(size: c_ulong) -> *mut c_void;
+
+    fn doss_free(ptr: *mut c_void);
+
+    fn doss_mprotect(addr: *mut c_void, len: c_ulong, prot: c_int) -> c_int;
+
+    fn doss_stop_the_world();
+
+    fn doss_resume_the_world();
+
+    fn doss_initial_pool(mem: *mut *mut c_void, size: *mut c_ulong);
+}
+
+impl Callbacks for UserspaceCallbacks {
+    fn get_tid() -> TID {
+        let raw_tid = unsafe { u32::try_from(doss_get_tid()).unwrap() };
+        TID::new(raw_tid)
+    }
+
+    fn putchar(c: char) {
+        unsafe { doss_putchar(c as i32) };
+    }
+
+    fn malloc(size: usize) -> Option<Address<c_void>> {
+        let ptr = unsafe { doss_malloc(c_ulong::try_from(size).unwrap()) };
+        if ptr.is_null() {
+            return None;
+        }
+
+        Some(Address::new(ptr))
+    }
+
+    fn free(ptr: Address<c_void>) {
+        unsafe { doss_free(ptr.as_ptr()) }
+    }
+
+    fn mprotect(
+        addr: Address<c_void>,
+        len: usize,
+        prot: i32,
+    ) -> Result<Address<c_void>, Address<c_void>> {
+        match unsafe { doss_mprotect(addr.as_ptr(), len.try_into().unwrap(), prot) } {
+            -1 => Err(addr),
+            _ => Ok(addr),
+        }
+    }
+
+    fn stop_the_world() {
+        unsafe { doss_stop_the_world() };
+    }
+
+    fn resume_the_world() {
+        unsafe { doss_resume_the_world() };
+    }
+
+    fn initial_pool() -> (Address<c_void>, usize) {
+        let mut ptr = ptr::null_mut();
+        let mut len = 0;
+
+        unsafe { doss_initial_pool(&mut ptr, &mut len) };
+
+        (Address::new(ptr), len.try_into().unwrap())
+    }
+}
