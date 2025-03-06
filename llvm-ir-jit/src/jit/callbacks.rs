@@ -61,12 +61,12 @@ pub trait Callbacks {
     fn malloc(size: usize) -> Option<Address<c_void>>;
 
     /// Frees the memory space pointed to by `ptr`, which must have been returned by a previous call to [`malloc`](Callbacks::malloc).
-    fn free(ptr: Address<c_void>);
+    unsafe fn free(ptr: Address<c_void>);
 
     /// Changes the access protections to be that specified by `prot` for those whole pages
     /// containing any part of the address space of the process starting at address `addr` and
     /// continuing for `len` bytes.
-    fn mprotect(
+    unsafe fn mprotect(
         addr: Address<c_void>,
         len: usize,
         prot: i32,
@@ -77,7 +77,7 @@ pub trait Callbacks {
     ///
     /// # Panics
     /// If the underlying lengths of `dst` and `src` do not match, this function shall [`panic`].
-    fn mmemcpy(dst: &mut [u8], src: &[u8]);
+    unsafe fn mmemcpy(dst: &mut [u8], src: &[u8]);
 
     /// Stops the world and pause all forms of concurrency.
     fn stop_the_world();
@@ -86,5 +86,5 @@ pub trait Callbacks {
     fn resume_the_world();
 
     /// Recieves initial memory pool for bootstrapping.
-    fn initial_pool() -> (Address<c_void>, usize);
+    unsafe fn initial_pool() -> (Address<c_void>, usize);
 }

@@ -767,7 +767,7 @@ pub mod freestanding {
         //
         // Step 1: Initialize allocators
         //
-        let (mem, size) = FreestandingCallbacks::initial_pool();
+        let (mem, size) = unsafe { FreestandingCallbacks::initial_pool() };
         let (global_allocator_mem, global_allocator_size) = (mem, size / 2);
         let (buffer_allocator_mem, buffer_allocator_size) = (mem.byte_add(size / 2), size / 2);
 

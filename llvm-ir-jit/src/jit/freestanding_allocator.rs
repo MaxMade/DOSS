@@ -32,8 +32,10 @@ impl<CBs: Callbacks + Send + Sync> FreestandingAllocator<CBs> {
         //
         // Make this allocator safer. Similarly to the UserspaceAllocator, the protection of each
         // buffer should correspond to its actual mode.
-        CBs::mprotect(mem, len, PROT_READ | PROT_WRITE | PROT_EXEC)
-            .expect("Unable to update protection of buffers");
+        unsafe {
+            CBs::mprotect(mem, len, PROT_READ | PROT_WRITE | PROT_EXEC)
+                .expect("Unable to update protection of buffers")
+        };
 
         let size_executable_mem = len / 2;
         let size_read_only_mem = len / 4;

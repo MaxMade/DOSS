@@ -50,16 +50,16 @@ impl Callbacks for FreestandingCallbacks {
         Some(Address::new(ptr))
     }
 
-    fn free(ptr: Address<c_void>) {
-        unsafe { doss_free(ptr.as_ptr()) }
+    unsafe fn free(ptr: Address<c_void>) {
+        doss_free(ptr.as_ptr());
     }
 
-    fn mprotect(
+    unsafe fn mprotect(
         addr: Address<c_void>,
         len: usize,
         prot: i32,
     ) -> Result<Address<c_void>, Address<c_void>> {
-        match unsafe { doss_mprotect(addr.as_ptr(), len.try_into().unwrap(), prot) } {
+        match doss_mprotect(addr.as_ptr(), len.try_into().unwrap(), prot) {
             -1 => Err(addr),
             _ => Ok(addr),
         }
@@ -73,16 +73,16 @@ impl Callbacks for FreestandingCallbacks {
         unsafe { doss_resume_the_world() };
     }
 
-    fn initial_pool() -> (Address<c_void>, usize) {
+    unsafe fn initial_pool() -> (Address<c_void>, usize) {
         let mut ptr = ptr::null_mut();
         let mut len = 0;
 
-        unsafe { doss_initial_pool(&mut ptr, &mut len) };
+        doss_initial_pool(&mut ptr, &mut len);
 
         (Address::new(ptr), len.try_into().unwrap())
     }
 
-    fn mmemcpy(dst: &mut [u8], src: &[u8]) {
+    unsafe fn mmemcpy(dst: &mut [u8], src: &[u8]) {
         if dst.len() != src.len() {
             panic!(
                 "source slice length ({}) does not match destination slice length ({})",
@@ -91,12 +91,10 @@ impl Callbacks for FreestandingCallbacks {
             );
         }
 
-        unsafe {
-            doss_mmemcpy(
-                dst.as_mut_ptr() as _,
-                src.as_ptr() as _,
-                c_ulong::try_from(dst.len()).unwrap(),
-            )
-        };
+        doss_mmemcpy(
+            dst.as_mut_ptr() as _,
+            src.as_ptr() as _,
+            c_ulong::try_from(dst.len()).unwrap(),
+        );
     }
 }
