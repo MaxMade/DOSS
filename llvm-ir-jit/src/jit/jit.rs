@@ -742,13 +742,12 @@ pub mod userspace {
 pub mod freestanding {
     use core::ffi::CStr;
 
-    use alloc::slice;
     use llvm_ir_parser::parser::bit_reader::BitReader;
     use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
     use super::*;
 
-    use crate::env::bitcode::{RAW_BITCODE, RAW_BITCODE_SIZE};
+    use crate::env::bitcode::bitcode;
     use crate::freestanding::global_allocator::HEAP;
     use crate::freestanding::logger::FREESTANDING_LOGGER;
     use crate::jit::freestanding_allocator::FreestandingAllocator;
@@ -789,16 +788,12 @@ pub mod freestanding {
             log::set_max_level(log::LevelFilter::Info);
         }
 
-
-
         //
         // Step 3: Intialize JIT compiler
         //
 
         // Step 3.1: Parse bitcode
-        let raw_bitcode = unsafe {
-            slice::from_raw_parts(RAW_BITCODE as _, usize::try_from(RAW_BITCODE_SIZE).unwrap())
-        };
+        let raw_bitcode = bitcode().unwrap();
         let bit_reader = BitReader::new(raw_bitcode);
         let mut bitcode_reader = BitcodeReader::new(bit_reader, false);
         let bitcode = bitcode_reader.parse().expect("Unable to parse bitcode");

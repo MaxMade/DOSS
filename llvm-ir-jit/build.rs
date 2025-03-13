@@ -165,6 +165,7 @@ fn create_empty_env_rs() -> Result<(), IOError> {
 //! Imported/exported symbols from bitcode file.
 
 use core::ffi::c_void;
+use core::slice;
 
 use crate::jit::allocator::Allocator;
 use crate::jit::callbacks::Callbacks;
@@ -179,10 +180,16 @@ pub fn initialize<CBs: Callbacks, Alloc: Allocator>(_: &mut JIT<CBs, Alloc>) {{ 
 
 extern \"C\" {{
     /// Raw input bitcode file.
-    pub static RAW_BITCODE: *const c_void;
+    static RAW_BITCODE: *const c_void;
 
     /// Size of raw input bitcode file.
-    pub static RAW_BITCODE_SIZE: u64;
+    static RAW_BITCODE_SIZE: u64;
+}}
+
+
+/// Try to get slice from raw linked bitcode.
+pub fn bitcode() -> Option<&'static [u8]> {{
+    None
 }}
 "
     )?;
@@ -212,6 +219,7 @@ use core::sync::atomic::AtomicPtr;
 use core::sync::atomic::Ordering as AtomicOrdering;
 use core::mem;
 use core::ptr;
+use core::slice;
 
 use crate::jit::allocator::Allocator;
 use crate::jit::callbacks::Callbacks;
@@ -301,10 +309,23 @@ pub fn initialize<CBs: Callbacks, Alloc: Allocator>(jit: &mut JIT<CBs, Alloc>) {
         "
 extern \"C\" {{
     /// Raw input bitcode file.
-    pub static RAW_BITCODE: *const c_void;
+    static RAW_BITCODE: *const c_void;
 
     /// Size of raw input bitcode file.
-    pub static RAW_BITCODE_SIZE: u64;
+    static RAW_BITCODE_SIZE: u64;
+}}
+
+/// Try to get slice from raw linked bitcode.
+pub fn bitcode() -> Option<&'static [u8]> {{
+    unsafe {{
+        let ptr: *const *const c_void = &RAW_BITCODE;
+        let ptr = ptr as *const u8;
+        if ptr.is_null() {{
+            return None;
+        }}
+
+        Some(slice::from_raw_parts(ptr, RAW_BITCODE_SIZE as _))
+    }}
 }}
 "
     )?;

@@ -641,7 +641,10 @@ pub trait Allocator: Send + Sync {
     fn promote_executable(&self, buffer: WritableBuffer) -> ExecutableBuffer;
 
     /// Convert a [`ExecutableBuffer`] back again to a [`WritableBuffer`].
-    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> Result<WritableBuffer, AssemblerError>;
+    fn demote_from_executable(
+        &self,
+        buffer: ExecutableBuffer,
+    ) -> Result<WritableBuffer, AssemblerError>;
 
     /// Convert a [`ReadOnlyBuffer`] to [`ExecutableBuffer`].
     ///
@@ -651,5 +654,8 @@ pub trait Allocator: Send + Sync {
     fn promote_read_only(&self, buffer: WritableBuffer) -> ReadOnlyBuffer;
 
     /// Convert a [`ReadOnlyBuffer`] back again to a [`WritableBuffer`].
-    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> Result<WritableBuffer, AssemblerError>;
+    fn demote_from_read_only(
+        &self,
+        buffer: ReadOnlyBuffer,
+    ) -> Result<WritableBuffer, AssemblerError>;
 }

@@ -241,7 +241,10 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         return buffer;
     }
 
-    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> Result<WritableBuffer, AssemblerError> {
+    fn demote_from_executable(
+        &self,
+        buffer: ExecutableBuffer,
+    ) -> Result<WritableBuffer, AssemblerError> {
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         // Allocate scratchpad
@@ -274,7 +277,10 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         Ok(buffer)
     }
 
-    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> Result<WritableBuffer, AssemblerError> {
+    fn demote_from_read_only(
+        &self,
+        buffer: ReadOnlyBuffer,
+    ) -> Result<WritableBuffer, AssemblerError> {
         let (ptr, layout) = unsafe { buffer.destroy() };
 
         // Allocate scratchpad
