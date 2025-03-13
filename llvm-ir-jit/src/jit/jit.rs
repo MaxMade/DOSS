@@ -793,10 +793,12 @@ pub mod freestanding {
         //
 
         // Step 3.1: Parse bitcode
+        FREESTANDING_LOGGER.disable();
         let raw_bitcode = bitcode().unwrap();
         let bit_reader = BitReader::new(raw_bitcode);
         let mut bitcode_reader = BitcodeReader::new(bit_reader, false);
         let bitcode = bitcode_reader.parse().expect("Unable to parse bitcode");
+        FREESTANDING_LOGGER.enable();
 
         // Step 3.2: Initialize AOT compiler
         let compiler = Compiler::new(bitcode);

@@ -2,17 +2,33 @@
 
 use core::cell::UnsafeCell;
 use core::fmt::Write;
+use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering as AtomicOrdering;
 
 use log::Log;
 
 use crate::jit::callbacks::Callbacks;
 use crate::jit::freestanding_callbacks::FreestandingCallbacks;
 
-struct InternalLogger {}
+struct InternalLogger {
+    enabled: AtomicBool,
+}
 
 impl InternalLogger {
     const fn new() -> Self {
-        Self {}
+        Self {
+            enabled: AtomicBool::new(true),
+        }
+    }
+
+    /// Enable logging.
+    pub fn enable(&self) {
+        self.enabled.store(true, AtomicOrdering::Relaxed);
+    }
+
+    /// Disable logging temporarily.
+    pub fn disable(&self) {
+        self.enabled.store(false, AtomicOrdering::Relaxed);
     }
 
     fn flush(&mut self) {
@@ -39,9 +55,24 @@ unsafe impl Sync for Logger {}
 /// Default freestanding [`Logger`].
 pub static FREESTANDING_LOGGER: Logger = Logger(UnsafeCell::new(InternalLogger::new()));
 
+impl Logger {
+    /// Enable logging.
+    pub fn enable(&self) {
+        let logger = unsafe { &*self.0.get() };
+        logger.enable();
+    }
+
+    /// Diable logging temporarily.
+    pub fn disable(&self) {
+        let logger = unsafe { &*self.0.get() };
+        logger.disable();
+    }
+}
+
 impl Log for Logger {
     fn enabled(&self, _: &log::Metadata) -> bool {
-        true
+        let logger = unsafe { &*self.0.get() };
+        logger.enabled.load(AtomicOrdering::Relaxed)
     }
 
     fn log(&self, record: &log::Record) {
