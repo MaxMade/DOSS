@@ -767,9 +767,8 @@ pub mod freestanding {
         //
         // Step 1: Initialize allocators
         //
-        let (mem, size) = unsafe { FreestandingCallbacks::initial_pool() };
-        let (global_allocator_mem, global_allocator_size) = (mem, size / 2);
-        let (buffer_allocator_mem, buffer_allocator_size) = (mem.byte_add(size / 2), size / 2);
+        let (global_allocator_mem, global_allocator_size) =
+            unsafe { FreestandingCallbacks::initial_pool() };
 
         // Step 1.1: Initialize global allocator
         HEAP.initialize(
@@ -778,8 +777,7 @@ pub mod freestanding {
         );
 
         // Step 1.1: Initialize buffer allocator
-        let allocator: FreestandingAllocator<FreestandingCallbacks> =
-            FreestandingAllocator::new(buffer_allocator_mem, buffer_allocator_size);
+        let allocator: FreestandingAllocator<FreestandingCallbacks> = FreestandingAllocator::new();
 
         //
         // Step 2: Initialize logging

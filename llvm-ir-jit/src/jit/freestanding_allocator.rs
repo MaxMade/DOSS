@@ -3,6 +3,9 @@
 use core::alloc::Layout;
 use core::ffi::c_void;
 use core::marker::PhantomData;
+use core::ptr::NonNull;
+
+use alloc::slice;
 
 use crate::jit::allocator::Allocator;
 use crate::jit::allocator::ExecutableBuffer;
@@ -11,8 +14,6 @@ use crate::jit::allocator::TargetBufferType;
 use crate::jit::allocator::WritableBuffer;
 use crate::jit::assembler::AssemblerError;
 use crate::jit::callbacks::Callbacks;
-use crate::jit::callbacks::{PROT_EXEC, PROT_READ, PROT_WRITE};
-use crate::utils::addr::Address;
 use crate::utils::buddy_allocator::BuddyAllocator;
 use crate::utils::ticketlock::TicketLock;
 
@@ -27,39 +28,24 @@ pub struct FreestandingAllocator<CBs: Callbacks + Send + Sync> {
 
 impl<CBs: Callbacks + Send + Sync> FreestandingAllocator<CBs> {
     /// Create a new [`FreestandingAllocator`].
-    pub fn new(mem: Address<c_void>, len: usize) -> Self {
-        // TODO:
-        //
-        // Make this allocator safer. Similarly to the UserspaceAllocator, the protection of each
-        // buffer should correspond to its actual mode.
-        unsafe {
-            CBs::mprotect(mem, len, PROT_READ | PROT_WRITE | PROT_EXEC)
-                .expect("Unable to update protection of buffers")
-        };
-
-        let size_executable_mem = len / 2;
-        let size_read_only_mem = len / 4;
-        let size_read_write_mem = len / 4;
-        assert!(size_executable_mem + size_read_only_mem + size_read_write_mem <= len);
-
-        let executable_mem = mem.byte_add(0);
-        let read_only_mem = mem.byte_add(size_executable_mem);
-        let read_write_mem = mem.byte_add(size_executable_mem + size_read_only_mem);
-
+    pub fn new() -> Self {
         let mut executable_buffer_allocator = BuddyAllocator::new();
         unsafe {
+            let (executable_mem, size_executable_mem) = CBs::initial_pool_read_execute();
             executable_buffer_allocator
                 .initialize(executable_mem.try_into().unwrap(), size_executable_mem)
         };
 
         let mut read_only_buffer_allocator = BuddyAllocator::new();
         unsafe {
+            let (read_only_mem, size_read_only_mem) = CBs::initial_pool_read_only();
             read_only_buffer_allocator
                 .initialize(read_only_mem.try_into().unwrap(), size_read_only_mem)
         };
 
         let mut read_write_buffer_allocator = BuddyAllocator::new();
         unsafe {
+            let (read_write_mem, size_read_write_mem) = CBs::initial_pool_read_write();
             read_write_buffer_allocator
                 .initialize(read_write_mem.try_into().unwrap(), size_read_write_mem)
         };
@@ -82,6 +68,14 @@ impl<CBs: Callbacks + Send + Sync> Drop for FreestandingAllocator<CBs> {
 
 impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
     fn allocate_executable_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError> {
+        // Allocate scratchpad
+        let virt = unsafe {
+            match NonNull::new(alloc::alloc::alloc(layout)) {
+                Some(virt) => virt,
+                None => return Err(AssemblerError::OutOfMemory),
+            }
+        };
+
         match self
             .executable_buffer_allocator
             .cs(|allocator| allocator.allocate(layout))
@@ -90,7 +84,7 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
                 let buffer = unsafe {
                     WritableBuffer::new_virt(
                         ptr.cast(),
-                        ptr.cast(),
+                        virt.cast(),
                         layout.size(),
                         layout.align(),
                         Some(TargetBufferType::ExecutableBuffer),
@@ -110,12 +104,20 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         log::trace!("Freeing {}", buffer);
         let (ptr, layout) = unsafe { buffer.destroy() };
 
-        self.read_only_buffer_allocator
+        self.executable_buffer_allocator
             .lock()
             .deallocate(ptr, layout)
     }
 
     fn allocate_read_only_buffer(&self, layout: Layout) -> Result<WritableBuffer, AssemblerError> {
+        // Allocate scratchpad
+        let virt = unsafe {
+            match NonNull::new(alloc::alloc::alloc(layout)) {
+                Some(virt) => virt,
+                None => return Err(AssemblerError::OutOfMemory),
+            }
+        };
+
         match self
             .executable_buffer_allocator
             .cs(|allocator| allocator.allocate(layout))
@@ -124,7 +126,7 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
                 let buffer = unsafe {
                     WritableBuffer::new_virt(
                         ptr.cast(),
-                        ptr.cast(),
+                        virt.cast(),
                         layout.size(),
                         layout.align(),
                         Some(TargetBufferType::ExecutableBuffer),
@@ -192,8 +194,21 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         }
 
         log::trace!("Converting {}", buffer);
+        let virt = buffer.get_virt_start();
         let (ptr, layout) = unsafe { buffer.destroy() };
+
+        // Copy data
+        unsafe {
+            let size = layout.size();
+            let src: &[u8] = slice::from_raw_parts(virt.as_ptr().cast(), size);
+            let dst: &mut [u8] = slice::from_raw_parts_mut(ptr.as_ptr().cast(), size);
+            CBs::mmemcpy(dst, src);
+        }
+
         let buffer = unsafe { ExecutableBuffer::new(ptr, layout.size(), layout.align()) };
+
+        // Free scratchpad
+        unsafe { alloc::alloc::dealloc(virt.as_ptr().cast(), layout) };
 
         return buffer;
     }
@@ -201,24 +216,54 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
     fn promote_read_only(&self, buffer: WritableBuffer) -> ReadOnlyBuffer {
         if !matches!(
             buffer.get_target_buffer_type(),
-            Some(TargetBufferType::ExecutableBuffer)
+            Some(TargetBufferType::ReadOnlyBuffer)
         ) {
             panic!("Unable to convert {} to read-only buffer", buffer);
         }
 
         log::trace!("Converting {}", buffer);
+        let virt = buffer.get_virt_start();
         let (ptr, layout) = unsafe { buffer.destroy() };
+
+        // Copy data
+        unsafe {
+            let size = layout.size();
+            let src: &[u8] = slice::from_raw_parts(virt.as_ptr().cast(), size);
+            let dst: &mut [u8] = slice::from_raw_parts_mut(ptr.as_ptr().cast(), size);
+            CBs::mmemcpy(dst, src);
+        }
+
         let buffer = unsafe { ReadOnlyBuffer::new(ptr, layout.size(), layout.align()) };
+
+        // Free scratchpad
+        unsafe { alloc::alloc::dealloc(virt.as_ptr().cast(), layout) };
 
         return buffer;
     }
 
-    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> WritableBuffer {
+    fn demote_from_executable(&self, buffer: ExecutableBuffer) -> Result<WritableBuffer, AssemblerError> {
         let (ptr, layout) = unsafe { buffer.destroy() };
 
+        // Allocate scratchpad
+        let virt: NonNull<c_void> = unsafe {
+            match NonNull::new(alloc::alloc::alloc(layout)) {
+                Some(virt) => virt.cast(),
+                None => return Err(AssemblerError::OutOfMemory),
+            }
+        };
+
+        // Copy data
+        unsafe {
+            let size = layout.size();
+            let src: &[u8] = slice::from_raw_parts(ptr.as_ptr().cast(), size);
+            let dst: &mut [u8] = slice::from_raw_parts_mut(virt.as_ptr().cast(), size);
+            dst.copy_from_slice(src);
+        }
+
         let buffer = unsafe {
-            WritableBuffer::new(
+            WritableBuffer::new_virt(
                 ptr,
+                virt,
                 layout.size(),
                 layout.align(),
                 Some(TargetBufferType::ExecutableBuffer),
@@ -226,15 +271,32 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         };
         log::trace!("Converted {}", buffer);
 
-        buffer
+        Ok(buffer)
     }
 
-    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> WritableBuffer {
+    fn demote_from_read_only(&self, buffer: ReadOnlyBuffer) -> Result<WritableBuffer, AssemblerError> {
         let (ptr, layout) = unsafe { buffer.destroy() };
 
+        // Allocate scratchpad
+        let virt: NonNull<c_void> = unsafe {
+            match NonNull::new(alloc::alloc::alloc(layout)) {
+                Some(virt) => virt.cast(),
+                None => return Err(AssemblerError::OutOfMemory),
+            }
+        };
+
+        // Copy data
+        unsafe {
+            let size = layout.size();
+            let src: &[u8] = slice::from_raw_parts(ptr.as_ptr().cast(), size);
+            let dst: &mut [u8] = slice::from_raw_parts_mut(virt.as_ptr().cast(), size);
+            dst.copy_from_slice(src);
+        }
+
         let buffer = unsafe {
-            WritableBuffer::new(
+            WritableBuffer::new_virt(
                 ptr,
+                virt,
                 layout.size(),
                 layout.align(),
                 Some(TargetBufferType::ReadOnlyBuffer),
@@ -242,6 +304,6 @@ impl<CBs: Callbacks + Send + Sync> Allocator for FreestandingAllocator<CBs> {
         };
         log::trace!("Converted {}", buffer);
 
-        buffer
+        Ok(buffer)
     }
 }
