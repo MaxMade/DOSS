@@ -271,6 +271,9 @@ lazy_static! {{
 #[no_mangle]
 pub fn {symbol}(arg0: usize, arg1: usize, arg2: usize, arg3: usize, arg4: usize, arg5: usize) -> usize {{
     let ptr = __bitcode_{symbol}.load(AtomicOrdering::Relaxed);
+    if ptr.is_null() {{
+        panic!(\"Use of uninitialized symbol: {symbol}\");
+    }}
     let function: fn(usize, usize, usize, usize, usize, usize) -> usize = unsafe {{ mem::transmute(ptr) }};
     function(arg0, arg1, arg2, arg3, arg4, arg5)
 }}
