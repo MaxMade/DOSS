@@ -74,9 +74,10 @@ unsafe impl GlobalAlloc for Heap {
         // Fast path: try to use internal allocator.
         if start <= ptr && ptr < end {
             self.internal.dealloc(ptr, layout);
-        }
 
         // Slow path: use external allocator.
-        FreestandingCallbacks::free(Address::new(ptr as _))
+        } else {
+            FreestandingCallbacks::free(Address::new(ptr as _))
+        }
     }
 }
