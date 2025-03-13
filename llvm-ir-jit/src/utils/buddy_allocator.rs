@@ -582,12 +582,6 @@ impl<const MIN_LOG_SIZE: usize, const MAX_LOG_SIZE: usize>
             panic!("Detected duplicate initialization of allocator: The allocator must not be initialized more than onced!");
         }
 
-        // Overwrite memory with pattern
-        {
-            let slice = core::slice::from_raw_parts_mut(ptr.as_ptr().cast::<u8>(), size);
-            slice.fill(0xaa);
-        }
-
         // Save pointer to memory
         self.mem = Some(ptr);
 
