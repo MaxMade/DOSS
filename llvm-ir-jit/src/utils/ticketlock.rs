@@ -69,11 +69,6 @@ impl<T> TicketLock<T> {
 unsafe impl<T: Send> Send for TicketLock<T> {}
 unsafe impl<T: Send> Sync for TicketLock<T> {}
 
-impl<'a, T> TicketLockGuard<'a, T> {
-    /// Unlock [`TicketLock`]
-    pub fn unlock(self) {}
-}
-
 impl<'a, T> Deref for TicketLockGuard<'a, T> {
     type Target = T;
 
