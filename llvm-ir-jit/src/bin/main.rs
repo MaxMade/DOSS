@@ -4,8 +4,8 @@ use std::path;
 use std::process;
 use std::process::ExitCode;
 
-use llvm_ir_jit::compiler::compiler::Compiler;
-use llvm_ir_jit::jit::jit;
+use doss::compiler::compiler::Compiler;
+use doss::jit::jit;
 use llvm_ir_parser::parser::bit_reader::BitReader;
 use llvm_ir_parser::parser::bitcode_reader::BitcodeReader;
 
