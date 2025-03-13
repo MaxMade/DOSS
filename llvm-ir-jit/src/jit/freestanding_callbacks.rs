@@ -20,8 +20,6 @@ extern "C" {
 
     fn doss_free(ptr: *mut c_void);
 
-    fn doss_mprotect(addr: *mut c_void, len: c_ulong, prot: c_int) -> c_int;
-
     fn doss_mmemcpy(dst: *mut c_void, src: *const c_void, len: c_ulong);
 
     fn doss_stop_the_world();
@@ -29,6 +27,12 @@ extern "C" {
     fn doss_resume_the_world();
 
     fn doss_initial_pool(mem: *mut *mut c_void, size: *mut c_ulong);
+
+    fn doss_initial_pool_read_only(mem: *mut *mut c_void, size: *mut c_ulong);
+
+    fn doss_initial_pool_read_write(mem: *mut *mut c_void, size: *mut c_ulong);
+
+    fn doss_initial_pool_read_execute(mem: *mut *mut c_void, size: *mut c_ulong);
 }
 
 impl Callbacks for FreestandingCallbacks {
@@ -54,15 +58,20 @@ impl Callbacks for FreestandingCallbacks {
         doss_free(ptr.as_ptr());
     }
 
-    unsafe fn mprotect(
-        addr: Address<c_void>,
-        len: usize,
-        prot: i32,
-    ) -> Result<Address<c_void>, Address<c_void>> {
-        match doss_mprotect(addr.as_ptr(), len.try_into().unwrap(), prot) {
-            -1 => Err(addr),
-            _ => Ok(addr),
+    unsafe fn mmemcpy(dst: &mut [u8], src: &[u8]) {
+        if dst.len() != src.len() {
+            panic!(
+                "source slice length ({}) does not match destination slice length ({})",
+                src.len(),
+                dst.len()
+            );
         }
+
+        doss_mmemcpy(
+            dst.as_mut_ptr() as _,
+            src.as_ptr() as _,
+            c_ulong::try_from(dst.len()).unwrap(),
+        );
     }
 
     fn stop_the_world() {
@@ -82,19 +91,30 @@ impl Callbacks for FreestandingCallbacks {
         (Address::new(ptr), len.try_into().unwrap())
     }
 
-    unsafe fn mmemcpy(dst: &mut [u8], src: &[u8]) {
-        if dst.len() != src.len() {
-            panic!(
-                "source slice length ({}) does not match destination slice length ({})",
-                src.len(),
-                dst.len()
-            );
-        }
+    unsafe fn initial_pool_read_only() -> (Address<c_void>, usize) {
+        let mut ptr = ptr::null_mut();
+        let mut len = 0;
 
-        doss_mmemcpy(
-            dst.as_mut_ptr() as _,
-            src.as_ptr() as _,
-            c_ulong::try_from(dst.len()).unwrap(),
-        );
+        doss_initial_pool_read_only(&mut ptr, &mut len);
+
+        (Address::new(ptr), len.try_into().unwrap())
+    }
+
+    unsafe fn initial_pool_read_write() -> (Address<c_void>, usize) {
+        let mut ptr = ptr::null_mut();
+        let mut len = 0;
+
+        doss_initial_pool_read_write(&mut ptr, &mut len);
+
+        (Address::new(ptr), len.try_into().unwrap())
+    }
+
+    unsafe fn initial_pool_read_execute() -> (Address<c_void>, usize) {
+        let mut ptr = ptr::null_mut();
+        let mut len = 0;
+
+        doss_initial_pool_read_execute(&mut ptr, &mut len);
+
+        (Address::new(ptr), len.try_into().unwrap())
     }
 }

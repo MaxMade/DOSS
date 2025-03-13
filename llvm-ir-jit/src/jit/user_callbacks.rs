@@ -30,10 +30,6 @@ impl Callbacks for UserspaceCallbacks {
         todo!("Currently unused callback in userspace!");
     }
 
-    unsafe fn mprotect(_: Address<c_void>, _: usize, _: i32) -> Result<Address<c_void>, Address<c_void>> {
-        todo!("Currently unused callback in userspace!");
-    }
-
     unsafe fn mmemcpy(_: &mut [u8], _: &[u8]) {
         todo!("Currently unused callback in userspace!");
     }
@@ -47,6 +43,18 @@ impl Callbacks for UserspaceCallbacks {
     }
 
     unsafe fn initial_pool() -> (Address<c_void>, usize) {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    unsafe fn initial_pool_read_only() -> (Address<c_void>, usize) {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    unsafe fn initial_pool_read_write() -> (Address<c_void>, usize) {
+        todo!("Currently unused callback in userspace!");
+    }
+
+    unsafe fn initial_pool_read_execute() -> (Address<c_void>, usize) {
         todo!("Currently unused callback in userspace!");
     }
 }

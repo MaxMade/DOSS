@@ -35,18 +35,6 @@ impl TID {
     }
 }
 
-/// Data can be read.
-pub const PROT_READ: i32 = 1 << 0;
-
-/// Data can be written.
-pub const PROT_WRITE: i32 = 1 << 1;
-
-/// Data can be executed.
-pub const PROT_EXEC: i32 = 1 << 2;
-
-/// Data cannot be accessed.
-pub const PROT_NONE: i32 = 0;
-
 /// Callbacks for Just-in-Time compiler
 pub trait Callbacks {
     /// Gets thread ID.
@@ -63,15 +51,6 @@ pub trait Callbacks {
     /// Frees the memory space pointed to by `ptr`, which must have been returned by a previous call to [`malloc`](Callbacks::malloc).
     unsafe fn free(ptr: Address<c_void>);
 
-    /// Changes the access protections to be that specified by `prot` for those whole pages
-    /// containing any part of the address space of the process starting at address `addr` and
-    /// continuing for `len` bytes.
-    unsafe fn mprotect(
-        addr: Address<c_void>,
-        len: usize,
-        prot: i32,
-    ) -> Result<Address<c_void>, Address<c_void>>;
-
     /// Copy from `src` to `dst` across mapping boundaries. If `dst` is currently mapped read-only
     /// or executable, [`mmemcpy`](Callbacks::mmemcpy) must not fail.
     ///
@@ -87,4 +66,13 @@ pub trait Callbacks {
 
     /// Recieves initial memory pool for bootstrapping.
     unsafe fn initial_pool() -> (Address<c_void>, usize);
+
+    /// Recieves initial memory pool for read-only memory.
+    unsafe fn initial_pool_read_only() -> (Address<c_void>, usize);
+
+    /// Recieves initial memory pool for read-write memory.
+    unsafe fn initial_pool_read_write() -> (Address<c_void>, usize);
+
+    /// Recieves initial memory pool for read-execute memory.
+    unsafe fn initial_pool_read_execute() -> (Address<c_void>, usize);
 }
