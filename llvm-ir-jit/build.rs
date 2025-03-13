@@ -99,7 +99,7 @@ fn create_empty_env_asm() -> Result<(), IOError> {
 .global RAW_BITCODE
 .global RAW_BITCODE_SIZE
 
-.section rodata
+.section .rodata
 
 .align 8
 RAW_BITCODE:
@@ -132,7 +132,7 @@ fn create_env_asm(target_bitcode: &str) -> Result<(), IOError> {
 .global RAW_BITCODE
 .global RAW_BITCODE_SIZE
 
-.section rodata
+.section .rodata
 
 .align 8
 RAW_BITCODE:
