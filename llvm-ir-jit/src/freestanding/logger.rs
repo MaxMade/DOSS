@@ -51,7 +51,7 @@ pub struct Logger<const BUFFER_LEN: usize>(TicketLock<InternalLogger<BUFFER_LEN>
 pub static FREESTANDING_LOGGER: Logger<512> = Logger(TicketLock::new(InternalLogger::new()));
 
 impl<const BUFFER_LEN: usize> Log for Logger<BUFFER_LEN> {
-    fn enabled(&self, metadata: &log::Metadata) -> bool {
+    fn enabled(&self, _: &log::Metadata) -> bool {
         true
     }
 
