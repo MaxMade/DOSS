@@ -2,7 +2,7 @@
 
 use core::fmt::Write;
 
-use log::{Level, Log};
+use log::Log;
 
 use crate::jit::callbacks::Callbacks;
 use crate::jit::freestanding_callbacks::FreestandingCallbacks;
@@ -52,11 +52,7 @@ pub static FREESTANDING_LOGGER: Logger<512> = Logger(TicketLock::new(InternalLog
 
 impl<const BUFFER_LEN: usize> Log for Logger<BUFFER_LEN> {
     fn enabled(&self, metadata: &log::Metadata) -> bool {
-        if cfg!(debug_assertions) {
-            metadata.level() <= Level::Trace
-        } else {
-            metadata.level() <= Level::Info
-        }
+        true
     }
 
     fn log(&self, record: &log::Record) {

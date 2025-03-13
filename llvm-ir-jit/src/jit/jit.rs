@@ -783,6 +783,13 @@ pub mod freestanding {
         // Step 2: Initialize logging
         //
         log::set_logger(&FREESTANDING_LOGGER).unwrap();
+        if cfg!(debug_assertions) {
+            log::set_max_level(log::LevelFilter::Trace);
+        } else {
+            log::set_max_level(log::LevelFilter::Info);
+        }
+
+
 
         //
         // Step 3: Intialize JIT compiler
