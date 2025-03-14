@@ -46,42 +46,6 @@ pub enum Operand {
     Metadata(metadata::MetadataInternalRef),
 }
 
-impl Operand {
-    /// Get size (in bytes) of operand.
-    ///
-    /// # Panics
-    /// This function will panic if `Operand::__UNINITIALIZED` is passed.
-    pub fn size(&self) -> usize {
-        match self {
-            Operand::Uninitialized => panic!("Unable to determine size of '__UNINITIALIZED'!"),
-            Operand::Constant(operand) => operand.as_ref().size(),
-            Operand::Function(operand) => operand.typed().as_ref().size(),
-            Operand::GlobalVariable(operand) => operand.as_ref().size(),
-            Operand::LocalVariable(operand) => operand.as_ref().size(),
-            Operand::Metadata(operand) => panic!("Unable to determine size of '{}'!", operand),
-        }
-    }
-
-    /// Get alignment of operand.
-    ///
-    /// # Panics
-    /// This function will panic if `Operand::__UNINITIALIZED` is passed.
-    pub fn alignment(&self) -> usize {
-        match self {
-            Operand::Uninitialized => {
-                panic!("Unable to determine alignment of '__UNINITIALIZED'!")
-            }
-            Operand::Constant(operand) => operand.as_ref().alignment(),
-            Operand::Function(_) => panic!("Unable to determine alignment of Function"),
-            Operand::GlobalVariable(operand) => operand.as_ref().alignment(),
-            Operand::LocalVariable(operand) => operand.as_ref().alignment(),
-            Operand::Metadata(operand) => {
-                panic!("Unable to determine alignment of '{}'!", operand)
-            }
-        }
-    }
-}
-
 impl Display for Operand {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {

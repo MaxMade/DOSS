@@ -117,21 +117,6 @@ impl GlobalVariable {
     pub(crate) fn set_identifier(&mut self, identifier: String) {
         self.identifier = identifier;
     }
-
-    /// Determine size of `GlobalVariable`.
-    ///
-    /// # Panics
-    /// This function will invoke `Type::size()` to determine the size of the global variable which
-    /// may panics.
-    /// For more details, see [Type::size](crate::internal_bitcode::blocks::type::Type::size)).
-    pub fn size(&self) -> usize {
-        return self.ty.as_ref().size();
-    }
-
-    /// Determine alignment of `GlobalVariable`.
-    pub fn alignment(&self) -> usize {
-        return self.alignment;
-    }
 }
 
 impl Hash for GlobalVariable {
