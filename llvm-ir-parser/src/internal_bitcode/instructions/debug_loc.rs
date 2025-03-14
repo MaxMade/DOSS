@@ -38,12 +38,15 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<DebugLoc>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to find invoking function of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -57,6 +60,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             let metadata = self.current_debug_loc.as_ref().unwrap().clone();
             instruction.as_mut().set_debug_info(Some(metadata.clone()));
 
+            self.bitcode = Some(bitcode);
             return Ok(PhantomData::default());
         }
         /* Parse line */
@@ -65,6 +69,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process line operand of debugLoc: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -75,6 +80,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process column operand of debugLoc: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -85,6 +91,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process scope of debugLoc: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -93,6 +100,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process scope of debugLoc: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -102,7 +110,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
             column,
             scope,
         });
-        self.metadata.push(metadata.clone());
+        bitcode.metadata.push(metadata.clone());
 
         /* Add Metadata to last instruction  */
         instruction.as_mut().set_debug_info(Some(metadata.clone()));
@@ -110,6 +118,7 @@ impl<'a> ProcessRecord<DebugLoc> for bitcode_reader::BitcodeReader<'a> {
         /* Mark as current debug location */
         self.current_debug_loc = Some(metadata.clone());
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

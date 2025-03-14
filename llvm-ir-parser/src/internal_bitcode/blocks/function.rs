@@ -4,9 +4,9 @@ use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::operand;
 
-use alloc::string::ToString;
 use alloc::collections::VecDeque;
 use alloc::string::String;
+use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::fmt::Display;
@@ -360,6 +360,8 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Function>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Try to parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
@@ -369,6 +371,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read string table offset of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -382,6 +385,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read string table size of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -392,15 +396,17 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read type index of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
 
-        let ty = match self.get_type(type_idx) {
+        let ty = match self.get_type(&mut bitcode, type_idx) {
             Some(ty) => ty.clone(),
             None => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to parse type of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -414,6 +420,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to parse type of function parameter: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -427,6 +434,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read calling convention of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -439,6 +447,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to parse calling convention of function entry: {}",
                         error
                     );
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
@@ -449,6 +458,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read prototype flag of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -459,6 +469,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read linkage type of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -466,6 +477,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             Ok(linkage) => linkage,
             Err(error) => {
                 log::error!("Unable to parse linkage type of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -479,6 +491,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read parameter attribute index of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -489,6 +502,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::warn!("Unable to read section of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -502,6 +516,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read visibility type of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -512,6 +527,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse visibility type of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -525,6 +541,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read garbage collection index of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -538,6 +555,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read unnamed address attribute of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -548,6 +566,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse unnamed address of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -561,6 +580,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read prologue data index of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -574,6 +594,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read DLL storage class type of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -586,6 +607,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse DLL storage class of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -596,6 +618,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read compat of function entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -609,6 +632,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read prefix data index of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -622,6 +646,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read personality function index of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -635,6 +660,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read preemption specifier of function entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -648,6 +674,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to parse preemption specifier of function entry: {}",
                         error
                     );
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
@@ -663,6 +690,7 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to create local variable for function parameter: {}",
                         error
                     );
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
@@ -778,13 +806,15 @@ impl<'a> ProcessRecord<Function> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", function);
 
         let function = FunctionInternalRef::new(function);
+
         if !prototype {
-            self.functions.push(function.clone());
+            bitcode.functions.push(function.clone());
         }
-        self.declared_functions.push(function.clone());
+        bitcode.declared_functions.push(function.clone());
         let operand = operand::Operand::Function(function);
         self.add_operand(operand);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

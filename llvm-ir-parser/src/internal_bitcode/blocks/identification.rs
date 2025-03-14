@@ -30,6 +30,8 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Identification>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Sanity check: Abbreviated record must have two operands */
         if record.values.len() != 2 {
             let error = error::ParserError::InvalidRecordOperandNumber;
@@ -38,6 +40,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                 record,
                 error
             );
+            self.bitcode = Some(bitcode);
             return Err(error);
         }
 
@@ -51,6 +54,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                     record,
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -58,6 +62,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of identification entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -77,13 +82,15 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                                 _ => {
                                     let error = error::ParserError::InvalidRecordOperandType;
                                     log::error!("Unable to parse value of identification procducer entry: {}", error);
+                                    self.bitcode = Some(bitcode);
                                     return Err(error);
                                 }
                             };
                         }
 
                         log::debug!("Producer: {}", string);
-                        self.producer = string;
+                        bitcode.producer = string;
+                        self.bitcode = Some(bitcode);
                         return Ok(PhantomData::default());
                     }
 
@@ -93,6 +100,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to parse value of identification procducer entry: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -102,7 +110,8 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
             codes::identification_code::IdentificationCode::Epoch => match record.values[1] {
                 record::AbbreviatedRecordOperand::VariableWidthOperand { value } => {
                     log::debug!("Epoch: {}", value);
-                    self.epoch = Some(value);
+                    bitcode.epoch = Some(value);
+                    self.bitcode = Some(bitcode);
                     return Ok(PhantomData::default());
                 }
                 _ => {
@@ -111,6 +120,7 @@ impl<'a> ProcessRecord<Identification> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to parse value of identification epoch entry: {}",
                         error
                     );
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             },

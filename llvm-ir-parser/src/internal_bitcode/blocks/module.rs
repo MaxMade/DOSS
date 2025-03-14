@@ -126,7 +126,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::debug!("VSTOffset: {}", vstoffset);
 
-                self.vstoffset = Some(vstoffset);
+                self.bitcode.as_mut().unwrap().vstoffset = Some(vstoffset);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Alias => todo!("TODO: Implement Alias"),
@@ -181,7 +181,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 }
                 log::debug!("Source Filename: {}", src_filename);
 
-                self.source_filename = Some(src_filename);
+                self.bitcode.as_mut().unwrap().source_filename = Some(src_filename);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Hash => todo!("TODO: Implement Hash"),
@@ -220,7 +220,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 };
                 log::debug!("Version: {}", version);
 
-                self.version = Some(version);
+                self.bitcode.as_mut().unwrap().version = Some(version);
                 return Ok(PhantomData::default());
             }
 
@@ -236,7 +236,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 }
                 log::debug!("Triple: {}", triple);
 
-                self.triple = Some(triple);
+                self.bitcode.as_mut().unwrap().triple = Some(triple);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::DataLayout => {
@@ -251,7 +251,7 @@ impl<'a> ProcessRecord<Module> for bitcode_reader::BitcodeReader<'a> {
                 }
                 log::debug!("Datalayout: {}", data_layout);
 
-                self.data_layout = Some(data_layout);
+                self.bitcode.as_mut().unwrap().data_layout = Some(data_layout);
                 return Ok(PhantomData::default());
             }
             codes::module_code::ModuleCode::Asm => {

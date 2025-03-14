@@ -203,6 +203,8 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Alloca>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Parse destination type */
         let dst_type = match record.operands.get(0) {
             Some(dst_type) => *dst_type,
@@ -212,10 +214,11 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process destination operand type of alloca: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
-        let dst_type = match self.get_type(dst_type) {
+        let dst_type = match self.get_type(&mut bitcode, dst_type) {
             Some(dst_type) => dst_type,
             None => {
                 let error = error::ParserError::UnknownType;
@@ -223,6 +226,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process destination operand type of alloca: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -233,14 +237,16 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand type of alloca: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
-        let src_type = match self.get_type(src_type) {
+        let src_type = match self.get_type(&mut bitcode, src_type) {
             Some(src_type) => src_type.clone(),
             None => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to process source operand type of alloca: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -249,6 +255,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to evaluate source operand of alloca: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         }
@@ -259,6 +266,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of alloca: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -271,12 +279,13 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process alignment of alloca: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
 
         /* Allocate new (destination) local variable */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -284,6 +293,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of alloca: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -299,6 +309,7 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of alloca: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -316,9 +327,10 @@ impl<'a> ProcessRecord<Alloca> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", alloca);
 
         let alloca = instruction::InstructionInternalRef::new(alloca);
-        self.instructions.push(alloca.clone());
+        bitcode.instructions.push(alloca.clone());
         function.as_mut().add_instruction(alloca);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

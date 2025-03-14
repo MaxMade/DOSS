@@ -192,8 +192,10 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Gep>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -201,6 +203,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -214,6 +217,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process inbounds flag of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -227,6 +231,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process inbounds flag of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -240,6 +245,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process target type of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -253,11 +259,12 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process target type of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
 
-        let src_ty = match self.get_type(src_ty) {
+        let src_ty = match self.get_type(&mut bitcode, src_ty) {
             Some(src_ty) => src_ty.clone(),
             None => {
                 let error = error::ParserError::UnknownType;
@@ -265,6 +272,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process target type of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -278,6 +286,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process n x operands of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -293,6 +302,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process source operand of getelementptr instruction: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -306,6 +316,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process source operand of getelementptr instruction: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -319,6 +330,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to process source operand of getelementptr instruction: {}",
                                 error
                             );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -334,6 +346,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
                             );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -347,6 +360,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
                             );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -359,6 +373,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
                             );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -405,6 +420,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
                             );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -421,6 +437,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                                 "Unable to process offset of getelementptr instruction: {}",
                                 error
                             );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -433,6 +450,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                             dst_ty,
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
 
@@ -446,6 +464,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                         dst_ty,
                         error
                     );
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             }
@@ -461,6 +480,7 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of getelementptr instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -479,9 +499,10 @@ impl<'a> ProcessRecord<Gep> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", gep);
 
         let gep = instruction::InstructionInternalRef::new(gep);
-        self.instructions.push(gep.clone());
+        bitcode.instructions.push(gep.clone());
         function.as_mut().add_instruction(gep);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }
