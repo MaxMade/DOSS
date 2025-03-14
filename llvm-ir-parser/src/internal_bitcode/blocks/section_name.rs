@@ -5,7 +5,6 @@ use alloc::string::ToString;
 use core::fmt;
 use core::marker::PhantomData;
 
-use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::record::ProcessRecord;
 use crate::internal_bitcode::reference::InternalReference;
 use crate::parser::bitcode_reader;
@@ -47,12 +46,6 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
 
         self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
-    }
-}
-
-impl DumpIR for SectionName {
-    fn dump_ir(&self, writer: &mut dyn fmt::Write) {
-        write!(writer, "{}", self).unwrap();
     }
 }
 
