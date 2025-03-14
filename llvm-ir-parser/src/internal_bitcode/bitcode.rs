@@ -3,7 +3,6 @@
 use alloc::collections::btree_map::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::fmt;
 use core::mem;
 
 use crate::error;
@@ -114,111 +113,6 @@ impl Bitcode {
             named_metadata: BTreeMap::new(),
             comdats: Vec::new(),
             section_names: Vec::new(),
-        }
-    }
-}
-
-/// Trait for outputting **valid** LLVM IR assembler.
-pub trait DumpIR {
-    /// Dump parsed LLVM IR
-    ///
-    /// * `writer`: Output Writer
-    fn dump_ir(&self, writer: &mut dyn fmt::Write);
-}
-
-impl DumpIR for Bitcode {
-    /// Dump parsed LLVM IR
-    ///
-    /// * `writer`: Output Writer
-    ///
-    /// # Examples
-    ///
-    /// ```no_run
-    /// use llvm_ir_parser::parser::bit_reader;
-    /// use llvm_ir_parser::parser::bitcode_reader;
-    ///
-    /// // Read bitcode file into a bytes vector
-    /// let input = std::fs::read("test.bc").unwrap();
-    ///
-    /// /* Create bit reader */
-    /// let bitreader = bit_reader::BitReader::new(&input[..]);
-    ///
-    /// /* Parse bitcode file */
-    /// let mut bitcode_reader = bitcode_reader::BitcodeReader::new(bitreader, false);
-    /// let bitcode = bitcode_reader.parse();
-    /// ```
-    fn dump_ir(&self, writer: &mut dyn fmt::Write) {
-        /* Dump Module Information */
-        if let Some(source_file) = &self.source_filename {
-            writer
-                .write_fmt(format_args!("source_filename = \"{}\"\n", source_file))
-                .unwrap();
-        }
-        if let Some(target_datalayout) = &self.data_layout {
-            writer
-                .write_fmt(format_args!(
-                    "target datalayout = \"{}\"\n",
-                    target_datalayout
-                ))
-                .unwrap();
-        }
-        if let Some(target_triple) = &self.triple {
-            writer
-                .write_fmt(format_args!("target triple = \"{}\"\n", target_triple))
-                .unwrap();
-        }
-
-        writer.write_char('\n').unwrap();
-
-        /* Dump module-level assembler */
-        for asm in &self.assembler {
-            writeln!(writer, "{}", asm).unwrap();
-        }
-        writeln!(writer, "").unwrap();
-
-        /* Dump Struct Definitions */
-        for struct_ty in self.types.iter() {
-            if let ty::Type::Struct {
-                name,
-                packed: _,
-                tys,
-            } = &*struct_ty.as_ref()
-            {
-                if let Some(name) = name {
-                    write!(writer, "%{} = type {{", name).unwrap();
-
-                    let tys_len = tys.len();
-                    for (i, ty) in tys.iter().enumerate() {
-                        write!(writer, "{}", ty).unwrap();
-                        if i < tys_len - 1 {
-                            write!(writer, ", ").unwrap();
-                        }
-                    }
-
-                    writeln!(writer, "}}",).unwrap();
-                }
-            };
-        }
-
-        writer.write_char('\n').unwrap();
-
-        /* Dump Comdat entries */
-        for comdat in self.comdats.iter() {
-            write!(writer, "{}\n", comdat).unwrap();
-        }
-
-        writer.write_char('\n').unwrap();
-
-        /* Dump Global Variables */
-        for global_variable in self.global_variables.iter().map(|e| e.as_ref()) {
-            global_variable.dump_ir(writer);
-        }
-
-        writer.write_char('\n').unwrap();
-
-        /* Dump Functions */
-        for function in self.declared_functions.iter().map(|e| e.as_ref()) {
-            function.dump_ir(writer);
         }
     }
 }
