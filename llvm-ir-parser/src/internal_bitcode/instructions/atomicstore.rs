@@ -187,8 +187,10 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<AtomicStore>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -196,6 +198,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of store atomic: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -206,6 +209,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination operand of store: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -217,6 +221,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process destination operand type of store: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -227,6 +232,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -236,6 +242,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process source operand of store: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -246,6 +253,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read alignment of store atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -256,6 +264,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read volatile flag of store atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -266,6 +275,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read ordering flag of store atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -274,6 +284,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             Ok(ordering) => ordering,
             Err(error) => {
                 log::error!("Unable to process ordering flag of store atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -284,6 +295,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read sync scope ID of store atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -292,6 +304,7 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
             Ok(ssid) => ssid,
             Err(error) => {
                 log::error!("Unable to process sync scope ID of store atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -309,9 +322,10 @@ impl<'a> ProcessRecord<AtomicStore> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", store_atomic);
 
         let store_atomic = instruction::InstructionInternalRef::new(store_atomic);
-        self.instructions.push(store_atomic.clone());
+        bitcode.instructions.push(store_atomic.clone());
         function.as_mut().add_instruction(store_atomic);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

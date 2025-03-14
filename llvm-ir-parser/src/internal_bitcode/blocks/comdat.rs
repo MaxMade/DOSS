@@ -52,6 +52,8 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Comdat>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Parse strtab_offset */
         let strtab_offset = match record.operands.get(0) {
             Some(strtab_offset) => *strtab_offset,
@@ -61,6 +63,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read string table offset of comdat entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -74,6 +77,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to read string table size of comdat entry: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -84,6 +88,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read selection kind of comdat entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -93,6 +98,7 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
                 Ok(selection_kind) => selection_kind,
                 Err(error) => {
                     log::error!("Unable to parse selection kind of comdat entry: {}", error);
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
@@ -106,8 +112,9 @@ impl<'a> ProcessRecord<Comdat> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", comdat);
 
         let comdat = ComdatInternalRef::new(comdat);
-        self.comdats.push(comdat);
+        bitcode.comdats.push(comdat);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

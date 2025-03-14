@@ -35,14 +35,17 @@ impl<'a> ProcessRecord<SectionName> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: crate::internal_bitcode::record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<SectionName>, crate::error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Try to parse assembler string */
         let assembler =
             String::from_utf8(record.operands.iter().map(|c| *c as u8).collect()).unwrap();
 
         let section_name = SectionNameInternalRef::new(SectionName::new(assembler.to_string()));
         log::debug!("{}", section_name);
-        self.section_names.push(section_name);
+        bitcode.section_names.push(section_name);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

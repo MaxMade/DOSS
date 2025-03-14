@@ -155,8 +155,10 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<AtomicFence>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -164,6 +166,7 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to surrounding function for fence instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -174,6 +177,7 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read ordering flag of load atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -182,6 +186,7 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
             Ok(ordering) => ordering,
             Err(error) => {
                 log::error!("Unable to process ordering flag of load atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -192,6 +197,7 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to read sync scope ID of load atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -200,6 +206,7 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
             Ok(ssid) => ssid,
             Err(error) => {
                 log::error!("Unable to process sync scope ID of load atomic: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -213,9 +220,10 @@ impl<'a> ProcessRecord<AtomicFence> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", load_atomic);
 
         let load_atomic = instruction::InstructionInternalRef::new(load_atomic);
-        self.instructions.push(load_atomic.clone());
+        bitcode.instructions.push(load_atomic.clone());
         function.as_mut().add_instruction(load_atomic);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

@@ -143,8 +143,10 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         _record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Unreachable>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -152,6 +154,7 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to surrounding function for unreachable instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -163,9 +166,10 @@ impl<'a> ProcessRecord<Unreachable> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", unreachable);
 
         let unreachable = instruction::InstructionInternalRef::new(unreachable);
-        self.instructions.push(unreachable.clone());
+        bitcode.instructions.push(unreachable.clone());
         function.as_mut().add_instruction(unreachable);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }
