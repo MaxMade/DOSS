@@ -1,0 +1,145 @@
+//! Index-based Element Store
+
+use core::fmt::Debug;
+use core::fmt::Display;
+use core::marker::PhantomData;
+use core::slice::Iter;
+use core::slice::IterMut;
+
+use alloc::vec::Vec;
+
+/// Reference to element of type `T` belonging to [`Store<T>`]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Index<T> {
+    index: usize,
+    phanton: PhantomData<T>,
+}
+
+impl<T> Into<usize> for Index<T> {
+    fn into(self) -> usize {
+        self.index
+    }
+}
+
+impl<T> Display for Index<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "Index:{}({})", core::any::type_name::<T>(), self.index)
+    }
+}
+
+/// Container of all [`Index`]s for type `T`.
+pub struct Store<T>(Vec<T>);
+
+impl<T> Store<T> {
+    /// Create a new [`Store`] container.
+    pub const fn new() -> Store<T> {
+        Self(Vec::new())
+    }
+
+    /// Add new element and get [`Index`] to it.
+    pub fn add(&mut self, t: T) -> Index<T> {
+        let index = self.0.len();
+        self.0.push(t);
+        Index {
+            index,
+            phanton: PhantomData,
+        }
+    }
+
+    /// Return an [`Iterator`] over all elements.
+    pub fn iter(&self) -> Iter<T> {
+        self.0.iter()
+    }
+
+    /// Return an [`Iterator`] over all elements.
+    pub fn iter_mut(&mut self) -> IterMut<T> {
+        self.0.iter_mut()
+    }
+
+    /// Get shared reference to element using [`Index`].
+    pub fn get(&self, reference: Index<T>) -> &T {
+        &self.0[reference.index]
+    }
+
+    /// Get exclusive reference to element using [`Index`].
+    pub fn get_mut(&mut self, reference: Index<T>) -> &mut T {
+        &mut self.0[reference.index]
+    }
+
+    /// Get number of elements.
+    pub fn num_elements(&self) -> usize {
+        self.0.len()
+    }
+
+    /// Call `f` for each registered element with its associated [`Index`].
+    pub fn for_each<F>(&self, f: F)
+    where
+        F: FnMut(Index<T>, &T),
+    {
+        let mut f = f;
+        for (index, element) in self.iter().enumerate() {
+            let reference = Index {
+                index,
+                phanton: PhantomData,
+            };
+            f(reference, element);
+        }
+    }
+
+    /// Call `f` for each registered element with its associated [`Index`].
+    pub fn for_each_mut<F>(&mut self, f: F)
+    where
+        F: FnMut(Index<T>, &mut T),
+    {
+        let mut f = f;
+        for (index, element) in self.iter_mut().enumerate() {
+            let reference = Index {
+                index,
+                phanton: PhantomData,
+            };
+            f(reference, element);
+        }
+    }
+}
+
+impl<T> core::ops::Index<Index<T>> for Store<T> {
+    type Output = T;
+
+    fn index(&self, reference: Index<T>) -> &Self::Output {
+        &self.0[reference.index]
+    }
+}
+
+impl<T> core::ops::IndexMut<Index<T>> for Store<T> {
+    fn index_mut(&mut self, reference: Index<T>) -> &mut Self::Output {
+        &mut self.0[reference.index]
+    }
+}
+
+impl<T: Debug> Debug for Store<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let len = self.num_elements();
+        write!(f, "[")?;
+        for (i, element) in self.iter().enumerate() {
+            write!(f, "{:?}", element)?;
+            if i < len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "]")
+    }
+}
+
+impl<T: Display> Display for Store<T> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let len = self.num_elements();
+        write!(f, "[")?;
+        for (i, element) in self.iter().enumerate() {
+            write!(f, "{}", element)?;
+            if i < len - 1 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "]")
+    }
+}
