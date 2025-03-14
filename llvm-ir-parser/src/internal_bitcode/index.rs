@@ -15,6 +15,20 @@ pub struct Index<T> {
     phanton: PhantomData<T>,
 }
 
+impl<T> Index<T> {
+    /// Create [`Index`] from raw value.
+    ///
+    /// # Safety
+    /// `index` must refer to a valid index within the associated [`Store`]. Thus, it is the
+    /// reposibility of programmer to ensure this property.
+    pub unsafe fn from_raw(index: usize) -> Self {
+        Self {
+            index,
+            phanton: PhantomData,
+        }
+    }
+}
+
 impl<T> Into<usize> for Index<T> {
     fn into(self) -> usize {
         self.index
@@ -64,6 +78,16 @@ impl<T> Store<T> {
     /// Get exclusive reference to element using [`Index`].
     pub fn get_mut(&mut self, reference: Index<T>) -> &mut T {
         &mut self.0[reference.index]
+    }
+
+    /// Get shared reference to element using raw index.
+    pub(crate) fn get_raw(&self, index: usize) -> Option<&T> {
+        self.0.get(index)
+    }
+
+    /// Get exclusive reference to element using raw index.
+    pub(crate) fn get_mut_raw(&mut self, index: usize) -> Option<&mut T> {
+        self.0.get_mut(index)
     }
 
     /// Get number of elements.
