@@ -1,7 +1,6 @@
 //! (Internal) Abstraction of LLVM bitcode.
 
 use alloc::collections::btree_map::BTreeMap;
-use alloc::collections::btree_set::BTreeSet;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
@@ -16,8 +15,6 @@ use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::instructions::instruction;
-
-use crate::internal_bitcode::health_check::CheckHealth;
 
 use crate::internal_bitcode::program_counter::ProgramCounter;
 
@@ -228,143 +225,6 @@ impl Bitcode {
             /* Otherwise, add to list of functions */
             self.functions.push(func.clone());
             self.declared_functions.push(func.clone());
-        }
-
-        Ok(())
-    }
-}
-
-impl CheckHealth for Bitcode {
-    fn check_health(&self) -> Result<(), error::ParserError> {
-        /* Check version */
-        if let Some(version) = self.version {
-            match version {
-                0 | 1 | 2 => { /* Nothing to do here! */ }
-                _ => {
-                    let error = error::ParserError::InvalidBitcodeVersion;
-                    log::error!("Health check of version failed: {}", error);
-                    return Err(error);
-                }
-            }
-        }
-
-        /* Check triple */
-        if let Some(triple) = &self.triple {
-            let mut identifiers = triple.split_terminator('-');
-
-            /* Check architecture */
-            match identifiers.next() {
-                Some(architecture) => {
-                    match architecture {
-                        "x86_64" => { /* Nothing to do here */ }
-                        _ => {
-                            let error = error::ParserError::InvalidBitcodeVersion;
-                            log::error!(
-                                "Health check of architecture (target triple) failed: {}",
-                                error
-                            );
-                            return Err(error);
-                        }
-                    }
-                }
-
-                None => {
-                    let error = error::ParserError::InvalidBitcodeVersion;
-                    log::error!(
-                        "Health check of architecture (target triple) failed: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            };
-
-            /* Check vendor */
-            match identifiers.next() {
-                Some(vendor) => {
-                    match vendor {
-                        "pc" => { /* Nothing to do here */ }
-                        _ => {
-                            let error = error::ParserError::InvalidBitcodeVersion;
-                            log::error!("Health check of vendor (target triple) failed: {}", error);
-                            return Err(error);
-                        }
-                    }
-                }
-
-                None => {
-                    let error = error::ParserError::InvalidBitcodeVersion;
-                    log::error!("Health check of vendor (target triple) failed: {}", error);
-                    return Err(error);
-                }
-            };
-
-            /* Check system */
-            match identifiers.next() {
-                Some(system) => {
-                    match system {
-                        "linux" => { /* Nothing to do here */ }
-                        _ => {
-                            let error = error::ParserError::InvalidBitcodeVersion;
-                            log::error!("Health check of system (target triple) failed: {}", error);
-                            return Err(error);
-                        }
-                    }
-                }
-
-                None => {
-                    let error = error::ParserError::InvalidBitcodeVersion;
-                    log::error!("Health check of system (target triple) failed: {}", error);
-                    return Err(error);
-                }
-            };
-
-            /* Check (optional) environment */
-            if let Some(environment) = identifiers.next() {
-                match environment {
-                    "gnu" => { /* Nothing to do here */ }
-                    _ => {
-                        let error = error::ParserError::InvalidBitcodeVersion;
-                        log::error!(
-                            "Health check of environment (target triple) failed: {}",
-                            error
-                        );
-                        return Err(error);
-                    }
-                }
-            };
-
-            /* Check types */
-            for ty in self.types.iter() {
-                match &*ty.as_ref() {
-                    ty::Type::Uninitialized => {
-                        let error = error::ParserError::UnknownType;
-                        log::error!("Health check of global variable failed: {}", error);
-                        return Err(error);
-                    }
-                    _ => { /* Nothing to do here! */ }
-                }
-            }
-
-            /* Check each global variable individually */
-            for global_variable in self.global_variables.iter() {
-                if let Err(error) = global_variable.as_ref().check_health() {
-                    log::error!("Health check of global variable failed: {}", error);
-                    return Err(error);
-                }
-            }
-
-            /* Check uniqueness of each global variable identifier */
-            let mut global_variable_name_set = BTreeSet::new();
-            for global_variable in self.global_variables.iter() {
-                if !global_variable_name_set.insert(global_variable.as_ref().identifier.clone()) {
-                    let error = error::ParserError::InvalidIdentifier;
-                    log::error!(
-                        "Health check of unique global-variable identifier failed: {}",
-                        error
-                    );
-                    return Err(error);
-                }
-            }
         }
 
         Ok(())

@@ -3,7 +3,6 @@
 use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::blocks::section_name;
-use crate::internal_bitcode::health_check::CheckHealth;
 use crate::internal_bitcode::operand;
 
 use alloc::string::String;
@@ -192,52 +191,6 @@ impl Hash for GlobalVariable {
 impl Display for GlobalVariable {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "@{}", self.identifier)
-    }
-}
-
-impl CheckHealth for GlobalVariable {
-    fn check_health(&self) -> Result<(), error::ParserError> {
-        /* Check identifier */
-        if self.identifier.is_empty() {
-            let error = error::ParserError::InvalidIdentifier;
-            log::error!(
-                "Health check of global variable identifier failed: {}",
-                error
-            );
-            return Err(error);
-        }
-
-        /* Check compatibility of ty and intializer */
-        if let Some(initializer) = &self.initializer {
-            if self.explicit_ty != initializer.as_ref().typed() {
-                let error = error::ParserError::NonCompatibleType;
-                log::error!(
-                    "Health check of global variable initializer failed: {} (Expected: {}, Got: {})",
-                    error,
-                    self.explicit_ty,
-                    initializer.as_ref().typed()
-                );
-                return Err(error);
-            }
-        }
-
-        /* Check ty */
-        match &*self.explicit_ty.as_ref() {
-            ty::Type::Float
-            | ty::Type::Double
-            | ty::Type::Integer { .. }
-            | ty::Type::Pointer { .. }
-            | ty::Type::OpaquePointer { .. }
-            | ty::Type::Array { .. }
-            | ty::Type::Struct { .. } => { /* Nothing to do here! */ }
-            _ => {
-                let error = error::ParserError::NonCompatibleType;
-                log::error!("Health check of global variable type failed: {}", error);
-                return Err(error);
-            }
-        }
-
-        Ok(())
     }
 }
 
