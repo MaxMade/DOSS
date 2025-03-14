@@ -1,6 +1,5 @@
 //! (Internal) LLVM Global Varible.
 
-use crate::internal_bitcode::bitcode::DumpIR;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
 use crate::internal_bitcode::blocks::section_name;
 use crate::internal_bitcode::operand;
@@ -71,53 +70,6 @@ pub struct GlobalVariable {
     pub preemption_specifier: Option<codes::preemption_specifier_code::PreemptionSpecifierCode>,
     /// Name of assocaited section.
     pub section_name: Option<section_name::SectionNameInternalRef>,
-}
-
-impl DumpIR for GlobalVariable {
-    fn dump_ir(&self, writer: &mut dyn core::fmt::Write) {
-        let ty = self.explicit_ty.clone();
-
-        write!(writer, "{} =", self).unwrap();
-
-        if !self.constant {
-            /* XXX */
-            if self.initializer.is_none() {
-                write!(writer, " {}", self.linkage).unwrap();
-            }
-
-            if let Some(preemption_specifier) = &self.preemption_specifier {
-                write!(writer, " {}", preemption_specifier).unwrap();
-            }
-
-            write!(writer, " global").unwrap();
-        } else {
-            /* XXX */
-            if self.initializer.is_none() {
-                write!(writer, " {}", self.linkage).unwrap();
-            }
-
-            write!(writer, " constant").unwrap();
-        }
-
-        if let Some(initializer) = &self.initializer {
-            write!(writer, " {} {}", ty, initializer).unwrap();
-        } else {
-            write!(writer, " {}", ty).unwrap();
-        }
-
-        write!(
-            writer,
-            ", align {}",
-            usize::max(self.alignment, ty.as_ref().alignment())
-        )
-        .unwrap();
-
-        if let Some(section_name) = &self.section_name {
-            write!(writer, ", section \"{}\"", section_name).unwrap();
-        }
-
-        writeln!(writer, "").unwrap();
-    }
 }
 
 impl GlobalVariable {
