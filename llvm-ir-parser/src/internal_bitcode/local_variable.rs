@@ -39,32 +39,6 @@ impl LocalVariable {
             attributes: Vec::new(),
         })
     }
-
-    /// Determine size of `LocalVariable`.
-    ///
-    /// # Panics
-    /// This function will invoke `Type::size()` to determine the size of the local variable which
-    /// may panics.
-    /// For more details, see [Type::size](crate::internal_bitcode::blocks::type::Type::size)).
-    pub fn size(&self) -> usize {
-        return self.ty.as_ref().size();
-    }
-
-    /// Determine alignment of `LocalVariable`.
-    ///
-    /// # Panics
-    /// This function will invoke `Type::alignment()` to determine the alignment of the local variable which
-    /// may panics.
-    /// For more details, see [Type::size](crate::internal_bitcode::blocks::type::Type::size)).
-    pub fn alignment(&self) -> usize {
-        for attribute in &self.attributes {
-            if let attribute::Attribute::Alignment { alignment } = attribute {
-                return *alignment;
-            }
-        }
-
-        return self.ty.as_ref().alignment();
-    }
 }
 
 impl InternalTyped for LocalVariable {
