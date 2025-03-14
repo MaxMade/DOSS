@@ -442,12 +442,15 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Constant>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Parse record code */
         let code = match record.values.get(0) {
             Some(code) => code,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to parse code of constant entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -456,6 +459,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse code of constant entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -463,6 +467,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of constant entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -475,6 +480,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse Settype of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -485,15 +491,17 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to parse Settype of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
 
-                let ty = match self.get_type(ty_idx) {
+                let ty = match self.get_type(&mut bitcode, ty_idx) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse code of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -510,6 +518,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -520,6 +529,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -530,6 +540,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -573,6 +584,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read Aggregate of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -582,6 +594,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read Aggregate of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -596,6 +609,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read CString of constant entry: {}", error);
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -610,6 +624,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse Aggregate of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -627,6 +642,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read CString of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -636,6 +652,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read CString of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -653,6 +670,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                         _ => {
                             let error = error::ParserError::InvalidRecordOperandType;
                             log::error!("Unable to read CString of constant entry: {}", error);
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -664,6 +682,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -690,6 +709,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to process cast opcode of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -700,6 +720,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to process cast opcode of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -708,6 +729,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     Ok(opcode) => opcode,
                     Err(error) => {
                         log::error!("Unable to process cast opcode of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -718,6 +740,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read cast type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -728,16 +751,18 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to process cast type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
 
                 /* XXX: Ignore encoded type and use SetType instead. */
-                let _ty = match self.get_type(ty) {
+                let _ty = match self.get_type(&mut bitcode, ty) {
                     Some(ty) => ty.clone(),
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to process cast type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -747,6 +772,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to process cast type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -757,6 +783,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to read cast operand of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -767,6 +794,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::InvalidRecordOperandType;
                         log::error!("Unable to read cast operand of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -797,13 +825,15 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
         };
         log::debug!("{}", constant);
         let constant = ConstantInternalRef::new(constant);
-        self.constants.push(constant.clone());
+
+        bitcode.constants.push(constant.clone());
 
         match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
             _ => self.add_constant(constant),
         }
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 
@@ -811,10 +841,13 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Constant>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         let code = match codes::constant_code::ConstantCode::try_from(record.code) {
             Ok(code) => code,
             Err(error) => {
                 log::error!("Unable to parse code of constant entry: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -828,6 +861,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -841,6 +875,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -856,6 +891,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::InvalidRecordOperandNumber;
                         log::error!("Unable to parse Float of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -867,6 +903,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -887,6 +924,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse Integer of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -903,6 +941,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read opcode of constant binary operation: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -914,6 +953,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to parse opcode of constant binary operation: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -927,6 +967,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read left source operand of constant binary operation: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -942,6 +983,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to read right source operand of constant binary operation: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -972,11 +1014,12 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process base type of getelementptr constant: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
 
-                let base_ty = match self.get_type(base_ty) {
+                let base_ty = match self.get_type(&mut bitcode, base_ty) {
                     Some(base_ty) => base_ty.clone(),
                     None => {
                         let error = error::ParserError::UnknownType;
@@ -984,6 +1027,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process ase type of getelementptr constant: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -997,12 +1041,13 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process source type of getelementptr constant: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
 
                 /* TODO: Do we need the source type here? */
-                let _src_ty = match self.get_type(src_ty) {
+                let _src_ty = match self.get_type(&mut bitcode, src_ty) {
                     Some(src_ty) => src_ty.clone(),
                     None => {
                         let error = error::ParserError::UnknownType;
@@ -1010,6 +1055,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process source type of getelementptr constant: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1022,6 +1068,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process source operand of getelementptr constant: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1048,6 +1095,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process destination type of getelementptr constant: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1075,6 +1123,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse Data of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1096,6 +1145,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                                             let error =
                                                 error::ParserError::InvalidRecordOperandNumber;
                                             log::error!("Unable to parse Data as Array of constant entry: {}", error);
+                                            self.bitcode = Some(bitcode);
                                             return Err(error);
                                         }
                                     };
@@ -1123,6 +1173,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     _ => {
                         let error = error::ParserError::NonCompatibleType;
                         log::error!("Unable to parse Data as Array of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1138,6 +1189,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse type of constant entry: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1153,15 +1205,17 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownOperand;
                         log::error!("Unable to parse type of Inlineasm: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
 
-                let ty = match self.get_type(ty) {
+                let ty = match self.get_type(&mut bitcode, ty) {
                     Some(ty) => ty,
                     None => {
                         let error = error::ParserError::UnknownType;
                         log::error!("Unable to parse type of Inlineasm: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1172,6 +1226,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownOperand;
                         log::error!("Unable to parse flags of Inlineasm: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1193,6 +1248,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to parse assembler string size of Inlineasm: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1205,6 +1261,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::UnknownOperand;
                             log::error!("Unable to parse character of assembler string within Inlineasm: {}", error);
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -1225,6 +1282,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to parse constraints string size of Inlineasm: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -1237,6 +1295,7 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
                         None => {
                             let error = error::ParserError::UnknownOperand;
                             log::error!("Unable to parse character of constraints string within Inlineasm: {}", error);
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -1262,13 +1321,15 @@ impl<'a> ProcessRecord<Constant> for bitcode_reader::BitcodeReader<'a> {
 
         log::debug!("{}", constant);
         let constant = ConstantInternalRef::new(constant);
-        self.constants.push(constant.clone());
+
+        bitcode.constants.push(constant.clone());
 
         match *constant.clone().as_ref() {
             Constant::SetType { .. } => { /* Nothing to do here */ }
             _ => self.add_constant(constant),
         }
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 

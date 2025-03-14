@@ -215,6 +215,8 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Call>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* TODO: Unknown record operand */
         let value = match record.operands.get(0) {
             Some(value) => *value,
@@ -224,6 +226,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process unknown record operand type of call: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -241,6 +244,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to process destination operand type of call: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -248,6 +252,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             Ok(call_markers) => call_markers,
             Err(error) => {
                 log::error!("Unable to process call marker of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -258,10 +263,11 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process function type of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
-        let func_type = match self.get_type(func_type) {
+        let func_type = match self.get_type(&mut bitcode, func_type) {
             Some(func_type) => reference::InternalReference::new(ty::Type::Pointer {
                 ty: func_type.clone(),
                 addr_space: 0,
@@ -269,6 +275,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to process function type of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -278,6 +285,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!("Unable to process function type of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -296,16 +304,18 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                 _ => {
                     let error = error::ParserError::NonCompatibleType;
                     log::error!("Unable to process function type of call: {}", error);
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
 
         /* Get surrounding function */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
                 log::error!("Unable to find invoking function of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -316,6 +326,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process function identifier of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -324,6 +335,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::UnknownOperand;
                 log::error!("Unable to process function identifier of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -336,6 +348,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         {
             /* Skip function if debugging is disabled! */
             if self.ignore_metadata {
+                self.bitcode = Some(bitcode);
                 return Ok(PhantomData::default());
             }
 
@@ -369,6 +382,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             if !found_llvm_dbg_declare {
                 /* Unkown LLVM intrinstic */
                 log::warn!("Unknown LLVM intrinstic");
+                self.bitcode = Some(bitcode);
                 return Ok(PhantomData::default());
             }
         } else {
@@ -381,6 +395,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     None => {
                         let error = error::ParserError::UnknownOperand;
                         log::error!("Unable to process parameters of call: {}", error);
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 }
@@ -391,6 +406,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         if !variadic && parameter_operands.len() != param_tys.len() {
             let error = error::ParserError::InvalidRecordOperandNumber;
             log::error!("Unable to parse all function parameter of call: {}", error);
+            self.bitcode = Some(bitcode);
             return Err(error);
         }
 
@@ -406,17 +422,21 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         {
             if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
                 if let constant::Constant::CeCast { .. } = &*constant.clone().as_ref() {
-                    let cast_instruction =
-                        match self.convert_implicit_cast(constant.clone(), parameter_ty.clone()) {
-                            Ok(cast_instruction) => cast_instruction,
-                            Err(error) => {
-                                log::error!(
+                    let cast_instruction = match self.convert_implicit_cast(
+                        &mut bitcode,
+                        constant.clone(),
+                        parameter_ty.clone(),
+                    ) {
+                        Ok(cast_instruction) => cast_instruction,
+                        Err(error) => {
+                            log::error!(
                                 "Unable to convert constant cast to explicit cast instruction: {}",
                                 error
                             );
-                                return Err(error);
-                            }
-                        };
+                            self.bitcode = Some(bitcode);
+                            return Err(error);
+                        }
+                    };
 
                     match &*cast_instruction.as_ref() {
                         instruction::Instruction::CastOp(cast_instruction) => {
@@ -438,13 +458,16 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         for parameter_operand in parameter_operands.iter_mut() {
             if let operand::Operand::Constant(constant) = &*parameter_operand.clone().as_ref() {
                 if let constant::Constant::CeInboundsGep { .. } = &*constant.clone().as_ref() {
-                    let gep_instruction = match self.convert_implicit_gep(constant.clone()) {
+                    let gep_instruction = match self
+                        .convert_implicit_gep(&mut bitcode, constant.clone())
+                    {
                         Ok(gep_instruction) => gep_instruction,
                         Err(error) => {
                             log::error!(
                                     "Unable to convert constant inbounds getelementptr to explicit getelementptr instruction: {}",
                                     error
                                 );
+                            self.bitcode = Some(bitcode);
                             return Err(error);
                         }
                     };
@@ -473,6 +496,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                     parameter_operand.as_ref().typed(),
                     parameter_ty
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         }
@@ -494,6 +518,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to allocate (destination) local variable of call: {}",
                             error
                         );
+                        self.bitcode = Some(bitcode);
                         return Err(error);
                     }
                 };
@@ -505,6 +530,7 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!("Unable to process destination type of call: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -522,9 +548,10 @@ impl<'a> ProcessRecord<Call> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", call);
 
         let call = instruction::InstructionInternalRef::new(call);
-        self.instructions.push(call.clone());
+        bitcode.instructions.push(call.clone());
         function.as_mut().add_instruction(call);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

@@ -171,12 +171,15 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<ICmp>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Parse left_src_operand */
         let left_src_operand_idx = match record.operands.get(0) {
             Some(left_src_operand_idx) => *left_src_operand_idx,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process left source operand of icmp: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -187,6 +190,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process left source operand of icmp: {}", error);
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
@@ -197,6 +201,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process right source operand of icmp: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -207,6 +212,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process right source operand of icmp: {}", error);
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
@@ -220,7 +226,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         //         left_src_operand.as_ref().typed(),
         //         right_src_operand.as_ref().typed()
         //     );
-        //     return Err(error);
+        //     self.bitcode = Some(bitcode); return Err(error);
         // }
         // match &*left_src_operand.as_ref().typed().as_ref() {
         //     ty::Type::Integer { width: _ } => { /* Nothing to do here. */ }
@@ -232,7 +238,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         //     _ => {
         //         let error = error::ParserError::NonCompatibleType;
         //         log::error!("Unable to process source operands of icmp: {} (Expected: Integer/Pointer/Vector, Got: {})", error, left_src_operand.as_ref().typed());
-        //         return Err(error);
+        //         self.bitcode = Some(bitcode); return Err(error);
         //     }
         // }
 
@@ -242,6 +248,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process right source operand of icmp: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -249,6 +256,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
             Ok(kind) => kind,
             Err(error) => {
                 log::error!("Unable to process predicate kind of icmp: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -270,12 +278,13 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
                     code: kind as usize,
                 };
                 log::error!("Unable to process predicate kind of icmp: {}", error);
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         }
 
         /* Allocate new (destination) local variable */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -283,6 +292,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of load: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -297,6 +307,7 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of icmp: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -314,9 +325,10 @@ impl<'a> ProcessRecord<ICmp> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", icmp);
 
         let icmp = instruction::InstructionInternalRef::new(icmp);
-        self.instructions.push(icmp.clone());
+        bitcode.instructions.push(icmp.clone());
         function.as_mut().add_instruction(icmp);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

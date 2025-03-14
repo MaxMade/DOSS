@@ -14,6 +14,7 @@ use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::r#type as ty;
+use crate::internal_bitcode::blocks::section_name;
 use crate::internal_bitcode::instructions::instruction;
 
 use crate::internal_bitcode::program_counter::ProgramCounter;
@@ -85,6 +86,36 @@ pub struct Bitcode {
     ///
     /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
     pub comdats: Vec<comdat::ComdatInternalRef>,
+    /// Section names.
+    ///
+    /// See [SectionName](crate::internal_bitcode::blocks::section_name::SectionName).
+    pub section_names: Vec<section_name::SectionNameInternalRef>,
+}
+
+impl Bitcode {
+    /// Create empty [`Bitcode`] instance.
+    pub const fn new() -> Self {
+        Self {
+            producer: String::new(),
+            epoch: None,
+            version: None,
+            triple: None,
+            data_layout: None,
+            source_filename: None,
+            vstoffset: None,
+            assembler: Vec::new(),
+            types: Vec::new(),
+            global_variables: Vec::new(),
+            functions: Vec::new(),
+            declared_functions: Vec::new(),
+            instructions: Vec::new(),
+            constants: Vec::new(),
+            metadata: Vec::new(),
+            named_metadata: BTreeMap::new(),
+            comdats: Vec::new(),
+            section_names: Vec::new(),
+        }
+    }
 }
 
 /// Trait for outputting **valid** LLVM IR assembler.

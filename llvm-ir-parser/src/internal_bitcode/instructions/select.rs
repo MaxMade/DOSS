@@ -168,6 +168,8 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         &mut self,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Select>, error::ParserError> {
+        let mut bitcode = self.bitcode.take().unwrap();
+
         /* Operand 0: True operand */
         let true_operand = match record.operands.get(0) {
             Some(true_operand) => *true_operand,
@@ -177,6 +179,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse true operand of select instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -189,6 +192,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse true oeprand of select instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -202,6 +206,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse false operand of select instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -215,6 +220,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse false oeprand of select instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -228,6 +234,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse condition operand of select instruction: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -241,12 +248,13 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to parse condition oeprand of select instruction: {}",
                         error
                     );
+                    self.bitcode = Some(bitcode);
                     return Err(error);
                 }
             };
 
         /* Allocate new (destination) local variable */
-        let function = match self.functions.get(self.current_function_idx) {
+        let function = match bitcode.functions.get(self.current_function_idx) {
             Some(function) => function.clone(),
             None => {
                 let error = error::ParserError::UnknownFunction;
@@ -254,6 +262,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of load: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -268,6 +277,7 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of icmp: {}",
                     error
                 );
+                self.bitcode = Some(bitcode);
                 return Err(error);
             }
         };
@@ -285,9 +295,10 @@ impl<'a> ProcessRecord<Select> for bitcode_reader::BitcodeReader<'a> {
         log::debug!("{}", select);
 
         let select = instruction::InstructionInternalRef::new(select);
-        self.instructions.push(select.clone());
+        bitcode.instructions.push(select.clone());
         function.as_mut().add_instruction(select);
 
+        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

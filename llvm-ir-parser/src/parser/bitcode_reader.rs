@@ -6,25 +6,19 @@ use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::marker::PhantomData;
-use core::mem;
 
 use crate::bitcode;
 use crate::error;
-use crate::internal_bitcode;
 use crate::internal_bitcode::abbreviation_definition;
-use crate::internal_bitcode::blocks::asm;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::attribute;
 use crate::internal_bitcode::blocks::block_info;
-use crate::internal_bitcode::blocks::comdat;
 use crate::internal_bitcode::blocks::constant;
-use crate::internal_bitcode::blocks::function;
-use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::identification;
 use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::module;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::blocks::r#type::InternalTyped;
-use crate::internal_bitcode::blocks::section_name;
 use crate::internal_bitcode::blocks::strtab;
 use crate::internal_bitcode::instructions::cast_op;
 use crate::internal_bitcode::instructions::gep;
@@ -57,83 +51,17 @@ pub struct BitcodeReader<'a> {
     /// Underlying bit reader.
     bitreader: bit_reader::BitReader<'a>,
 
-    /// Producer of bitcode file.
-    ///
-    /// See [IdentificationCode](crate::parser::codes::identification_code::IdentificationCode).
-    pub producer: String,
-    /// Epoch.
-    ///
-    /// See [IdentificationCode](crate::parser::codes::identification_code::IdentificationCode).
-    pub epoch: Option<usize>,
-    /// Format version.
-    ///
-    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode) and [MODULE_CODE_VERSION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-version-record).
-    pub version: Option<usize>,
-    /// Target triple specification string.
-    ///
-    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
-    pub triple: Option<String>,
-    /// Target datalayout specification string.
-    ///
-    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode) and [MODULE_CODE_TRIPLE Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-triple-record).
-    pub data_layout: Option<String>,
-    /// Source filename.
-    ///
-    /// See [ModuleCode](crate::parser::codes::module_code::ModuleCode).
-    pub source_filename: Option<String>,
-    // TODO: Add documentation for Bitcode::vstoffset.
-    #[allow(missing_docs)]
-    pub vstoffset: Option<usize>,
-    /// List of module assmbler statements.
-    pub assembler: Vec<asm::Asm>,
-    /// Type table.
-    ///
-    /// See [TypeCode](crate::parser::codes::type_code::TypeCode) and [TYPE_BLOCK Contents](https://www.llvm.org/docs/BitCodeFormat.html#type-block-contents).
-    pub types: Vec<ty::TypeInternalRef>,
-    /// List of global variables.
-    ///
-    /// See [GlobalVariable](crate::internal_bitcode::blocks::global_variable::GlobalVariable) and
-    /// [MODULE_CODE_GLOBALVAR Record](https://www.llvm.org/docs/BitCodeFormat.html#id43).
-    pub global_variables: Vec<global_variable::GlobalVariableInternalRef>,
-    /// List of functions.
-    ///
-    /// See [Function](crate::internal_bitcode::blocks::function::Function) and
-    /// [MODULE_CODE_FUNCTION Record](https://www.llvm.org/docs/BitCodeFormat.html#module-code-function-record).
-    pub functions: Vec<function::FunctionInternalRef>,
-    /// List of functions including plain declarations.
-    ///
-    /// See [Function](crate::internal_bitcode::blocks::function::Function) and
-    pub declared_functions: Vec<function::FunctionInternalRef>,
-    /// Instruction sequence.
-    pub instructions: Vec<instruction::InstructionInternalRef>,
-    /// Instruction sequence.
-    pub constants: Vec<constant::ConstantInternalRef>,
+    pub(crate) bitcode: Option<Bitcode>,
+
     /// String Table.
     ///
     /// See [Strtab](crate::internal_bitcode::blocks::strtab::Strtab) and [STRTAB_BLOCK
     /// Contents](https://www.llvm.org/docs/BitCodeFormat.html#strtab-block-contents).
-    pub strtab: Vec<String>,
+    pub(crate) strtab: Vec<String>,
     /// Symbol Table.
     ///
     /// See [Symtab](crate::internal_bitcode::blocks::symtab::Symtab).
-    pub symtab: Vec<String>,
-    /// Metadata Tablw.
-    ///
-    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    pub metadata: Vec<metadata::MetadataInternalRef>,
-    /// Named Metadata Table.
-    ///
-    /// See [Metadata](crate::internal_bitcode::blocks::metadata::Metadata).
-    pub named_metadata: BTreeMap<String, metadata::MetadataInternalRef>,
-    /// Comdat Entries
-    ///
-    /// See [Comdats](https://llvm.org/docs/LangRef.html#comdats).
-    pub comdats: Vec<comdat::ComdatInternalRef>,
-    /// Section names.
-    ///
-    /// See [SectionName](crate::internal_bitcode::blocks::section_name::SectionName).
-    pub section_names: Vec<section_name::SectionNameInternalRef>,
-
+    pub(crate) symtab: Vec<String>,
     /// Operands Stack.
     ///
     /// See [Operand](crate::internal_bitcode::operand::Operand).
@@ -284,26 +212,7 @@ impl<'a> BitcodeReader<'a> {
         BitcodeReader {
             bitreader,
 
-            producer: String::new(),
-            epoch: None,
-            version: None,
-            triple: None,
-            data_layout: None,
-            source_filename: None,
-            vstoffset: None,
-            assembler: vec![],
-            types: vec![],
-            global_variables: vec![],
-            functions: vec![],
-            declared_functions: vec![],
-            instructions: vec![],
-            constants: vec![],
-            strtab: vec![],
-            symtab: vec![],
-            metadata: vec![],
-            named_metadata: BTreeMap::new(),
-            comdats: vec![],
-            section_names: vec![],
+            bitcode: Some(Bitcode::new()),
 
             ignore_metadata,
 
@@ -327,6 +236,8 @@ impl<'a> BitcodeReader<'a> {
             current_metadata_idx: 0,
             current_metadata_name: None,
             current_debug_loc: None,
+            strtab: Vec::new(),
+            symtab: Vec::new(),
         }
     }
 
@@ -502,52 +413,14 @@ impl<'a> BitcodeReader<'a> {
             return Err(error);
         }
 
+        /* Take Bitcode from parser */
+        let mut bitcode = self.bitcode.take().unwrap();
+
+        /* Add remaining metadata entries */
         while let Some(metadata) = self.current_metadata.pop() {
-            self.metadata.push(metadata);
+            bitcode.metadata.push(metadata);
         }
-        self.metadata.reverse();
-
-        /* Create Bitcode from parser */
-        let mut bitcode = internal_bitcode::bitcode::Bitcode {
-            producer: String::new(),
-            epoch: None,
-            version: None,
-            triple: None,
-            data_layout: None,
-            source_filename: None,
-            vstoffset: None,
-            assembler: Vec::new(),
-            types: Vec::new(),
-            global_variables: Vec::new(),
-            functions: Vec::new(),
-            declared_functions: Vec::new(),
-            instructions: Vec::new(),
-            constants: Vec::new(),
-            metadata: Vec::new(),
-            named_metadata: BTreeMap::new(),
-            comdats: Vec::new(),
-        };
-
-        mem::swap(&mut bitcode.producer, &mut self.producer);
-        mem::swap(&mut bitcode.epoch, &mut self.epoch);
-        mem::swap(&mut bitcode.version, &mut self.version);
-        mem::swap(&mut bitcode.triple, &mut self.triple);
-        mem::swap(&mut bitcode.data_layout, &mut self.data_layout);
-        mem::swap(&mut bitcode.source_filename, &mut self.source_filename);
-        mem::swap(&mut bitcode.vstoffset, &mut self.vstoffset);
-        mem::swap(&mut bitcode.assembler, &mut self.assembler);
-        mem::swap(&mut bitcode.types, &mut self.types);
-        mem::swap(&mut bitcode.global_variables, &mut self.global_variables);
-        mem::swap(&mut bitcode.functions, &mut self.functions);
-        mem::swap(
-            &mut bitcode.declared_functions,
-            &mut self.declared_functions,
-        );
-        mem::swap(&mut bitcode.instructions, &mut self.instructions);
-        mem::swap(&mut bitcode.constants, &mut self.constants);
-        mem::swap(&mut bitcode.metadata, &mut self.metadata);
-        mem::swap(&mut bitcode.named_metadata, &mut self.named_metadata);
-        mem::swap(&mut bitcode.comdats, &mut self.comdats);
+        bitcode.metadata.reverse();
 
         /* TODO: Perform cleanup */
 
@@ -569,14 +442,16 @@ impl<'a> BitcodeReader<'a> {
     /// * Update basic block IDs
     /// * Resolve identifier names
     fn sanitize(&mut self) -> Result<(), error::ParserError> {
+        let bitcode = self.bitcode.as_mut().unwrap();
+
         /* Preprocess all basic blocks: Remove empty basic blocks */
-        for mut function in self.functions.iter().map(|e| e.as_mut()) {
+        for mut function in bitcode.functions.iter().map(|e| e.as_mut()) {
             function
                 .basic_blocks
                 .retain(|e| e.as_ref().instructions.len() != 0);
         }
 
-        for function in self.functions.iter().map(|e| e.as_ref()) {
+        for function in bitcode.functions.iter().map(|e| e.as_ref()) {
             /* Initialize map for lookup */
             let mut translation_map = BTreeMap::new();
             for instruction in function.instructions.iter().map(|e| e.as_ref()) {
@@ -674,7 +549,7 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Allocate unique local identifier for lables */
-        for function in self.functions.iter().map(|e| e.as_ref()) {
+        for function in bitcode.functions.iter().map(|e| e.as_ref()) {
             let mut local_identifier_cnt = function.parameters.len();
 
             /* Update local variables and create map for old to new basic block ID */
@@ -743,7 +618,7 @@ impl<'a> BitcodeReader<'a> {
         }
 
         /* Update names */
-        for mut function in self.declared_functions.iter().map(|e| e.as_mut()) {
+        for mut function in bitcode.declared_functions.iter().map(|e| e.as_mut()) {
             let identifier = match self
                 .strtab
                 .last()
@@ -761,7 +636,7 @@ impl<'a> BitcodeReader<'a> {
             function.set_identifier(identifier.to_string());
         }
 
-        for mut global_variable in self.global_variables.iter().map(|e| e.as_mut()) {
+        for mut global_variable in bitcode.global_variables.iter().map(|e| e.as_mut()) {
             let identifier = match self.strtab.last().unwrap().get(
                 global_variable.strtab_offset
                     ..global_variable.strtab_offset + global_variable.strtab_size,
@@ -777,7 +652,7 @@ impl<'a> BitcodeReader<'a> {
             global_variable.set_identifier(identifier.to_string());
         }
 
-        for mut comdat in self.comdats.iter().map(|e| e.as_mut()) {
+        for mut comdat in bitcode.comdats.iter().map(|e| e.as_mut()) {
             let name = match self
                 .strtab
                 .last()
@@ -1018,6 +893,8 @@ impl<'a> BitcodeReader<'a> {
     ///
     /// See [END_BLOCK Encoding](https://www.llvm.org/docs/BitCodeFormat.html#end-block-encoding).
     fn process_end_block(&mut self) -> Result<(), error::ParserError> {
+        let bitcode = self.bitcode.as_mut().unwrap();
+
         /* Update internals */
         if self.abbreviation_id_width_stack.pop().is_none() {
             let error = error::ParserError::UnexpectedEndBlock;
@@ -1068,7 +945,7 @@ impl<'a> BitcodeReader<'a> {
             /* Pop old metadata from global metadata stack */
             let old_metadata_len = self.metadata_len_stack.pop().unwrap();
             while self.current_metadata.len() > old_metadata_len {
-                self.metadata.push(self.current_metadata.pop().unwrap());
+                bitcode.metadata.push(self.current_metadata.pop().unwrap());
             }
             self.current_metadata_idx = self.current_metadata.len();
         }
@@ -1291,6 +1168,7 @@ impl<'a> BitcodeReader<'a> {
     /// [Constant::CeCast](crate::internal_bitcode::blocks::constant::Constant::CeCast).
     pub(crate) fn convert_implicit_cast(
         &mut self,
+        bitcode: &mut Bitcode,
         implicit_cast: constant::ConstantInternalRef,
         dst_ty: ty::TypeInternalRef,
     ) -> Result<instruction::InstructionInternalRef, error::ParserError> {
@@ -1301,7 +1179,7 @@ impl<'a> BitcodeReader<'a> {
         } = &*implicit_cast.as_ref()
         {
             /* Allocate new (destination) local variable */
-            let function = match self.functions.get(self.current_function_idx) {
+            let function = match bitcode.functions.get(self.current_function_idx) {
                 Some(function) => function.clone(),
                 None => {
                     let error = error::ParserError::UnknownFunction;
@@ -1350,7 +1228,7 @@ impl<'a> BitcodeReader<'a> {
             log::trace!("{}", cast_op);
 
             let cast = instruction::InstructionInternalRef::new(cast_op);
-            self.instructions.push(cast.clone());
+            bitcode.instructions.push(cast.clone());
             function.as_mut().add_instruction(cast.clone());
             return Ok(cast);
         }
@@ -1373,6 +1251,7 @@ impl<'a> BitcodeReader<'a> {
     /// [Constant::CeInboundsGep](crate::internal_bitcode::blocks::constant::Constant::CeInboundsGep).
     pub(crate) fn convert_implicit_gep(
         &mut self,
+        bitcode: &mut Bitcode,
         implicit_gep: constant::ConstantInternalRef,
     ) -> Result<instruction::InstructionInternalRef, error::ParserError> {
         if let constant::Constant::CeInboundsGep {
@@ -1383,7 +1262,7 @@ impl<'a> BitcodeReader<'a> {
         } = &*implicit_gep.as_ref()
         {
             /* Allocate new (destination) local variable */
-            let function = match self.functions.get(self.current_function_idx) {
+            let function = match bitcode.functions.get(self.current_function_idx) {
                 Some(function) => function.clone(),
                 None => {
                     let error = error::ParserError::UnknownFunction;
@@ -1420,7 +1299,7 @@ impl<'a> BitcodeReader<'a> {
             log::trace!("{}", gep);
 
             let gep = instruction::InstructionInternalRef::new(gep);
-            self.instructions.push(gep.clone());
+            bitcode.instructions.push(gep.clone());
             function.as_mut().add_instruction(gep.clone());
             return Ok(gep);
         }
