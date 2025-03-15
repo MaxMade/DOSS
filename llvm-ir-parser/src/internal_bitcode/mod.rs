@@ -4,7 +4,7 @@ pub mod abbreviation_definition;
 pub mod basic_block;
 pub mod bitcode;
 pub mod blocks;
-pub mod index;
+pub mod storage;
 pub mod instructions;
 pub mod local_variable;
 pub mod operand;

@@ -1,4 +1,4 @@
-//! Index-based Element Store
+//! Index-based Element Storage
 
 use core::fmt::Debug;
 use core::fmt::Display;
@@ -8,7 +8,7 @@ use core::slice::IterMut;
 
 use alloc::vec::Vec;
 
-/// Reference to element of type `T` belonging to [`Store<T>`]
+/// Index to element of type `T` belonging to [`Storage<T>`]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Index<T> {
     index: usize,
@@ -19,7 +19,7 @@ impl<T> Index<T> {
     /// Create [`Index`] from raw value.
     ///
     /// # Safety
-    /// `index` must refer to a valid index within the associated [`Store`]. Thus, it is the
+    /// `index` must refer to a valid index within the associated [`Storage`]. Thus, it is the
     /// reposibility of programmer to ensure this property.
     pub unsafe fn from_raw(index: usize) -> Self {
         Self {
@@ -42,11 +42,11 @@ impl<T> Display for Index<T> {
 }
 
 /// Container of all [`Index`]s for type `T`.
-pub struct Store<T>(Vec<T>);
+pub struct Storage<T>(Vec<T>);
 
-impl<T> Store<T> {
-    /// Create a new [`Store`] container.
-    pub const fn new() -> Store<T> {
+impl<T> Storage<T> {
+    /// Create a new [`Storage`] container.
+    pub const fn new() -> Storage<T> {
         Self(Vec::new())
     }
 
@@ -126,7 +126,7 @@ impl<T> Store<T> {
     }
 }
 
-impl<T> core::ops::Index<Index<T>> for Store<T> {
+impl<T> core::ops::Index<Index<T>> for Storage<T> {
     type Output = T;
 
     fn index(&self, reference: Index<T>) -> &Self::Output {
@@ -134,13 +134,13 @@ impl<T> core::ops::Index<Index<T>> for Store<T> {
     }
 }
 
-impl<T> core::ops::IndexMut<Index<T>> for Store<T> {
+impl<T> core::ops::IndexMut<Index<T>> for Storage<T> {
     fn index_mut(&mut self, reference: Index<T>) -> &mut Self::Output {
         &mut self.0[reference.index]
     }
 }
 
-impl<T: Debug> Debug for Store<T> {
+impl<T: Debug> Debug for Storage<T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let len = self.num_elements();
         write!(f, "[")?;
@@ -154,7 +154,7 @@ impl<T: Debug> Debug for Store<T> {
     }
 }
 
-impl<T: Display> Display for Store<T> {
+impl<T: Display> Display for Storage<T> {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         let len = self.num_elements();
         write!(f, "[")?;
