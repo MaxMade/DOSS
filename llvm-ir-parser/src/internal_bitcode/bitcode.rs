@@ -13,10 +13,12 @@ use crate::internal_bitcode::blocks::function;
 use crate::internal_bitcode::blocks::global_variable;
 use crate::internal_bitcode::blocks::metadata;
 use crate::internal_bitcode::blocks::r#type as ty;
-use crate::internal_bitcode::blocks::section_name;
+use crate::internal_bitcode::blocks::section_name::SectionName;
 use crate::internal_bitcode::instructions::instruction;
 
 use crate::internal_bitcode::program_counter::ProgramCounter;
+
+use super::storage::Storage;
 
 /// 'Rusty' Abstraction of LLVM bitcode.
 #[derive(Debug)]
@@ -87,8 +89,8 @@ pub struct Bitcode {
     pub comdats: Vec<comdat::ComdatInternalRef>,
     /// Section names.
     ///
-    /// See [SectionName](crate::internal_bitcode::blocks::section_name::SectionName).
-    pub section_names: Vec<section_name::SectionNameInternalRef>,
+    /// See [SectionName].
+    pub section_names: Storage<SectionName>,
 }
 
 impl Bitcode {
@@ -112,7 +114,7 @@ impl Bitcode {
             metadata: Vec::new(),
             named_metadata: BTreeMap::new(),
             comdats: Vec::new(),
-            section_names: Vec::new(),
+            section_names: Storage::new(),
         }
     }
 }

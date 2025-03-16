@@ -5,6 +5,7 @@ use crate::bitcode::basic_block::BasicBlockRef;
 use crate::bitcode::reference::Reference;
 
 use crate::internal_bitcode::basic_block::BasicBlockInternalRef;
+use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::resolve::resolver::BitcodeResolver;
 
 use crate::resolve::resolver::LookupWrapper;
@@ -12,6 +13,7 @@ use crate::resolve::resolver::LookupWrapper;
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_basic_blocks(
         &mut self,
+        internal_bitcode: &InternalBitcode,
         internal_reference: BasicBlockInternalRef,
     ) -> BasicBlockRef {
         log::trace!(
@@ -33,7 +35,7 @@ impl BitcodeResolver {
                 .instructions
                 .iter()
                 .cloned()
-                .map(|instruction| self.resolve_instruction(instruction))
+                .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
                 .collect(),
             predecessors: internal_reference.as_ref().predecessors.clone(),
             successors: internal_reference.as_ref().successors.clone(),
