@@ -11,6 +11,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
 use crate::internal_bitcode::record;
@@ -201,10 +202,9 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
     /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Br>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Check for conditional/unconditional br instruction. */
         if record.operands.len() == 1 {
             let dst = match record.operands.get(0) {
@@ -215,7 +215,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                         "Unable to process destination basic block ID of br instruction: {}",
                         error
                     );
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -241,7 +241,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::UnknownFunction;
                     log::error!("Unable to identify surrounding function of br: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -250,7 +250,6 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             bitcode.instructions.push(br.clone());
             function.as_mut().add_instruction(br);
 
-            self.bitcode = Some(bitcode);
             return Ok(PhantomData::default());
         } else if record.operands.len() == 3 {
             let if_true_dst = match record.operands.get(0) {
@@ -258,7 +257,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!("Unable to process destination basic block ID (true branch) of br instruction: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -268,7 +267,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!("Unable to process destination basic block ID (false branch) of br instruction: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -278,7 +277,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::InvalidRecordOperandNumber;
                     log::error!("Unable to process condition operand of br: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -287,7 +286,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::UnknownOperand;
                     log::error!("Unable to process condition operand type of br: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -313,7 +312,7 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
                 None => {
                     let error = error::ParserError::UnknownFunction;
                     log::error!("Unable to identify surrounding function of br: {}", error);
-                    self.bitcode = Some(bitcode);
+
                     return Err(error);
                 }
             };
@@ -322,13 +321,12 @@ impl<'a> ProcessRecord<Br> for bitcode_reader::BitcodeReader<'a> {
             bitcode.instructions.push(br.clone());
             function.as_mut().add_instruction(br);
 
-            self.bitcode = Some(bitcode);
             return Ok(PhantomData::default());
         }
 
         let error = error::ParserError::InvalidRecordOperandNumber;
         log::error!("Unable to process br instruction: {}", error);
-        self.bitcode = Some(bitcode);
+
         return Err(error);
     }
 }

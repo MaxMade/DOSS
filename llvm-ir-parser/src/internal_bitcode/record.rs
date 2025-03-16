@@ -9,6 +9,8 @@ use crate::error;
 use crate::internal_bitcode;
 use crate::parser;
 
+use super::bitcode::Bitcode;
+
 /// Abbreviated Record.
 ///
 /// An abbreviated record is an abbreviation ID followed by a set of fields that are encoded according to a [AbbreviationDefinition](crate::internal_bitcode::abbreviation_definition::AbbreviationDefinition).
@@ -474,10 +476,14 @@ pub trait ProcessRecord<T> {
     /// on the provided record.
     ///
     /// * `record`: Generic record.
-    fn process_record(&mut self, record: Record) -> Result<PhantomData<T>, error::ParserError> {
+    fn process_record(
+        &mut self,
+        bitcode: &mut Bitcode,
+        record: Record,
+    ) -> Result<PhantomData<T>, error::ParserError> {
         match record {
-            Record::AbbreviatedRecord(record) => self.process_abbrev_record(record),
-            Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(record),
+            Record::AbbreviatedRecord(record) => self.process_abbrev_record(bitcode, record),
+            Record::UnabbreviatedRecord(record) => self.process_unabbrev_record(bitcode, record),
         }
     }
 
@@ -486,6 +492,7 @@ pub trait ProcessRecord<T> {
     /// * `record`: Abbreviated record.
     fn process_abbrev_record(
         &mut self,
+        _: &mut Bitcode,
         record: AbbreviatedRecord,
     ) -> Result<PhantomData<T>, error::ParserError> {
         todo!("TODO: Implement {}::process_abbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());
@@ -496,6 +503,7 @@ pub trait ProcessRecord<T> {
     /// * `record`: Unabbreviated record.
     fn process_unabbrev_record(
         &mut self,
+        _: &mut Bitcode,
         record: UnabbreviatedRecord,
     ) -> Result<PhantomData<T>, error::ParserError> {
         todo!("TODO: Implement {}::process_unabbrev_record({}) -> Result<PhantomData<{}>, error::JitError>", type_name::<Self>(), record, type_name::<T>());

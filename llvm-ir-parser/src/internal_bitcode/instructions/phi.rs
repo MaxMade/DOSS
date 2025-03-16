@@ -16,6 +16,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::record;
@@ -168,21 +169,20 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
     /// * [NonCompatibleType](crate::error::ParserError::NonCompatibleType)
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Phi>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Parse destintation type */
         let dst_type = match record.operands.get(0) {
             Some(dst_type) => *dst_type,
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to process destination type of phi: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
-        let dst_type = match self.get_type(&mut bitcode, dst_type) {
+        let dst_type = match self.get_type(bitcode, dst_type) {
             Some(dst_type) => ty::TypeInternalRef::new(ty::Type::Pointer {
                 ty: dst_type.clone(),
                 addr_space: 0,
@@ -190,7 +190,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::UnknownType;
                 log::error!("Unable to process destination type of phi: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -200,7 +200,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::NonCompatibleType;
                 log::error!("Unable to process destination type of phi: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -226,7 +226,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                             "Unable to process source operand/basic blocks of phi pairwise: {}",
                             error
                         );
-                        self.bitcode = Some(bitcode);
+
                         return Err(error);
                     }
                 };
@@ -247,7 +247,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                 "Unable to process source operand/basic blocks of phi pairwise: {}",
                 error
             );
-            self.bitcode = Some(bitcode);
+
             return Err(error);
         }
 
@@ -263,7 +263,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of phi: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -275,7 +275,7 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of phi: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -299,7 +299,6 @@ impl<'a> ProcessRecord<Phi> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(phi.clone());
         function.as_mut().add_instruction(phi);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

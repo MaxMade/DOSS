@@ -13,6 +13,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::r#type as ty;
 use crate::internal_bitcode::instructions::instruction;
 use crate::internal_bitcode::operand;
@@ -211,10 +212,9 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record.
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<CastOp>, error::ParserError> {
-        let mut bitcode = self.bitcode.take().unwrap();
-
         /* Parse source operand */
         let src_operand = match record.values.get(1) {
             Some(src_operand) => src_operand,
@@ -224,7 +224,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse source operand of cast instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -238,7 +238,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse source operand of cast instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -251,7 +251,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse source operand of cast instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -267,7 +267,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse destination type of cast instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -281,12 +281,12 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse destination type of cast instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
 
-        let dst_ty = match self.get_type(&mut bitcode, dst_ty) {
+        let dst_ty = match self.get_type(bitcode, dst_ty) {
             Some(dst_ty) => dst_ty.clone(),
             None => {
                 let error = error::ParserError::UnknownType;
@@ -294,7 +294,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to parse destination type of cast instruction: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -305,7 +305,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             None => {
                 let error = error::ParserError::InvalidRecordOperandNumber;
                 log::error!("Unable to parse opcode of cast instruction: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -316,7 +316,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             _ => {
                 let error = error::ParserError::InvalidRecordOperandType;
                 log::error!("Unable to parse opcode of cast instruction: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -325,7 +325,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
             Ok(opcode) => opcode,
             Err(error) => {
                 log::error!("Unable to parse opcode of cast instruction: {}", error);
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -347,7 +347,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of cast: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -359,7 +359,7 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
                     "Unable to allocate local variable for result of cast: {}",
                     error
                 );
-                self.bitcode = Some(bitcode);
+
                 return Err(error);
             }
         };
@@ -381,7 +381,6 @@ impl<'a> ProcessRecord<CastOp> for bitcode_reader::BitcodeReader<'a> {
         bitcode.instructions.push(cast.clone());
         function.as_mut().add_instruction(cast);
 
-        self.bitcode = Some(bitcode);
         return Ok(PhantomData::default());
     }
 }

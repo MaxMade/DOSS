@@ -4,6 +4,7 @@ use core::fmt::Display;
 use core::marker::PhantomData;
 
 use crate::error;
+use crate::internal_bitcode::bitcode::Bitcode;
 use crate::internal_bitcode::blocks::metadata::DebugInformation;
 use crate::internal_bitcode::blocks::metadata::MetadataInternalRef;
 use crate::internal_bitcode::instructions::alloca;
@@ -375,6 +376,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Abbreviated record.
     fn process_abbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::AbbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Instruction>, error::ParserError> {
         /* Parse record code */
@@ -405,7 +407,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
         match code {
             codes::opcode::FunctionCode::DeclareBlocks => {
                 let _: PhantomData<declare_blocks::DeclareBlocks> =
-                    match self.process_abbrev_record(record) {
+                    match self.process_abbrev_record(bitcode, record) {
                         Ok(declare_blocks) => declare_blocks,
                         Err(error) => {
                             log::error!("Unable to process DeclareBlocks instruction: {}", error);
@@ -414,22 +416,24 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                     };
             }
             codes::opcode::FunctionCode::InstBinop => {
-                let _: PhantomData<bin_op::BinOp> = match self.process_abbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process load instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<bin_op::BinOp> =
+                    match self.process_abbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process load instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstCast => {
-                let _: PhantomData<cast_op::CastOp> = match self.process_abbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process cast instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<cast_op::CastOp> =
+                    match self.process_abbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process cast instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstSelect => todo!("Implement InstSelect for {}", record),
             codes::opcode::FunctionCode::InstExtractElt => {
@@ -443,7 +447,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::opcode::FunctionCode::InstCmp => todo!("Implement InstCmp for {}", record),
             codes::opcode::FunctionCode::InstRet => {
-                let _: PhantomData<ret::Ret> = match self.process_abbrev_record(record) {
+                let _: PhantomData<ret::Ret> = match self.process_abbrev_record(bitcode, record) {
                     Ok(declare_blocks) => declare_blocks,
                     Err(error) => {
                         log::error!("Unable to process ret instruction: {}", error);
@@ -456,7 +460,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             codes::opcode::FunctionCode::InstInvoke => todo!("Implement InstInvoke for {}", record),
             codes::opcode::FunctionCode::InstUnreachable => {
                 let _: PhantomData<unreachable::Unreachable> =
-                    match self.process_abbrev_record(record) {
+                    match self.process_abbrev_record(bitcode, record) {
                         Ok(unreachable) => unreachable,
                         Err(error) => {
                             log::error!("Unable to process unreachable instruction: {}", error);
@@ -467,7 +471,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             codes::opcode::FunctionCode::InstPhi => todo!("Implement InstPhi for {}", record),
             codes::opcode::FunctionCode::InstAlloca => todo!("Implement InstAlloca for {}", record),
             codes::opcode::FunctionCode::InstLoad => {
-                let _: PhantomData<load::Load> = match self.process_abbrev_record(record) {
+                let _: PhantomData<load::Load> = match self.process_abbrev_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process load instruction: {}", error);
@@ -497,7 +501,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::opcode::FunctionCode::InstFence => {
                 let _: PhantomData<atomicfence::AtomicFence> =
-                    match self.process_abbrev_record(record) {
+                    match self.process_abbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process getelementptr instruction: {}", error);
@@ -510,7 +514,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                 todo!("Implement InstLoadAtomic for {}", record);
             }
             codes::opcode::FunctionCode::InstGep => {
-                let _: PhantomData<gep::Gep> = match self.process_abbrev_record(record) {
+                let _: PhantomData<gep::Gep> = match self.process_abbrev_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process getelementptr instruction: {}", error);
@@ -569,6 +573,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
     /// * `record`: Unabbreviated record.
     fn process_unabbrev_record(
         &mut self,
+        bitcode: &mut Bitcode,
         record: record::UnabbreviatedRecord,
     ) -> Result<core::marker::PhantomData<Instruction>, error::ParserError> {
         let code = match codes::opcode::FunctionCode::try_from(record.code) {
@@ -582,7 +587,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
         match code {
             codes::opcode::FunctionCode::DeclareBlocks => {
                 let _: PhantomData<declare_blocks::DeclareBlocks> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process declare_blocks instruction: {}", error);
@@ -605,7 +610,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             codes::opcode::FunctionCode::InstCmp => todo!("Implement InstCmp for {}", record),
             codes::opcode::FunctionCode::InstRet => todo!("Implement InstRet for {}", record),
             codes::opcode::FunctionCode::InstBr => {
-                let _: PhantomData<br::Br> = match self.process_unabbrev_record(record) {
+                let _: PhantomData<br::Br> = match self.process_unabbrev_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process br instruction: {}", error);
@@ -614,20 +619,21 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                 };
             }
             codes::opcode::FunctionCode::InstSwitch => {
-                let _: PhantomData<switch::Switch> = match self.process_unabbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process ret instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<switch::Switch> =
+                    match self.process_unabbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process ret instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstInvoke => todo!("Implement InstInvoke for {}", record),
             codes::opcode::FunctionCode::InstUnreachable => {
                 todo!("Implement InstUnreachable for {}", record);
             }
             codes::opcode::FunctionCode::InstPhi => {
-                let _: PhantomData<phi::Phi> = match self.process_unabbrev_record(record) {
+                let _: PhantomData<phi::Phi> = match self.process_unabbrev_record(bitcode, record) {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process phi instruction: {}", error);
@@ -636,19 +642,20 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                 };
             }
             codes::opcode::FunctionCode::InstAlloca => {
-                let _: PhantomData<alloca::Alloca> = match self.process_unabbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process alloca instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<alloca::Alloca> =
+                    match self.process_unabbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process alloca instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstLoad => todo!("Implement InstLoad for {}", record),
             codes::opcode::FunctionCode::InstVaarg => todo!("Implement InstVaarg for {}", record),
             codes::opcode::FunctionCode::InstExtractVal => {
                 let _: PhantomData<extract_val::ExtractValue> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process extractvalue instruction: {}", error);
@@ -660,7 +667,8 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                 todo!("Implement InstInsertVal for {}", record);
             }
             codes::opcode::FunctionCode::InstCmp2 => {
-                let _: PhantomData<icmp::ICmp> = match self.process_unabbrev_record(record) {
+                let _: PhantomData<icmp::ICmp> = match self.process_unabbrev_record(bitcode, record)
+                {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process imcp instruction: {}", error);
@@ -669,19 +677,21 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
                 };
             }
             codes::opcode::FunctionCode::InstVselect => {
-                let _: PhantomData<select::Select> = match self.process_unabbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process select instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<select::Select> =
+                    match self.process_unabbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process select instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstIndirectBr => {
                 todo!("Implement InstIndirectBr for {}", record);
             }
             codes::opcode::FunctionCode::InstCall => {
-                let _: PhantomData<call::Call> = match self.process_unabbrev_record(record) {
+                let _: PhantomData<call::Call> = match self.process_unabbrev_record(bitcode, record)
+                {
                     Ok(marker) => marker,
                     Err(error) => {
                         log::error!("Unable to process call instruction: {}", error);
@@ -691,18 +701,19 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::opcode::FunctionCode::DebugLocAgain | codes::opcode::FunctionCode::DebugLoc => {
                 if !self.ignore_metadata {
-                    let _: PhantomData<DebugLoc> = match self.process_unabbrev_record(record) {
-                        Ok(marker) => marker,
-                        Err(error) => {
-                            log::error!("Unable to process DebugLoc instruction: {}", error);
-                            return Err(error);
-                        }
-                    };
+                    let _: PhantomData<DebugLoc> =
+                        match self.process_unabbrev_record(bitcode, record) {
+                            Ok(marker) => marker,
+                            Err(error) => {
+                                log::error!("Unable to process DebugLoc instruction: {}", error);
+                                return Err(error);
+                            }
+                        };
                 }
             }
             codes::opcode::FunctionCode::InstFence => {
                 let _: PhantomData<atomicfence::AtomicFence> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process atomic load instruction: {}", error);
@@ -713,7 +724,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             codes::opcode::FunctionCode::InstResume => todo!("Implement InstResume for {}", record),
             codes::opcode::FunctionCode::InstLoadAtomic => {
                 let _: PhantomData<atomicload::AtomicLoad> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process atomic load instruction: {}", error);
@@ -723,17 +734,18 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::opcode::FunctionCode::InstGep => todo!("Implement InstGep for {}", record),
             codes::opcode::FunctionCode::InstStore => {
-                let _: PhantomData<store::Store> = match self.process_unabbrev_record(record) {
-                    Ok(marker) => marker,
-                    Err(error) => {
-                        log::error!("Unable to process store instruction: {}", error);
-                        return Err(error);
-                    }
-                };
+                let _: PhantomData<store::Store> =
+                    match self.process_unabbrev_record(bitcode, record) {
+                        Ok(marker) => marker,
+                        Err(error) => {
+                            log::error!("Unable to process store instruction: {}", error);
+                            return Err(error);
+                        }
+                    };
             }
             codes::opcode::FunctionCode::InstStoreAtomic => {
                 let _: PhantomData<atomicstore::AtomicStore> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process atomic store instruction: {}", error);
@@ -743,7 +755,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             }
             codes::opcode::FunctionCode::InstCmpxchg => {
                 let _: PhantomData<cmpxchg::CompareExchange> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process cmpxchg instruction: {}", error);
@@ -777,7 +789,7 @@ impl<'a> ProcessRecord<Instruction> for bitcode_reader::BitcodeReader<'a> {
             codes::opcode::FunctionCode::InstFreeze => todo!("Implement InstFreeze for {}", record),
             codes::opcode::FunctionCode::InstAtomicRMW => {
                 let _: PhantomData<atomicrmw::AtomicRMW> =
-                    match self.process_unabbrev_record(record) {
+                    match self.process_unabbrev_record(bitcode, record) {
                         Ok(marker) => marker,
                         Err(error) => {
                             log::error!("Unable to process atomicrmw instruction: {}", error);
