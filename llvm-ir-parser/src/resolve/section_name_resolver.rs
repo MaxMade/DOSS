@@ -4,36 +4,30 @@ use crate::bitcode;
 use crate::bitcode::reference::Reference;
 use crate::bitcode::section_name::SectionNameRef;
 
-use crate::internal_bitcode::blocks::section_name::SectionNameInternalRef;
+use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
+use crate::internal_bitcode::blocks::section_name::SectionNameIndex;
 use crate::resolve::resolver::BitcodeResolver;
-
-use crate::resolve::resolver::LookupWrapper;
 
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_section_name(
         &mut self,
-        internal_reference: SectionNameInternalRef,
+        internal_bitcode: &InternalBitcode,
+        index: SectionNameIndex,
     ) -> SectionNameRef {
-        log::trace!(
-            "Resolving {} (@{:p})",
-            internal_reference,
-            internal_reference.as_ptr()
-        );
-        if let Some(reference) = self
-            .section_names
-            .get(&LookupWrapper::new(internal_reference.clone()))
-        {
+        log::trace!("Resolving {}", index,);
+
+        // Fast path: use cached result
+        if let Some(reference) = self.section_names.get(&index) {
             return reference.clone();
         }
 
+        // Slow path: resolve new entry
+        let section_name = internal_bitcode.section_names.get(index);
         let reference = Reference::new(bitcode::section_name::SectionName {
-            name: internal_reference.as_ref().name.clone(),
+            name: section_name.name.clone(),
         });
 
-        let previous = self.section_names.insert(
-            LookupWrapper::new(internal_reference.clone()),
-            reference.clone(),
-        );
+        let previous = self.section_names.insert(index, reference.clone());
         assert!(previous.is_none());
 
         return reference;

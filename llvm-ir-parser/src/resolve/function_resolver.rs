@@ -8,6 +8,7 @@ use crate::bitcode::function::FunctionRef;
 use crate::bitcode::function::FunctionWeakRef;
 use crate::bitcode::reference::Reference;
 
+use crate::internal_bitcode::bitcode::Bitcode as InternalBitcode;
 use crate::internal_bitcode::blocks::function::FunctionInternalRef;
 use crate::resolve::resolver::BitcodeResolver;
 
@@ -16,6 +17,7 @@ use crate::resolve::resolver::LookupWrapper;
 impl BitcodeResolver {
     pub(in crate::resolve) fn create_and_resolve_function(
         &mut self,
+        internal_bitcode: &InternalBitcode,
         internal_reference: FunctionInternalRef,
     ) -> FunctionRef {
         log::trace!(
@@ -92,14 +94,16 @@ impl BitcodeResolver {
                 .instructions
                 .iter()
                 .cloned()
-                .map(|instruction| self.resolve_instruction(instruction))
+                .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
                 .collect(),
             basic_blocks: internal_reference
                 .as_ref()
                 .basic_blocks
                 .iter()
                 .cloned()
-                .map(|basic_block| self.create_and_resolve_basic_blocks(basic_block))
+                .map(|basic_block| {
+                    self.create_and_resolve_basic_blocks(internal_bitcode, basic_block)
+                })
                 .collect(),
             attributes: internal_reference
                 .as_ref()
@@ -127,6 +131,7 @@ impl BitcodeResolver {
 
     pub(in crate::resolve) fn create_and_resolve_function_operand(
         &mut self,
+        internal_bitcode: &InternalBitcode,
         internal_reference: FunctionInternalRef,
     ) -> FunctionWeakRef {
         log::trace!(
@@ -212,14 +217,16 @@ impl BitcodeResolver {
                         .instructions
                         .iter()
                         .cloned()
-                        .map(|instruction| self.resolve_instruction(instruction))
+                        .map(|instruction| self.resolve_instruction(internal_bitcode, instruction))
                         .collect(),
                     basic_blocks: internal_reference
                         .as_ref()
                         .basic_blocks
                         .iter()
                         .cloned()
-                        .map(|basic_block| self.create_and_resolve_basic_blocks(basic_block))
+                        .map(|basic_block| {
+                            self.create_and_resolve_basic_blocks(internal_bitcode, basic_block)
+                        })
                         .collect(),
                     attributes: internal_reference
                         .as_ref()
