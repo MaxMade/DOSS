@@ -2,6 +2,7 @@
 
 use core::fmt::Debug;
 use core::fmt::Display;
+use core::hash::Hash;
 use core::marker::PhantomData;
 use core::slice::Iter;
 use core::slice::IterMut;
@@ -9,10 +10,47 @@ use core::slice::IterMut;
 use alloc::vec::Vec;
 
 /// Index to element of type `T` belonging to [`Storage<T>`]
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug)]
 pub struct Index<T> {
     index: usize,
     phanton: PhantomData<T>,
+}
+
+impl<T> Eq for Index<T> {}
+
+impl<T> PartialEq for Index<T> {
+    fn eq(&self, other: &Self) -> bool {
+        self.index.eq(&other.index)
+    }
+}
+
+impl<T> Ord for Index<T> {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
+        self.index.cmp(&other.index)
+    }
+}
+
+impl<T> PartialOrd for Index<T> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
+        self.index.partial_cmp(&other.index)
+    }
+}
+
+impl<T> Clone for Index<T> {
+    fn clone(&self) -> Self {
+        Self {
+            index: self.index,
+            phanton: PhantomData,
+        }
+    }
+}
+
+impl<T> Copy for Index<T> {}
+
+impl<T> Hash for Index<T> {
+    fn hash<H: core::hash::Hasher>(&self, state: &mut H) {
+        self.index.hash(state)
+    }
 }
 
 impl<T> Index<T> {
